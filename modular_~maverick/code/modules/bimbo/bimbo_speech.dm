@@ -10,7 +10,7 @@ GLOBAL_LIST_INIT(bimbo_kept_words, list(
 /datum/component/bimbo/proc/handle_speech(datum/source, list/speech_args)
 	SIGNAL_HANDLER
 	var/message = speech_args[SPEECH_MESSAGE]
-	var/intensity = get_effective_intensity()
+	var/intensity = is_brainmelted() ? BIMBO_MAX_INTENSITY : get_effective_intensity()
 	if(!message || intensity <= 0)
 		return
 	speech_args[SPEECH_MESSAGE] = bimbofy_message(message, intensity)
@@ -151,6 +151,8 @@ GLOBAL_LIST_INIT(bimbo_openers, list("um", "uh", "so", "okay", "ok", "like", "he
 
 /// Papers stop after this many words. 0 means no limit. 150 words at the airhead tier, 30 at full intensity.
 /datum/component/bimbo/proc/get_reading_limit()
+	if(is_brainmelted())
+		return 1
 	var/intensity = get_effective_intensity()
 	if(intensity < BIMBO_AIRHEAD_INTENSITY)
 		return 0

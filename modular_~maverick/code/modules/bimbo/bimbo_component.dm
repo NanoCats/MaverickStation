@@ -47,11 +47,12 @@
 	RegisterSignal(parent, COMSIG_CARBON_GAIN_TRAUMA, PROC_REF(on_gain_trauma))
 	RegisterSignal(parent, COMSIG_HUMAN_LEWD_INTERACTION_RECEIVED, PROC_REF(on_lewd_interaction))
 	RegisterSignal(parent, COMSIG_TRY_USE_MACHINE, PROC_REF(on_try_use_machine))
+	RegisterSignal(parent, COMSIG_MOB_AFTER_APPLY_DAMAGE, PROC_REF(on_damaged))
 	refresh(instant = TRUE)
 
 /datum/component/bimbo/UnregisterFromParent()
 	var/mob/living/carbon/human/holder = parent
-	UnregisterSignal(holder, list(COMSIG_MOB_SAY, COMSIG_ATOM_EXAMINE, COMSIG_CARBON_HELP_ACT, COMSIG_LIVING_LIFE, COMSIG_MOB_EXAMINATE, COMSIG_CARBON_GAIN_TRAUMA, COMSIG_HUMAN_LEWD_INTERACTION_RECEIVED, COMSIG_TRY_USE_MACHINE))
+	UnregisterSignal(holder, list(COMSIG_MOB_SAY, COMSIG_ATOM_EXAMINE, COMSIG_CARBON_HELP_ACT, COMSIG_LIVING_LIFE, COMSIG_MOB_EXAMINATE, COMSIG_CARBON_GAIN_TRAUMA, COMSIG_HUMAN_LEWD_INTERACTION_RECEIVED, COMSIG_TRY_USE_MACHINE, COMSIG_MOB_AFTER_APPLY_DAMAGE))
 	REMOVE_TRAIT(holder, TRAIT_BIMBO, BIMBO_TRAIT_SOURCE)
 	holder.remove_actionspeed_modifier(/datum/actionspeed_modifier/bimbo)
 	holder.clear_mood_event("bimbo_fashion")
@@ -60,6 +61,8 @@
 
 /// Intensity without the arousal state. Tiers come from this so they don't flicker.
 /datum/component/bimbo/proc/get_intensity()
+	if(hardcore)
+		return BIMBO_MAX_INTENSITY
 	return clamp(baseline + bonus, 0, BIMBO_MAX_INTENSITY)
 
 /// Intensity after arousal is taken into account. Effect strength comes from this.
@@ -88,7 +91,7 @@
 /// Adds or removes ray intensity. Deletes the component when nothing is left.
 /datum/component/bimbo/proc/adjust_bonus(amount)
 	bonus = clamp(bonus + amount, 0, BIMBO_MAX_INTENSITY - baseline)
-	if(!baseline && !bonus)
+	if(!baseline && !bonus && !hardcore)
 		qdel(src)
 		return
 	refresh()
@@ -98,7 +101,7 @@
 	baseline = clamp(new_baseline, 0, BIMBO_MAX_INTENSITY)
 	from_quirk = quirk_owned
 	bonus = min(bonus, BIMBO_MAX_INTENSITY - baseline)
-	if(!baseline && !bonus)
+	if(!baseline && !bonus && !hardcore)
 		qdel(src)
 		return
 	refresh(instant = TRUE)
@@ -202,6 +205,8 @@
 
 /// Long do_afters can get dropped halfway through.
 /datum/component/bimbo/proc/try_lose_focus()
+	if(is_suspended())
+		return
 	var/intensity = get_effective_intensity()
 	if(intensity < BIMBO_AIRHEAD_INTENSITY || !COOLDOWN_FINISHED(src, lose_focus_cooldown) || !prob(intensity / 50))
 		return
@@ -224,7 +229,7 @@
 /// Shiny things nearby can pull your attention away from whatever you were doing.
 /// While aroused, people nearby can too, and it happens twice as often.
 /datum/component/bimbo/proc/try_get_distracted()
-	if(!COOLDOWN_FINISHED(src, distraction_cooldown))
+	if(is_suspended() || !COOLDOWN_FINISHED(src, distraction_cooldown))
 		return
 	var/intensity = get_effective_intensity()
 	if(intensity < BIMBO_AIRHEAD_INTENSITY || !prob(intensity / 20))
