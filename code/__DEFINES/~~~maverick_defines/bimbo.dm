@@ -85,6 +85,16 @@
 
 /// Pink for the makeover outfit, heels and ID trim
 #define BIMBO_MAKEOVER_PINK "#ff69b4"
+/// Stripper outfit skin the overwrite picks
+#define BIMBO_STRIPPER_SKIN "Latex"
+/// LustWish palette pink (leadership's palette board)
+#define BIMBO_LUSTWISH_PINK "#E590B9"
+/// Slut collar colors: collar, tag
+#define BIMBO_COLLAR_COLORS "#E590B9#7B48A6"
+/// The LustWish palette, in the order GAGS channels get it: main charcoal, main purple, pink glow, cool grey, bright violet, deep shadow
+#define BIMBO_LUSTWISH_SUIT_PALETTE list("#2C2B32", "#7B48A6", "#E590B9", "#353D46", "#AD66BE", "#1C1B20")
+/// What an ID card says after the overwrite
+#define BIMBO_ID_DESC "A glittery pink card with SLUT printed across it in big bubbly letters. Someone drew a heart over the i that isn't there."
 /// The job title the makeover puts on your ID
 #define BIMBO_ID_ASSIGNMENT "Slut"
 
@@ -96,13 +106,13 @@
 /// Chance per life tick to take the next makeover step (hair, figure, breasts)
 #define BIMBONIUM_MAKEOVER_STEP_CHANCE 25
 /// Stamina lost per tick while overdosed on Bimbonium
-#define BIMBONIUM_OVERDOSE_STAMINA 4
+#define BIMBONIUM_OVERDOSE_STAMINA 2
 /// How long the reality overwrite knocks you out
 #define BIMBO_OVERWRITE_KNOCKOUT (4 SECONDS)
 /// PDA colors after the reality overwrite
 #define BIMBO_PDA_COLORS "#ff69b4#ffffff"
-/// Overdose amount. About six pulses in a short time.
-#define BIMBONIUM_OVERDOSE 30
+/// Overdose amount: ten pulses in a short time (leadership, 2026-11-29)
+#define BIMBONIUM_OVERDOSE 50
 
 // Bimbo ray hair settings
 #define BIMBO_RAY_HAIR_KEEP "Leave it alone"
@@ -124,3 +134,29 @@
 #define BIMBO_BUTTONS_OK_TIME (10 SECONDS)
 /// After a failed console roll, consoles refuse to work for this long
 #define BIMBO_BUTTONS_CONFUSED_TIME (3 SECONDS)
+
+// Brainmelted: several pulses in a row
+/// Pulses needed inside the window
+#define BIMBO_BRAINMELT_HITS 3
+/// Window the pulses have to land in
+#define BIMBO_BRAINMELT_WINDOW (6 SECONDS)
+/// How long brainmelted lasts, refreshed by more pulses
+#define BIMBO_BRAINMELT_DURATION (30 SECONDS)
+
+// Taking damage pauses the bimbo effects
+/// Brute or burn needed in one hit
+#define BIMBO_SUSPEND_MIN_DAMAGE 5
+/// How long the pause lasts
+#define BIMBO_COMBAT_SUSPEND (20 SECONDS)
+
+// Hardcore
+/// The second overwrite warns you
+#define BIMBO_HARDCORE_WARNING_OVERWRITES 2
+/// The third one is permanent
+#define BIMBO_HARDCORE_OVERWRITES 3
+/// Normal for this long, then the change takes you
+#define BIMBO_HARDCORE_TURN_DELAY (8 SECONDS)
+/// Bimbonium in one LustWish pill. Two pills is an overdose.
+#define BIMBONIUM_PILL_DOSE 25
+/// Hardcore quirk: seconds into the round before the change starts
+#define BIMBO_HARDCORE_QUIRK_DELAY (5 SECONDS)

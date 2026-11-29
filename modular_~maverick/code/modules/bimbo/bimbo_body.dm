@@ -117,11 +117,23 @@
 	)
 	holder.Unconscious(BIMBO_OVERWRITE_KNOCKOUT)
 	addtimer(CALLBACK(src, PROC_REF(wake_from_overwrite)), BIMBO_OVERWRITE_KNOCKOUT)
+	count_overwrite()
 
 /datum/component/bimbo/proc/wake_from_overwrite()
 	var/mob/living/carbon/human/holder = parent
 	to_chat(holder, span_userlove(span_big("Like, oh my god, what happened? You don't remember... Like, what was your job again?")))
-	to_chat(holder, span_notice("Your ID says \"[BIMBO_ID_ASSIGNMENT]\" now. That seems right."))
+	var/list/lines = list(
+		span_userlove(span_bold(span_big("Reality Overwrite"))),
+		span_userlove("You are a bimbo. You always have been. Everything before that was, like, a weird dream or whatever."),
+		span_userlove("Your job? Your ID says <b>[BIMBO_ID_ASSIGNMENT]</b>, so that's what you are. Duh. Everyone knows that."),
+		span_userlove("Thinking is hard and looking cute is easy, so you mostly do the second one. Big words are icky, shiny things are amazing, and cute people are, like, a whole distraction."),
+		span_userlove("You are still you underneath: you can still call for help, talk to your friends, and do your best. It's just all a lot more pink now."),
+	)
+	if(hardcore)
+		lines += span_userdanger("This is permanent. Nothing on this station can undo it.")
+	else
+		lines += span_notice("This wears off with pentacamphor, but your clothes and your job are staying exactly how reality left them.")
+	to_chat(holder, boxed_message(jointext(lines, "<br>")))
 
 /// Swaps each worn piece for its slutty version. Mask and suit just go.
 /datum/component/bimbo/proc/overwrite_wardrobe()
@@ -129,9 +141,9 @@
 	var/static/list/replacements = list(
 		"[ITEM_SLOT_ICLOTHING]" = /obj/item/clothing/under/stripper_outfit/bimbo,
 		"[ITEM_SLOT_FEET]" = /obj/item/clothing/shoes/high_heels/bimbo,
-		"[ITEM_SLOT_HEAD]" = /obj/item/clothing/head/sweet_bow/bimbo,
-		"[ITEM_SLOT_NECK]" = /obj/item/clothing/neck/human_petcollar/choker/bimbo,
-		"[ITEM_SLOT_GLOVES]" = /obj/item/clothing/gloves/latex_gloves/bimbo,
+		"[ITEM_SLOT_HEAD]" = /obj/item/clothing/ears/kinky_headphones,
+		"[ITEM_SLOT_NECK]" = /obj/item/clothing/neck/human_petcollar/bimbo,
+		"[ITEM_SLOT_GLOVES]" = /obj/item/clothing/gloves/latex_gloves,
 	)
 	for(var/slot_text in replacements)
 		var/slot = text2num(slot_text)
@@ -141,6 +153,8 @@
 			continue
 		transform_worn(old_item, new new_type(holder.drop_location()), slot)
 
+	repaint_modsuit()
+
 	for(var/slot in list(ITEM_SLOT_MASK, ITEM_SLOT_OCLOTHING))
 		var/obj/item/old_item = holder.get_item_by_slot(slot)
 		if(!old_item || !can_transform(old_item))
@@ -148,6 +162,25 @@
 		if(holder.temporarilyRemoveItemFromInventory(old_item, force = TRUE, idrop = FALSE))
 			spill_contents(old_item)
 			qdel(old_item)
+
+/// A MODsuit is never taken off you, but a GAGS one gets repainted in LustWish colors.
+/datum/component/bimbo/proc/repaint_modsuit()
+	var/mob/living/carbon/human/holder = parent
+	var/obj/item/mod/control/suit = holder.back
+	if(!istype(suit))
+		return
+	var/datum/mod_gags_skin/entry = suit.get_gags_skin()
+	if(!entry)
+		return
+	var/config_type = entry.config_for(suit.get_source_icon())
+	var/datum/greyscale_config/config = SSgreyscale.configurations["[config_type]"]
+	if(!config)
+		return
+	var/list/palette = BIMBO_LUSTWISH_SUIT_PALETTE
+	var/colors = ""
+	for(var/i in 1 to config.expected_colors)
+		colors += palette[(i - 1) % length(palette) + 1]
+	suit.set_gags_colors(colors)
 
 /**
  * Worn items the overwrite may replace or delete.
@@ -219,6 +252,7 @@
 			new_card.registered_account = account
 			LAZYADD(account.bank_cards, new_card)
 		SSid_access.apply_trim_to_card(new_card, /datum/id_trim/maverick_bimbo)
+		new_card.desc = BIMBO_ID_DESC
 		new_card.update_label()
 		new_card.update_icon()
 		if(!holder.equip_to_slot_if_possible(new_card, ITEM_SLOT_ID, disable_warning = TRUE))
@@ -229,6 +263,9 @@
 		if(card.trim_assignment_override == BIMBO_ID_ASSIGNMENT || card.trim?.assignment == BIMBO_ID_ASSIGNMENT)
 			continue
 		SSid_access.apply_trim_override(card, /datum/id_trim/maverick_bimbo, check_forged = FALSE)
+		// The label reads the real assignment, so it changes too. Access is separate and stays.
+		card.assignment = BIMBO_ID_ASSIGNMENT
+		card.desc = BIMBO_ID_DESC
 		card.update_label()
 		card.update_icon()
 
@@ -243,7 +280,8 @@
 		if(istype(pda) && pda.saved_identification == holder.real_name)
 			pdas |= pda
 	for(var/obj/item/modular_computer/pda/pda as anything in pdas)
-		pda.set_greyscale(BIMBO_PDA_COLORS)
+		// Plain tablet config: head and captain configs want more colors and crash the renderer with two
+		pda.set_greyscale(BIMBO_PDA_COLORS, /datum/greyscale_config/tablet)
 		pda.imprint_id(holder.real_name, BIMBO_ID_ASSIGNMENT)
 
 /**

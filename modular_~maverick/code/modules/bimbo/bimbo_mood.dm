@@ -31,7 +31,13 @@
 	var/uniform_name = LOWER_TEXT(holder.w_uniform?.name)
 	if(findtext(uniform_name, "skirt") || findtext(uniform_name, "dress") || findtext(uniform_name, "maid"))
 		return TRUE
-	return !!findtext(LOWER_TEXT(holder.shoes?.name), "heel")
+	if(findtext(LOWER_TEXT(holder.shoes?.name), "heel"))
+		return TRUE
+	// Anything from LustWish counts. Their sprites all live in the lewd items folder.
+	for(var/obj/item/worn in list(holder.w_uniform, holder.wear_suit, holder.shoes, holder.gloves, holder.wear_neck, holder.head, holder.ears, holder.wear_mask, holder.glasses))
+		if(findtext("[worn.icon]", "lewd_items") || findtext("[worn.worn_icon]", "lewd_items"))
+			return TRUE
+	return FALSE
 
 /// Cancels part of the holder's negative mood. Thinking about bad stuff is hard.
 /datum/component/bimbo/proc/update_bliss()
@@ -61,29 +67,29 @@
 		mood.update_mood()
 
 /datum/mood_event/bimbo_attention
-	description = "Ooh, somebody's paying attention to me!"
+	description = span_userlove("Ooh, somebody's paying attention to me!")
 	mood_change = 3
 	timeout = 2 MINUTES
 
 /datum/mood_event/bimbo_mirror
-	description = "I look sooo good."
+	description = span_userlove("I look sooo good.")
 	mood_change = 2
 	timeout = 3 MINUTES
 
 /datum/mood_event/bimbo_cute_outfit
-	description = "This outfit is super cute."
+	description = span_userlove("This outfit is super cute.")
 	mood_change = 2
 
 /datum/mood_event/bimbo_ugly_outfit
-	description = "Ugh, this is so not cute."
+	description = span_userlove("Ugh, this is so not cute.")
 	mood_change = -2
 
 /// mood_change is set at runtime by the bimbo component
 /datum/mood_event/bimbo_bliss
-	description = "Thinking about bad stuff is hard, so I just don't."
+	description = span_userlove("Thinking about bad stuff is hard, so I just don't.")
 	mood_change = 0
 
 /datum/mood_event/bimbo_pulse
-	description = "Everything is so pink and fuzzy and nice!"
+	description = span_userlove("Everything is so pink and fuzzy and nice!")
 	mood_change = 4
 	timeout = 2 MINUTES

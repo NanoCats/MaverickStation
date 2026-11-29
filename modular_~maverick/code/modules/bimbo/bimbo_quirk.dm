@@ -14,11 +14,15 @@
 	customization_options = list(
 		/datum/preference/numeric/bimbo_intensity,
 		/datum/preference/color/bimbo_lipstick_color,
+		/datum/preference/toggle/bimbo_hardcore,
 	)
 
 /datum/quirk/bimbo/add(client/client_source)
 	var/intensity = client_source?.prefs.read_preference(/datum/preference/numeric/bimbo_intensity) || BIMBO_QUIRK_MIN_INTENSITY
 	var/color = client_source?.prefs.read_preference(/datum/preference/color/bimbo_lipstick_color) || BIMBO_DEFAULT_LIPSTICK_COLOR
+	if(client_source?.prefs.read_preference(/datum/preference/toggle/bimbo_hardcore))
+		// Spawn normal, then the change takes you a little later
+		addtimer(CALLBACK(quirk_holder, TYPE_PROC_REF(/mob/living/carbon, gain_trauma), /datum/brain_trauma/very_special/bimbo_hardcore, TRAUMA_RESILIENCE_ABSOLUTE), BIMBO_HARDCORE_QUIRK_DELAY)
 	var/datum/component/bimbo/bimbo = quirk_holder.GetComponent(/datum/component/bimbo)
 	if(!bimbo)
 		quirk_holder.AddComponent(/datum/component/bimbo, intensity, TRUE, color)
@@ -65,4 +69,20 @@
 	return /datum/quirk/bimbo::name in preferences.all_quirks
 
 /datum/preference/color/bimbo_lipstick_color/apply_to_human(mob/living/carbon/human/target, value, datum/preferences/preferences)
+	return
+
+/// Hardcore: you start the round normal, then get permanently bimbofied a few seconds in. Nothing cures it.
+/datum/preference/toggle/bimbo_hardcore
+	category = PREFERENCE_CATEGORY_MANUALLY_RENDERED
+	savefile_key = "bimbo_hardcore"
+	savefile_identifier = PREFERENCE_CHARACTER
+	can_randomize = FALSE
+	default_value = FALSE
+
+/datum/preference/toggle/bimbo_hardcore/is_accessible(datum/preferences/preferences)
+	if(!..())
+		return FALSE
+	return /datum/quirk/bimbo::name in preferences.all_quirks
+
+/datum/preference/toggle/bimbo_hardcore/apply_to_human(mob/living/carbon/human/target, value, datum/preferences/preferences)
 	return

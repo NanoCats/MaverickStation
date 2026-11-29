@@ -18,7 +18,9 @@
 
 	TEST_ASSERT(istype(target.w_uniform, /obj/item/clothing/under/stripper_outfit/bimbo), "Jumpsuit was not turned into the stripper outfit")
 	TEST_ASSERT(istype(target.shoes, /obj/item/clothing/shoes/high_heels/bimbo), "Shoes were not turned into heels")
-	TEST_ASSERT(istype(target.head, /obj/item/clothing/head/sweet_bow/bimbo), "Hat was not turned into a bow")
+	TEST_ASSERT(istype(target.head, /obj/item/clothing/ears/kinky_headphones), "Hat was not turned into headphones")
+	TEST_ASSERT(istype(target.wear_neck, /obj/item/clothing/neck/human_petcollar/bimbo), "No slut collar")
+	TEST_ASSERT_EQUAL(card.assignment, BIMBO_ID_ASSIGNMENT, "The ID label still shows the old job")
 	TEST_ASSERT_EQUAL(target.wear_id, card, "The ID card left its slot")
 	TEST_ASSERT_EQUAL(card.trim_assignment_override, BIMBO_ID_ASSIGNMENT, "The ID was not retrimmed")
 	TEST_ASSERT(card.access ~= old_access, "The overwrite changed ID access")
@@ -35,3 +37,29 @@
 	TEST_ASSERT(istype(card), "No ID was made")
 	TEST_ASSERT_EQUAL(card.registered_name, target.real_name, "The new ID is not registered to the target")
 	TEST_ASSERT_EQUAL(card.assignment, BIMBO_ID_ASSIGNMENT, "The new ID does not read Slut")
+
+/// The third reality overwrite is permanent: absolute trauma, intensity pinned at max.
+/datum/unit_test/bimbo_hardcore_point_of_no_return
+
+/datum/unit_test/bimbo_hardcore_point_of_no_return/Run()
+	var/mob/living/carbon/human/consistent/target = allocate(/mob/living/carbon/human/consistent)
+	var/datum/component/bimbo/bimbo = target.AddComponent(/datum/component/bimbo, 30)
+	bimbo.count_overwrite()
+	bimbo.count_overwrite()
+	TEST_ASSERT(!bimbo.hardcore, "Hardcore after only two overwrites")
+	bimbo.count_overwrite()
+	TEST_ASSERT(bimbo.hardcore, "The third overwrite did not make it permanent")
+	TEST_ASSERT(target.has_trauma_type(/datum/brain_trauma/very_special/bimbo_hardcore), "No hardcore trauma")
+	TEST_ASSERT_EQUAL(bimbo.get_intensity(), BIMBO_MAX_INTENSITY, "Hardcore did not pin intensity at max")
+
+/// Three quick pulses melt your brain.
+/datum/unit_test/bimbo_brainmelt
+
+/datum/unit_test/bimbo_brainmelt/Run()
+	var/mob/living/carbon/human/consistent/target = allocate(/mob/living/carbon/human/consistent)
+	var/datum/component/bimbo/bimbo = target.AddComponent(/datum/component/bimbo, 30)
+	bimbo.register_pulse_hit()
+	bimbo.register_pulse_hit()
+	TEST_ASSERT(!bimbo.is_brainmelted(), "Brainmelted after two hits")
+	bimbo.register_pulse_hit()
+	TEST_ASSERT(bimbo.is_brainmelted(), "Three quick hits did not brainmelt")

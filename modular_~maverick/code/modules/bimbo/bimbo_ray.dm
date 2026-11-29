@@ -149,6 +149,8 @@
 	var/obj/item/gun/energy/bimbo_ray/rifle = find_rifle()
 	var/list/settings = rifle ? rifle.get_pulse_settings() : list()
 	victim.reagents?.add_reagent(/datum/reagent/drug/aphrodisiac/bimbonium, BIMBO_PULSE_DOSE, settings)
+	var/datum/component/bimbo/bimbo = victim.GetComponent(/datum/component/bimbo) || victim.AddComponent(/datum/component/bimbo)
+	bimbo?.register_pulse_hit()
 
 	// The hit itself should feel like something
 	flash_color(victim, flash_color = "#ff69b4", flash_time = 1.5 SECONDS)

@@ -13,24 +13,29 @@
 
 /// Called from on_life
 /datum/component/bimbo/proc/handle_cripples()
+	if(is_suspended())
+		return
 	var/intensity = get_effective_intensity()
 	if(intensity < BIMBO_BUBBLEHEADED_INTENSITY)
 		return
 	try_butterfingers(intensity)
 	try_compulsion(intensity)
 
-/// Bubbleheaded: now and then whatever you are holding slips out of your hands.
+/// Bubbleheaded: now and then you forget what you were doing and set your item down on a table next to you.
 /datum/component/bimbo/proc/try_butterfingers(intensity)
 	if(!COOLDOWN_FINISHED(src, butterfingers_cooldown) || !prob((intensity - BIMBO_BUBBLEHEADED_INTENSITY) / 10))
 		return
 	var/mob/living/carbon/human/holder = parent
 	var/obj/item/held = holder.get_active_held_item() || holder.get_inactive_held_item()
-	if(!held || HAS_TRAIT(held, TRAIT_NODROP) || !holder.dropItemToGround(held))
+	if(!held || HAS_TRAIT(held, TRAIT_NODROP))
+		return
+	var/obj/structure/table/table = locate() in orange(1, holder)
+	if(!table || !holder.transferItemToLoc(held, get_turf(table)))
 		return
 	COOLDOWN_START(src, butterfingers_cooldown, BIMBO_BUTTERFINGERS_COOLDOWN)
 	holder.visible_message(
-		span_notice("[held] slips right out of [holder]'s hands."),
-		span_userlove(pick("Oopsie! [held] just slipped right out of your hands!", "Whoops! Butterfingers!", "Hehe, oops. You dropped [held].")),
+		span_notice("[holder] absentmindedly sets [held] down on [table]."),
+		span_userlove(pick("You forget what you were doing and set [held] down on [table].", "Wait, why were you holding [held]? You put it on [table].")),
 	)
 
 /// Bubbleheaded: you sometimes wander toward a mirror or someone cute, and giggle about it.
@@ -75,7 +80,9 @@
 	SIGNAL_HANDLER
 	if(!istype(machine, /obj/machinery/computer) && !istype(machine, /obj/machinery/modular_computer))
 		return NONE
-	if(world.time < buttons_confused_until)
+	if(is_suspended())
+		return NONE
+	if(is_brainmelted() || world.time < buttons_confused_until)
 		return COMPONENT_CANT_USE_MACHINE_INTERACT
 	if(world.time < buttons_ok_until)
 		return NONE
@@ -89,3 +96,19 @@
 	buttons_confused_until = world.time + BIMBO_BUTTONS_CONFUSED_TIME
 	to_chat(parent, span_userlove(pick("Ugh, there are, like, way too many buttons.", "Which one was the... um. Hmm.", "You poke at [machine] and it beeps at you. Rude.")))
 	return COMPONENT_CANT_USE_MACHINE_INTERACT
+
+/// Taking real damage snaps you out of it for a while, so you are never completely defenseless
+/datum/component/bimbo
+	/// Bimbo effects are paused until this time
+	var/suspended_until = 0
+
+/datum/component/bimbo/proc/on_damaged(datum/source, damage, damagetype)
+	SIGNAL_HANDLER
+	if(damage < BIMBO_SUSPEND_MIN_DAMAGE || !(damagetype in list(BRUTE, BURN)))
+		return
+	if(!is_suspended())
+		to_chat(parent, span_warning("The pain snaps you out of the pink haze!"))
+	suspended_until = world.time + BIMBO_COMBAT_SUSPEND
+
+/datum/component/bimbo/proc/is_suspended()
+	return world.time < suspended_until
