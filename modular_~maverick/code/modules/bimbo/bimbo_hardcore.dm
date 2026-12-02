@@ -37,6 +37,13 @@
 	if(!bimbo)
 		return
 	bimbo.hardcore = TRUE
+	bimbo.apply_pink_hud()
+	COOLDOWN_START(bimbo, attack_cooldown, BIMBO_ATTACK_MIN_GAP)
+	// The third overwrite just happened, so there is nothing left to change. It simply stays this time.
+	if(bimbo.overwrites >= BIMBO_HARDCORE_OVERWRITES)
+		bimbo.refresh()
+		to_chat(owner, span_userlove("Something deep in your head goes click. This time, it's staying."))
+		return
 	// The onset grows the body on cue, so hold the gradual growth until it is done
 	bimbo.transforming = TRUE
 	bimbo.refresh()
@@ -46,117 +53,9 @@
 	var/datum/component/bimbo/bimbo = owner.GetComponent(/datum/component/bimbo)
 	if(bimbo)
 		bimbo.hardcore = FALSE
+		bimbo.remove_pink_hud()
 		bimbo.refresh()
 	return ..()
-
-/**
- * The hardcore onset: a werewolf transformation, but pink and a lot sillier.
- *
- * The holder knows exactly what is coming, and that it has happened before. Each stage has a few versions,
- * so a hardcore quirk character does not read the same lines every round. The body changes happen on the
- * matching line, then the reality overwrite takes them.
- */
-/datum/component/bimbo
-	/// Set while the hardcore onset runs. Gradual growth waits, since the onset grows the body on cue.
-	var/transforming = FALSE
-
-/datum/component/bimbo/proc/hardcore_onset_step(stage)
-	var/mob/living/carbon/human/holder = parent
-	if(holder.stat == DEAD)
-		transforming = FALSE
-		return
-	switch(stage)
-		if(1)
-			to_chat(holder, span_userlove(pick(
-				"Oh no. Oh no no no. You know that tingle.",
-				"A warm, fizzy feeling starts at the back of your skull. Not again. Not right now.",
-				"Your ears start ringing with something that sounds a lot like a giggle. Uh oh.",
-			)))
-			holder.emote("shiver")
-		if(2)
-			var/obj/item/clothing/under/uniform = holder.w_uniform
-			if(uniform)
-				holder.visible_message(
-					span_notice("[holder]'s [uniform.name] creaks at the seams."),
-					span_userlove(pick(
-						"Your [uniform.name] suddenly feels two sizes too small. Every seam is complaining.",
-						"Your [uniform.name] pinches in places it really shouldn't. You know what that means.",
-					)),
-				)
-			else
-				to_chat(holder, span_userlove("Your skin prickles all over, like it's getting ready for something."))
-			holder.emote("gasp")
-			holder.adjust_jitter_up_to(4 SECONDS, 10 SECONDS)
-		if(3)
-			onset_body_stage()
-			holder.emote("blush")
-		if(4)
-			to_chat(holder, span_userlove(pick(
-				"You try to remember your job title. It starts with... um. It's, like, right there.",
-				"Your vocabulary is packing its bags. Every word longer than three syllables waves goodbye.",
-				"You try to count to ten and lose track around, like, four.",
-			)))
-			holder.emote("giggle")
-			to_chat(holder, span_userlove("A giggle escapes you. You did NOT tell it to do that."))
-		if(5)
-			if(holder.get_bodypart(BODY_ZONE_HEAD))
-				holder.update_lips("lipstick", lipstick_color)
-				holder.visible_message(
-					span_userlove("[holder]'s lips swell into a glossy pink pout."),
-					span_userlove(pick(
-						"Your lips plump up and tingle. Is that... strawberry?",
-						"Your lips puff up into a pout you definitely did not practice. Again.",
-					)),
-				)
-			to_chat(holder, span_userlove(pick(
-				"Your lashes flutter all on their own, long and heavy.",
-				"Your nails itch. You just know they're turning pink.",
-			)))
-		if(6)
-			holder.visible_message(
-				span_userlove("[holder] doubles over, shimmering faintly pink!"),
-				span_userdanger(pick(
-					"You grit your teeth and hold on to one last serious thought. It's... it was... pink. It's all going pink.",
-					"You know exactly how this ends. You fight it anyway. You always do. It never works.",
-				)),
-			)
-			holder.Knockdown(2 SECONDS)
-			shake_camera(holder, 2 SECONDS, 1)
-			playsound(holder, 'sound/effects/magic.ogg', 40, TRUE)
-			addtimer(CALLBACK(src, PROC_REF(finish_hardcore_onset)), BIMBO_HARDCORE_ONSET_STEP)
-			return
-	addtimer(CALLBACK(src, PROC_REF(hardcore_onset_step), stage + 1), BIMBO_HARDCORE_ONSET_STEP)
-
-/// The chest stage. Grows the body to the full size floor at once, with lines to match. Respects the growth pref.
-/datum/component/bimbo/proc/onset_body_stage()
-	var/mob/living/carbon/human/holder = parent
-	if(!can_grow())
-		holder.visible_message(
-			span_notice("[holder] shudders from head to toe."),
-			span_userlove("Your whole body tingles like a limb waking up, everywhere at once."),
-		)
-		return
-	if(holder.get_organ_slot(ORGAN_SLOT_BREASTS))
-		holder.visible_message(
-			span_userlove("[holder]'s chest swells, straining against [holder.p_their()] clothes!"),
-			span_userlove(pick(
-				"Your chest swells against your top, tight and heavy. You were just getting used to buttons.",
-				"Your chest pushes forward, straining every stitch. Oh, come ON.",
-			)),
-		)
-	else
-		holder.visible_message(
-			span_userlove("[holder]'s hips round out with a creak of fabric."),
-			span_userlove("Your hips push outward, and your walk picks up a sway you never asked for."),
-		)
-	enforce_size_floor(instant = TRUE)
-
-/datum/component/bimbo/proc/finish_hardcore_onset()
-	transforming = FALSE
-	var/mob/living/carbon/human/holder = parent
-	if(holder.stat == DEAD)
-		return
-	reality_overwrite()
 
 // LustWish pills: two of them is an overdose.
 /obj/item/reagent_containers/applicator/pill/bimbonium
@@ -178,3 +77,53 @@
 /obj/machinery/vending/dorms/build_inventories(start_empty)
 	contraband[/obj/item/storage/pill_bottle/bimbonium] = 2
 	return ..()
+
+/datum/component/bimbo
+	COOLDOWN_DECLARE(attack_cooldown)
+
+/// Hardcore upkeep, every few life ticks: new IDs turn back, and now and then a pink attack.
+/datum/component/bimbo/proc/hardcore_upkeep()
+	if(transforming)
+		return
+	reslut_new_id()
+	try_pink_attack()
+
+/// Hardcore is permanent, so a fresh ID from the HoP only lasts until you hold it
+/datum/component/bimbo/proc/reslut_new_id()
+	var/mob/living/carbon/human/holder = parent
+	var/obj/item/card/id/advanced/card = holder.get_idcard(hand_first = FALSE)
+	if(!istype(card) || card.assignment == BIMBO_ID_ASSIGNMENT)
+		return
+	overwrite_job()
+	to_chat(holder, span_userlove("[card] shimmers. Huh. It says [BIMBO_ID_ASSIGNMENT]. Like, obviously."))
+
+// The pink HUD: hardcore holders get Midnight, but pink.
+
+/datum/component/bimbo/proc/apply_pink_hud()
+	var/mob/living/carbon/human/holder = parent
+	// Logging in puts the player's own style back, so paint it pink again after
+	RegisterSignal(holder, COMSIG_MOB_LOGIN, PROC_REF(on_login), override = TRUE)
+	holder.hud_used?.update_ui_style(BIMBO_UI_STYLE)
+
+/datum/component/bimbo/proc/remove_pink_hud()
+	var/mob/living/carbon/human/holder = parent
+	UnregisterSignal(holder, COMSIG_MOB_LOGIN)
+	holder.hud_used?.update_ui_style(ui_style2icon(holder.client?.prefs?.read_preference(/datum/preference/choiced/ui_style)))
+
+/datum/component/bimbo/proc/on_login()
+	SIGNAL_HANDLER
+	var/mob/living/carbon/human/holder = parent
+	holder.hud_used?.update_ui_style(BIMBO_UI_STYLE)
+
+// The LustWish retainer: overwritten accounts get paid extra every payday. They were hired for their body.
+
+/datum/bank_account
+	/// LustWish pays this account a retainer every payday. Set by a bimbo reality overwrite.
+	var/bimbo_retainer = FALSE
+
+/datum/bank_account/payday(amount_of_paychecks, free = FALSE, skippable = FALSE, event = "Payday")
+	. = ..()
+	if(!. || !bimbo_retainer)
+		return
+	adjust_money(BIMBO_RETAINER, "LustWish: Talent Retainer")
+	bank_card_talk("LustWish Talent Retainer: [BIMBO_RETAINER] [MONEY_SYMBOL] deposited. Thanks for being so easy on the eyes!")

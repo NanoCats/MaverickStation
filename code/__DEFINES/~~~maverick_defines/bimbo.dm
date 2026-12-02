@@ -93,8 +93,10 @@
 #define BIMBO_COLLAR_COLORS "#E590B9#7B48A6"
 /// The LustWish palette, in the order GAGS channels get it: main charcoal, main purple, pink glow, cool grey, bright violet, deep shadow
 #define BIMBO_LUSTWISH_SUIT_PALETTE list("#2C2B32", "#7B48A6", "#E590B9", "#353D46", "#AD66BE", "#1C1B20")
-/// What an ID card says after the overwrite
-#define BIMBO_ID_DESC "A glittery pink card with SLUT printed across it in big bubbly letters. Someone drew a heart over the i that isn't there."
+/// What an ID card says after the overwrite. Plain cards also turn LustWish black.
+#define BIMBO_ID_DESC "A glossy black card with SLUT stamped across it in hot pink foil, LustWish style. It opens the same doors as before. It just tells everyone what you're for."
+/// What a gold card says after the overwrite. Gold cards stay gold.
+#define BIMBO_ID_GOLD_DESC "A golden card with SLUT engraved across it in looping script. Proof that you can sleep your way to any position at this company."
 /// The job title the makeover puts on your ID
 #define BIMBO_ID_ASSIGNMENT "Slut"
 
@@ -126,8 +128,10 @@
 #define BIMBO_BUTTERFINGERS_COOLDOWN (1 MINUTES)
 /// A compulsion pulls you somewhere at most this often
 #define BIMBO_COMPULSION_COOLDOWN (90 SECONDS)
-/// Steps a compulsion takes you
+/// Steps a compulsion toward someone cute takes you. A mirror pulls you all the way to it.
 #define BIMBO_COMPULSION_STEPS 2
+/// How long you stand admiring yourself once a mirror has pulled you in
+#define BIMBO_MIRROR_ADMIRE_TIME (4 SECONDS)
 /// How far a mirror or a cute person can lure you from
 #define BIMBO_COMPULSION_RANGE 5
 /// Bimbo tier and up: after a passed console roll, no new roll for this long
@@ -154,9 +158,24 @@
 #define BIMBO_HARDCORE_WARNING_OVERWRITES 2
 /// The third one is permanent
 #define BIMBO_HARDCORE_OVERWRITES 3
-/// Time between the lines of the hardcore onset. Six stages, then the overwrite.
-#define BIMBO_HARDCORE_ONSET_STEP (3 SECONDS)
+/// Time between the lines of the hardcore onset. Twelve stages, then the overwrite.
+#define BIMBO_HARDCORE_ONSET_STEP (4.5 SECONDS)
 /// Bimbonium in one LustWish pill. Two pills is an overdose.
 #define BIMBONIUM_PILL_DOSE 25
-/// Hardcore quirk: seconds into the round before the change starts
-#define BIMBO_HARDCORE_QUIRK_DELAY (5 SECONDS)
+/// Hardcore quirk: seconds into the round before the change starts. With the onset, the blackout lands at one minute.
+#define BIMBO_HARDCORE_QUIRK_DELAY (6 SECONDS)
+
+// Pink attacks: hardcore holders get episodes, like an asthma attack but pinker
+/// Average time between attacks
+#define BIMBO_ATTACK_AVERAGE_GAP (20 MINUTES)
+/// Shortest time between attacks
+#define BIMBO_ATTACK_MIN_GAP (8 MINUTES)
+/// How long an attack lasts
+#define BIMBO_ATTACK_DURATION (25 SECONDS)
+
+/// LustWish pays every overwritten account this much on top of each paycheck. They were hired for their body.
+#define BIMBO_RETAINER (PAYCHECK_CREW * 5)
+/// The pink HUD hardcore holders get
+#define BIMBO_UI_STYLE 'modular_~maverick/icons/hud/screen_bimbo.dmi'
+/// Arousal added by the lewd stages of the hardcore onset
+#define BIMBO_ONSET_AROUSAL 25
