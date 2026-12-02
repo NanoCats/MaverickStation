@@ -408,6 +408,15 @@ else
 	echo -e "if you want to run these checks install ripgrep with pcre2 support.${NC}"
 fi
 
+# MAVERICK EDIT BEGIN - BYOND 516 static initialiser miscompile, see claude/Blackflags.md BF-3
+part "NAMEOF_STATIC call sites"
+if $grep 'NAMEOF_STATIC\(' "${code_files[@]}" | $grep -v 'define NAMEOF_STATIC'; then
+	echo
+	echo -e "${RED}ERROR: NAMEOF_STATIC expands to nameof(type::X), which DreamMaker 516.1689 miscompiles inside a proc level static initialiser. Declare the static empty and assign it in the proc body with NAMEOF instead. See claude/Blackflags.md BF-3.${NC}"
+	st=1
+fi;
+# MAVERICK EDIT END
+
 if [ $st = 0 ]; then
 	echo
 	echo -e "${GREEN}No errors found using $grep!${NC}"

@@ -96,16 +96,20 @@
 	if(!(new_var in vars))
 		log_dynamic("Erroneous config edit rejected: [new_var]")
 		return FALSE
-	var/static/list/locked_config_values = list(
-		NAMEOF_STATIC(src, config_tag),
-		NAMEOF_STATIC(src, jobban_flag),
-		NAMEOF_STATIC(src, pref_flag),
-		NAMEOF_STATIC(src, preview_antag_datum),
-		NAMEOF_STATIC(src, ruleset_flags),
-		NAMEOF_STATIC(src, ruleset_lazy_templates),
-		NAMEOF_STATIC(src, selected_minds),
-		NAMEOF_STATIC(src, vars),
-	)
+// MAVERICK EDIT BEGIN - BYOND 516 miscompiles nameof(type::X) in a static initialiser, see claude/Blackflags.md BF-3
+	var/static/list/locked_config_values
+	if(isnull(locked_config_values))
+		locked_config_values = list(
+			NAMEOF(src, config_tag),
+			NAMEOF(src, jobban_flag),
+			NAMEOF(src, pref_flag),
+			NAMEOF(src, preview_antag_datum),
+			NAMEOF(src, ruleset_flags),
+			NAMEOF(src, ruleset_lazy_templates),
+			NAMEOF(src, selected_minds),
+			NAMEOF(src, vars),
+		)
+// MAVERICK EDIT END
 
 	if(new_var in locked_config_values)
 		log_dynamic("Bad config edit rejected: [new_var]")

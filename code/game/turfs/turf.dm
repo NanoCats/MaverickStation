@@ -122,7 +122,11 @@ GLOBAL_LIST_EMPTY(station_turfs)
 	. = ..(loc)
 
 /turf/vv_edit_var(var_name, new_value)
-	var/static/list/banned_edits = list(NAMEOF_STATIC(src, x), NAMEOF_STATIC(src, y), NAMEOF_STATIC(src, z))
+// MAVERICK EDIT BEGIN - BYOND 516 miscompiles nameof(type::X) in a static initialiser, see claude/Blackflags.md BF-3
+	var/static/list/banned_edits
+	if(isnull(banned_edits))
+		banned_edits = list(NAMEOF(src, x), NAMEOF(src, y), NAMEOF(src, z))
+// MAVERICK EDIT END
 	if(var_name in banned_edits)
 		return FALSE
 	. = ..()
