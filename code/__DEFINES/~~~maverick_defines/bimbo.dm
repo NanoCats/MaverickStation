@@ -154,8 +154,8 @@
 #define BIMBO_HARDCORE_WARNING_OVERWRITES 2
 /// The third one is permanent
 #define BIMBO_HARDCORE_OVERWRITES 3
-/// Normal for this long, then the change takes you
-#define BIMBO_HARDCORE_TURN_DELAY (8 SECONDS)
+/// Time between the lines of the hardcore onset. Six stages, then the overwrite.
+#define BIMBO_HARDCORE_ONSET_STEP (3 SECONDS)
 /// Bimbonium in one LustWish pill. Two pills is an overdose.
 #define BIMBONIUM_PILL_DOSE 25
 /// Hardcore quirk: seconds into the round before the change starts

@@ -117,6 +117,8 @@
 	current_tier = new_tier
 
 	holder.add_or_update_variable_actionspeed_modifier(/datum/actionspeed_modifier/bimbo, multiplicative_slowdown = BIMBO_MAX_ACTION_SLOWDOWN * get_intensity() / BIMBO_MAX_INTENSITY)
+	if(transforming)
+		return
 	enforce_size_floor(instant)
 	apply_lipstick()
 
@@ -136,7 +138,7 @@
 	handle_cripples()
 
 	life_ticks++
-	if(life_ticks % 5)
+	if(life_ticks % 5 || transforming)
 		return
 	enforce_size_floor()
 	apply_lipstick()
