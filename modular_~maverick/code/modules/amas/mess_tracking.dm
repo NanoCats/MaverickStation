@@ -1,9 +1,10 @@
-/// Messes made during the round that a mop can clean. Mapped grime is left alone: the mappers put it there on purpose.
+/// Messes made during the round that a mop can clean. Anything there before the round started is left alone:
+/// mapped grime and the trash spawners scatter it on purpose.
 GLOBAL_LIST_EMPTY(amas_messes)
 
 /obj/effect/decal/cleanable/Initialize(mapload, list/datum/disease/diseases)
 	. = ..()
-	if(mapload || . == INITIALIZE_HINT_QDEL || !is_mopped)
+	if(mapload || . == INITIALIZE_HINT_QDEL || !is_mopped || !SSticker.HasRoundStarted())
 		return
 	GLOB.amas_messes += src
 
