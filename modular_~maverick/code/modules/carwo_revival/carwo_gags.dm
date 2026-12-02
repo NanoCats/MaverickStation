@@ -100,9 +100,11 @@
 	flags_1 = parent_type::flags_1 & ~(IS_PLAYER_COLORABLE_1 | NO_NEW_GAGS_PREVIEW_1)
 
 
-// Sawing a gun off drops it onto the shared inhand sprites, which our configs do not carry, so a
-// sawn-off Renoster would lose its in-hand sprite the next time it was recoloured. Carwo already
-// ships sawn-off inhand art that nothing was using, so point it back at that.
+// Sawing a gun off moves it to the belt and drops it onto the shared sprites: inhand and worn both
+// become "gun". Carwo ships its own sheets, which have no such state, so the sawn-off Renoster ends
+// up with no in-hand sprite and no belt sprite. It already has sawn-off inhand art that nothing was
+// using, so point the hands back at that, and let the belt fall through to the shared sprite the
+// way every other sawn-off gun does.
 
 /obj/item/gun/ballistic/shotgun/riot/sol/do_sawoff()
 	. = ..()
@@ -111,6 +113,8 @@
 	lefthand_file = initial(lefthand_file)
 	righthand_file = initial(righthand_file)
 	inhand_icon_state = "renoster_sawed"
+	worn_icon = null
+	greyscale_config_worn = null
 	update_greyscale()
 
 // The Ystervark refit is its own orange paint job and is not part of this palette.
