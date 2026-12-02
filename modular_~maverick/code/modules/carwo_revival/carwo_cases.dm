@@ -6,16 +6,7 @@
 #define CARWO_CASE_YELLOW "#EADB83#A52F2D"
 #define CARWO_CASE_BLUE "#396E80#A52F2D"
 
-// The stock guncase holds four things, which is one bulky gun and almost nothing else. Every Carwo
-// gunset, upstream's included, already spawns more than that by writing straight into contents, so
-// the case arrives full and cannot be repacked once you take anything out. The case is described as
-// having foam inserts for "a weapon, magazines, and gear", so let it actually hold that.
-/datum/storage/toolbox/guncase/carwo_large
-	max_slots = 10
-	max_total_storage = 20
-
 /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case
-	storage_type = /datum/storage/toolbox/guncase/carwo_large
 	greyscale_config = /datum/greyscale_config/carwo_case
 	greyscale_config_inhand_left = /datum/greyscale_config/carwo_case_lefthand
 	greyscale_config_inhand_right = /datum/greyscale_config/carwo_case_righthand
@@ -26,6 +17,34 @@
 	. = ..()
 	if(greyscale_config)
 		AddElement(/datum/element/gags_recolorable)
+	calibrate_storage()
+
+/**
+ * Sizes the case to exactly the kit it shipped with, and no more.
+ *
+ * The stock guncase holds four things, which is one bulky gun and almost nothing else, while every
+ * Carwo gunset (upstream's included) spawns more than that by writing straight into contents. So the
+ * cases arrived overfull and could never be repacked once anything came out.
+ *
+ * Rather than hand-tune a number per gunset and watch it drift the next time someone edits the
+ * contents, this measures what is actually inside at roundstart. A gunset can always be put back
+ * exactly as it came, and nothing beyond that fits: these are calibrated cases, not luggage.
+ *
+ * An empty case keeps the stock limits, since there is nothing to measure.
+ */
+/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/proc/calibrate_storage()
+	if(isnull(atom_storage) || !length(contents))
+		return
+	var/slots = 0
+	var/total = 0
+	var/biggest = WEIGHT_CLASS_TINY
+	for(var/obj/item/packed in contents)
+		slots++
+		total += packed.w_class
+		biggest = max(biggest, packed.w_class)
+	atom_storage.max_slots = slots
+	atom_storage.max_total_storage = total
+	atom_storage.max_specific_storage = biggest
 
 // The Kiboko ships in Carwo's blue livery, matching the launcher, and unlike the magless armory
 // case it comes with something to put in it.
