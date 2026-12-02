@@ -54,16 +54,46 @@
 		to_chat(holder, span_userlove(pick("[lure] is sooo cute... you just have to get closer.", "Your feet carry you toward [lure] all on their own.")))
 	else
 		to_chat(holder, span_userlove(pick("Ooh, a mirror! You just need one little look.", "You totally have to check your makeup in [lure].")))
-	for(var/step in 1 to BIMBO_COMPULSION_STEPS)
+	// Someone cute gets a couple of steps. A mirror pulls you all the way to it.
+	var/steps = istype(lure, /obj/structure/mirror) ? BIMBO_COMPULSION_RANGE + 1 : BIMBO_COMPULSION_STEPS
+	for(var/step in 1 to steps)
 		addtimer(CALLBACK(src, PROC_REF(compulsion_step), lure), step * 0.4 SECONDS)
 	if(prob(50))
 		holder.emote("giggle")
 
 /datum/component/bimbo/proc/compulsion_step(atom/lure)
 	var/mob/living/carbon/human/holder = parent
-	if(QDELETED(lure) || holder.incapacitated || get_dist(holder, lure) <= 1)
+	if(QDELETED(lure) || holder.incapacitated || admiring)
 		return
-	step_towards(holder, lure)
+	if(get_dist(holder, lure) > 1)
+		step_towards(holder, lure)
+	if(istype(lure, /obj/structure/mirror) && get_dist(holder, lure) <= 1)
+		INVOKE_ASYNC(src, PROC_REF(admire_mirror), lure)
+
+/datum/component/bimbo
+	/// Set while a mirror has you
+	var/admiring = FALSE
+
+/// You face the mirror and stand there admiring yourself for a bit. Moving away cuts it short.
+/datum/component/bimbo/proc/admire_mirror(obj/structure/mirror/mirror)
+	var/mob/living/carbon/human/holder = parent
+	if(admiring)
+		return
+	admiring = TRUE
+	holder.face_atom(mirror)
+	holder.Immobilize(BIMBO_MIRROR_ADMIRE_TIME)
+	holder.balloon_alert(holder, "admiring yourself...")
+	holder.visible_message(
+		span_notice("[holder] stops in front of [mirror] and gazes at [holder.p_them()]self, lost in it."),
+		span_userlove("You stop and look. And look. And look."),
+	)
+	var/finished = do_after(holder, BIMBO_MIRROR_ADMIRE_TIME, mirror)
+	admiring = FALSE
+	if(!finished || QDELETED(src))
+		return
+	holder.add_mood_event("bimbo_mirror", /datum/mood_event/bimbo_mirror)
+	to_chat(holder, span_userlove(pick("You look sooo good. Like, wow.", "Okay, yeah. You'd totally do you.", "Lips: perfect. Hair: perfect. Everything: perfect.")))
+	holder.emote("giggle")
 
 /// A mirror, or someone cute nearby
 /datum/component/bimbo/proc/find_lure()

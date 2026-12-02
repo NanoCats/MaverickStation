@@ -9,7 +9,7 @@
 	))
 	var/mob/living/carbon/human/holder = parent
 	var/new_mood
-	if(holder.wear_suit && is_type_in_typecache(holder.wear_suit, bulky_gear))
+	if(holder.wear_suit && is_type_in_typecache(holder.wear_suit, bulky_gear) && !is_lustwish_modsuit_part(holder.wear_suit))
 		new_mood = /datum/mood_event/bimbo_ugly_outfit
 	else if(is_wearing_cute_outfit())
 		new_mood = /datum/mood_event/bimbo_cute_outfit
@@ -33,9 +33,9 @@
 		return TRUE
 	if(findtext(LOWER_TEXT(holder.shoes?.name), "heel"))
 		return TRUE
-	// Anything from LustWish counts. Their sprites all live in the lewd items folder.
+	// Anything from LustWish counts, and so does anything else that fits the look
 	for(var/obj/item/worn in list(holder.w_uniform, holder.wear_suit, holder.shoes, holder.gloves, holder.wear_neck, holder.head, holder.ears, holder.wear_mask, holder.glasses))
-		if(findtext("[worn.icon]", "lewd_items") || findtext("[worn.worn_icon]", "lewd_items"))
+		if(is_thematic_piece(worn))
 			return TRUE
 	return FALSE
 
@@ -93,3 +93,13 @@
 	description = span_userlove("Everything is so pink and fuzzy and nice!")
 	mood_change = 4
 	timeout = 2 MINUTES
+
+/// A MODsuit in LustWish colors is cute, actually. The overwrite paints it, and so does any paint job with LustWish pink in it.
+/datum/component/bimbo/proc/is_lustwish_modsuit_part(obj/item/worn)
+	if(!istype(worn, /obj/item/clothing/suit/mod))
+		return FALSE
+	var/mob/living/carbon/human/holder = parent
+	var/obj/item/mod/control/suit = holder.back
+	if(istype(suit) && suit.lustwish_painted)
+		return TRUE
+	return !!findtext(LOWER_TEXT(worn.greyscale_colors), LOWER_TEXT(BIMBO_LUSTWISH_PINK))

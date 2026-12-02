@@ -58,6 +58,9 @@
 	holder.clear_mood_event("bimbo_fashion")
 	holder.clear_mood_event("bimbo_bliss")
 	holder.clear_alert(ALERT_BIMBO_HEAT)
+	var/datum/bank_account/account = SSeconomy.bank_accounts_by_id["[holder.account_id]"]
+	if(account)
+		account.bimbo_retainer = FALSE
 
 /// Intensity without the arousal state. Tiers come from this so they don't flicker.
 /datum/component/bimbo/proc/get_intensity()
@@ -144,6 +147,8 @@
 	apply_lipstick()
 	update_fashion_mood()
 	update_bliss()
+	if(hardcore)
+		hardcore_upkeep()
 
 /// Pentacamphor strips ray intensity. An overdose strips all of it. Returns TRUE if the component was deleted.
 /datum/component/bimbo/proc/check_cure()

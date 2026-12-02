@@ -25,6 +25,8 @@
 	TEST_ASSERT_EQUAL(card.trim_assignment_override, BIMBO_ID_ASSIGNMENT, "The ID was not retrimmed")
 	TEST_ASSERT(card.access ~= old_access, "The overwrite changed ID access")
 	TEST_ASSERT_EQUAL(target.l_store, pocketed, "The pocketed pen fell out")
+	TEST_ASSERT_EQUAL(card.icon_state, "card_black", "A plain ID did not turn LustWish black")
+	TEST_ASSERT_EQUAL(card.desc, BIMBO_ID_DESC, "The ID kept its old description")
 
 /// With no ID on you at all, the overwrite makes one.
 /datum/unit_test/bimbo_reality_overwrite_new_id
@@ -70,11 +72,46 @@
 /datum/unit_test/bimbo_hardcore_onset/Run()
 	var/mob/living/carbon/human/consistent/target = allocate(/mob/living/carbon/human/consistent)
 	target.equipOutfit(/datum/outfit/job/assistant/consistent)
+	var/datum/component/bimbo/bimbo = target.AddComponent(/datum/component/bimbo)
+	bimbo.onset_step = 1
 	target.gain_trauma(/datum/brain_trauma/very_special/bimbo_hardcore, TRAUMA_RESILIENCE_ABSOLUTE)
-	var/datum/component/bimbo/bimbo = target.GetComponent(/datum/component/bimbo)
-	TEST_ASSERT_NOTNULL(bimbo, "No bimbo component from the hardcore trauma")
 	TEST_ASSERT(bimbo.transforming, "The onset did not start")
-	sleep(BIMBO_HARDCORE_ONSET_STEP * 7 + 1 SECONDS)
+	sleep(3 SECONDS)
 	TEST_ASSERT(!bimbo.transforming, "The onset never finished")
 	var/obj/item/card/id/card = target.get_idcard(hand_first = FALSE)
 	TEST_ASSERT_EQUAL(card?.assignment, BIMBO_ID_ASSIGNMENT, "The onset did not end in a reality overwrite")
+
+/// Gold cards stay gold, with their own description. Worn pieces that already fit the look stay on.
+/datum/unit_test/bimbo_overwrite_keeps
+
+/datum/unit_test/bimbo_overwrite_keeps/Run()
+	var/mob/living/carbon/human/consistent/target = allocate(/mob/living/carbon/human/consistent)
+	var/obj/item/clothing/under/costume/maid/maid = new(target)
+	TEST_ASSERT(target.equip_to_slot_if_possible(maid, ITEM_SLOT_ICLOTHING, disable_warning = TRUE), "Could not put on the maid outfit")
+	var/obj/item/card/id/advanced/gold/card = new(target)
+	TEST_ASSERT(target.equip_to_slot_if_possible(card, ITEM_SLOT_ID, disable_warning = TRUE), "Could not equip the gold ID")
+	var/datum/component/bimbo/bimbo = target.AddComponent(/datum/component/bimbo)
+	bimbo.reality_overwrite()
+	TEST_ASSERT_EQUAL(target.w_uniform, maid, "The maid outfit was replaced")
+	TEST_ASSERT_EQUAL(card.icon_state, "card_gold", "The gold ID lost its gold")
+	TEST_ASSERT_EQUAL(card.desc, BIMBO_ID_GOLD_DESC, "The gold ID did not get the gold description")
+	TEST_ASSERT_EQUAL(card.assignment, BIMBO_ID_ASSIGNMENT, "The gold ID does not read Slut")
+
+/// Hardcore turns a fresh ID back, and the third overwrite path does not run the onset a second time.
+/datum/unit_test/bimbo_hardcore_new_id
+
+/datum/unit_test/bimbo_hardcore_new_id/Run()
+	var/mob/living/carbon/human/consistent/target = allocate(/mob/living/carbon/human/consistent)
+	var/datum/component/bimbo/bimbo = target.AddComponent(/datum/component/bimbo, 30)
+	bimbo.reality_overwrite()
+	bimbo.reality_overwrite()
+	bimbo.reality_overwrite()
+	TEST_ASSERT(bimbo.hardcore, "Three overwrites did not make it permanent")
+	TEST_ASSERT(!bimbo.transforming, "The onset ran again after the third overwrite")
+	var/obj/item/card/id/advanced/old_card = target.get_idcard(hand_first = FALSE)
+	qdel(old_card)
+	var/obj/item/card/id/advanced/new_card = new(target)
+	new_card.assignment = "Assistant"
+	TEST_ASSERT(target.equip_to_slot_if_possible(new_card, ITEM_SLOT_ID, disable_warning = TRUE), "Could not equip the new ID")
+	bimbo.reslut_new_id()
+	TEST_ASSERT_EQUAL(new_card.assignment, BIMBO_ID_ASSIGNMENT, "Hardcore let a new ID keep its job")

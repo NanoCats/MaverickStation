@@ -113,7 +113,7 @@
 	bimbo_heart_burst(get_turf(holder))
 	holder.visible_message(
 		span_userlove("Reality hiccups around [holder] in a flash of pink, and [holder.p_they()] crumple[holder.p_s()] in a giggly heap!"),
-		span_userlove("Everything goes pink and the world rewrites itself around you!"),
+		span_userlove("Everything goes pink and the world rewrites itself around you. Your clothes go with it, sealed tight and glossy and far too short, something closes snug around your throat, and your weight rocks up onto heels that were not there a second ago."),
 	)
 	holder.Unconscious(BIMBO_OVERWRITE_KNOCKOUT)
 	addtimer(CALLBACK(src, PROC_REF(wake_from_overwrite)), BIMBO_OVERWRITE_KNOCKOUT)
@@ -125,12 +125,12 @@
 	var/list/lines = list(
 		span_userlove(span_bold(span_big("Reality Overwrite"))),
 		span_userlove("You are a bimbo. You always have been. Everything before that was, like, a weird dream or whatever."),
-		span_userlove("Your job? Your ID says <b>[BIMBO_ID_ASSIGNMENT]</b>, so that's what you are. Duh. Everyone knows that."),
+		span_userlove("Your job is whatever your ID says, and your ID says <b>[BIMBO_ID_ASSIGNMENT]</b>, so that's what you are. Duh. Everyone knows that."),
 		span_userlove("Thinking is hard and looking cute is easy, so you mostly do the second one. Big words are icky, shiny things are amazing, and cute people are, like, a whole distraction."),
-		span_userlove("You are still you underneath: you can still call for help, talk to your friends, and do your best. It's just all a lot more pink now."),
+		span_userlove("And \"[BIMBO_ID_ASSIGNMENT]\" isn't a cute job title for nothing. You get paid to be looked at. You get paid to be more than looked at. You get the feeling your new workplace is the bar, or maybe the dorms, or maybe the club if the station has one..."),
 	)
 	if(hardcore)
-		lines += span_userdanger("This is permanent. Nothing on this station can undo it.")
+		lines += span_userdanger("You get the strange sense that this is excruciatingly permanent.")
 	else
 		lines += span_notice("This wears off with pentacamphor, but your clothes and your job are staying exactly how reality left them.")
 	to_chat(holder, boxed_message(jointext(lines, "<br>")))
@@ -149,7 +149,7 @@
 		var/slot = text2num(slot_text)
 		var/new_type = replacements[slot_text]
 		var/obj/item/old_item = holder.get_item_by_slot(slot)
-		if(istype(old_item, new_type) || (old_item && !can_transform(old_item)))
+		if(istype(old_item, new_type) || (old_item && (!can_transform(old_item) || is_thematic_piece(old_item))))
 			continue
 		transform_worn(old_item, new new_type(holder.drop_location()), slot)
 
@@ -157,7 +157,7 @@
 
 	for(var/slot in list(ITEM_SLOT_MASK, ITEM_SLOT_OCLOTHING))
 		var/obj/item/old_item = holder.get_item_by_slot(slot)
-		if(!old_item || !can_transform(old_item))
+		if(!old_item || !can_transform(old_item) || is_thematic_piece(old_item))
 			continue
 		if(holder.temporarilyRemoveItemFromInventory(old_item, force = TRUE, idrop = FALSE))
 			spill_contents(old_item)
@@ -181,6 +181,11 @@
 	for(var/i in 1 to config.expected_colors)
 		colors += palette[(i - 1) % length(palette) + 1]
 	suit.set_gags_colors(colors)
+	suit.lustwish_painted = TRUE
+
+/obj/item/mod/control
+	/// Painted in LustWish colors by a reality overwrite. Bimbos find it cute.
+	var/lustwish_painted = FALSE
 
 /**
  * Worn items the overwrite may replace or delete.
@@ -197,6 +202,23 @@
 		if((clothes.clothing_flags & MASKINTERNALS) && holder.internal)
 			return FALSE
 	return TRUE
+
+/**
+ * Worn pieces that already fit the look, so the overwrite leaves them on: anything from LustWish,
+ * dresses, skirts, maid outfits and heels. You picked it, and reality agrees.
+ */
+/proc/is_thematic_piece(obj/item/worn)
+	if(isnull(worn))
+		return FALSE
+	if(findtext("[worn.icon]", "lewd_items") || findtext("[worn.worn_icon]", "lewd_items"))
+		return TRUE
+	if(istype(worn, /obj/item/clothing/under/dress))
+		return TRUE
+	var/worn_name = LOWER_TEXT(worn.name)
+	for(var/word in list("skirt", "dress", "maid", "heel", "stocking", "garter", "corset", "lingerie", "bikini"))
+		if(findtext(worn_name, word))
+			return TRUE
+	return FALSE
 
 /// Swaps old_item (may be null) for new_item in a slot. Accessories move over, and anything inside drops.
 /datum/component/bimbo/proc/transform_worn(obj/item/old_item, obj/item/new_item, slot)
@@ -252,9 +274,8 @@
 			new_card.registered_account = account
 			LAZYADD(account.bank_cards, new_card)
 		SSid_access.apply_trim_to_card(new_card, /datum/id_trim/maverick_bimbo)
-		new_card.desc = BIMBO_ID_DESC
+		restyle_card(new_card)
 		new_card.update_label()
-		new_card.update_icon()
 		if(!holder.equip_to_slot_if_possible(new_card, ITEM_SLOT_ID, disable_warning = TRUE))
 			holder.put_in_hands(new_card)
 		cards += new_card
@@ -265,11 +286,13 @@
 		SSid_access.apply_trim_override(card, /datum/id_trim/maverick_bimbo, check_forged = FALSE)
 		// The label reads the real assignment, so it changes too. Access is separate and stays.
 		card.assignment = BIMBO_ID_ASSIGNMENT
-		card.desc = BIMBO_ID_DESC
+		restyle_card(card)
 		card.update_label()
-		card.update_icon()
 
 	GLOB.manifest.modify(holder.real_name, BIMBO_ID_ASSIGNMENT, BIMBO_ID_ASSIGNMENT)
+	// LustWish pays a retainer on top of the paycheck. They were hired for their body.
+	if(account)
+		account.bimbo_retainer = TRUE
 
 	var/list/obj/item/modular_computer/pdas = list()
 	for(var/obj/item/modular_computer/pda/pda in holder.get_all_contents())
@@ -283,6 +306,20 @@
 		// Plain tablet config: head and captain configs want more colors and crash the renderer with two
 		pda.set_greyscale(BIMBO_PDA_COLORS, /datum/greyscale_config/tablet)
 		pda.imprint_id(holder.real_name, BIMBO_ID_ASSIGNMENT)
+
+/**
+ * Plain cards turn LustWish black. Gold cards stay gold, as proof of how you got there.
+ * Every other special card keeps its look. All of them get the new description.
+ */
+/datum/component/bimbo/proc/restyle_card(obj/item/card/id/advanced/card)
+	if(istype(card, /obj/item/card/id/advanced/gold))
+		card.desc = BIMBO_ID_GOLD_DESC
+	else
+		card.desc = BIMBO_ID_DESC
+		if(card.type == /obj/item/card/id/advanced)
+			card.icon_state = "card_black"
+			card.assigned_icon_state = "assigned_syndicate"
+	card.update_icon()
 
 /**
  * One hexacrocin overdose roll.
