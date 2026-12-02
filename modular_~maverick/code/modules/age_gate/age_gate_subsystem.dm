@@ -264,6 +264,37 @@ SUBSYSTEM_DEF(age_gate)
 		player.ready = PLAYER_NOT_READY
 		to_chat(player, span_warning("You need to finish the welcome window before you can join a round."))
 
+/// Clears a ckey's stored age gate pass and privacy policy agreement, from the cache, the file and the database,
+/// so they are asked again on their next connect. Does not touch the vetted list, that is a separate system.
+/datum/controller/subsystem/age_gate/proc/reset_ckey(ckey)
+	ckey = ckey(ckey)
+	passed_ckeys -= ckey
+	policy_ckeys -= ckey
+	test_pass_ckeys -= ckey
+	load_data_file()
+	file_passed_ckeys -= ckey
+	file_policy_versions -= ckey
+	save_data_file()
+	if(SSdbcore.IsConnected())
+		var/datum/db_query/query = SSdbcore.NewQuery(
+			"DELETE FROM [format_table_name("privacy_policy_acceptances")] WHERE ckey = :ckey",
+			list("ckey" = ckey),
+		)
+		query.warn_execute()
+		qdel(query)
+	var/client/player = GLOB.directory[ckey]
+	if(player)
+		player.is_vetted = null // re-derive on next check, in case it was ever set from this pass
+
+ADMIN_VERB(reset_age_gate, R_ADMIN, "Reset Age Gate (ckey)", "Clears a ckey's stored age gate pass and privacy policy agreement, so they go through the welcome window again next connect. Does not touch the vetted list.", ADMIN_CATEGORY_DEBUG)
+	var/target_ckey = tgui_input_text(usr, "ckey to reset", "Reset Age Gate")
+	if(!length(target_ckey))
+		return
+	target_ckey = ckey(target_ckey)
+	SSage_gate.reset_ckey(target_ckey)
+	message_admins("[usr] reset the age gate pass for ckey [target_ckey].")
+	log_admin("[key_name(usr)] reset the age gate pass for ckey [target_ckey].")
+
 #undef AGE_GATE_POLICY_KEY
 #undef AGE_GATE_PRIVACY_KEY_PREFIX
 #undef AGE_GATE_DATA_FILE
