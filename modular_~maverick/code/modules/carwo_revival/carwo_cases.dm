@@ -1,10 +1,21 @@
 // The Carwo case in its factory yellow, now painted rather than drawn, so a gunset can match its
-// contents. Default colours reproduce the original sprite exactly.
+// contents. The default colours are as close to the original sprite as a single GAGS colour can get:
+// the authored ramp is not a scalar multiple of its lightest shade, so a neutral layer cannot
+// reproduce it exactly. See the notes in the greyscale config.
 
 #define CARWO_CASE_YELLOW "#EADB83#A52F2D"
 #define CARWO_CASE_BLUE "#396E80#A52F2D"
 
+// The stock guncase holds four things, which is one bulky gun and almost nothing else. Every Carwo
+// gunset, upstream's included, already spawns more than that by writing straight into contents, so
+// the case arrives full and cannot be repacked once you take anything out. The case is described as
+// having foam inserts for "a weapon, magazines, and gear", so let it actually hold that.
+/datum/storage/toolbox/guncase/carwo_large
+	max_slots = 10
+	max_total_storage = 20
+
 /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case
+	storage_type = /datum/storage/toolbox/guncase/carwo_large
 	greyscale_config = /datum/greyscale_config/carwo_case
 	greyscale_config_inhand_left = /datum/greyscale_config/carwo_case_lefthand
 	greyscale_config_inhand_right = /datum/greyscale_config/carwo_case_righthand
@@ -34,10 +45,11 @@
 
 	generate_items_inside(list(
 		/obj/item/ammo_box/magazine/c980_grenade/starts_empty = 2,
+		/obj/item/ammo_box/c980grenade/explosive = 1,
+		/obj/item/ammo_box/c980grenade/shrapnel = 1,
+		/obj/item/ammo_box/c980grenade/shrapnel/phosphor = 1,
 		/obj/item/ammo_box/c980grenade/smoke = 1,
 		/obj/item/ammo_box/c980grenade/riot = 1,
-		/obj/item/ammo_box/c980grenade/shrapnel = 1,
-		/obj/item/ammo_box/c980grenade/explosive = 1,
 	), src)
 
 // The rest of the catalogue in gunset form, so a Carwo weapon can be handed over ready to use
@@ -59,6 +71,8 @@
 		/obj/item/ammo_box/magazine/c40sol_rifle/starts_empty = 2,
 		/obj/item/ammo_box/c40sol = 1,
 		/obj/item/ammo_box/c40sol/pierce = 1,
+		/obj/item/ammo_box/c40sol/incendiary = 1,
+		/obj/item/ammo_box/c40sol/fragmentation = 1,
 	), src)
 
 /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/elite
@@ -75,7 +89,9 @@
 	generate_items_inside(list(
 		/obj/item/ammo_box/magazine/c40sol_rifle/standard = 1,
 		/obj/item/ammo_box/magazine/c40sol_rifle/standard/starts_empty = 2,
+		/obj/item/ammo_box/c40sol = 1,
 		/obj/item/ammo_box/c40sol/pierce = 1,
+		/obj/item/ammo_box/c40sol/incendiary = 1,
 	), src)
 
 /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/outomaties
@@ -92,7 +108,9 @@
 	generate_items_inside(list(
 		/obj/item/ammo_box/magazine/c40sol_rifle/drum = 1,
 		/obj/item/ammo_box/magazine/c40sol_rifle/drum/starts_empty = 1,
-		/obj/item/ammo_box/c40sol = 2,
+		/obj/item/ammo_box/c40sol = 1,
+		/obj/item/ammo_box/c40sol/pierce = 1,
+		/obj/item/ammo_box/c40sol/fragmentation = 1,
 	), src)
 
 /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/renoster
@@ -106,8 +124,10 @@
 	new weapon_to_spawn (src)
 
 	generate_items_inside(list(
-		/obj/item/ammo_box/advanced/s12gauge/buckshot = 1,
 		/obj/item/ammo_box/advanced/s12gauge = 1,
+		/obj/item/ammo_box/advanced/s12gauge/buckshot = 1,
+		/obj/item/ammo_box/advanced/s12gauge/incendiary = 1,
+		/obj/item/ammo_box/advanced/s12gauge/frag12 = 1,
 		/obj/item/ammo_box/advanced/s12gauge/bean = 1,
 	), src)
 
