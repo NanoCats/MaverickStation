@@ -8,3 +8,7 @@
 #define AMAS_MAX_PATH_LENGTH 250
 /// How many times an AMAS unit tries to reach a job before it gives up on it
 #define AMAS_MAX_PATH_FAILURES 5
+/// How long the function an automaton was sent for must stay healthy before the automaton goes home
+#define AMAS_RECALL_DELAY (15 MINUTES)
+/// How far away a janitor automaton notices a mess, in tiles
+#define AMAS_JANITOR_NOTICE_RANGE 12

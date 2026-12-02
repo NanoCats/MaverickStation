@@ -13,6 +13,8 @@
 	var/mob/living/silicon/robot/dispatch_unit_model
 	/// The brain that runs that cyborg
 	var/datum/amas_brain/dispatch_brain
+	/// The brain that runs an automaton sent for this function. Used when there is no cyborg. Null means no automaton either.
+	var/datum/amas_brain/dispatch_automaton_brain
 	/// Health below this counts as a shortfall. 1 means the target is fully met.
 	var/shortfall_threshold = 0.5
 	/// How long a shortfall must last before it is reported

@@ -12,7 +12,7 @@ SUBSYSTEM_DEF(amas)
 
 	/// All watchdogs, keyed by type
 	var/list/datum/amas_watchdog/watchdogs = list()
-	/// Every automaton in the round
+	/// Every automaton in the round, and the brain running it. Automatons an admin spawned by hand have no brain.
 	var/list/mob/living/carbon/human/automatons = list()
 	/// Every AMAS cyborg in the round, and the brain running it
 	var/list/mob/living/silicon/robot/units = list()
@@ -39,8 +39,8 @@ SUBSYSTEM_DEF(amas)
 /**
  * Called by a watchdog when its function has been short for longer than its grace period.
  *
- * If the watchdog has a cyborg for the job and no unit of that model is already working, AMAS builds one at a cyborg factory.
- * Otherwise the shortfall is only logged, since automaton dispatch is not built yet.
+ * AMAS sends a cyborg if the watchdog has one, otherwise an automaton on the arrivals shuttle.
+ * Nothing is sent if one is already working on that function.
  */
 /datum/controller/subsystem/amas/proc/report_shortfall(datum/amas_watchdog/watchdog)
 	if(watchdog.shortfall_reported)
@@ -48,7 +48,9 @@ SUBSYSTEM_DEF(amas)
 	watchdog.shortfall_reported = TRUE
 	if(dispatch_unit(watchdog))
 		return
-	log_game("AMAS: shortfall in [watchdog.name] ([watchdog.status_text]). Would dispatch: [watchdog.dispatch_job ? initial(watchdog.dispatch_job.title) : "nothing"].")
+	if(dispatch_automaton(watchdog))
+		return
+	log_game("AMAS: shortfall in [watchdog.name] ([watchdog.status_text]), nothing was sent.")
 
 /// Builds a cyborg for the watchdog's function. Returns the unit, or null if none was built.
 /datum/controller/subsystem/amas/proc/dispatch_unit(datum/amas_watchdog/watchdog)
@@ -83,8 +85,11 @@ SUBSYSTEM_DEF(amas)
 	SIGNAL_HANDLER
 	units -= unit
 
-/datum/controller/subsystem/amas/proc/register_automaton(mob/living/carbon/human/automaton)
-	automatons += automaton
+/datum/controller/subsystem/amas/proc/register_automaton(mob/living/carbon/human/automaton, datum/amas_brain/brain)
+	var/known = (automaton in automatons)
+	automatons[automaton] = brain
+	if(known)
+		return
 	RegisterSignal(automaton, COMSIG_QDELETING, PROC_REF(on_automaton_deleted))
 
 /datum/controller/subsystem/amas/proc/on_automaton_deleted(mob/living/carbon/human/automaton)

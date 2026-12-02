@@ -1,15 +1,16 @@
 /**
- * Runs an AMAS cyborg.
+ * Runs an AMAS body: a cyborg built at a cyborg factory, or an automaton that came in on the arrivals shuttle.
  *
  * The brain keeps a list of task types. Each tick it works the current task, or asks the task types for the next job.
  * It walks with the move manager's JPS loop and does the job once it stands next to the target.
+ * A job with a work time takes that long, the way it would for a person, and can be interrupted.
  * A player taking control of the body pauses the brain.
  */
 /datum/amas_brain
-	/// The cyborg this brain runs
-	var/mob/living/silicon/robot/body
-	/// The factory that built us. We go back to it when there is nothing to do.
-	var/obj/machinery/cyborg_factory/home
+	/// The body this brain runs, a cyborg or an automaton
+	var/mob/living/body
+	/// Where we came from: a cyborg factory, or the arrivals seat an automaton spawned on. We go back there when there is nothing to do.
+	var/atom/home
 	/// Task types this unit knows, in order of priority
 	var/list/task_types = list()
 	/// The job we are on now
@@ -20,11 +21,20 @@
 	var/datum/move_loop/has_target/jps/move_loop
 	/// Set once we reported that there is nothing left to do, so the radio is not spammed
 	var/reported_idle = FALSE
+	/// Set while a timed job is in progress, so the next tick does not start another one
+	var/working = FALSE
+	/// The watchdog this body was sent for. Null for bodies an admin spawned by hand.
+	var/datum/amas_watchdog/assignment
+	/// world.time since the assignment has been healthy, or null while it still needs us
+	var/assignment_healthy_since
+	/// Set once we are heading home to leave the station
+	var/leaving = FALSE
 
-/datum/amas_brain/New(mob/living/silicon/robot/new_body, obj/machinery/cyborg_factory/new_home)
+/datum/amas_brain/New(mob/living/new_body, atom/new_home, datum/amas_watchdog/new_assignment)
 	body = new_body
 	home = new_home
-	SSamas.register_unit(body, src)
+	assignment = new_assignment
+	register_body()
 	RegisterSignal(body, COMSIG_QDELETING, PROC_REF(on_body_deleted))
 	START_PROCESSING(SSprocessing, src)
 
@@ -34,18 +44,44 @@
 	QDEL_NULL(current_task)
 	body = null
 	home = null
+	assignment = null
 	return ..()
+
+/// Puts the body on the right AMAS roster
+/datum/amas_brain/proc/register_body()
+	if(iscyborg(body))
+		SSamas.register_unit(body, src)
+	else
+		SSamas.register_automaton(body, src)
 
 /datum/amas_brain/proc/on_body_deleted()
 	SIGNAL_HANDLER
 	qdel(src)
 
-/datum/amas_brain/process(seconds_per_tick)
+/// Whether the body can work right now. Cyborgs need charge in their cell.
+/datum/amas_brain/proc/can_work()
 	if(body.stat != STABLE || body.client || body.incapacitated)
+		return FALSE
+	if(iscyborg(body))
+		var/mob/living/silicon/robot/unit = body
+		return !!unit.cell?.charge
+	return TRUE
+
+/// The access we path with. Cyborgs open every station door, automatons only the ones on their ID.
+/datum/amas_brain/proc/get_path_access()
+	if(iscyborg(body))
+		return SSid_access.get_region_access_list(list(REGION_ALL_STATION))
+	var/obj/item/card/id/card = body.get_idcard(hand_first = FALSE)
+	return card ? card.GetAccess() : list()
+
+/datum/amas_brain/process(seconds_per_tick)
+	if(working)
+		return
+	if(!can_work())
 		stop_moving()
 		return
-	if(!body.cell?.charge)
-		stop_moving()
+
+	if(check_recall())
 		return
 
 	if(isnull(current_task))
@@ -65,8 +101,69 @@
 
 	stop_moving()
 	body.face_atom(current_task.target)
+	if(current_task.work_time)
+		INVOKE_ASYNC(src, PROC_REF(do_timed_job), current_task)
+		return
 	current_task.do_job(body)
 	finish_task()
+
+/// Works a job that takes time. A person walking off, a shove or a stun cuts it short and the task is tried again later.
+/datum/amas_brain/proc/do_timed_job(datum/amas_task/task)
+	working = TRUE
+	task.start_job(body)
+	var/finished = do_after(body, task.work_time, task.target, timed_action_flags = IGNORE_HELD_ITEM)
+	working = FALSE
+	if(QDELETED(src) || QDELETED(task) || task != current_task)
+		return
+	if(finished && task.still_needed())
+		task.do_job(body)
+	finish_task()
+
+/**
+ * Sends the body home once the function it was sent for has been healthy for a while.
+ * Real crew doing the work counts: that is what keeps the function healthy.
+ * Returns TRUE while we are on our way out.
+ */
+/datum/amas_brain/proc/check_recall()
+	if(leaving)
+		leave_station()
+		return TRUE
+	if(isnull(assignment) || iscyborg(body))
+		return FALSE
+	// Nothing is measured during warmup, so an automaton sent early by an admin stays until there is a real reading
+	if(STATION_TIME_PASSED() < assignment.warmup)
+		return FALSE
+	if(assignment.health < assignment.shortfall_threshold)
+		assignment_healthy_since = null
+		return FALSE
+	if(isnull(assignment_healthy_since))
+		assignment_healthy_since = world.time
+		return FALSE
+	if(world.time - assignment_healthy_since < AMAS_RECALL_DELAY)
+		return FALSE
+	leaving = TRUE
+	finish_task()
+	body.say(pick("Shift's covered here. Heading back out!", "Looks like you're all set. Catch the next shuttle!", "Assignment complete! Returning to Micron Control Systems."))
+	log_game("AMAS: [body.real_name] was recalled, [assignment.name] has been healthy for [DisplayTimeText(AMAS_RECALL_DELAY)].")
+	leave_station()
+	return TRUE
+
+/// Walks back to where we arrived and leaves once nobody is watching
+/datum/amas_brain/proc/leave_station()
+	if(QDELETED(home))
+		home = get_turf(body)
+	if(get_turf(body) != get_turf(home))
+		if(get_dist(body, home) <= 1)
+			stop_moving()
+			body.Move(get_turf(home), get_dir(body, home))
+		else
+			head_to(home)
+		return
+	stop_moving()
+	if(amas_is_observed(body))
+		return
+	log_game("AMAS: [body.real_name] left the station from [AREACOORD(body)].")
+	qdel(body)
 
 /// Asks each task type, in priority order, for a job. Returns a new task or null.
 /datum/amas_brain/proc/find_task()
@@ -92,7 +189,7 @@
 		repath_delay = 2 SECONDS,
 		max_path_length = AMAS_MAX_PATH_LENGTH,
 		minimum_distance = 1,
-		access = SSid_access.get_region_access_list(list(REGION_ALL_STATION)),
+		access = get_path_access(),
 		simulated_only = TRUE,
 		subsystem = SSai_movement,
 		diagonal_handling = DIAGONAL_REMOVE_CLUNKY,
@@ -162,6 +259,8 @@
 	var/datum/amas_brain/brain
 	/// What we walk to and work on
 	var/atom/target
+	/// How long the job takes once we stand next to the target. 0 means it is done at once.
+	var/work_time = 0
 
 /datum/amas_task/New(datum/amas_brain/new_brain)
 	brain = new_brain
@@ -194,8 +293,12 @@
 /datum/amas_task/proc/still_needed()
 	return !QDELETED(target) && needs_job(target)
 
-/// Does the job. The unit is standing next to the target.
-/datum/amas_task/proc/do_job(mob/living/silicon/robot/worker)
+/// Called when a timed job starts, for the flavour message. The worker is standing next to the target.
+/datum/amas_task/proc/start_job(mob/living/worker)
+	return
+
+/// Does the job. The worker is standing next to the target.
+/datum/amas_task/proc/do_job(mob/living/worker)
 	return
 
 /// Turns on sun tracking at a solar control console
