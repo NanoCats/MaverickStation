@@ -10,11 +10,17 @@
 //   hos locker            hos_primary_case         -> signature/head_of_security
 //   warden locker         laser/scatter/shotty     -> signature/warden
 
+// Anything that is a steal objective has to be spawned in populate_contents_immediate(), not
+// PopulateContents(). The closet_contents unit test enforces it. Retiring the old case still has to
+// happen in PopulateContents(), because that is where upstream spawns it and it runs second.
+/obj/structure/closet/secure_closet/quartermaster/populate_contents_immediate()
+	. = ..()
+	new /obj/item/storage/toolbox/guncase/signature/quartermaster(src)
+
 /obj/structure/closet/secure_closet/quartermaster/PopulateContents()
 	. = ..()
 	for(var/obj/item/storage/toolbox/guncase/skyrat/szot_warstory/retired in src)
 		qdel(retired)
-	new /obj/item/storage/toolbox/guncase/signature/quartermaster(src)
 
 // The blueshield closet fills itself in New() rather than PopulateContents(), so that is where this goes.
 /obj/structure/closet/secure_closet/blueshield/New()
@@ -33,11 +39,19 @@
 		qdel(retired)
 	new /obj/item/storage/toolbox/guncase/signature/head_of_security(src)
 
+/obj/structure/closet/secure_closet/warden/populate_contents_immediate()
+	. = ..()
+	new /obj/item/storage/toolbox/guncase/signature/warden(src)
+	// The kaza ruk gloves are a steal target in their own right now that the objective points at them
+	// instead of the compact shotgun, so they have to be immediate too. Upstream spawns them in
+	// PopulateContents() behind a locate() guard, which will find these and skip.
+	if(!locate(/obj/item/clothing/gloves/kaza_ruk/sec/warden) in src)
+		new /obj/item/clothing/gloves/kaza_ruk/sec/warden(src)
+
 /obj/structure/closet/secure_closet/warden/PopulateContents()
 	. = ..()
 	for(var/obj/item/gun/energy/laser/scatter/shotty/retired in src)
 		qdel(retired)
-	new /obj/item/storage/toolbox/guncase/signature/warden(src)
 
 // The head of security's weapon comes out of a signature case now, and that case carries its own
 // objective which tracks the exact gun it issued. This one would target a gun nobody is given.
