@@ -4,8 +4,7 @@
 //
 // They come as gunsets rather than bare guns, because a weapon with nothing to feed it tests nothing.
 
-// A gunset is too big for a bag, so it goes in a hand. Deliberately no var to switch this off:
-// the unit test build is at the DreamMaker variable limit and one more declaration breaks it.
+// A gunset is too big for a bag, so it goes in a hand.
 /datum/loadout_item/weaponry/insert_path_into_outfit(datum/outfit/outfit, mob/living/carbon/human/equipper, visuals_only = FALSE, loadout_placement_preference)
 	if(visuals_only)
 		return ..()
