@@ -383,6 +383,7 @@
 #include "~maverick\loadout_icons.dm"
 #include "~maverick\maxtac.dm"
 #include "~maverick\mod_gags.dm"
+#include "~maverick\mod_overslot.dm"
 #include "~maverick\multilayer_cable_mapload.dm"
 #include "~maverick\object_tf.dm"
 #include "~maverick\overlay_lighting_cells.dm"
