@@ -63,3 +63,18 @@
 	TEST_ASSERT(!bimbo.is_brainmelted(), "Brainmelted after two hits")
 	bimbo.register_pulse_hit()
 	TEST_ASSERT(bimbo.is_brainmelted(), "Three quick hits did not brainmelt")
+
+/// The hardcore onset runs its stages and ends in the reality overwrite.
+/datum/unit_test/bimbo_hardcore_onset
+
+/datum/unit_test/bimbo_hardcore_onset/Run()
+	var/mob/living/carbon/human/consistent/target = allocate(/mob/living/carbon/human/consistent)
+	target.equipOutfit(/datum/outfit/job/assistant/consistent)
+	target.gain_trauma(/datum/brain_trauma/very_special/bimbo_hardcore, TRAUMA_RESILIENCE_ABSOLUTE)
+	var/datum/component/bimbo/bimbo = target.GetComponent(/datum/component/bimbo)
+	TEST_ASSERT_NOTNULL(bimbo, "No bimbo component from the hardcore trauma")
+	TEST_ASSERT(bimbo.transforming, "The onset did not start")
+	sleep(BIMBO_HARDCORE_ONSET_STEP * 7 + 1 SECONDS)
+	TEST_ASSERT(!bimbo.transforming, "The onset never finished")
+	var/obj/item/card/id/card = target.get_idcard(hand_first = FALSE)
+	TEST_ASSERT_EQUAL(card?.assignment, BIMBO_ID_ASSIGNMENT, "The onset did not end in a reality overwrite")

@@ -71,7 +71,7 @@
 /datum/preference/color/bimbo_lipstick_color/apply_to_human(mob/living/carbon/human/target, value, datum/preferences/preferences)
 	return
 
-/// Hardcore: you start the round normal, then get permanently bimbofied a few seconds in. Nothing cures it.
+/// Hardcore: you start the round normal, then the change takes you about half a minute in. Nothing cures it.
 /datum/preference/toggle/bimbo_hardcore
 	category = PREFERENCE_CATEGORY_MANUALLY_RENDERED
 	savefile_key = "bimbo_hardcore"

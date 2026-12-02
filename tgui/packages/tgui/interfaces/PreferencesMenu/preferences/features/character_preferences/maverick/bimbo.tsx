@@ -20,6 +20,6 @@ export const bimbo_lipstick_color: Feature<string> = {
 export const bimbo_hardcore: FeatureToggle = {
   name: 'HARDCORE (permanent, no cure)',
   description:
-    'WARNING: a few seconds into the round you are permanently bimbofied at full intensity: reality overwrite, outfit, ID and all. Nothing on the station can undo it.',
+    'WARNING: about half a minute into the round the change takes you, and you are permanently bimbofied at full intensity: reality overwrite, outfit, ID and all. Nothing on the station can undo it.',
   component: CheckboxInput,
 };
