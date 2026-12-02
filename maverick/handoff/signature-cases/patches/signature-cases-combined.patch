@@ -1,0 +1,1762 @@
+diff --git a/modular_skyrat/master_files/code/game/objects/structures/crates_lockers/secure/cargo.dm b/modular_skyrat/master_files/code/game/objects/structures/crates_lockers/secure/cargo.dm
+index 3d7bc9c9..1f6c4f28 100644
+--- a/modular_skyrat/master_files/code/game/objects/structures/crates_lockers/secure/cargo.dm
++++ b/modular_skyrat/master_files/code/game/objects/structures/crates_lockers/secure/cargo.dm
+@@ -1,5 +1,5 @@
+ /obj/structure/closet/secure_closet/quartermaster/PopulateContents()
+ 	..()
+-	new /obj/item/storage/toolbox/guncase/skyrat/szot_warstory(src) // The QM's 'special' head item. Open it and pick your poison, but you only get the one.
++	new /obj/item/storage/toolbox/guncase/signature/quartermaster(src) // The QM's 'special' head item. Open it and pick your poison, but you only get the one.
+ 	new /obj/item/cargo_teleporter(src) // Adds a cargo teleporter to QM locker, so they can entice others to research it
+ 	new /obj/item/clothing/glasses/hud/security/sunglasses/guard/customs(src)
+diff --git a/modular_skyrat/modules/blueshield/code/blueshield.dm b/modular_skyrat/modules/blueshield/code/blueshield.dm
+index 2293d0de..20224ef8 100644
+--- a/modular_skyrat/modules/blueshield/code/blueshield.dm
++++ b/modular_skyrat/modules/blueshield/code/blueshield.dm
+@@ -74,7 +74,6 @@
+ 	head = /obj/item/clothing/head/beret/blueshield
+ 	box = /obj/item/storage/box/survival/security
+ 	belt = /obj/item/modular_computer/pda/crew/blueshield
+-	suit_store = /obj/item/gun/energy/e_gun/blueshield
+ 	accessory = /obj/item/clothing/accessory/bubber/acc_medal/neckpin/centcom
+ 
+ 	id_trim = /datum/id_trim/job/blueshield
+diff --git a/modular_skyrat/modules/blueshield/code/closet.dm b/modular_skyrat/modules/blueshield/code/closet.dm
+index ddae9c0c..4cf34520 100644
+--- a/modular_skyrat/modules/blueshield/code/closet.dm
++++ b/modular_skyrat/modules/blueshield/code/closet.dm
+@@ -41,7 +41,7 @@
+ 	new /obj/item/restraints/handcuffs(src)
+ //	new /obj/item/storage/medkit/tactical/blueshield(src)
+ //	new /obj/item/gun/energy/e_gun(src)
+-	new /obj/item/storage/toolbox/guncase/skyrat/pistol/ntmp5/blueshield(src)
++	new /obj/item/storage/toolbox/guncase/signature/blueshield(src)
+ 	new /obj/item/storage/bag/garment/blueshield(src)
+ //	new /obj/item/mod/control/pre_equipped/blueshield(src)
+ 	new /obj/item/storage/box/glasseskit(src)
+diff --git a/modular_zubbers/code/_globalvars/lists/maintenance_loot_oddity.dm b/modular_zubbers/code/_globalvars/lists/maintenance_loot_oddity.dm
+index 488d82c8..b733513a 100644
+--- a/modular_zubbers/code/_globalvars/lists/maintenance_loot_oddity.dm
++++ b/modular_zubbers/code/_globalvars/lists/maintenance_loot_oddity.dm
+@@ -120,5 +120,6 @@ GLOBAL_LIST_INIT(oddity_loot, list(//oddity: strange or crazy items
+ 	/obj/item/seeds/firelemon = 1,
+ 	/obj/item/clothing/head/helmet/abductor = 20,
+ 	/obj/item/disk/surgery/advanced_plastic_surgery = 10,
++	/obj/item/storage/toolbox/guncase/signature = 5,
+ 
+ ))
+diff --git a/modular_zubbers/code/datums/greyscale/config_types/signature_case.dm b/modular_zubbers/code/datums/greyscale/config_types/signature_case.dm
+new file mode 100644
+index 00000000..acb57e9e
+--- /dev/null
++++ b/modular_zubbers/code/datums/greyscale/config_types/signature_case.dm
+@@ -0,0 +1,11 @@
++/datum/greyscale_config/signature_case
++	name = "Signature Weapon Case"
++	icon_file = 'modular_zubbers/icons/obj/signature_case_gags.dmi'
++	json_config = 'modular_zubbers/code/datums/greyscale/json_configs/signature_case.json'
++
++/// The compact shell with a recolourable X on the lid. Not used by any case yet; it is here for the next one.
++/// Defaults that match the preview: "#B3B3B3#5A5D63#4A86D8" (body, latches, X).
++/datum/greyscale_config/signature_case/compact
++	name = "Signature Weapon Case (Compact)"
++	icon_file = 'modular_zubbers/icons/obj/signature_case_compact_gags.dmi'
++	json_config = 'modular_zubbers/code/datums/greyscale/json_configs/signature_case_compact.json'
+diff --git a/modular_zubbers/code/datums/greyscale/json_configs/signature_case.json b/modular_zubbers/code/datums/greyscale/json_configs/signature_case.json
+new file mode 100644
+index 00000000..e9e44f7b
+--- /dev/null
++++ b/modular_zubbers/code/datums/greyscale/json_configs/signature_case.json
+@@ -0,0 +1,94 @@
++{
++	"case_signature": [
++		{
++			"type": "icon_state",
++			"icon_state": "case_signature_body",
++			"blend_mode": "overlay",
++			"color_ids": [
++				1
++			]
++		},
++		{
++			"type": "icon_state",
++			"icon_state": "case_signature_latch",
++			"blend_mode": "overlay",
++			"color_ids": [
++				2
++			]
++		},
++		{
++			"type": "icon_state",
++			"icon_state": "case_signature_fixed",
++			"blend_mode": "overlay"
++		}
++	],
++	"case_signature_unlocked": [
++		{
++			"type": "icon_state",
++			"icon_state": "case_signature_unlocked_body",
++			"blend_mode": "overlay",
++			"color_ids": [
++				1
++			]
++		},
++		{
++			"type": "icon_state",
++			"icon_state": "case_signature_unlocked_latch",
++			"blend_mode": "overlay",
++			"color_ids": [
++				2
++			]
++		},
++		{
++			"type": "icon_state",
++			"icon_state": "case_signature_unlocked_fixed",
++			"blend_mode": "overlay"
++		}
++	],
++	"case_signature-open": [
++		{
++			"type": "icon_state",
++			"icon_state": "case_signature-open_body",
++			"blend_mode": "overlay",
++			"color_ids": [
++				1
++			]
++		},
++		{
++			"type": "icon_state",
++			"icon_state": "case_signature-open_latch",
++			"blend_mode": "overlay",
++			"color_ids": [
++				2
++			]
++		},
++		{
++			"type": "icon_state",
++			"icon_state": "case_signature-open_fixed",
++			"blend_mode": "overlay"
++		}
++	],
++	"case_signature-broken": [
++		{
++			"type": "icon_state",
++			"icon_state": "case_signature-broken_body",
++			"blend_mode": "overlay",
++			"color_ids": [
++				1
++			]
++		},
++		{
++			"type": "icon_state",
++			"icon_state": "case_signature-broken_latch",
++			"blend_mode": "overlay",
++			"color_ids": [
++				2
++			]
++		},
++		{
++			"type": "icon_state",
++			"icon_state": "case_signature-broken_fixed",
++			"blend_mode": "overlay"
++		}
++	]
++}
+diff --git a/modular_zubbers/code/datums/greyscale/json_configs/signature_case_compact.json b/modular_zubbers/code/datums/greyscale/json_configs/signature_case_compact.json
+new file mode 100644
+index 00000000..42214281
+--- /dev/null
++++ b/modular_zubbers/code/datums/greyscale/json_configs/signature_case_compact.json
+@@ -0,0 +1,126 @@
++{
++	"case_signature_compact": [
++		{
++			"type": "icon_state",
++			"icon_state": "case_signature_compact_body",
++			"blend_mode": "overlay",
++			"color_ids": [
++				1
++			]
++		},
++		{
++			"type": "icon_state",
++			"icon_state": "case_signature_compact_latch",
++			"blend_mode": "overlay",
++			"color_ids": [
++				2
++			]
++		},
++		{
++			"type": "icon_state",
++			"icon_state": "case_signature_compact_mark",
++			"blend_mode": "overlay",
++			"color_ids": [
++				3
++			]
++		},
++		{
++			"type": "icon_state",
++			"icon_state": "case_signature_compact_fixed",
++			"blend_mode": "overlay"
++		}
++	],
++	"case_signature_compact_unlocked": [
++		{
++			"type": "icon_state",
++			"icon_state": "case_signature_compact_unlocked_body",
++			"blend_mode": "overlay",
++			"color_ids": [
++				1
++			]
++		},
++		{
++			"type": "icon_state",
++			"icon_state": "case_signature_compact_unlocked_latch",
++			"blend_mode": "overlay",
++			"color_ids": [
++				2
++			]
++		},
++		{
++			"type": "icon_state",
++			"icon_state": "case_signature_compact_unlocked_mark",
++			"blend_mode": "overlay",
++			"color_ids": [
++				3
++			]
++		},
++		{
++			"type": "icon_state",
++			"icon_state": "case_signature_compact_unlocked_fixed",
++			"blend_mode": "overlay"
++		}
++	],
++	"case_signature_compact-open": [
++		{
++			"type": "icon_state",
++			"icon_state": "case_signature_compact-open_body",
++			"blend_mode": "overlay",
++			"color_ids": [
++				1
++			]
++		},
++		{
++			"type": "icon_state",
++			"icon_state": "case_signature_compact-open_latch",
++			"blend_mode": "overlay",
++			"color_ids": [
++				2
++			]
++		},
++		{
++			"type": "icon_state",
++			"icon_state": "case_signature_compact-open_mark",
++			"blend_mode": "overlay",
++			"color_ids": [
++				3
++			]
++		},
++		{
++			"type": "icon_state",
++			"icon_state": "case_signature_compact-open_fixed",
++			"blend_mode": "overlay"
++		}
++	],
++	"case_signature_compact-broken": [
++		{
++			"type": "icon_state",
++			"icon_state": "case_signature_compact-broken_body",
++			"blend_mode": "overlay",
++			"color_ids": [
++				1
++			]
++		},
++		{
++			"type": "icon_state",
++			"icon_state": "case_signature_compact-broken_latch",
++			"blend_mode": "overlay",
++			"color_ids": [
++				2
++			]
++		},
++		{
++			"type": "icon_state",
++			"icon_state": "case_signature_compact-broken_mark",
++			"blend_mode": "overlay",
++			"color_ids": [
++				3
++			]
++		},
++		{
++			"type": "icon_state",
++			"icon_state": "case_signature_compact-broken_fixed",
++			"blend_mode": "overlay"
++		}
++	]
++}
+diff --git a/modular_zubbers/code/game/gamemodes/objectives/steal.dm b/modular_zubbers/code/game/gamemodes/objectives/steal.dm
+index 07c03854..c084ca0b 100644
+--- a/modular_zubbers/code/game/gamemodes/objectives/steal.dm
++++ b/modular_zubbers/code/game/gamemodes/objectives/steal.dm
+@@ -1,17 +1,16 @@
+-/datum/objective_item/steal/hoslaser
+-	name = "the head of security's service weapon"
+-	targetitem = /obj/item/gun/energy/e_gun/hos
+-	altitems = list(/obj/item/hos_primary_case)
+-	steal_hint = "A gun case found in the Head of Security's locker."
++// The head of security's service weapon now comes out of a signature case, which has its own objective
++/datum/objective_item/steal/hoslaser/valid_objective_for(list/potential_thieves, require_owner = FALSE)
++	return FALSE
+ 
+ /datum/objective_item/steal/compactshotty
+ 	name = "the warden's kaza ruk gloves"
+-	targetitem = /obj/item/gun/ballistic/shotgun/automatic/combat/compact
+-	altitems = list(/obj/item/clothing/gloves/kaza_ruk/sec/warden)
++	targetitem = /obj/item/clothing/gloves/kaza_ruk/sec/warden
+ 	steal_hint = "A reinforced set of kaza ruk gloves found in the Warden's locker."
+ 
+-/datum/objective_item/steal/compactshotty/check_special_completion(obj/item/thing)
+-	return istype(thing, /obj/item/clothing/gloves/kaza_ruk/sec/warden)
++// Nothing targets the compact shotgun by type any more. The warden's comes out of a signature case,
++// which tracks the exact gun it hands out, and registering under a path no objective uses breaks the handler.
++/obj/item/gun/ballistic/shotgun/automatic/combat/compact/add_stealing_item_objective()
++	return
+ 
+ /datum/objective_item/steal/executive_hudsunglasses
+ 	name = "the captain's executive HUDsunglasses"
+diff --git a/modular_zubbers/code/game/objects/items/storage/toolboxes/signature_case.dm b/modular_zubbers/code/game/objects/items/storage/toolboxes/signature_case.dm
+new file mode 100644
+index 00000000..102f22c6
+--- /dev/null
++++ b/modular_zubbers/code/game/objects/items/storage/toolboxes/signature_case.dm
+@@ -0,0 +1,367 @@
++/*
++*	SIGNATURE WEAPON CASES
++*
++*	A locked case that holds a role's personal weapon. Unlock it with the right ID, pick one option from
++*	the radial, and the case unpacks around your choice. The case stays a real case afterwards: it can be
++*	locked again, it holds what it came with, and it will not take anything else.
++*
++*	To add a case, make a subtype, give it a list of /datum/signature_choice types and an access, and you
++*	are done. To add an option to an existing case, make a new choice datum and put it on the list.
++*
++*	The base type is the joke one. It turns up in maintenance once in a blue moon.
++*/
++
++/// How many things a signature case holds once it is unpacked
++#define SIGNATURE_CASE_SLOTS 6
++/// Total weight class a signature case holds, enough for a bulky weapon and its ammunition
++#define SIGNATURE_CASE_TOTAL_STORAGE 16
++/// How much of a beating the case takes before the lock gives way
++#define SIGNATURE_CASE_LOCK_STRENGTH 250
++/// What an issued signature weapon is protected from, so a steal objective can never become impossible
++#define SIGNATURE_WEAPON_PROTECTION (INDESTRUCTIBLE | LAVA_PROOF | FIRE_PROOF | ACID_PROOF)
++
++/// Cached radial previews, keyed by item type. Spawning a real item once per round is cheaper than getting the overlays wrong.
++GLOBAL_LIST_EMPTY(signature_case_previews)
++/// One instance of each /datum/signature_choice, keyed by type
++GLOBAL_LIST_EMPTY(signature_choices)
++
++/// Returns the shared instance of a signature choice type
++/proc/get_signature_choice(choice_type)
++	var/datum/signature_choice/choice = GLOB.signature_choices[choice_type]
++	if(isnull(choice))
++		choice = new choice_type
++		GLOB.signature_choices[choice_type] = choice
++	return choice
++
++/obj/item/storage/toolbox/guncase/signature
++	name = "signature weapon case"
++	desc = "A strange, banged up gun case in Jumpsuit Grey. It reeks of shitty booze and gunpowder."
++	icon = 'modular_zubbers/icons/obj/signature_case_gags.dmi'
++	icon_state = "case_signature"
++	greyscale_config = /datum/greyscale_config/signature_case
++	greyscale_colors = "#B3B3B3#5A5D63"
++	flags_1 = parent_type::flags_1 | NO_NEW_GAGS_PREVIEW_1
++	material_flags = NONE
++	max_integrity = SIGNATURE_CASE_LOCK_STRENGTH
++	resistance_flags = INDESTRUCTIBLE
++	/// If set, only an ID with this trim works the lock, and access is ignored. The gun for poor people.
++	var/datum/id_trim/required_trim = /datum/id_trim/job/assistant
++	weapon_to_spawn = null
++	extra_to_spawn = null
++	/// The options this case offers, as /datum/signature_choice types
++	var/list/choices = list(
++		/datum/signature_choice/surplus/regal_pipegun,
++		/datum/signature_choice/surplus/heroic_musket,
++	)
++	/// Things packed in no matter what gets picked
++	var/list/bonus_contents = list(
++		/obj/item/reagent_containers/cup/glass/bottle/hooch,
++		/obj/item/bedsheet/rev,
++	)
++	/// Types the case accepts back on top of whatever it was unpacked with
++	var/list/extra_holdables = list(
++		/obj/item/ammo_box,
++		/obj/item/ammo_casing/junk,
++	)
++	/// Groups this case's picks in the blackbox tally
++	var/blackbox_id = "surplus"
++	/// The steal objective that tracks this case and the weapon it hands out, if any
++	var/datum/objective_item/steal/signature_weapon/objective_item_type
++	/// Shown on examine while the case is unlocked but still unopened
++	var/unlocked_flavor = "Whatever is in here, it has been in here for a while."
++	/// Shown on examine only to someone holding the case
++	var/held_flavor = "Abstract."
++	/// Is the case's lock still engaged
++	var/case_locked = TRUE
++	/// Has a weapon been picked from the case yet
++	var/weapon_chosen = FALSE
++	/// Whether the lock has been forced open
++	var/lock_broken = FALSE
++	/// Cosmetic damage tally. The case is genuinely indestructible, so nothing here is real integrity;
++	/// it exists so the case can complain convincingly and so the lock has something to give way to.
++	var/scuffing = 0
++
++/obj/item/storage/toolbox/guncase/signature/PopulateContents()
++	return
++
++/obj/item/storage/toolbox/guncase/signature/Initialize(mapload)
++	. = ..()
++	atom_storage.set_locked(STORAGE_FULLY_LOCKED)
++	atom_storage.max_slots = SIGNATURE_CASE_SLOTS
++	atom_storage.max_total_storage = SIGNATURE_CASE_TOTAL_STORAGE
++	atom_storage.max_specific_storage = WEIGHT_CLASS_BULKY
++	register_context()
++
++/obj/item/storage/toolbox/guncase/signature/add_stealing_item_objective()
++	if(isnull(objective_item_type))
++		return
++	return add_item_to_steal(src, initial(objective_item_type.targetitem))
++
++/obj/item/storage/toolbox/guncase/signature/add_context(atom/source, list/context, obj/item/held_item, mob/user)
++	if(isnull(held_item) || lock_broken || isnull(held_item.GetID()))
++		return NONE
++	context[SCREENTIP_CONTEXT_LMB] = case_locked ? "Unlock with ID" : "Lock with ID"
++	return CONTEXTUAL_SCREENTIP_SET
++
++/// The case never actually loses integrity. It keeps its own tally of the beating instead, reports
++/// that as though it were real damage, and pops its lock when the tally gets high enough. Until a
++/// weapon has been chosen there is nothing inside to spill, so it must never be destroyed outright.
++/obj/item/storage/toolbox/guncase/signature/take_damage(damage_amount, damage_type, damage_flag, sound_effect, attack_dir, armour_penetration)
++	. = ..()
++	if(isnull(damage_amount) || damage_amount <= 0)
++		return
++	scuffing += damage_amount
++	if(scuffing < max_integrity)
++		return
++	scuffing = 0
++	break_lock()
++
++/obj/item/storage/toolbox/guncase/signature/examine(mob/user)
++	. = ..()
++	if(held_flavor && user.is_holding(src))
++		. += span_hypnophrase(held_flavor)
++	if(lock_broken)
++		. += span_notice("The lock appears to be broken.")
++	else if(!case_locked && !weapon_chosen)
++		. += span_notice(unlocked_flavor)
++	var/wear = (scuffing / max_integrity) * 100
++	switch(wear)
++		if(1 to 25)
++			. += "It looks a little scuffed."
++		if(25 to 60)
++			. += "It looks slightly damaged."
++		if(60 to 90)
++			. += "It appears heavily damaged."
++		if(90 to INFINITY)
++			. += span_warning("It's falling apart!")
++
++/// Forces the lock and leaves the case intact
++/obj/item/storage/toolbox/guncase/signature/proc/break_lock()
++	if(lock_broken)
++		return
++	lock_broken = TRUE
++	case_locked = FALSE
++	playsound(src, 'sound/effects/structure_stress/pop3.ogg', 60, TRUE)
++	atom_storage.set_locked(weapon_chosen ? STORAGE_NOT_LOCKED : STORAGE_FULLY_LOCKED)
++	update_appearance()
++
++/obj/item/storage/toolbox/guncase/signature/update_icon_state()
++	. = ..()
++	if(opened)
++		return
++	if(lock_broken)
++		icon_state = "[initial(icon_state)]-broken"
++		return
++	if(case_locked)
++		return
++	icon_state = "[initial(icon_state)]_unlocked"
++
++/// Whether this ID is allowed to work the lock
++/obj/item/storage/toolbox/guncase/signature/proc/can_unlock(obj/item/card/id/id_card)
++	if(required_trim)
++		return istype(id_card.trim, required_trim)
++	return check_access(id_card)
++
++/obj/item/storage/toolbox/guncase/signature/item_interaction(mob/living/user, obj/item/tool, list/modifiers)
++	var/obj/item/card/id/id_card = tool.GetID()
++	if(isnull(id_card))
++		return NONE
++	if(!can_unlock(id_card))
++		balloon_alert(user, "access denied!")
++		playsound(src, 'sound/machines/buzz/buzz-sigh.ogg', 30, TRUE)
++		return ITEM_INTERACT_BLOCKING
++	if(!case_locked && opened)
++		balloon_alert(user, "close the lid first!")
++		return ITEM_INTERACT_BLOCKING
++	if(lock_broken)
++		balloon_alert(user, "lock is broken!")
++		return ITEM_INTERACT_BLOCKING
++	case_locked = !case_locked
++	// the storage itself only opens up once something has actually been put in it
++	atom_storage.set_locked(case_locked || !weapon_chosen ? STORAGE_FULLY_LOCKED : STORAGE_NOT_LOCKED)
++	if(case_locked)
++		atom_storage.hide_contents(user)
++	balloon_alert(user, case_locked ? "case locked" : "case unlocked")
++	playsound(src, 'sound/machines/click.ogg', 40, TRUE)
++	update_appearance()
++	return ITEM_INTERACT_SUCCESS
++
++/obj/item/storage/toolbox/guncase/signature/attack_hand_secondary(mob/user, list/modifiers)
++	if(!weapon_chosen)
++		balloon_alert(user, "it won't budge!")
++		return SECONDARY_ATTACK_CANCEL_ATTACK_CHAIN
++	return ..()
++
++/obj/item/storage/toolbox/guncase/signature/attack_self(mob/user)
++	if(case_locked)
++		balloon_alert(user, "it's locked!")
++		return
++	if(!weapon_chosen)
++		choose_weapon(user)
++		return
++	return ..()
++
++/obj/item/storage/toolbox/guncase/signature/click_alt(mob/user)
++	if(case_locked)
++		balloon_alert(user, "it's locked!")
++		return CLICK_ACTION_BLOCKING
++	if(!weapon_chosen)
++		balloon_alert(user, "pick a weapon first!")
++		return CLICK_ACTION_BLOCKING
++	return ..()
++
++/// Offers the user a radial menu of the case's options, then unpacks the case around their choice
++/obj/item/storage/toolbox/guncase/signature/proc/choose_weapon(mob/user)
++	var/list/radial_options = list()
++	var/list/name_to_choice = list()
++	for(var/choice_type in choices)
++		var/datum/signature_choice/choice = get_signature_choice(choice_type)
++		var/datum/radial_menu_choice/option = new
++		option.image = choice.get_preview()
++		option.info = span_boldnotice(choice.blurb)
++		radial_options[choice.name] = option
++		name_to_choice[choice.name] = choice
++
++	var/picked_name = show_radial_menu(user, src, radial_options, require_near = TRUE, tooltips = TRUE, autopick_single_option = FALSE)
++	if(!picked_name || weapon_chosen || QDELETED(src))
++		return
++	if(!user.can_perform_action(src, NEED_DEXTERITY|NEED_HANDS|ALLOW_RESTING))
++		return
++	unpack(user, name_to_choice[picked_name])
++
++/// Fills the case around the chosen option and hands the signature weapon over to the steal objective
++/obj/item/storage/toolbox/guncase/signature/proc/unpack(mob/user, datum/signature_choice/choice)
++	weapon_chosen = TRUE
++	atom_storage.set_locked(STORAGE_NOT_LOCKED)
++	for(var/bonus_path in bonus_contents)
++		new bonus_path(src)
++	var/obj/item/signature_weapon = choice.unpack(src)
++
++	// the case only takes back what it came with, plus spare ammunition
++	var/list/holdable = extra_holdables.Copy()
++	for(var/obj/item/packed in src)
++		holdable |= packed.type
++	atom_storage.set_holdable(holdable)
++	// set_holdable rebuilds this from initial(name), and the abstract ammo box's name is a placeholder
++	atom_storage.can_hold_description = "whatever it was packed with, and spare ammunition"
++
++	if(signature_weapon)
++		issue_signature_weapon(signature_weapon)
++
++	// tallied so maintainers can see which option actually gets picked round to round
++	SSblackbox.record_feedback("nested tally", "signature_case_choice", 1, list(blackbox_id, choice.name))
++	user.log_message("chose [choice.name] from [src]", LOG_GAME)
++	balloon_alert(user, "case unpacked")
++	atom_storage.show_contents(user)
++
++/// Points this role's steal objective at the weapon, and protects it so the objective can always be done
++/obj/item/storage/toolbox/guncase/signature/proc/issue_signature_weapon(obj/item/signature_weapon)
++	if(isnull(objective_item_type))
++		return
++	signature_weapon.resistance_flags |= SIGNATURE_WEAPON_PROTECTION
++	var/datum/objective_item/steal/signature_weapon/objective_item = locate(objective_item_type) in GLOB.possible_items
++	objective_item?.register_issued_weapon(signature_weapon)
++
++/*
++*	CHOICES
++*/
++
++/// One option offered by a signature case
++/datum/signature_choice
++	/// Shown on the radial and in the logs. Must be unique within a case.
++	var/name = "nothing at all"
++	/// One line shown when hovering the option
++	var/blurb = "There is nothing in here."
++	/// What actually comes out of the case
++	var/obj/item/item_path
++	/// If the weapon ships inside a container, like a holster or a sheath, the weapon's own type.
++	/// The weapon, not the container, is what thieves get told to steal.
++	var/obj/item/signature_path
++	/// What the radial shows, if not item_path
++	var/obj/item/preview_path
++	/// Anything else packed alongside, as typepath = how many
++	var/list/extras
++
++/// Spawns this option into the case. Returns the signature weapon.
++/datum/signature_choice/proc/unpack(obj/item/storage/toolbox/guncase/signature/case)
++	var/obj/item/issued = new item_path(case)
++	for(var/extra_path in extras)
++		for(var/count in 1 to extras[extra_path])
++			new extra_path(case)
++	if(isnull(signature_path))
++		return issued
++	return locate(signature_path) in issued.get_all_contents()
++
++/// Returns an image of the real item, overlays and all, for the radial menu
++/datum/signature_choice/proc/get_preview()
++	var/obj/item/shown_path = preview_path || item_path
++	var/cached_appearance = GLOB.signature_case_previews[shown_path]
++	if(isnull(cached_appearance))
++		var/obj/item/sample = new shown_path()
++		cached_appearance = sample.appearance
++		GLOB.signature_case_previews[shown_path] = cached_appearance
++		qdel(sample)
++	var/image/preview = new
++	preview.appearance = cached_appearance
++	return preview
++
++/datum/signature_choice/surplus/regal_pipegun
++	name = "Regal Pipegun"
++	blurb = "A crown for the commoner. It fires whatever you can fit down the barrel, and you can fit a lot of things down this barrel."
++	item_path = /obj/item/gun/ballistic/rifle/boltaction/pipegun/prime
++	extras = list(/obj/effect/spawner/random/junk_shell = 4)
++
++/datum/signature_choice/surplus/heroic_musket
++	name = "Heroic Laser Musket"
++	blurb = "Turn the crank. Pull the trigger. Turn the crank. Pull the trigger. Turn the crank. The revolution will not be quick."
++	item_path = /obj/item/gun/energy/laser/musket/prime
++
++/*
++*	OBJECTIVES
++*/
++
++/// Steal objective for a role's signature weapon. Points at the locked case until it is opened,
++/// then follows whatever the owner took out of it.
++/datum/objective_item/steal/signature_weapon
++	name = "a strange grey gun case"
++	targetitem = /obj/item/storage/toolbox/guncase/signature
++	exists_on_map = TRUE
++	difficulty = 3
++	steal_hint = "A locked gun case. Once it has been opened, whatever its owner chose from it."
++	/// Who the weapon belongs to, for the objective text
++	var/owner_title = "nobody's"
++	/// Every weapon this role's case has handed out
++	var/list/datum/weakref/issued_weapons = list()
++
++/datum/objective_item/steal/signature_weapon/check_special_completion(obj/item/thing)
++	// another gun of the same make does not count, only the one that came out of the case
++	for(var/datum/weakref/issued_ref as anything in issued_weapons)
++		if(issued_ref.resolve() == thing)
++			return TRUE
++	// an unopened case still has the weapon in it, an emptied one is just luggage
++	if(istype(thing, /obj/item/storage/toolbox/guncase/signature))
++		var/obj/item/storage/toolbox/guncase/signature/case = thing
++		return !case.weapon_chosen
++	return FALSE
++
++/// Starts tracking a weapon that just came out of the case, and tells anyone already after it what changed
++/datum/objective_item/steal/signature_weapon/proc/register_issued_weapon(obj/item/signature_weapon)
++	issued_weapons += WEAKREF(signature_weapon)
++	altitems |= signature_weapon.type
++	name = "[signature_weapon.name], [owner_title] signature weapon"
++
++	for(var/datum/objective/steal/steal_objective in GLOB.objectives)
++		if(steal_objective.targetinfo != src)
++			continue
++		steal_objective.explanation_text = "Steal [name]."
++		for(var/datum/mind/owner as anything in steal_objective.get_owners())
++			if(isnull(owner.current))
++				continue
++			to_chat(owner.current, span_notice("Your objective has been updated: [steal_objective.explanation_text]"))
++			for(var/datum/antagonist/antag as anything in owner.antag_datums)
++				antag.update_static_data(owner.current)
++
++#undef SIGNATURE_CASE_SLOTS
++#undef SIGNATURE_CASE_TOTAL_STORAGE
++#undef SIGNATURE_CASE_LOCK_STRENGTH
++#undef SIGNATURE_WEAPON_PROTECTION
+diff --git a/modular_zubbers/code/game/objects/items/storage/toolboxes/signature_cases/blueshield.dm b/modular_zubbers/code/game/objects/items/storage/toolboxes/signature_cases/blueshield.dm
+new file mode 100644
+index 00000000..a9afbd54
+--- /dev/null
++++ b/modular_zubbers/code/game/objects/items/storage/toolboxes/signature_cases/blueshield.dm
+@@ -0,0 +1,47 @@
++// The Blueshield's choice of sidearm. One or the other, not both.
++
++/obj/item/storage/toolbox/guncase/signature/blueshield
++	name = "blueshield's weapon case"
++	desc = "A thick gun case in Blueshield blue, with a silver plaque on the lid emblazoned with a shield and the letters D.A.P. in bold."
++	icon = 'modular_zubbers/icons/obj/signature_cases.dmi'
++	icon_state = "case_blueshield"
++	greyscale_config = null
++	greyscale_colors = null
++	req_access = list(ACCESS_CAPTAIN)
++	req_one_access = null
++	required_trim = null
++	choices = list(
++		/datum/signature_choice/blueshield/x02,
++		/datum/signature_choice/blueshield/lancer,
++	)
++	bonus_contents = null
++	extra_holdables = list(/obj/item/ammo_box)
++	blackbox_id = "blueshield"
++	objective_item_type = /datum/objective_item/steal/signature_weapon/blueshield
++	unlocked_flavor = "Asset Protection would like a word about which tool suits the job."
++	held_flavor = null
++
++/datum/signature_choice/blueshield/x02
++	name = "X-02 Energy Revolver"
++	blurb = "A self-charging energy revolver with a disabler and a hellfire laser. Heavy enough to crack a skull when the cell runs dry."
++	item_path = /obj/item/gun/energy/e_gun/blueshield
++
++/datum/signature_choice/blueshield/lancer
++	name = "NT22-HCS-MP 'Lancer'"
++	blurb = "A battery-fed .22HL submachine gun, with a less-than-lethal magazine, a lethal one, a suppressor, and a note from a friend."
++	item_path = /obj/item/gun/ballistic/automatic/ntmp5
++	extras = list(
++		/obj/item/ammo_box/magazine/recharge/ntmp5 = 1,
++		/obj/item/ammo_box/magazine/recharge/ntmp5/laser = 1,
++		/obj/item/suppressor = 1,
++		/obj/item/paper/fluff/ntmp5_message = 1,
++	)
++
++/datum/objective_item/steal/signature_weapon/blueshield
++	name = "the blueshield's signature weapon case"
++	targetitem = /obj/item/storage/toolbox/guncase/signature/blueshield
++	owner_title = "the blueshield's"
++	excludefromjob = list(JOB_BLUESHIELD)
++	item_owner = list(JOB_BLUESHIELD)
++	difficulty = 4
++	steal_hint = "A blue gun case found in the Blueshield's locker. Once opened, the weapon they chose from it, which rarely leaves their side."
+diff --git a/modular_zubbers/code/game/objects/items/storage/toolboxes/signature_cases/nanotrasen_consultant.dm b/modular_zubbers/code/game/objects/items/storage/toolboxes/signature_cases/nanotrasen_consultant.dm
+new file mode 100644
+index 00000000..3b3247ee
+--- /dev/null
++++ b/modular_zubbers/code/game/objects/items/storage/toolboxes/signature_cases/nanotrasen_consultant.dm
+@@ -0,0 +1,56 @@
++// The consultant's case. Same four options it has always had, now in a case that stays a case.
++
++/obj/item/storage/toolbox/guncase/signature/nanotrasen_consultant
++	name = "consultant's weapon case"
++	desc = "A large weapon case in Central Command green, with gold latches and a gold \"N\" on the lid. It looks like it has never once been carried by its owner."
++	icon = 'modular_zubbers/icons/obj/signature_cases.dmi'
++	icon_state = "case_consultant"
++	greyscale_config = null
++	greyscale_colors = null
++	req_access = list(ACCESS_CENT_GENERAL)
++	req_one_access = null
++	required_trim = null
++	choices = list(
++		/datum/signature_choice/nanotrasen_consultant/commander_sabre,
++		/datum/signature_choice/nanotrasen_consultant/admiral_sabre,
++		/datum/signature_choice/nanotrasen_consultant/mini_egun,
++		/datum/signature_choice/nanotrasen_consultant/verdict,
++	)
++	bonus_contents = null
++	extra_holdables = list(/obj/item/ammo_box)
++	blackbox_id = "nanotrasen_consultant"
++	objective_item_type = /datum/objective_item/steal/signature_weapon/nanotrasen_consultant
++	unlocked_flavor = "Every option in here is a statement. Choose the one you want to make."
++	held_flavor = null
++
++/datum/signature_choice/nanotrasen_consultant/commander_sabre
++	name = "Commander's Sabre Replica"
++	blurb = "A beautiful sabre, coming with a green leather sheath, fashioned after those granted to the Centcom Commanders. A status symbol for the true bureaucrat. For when the sword is mightier than the pen."
++	item_path = /obj/item/storage/belt/sheath/sabre/ntc_commander
++	signature_path = /obj/item/melee/sabre/ntc
++
++/datum/signature_choice/nanotrasen_consultant/admiral_sabre
++	name = "Admiral's Sabre Replica"
++	blurb = "A beautiful sabre, coming with a black leather sheath, fashioned after those granted to Nanotrasen Admirals. A status symbol for the true bureaucrat. For when the sword is mightier than the pen."
++	item_path = /obj/item/storage/belt/sheath/sabre/ntc_admiral
++	signature_path = /obj/item/melee/sabre/ntc
++
++/datum/signature_choice/nanotrasen_consultant/mini_egun
++	name = "Miniature Energy Gun"
++	blurb = "The classic, the mini e-gun. Fits in your pocket, has a disabler and a lethal mode, and includes a flashlight. Perfect for the consultant who doesn't want to draw too much attention to themselves, but still wants to be prepared for anything."
++	item_path = /obj/item/gun/energy/e_gun/mini
++
++/datum/signature_choice/nanotrasen_consultant/verdict
++	name = "The Verdict"
++	blurb = "The Verdict, a weapon reminiscent of the other Nanotrasen Armories revolvers. It's similar to the all-slavic Unica, but with a lovely nickel polish. It is, however, much weaker and lighter than one, and uses a unique .32 caliber. Comes with a holster. Now all you're missing is a fat cigar."
++	item_path = /obj/item/storage/belt/holster/consultant
++	signature_path = /obj/item/gun/ballistic/revolver/consultant
++	preview_path = /obj/item/gun/ballistic/revolver/consultant
++
++/datum/objective_item/steal/signature_weapon/nanotrasen_consultant
++	name = "the consultant's signature weapon case"
++	targetitem = /obj/item/storage/toolbox/guncase/signature/nanotrasen_consultant
++	owner_title = "the Nanotrasen consultant's"
++	excludefromjob = list(JOB_NT_REP)
++	item_owner = list(JOB_NT_REP)
++	steal_hint = "A green gun case found in the Nanotrasen Consultant's locker. Once opened, whatever they chose from it."
+diff --git a/modular_zubbers/code/game/objects/items/storage/toolboxes/signature_cases/quartermaster.dm b/modular_zubbers/code/game/objects/items/storage/toolboxes/signature_cases/quartermaster.dm
+new file mode 100644
+index 00000000..e631addc
+--- /dev/null
++++ b/modular_zubbers/code/game/objects/items/storage/toolboxes/signature_cases/quartermaster.dm
+@@ -0,0 +1,86 @@
++// The QM's mystery war trophy. Swipe vault access, pick one Szot weapon, live with your choice.
++
++/// Odds that the Aniolek's second ammo box is armour piercing rather than plain lethal
++#define ANIOLEK_ARMOR_PIERCING_CHANCE 15
++/// How many spare magazines the Jastrzab comes packed with
++#define JASTRZAB_SPARE_MAGAZINES 2
++/// Extra mines beyond the one the case already handed over, for four in total
++#define STRAZNIK_SPARE_MINES 3
++
++/obj/item/storage/toolbox/guncase/signature/quartermaster
++	name = "\improper Szot Dynamica gun case"
++	desc = "A battered weapon case the quartermaster insists is from \"the war\", while refusing to elaborate on exactly which war. Inexplicably, security does not bother them about possession of this weapon."
++	icon = 'modular_zubbers/icons/obj/szot_case.dmi'
++	icon_state = "case_szot"
++	greyscale_config = null
++	greyscale_colors = null
++	req_access = list(ACCESS_VAULT)
++	req_one_access = null
++	required_trim = null
++	choices = list(
++		/datum/signature_choice/szot/jastrzab,
++		/datum/signature_choice/szot/aniolek,
++		/datum/signature_choice/szot/opor,
++		/datum/signature_choice/szot/straznik,
++	)
++	// it comes with the case, whatever you pick
++	bonus_contents = list(/obj/item/clothing/head/beret/szot_surplus)
++	extra_holdables = list(
++		/obj/item/ammo_box,
++		/obj/item/stock_parts/capacitor,
++		/obj/item/stock_parts/power_store/cell,
++	)
++	blackbox_id = "quartermaster"
++	objective_item_type = /datum/objective_item/steal/signature_weapon/quartermaster
++	unlocked_flavor = "The time to raise arms has come again... What kind of gun did you squirrel away in this thing anyway?"
++	held_flavor = null
++
++/datum/signature_choice/szot/jastrzab
++	name = "Jastrząb Marksman Rifle"
++	blurb = "A prototype Lanca fitted with something called \"Smart Drift Control.\" You'll still miss your ex-wife, BUT YOUR AIM IS GETTING BETTER!"
++	item_path = /obj/item/gun/ballistic/automatic/lanca/jastrzab
++	extras = list(/obj/item/ammo_box/magazine/lanca/extended = JASTRZAB_SPARE_MAGAZINES)
++
++/datum/signature_choice/szot/aniolek
++	name = "Aniołek .310 Revolver"
++	blurb = "A monstrous five-round officer's revolver chambered in .310. Failure is not an option; nor, apparently, is subtlety. WARNING: YOU MUST WEIGH AT LEAST 20KG TO FIRE THIS WEAPON SAFELY"
++	item_path = /obj/item/gun/ballistic/revolver/aniolek
++
++/// The Aniolek ships with two boxes of .310, one of which is occasionally the good stuff
++/datum/signature_choice/szot/aniolek/unpack(obj/item/storage/toolbox/guncase/signature/case)
++	. = ..()
++	new /obj/item/ammo_box/c310_cargo_box(case)
++	if(prob(ANIOLEK_ARMOR_PIERCING_CHANCE))
++		new /obj/item/ammo_box/c310_cargo_box/piercing(case)
++	else
++		new /obj/item/ammo_box/c310_cargo_box(case)
++
++/datum/signature_choice/szot/opor
++	name = "Opór Energy Sword"
++	blurb = "A near-mint-condition CIN energy sword from the days before anyone had figured out how to make one run indefinitely. Powered by a replaceable cell, and every bit as defiant as the people it was made for."
++	item_path = /obj/item/melee/energy/sword/opor
++
++/datum/signature_choice/szot/straznik
++	name = "Strażnik Energy Mine Pack"
++	blurb = "Four reusable energy mines expertly engineered to deliver \"electrothermal discouragement\" to unauthorized personnel... or anyone else you forgot to warn about them."
++	item_path = /obj/item/minespawner/straznik
++	// a mine on its own is no use, so the case hands over a working set of four
++	extras = list(/obj/item/minespawner/straznik = STRAZNIK_SPARE_MINES)
++
++/// A planted mine becomes a different object and comes back as a new one when picked up, so no single
++/// mine can be tracked for the steal objective. The case they live in is the signature item instead.
++/datum/signature_choice/szot/straznik/unpack(obj/item/storage/toolbox/guncase/signature/case)
++	..()
++	return case
++
++/datum/objective_item/steal/signature_weapon/quartermaster
++	name = "the quartermaster's signature weapon case"
++	targetitem = /obj/item/storage/toolbox/guncase/signature/quartermaster
++	owner_title = "the quartermaster's"
++	excludefromjob = list(JOB_QUARTERMASTER)
++	item_owner = list(JOB_QUARTERMASTER)
++	steal_hint = "A battered Szot Dynamica gun case kept in the Quartermaster's locker. Once opened, whatever they chose from it."
++
++#undef ANIOLEK_ARMOR_PIERCING_CHANCE
++#undef JASTRZAB_SPARE_MAGAZINES
++#undef STRAZNIK_SPARE_MINES
+diff --git a/modular_zubbers/code/game/objects/items/storage/toolboxes/signature_cases/security.dm b/modular_zubbers/code/game/objects/items/storage/toolboxes/signature_cases/security.dm
+new file mode 100644
+index 00000000..46d0d568
+--- /dev/null
++++ b/modular_zubbers/code/game/objects/items/storage/toolboxes/signature_cases/security.dm
+@@ -0,0 +1,95 @@
++// Security's two signature cases. The Head of Security gets a choice of service weapon, the Warden gets a choice of shotgun.
++
++/obj/item/storage/toolbox/guncase/signature/head_of_security
++	name = "head of security's service weapon case"
++	desc = "A compact, official-issue weapon case in Nanotrasen navy, with a silver \"N\" on the lid and red security latches. Somebody has polished the latches."
++	icon = 'modular_zubbers/icons/obj/signature_cases.dmi'
++	icon_state = "case_hos"
++	greyscale_config = null
++	greyscale_colors = null
++	req_access = list(ACCESS_HOS)
++	req_one_access = null
++	required_trim = null
++	choices = list(
++		/datum/signature_choice/head_of_security/x01,
++		/datum/signature_choice/head_of_security/compact_shotgun,
++		/datum/signature_choice/head_of_security/smart_pistol,
++		/datum/signature_choice/head_of_security/the_law,
++	)
++	bonus_contents = null
++	extra_holdables = list(/obj/item/ammo_box)
++	blackbox_id = "head_of_security"
++	objective_item_type = /datum/objective_item/steal/signature_weapon/head_of_security
++	unlocked_flavor = "One of these is your service weapon. The rest go back to the armory."
++	held_flavor = null
++
++/datum/signature_choice/head_of_security/x01
++	name = "X-01 MultiPhase Energy Gun"
++	blurb = "The Head of Security's unique three-mode energy gun."
++	item_path = /obj/item/gun/energy/e_gun/hos/hos_primary
++
++/datum/signature_choice/head_of_security/compact_shotgun
++	name = "Compact Shotgun"
++	blurb = "A miniaturized combat shotgun."
++	item_path = /obj/item/gun/ballistic/shotgun/automatic/combat/compact/hos_primary
++
++/datum/signature_choice/head_of_security/smart_pistol
++	name = "Smart Pistol"
++	blurb = "A Murphy-pattern pistol that fires past mindshield-implanted targets."
++	item_path = /obj/item/gun/ballistic/automatic/pistol/sec_glock/smart
++
++/datum/signature_choice/head_of_security/the_law
++	name = "The Law"
++	blurb = "The Law, a modified Detective Special that hits harder than standard models. Comes holstered."
++	item_path = /obj/item/storage/belt/holster/detective/full/ert/the_law
++	signature_path = /obj/item/gun/ballistic/revolver/c38/the_law
++	preview_path = /obj/item/gun/ballistic/revolver/c38/the_law
++
++/datum/objective_item/steal/signature_weapon/head_of_security
++	name = "the head of security's service weapon case"
++	targetitem = /obj/item/storage/toolbox/guncase/signature/head_of_security
++	owner_title = "the head of security's"
++	excludefromjob = list(JOB_HEAD_OF_SECURITY)
++	item_owner = list(JOB_HEAD_OF_SECURITY)
++	difficulty = 4
++	steal_hint = "A navy gun case found in the Head of Security's locker. Once opened, the service weapon they chose from it, which is usually on their person."
++
++/obj/item/storage/toolbox/guncase/signature/warden
++	name = "warden's shotgun case"
++	desc = "A heavy weapon case in armory crimson, with a silver \"N\" on the lid. It smells faintly of gun oil and confiscated contraband."
++	icon = 'modular_zubbers/icons/obj/signature_cases.dmi'
++	icon_state = "case_warden"
++	greyscale_config = null
++	greyscale_colors = null
++	req_access = list(ACCESS_ARMORY)
++	req_one_access = null
++	required_trim = null
++	choices = list(
++		/datum/signature_choice/warden/compact_shotgun,
++		/datum/signature_choice/warden/disabler_shotgun,
++	)
++	bonus_contents = null
++	extra_holdables = list(/obj/item/ammo_box)
++	blackbox_id = "warden"
++	objective_item_type = /datum/objective_item/steal/signature_weapon/warden
++	unlocked_flavor = "The armory keeps the good stuff. You keep the better stuff."
++	held_flavor = null
++
++/datum/signature_choice/warden/compact_shotgun
++	name = "Compact Combat Shotgun"
++	blurb = "A miniaturized combat shotgun, back where it belongs. Small enough for a belt, loud enough for a riot."
++	item_path = /obj/item/gun/ballistic/shotgun/automatic/combat/compact
++
++/datum/signature_choice/warden/disabler_shotgun
++	name = "Warden's Disabler Shotgun"
++	blurb = "A combat shotgun gutted and refitted with an internal disabler. It never needs shells, and it never quite feels like enough."
++	item_path = /obj/item/gun/energy/laser/scatter/shotty/warden
++
++/datum/objective_item/steal/signature_weapon/warden
++	name = "the warden's signature weapon case"
++	targetitem = /obj/item/storage/toolbox/guncase/signature/warden
++	owner_title = "the warden's"
++	excludefromjob = list(JOB_WARDEN)
++	item_owner = list(JOB_WARDEN)
++	difficulty = 4
++	steal_hint = "A crimson gun case found in the Warden's locker. Once opened, the shotgun they chose from it."
+diff --git a/modular_zubbers/code/game/objects/structures/crates_lockers/closets/secure/security.dm b/modular_zubbers/code/game/objects/structures/crates_lockers/closets/secure/security.dm
+index 0e0ed813..fa0d78e5 100644
+--- a/modular_zubbers/code/game/objects/structures/crates_lockers/closets/secure/security.dm
++++ b/modular_zubbers/code/game/objects/structures/crates_lockers/closets/secure/security.dm
+@@ -12,22 +12,21 @@
+ 	projectile_damage_multiplier = 0.75
+ 
+ /obj/item/clothing/gloves/kaza_ruk/sec/warden/add_stealing_item_objective()
+-	return add_item_to_steal(src, /obj/item/gun/ballistic/shotgun/automatic/combat/compact)
++	return add_item_to_steal(src, /obj/item/clothing/gloves/kaza_ruk/sec/warden)
+ 
+ /obj/structure/closet/secure_closet/hos/populate_contents_immediate()
+ 	. = ..()
+ 	var/obj/item/gun/energy/e_gun/hos/original_primary = locate(/obj/item/gun/energy/e_gun/hos) in src
+ 	if(original_primary)
+ 		qdel(original_primary)
+-	new /obj/item/hos_primary_case(src)
++	new /obj/item/storage/toolbox/guncase/signature/head_of_security(src)
+ 
+ /obj/structure/closet/secure_closet/warden/PopulateContents()
+ 	. = ..()
+ 	new /obj/item/stamp/warden(src)
+ 	if(!locate(/obj/item/clothing/gloves/kaza_ruk/sec/warden) in src)
+ 		new /obj/item/clothing/gloves/kaza_ruk/sec/warden(src)
+-	if(!locate(/obj/item/gun/energy/laser/scatter/shotty) in src)
+-		new /obj/item/gun/energy/laser/scatter/shotty/warden(src)
++	new /obj/item/storage/toolbox/guncase/signature/warden(src)
+ 
+ /obj/structure/closet/secure_closet/warden/populate_contents_immediate()
+ 	. = ..()
+diff --git a/modular_zubbers/code/modules/jobs/job_types/nanotrasen_consultant.dm b/modular_zubbers/code/modules/jobs/job_types/nanotrasen_consultant.dm
+index f639777f..cf96823f 100644
+--- a/modular_zubbers/code/modules/jobs/job_types/nanotrasen_consultant.dm
++++ b/modular_zubbers/code/modules/jobs/job_types/nanotrasen_consultant.dm
+@@ -69,7 +69,6 @@
+ 	head = /obj/item/clothing/head/nanotrasen_consultant
+ 	backpack_contents = list(
+ 		/obj/item/melee/baton/telescopic = 1,
+-		/obj/item/consultant/weapon_case = 1
+ 		)
+ 
+ 	skillchips = list(/obj/item/skillchip/disk_verifier)
+@@ -180,6 +179,7 @@
+ 	new /obj/item/storage/photo_album/personal(src)
+ 	new /obj/item/bedsheet/centcom(src)
+ 	new /obj/item/storage/bag/garment/nanotrasen_consultant(src)
++	new /obj/item/storage/toolbox/guncase/signature/nanotrasen_consultant(src)
+ 
+ 
+ /obj/item/pen/fountain/green
+@@ -230,90 +230,3 @@
+ 		/obj/item/gun/ballistic/revolver/consultant = 1,
+ 		/obj/item/stamp/void = 1,
+ 	), src)
+-
+-/obj/item/consultant/weapon_case
+-	name = "consultant's weapon case"
+-	desc = "A secure case containing the consultant's trustworthy weapon."
+-	icon = 'modular_skyrat/modules/modular_weapons/icons/obj/gunsets.dmi'
+-	icon_state = "guncase"
+-	worn_icon = 'modular_skyrat/modules/modular_weapons/icons/mob/worn/cases.dmi'
+-	worn_icon_state = "darkcase"
+-	material_flags = NONE
+-	w_class = WEIGHT_CLASS_NORMAL
+-	var/redeemed = FALSE
+-
+-/obj/item/consultant/weapon_case/click_alt(mob/user)
+-	try_redeem(user)
+-	return CLICK_ACTION_SUCCESS
+-
+-/obj/item/consultant/weapon_case/attack_self(mob/user)
+-	try_redeem(user)
+-
+-/obj/item/consultant/weapon_case/proc/try_redeem(mob/user)
+-	if(redeemed || QDELETED(src))
+-		return
+-	if(!isliving(user))
+-		return
+-	var/mob/living/redeemer = user
+-	if(redeemer.incapacitated)
+-		return
+-
+-	var/static/list/options
+-	if(!options)
+-
+-		var/datum/radial_menu_choice/centcomsabre_option = new
+-		centcomsabre_option.image = image(icon = 'modular_zubbers/icons/obj/weapons/melee.dmi', icon_state = "cc-sheath-full")
+-		centcomsabre_option.info = span_boldnotice("A beautiful sabre, coming with a green leather sheath, fashioned after those granted to the Centcom Commanders. A status symbol for the true bureaucrat. For when the sword is mightier than the pen.")
+-
+-		var/datum/radial_menu_choice/admiralsabre_option = new
+-		admiralsabre_option.image = image(icon = 'modular_zubbers/icons/obj/weapons/melee.dmi', icon_state = "admiral-sheath-full")
+-		admiralsabre_option.info = span_boldnotice("A beautiful sabre, coming with a black leather sheath, fashioned after those granted to Nanotrasen Admirals. A status symbol for the true bureaucrat. For when the sword is mightier than the pen.")
+-
+-		var/datum/radial_menu_choice/miniegun_option = new
+-		miniegun_option.image = image(icon = 'icons/obj/weapons/guns/energy.dmi', icon_state = "mini")
+-		miniegun_option.info = span_boldnotice("The classic, the mini e-gun. Fits in your pocket, has a disabler and a lethal mode, and includes a flashlight. Perfect for the consultant who doesn't want to draw too much attention to themselves, but still wants to be prepared for anything.")
+-
+-		var/datum/radial_menu_choice/verdict_option = new
+-		verdict_option.image = image(icon = 'modular_zubbers/icons/obj/weapons/guns/ballistic.dmi', icon_state = "niimconsultantrevolver")
+-		verdict_option.info = span_boldnotice("The Verdict, a weapon reminiscent of the other Nanotrasen Armories revolvers. It's similar to the all-slavic Unica, but with a lovely nickel polish. It is, however, much weaker and lighter than one, and uses a unique .32 caliber. Comes with a holster. Now all you're missing is a fat cigar.")
+-
+-		options = list(
+-			"Commander's Sabre Replica" = centcomsabre_option,
+-			"Admiral's Sabre Replica" = admiralsabre_option,
+-			"Miniature Energy Gun" = miniegun_option,
+-			"The Verdict" = verdict_option,
+-		)
+-
+-	var/selection = show_radial_menu(redeemer, src, options, custom_check = CALLBACK(src, PROC_REF(check_redeem_menu), redeemer), radius = 38, require_near = TRUE, tooltips = TRUE)
+-	if(!selection || redeemed || QDELETED(src))
+-		return
+-
+-	var/spawn_path
+-	switch(selection)
+-		if("Commander's Sabre Replica")
+-			spawn_path = /obj/item/storage/belt/sheath/sabre/ntc_commander
+-		if("Admiral's Sabre Replica")
+-			spawn_path = /obj/item/storage/belt/sheath/sabre/ntc_admiral
+-		if("Miniature Energy Gun")
+-			spawn_path = /obj/item/gun/energy/e_gun/mini
+-		if("The Verdict")
+-			spawn_path = /obj/item/storage/belt/holster/consultant
+-		else
+-			return
+-
+-	redeemed = TRUE
+-	var/obj/item/chosen_item = new spawn_path(drop_location())
+-	redeemer.put_in_hands(chosen_item)
+-	balloon_alert(redeemer, "selected [LOWER_TEXT(selection)]")
+-	qdel(src)
+-
+-/obj/item/consultant/weapon_case/proc/check_redeem_menu(mob/living/redeemer)
+-	if(!istype(redeemer))
+-		return FALSE
+-	if(redeemer.incapacitated)
+-		return FALSE
+-	if(QDELETED(src) || redeemed)
+-		return FALSE
+-	if(!redeemer.Adjacent(src))
+-		return FALSE
+-	return TRUE
+diff --git a/modular_zubbers/code/modules/projectiles/guns/ballistic/case.dm b/modular_zubbers/code/modules/projectiles/guns/ballistic/case.dm
+index d6f6bc8b..1157e1fa 100644
+--- a/modular_zubbers/code/modules/projectiles/guns/ballistic/case.dm
++++ b/modular_zubbers/code/modules/projectiles/guns/ballistic/case.dm
+@@ -12,17 +12,6 @@
+ 	new /obj/item/gun/ballistic/automatic/ntmp5(src)
+ 	new /obj/item/ammo_box/magazine/recharge/ntmp5(src)
+ 
+-/obj/item/storage/toolbox/guncase/skyrat/pistol/ntmp5/blueshield
+-	name = "\improper DAP NT22-HCS-MP 'Lancer' case"
+-	desc = "A thick gun case with foam inserts laid out to fit a weapon, magazines, and gear securely. On the top is a silver plaque, emblazoned with the symbol of a shield with D.A.P. written on it in bold."
+-
+-/obj/item/storage/toolbox/guncase/skyrat/pistol/ntmp5/blueshield/PopulateContents()
+-	new /obj/item/gun/ballistic/automatic/ntmp5(src)
+-	new /obj/item/ammo_box/magazine/recharge/ntmp5(src)
+-	new /obj/item/ammo_box/magazine/recharge/ntmp5/laser(src)
+-	new /obj/item/suppressor(src)
+-	new /obj/item/paper/fluff/ntmp5_message(src)
+-
+ /obj/item/paper/fluff/ntmp5_message
+ 	name = "message from a friend"
+ 	default_raw_text = {"Agent,
+@@ -35,277 +24,6 @@ Stay sharp.
+ <br>
+ -*A Friend in Asset Protection*"}
+ 
+-/// Odds that the Aniolek's second ammo box is armour piercing rather than plain lethal
+-#define ANIOLEK_ARMOR_PIERCING_CHANCE 15
+-/// How many spare magazines a magazine fed pick comes packed with
+-#define SZOT_CASE_SPARE_MAGAZINES 2
+-/// Extra mines beyond the one the radial already handed over, for four in total
+-#define SZOT_CASE_SPARE_MINES 3
+-
+-/// A line apiece for the radial menu, so the quartermaster knows what they are choosing between
+-GLOBAL_LIST_INIT(szot_case_blurbs, list(
+-	/obj/item/gun/ballistic/automatic/lanca/jastrzab = "A prototype Lanca fitted with something called \
+-		\"Smart Drift Control.\" You'll still miss your ex-wife, BUT YOUR AIM IS GETTING BETTER!",
+-	/obj/item/gun/ballistic/revolver/aniolek = "A monstrous five-round officer's revolver chambered in \
+-		.310. Failure is not an option; nor, apparently, is subtlety. WARNING: YOU MUST WEIGH AT LEAST \
+-		20KG TO FIRE THIS WEAPON SAFELY",
+-	/obj/item/melee/energy/sword/opor = "A near-mint-condition CIN energy sword from the days before \
+-		anyone had figured out how to make one run indefinitely. Powered by a replaceable cell, and \
+-		every bit as defiant as the people it was made for.",
+-	/obj/item/minespawner/straznik = "Four reusable energy mines expertly engineered to deliver \
+-		\"electrothermal discouragement\" to unauthorized personnel... or anyone else you forgot to \
+-		warn about them.",
+-))
+-
+-// The QM's mystery war trophy. Swipe vault access, pick one Szot gun, live with your choice.
+-
+-/obj/item/storage/toolbox/guncase/skyrat/szot_warstory
+-	name = "\improper Szot Dynamica gun case"
+-	desc = "A battered weapon case the quartermaster insists is from \"the war\", while refusing to elaborate on exactly which war. Inexplicably, security does not bother them about possession of this weapon."
+-	icon = 'modular_zubbers/icons/obj/szot_case.dmi'
+-	icon_state = "case_szot"
+-	req_access = list(ACCESS_VAULT)
+-	weapon_to_spawn = null
+-	extra_to_spawn = null
+-	/// Is the case's lock still engaged
+-	var/case_locked = TRUE
+-	/// Has a weapon been picked from the case yet
+-	var/gun_chosen = FALSE
+-	/// Guns offered by the case, associated to the magazine that comes with them (null for the Bobr, it gets shell boxes instead)
+-	/// Whether the lock has been forced open
+-	var/lock_broken = FALSE
+-	/// Cosmetic damage tally. The case is genuinely indestructible, so nothing here is real integrity;
+-	/// it exists so the case can complain convincingly and so the lock has something to give way to.
+-	var/scuffing = 0
+-
+-	var/static/list/weapon_choices = list(
+-		/obj/item/gun/ballistic/automatic/lanca/jastrzab = /obj/item/ammo_box/magazine/lanca/extended,
+-		/obj/item/gun/ballistic/revolver/aniolek = null,
+-		/obj/item/melee/energy/sword/opor = null,
+-		/obj/item/minespawner/straznik = null,
+-	)
+-
+-/obj/item/storage/toolbox/guncase/skyrat/szot_warstory/PopulateContents()
+-	return
+-
+-/obj/item/storage/toolbox/guncase/skyrat/szot_warstory/Initialize(mapload)
+-	. = ..()
+-	atom_storage.set_locked(STORAGE_FULLY_LOCKED)
+-	atom_storage.max_slots = 6 // a gun, its ammunition, and the beret, with room to shuffle
+-	max_integrity = 250
+-	integrity_failure = 0.4
+-	resistance_flags |= INDESTRUCTIBLE
+-	atom_storage.max_total_storage = 16
+-	atom_storage.set_holdable(list(
+-		/obj/item/ammo_box,
+-		/obj/item/gun/ballistic/automatic/lanca,
+-		/obj/item/gun/ballistic/automatic/miecz,
+-		/obj/item/gun/ballistic/automatic/pistol/plasma_marksman,
+-		/obj/item/gun/ballistic/automatic/pistol/plasma_thrower,
+-		/obj/item/gun/ballistic/automatic/wylom,
+-		/obj/item/gun/ballistic/revolver/aniolek,
+-		/obj/item/gun/ballistic/revolver/shotgun_revolver,
+-		/obj/item/clothing/head/beret/szot_surplus,
+-		/obj/item/melee/energy/sword/opor,
+-		/obj/item/minespawner/straznik,
+-		/obj/item/stock_parts/capacitor,
+-		/obj/item/stock_parts/power_store/cell,
+-	))
+-	// set_holdable rebuilds this from initial(name), and the abstract ammo box's name is a placeholder
+-	atom_storage.can_hold_description = "Szot Dynamica weapons, their ammunition, and one very tired beret"
+-	register_context()
+-
+-/obj/item/storage/toolbox/guncase/skyrat/szot_warstory/add_context(atom/source, list/context, obj/item/held_item, mob/user)
+-	if(isnull(held_item) || lock_broken || isnull(held_item.GetID()))
+-		return NONE
+-	context[SCREENTIP_CONTEXT_LMB] = case_locked ? "Unlock with ID" : "Lock with ID"
+-	return CONTEXTUAL_SCREENTIP_SET
+-
+-/// The case never actually loses integrity. It keeps its own tally of the beating instead, reports
+-/// that as though it were real damage, and pops its lock when the tally gets high enough. Until a
+-/// weapon has been chosen there is nothing inside to spill, so it must never be destroyed outright.
+-/obj/item/storage/toolbox/guncase/skyrat/szot_warstory/take_damage(damage_amount, damage_type, damage_flag, sound_effect, attack_dir, armour_penetration)
+-	. = ..()
+-	if(isnull(damage_amount) || damage_amount <= 0)
+-		return
+-	scuffing += damage_amount
+-	if(scuffing < max_integrity)
+-		return
+-	scuffing = 0
+-	break_lock()
+-
+-/obj/item/storage/toolbox/guncase/skyrat/szot_warstory/examine(mob/user)
+-	. = ..()
+-	if(lock_broken)
+-		. += span_notice("The lock appears to be broken.")
+-	else if(!case_locked && !gun_chosen)
+-		. += span_notice("The time to raise arms has come again... What kind of gun did you squirrel away in this thing anyway?")
+-	var/wear = (scuffing / max_integrity) * 100
+-	switch(wear)
+-		if(1 to 25)
+-			. += "It looks a little scuffed."
+-		if(25 to 60)
+-			. += "It looks slightly damaged."
+-		if(60 to 90)
+-			. += "It appears heavily damaged."
+-		if(90 to INFINITY)
+-			. += span_warning("It's falling apart!")
+-
+-/// Forces the lock and leaves the case intact
+-/obj/item/storage/toolbox/guncase/skyrat/szot_warstory/proc/break_lock()
+-	if(lock_broken)
+-		return
+-	lock_broken = TRUE
+-	case_locked = FALSE
+-	playsound(src, 'sound/effects/structure_stress/pop3.ogg', 60, TRUE)
+-	atom_storage.set_locked(gun_chosen ? STORAGE_NOT_LOCKED : STORAGE_FULLY_LOCKED)
+-	update_appearance()
+-
+-/obj/item/storage/toolbox/guncase/skyrat/szot_warstory/update_icon()
+-	. = ..()
+-	if(opened)
+-		return
+-	if(lock_broken)
+-		icon_state = "[initial(icon_state)]-broken"
+-		return
+-	if(case_locked)
+-		return
+-	icon_state = "[initial(icon_state)]_unlocked"
+-
+-/obj/item/storage/toolbox/guncase/skyrat/szot_warstory/item_interaction(mob/living/user, obj/item/tool, list/modifiers)
+-	var/obj/item/card/id/id_card = tool.GetID()
+-	if(isnull(id_card))
+-		return NONE
+-	if(!check_access(id_card))
+-		balloon_alert(user, "access denied!")
+-		playsound(src, 'sound/machines/buzz/buzz-sigh.ogg', 30, TRUE)
+-		return ITEM_INTERACT_BLOCKING
+-	if(!case_locked && opened)
+-		balloon_alert(user, "close the lid first!")
+-		return ITEM_INTERACT_BLOCKING
+-	if(lock_broken)
+-		balloon_alert(user, "lock is broken!")
+-		return ITEM_INTERACT_BLOCKING
+-	case_locked = !case_locked
+-	// the storage itself only opens up once something has actually been put in it
+-	atom_storage.set_locked(case_locked || !gun_chosen ? STORAGE_FULLY_LOCKED : STORAGE_NOT_LOCKED)
+-	if(case_locked)
+-		atom_storage.hide_contents(user)
+-	balloon_alert(user, case_locked ? "case locked" : "case unlocked")
+-	playsound(src, 'sound/machines/click.ogg', 40, TRUE)
+-	update_icon()
+-	return ITEM_INTERACT_SUCCESS
+-
+-/obj/item/storage/toolbox/guncase/skyrat/szot_warstory/attack_hand_secondary(mob/user, list/modifiers)
+-	if(!gun_chosen)
+-		balloon_alert(user, "it won't budge!")
+-		return SECONDARY_ATTACK_CANCEL_ATTACK_CHAIN
+-	return ..()
+-
+-/obj/item/storage/toolbox/guncase/skyrat/szot_warstory/attack_self(mob/user)
+-	if(case_locked)
+-		balloon_alert(user, "it's locked!")
+-		return
+-	if(!gun_chosen)
+-		choose_weapon(user)
+-		return
+-	return ..()
+-
+-/obj/item/storage/toolbox/guncase/skyrat/szot_warstory/click_alt(mob/user)
+-	if(case_locked)
+-		balloon_alert(user, "it's locked!")
+-		return CLICK_ACTION_BLOCKING
+-	if(!gun_chosen)
+-		balloon_alert(user, "pick a weapon first!")
+-		return CLICK_ACTION_BLOCKING
+-	return ..()
+-
+-/// Offers the user a radial menu of the case's guns, then unpacks the case around their choice
+-/obj/item/storage/toolbox/guncase/skyrat/szot_warstory/proc/choose_weapon(mob/user)
+-	var/list/radial_options = list()
+-	var/list/name_to_path = list()
+-	for(var/obj/item/gun_path as anything in weapon_choices)
+-		var/gun_name = initial(gun_path.name)
+-		if(ispath(gun_path, /obj/item/minespawner/straznik))
+-			gun_name = "Strażnik Energy Mine Pack"
+-		var/datum/radial_menu_choice/option = new
+-		option.image = image(icon = initial(gun_path.icon), icon_state = initial(gun_path.icon_state))
+-		option.info = span_boldnotice(GLOB.szot_case_blurbs[gun_path])
+-		radial_options[gun_name] = option
+-		name_to_path[gun_name] = gun_path
+-
+-	var/choice = show_radial_menu(user, src, radial_options, require_near = TRUE, tooltips = TRUE)
+-	if(!choice || gun_chosen || QDELETED(src))
+-		return
+-	if(!user.can_perform_action(src, NEED_DEXTERITY|NEED_HANDS|ALLOW_RESTING))
+-		return
+-
+-	gun_chosen = TRUE
+-	atom_storage.set_locked(STORAGE_NOT_LOCKED)
+-	// it comes with the case, whatever you pick
+-	new /obj/item/clothing/head/beret/szot_surplus(src)
+-	// tallied so maintainers can see which option actually gets picked round to round
+-	SSblackbox.record_feedback("tally", "szot_case_choice", 1, "[choice]")
+-	user.log_message("chose [choice] from [src]", LOG_GAME)
+-
+-	var/obj/item/picked_gun = name_to_path[choice]
+-	new picked_gun(src)
+-
+-	var/magazine_path = weapon_choices[picked_gun]
+-	if(magazine_path)
+-		for(var/spare in 1 to SZOT_CASE_SPARE_MAGAZINES)
+-			new magazine_path(src)
+-	else if(ispath(picked_gun, /obj/item/gun/ballistic/revolver/aniolek))
+-		unpack_strilka()
+-	else if(ispath(picked_gun, /obj/item/melee/energy/sword/opor))
+-		return
+-	else if(ispath(picked_gun, /obj/item/minespawner/straznik))
+-		unpack_mines()
+-	else
+-		unpack_shells()
+-
+-	balloon_alert(user, "case unpacked")
+-	atom_storage.show_contents(user)
+-
+-/// A mine on its own is no use, so the case hands over a working set of four
+-/obj/item/storage/toolbox/guncase/skyrat/szot_warstory/proc/unpack_mines()
+-	for(var/spare in 1 to SZOT_CASE_SPARE_MINES)
+-		new /obj/item/minespawner/straznik(src)
+-
+-/// The Aniolek ships with two boxes of .310, one of which is occasionally the good stuff.
+-/obj/item/storage/toolbox/guncase/skyrat/szot_warstory/proc/unpack_strilka()
+-	new /obj/item/ammo_box/c310_cargo_box(src)
+-	if(prob(ANIOLEK_ARMOR_PIERCING_CHANCE))
+-		new /obj/item/ammo_box/c310_cargo_box/piercing(src)
+-	else
+-		new /obj/item/ammo_box/c310_cargo_box(src)
+-
+-/// The Bobr feeds from shell boxes instead of magazines. One guaranteed beanbag box,
+-/// one box of workhorse lethals, and one surprise from the bottom of the crate.
+-/obj/item/storage/toolbox/guncase/skyrat/szot_warstory/proc/unpack_shells()
+-	new /obj/item/ammo_box/advanced/s12gauge/bean(src)
+-
+-	var/workhorse_box = pick_weight(list(
+-		/obj/item/ammo_box/advanced/s12gauge/buckshot = 5,
+-		/obj/item/ammo_box/advanced/s12gauge = 5,
+-		/obj/item/ammo_box/advanced/s12gauge/hunter = 2,
+-		/obj/item/ammo_box/advanced/s12gauge/frangible = 1,
+-		/obj/item/ammo_box/advanced/s12gauge/flechette = 1,
+-	))
+-	new workhorse_box(src)
+-
+-	var/sleeper_box = pick_weight(list(
+-		/obj/item/ammo_box/advanced/s12gauge/buckshot = 6,
+-		/obj/item/ammo_box/advanced/s12gauge = 4,
+-		/obj/item/ammo_box/advanced/s12gauge/flechette = 3,
+-		/obj/item/ammo_box/advanced/s12gauge/honkshot = 2,
+-		/obj/item/ammo_box/advanced/s12gauge/incendiary = 2,
+-		/obj/item/ammo_box/advanced/s12gauge/dragonsbreath = 2,
+-		/obj/item/ammo_box/advanced/s12gauge/laser = 2,
+-		/obj/item/ammo_box/advanced/s12gauge/pulse = 2,
+-	))
+-	new sleeper_box(src)
+-
+ // Donk Co's contribution to the 12 gauge arms race, boxed for your convenience
+ 
+ /obj/item/ammo_box/advanced/s12gauge/donk
+@@ -317,7 +35,3 @@ GLOBAL_LIST_INIT(szot_case_blurbs, list(
+ 	ammo_type = /obj/item/ammo_casing/shotgun/flechette/donk
+ 	// must match /datum/design/advancedgaugeboxes_donk exactly or the design_mats unit test fails
+ 	custom_materials = list(/datum/material/plastic = SHEET_MATERIAL_AMOUNT * 35, /datum/material/iron = SHEET_MATERIAL_AMOUNT * 10)
+-
+-#undef ANIOLEK_ARMOR_PIERCING_CHANCE
+-#undef SZOT_CASE_SPARE_MAGAZINES
+-#undef SZOT_CASE_SPARE_MINES
+diff --git a/modular_zubbers/code/modules/security/sec_vouchers_vendor.dm b/modular_zubbers/code/modules/security/sec_vouchers_vendor.dm
+index 297e78dc..4822d230 100644
+--- a/modular_zubbers/code/modules/security/sec_vouchers_vendor.dm
++++ b/modular_zubbers/code/modules/security/sec_vouchers_vendor.dm
+@@ -21,24 +21,6 @@
+ 
+ #define HOS_PRIMARY_MARKINGS " This one's markings indicate that it was issued to the Head of Security."
+ 
+-/proc/retarget_hos_primary_objectives(obj/item/weapon_path, objective_name)
+-	for(var/datum/objective/objective as anything in GLOB.objectives)
+-		if(!istype(objective, /datum/objective/steal))
+-			continue
+-		var/datum/objective/steal/steal_objective = objective
+-		if(!istype(steal_objective.targetinfo, /datum/objective_item/steal/hoslaser))
+-			continue
+-
+-		steal_objective.steal_target = weapon_path
+-		steal_objective.explanation_text = "Steal [objective_name], the head of security's service weapon."
+-
+-		for(var/datum/mind/owner as anything in steal_objective.get_owners())
+-			if(!owner.current)
+-				continue
+-			to_chat(owner.current, span_notice("Your objective has been updated: [steal_objective.explanation_text]"))
+-			for(var/datum/antagonist/antag as anything in owner.antag_datums)
+-				antag.update_static_data(owner.current)
+-
+ /obj/item/gun/energy/e_gun/hos/hos_primary
+ 	desc = parent_type::desc + HOS_PRIMARY_MARKINGS
+ 
+@@ -123,105 +105,6 @@
+ 		/obj/item/gun/ballistic/revolver/c38/the_law = 1,
+ 	), src)
+ 
+-/obj/item/hos_primary_case
+-	name = "head of security's service weapon case"
+-	desc = "A secure gun case containing one of the Head of Security's service weapons."
+-	icon = 'modular_skyrat/modules/modular_weapons/icons/obj/gunsets.dmi'
+-	icon_state = "guncase"
+-	worn_icon = 'modular_skyrat/modules/modular_weapons/icons/mob/worn/cases.dmi'
+-	worn_icon_state = "darkcase"
+-	material_flags = NONE
+-	w_class = WEIGHT_CLASS_NORMAL
+-	/// Prevents double redemption if two interactions race each other.
+-	var/redeemed = FALSE
+-
+-/obj/item/hos_primary_case/click_alt(mob/user)
+-	try_redeem(user)
+-	return CLICK_ACTION_SUCCESS
+-
+-/obj/item/hos_primary_case/attack_self(mob/user)
+-	try_redeem(user)
+-
+-/obj/item/hos_primary_case/add_stealing_item_objective()
+-	return add_item_to_steal(src, /obj/item/gun/energy/e_gun/hos)
+-
+-/obj/item/hos_primary_case/proc/try_redeem(mob/user)
+-	if(redeemed || QDELETED(src))
+-		return
+-	if(!isliving(user))
+-		return
+-	var/mob/living/redeemer = user
+-	if(redeemer.incapacitated)
+-		return
+-
+-	var/static/list/primary_options
+-	if(!primary_options)
+-		var/datum/radial_menu_choice/x01_option = new
+-		x01_option.image = image(icon = 'icons/obj/weapons/guns/energy.dmi', icon_state = "hoslaser")
+-		x01_option.info = span_boldnotice("The Head of Security's unique three-mode energy gun.")
+-
+-		var/datum/radial_menu_choice/shotgun_option = new
+-		shotgun_option.image = image(icon = 'icons/obj/weapons/guns/ballistic.dmi', icon_state = "cshotgunc")
+-		shotgun_option.info = span_boldnotice("A miniaturized combat shotgun.")
+-
+-		var/datum/radial_menu_choice/smart_pistol_option = new
+-		smart_pistol_option.image = image(icon = 'modular_skyrat/modules/modular_weapons/icons/obj/company_and_or_faction_based/nanotrasen_system_inc/pistol.dmi', icon_state = "firefly")
+-		smart_pistol_option.info = span_boldnotice("A Murphy-pattern pistol that fires past mindshield-implanted targets.")
+-
+-		var/datum/radial_menu_choice/the_law_option = new
+-		the_law_option.image = image(icon = 'modular_zubbers/icons/obj/weapons/hos_revolver.dmi', icon_state = "the_law")
+-		the_law_option.info = span_boldnotice("The Law, an modified Detective Special that hits harder than standard models.")
+-
+-		primary_options = list(
+-			"X-01 MultiPhase Energy Gun" = x01_option,
+-			"Compact Shotgun" = shotgun_option,
+-			"Smart Pistol" = smart_pistol_option,
+-			"The Law" = the_law_option,
+-		)
+-
+-	var/selection = show_radial_menu(redeemer, src, primary_options, custom_check = CALLBACK(src, PROC_REF(check_redeem_menu), redeemer), radius = 38, require_near = TRUE, tooltips = TRUE)
+-	if(!selection || redeemed || QDELETED(src))
+-		return
+-
+-	var/spawn_path
+-	var/objective_path
+-	var/objective_name
+-	switch(selection)
+-		if("X-01 MultiPhase Energy Gun")
+-			spawn_path = /obj/item/gun/energy/e_gun/hos/hos_primary
+-			objective_name = "the X-01 MultiPhase Energy Gun"
+-		if("Compact Shotgun")
+-			spawn_path = /obj/item/gun/ballistic/shotgun/automatic/combat/compact/hos_primary
+-			objective_name = "the compact shotgun"
+-		if("Smart Pistol")
+-			spawn_path = /obj/item/gun/ballistic/automatic/pistol/sec_glock/smart
+-			objective_name = "the Smart Pistol"
+-		if("The Law")
+-			spawn_path = /obj/item/storage/belt/holster/detective/full/ert/the_law
+-			objective_path = /obj/item/gun/ballistic/revolver/c38/the_law
+-			objective_name = "\"The Law\""
+-		else
+-			return
+-
+-	objective_path ||= spawn_path
+-	redeemed = TRUE
+-	var/obj/item/chosen_item = new spawn_path(drop_location())
+-	redeemer.put_in_hands(chosen_item)
+-	retarget_hos_primary_objectives(objective_path, objective_name)
+-	balloon_alert(redeemer, "selected [LOWER_TEXT(selection)]")
+-	qdel(src)
+-
+-/obj/item/hos_primary_case/proc/check_redeem_menu(mob/living/redeemer)
+-	if(!istype(redeemer))
+-		return FALSE
+-	if(redeemer.incapacitated)
+-		return FALSE
+-	if(QDELETED(src) || redeemed)
+-		return FALSE
+-	if(!redeemer.Adjacent(src))
+-		return FALSE
+-	return TRUE
+-
+ #undef HOS_PRIMARY_MARKINGS
+ 
+ /obj/machinery/vending/security/Initialize(mapload)
+diff --git a/modular_zubbers/icons/obj/signature_case_compact_gags.dmi b/modular_zubbers/icons/obj/signature_case_compact_gags.dmi
+new file mode 100644
+index 0000000000000000000000000000000000000000..3d8103a358cac446af25a85253847bebbcf3f98e
+GIT binary patch
+literal 1438
+zcmV;P1!4M$P)<h;3K|Lk000e1NJLTq00961002M;1^@s6^<AmH0002bdQ@0+L}hbh
+za%pgMX>V=-0C=3G)V&UaAQXn-S+3$l=QjOYT^dc}P;bE?9F?eG0Q+<IO^R`B6VC?2
+z_a;0830(7AQ9^bv*aNLoMnejh{eeYKC4C1eoKGz3P_>;87w5T0NFf&7VdYe-xt}do
+z!i*CazN(FU$1IY{I!NKjqQ>$O!};HK;9hiF$0N7>)@`F+D7TJhJs8oWBt3nNkPOxe
+z1!Ij+RCZ=UO%VwJibg09Btn3sP+QXz9hL-1Vrft;mc&nu1oATbekLEfNpDmon`(Rj
+z00fFjL_t(|UhUmIPuoBkz;PS(1E4BUb?J!ckfjqy6)-b(>5!>g*ve);10!s(F?s01
+z6roOlD#6r&4n>TWDq4anzCo%d;f(Q1l8f))ocsTzDx}0l_7gvMKHp0a0000000000
+z0001hX%QA3$ol$vZ*_Im=rNw0oCKXtr||E=EyUj+FS3WKg1@q|V&g3INCIvn{(hM;
+zdAQ5V%c1;J`^>(db{7{HJ)w>>`+nLH|N6y0R|CjOU(jb~XUUfvc}GV_kNz|JeiEM>
+zjpUr~-rhd>Efnz|pN;sx{`4k^|MkHy<MAJv0CcDXp}sV}C5$MF!YGRRC4aNo48kz%
+zzprZN{k#4yb`QT+-IZ0u-%k8L?tB=;|6td6{EQ|5445eS(>A|-=hW7S>G*%yJhXQ7
+zBNKp5DV{C)eX9v%OaAoxNhA0i)&4Z%KRz4rw^8j+8<_wwJ{$LdsE<0vKUXr@dJJ@W
+zdP-k_8X*3D$<+X)1CaCqSXx@Lawa;Rj+Onw4C3#XTmq0Ddy1(faDINC)BxZ%;_sKC
+zZ2<BZOPvm##vozh`Eje&>aDG<1;@w7K^(_g4QW-j#Q^c2euW7jT?#024?ih&|F26f
+z{&u_F-z<(}t<9@!>pSA_kHQ3??gP`Rj15rR7JadXk&<7iR~=Qh^&Ro|htaVB0P2Ou
+zfOv$*fPTr{0^ASRH9qKv`2gyH_yYg{000000000$tqollz{IfN^hiLa1P9zQa$Nwq
+zfU8Q4BVb(sz#*j*f~1G@nxKXgGa<-$7T-3F_Qt&Y`9o_sHT=MwfDUWSy$Tw0^TBQR
+zru0>e`pj+jufs=)=R^W<n7Xjl1zh$j%6>Q42MGYhNB|C#l3y-fsR@+5s*AtuGr%w;
+z0EbEGJ<bI_EJ08M012R`r~$w>Y5)#<t{Q-v6vQOvgK!fGz+tNOU#Mh|eI52Y)rhFW
+z){H>+=m+8$5`e>`;jhXQfTwQ#XKl!bRiWi;Wnyhe+e#M(+1}nZ+7V^aslk2aO2-`&
+z>pS?u#@c{$bMwh{*zMjJ@61&?C!pzm`%<+uz0YY@$DV+yx2JEbLMu@eg;5mcRtc_Z
+zVPUbqi*EO(>aKE1#{!t{vMY1V2Lbnhn10!sKvh>)msNLBs&p)XX=*@_>BKV4?(Y7T
+z9^UNi%jEZEKbxSlBphu34{ZS1n!u#7uu<(#qY<#C(#fIhXFM$%Z2-2B0BTA~eI0+U
+zf9rgFBH7x4PVHeDs5Ss4``$$)fSM?};8n?Q@)kg?3utO-_$+P#-9iGWDO<My=>=R(
+zC4uy;P;g6WKLFF{2cU0QHUBAY0m3j$8n1M#^CtQav|6p6Eb}faJ;!mZ)sR+YTb~rx
+z0HhR<jzC*mTgge+?HH8ZR(EM|vA4I^Yq#6M{{DWjv9Y1`1*o#E3!bwhP*JQTflq4E
+z<S!S$#9zd5to7%sZ0nQ41i<?6ek1<=nDOUO0c7Q>)wV{1scInIf!#*@{Zcv>!1QTg
+sJa|3aCurgi0000000000008y$AJ;voX0)zT4gdfE07*qoM6N<$g0n8JrT_o{
+
+literal 0
+HcmV?d00001
+
+diff --git a/modular_zubbers/icons/obj/signature_case_gags.dmi b/modular_zubbers/icons/obj/signature_case_gags.dmi
+new file mode 100644
+index 0000000000000000000000000000000000000000..405dff76a059d1de357e8b44417976f381770056
+GIT binary patch
+literal 1426
+zcmV;D1#S9?P)<h;3K|Lk000e1NJLTq00961002M;1^@s6^<AmH0002DdQ@0+L}hbh
+za%pgMX>V=-0C=38(!C0UFcgO2*<8gz=a&AhS&C8|>Mck#M-#M3Nn(HQzR-wU3!d$K
+z!wb)FGB_8PvV#0tvIjb^tpN_F?T#f+ErS9M#{)|g>RyF7d=LSFL)r?Dwb#87VRBeE
+zR=!h~NbNju*t4W_;)e15)r=yvYHif%7s|EKWJcQ#C`rsECV7{d0^is>8VWjw6mTp_
+z*v8p`$emLXcy9laGbpP3`{y6Rw(!sy@K+fC00fpvL_t(|UhUmIPa829!11H%2S62}
+z>e3O>p-U$sRgjsfONUI|U@Ie2J^&-#VC$5jOQ*~MRf4HYha$!<RSBy44N^T9e0p-{
+zdkMKa8~p!C(S<lBi4#Beoqgvh0ssKvSqbkW16jMfyVISWooIV|JKEaXYNUuRFE69>
+z^YiHJ>?|6MMqbptr;U74-~rK<Ur0r5iUgQDQy+o=0RX`>Eq}M$ZKYMdxVV@~p^ru*
+z=VkxI`8xpM3;_TL7y$qX7y$qX7y$qXSTYJ=hC(zMuQcRH=^~2q`ZNye3(6lZ!~q~Z
+z4r-&uFBg`R*NbsbA5i{ona1kq=qMhZYnqu1<bzh`0qF5nGX@%xk85km59`zIZ7XBV
+zTIl8f;={|N{C|J`l_~$b2|2AbND}aUm;@v^2GEk@w{PMb+<1TdF232=cE6e=yVLTT
+zO}<7|t@Hp8MF-!$Qw$D$Iry6U>SiWjTg)!84>JJ^13+E-{ULVywflDaDgS!dy8W0b
+z3;_D9s6|hZSSBxKmMOz!@**5@0LVKHQYyXtkj!=wRr31K1@Zyq4_D#<pvUZW%OS%R
+zLbi*ZBb}F5pA(H4${(&|Mgdk7{idYi>NNRV-_mJX-v6}e_xsb6lar}z)9Fp5`G)du
+zp9EmjV70-^c>uZ<GR$MPw4wsjA26M_?8EnZy=ZT5FMbQd;c)KzXd=xQl)qb2{xT8h
+z@bEBc_|g-D>PoYH*M>BH^7}tMJ&pGF_vaenCeo6FfVQEK!C(--FWb@Rq9fFjX3}M=
+z_w~)=d4(_@kK@-gTdj#SUr_#T*~-7{H=d_TK3{(SOauY~7I!hK%tf!0Zx=>%jq-OZ
+z<noVq0nA+Jw!Q|=2AoIvyG8i}0000000000000000001ZVCK#@-hB1CmGc3ve*S3v
+z+V}vnG8YA1>pYLvI_uHx<fhVARDG^I?{@Ns?*Z_HB>>DSzp1E2+jM0v%QFis1OUJn
+znE+razw`v8vKDPM{oGlvAe$F}U#vZVyb7ES23nPXK@R}%i?s(J6;)K-nqvTEdE|Kj
+z{Nc?gfNg<Bec?p8XyYP^@^VEYU}mld;A(iT$~D=FuC!VvC$Be4Gy|^81%Sso51`xa
+zCOw@H7b@*^)|2@ilgSNpFpyw*@IY*AY{s8-!f_ZVnE>$b-`|A`Xm#~jk}vPRA?aw}
+z_4QTzFADF~(gV;zBk%rw)V1FqVz*zT+mAf81c0Vm^<~z$UnVaQipl|?tdg6S|313_
+zW?i=Q66CV_usmkAi>Q)UuUQC$C=&p5MX!21VA)*&J!Y?ifLVc9w&~zdCNHl9hO!lk
+zflw4K4l2RG+=}SumEAA1qUh&J#nox@x4xy*w7mam)9?4EvJA6q)9Fp50WNtl5lGmU
+zOE!<$(o73)qg(iN-m=!e*Xu>HKD!tWhjahFi8R2a%EthjW?P?qFc`!yYa0zHTZ7%C
+z%U18}o5yWIMU2Pexvkbj8sJjlE&zbX&5LQFRn7&dli3ZpTNWA!mKVDKtj`Vr00000
+g0000006;DN16qyVD9X9c<p2Nx07*qoM6N<$f_{Uh{Qv*}
+
+literal 0
+HcmV?d00001
+
+diff --git a/modular_zubbers/icons/obj/signature_cases.dmi b/modular_zubbers/icons/obj/signature_cases.dmi
+new file mode 100644
+index 0000000000000000000000000000000000000000..499f5bf5f013d9dd7f37bebac2e752b6a8c63e1d
+GIT binary patch
+literal 3289
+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
+CqEP+-
+
+literal 0
+HcmV?d00001
+
+diff --git a/tgstation.dme b/tgstation.dme
+index a6c78726..fd25c726 100644
+--- a/tgstation.dme
++++ b/tgstation.dme
+@@ -9336,6 +9336,7 @@
+ #include "modular_zubbers\code\datums\elements\examine_when_worn.dm"
+ #include "modular_zubbers\code\datums\elements\inorganic_rejection.dm"
+ #include "modular_zubbers\code\datums\elements\nanite_organ.dm"
++#include "modular_zubbers\code\datums\greyscale\config_types\signature_case.dm"
+ #include "modular_zubbers\code\datums\greyscale\config_types\szot_dynamica.dm"
+ #include "modular_zubbers\code\datums\greyscale\config_types\szot_jastrzab.dm"
+ #include "modular_zubbers\code\datums\greyscale\config_types\szot_opor.dm"
+@@ -9562,6 +9563,11 @@
+ #include "modular_zubbers\code\game\objects\items\storage\garment.dm"
+ #include "modular_zubbers\code\game\objects\items\storage\medkit.dm"
+ #include "modular_zubbers\code\game\objects\items\storage\toolboxes\guncase_lid.dm"
++#include "modular_zubbers\code\game\objects\items\storage\toolboxes\signature_case.dm"
++#include "modular_zubbers\code\game\objects\items\storage\toolboxes\signature_cases\blueshield.dm"
++#include "modular_zubbers\code\game\objects\items\storage\toolboxes\signature_cases\nanotrasen_consultant.dm"
++#include "modular_zubbers\code\game\objects\items\storage\toolboxes\signature_cases\quartermaster.dm"
++#include "modular_zubbers\code\game\objects\items\storage\toolboxes\signature_cases\security.dm"
+ #include "modular_zubbers\code\game\objects\items\tanks\tank_types.dm"
+ #include "modular_zubbers\code\game\objects\items\tools\engineering\crowbar.dm"
+ #include "modular_zubbers\code\game\objects\items\tools\engineering\screwdriver.dm"

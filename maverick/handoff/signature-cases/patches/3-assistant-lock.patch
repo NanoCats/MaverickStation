@@ -1,0 +1,79 @@
+diff --git a/modular_zubbers/code/game/objects/items/storage/toolboxes/signature_case.dm b/modular_zubbers/code/game/objects/items/storage/toolboxes/signature_case.dm
+index 7e41c723..102f22c6 100644
+--- a/modular_zubbers/code/game/objects/items/storage/toolboxes/signature_case.dm
++++ b/modular_zubbers/code/game/objects/items/storage/toolboxes/signature_case.dm
+@@ -44,7 +44,8 @@ GLOBAL_LIST_EMPTY(signature_choices)
+ 	material_flags = NONE
+ 	max_integrity = SIGNATURE_CASE_LOCK_STRENGTH
+ 	resistance_flags = INDESTRUCTIBLE
+-	req_one_access = list(ACCESS_MAINT_TUNNELS)
++	/// If set, only an ID with this trim works the lock, and access is ignored. The gun for poor people.
++	var/datum/id_trim/required_trim = /datum/id_trim/job/assistant
+ 	weapon_to_spawn = null
+ 	extra_to_spawn = null
+ 	/// The options this case offers, as /datum/signature_choice types
+@@ -157,6 +158,8 @@ GLOBAL_LIST_EMPTY(signature_choices)
+ 
+ /// Whether this ID is allowed to work the lock
+ /obj/item/storage/toolbox/guncase/signature/proc/can_unlock(obj/item/card/id/id_card)
++	if(required_trim)
++		return istype(id_card.trim, required_trim)
+ 	return check_access(id_card)
+ 
+ /obj/item/storage/toolbox/guncase/signature/item_interaction(mob/living/user, obj/item/tool, list/modifiers)
+diff --git a/modular_zubbers/code/game/objects/items/storage/toolboxes/signature_cases/blueshield.dm b/modular_zubbers/code/game/objects/items/storage/toolboxes/signature_cases/blueshield.dm
+index b7a11a50..a9afbd54 100644
+--- a/modular_zubbers/code/game/objects/items/storage/toolboxes/signature_cases/blueshield.dm
++++ b/modular_zubbers/code/game/objects/items/storage/toolboxes/signature_cases/blueshield.dm
+@@ -9,6 +9,7 @@
+ 	greyscale_colors = null
+ 	req_access = list(ACCESS_CAPTAIN)
+ 	req_one_access = null
++	required_trim = null
+ 	choices = list(
+ 		/datum/signature_choice/blueshield/x02,
+ 		/datum/signature_choice/blueshield/lancer,
+diff --git a/modular_zubbers/code/game/objects/items/storage/toolboxes/signature_cases/nanotrasen_consultant.dm b/modular_zubbers/code/game/objects/items/storage/toolboxes/signature_cases/nanotrasen_consultant.dm
+index 8bca6147..3b3247ee 100644
+--- a/modular_zubbers/code/game/objects/items/storage/toolboxes/signature_cases/nanotrasen_consultant.dm
++++ b/modular_zubbers/code/game/objects/items/storage/toolboxes/signature_cases/nanotrasen_consultant.dm
+@@ -9,6 +9,7 @@
+ 	greyscale_colors = null
+ 	req_access = list(ACCESS_CENT_GENERAL)
+ 	req_one_access = null
++	required_trim = null
+ 	choices = list(
+ 		/datum/signature_choice/nanotrasen_consultant/commander_sabre,
+ 		/datum/signature_choice/nanotrasen_consultant/admiral_sabre,
+diff --git a/modular_zubbers/code/game/objects/items/storage/toolboxes/signature_cases/quartermaster.dm b/modular_zubbers/code/game/objects/items/storage/toolboxes/signature_cases/quartermaster.dm
+index 0c843bcc..e631addc 100644
+--- a/modular_zubbers/code/game/objects/items/storage/toolboxes/signature_cases/quartermaster.dm
++++ b/modular_zubbers/code/game/objects/items/storage/toolboxes/signature_cases/quartermaster.dm
+@@ -16,6 +16,7 @@
+ 	greyscale_colors = null
+ 	req_access = list(ACCESS_VAULT)
+ 	req_one_access = null
++	required_trim = null
+ 	choices = list(
+ 		/datum/signature_choice/szot/jastrzab,
+ 		/datum/signature_choice/szot/aniolek,
+diff --git a/modular_zubbers/code/game/objects/items/storage/toolboxes/signature_cases/security.dm b/modular_zubbers/code/game/objects/items/storage/toolboxes/signature_cases/security.dm
+index 3e580e89..46d0d568 100644
+--- a/modular_zubbers/code/game/objects/items/storage/toolboxes/signature_cases/security.dm
++++ b/modular_zubbers/code/game/objects/items/storage/toolboxes/signature_cases/security.dm
+@@ -9,6 +9,7 @@
+ 	greyscale_colors = null
+ 	req_access = list(ACCESS_HOS)
+ 	req_one_access = null
++	required_trim = null
+ 	choices = list(
+ 		/datum/signature_choice/head_of_security/x01,
+ 		/datum/signature_choice/head_of_security/compact_shotgun,
+@@ -62,6 +63,7 @@
+ 	greyscale_colors = null
+ 	req_access = list(ACCESS_ARMORY)
+ 	req_one_access = null
++	required_trim = null
+ 	choices = list(
+ 		/datum/signature_choice/warden/compact_shotgun,
+ 		/datum/signature_choice/warden/disabler_shotgun,
