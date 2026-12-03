@@ -388,6 +388,7 @@
 #include "~maverick\object_tf.dm"
 #include "~maverick\overlay_lighting_cells.dm"
 #include "~maverick\personal_effects.dm"
+#include "~maverick\sign_indestructible_walls.dm"
 #include "~maverick\succubus_burst.dm"
 // MAVERICK EDIT END
 // SKYRAT EDIT START

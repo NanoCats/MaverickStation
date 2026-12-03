@@ -191,7 +191,7 @@
 	return ITEM_INTERACT_SUCCESS
 
 /obj/item/sign/interact_with_atom(atom/interacting_with, mob/living/user, list/modifiers)
-	if(!iswallturf(interacting_with) && !istype(interacting_with, /obj/structure/tram))
+	if(!iswallturf(interacting_with) && !isindestructiblewall(interacting_with) && !istype(interacting_with, /obj/structure/tram)) // MAVERICK EDIT CHANGE - Interlink and CentCom walls are indestructible, and signs and flags could not go on them. ORIGINAL: if(!iswallturf(interacting_with) && !istype(interacting_with, /obj/structure/tram))
 		return NONE
 	var/turf/target_turf = interacting_with
 	var/turf/user_turf = get_turf(user)
