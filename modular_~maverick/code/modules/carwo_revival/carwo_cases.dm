@@ -6,7 +6,7 @@
 #define CARWO_CASE_YELLOW "#EADB83#A52F2D"
 /// SolGov teal hull with darker latches, the colour of the guns inside, so a gunset matches its contents
 /// until somebody paints it otherwise.
-#define CARWO_CASE_SOLGOV "#30638D#24394F"
+#define CARWO_CASE_SOLGOV "#396E80#2A3F4A"
 /// The livery for the gunsets Maverick adds: the surplus signature case's shell, which is greyscale
 /// all the way down, so the colour you pick is the colour you get. Skyrat's yellow originals keep their
 /// own warm art. The shell has no inhand sprite of its own, so these fall back to the plain gun case's.

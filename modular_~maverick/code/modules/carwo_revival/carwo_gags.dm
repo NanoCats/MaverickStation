@@ -2,11 +2,22 @@
 // rebuilt as GAGS layers so the default is the original and anyone who liked the grey can set it.
 // The sights ride their own colour channel.
 
-#define CARWO_DEFAULT_COLORS "#30638D#77BD5D"
+#define CARWO_DEFAULT_COLORS "#396E80#77BD5D"
+/// The Sindano's own sprite uses a darker navy ramp than the rest of the family. This is the lowest colour
+/// that reaches both that ramp and the family one its inhands use, so every shade lands exactly.
+#define CARWO_SINDANO_COLORS "#486E80#77BD5D"
+// The layers are solved so these defaults reproduce the original art pixel for pixel. The spawn menu
+// and map editor read the compile time icon, so point it at sheets rendered from the same layers at the
+// same defaults: what the menu shows is what spawns. Variants with their own paint go back to upstream.
+#define CARWO_PREVIEW_48 'modular_~maverick/icons/obj/carwo_preview_48.dmi'
+#define CARWO_PREVIEW_32 'modular_~maverick/icons/obj/carwo_preview_32.dmi'
+#define CARWO_UPSTREAM_48 'modular_skyrat/modules/modular_weapons/icons/obj/company_and_or_faction_based/carwo_defense_systems/guns48x.dmi'
+#define CARWO_UPSTREAM_32 'modular_skyrat/modules/modular_weapons/icons/obj/company_and_or_faction_based/carwo_defense_systems/guns32x.dmi'
 
 // Battle rifle, marksman and machinegun all inherit from here.
 
 /obj/item/gun/ballistic/automatic/sol_rifle
+	icon = CARWO_PREVIEW_48
 	greyscale_config = /datum/greyscale_config/carwo_defense_systems_48
 	greyscale_config_worn = /datum/greyscale_config/carwo_defense_systems_worn
 	greyscale_config_inhand_left = /datum/greyscale_config/carwo_defense_systems_lefthand
@@ -22,6 +33,7 @@
 // The tacticool black variants are a deliberate look, so they keep their own sprites.
 
 /obj/item/gun/ballistic/automatic/sol_rifle/evil
+	icon = CARWO_UPSTREAM_48
 	greyscale_config = null
 	greyscale_config_worn = null
 	greyscale_config_inhand_left = null
@@ -33,10 +45,11 @@
 // Sindano
 
 /obj/item/gun/ballistic/automatic/sol_smg
+	icon = CARWO_PREVIEW_32
 	greyscale_config = /datum/greyscale_config/carwo_defense_systems_32
 	greyscale_config_inhand_left = /datum/greyscale_config/carwo_defense_systems_lefthand
 	greyscale_config_inhand_right = /datum/greyscale_config/carwo_defense_systems_righthand
-	greyscale_colors = CARWO_DEFAULT_COLORS
+	greyscale_colors = CARWO_SINDANO_COLORS
 	flags_1 = parent_type::flags_1 | IS_PLAYER_COLORABLE_1 | NO_NEW_GAGS_PREVIEW_1
 
 /obj/item/gun/ballistic/automatic/sol_smg/Initialize(mapload)
@@ -45,6 +58,7 @@
 		AddElement(/datum/element/gags_recolorable)
 
 /obj/item/gun/ballistic/automatic/sol_smg/evil
+	icon = CARWO_UPSTREAM_32
 	greyscale_config = null
 	greyscale_config_inhand_left = null
 	greyscale_config_inhand_right = null
@@ -55,6 +69,7 @@
 // Kiboko
 
 /obj/item/gun/ballistic/automatic/sol_grenade_launcher
+	icon = CARWO_PREVIEW_48
 	greyscale_config = /datum/greyscale_config/carwo_defense_systems_48
 	greyscale_config_worn = /datum/greyscale_config/carwo_defense_systems_worn
 	greyscale_config_inhand_left = /datum/greyscale_config/carwo_defense_systems_lefthand
@@ -75,6 +90,7 @@
 		AddElement(/datum/element/gags_recolorable)
 
 /obj/item/gun/ballistic/automatic/sol_grenade_launcher/evil
+	icon = CARWO_UPSTREAM_48
 	greyscale_config = null
 	greyscale_config_worn = null
 	greyscale_config_inhand_left = null
@@ -86,6 +102,7 @@
 // Renoster
 
 /obj/item/gun/ballistic/shotgun/riot/sol
+	icon = CARWO_PREVIEW_48
 	greyscale_config = /datum/greyscale_config/carwo_defense_systems_48
 	greyscale_config_worn = /datum/greyscale_config/carwo_defense_systems_worn
 	greyscale_config_inhand_left = /datum/greyscale_config/carwo_defense_systems_lefthand
@@ -99,6 +116,7 @@
 		AddElement(/datum/element/gags_recolorable)
 
 /obj/item/gun/ballistic/shotgun/riot/sol/evil
+	icon = CARWO_UPSTREAM_48
 	greyscale_config = null
 	greyscale_config_worn = null
 	greyscale_config_inhand_left = null
@@ -127,6 +145,7 @@
 // The Ystervark refit is its own orange paint job and is not part of this palette.
 
 /obj/item/gun/ballistic/shotgun/riot/sol/lesslethal
+	icon = CARWO_UPSTREAM_48
 	greyscale_config = null
 	greyscale_config_worn = null
 	greyscale_config_inhand_left = null
@@ -136,3 +155,8 @@
 
 
 #undef CARWO_DEFAULT_COLORS
+#undef CARWO_SINDANO_COLORS
+#undef CARWO_PREVIEW_48
+#undef CARWO_PREVIEW_32
+#undef CARWO_UPSTREAM_48
+#undef CARWO_UPSTREAM_32
