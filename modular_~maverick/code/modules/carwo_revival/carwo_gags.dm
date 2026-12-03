@@ -2,7 +2,7 @@
 // rebuilt as GAGS layers so the default is the original and anyone who liked the grey can set it.
 // The sights ride their own colour channel.
 
-#define CARWO_DEFAULT_COLORS "#396E80#77BD5D"
+#define CARWO_DEFAULT_COLORS "#30638D#77BD5D"
 
 // Battle rifle, marksman and machinegun all inherit from here.
 
