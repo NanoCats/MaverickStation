@@ -62,6 +62,13 @@
 	greyscale_colors = CARWO_DEFAULT_COLORS
 	flags_1 = parent_type::flags_1 | IS_PLAYER_COLORABLE_1 | NO_NEW_GAGS_PREVIEW_1
 
+// Balance (leadership, after playtest consultation): a hit from the HE shell is usually the end of
+// someone, so the launcher should cost something to carry. No back or suit storage slot, which leaves
+// the hands, a MOD holster (it takes anything up to bulky) or its own gunset case. Kept bulky rather
+// than huge on purpose, because huge would lock it out of the holster too.
+/obj/item/gun/ballistic/automatic/sol_grenade_launcher
+	slot_flags = NONE
+
 /obj/item/gun/ballistic/automatic/sol_grenade_launcher/Initialize(mapload)
 	. = ..()
 	if(greyscale_config)
