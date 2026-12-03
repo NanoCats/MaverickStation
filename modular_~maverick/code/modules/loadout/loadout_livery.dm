@@ -38,6 +38,17 @@
 
 /datum/loadout_item/weaponry/on_equip_item(obj/item/equipped_item, list/item_details, mob/living/carbon/human/equipper, datum/outfit/outfit, visuals_only = FALSE)
 	. = ..()
+	// The preference preview dummy calls this without a real item
+	if(isnull(equipped_item))
+		return
+	// A custom name or description belongs on the gun, not only on the box it came in
+	if(istype(equipped_item, /obj/item/storage/toolbox/guncase))
+		var/obj/item/gun/packed_gun = locate() in equipped_item
+		if(packed_gun)
+			if(item_details?[INFO_NAMED])
+				packed_gun.name = equipped_item.name
+			if(item_details?[INFO_DESCRIBED])
+				packed_gun.desc = equipped_item.desc
 	// Stamp a locking case to whoever it was issued to, the way a claimed personal locker is. Applies to
 	// any gun case with a lock, so a Carwo gunset picked in the loadout belongs to its owner rather than
 	// staying on the public setting it ships with. Skipped for the loadout preview dummy, which has no
@@ -48,7 +59,9 @@
 			issued_case.keyed_to = equipper?.real_name
 
 	var/colors = item_details?[INFO_GREYSCALE]
-	if(!colors)
+	// Unchanged from the item's own default means nothing was picked, so leave everything inside at its
+	// stock colours. Painting the case's colours over a gun with different channels looked wrong.
+	if(!colors || colors == initial(equipped_item.greyscale_colors))
 		return
 	var/list/picked = SSgreyscale.ParseColorString(colors)
 	if(!length(picked))

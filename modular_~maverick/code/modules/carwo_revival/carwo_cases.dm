@@ -13,6 +13,7 @@
 #define CARWO_NEUTRAL_LIVERY \
 	icon = 'modular_~maverick/icons/obj/signature_case_gags.dmi'; \
 	icon_state = "case_signature"; \
+	post_init_icon_state = "case_signature"; \
 	greyscale_config = /datum/greyscale_config/signature_case; \
 	greyscale_config_inhand_left = null; \
 	greyscale_config_inhand_right = null; \
@@ -26,6 +27,9 @@
 
 /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case
 	greyscale_config = /datum/greyscale_config/carwo_case
+	// GAGS previews read this rather than icon_state. Without it the map and loadout previews ask the
+	// config for a blank state and fail.
+	post_init_icon_state = "case_carwo"
 	greyscale_config_inhand_left = /datum/greyscale_config/carwo_case_lefthand
 	greyscale_config_inhand_right = /datum/greyscale_config/carwo_case_righthand
 	greyscale_colors = CARWO_CASE_YELLOW

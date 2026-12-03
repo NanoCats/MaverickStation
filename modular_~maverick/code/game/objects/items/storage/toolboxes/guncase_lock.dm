@@ -38,6 +38,13 @@
 	var/_bf3_spare_a
 	var/_bf3_spare_b
 
+/obj/item/storage/toolbox/guncase/Initialize(mapload)
+	. = ..()
+	// Engage the storage lock to match the lid from the start. Without this a fresh case showed a red
+	// lamp but opened anyway until someone swiped it once.
+	if(case_lock)
+		sync_storage_lock()
+
 /// Whether the storage inside is allowed to open once the lid is unlocked. Cases that have to be
 /// unpacked before they hold anything override this.
 /obj/item/storage/toolbox/guncase/proc/storage_ready()
