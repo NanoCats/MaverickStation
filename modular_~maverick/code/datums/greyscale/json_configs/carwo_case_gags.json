@@ -20,6 +20,11 @@
 			"color_ids": [
 				2
 			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "case_carwo_lamp",
+			"blend_mode": "overlay"
 		}
 	],
 	"case_carwo-open": [
@@ -43,6 +48,62 @@
 			"color_ids": [
 				2
 			]
+		}
+	],
+	"case_carwo_unlocked": [
+		{
+			"type": "icon_state",
+			"icon_state": "case_carwo_unlocked_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "case_carwo_unlocked_shell",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "case_carwo_unlocked_latch",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "case_carwo_unlocked_lamp",
+			"blend_mode": "overlay"
+		}
+	],
+	"case_carwo-broken": [
+		{
+			"type": "icon_state",
+			"icon_state": "case_carwo-broken_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "case_carwo-broken_shell",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "case_carwo-broken_latch",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "case_carwo-broken_lamp",
+			"blend_mode": "overlay"
 		}
 	]
 }

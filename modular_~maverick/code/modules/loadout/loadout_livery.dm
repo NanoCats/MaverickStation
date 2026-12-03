@@ -38,11 +38,14 @@
 
 /datum/loadout_item/weaponry/on_equip_item(obj/item/equipped_item, list/item_details, mob/living/carbon/human/equipper, datum/outfit/outfit, visuals_only = FALSE)
 	. = ..()
-	// Stamp a signature case to whoever it was issued to, the way a claimed personal locker is. Skipped
-	// for the loadout preview dummy, which has no real name worth keying to.
-	if(!visuals_only && !istype(equipper, /mob/living/carbon/human/dummy) && istype(equipped_item, /obj/item/storage/toolbox/guncase/signature))
-		var/obj/item/storage/toolbox/guncase/signature/issued_case = equipped_item
-		issued_case.keyed_to = equipper?.real_name
+	// Stamp a locking case to whoever it was issued to, the way a claimed personal locker is. Applies to
+	// any gun case with a lock, so a Carwo gunset picked in the loadout belongs to its owner rather than
+	// staying on the public setting it ships with. Skipped for the loadout preview dummy, which has no
+	// real name worth keying to.
+	if(!visuals_only && !istype(equipper, /mob/living/carbon/human/dummy) && istype(equipped_item, /obj/item/storage/toolbox/guncase))
+		var/obj/item/storage/toolbox/guncase/issued_case = equipped_item
+		if(issued_case.case_lock)
+			issued_case.keyed_to = equipper?.real_name
 
 	var/colors = item_details?[INFO_GREYSCALE]
 	if(!colors)

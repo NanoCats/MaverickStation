@@ -44,8 +44,9 @@ GLOBAL_LIST_EMPTY(signature_choices)
 	material_flags = NONE
 	max_integrity = SIGNATURE_CASE_LOCK_STRENGTH
 	resistance_flags = INDESTRUCTIBLE
-	/// If set, only an ID with this trim works the lock, and access is ignored. The gun for poor people.
-	var/datum/id_trim/required_trim = /datum/id_trim/job/assistant
+	case_lock = TRUE
+	/// The gun for poor people: only an assistant's ID works the surplus case.
+	required_trim = /datum/id_trim/job/assistant
 	weapon_to_spawn = null
 	extra_to_spawn = null
 	/// The options this case offers, as /datum/signature_choice types
@@ -71,21 +72,12 @@ GLOBAL_LIST_EMPTY(signature_choices)
 	var/unlocked_flavor = "Whatever is in here, it has been in here for a while."
 	/// Shown on examine only to someone holding the case
 	var/held_flavor = "Abstract."
-	/// Is the case's lock still engaged
-	var/case_locked = TRUE
-	/// Registered name this case has been stamped to, the way a claimed personal locker is. Blank means
-	/// unclaimed and the lock works on access alone. Set when a case is issued through the loadout.
-	var/keyed_to
-	/// Whether someone else holding the right access can still work the lock on a keyed case. Leaving
-	/// this TRUE is what lets security confiscate one; FALSE makes a keyed case openable by its owner only.
-	var/allow_confiscation = TRUE
 	/// Has a weapon been picked from the case yet
 	var/weapon_chosen = FALSE
-	/// Whether the lock has been forced open
-	var/lock_broken = FALSE
-	/// Cosmetic damage tally. The case is genuinely indestructible, so nothing here is real integrity;
-	/// it exists so the case can complain convincingly and so the lock has something to give way to.
-	var/scuffing = 0
+
+/// Nothing is inside until a weapon has been picked, so the storage stays shut until then.
+/obj/item/storage/toolbox/guncase/signature/storage_ready()
+	return weapon_chosen
 
 /obj/item/storage/toolbox/guncase/signature/PopulateContents()
 	return
@@ -103,34 +95,15 @@ GLOBAL_LIST_EMPTY(signature_choices)
 		return
 	return add_item_to_steal(src, initial(objective_item_type.targetitem))
 
-/obj/item/storage/toolbox/guncase/signature/add_context(atom/source, list/context, obj/item/held_item, mob/user)
-	if(isnull(held_item) || lock_broken || isnull(held_item.GetID()))
-		return NONE
-	context[SCREENTIP_CONTEXT_LMB] = case_locked ? "Unlock with ID" : "Lock with ID"
-	return CONTEXTUAL_SCREENTIP_SET
-
-/// The case never actually loses integrity. It keeps its own tally of the beating instead, reports
-/// that as though it were real damage, and pops its lock when the tally gets high enough. Until a
-/// weapon has been chosen there is nothing inside to spill, so it must never be destroyed outright.
-/obj/item/storage/toolbox/guncase/signature/take_damage(damage_amount, damage_type, damage_flag, sound_effect, attack_dir, armour_penetration)
-	. = ..()
-	if(isnull(damage_amount) || damage_amount <= 0)
-		return
-	scuffing += damage_amount
-	if(scuffing < max_integrity)
-		return
-	scuffing = 0
-	break_lock()
-
 /obj/item/storage/toolbox/guncase/signature/examine(mob/user)
 	. = ..()
 	if(held_flavor && user.is_holding(src))
 		. += span_hypnophrase(held_flavor)
-	if(lock_broken)
+	if(case_lock_broken)
 		. += span_notice("The lock appears to be broken.")
-	else if(!case_locked && !weapon_chosen)
+	else if(!case_sealed && !weapon_chosen)
 		. += span_notice(unlocked_flavor)
-	var/wear = (scuffing / max_integrity) * 100
+	var/wear = (case_scuffing / max_integrity) * 100
 	switch(wear)
 		if(1 to 25)
 			. += "It looks a little scuffed."
@@ -142,62 +115,6 @@ GLOBAL_LIST_EMPTY(signature_choices)
 			. += span_warning("It's falling apart!")
 
 /// Forces the lock and leaves the case intact
-/obj/item/storage/toolbox/guncase/signature/proc/break_lock()
-	if(lock_broken)
-		return
-	lock_broken = TRUE
-	case_locked = FALSE
-	playsound(src, 'sound/effects/structure_stress/pop3.ogg', 60, TRUE)
-	atom_storage.set_locked(weapon_chosen ? STORAGE_NOT_LOCKED : STORAGE_FULLY_LOCKED)
-	update_appearance()
-
-/obj/item/storage/toolbox/guncase/signature/update_icon_state()
-	. = ..()
-	if(opened)
-		return
-	if(lock_broken)
-		icon_state = "[initial(icon_state)]-broken"
-		return
-	if(case_locked)
-		return
-	icon_state = "[initial(icon_state)]_unlocked"
-
-/// Whether this ID is allowed to work the lock
-/obj/item/storage/toolbox/guncase/signature/proc/can_unlock(obj/item/card/id/id_card)
-	if(keyed_to)
-		if(id_card.registered_name == keyed_to)
-			return TRUE
-		// Not the owner. Anyone with the case's own access can still get it open unless that is switched off,
-		// because a case literally nobody else can open is an antagonist's dream.
-		return allow_confiscation && check_access(id_card)
-	if(required_trim)
-		return istype(id_card.trim, required_trim)
-	return check_access(id_card)
-
-/obj/item/storage/toolbox/guncase/signature/item_interaction(mob/living/user, obj/item/tool, list/modifiers)
-	var/obj/item/card/id/id_card = tool.GetID()
-	if(isnull(id_card))
-		return NONE
-	if(!can_unlock(id_card))
-		balloon_alert(user, "access denied!")
-		playsound(src, 'sound/machines/buzz/buzz-sigh.ogg', 30, TRUE)
-		return ITEM_INTERACT_BLOCKING
-	if(!case_locked && opened)
-		balloon_alert(user, "close the lid first!")
-		return ITEM_INTERACT_BLOCKING
-	if(lock_broken)
-		balloon_alert(user, "lock is broken!")
-		return ITEM_INTERACT_BLOCKING
-	case_locked = !case_locked
-	// the storage itself only opens up once something has actually been put in it
-	atom_storage.set_locked(case_locked || !weapon_chosen ? STORAGE_FULLY_LOCKED : STORAGE_NOT_LOCKED)
-	if(case_locked)
-		atom_storage.hide_contents(user)
-	balloon_alert(user, case_locked ? "case locked" : "case unlocked")
-	playsound(src, 'sound/machines/click.ogg', 40, TRUE)
-	update_appearance()
-	return ITEM_INTERACT_SUCCESS
-
 /obj/item/storage/toolbox/guncase/signature/attack_hand_secondary(mob/user, list/modifiers)
 	if(!weapon_chosen)
 		balloon_alert(user, "it won't budge!")
@@ -205,7 +122,7 @@ GLOBAL_LIST_EMPTY(signature_choices)
 	return ..()
 
 /obj/item/storage/toolbox/guncase/signature/attack_self(mob/user)
-	if(case_locked)
+	if(case_sealed)
 		balloon_alert(user, "it's locked!")
 		return
 	if(!weapon_chosen)
@@ -214,7 +131,7 @@ GLOBAL_LIST_EMPTY(signature_choices)
 	return ..()
 
 /obj/item/storage/toolbox/guncase/signature/click_alt(mob/user)
-	if(case_locked)
+	if(case_sealed)
 		balloon_alert(user, "it's locked!")
 		return CLICK_ACTION_BLOCKING
 	if(!weapon_chosen)

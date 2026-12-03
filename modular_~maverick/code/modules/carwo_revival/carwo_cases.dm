@@ -5,6 +5,8 @@
 
 #define CARWO_CASE_YELLOW "#EADB83#A52F2D"
 #define CARWO_CASE_BLUE "#396E80#A52F2D"
+/// How much of a beating the case takes before its lock gives way
+#define CARWO_CASE_LOCK_STRENGTH 250
 
 /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case
 	greyscale_config = /datum/greyscale_config/carwo_case
@@ -16,6 +18,17 @@
 	// still Skyrat's plain guncase. The result was a generic case in the menu and a painted one in
 	// hand. Five subtypes is a cheap preview to generate.
 	flags_1 = parent_type::flags_1 | IS_PLAYER_COLORABLE_1
+	// Carwo sell these as a product rather than issuing them, so out of the box the lock answers to
+	// any ID at all, the same way an airlock with no access set is a public door. It still has to be
+	// worked deliberately, the lamp on the lid says which way it is set, and a case handed out through
+	// the loadout gets stamped to whoever it was issued to.
+	case_lock = TRUE
+	req_access = null
+	required_trim = null
+	// Indestructible in the same way the signature cases are: hitting it pops the lock rather than
+	// destroying the case, so the guns inside can always be got at and never simply deleted.
+	max_integrity = CARWO_CASE_LOCK_STRENGTH
+	resistance_flags = INDESTRUCTIBLE
 
 /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/Initialize(mapload)
 	. = ..()
@@ -156,3 +169,4 @@
 
 #undef CARWO_CASE_YELLOW
 #undef CARWO_CASE_BLUE
+#undef CARWO_CASE_LOCK_STRENGTH
