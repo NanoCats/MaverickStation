@@ -254,31 +254,50 @@
 		inside.forceMove(drop_spot)
 
 /**
- * Every ID registered to you reads "Slut", wherever it is, and so does the manifest.
- * PDAs registered to you turn pink. With no ID at all, a new one appears on you.
+ * The IDs this person is using right now: the one they wear (or the one in their worn PDA) and any in their hands.
+ * Cards registered to someone else don't count, so a HoP handling the crew's cards leaves them alone.
+ */
+/datum/component/bimbo/proc/get_ids_in_use()
+	var/mob/living/carbon/human/holder = parent
+	var/list/obj/item/card/id/advanced/cards = list()
+	var/list/obj/item/candidates = list(holder.wear_id, holder.get_active_held_item(), holder.get_inactive_held_item())
+	for(var/obj/item/candidate in candidates)
+		var/obj/item/card/id/advanced/card = candidate.GetID()
+		if(!istype(card))
+			continue
+		if(card.registered_name && card.registered_name != holder.real_name)
+			continue
+		cards |= card
+	return cards
+
+/**
+ * The ID you wear (or hold) reads "Slut", and so does the manifest. Cards in your bag and other people's cards are left alone.
+ * PDAs registered to you turn pink. With no ID of yours anywhere, a new one appears on you.
  */
 /datum/component/bimbo/proc/overwrite_job()
 	var/mob/living/carbon/human/holder = parent
-	var/list/obj/item/card/id/advanced/cards = list()
-	for(var/obj/item/card/id/advanced/card in holder.get_all_contents())
-		cards |= card
+	var/list/obj/item/card/id/advanced/cards = get_ids_in_use()
 	var/datum/bank_account/account = SSeconomy.bank_accounts_by_id["[holder.account_id]"]
-	for(var/obj/item/card/id/advanced/card in account?.bank_cards)
-		cards |= card
 
 	if(!length(cards))
-		var/obj/item/card/id/advanced/new_card = new(holder.drop_location())
-		new_card.registered_name = holder.real_name
-		new_card.registered_age = holder.age
-		if(account)
-			new_card.registered_account = account
-			LAZYADD(account.bank_cards, new_card)
-		SSid_access.apply_trim_to_card(new_card, /datum/id_trim/maverick_bimbo)
-		restyle_card(new_card)
-		new_card.update_label()
-		if(!holder.equip_to_slot_if_possible(new_card, ITEM_SLOT_ID, disable_warning = TRUE))
-			holder.put_in_hands(new_card)
-		cards += new_card
+		var/has_spare = FALSE
+		for(var/obj/item/card/id/advanced/spare in holder.get_all_contents())
+			if(spare.registered_name == holder.real_name)
+				has_spare = TRUE
+				break
+		if(!has_spare)
+			var/obj/item/card/id/advanced/new_card = new(holder.drop_location())
+			new_card.registered_name = holder.real_name
+			new_card.registered_age = holder.age
+			if(account)
+				new_card.registered_account = account
+				LAZYADD(account.bank_cards, new_card)
+			SSid_access.apply_trim_to_card(new_card, /datum/id_trim/maverick_bimbo)
+			restyle_card(new_card)
+			new_card.update_label()
+			if(!holder.equip_to_slot_if_possible(new_card, ITEM_SLOT_ID, disable_warning = TRUE))
+				holder.put_in_hands(new_card)
+			cards += new_card
 
 	for(var/obj/item/card/id/advanced/card as anything in cards)
 		if(card.trim_assignment_override == BIMBO_ID_ASSIGNMENT || card.trim?.assignment == BIMBO_ID_ASSIGNMENT)
@@ -296,7 +315,8 @@
 
 	var/list/obj/item/modular_computer/pdas = list()
 	for(var/obj/item/modular_computer/pda/pda in holder.get_all_contents())
-		pdas |= pda
+		if(pda.saved_identification == holder.real_name)
+			pdas |= pda
 	for(var/messenger_ref in GLOB.pda_messengers)
 		var/datum/computer_file/program/messenger/messenger = GLOB.pda_messengers[messenger_ref]
 		var/obj/item/modular_computer/pda/pda = messenger?.computer

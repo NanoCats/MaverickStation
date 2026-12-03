@@ -115,3 +115,28 @@
 	TEST_ASSERT(target.equip_to_slot_if_possible(new_card, ITEM_SLOT_ID, disable_warning = TRUE), "Could not equip the new ID")
 	bimbo.reslut_new_id()
 	TEST_ASSERT_EQUAL(new_card.assignment, BIMBO_ID_ASSIGNMENT, "Hardcore let a new ID keep its job")
+
+/// The overwrite only touches the ID you use. Spare cards in your bag and other people's cards stay as they were.
+/datum/unit_test/bimbo_overwrite_own_id_only
+
+/datum/unit_test/bimbo_overwrite_own_id_only/Run()
+	var/mob/living/carbon/human/consistent/target = allocate(/mob/living/carbon/human/consistent)
+	target.equipOutfit(/datum/outfit/job/assistant/consistent)
+	qdel(target.wear_id)
+	var/obj/item/card/id/advanced/worn = new(target)
+	worn.registered_name = target.real_name
+	TEST_ASSERT(target.equip_to_slot_if_possible(worn, ITEM_SLOT_ID, disable_warning = TRUE), "Could not equip the worn ID")
+	var/obj/item/card/id/advanced/spare = new(target)
+	spare.registered_name = target.real_name
+	spare.assignment = "Assistant"
+	var/obj/item/card/id/advanced/crew_card = new(target)
+	crew_card.registered_name = "Someone Else"
+	crew_card.assignment = "Cargo Technician"
+	TEST_ASSERT(target.put_in_hands(crew_card), "Could not hold the crew card")
+
+	var/datum/component/bimbo/bimbo = target.AddComponent(/datum/component/bimbo)
+	bimbo.reality_overwrite()
+	TEST_ASSERT_EQUAL(worn.assignment, BIMBO_ID_ASSIGNMENT, "The worn ID did not turn")
+	TEST_ASSERT_EQUAL(spare.assignment, "Assistant", "A spare ID in the bag turned")
+	TEST_ASSERT_EQUAL(crew_card.assignment, "Cargo Technician", "Someone else's card turned")
+	TEST_ASSERT_EQUAL(target.wear_neck.name, "collar - [BIMBO_ID_ASSIGNMENT]", "The collar name is redundant or wrong")

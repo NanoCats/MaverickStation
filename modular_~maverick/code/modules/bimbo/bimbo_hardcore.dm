@@ -88,14 +88,15 @@
 	reslut_new_id()
 	try_pink_attack()
 
-/// Hardcore is permanent, so a fresh ID from the HoP only lasts until you hold it
+/// Hardcore is permanent, so a fresh ID only lasts until you wear it or pick it up
 /datum/component/bimbo/proc/reslut_new_id()
 	var/mob/living/carbon/human/holder = parent
-	var/obj/item/card/id/advanced/card = holder.get_idcard(hand_first = FALSE)
-	if(!istype(card) || card.assignment == BIMBO_ID_ASSIGNMENT)
+	for(var/obj/item/card/id/advanced/card as anything in get_ids_in_use())
+		if(card.assignment == BIMBO_ID_ASSIGNMENT)
+			continue
+		overwrite_job()
+		to_chat(holder, span_userlove("[card] shimmers. Huh. It says [BIMBO_ID_ASSIGNMENT]. Like, obviously."))
 		return
-	overwrite_job()
-	to_chat(holder, span_userlove("[card] shimmers. Huh. It says [BIMBO_ID_ASSIGNMENT]. Like, obviously."))
 
 // The pink HUD: hardcore holders get Midnight, but pink.
 
