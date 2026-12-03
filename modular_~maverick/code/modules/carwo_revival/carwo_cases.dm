@@ -11,7 +11,11 @@
 	greyscale_config_inhand_left = /datum/greyscale_config/carwo_case_lefthand
 	greyscale_config_inhand_right = /datum/greyscale_config/carwo_case_righthand
 	greyscale_colors = CARWO_CASE_YELLOW
-	flags_1 = parent_type::flags_1 | IS_PLAYER_COLORABLE_1 | NO_NEW_GAGS_PREVIEW_1
+	// No NO_NEW_GAGS_PREVIEW_1 here. That flag makes SSgreyscale_previews skip the type, and the
+	// loadout menu builds its preview from the type's compile time icon_state, which for this case is
+	// still Skyrat's plain guncase. The result was a generic case in the menu and a painted one in
+	// hand. Five subtypes is a cheap preview to generate.
+	flags_1 = parent_type::flags_1 | IS_PLAYER_COLORABLE_1
 
 /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/Initialize(mapload)
 	. = ..()

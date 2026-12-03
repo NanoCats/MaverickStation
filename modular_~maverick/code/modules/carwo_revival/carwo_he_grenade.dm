@@ -44,7 +44,9 @@
 		light_impact_range = ex_light_range,
 		flame_range = ex_flame_range,
 		flash_range = 1,
-		adminlog = TRUE,
+		// Matches the 40mm launcher. Firing a grenade launcher is what a grenade launcher is for, so
+		// every shot raising an admin log buries the ones that actually want looking at.
+		adminlog = FALSE,
 		explosion_cause = src,
 	)
 
