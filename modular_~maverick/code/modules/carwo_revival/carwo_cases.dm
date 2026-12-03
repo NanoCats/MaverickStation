@@ -4,7 +4,20 @@
 // reproduce it exactly. See the notes in the greyscale config.
 
 #define CARWO_CASE_YELLOW "#EADB83#A52F2D"
-#define CARWO_CASE_BLUE "#396E80#A52F2D"
+/// The livery for the gunsets Maverick adds: the surplus signature case's shell, which is greyscale
+/// all the way down, so the colour you pick is the colour you get. Skyrat's yellow originals keep their
+/// own warm art. The shell has no inhand sprite of its own, so these fall back to the plain gun case's.
+#define CARWO_NEUTRAL_LIVERY \
+	icon = 'modular_~maverick/icons/obj/signature_case_gags.dmi'; \
+	icon_state = "case_signature"; \
+	greyscale_config = /datum/greyscale_config/signature_case; \
+	greyscale_config_inhand_left = null; \
+	greyscale_config_inhand_right = null; \
+	greyscale_colors = "#B3B3B3#5A5D63"; \
+	lefthand_file = /obj/item/storage/toolbox/guncase::lefthand_file; \
+	righthand_file = /obj/item/storage/toolbox/guncase::righthand_file; \
+	inhand_icon_state = /obj/item/storage/toolbox/guncase::inhand_icon_state; \
+	worn_icon_state = /obj/item/storage/toolbox/guncase::worn_icon_state
 /// How much of a beating the case takes before its lock gives way
 #define CARWO_CASE_LOCK_STRENGTH 250
 
@@ -63,7 +76,7 @@
 	atom_storage.max_total_storage = total
 	atom_storage.max_specific_storage = biggest
 
-// The Kiboko ships in Carwo's blue livery, matching the launcher, and unlike the magless armory
+// The Kiboko ships in the neutral livery, ready to be painted to match the launcher, and unlike the magless armory
 // case it comes with something to put in it.
 
 /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/kiboko
@@ -71,7 +84,7 @@
 	desc = "A thick blue gun case with foam inserts laid out to fit a grenade launcher and a \
 		generous assortment of things to put through it."
 
-	greyscale_colors = CARWO_CASE_BLUE
+	CARWO_NEUTRAL_LIVERY
 
 	weapon_to_spawn = /obj/item/gun/ballistic/automatic/sol_grenade_launcher/no_mag
 	extra_to_spawn = /obj/item/ammo_box/magazine/c980_grenade/starts_empty
@@ -94,7 +107,7 @@
 /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/infanterie
 	name = "\improper Carwo-Cawil 'Infanterie' gunset"
 
-	greyscale_colors = CARWO_CASE_BLUE
+	CARWO_NEUTRAL_LIVERY
 
 	weapon_to_spawn = /obj/item/gun/ballistic/automatic/sol_rifle/no_mag
 	extra_to_spawn = /obj/item/ammo_box/magazine/c40sol_rifle
@@ -114,7 +127,7 @@
 /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/elite
 	name = "\improper Cawil 'Elite' marksman gunset"
 
-	greyscale_colors = CARWO_CASE_BLUE
+	CARWO_NEUTRAL_LIVERY
 
 	weapon_to_spawn = /obj/item/gun/ballistic/automatic/sol_rifle/marksman/no_mag
 	extra_to_spawn = /obj/item/ammo_box/magazine/c40sol_rifle/standard
@@ -133,7 +146,7 @@
 /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/outomaties
 	name = "\improper Carwo 'Outomaties' gunset"
 
-	greyscale_colors = CARWO_CASE_BLUE
+	CARWO_NEUTRAL_LIVERY
 
 	weapon_to_spawn = /obj/item/gun/ballistic/automatic/sol_rifle/machinegun/no_mag
 	extra_to_spawn = /obj/item/ammo_box/magazine/c40sol_rifle/drum
@@ -152,7 +165,7 @@
 /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/renoster
 	name = "\improper Carwo 'Renoster' gunset"
 
-	greyscale_colors = CARWO_CASE_BLUE
+	CARWO_NEUTRAL_LIVERY
 
 	weapon_to_spawn = /obj/item/gun/ballistic/shotgun/riot/sol
 
@@ -168,5 +181,5 @@
 	), src)
 
 #undef CARWO_CASE_YELLOW
-#undef CARWO_CASE_BLUE
+#undef CARWO_NEUTRAL_LIVERY
 #undef CARWO_CASE_LOCK_STRENGTH
