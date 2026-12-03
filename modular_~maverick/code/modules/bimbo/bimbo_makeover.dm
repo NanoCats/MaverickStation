@@ -11,7 +11,7 @@
 
 /// The collar the overwrite locks on. Indestructible, and it won't come off.
 /obj/item/clothing/neck/human_petcollar/bimbo
-	name = "slut collar"
+	name = "collar"
 	desc = "A pink collar with a heart-shaped tag. It doesn't seem to have a clasp anymore."
 	greyscale_colors = BIMBO_COLLAR_COLORS
 	tagname = BIMBO_ID_ASSIGNMENT
