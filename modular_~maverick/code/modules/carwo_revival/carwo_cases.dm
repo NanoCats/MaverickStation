@@ -4,6 +4,9 @@
 // reproduce it exactly. See the notes in the greyscale config.
 
 #define CARWO_CASE_YELLOW "#EADB83#A52F2D"
+/// SolGov teal hull with darker latches, the colour of the guns inside, so a gunset matches its contents
+/// until somebody paints it otherwise.
+#define CARWO_CASE_SOLGOV "#396E80#2A3F4A"
 /// The livery for the gunsets Maverick adds: the surplus signature case's shell, which is greyscale
 /// all the way down, so the colour you pick is the colour you get. Skyrat's yellow originals keep their
 /// own warm art. The shell has no inhand sprite of its own, so these fall back to the plain gun case's.
@@ -13,7 +16,7 @@
 	greyscale_config = /datum/greyscale_config/signature_case; \
 	greyscale_config_inhand_left = null; \
 	greyscale_config_inhand_right = null; \
-	greyscale_colors = "#B3B3B3#5A5D63"; \
+	greyscale_colors = CARWO_CASE_SOLGOV; \
 	lefthand_file = /obj/item/storage/toolbox/guncase::lefthand_file; \
 	righthand_file = /obj/item/storage/toolbox/guncase::righthand_file; \
 	inhand_icon_state = /obj/item/storage/toolbox/guncase::inhand_icon_state; \
@@ -181,5 +184,6 @@
 	), src)
 
 #undef CARWO_CASE_YELLOW
+#undef CARWO_CASE_SOLGOV
 #undef CARWO_NEUTRAL_LIVERY
 #undef CARWO_CASE_LOCK_STRENGTH
