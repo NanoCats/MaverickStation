@@ -1,5 +1,8 @@
 // The consultant's case. Same four options it has always had, now in a case that stays a case.
 
+/// How many spare speed loaders The Verdict comes packed with
+#define VERDICT_SPARE_LOADERS 2
+
 /obj/item/storage/toolbox/guncase/signature/nanotrasen_consultant
 	name = "consultant's weapon case"
 	desc = "A large weapon case in Central Command green, with gold latches and a gold \"N\" on the lid. It looks like it has never once been carried by its owner."
@@ -46,6 +49,11 @@
 	item_path = /obj/item/storage/belt/holster/consultant
 	signature_path = /obj/item/gun/ballistic/revolver/consultant
 	preview_path = /obj/item/gun/ballistic/revolver/consultant
+	// .32 is a calibre nobody else on the station stocks, so the case has to carry its own supply
+	extras = list(
+		/obj/item/ammo_box/speedloader/c38/c32 = VERDICT_SPARE_LOADERS,
+		/obj/item/ammo_box/c38/c32 = 1,
+	)
 
 /datum/objective_item/steal/signature_weapon/nanotrasen_consultant
 	name = "the consultant's signature weapon case"
@@ -54,3 +62,5 @@
 	excludefromjob = list(JOB_NT_REP)
 	item_owner = list(JOB_NT_REP)
 	steal_hint = "A green gun case found in the Nanotrasen Consultant's locker. Once opened, whatever they chose from it."
+
+#undef VERDICT_SPARE_LOADERS

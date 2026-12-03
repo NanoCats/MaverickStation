@@ -256,6 +256,7 @@ GLOBAL_LIST_EMPTY(signature_choices)
 	atom_storage.set_holdable(holdable)
 	// set_holdable rebuilds this from initial(name), and the abstract ammo box's name is a placeholder
 	atom_storage.can_hold_description = "whatever it was packed with, and spare ammunition"
+	calibrate_storage()
 
 	if(signature_weapon)
 		issue_signature_weapon(signature_weapon)
@@ -265,6 +266,23 @@ GLOBAL_LIST_EMPTY(signature_choices)
 	user.log_message("chose [choice.name] from [src]", LOG_GAME)
 	balloon_alert(user, "case unpacked")
 	atom_storage.show_contents(user)
+
+/// Shrinks the case to fit exactly what it was packed with. A signature case is a fitted case, not a
+/// general-purpose box: once it has been unpacked it holds its own kit and nothing on top of it. The
+/// generous limits it starts with only exist so that unpacking has room to work.
+/obj/item/storage/toolbox/guncase/signature/proc/calibrate_storage()
+	if(isnull(atom_storage) || !length(contents))
+		return
+	var/slots = 0
+	var/total = 0
+	var/biggest = WEIGHT_CLASS_TINY
+	for(var/obj/item/packed in contents)
+		slots++
+		total += packed.w_class
+		biggest = max(biggest, packed.w_class)
+	atom_storage.max_slots = slots
+	atom_storage.max_total_storage = total
+	atom_storage.max_specific_storage = biggest
 
 /// Points this role's steal objective at the weapon, and protects it so the objective can always be done
 /obj/item/storage/toolbox/guncase/signature/proc/issue_signature_weapon(obj/item/signature_weapon)

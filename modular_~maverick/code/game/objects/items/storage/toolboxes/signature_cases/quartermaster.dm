@@ -4,6 +4,8 @@
 #define ANIOLEK_ARMOR_PIERCING_CHANCE 15
 /// How many spare magazines the Jastrzab comes packed with
 #define JASTRZAB_SPARE_MAGAZINES 2
+/// How many spare speed loaders the Aniolek comes packed with
+#define ANIOLEK_SPARE_LOADERS 2
 /// Extra mines beyond the one the case already handed over, for four in total
 #define STRAZNIK_SPARE_MINES 3
 
@@ -39,12 +41,18 @@
 	name = "Jastrząb Marksman Rifle"
 	blurb = "A prototype Lanca fitted with something called \"Smart Drift Control.\" You'll still miss your ex-wife, BUT YOUR AIM IS GETTING BETTER!"
 	item_path = /obj/item/gun/ballistic/automatic/lanca/jastrzab
-	extras = list(/obj/item/ammo_box/magazine/lanca/extended = JASTRZAB_SPARE_MAGAZINES)
+	// the Lanca has no box of its own, but it feeds on .310 Strilka, so the Aniolek's box fits it
+	extras = list(
+		/obj/item/ammo_box/magazine/lanca/extended = JASTRZAB_SPARE_MAGAZINES,
+		/obj/item/ammo_box/c310_cargo_box = 1,
+	)
 
 /datum/signature_choice/szot/aniolek
 	name = "Aniołek .310 Revolver"
 	blurb = "A monstrous five-round officer's revolver chambered in .310. Failure is not an option; nor, apparently, is subtlety. WARNING: YOU MUST WEIGH AT LEAST 20KG TO FIRE THIS WEAPON SAFELY"
 	item_path = /obj/item/gun/ballistic/revolver/aniolek
+	// five rounds at a time is no way to live, so it gets loaders to go with its boxes
+	extras = list(/obj/item/ammo_box/speedloader/strilka310 = ANIOLEK_SPARE_LOADERS)
 
 /// The Aniolek ships with two boxes of .310, one of which is occasionally the good stuff
 /datum/signature_choice/szot/aniolek/unpack(obj/item/storage/toolbox/guncase/signature/case)
@@ -83,4 +91,5 @@
 
 #undef ANIOLEK_ARMOR_PIERCING_CHANCE
 #undef JASTRZAB_SPARE_MAGAZINES
+#undef ANIOLEK_SPARE_LOADERS
 #undef STRAZNIK_SPARE_MINES
