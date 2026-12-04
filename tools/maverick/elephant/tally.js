@@ -19,7 +19,7 @@ const IGNORED_JOBS = ['Completion Gate'];
 function startupRuntime(log) {
   const match = log.match(/Runtime in (?<file>[^,\n]+),\d+: (?<message>[^\n]+)/);
   if (!match) return null;
-  const message = match.groups.message.replace(/\[0x[0-9a-f]+\]|\d+/gi, '#').slice(0, 90);
+  const message = match.groups.message.replace(/\[0x[0-9a-f]+\]|\d+/gi, '#').slice(0, 60);
   return `Runtime: ${match.groups.file.trim()}: ${message}`;
 }
 
