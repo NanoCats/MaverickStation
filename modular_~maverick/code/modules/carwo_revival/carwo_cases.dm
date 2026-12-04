@@ -273,18 +273,6 @@
 		/obj/item/ammo_box/c35sol = 1,
 	), src)
 
-/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/infanterie
-	name = "\improper Carwo-Cawil 'Infanterie' gunset"
-	desc = "A thick pelican case in SolGov blue with a permit reader on the lid. The label indicates that it contains one Carwo-Cawil battle rifle and ammunition for same."
-
-/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/infanterie/PopulateContents()
-	generate_items_inside(list(
-		/obj/item/gun/ballistic/automatic/sol_rifle = 1,
-		/obj/item/ammo_box/magazine/c40sol_rifle/standard = 1,
-		/obj/item/ammo_box/magazine/c40sol_rifle = 1,
-		/obj/item/ammo_box/c40sol = 1,
-	), src)
-
 /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/elite
 	name = "\improper Cawil 'Elite' marksman gunset"
 	desc = "A thick pelican case in SolGov blue with a permit reader on the lid. The label indicates that it contains one Cawil marksman rifle and ammunition for same."
@@ -294,16 +282,6 @@
 		/obj/item/gun/ballistic/automatic/sol_rifle/marksman = 1,
 		/obj/item/ammo_box/magazine/c40sol_rifle/standard = 2,
 		/obj/item/ammo_box/c40sol = 1,
-	), src)
-
-/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/kiboko
-	name = "\improper Carwo 'Kiboko' gunset"
-	desc = "A thick pelican case in SolGov blue with a permit reader on the lid. The label indicates that it contains one Kiboko grenade launcher and a magazine. Shells are sold separately."
-
-/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/kiboko/PopulateContents()
-	generate_items_inside(list(
-		/obj/item/gun/ballistic/automatic/sol_grenade_launcher = 1,
-		/obj/item/ammo_box/magazine/c980_grenade = 1,
 	), src)
 
 /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/lanca

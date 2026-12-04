@@ -3,9 +3,10 @@
 // 2500 since they all hit harder than it does. The Qarad stays off the console on purpose.
 
 // Where the Carwo catalogue sits on the console:
-//   Company Imports (Sol Defense)  the guns, sold singly to the crew as permit-locked gunsets with
-//                                  ordinary ball ammunition only
-//   Armory                         anything bought in bulk, and anything that hits harder than ball
+//   Company Imports (Sol Defense)  the lighter guns, sold singly to the crew as permit-locked gunsets
+//                                  with ordinary ball ammunition only
+//   Armory                         the heavy military weapons and anything bought in bulk, in the same
+//                                  three-guns-and-spares shape as the rest of the armory's crates
 // These were left under Imports when the guns were removed, which was before Company Imports existed,
 // and the crates only set access_view (who can see the listing) with nothing locking the crate.
 
@@ -18,12 +19,6 @@
 		anyone else who has to fight in a corridor. Comes in a gunset with a short and a long magazine \
 		and a box of ammunition. The case only opens to a weapons permit."
 
-/datum/supply_pack/company_import/sol_defense/gunsets/infanterie
-	item_type = /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/infanterie
-	cost = PAYCHECK_COMMAND * 47
-	desc = "A heavy .40 Sol battle rifle, the standard infantry arm of half of TerraGov. Comes in a gunset \
-		with a long and a short magazine and a box of ammunition. The case only opens to a weapons permit."
-
 /datum/supply_pack/company_import/sol_defense/gunsets/elite
 	item_type = /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/elite
 	cost = PAYCHECK_COMMAND * 42
@@ -31,12 +26,30 @@
 		rifle it is built from. Comes in a gunset with two long magazines and a box of ammunition. \
 		The case only opens to a weapons permit."
 
-/datum/supply_pack/company_import/sol_defense/gunsets/kiboko
-	item_type = /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/kiboko
-	cost = PAYCHECK_COMMAND * 52
-	desc = "A .980 Tydhouer grenade launcher with a rangefinder, so the shell goes off where you tell it to \
-		rather than where it lands. Comes in a gunset with a magazine. Shells are sold separately, for \
-		obvious reasons. The case only opens to a weapons permit."
+/datum/supply_pack/security/armory/sindano_pack
+	name = "Sindano Submachine Gun Crate"
+	desc = "Three Sindano .35 Sol submachine guns, each with a short and a long magazine, and three boxes of ammunition."
+	cost = CARGO_CRATE_VALUE * 35
+	contains = list(
+		/obj/item/gun/ballistic/automatic/sol_smg = 3,
+		/obj/item/ammo_box/magazine/c35sol_pistol = 3,
+		/obj/item/ammo_box/magazine/c35sol_pistol/stendo = 3,
+		/obj/item/ammo_box/c35sol = 3,
+	)
+	crate_name = "sindano crate"
+
+/datum/supply_pack/security/armory/infanterie_pack
+	name = "Carwo-Cawil Battle Rifle Crate"
+	desc = "Three Carwo-Cawil .40 Sol battle rifles, each with a long and a short magazine, and three boxes of ammunition. \
+		Heavy military hardware, and priced like it."
+	cost = CARGO_CRATE_VALUE * 60
+	contains = list(
+		/obj/item/gun/ballistic/automatic/sol_rifle = 3,
+		/obj/item/ammo_box/magazine/c40sol_rifle/standard = 3,
+		/obj/item/ammo_box/magazine/c40sol_rifle = 3,
+		/obj/item/ammo_box/c40sol = 3,
+	)
+	crate_name = "battle rifle crate"
 
 // The Lanca is Bubber's, and it had the same flaw: access_view hides the listing but nothing locked the
 // crate, so the gun came out loose. Same fix, applied here so Bubber's file stays as it is.
