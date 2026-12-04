@@ -284,6 +284,18 @@
 		/obj/item/ammo_box/c40sol = 1,
 	), src)
 
+/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/kiboko
+	name = "\improper Carwo 'Kiboko' gunset"
+	desc = "A thick pelican case in SolGov blue with a permit reader on the lid. The label indicates that it contains one Kiboko grenade launcher and ammunition for same."
+
+/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/kiboko/PopulateContents()
+	generate_items_inside(list(
+		/obj/item/gun/ballistic/automatic/sol_grenade_launcher = 1,
+		/obj/item/ammo_box/magazine/c980_grenade/starts_empty = 1,
+		/obj/item/ammo_box/c980grenade/smoke = 1,
+		/obj/item/ammo_box/c980grenade/riot = 1,
+	), src)
+
 /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/lanca
 	name = "\improper Lanca battle rifle gunset"
 	desc = "A thick pelican case with a permit reader on the lid. The label indicates that it contains one Lanca battle rifle and two spare magazines."

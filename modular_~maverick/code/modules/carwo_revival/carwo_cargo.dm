@@ -51,6 +51,12 @@
 	)
 	crate_name = "battle rifle crate"
 
+// Upstream's armory Kiboko crate shipped the launcher bare. It comes in the gunset now: loaded with
+// practice shells as before, a spare magazine, and smoke and riot shells. No HE here on purpose;
+// security prints that at the ammo workbench.
+/datum/supply_pack/security/armory/kiboko
+	contains = list(/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/kiboko)
+
 // The Lanca is Bubber's, and it had the same flaw: access_view hides the listing but nothing locked the
 // crate, so the gun came out loose. Same fix, applied here so Bubber's file stays as it is.
 /datum/supply_pack/imports/riflecrate
@@ -61,10 +67,11 @@
 // Ammunition to keep them fed. These are the listings Skyrat last shipped, at the prices it last
 // charged, restored after they were removed downstream along with the guns they supplied.
 
-/datum/supply_pack/security/armory/lethalsolrifles
+/datum/supply_pack/security/lethalsolrifles
 	name = ".40 Ammunition Crates"
 	desc = "Four boxes of .40 Sol Long, plus one each of match and incendiary."
 	cost = CARGO_CRATE_VALUE * 10
+	access = ACCESS_SECURITY
 	contains = list(
 		/obj/item/ammo_box/c40sol = 4,
 		/obj/item/ammo_box/c40sol/pierce = 1,
@@ -72,10 +79,11 @@
 	)
 	crate_name = ".40 ammo crate"
 
-/datum/supply_pack/security/armory/lethalsolpistols
+/datum/supply_pack/security/lethalsolpistols
 	name = ".35 Ammunition Crates"
 	desc = "Three boxes of .35 Sol Short and three of ripper."
 	cost = CARGO_CRATE_VALUE * 10
+	access = ACCESS_SECURITY
 	contains = list(
 		/obj/item/ammo_box/c35sol = 3,
 		/obj/item/ammo_box/c35sol/ripper = 3,
