@@ -4,14 +4,15 @@
 // reproduce it exactly. See the notes in the greyscale config.
 
 #define CARWO_CASE_YELLOW "#EADB83#A52F2D"
-/// SolGov teal hull with darker latches, the colour of the guns inside, so a gunset matches its contents
+/// SolGov blue hull with dark latches, the colour of the guns inside, so a gunset matches its contents
 /// until somebody paints it otherwise.
-#define CARWO_CASE_SOLGOV "#396E80#2A3F4A"
+#define CARWO_CASE_SOLGOV "#396E80#353E43"
 /// The livery for the gunsets Maverick adds: the surplus signature case's shell, which is greyscale
 /// all the way down, so the colour you pick is the colour you get. Skyrat's yellow originals keep their
-/// own warm art. The shell has no inhand sprite of its own, so these fall back to the plain gun case's.
+/// own warm art. The compile time icon is a sheet of the shell already painted at these defaults, so the
+/// loadout menu and spawn menu show the real case rather than one bare layer. The shell has no inhand sprite of its own, so these fall back to the plain gun case's.
 #define CARWO_NEUTRAL_LIVERY \
-	icon = 'modular_~maverick/icons/obj/signature_case_gags.dmi'; \
+	icon = 'modular_~maverick/icons/obj/carwo_case_preview.dmi'; \
 	icon_state = "case_signature"; \
 	post_init_icon_state = "case_signature"; \
 	greyscale_config = /datum/greyscale_config/signature_case; \
@@ -83,17 +84,18 @@
 	atom_storage.max_total_storage = total
 	atom_storage.max_specific_storage = biggest
 
-// The Kiboko ships in the neutral livery, ready to be painted to match the launcher, and unlike the magless armory
-// case it comes with something to put in it.
+// Maverick's gunsets: the gun ships loaded, the way most weapons you can buy do, with two spare
+// magazines and boxes to fill them. Skyrat's own Sindano and magless Kiboko cases are left alone; the
+// magless one is the armory's, which spawns its magazines separately.
 
 /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/kiboko
 	name = "\improper Carwo 'Kiboko' gunset"
-	desc = "A thick blue gun case with foam inserts laid out to fit a grenade launcher and a \
+	desc = "A thick gun case with foam inserts laid out to fit a grenade launcher and a \
 		generous assortment of things to put through it."
 
 	CARWO_NEUTRAL_LIVERY
 
-	weapon_to_spawn = /obj/item/gun/ballistic/automatic/sol_grenade_launcher/no_mag
+	weapon_to_spawn = /obj/item/gun/ballistic/automatic/sol_grenade_launcher
 	extra_to_spawn = /obj/item/ammo_box/magazine/c980_grenade/starts_empty
 
 /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/kiboko/PopulateContents()
@@ -116,15 +118,15 @@
 
 	CARWO_NEUTRAL_LIVERY
 
-	weapon_to_spawn = /obj/item/gun/ballistic/automatic/sol_rifle/no_mag
-	extra_to_spawn = /obj/item/ammo_box/magazine/c40sol_rifle
+	// Loads the long magazine by default
+	weapon_to_spawn = /obj/item/gun/ballistic/automatic/sol_rifle
+	extra_to_spawn = /obj/item/ammo_box/magazine/c40sol_rifle/standard/starts_empty
 
 /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/infanterie/PopulateContents()
 	new weapon_to_spawn (src)
 
 	generate_items_inside(list(
-		/obj/item/ammo_box/magazine/c40sol_rifle = 1,
-		/obj/item/ammo_box/magazine/c40sol_rifle/starts_empty = 2,
+		/obj/item/ammo_box/magazine/c40sol_rifle/standard/starts_empty = 2,
 		/obj/item/ammo_box/c40sol = 1,
 		/obj/item/ammo_box/c40sol/pierce = 1,
 		/obj/item/ammo_box/c40sol/incendiary = 1,
@@ -136,34 +138,33 @@
 
 	CARWO_NEUTRAL_LIVERY
 
-	weapon_to_spawn = /obj/item/gun/ballistic/automatic/sol_rifle/marksman/no_mag
-	extra_to_spawn = /obj/item/ammo_box/magazine/c40sol_rifle/standard
+	weapon_to_spawn = /obj/item/gun/ballistic/automatic/sol_rifle/marksman
+	extra_to_spawn = /obj/item/ammo_box/magazine/c40sol_rifle/standard/starts_empty
 
 /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/elite/PopulateContents()
 	new weapon_to_spawn (src)
 
 	generate_items_inside(list(
-		/obj/item/ammo_box/magazine/c40sol_rifle/standard = 1,
 		/obj/item/ammo_box/magazine/c40sol_rifle/standard/starts_empty = 2,
 		/obj/item/ammo_box/c40sol = 1,
 		/obj/item/ammo_box/c40sol/pierce = 1,
 		/obj/item/ammo_box/c40sol/incendiary = 1,
 	), src)
 
+// The type path says Outomaties after the sprite, but the gun itself is the Qarad
 /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/outomaties
-	name = "\improper Carwo 'Outomaties' gunset"
+	name = "\improper Carwo 'Qarad' gunset"
 
 	CARWO_NEUTRAL_LIVERY
 
-	weapon_to_spawn = /obj/item/gun/ballistic/automatic/sol_rifle/machinegun/no_mag
-	extra_to_spawn = /obj/item/ammo_box/magazine/c40sol_rifle/drum
+	weapon_to_spawn = /obj/item/gun/ballistic/automatic/sol_rifle/machinegun
+	extra_to_spawn = /obj/item/ammo_box/magazine/c40sol_rifle/drum/starts_empty
 
 /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/outomaties/PopulateContents()
 	new weapon_to_spawn (src)
 
 	generate_items_inside(list(
-		/obj/item/ammo_box/magazine/c40sol_rifle/drum = 1,
-		/obj/item/ammo_box/magazine/c40sol_rifle/drum/starts_empty = 1,
+		/obj/item/ammo_box/magazine/c40sol_rifle/drum/starts_empty = 2,
 		/obj/item/ammo_box/c40sol = 1,
 		/obj/item/ammo_box/c40sol/pierce = 1,
 		/obj/item/ammo_box/c40sol/fragmentation = 1,
@@ -180,11 +181,27 @@
 	new weapon_to_spawn (src)
 
 	generate_items_inside(list(
-		/obj/item/ammo_box/advanced/s12gauge = 1,
-		/obj/item/ammo_box/advanced/s12gauge/buckshot = 1,
-		/obj/item/ammo_box/advanced/s12gauge/incendiary = 1,
+		/obj/item/ammo_box/advanced/s12gauge/milspec = 1,
+		/obj/item/ammo_box/advanced/s12gauge/milspec_buckshot = 1,
+		/obj/item/ammo_box/advanced/s12gauge/precision_incendiary = 1,
 		/obj/item/ammo_box/advanced/s12gauge/frag12 = 1,
-		/obj/item/ammo_box/advanced/s12gauge/bean = 1,
+		/obj/item/ammo_box/advanced/s12gauge/antitide = 1,
+	), src)
+
+// Skyrat's Sindano case stays yellow, since that one is theirs. This is the same set in Maverick's
+// livery with the gun loaded, so the loadout's Carwo row matches.
+/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/sindano/loaded
+	CARWO_NEUTRAL_LIVERY
+
+	weapon_to_spawn = /obj/item/gun/ballistic/automatic/sol_smg
+
+/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/sindano/loaded/PopulateContents()
+	new weapon_to_spawn (src)
+
+	generate_items_inside(list(
+		/obj/item/ammo_box/magazine/c35sol_pistol/stendo/starts_empty = 2,
+		/obj/item/ammo_box/c35sol = 1,
+		/obj/item/ammo_box/c35sol/incapacitator = 1,
 	), src)
 
 #undef CARWO_CASE_YELLOW

@@ -38,7 +38,7 @@
 
 /datum/loadout_item/weaponry/carwo/sindano
 	name = "Sindano Submachine Gun Gunset"
-	item_path = /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/sindano
+	item_path = /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/sindano/loaded
 
 /datum/loadout_item/weaponry/carwo/kiboko
 	name = "Kiboko Grenade Launcher Gunset"
