@@ -11,26 +11,24 @@
 // and the crates only set access_view (who can see the listing) with nothing locking the crate.
 
 /datum/supply_pack/company_import/sol_defense/gunsets
+	access_view = ACCESS_WEAPONS
 	cost = PAYCHECK_COMMAND * 28
 
 /datum/supply_pack/company_import/sol_defense/gunsets/sindano
 	item_type = /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/sindano
-	desc = "A compact .35 Sol burst-fire submachine gun. Popular with TerraGov vehicle crews and \
-		anyone else who has to fight in a corridor. Comes in a gunset with a short and a long magazine \
-		and a box of ammunition. The case only opens to a weapons permit."
+	desc = "A compact .35 Sol burst-fire submachine gun for TerraGov vehicle crews. There isn't much room in an armored vehicle, especially after you put the crew in it. Includes a short magazine, a long magazine, and a box of ammunition. Requires Weapon Permit access to purchase."
 
 /datum/supply_pack/company_import/sol_defense/gunsets/elite
 	item_type = /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/elite
 	cost = PAYCHECK_COMMAND * 42
-	desc = "The marksman pattern of the Cawil: semi-automatic, scoped, and a good deal more accurate than the \
-		rifle it is built from. Comes in a gunset with two long magazines and a box of ammunition. \
-		The case only opens to a weapons permit."
+	desc = "A scoped, semi-automatic Cawil marksman rifle. Includes two standard magazines and a box of ammunition. Requires Weapon Permit access to purchase."
 
 /datum/supply_pack/security/armory/sindano_pack
+	access_view = ACCESS_WEAPONS
 	name = "Sindano Submachine Gun Crate"
-	desc = "Three Sindano .35 Sol submachine guns, each with a short and a long magazine, and three boxes of ammunition."
+	desc = "Three .35 Sol Sindano submachine gun gunsets, one per person. Each has one short and one long magazine and a box of ammunition. Requires Armory access to open, or Weapon Permit access to purchase."
 	cost = CARGO_CRATE_VALUE * 35
-	contains = list(
+	contains = list(/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/sindano = 3)
 		/obj/item/gun/ballistic/automatic/sol_smg = 3,
 		/obj/item/ammo_box/magazine/c35sol_pistol = 3,
 		/obj/item/ammo_box/magazine/c35sol_pistol/stendo = 3,
@@ -39,11 +37,11 @@
 	crate_name = "sindano crate"
 
 /datum/supply_pack/security/armory/infanterie_pack
+	access_view = ACCESS_WEAPONS
 	name = "Carwo-Cawil Battle Rifle Crate"
-	desc = "Three Carwo-Cawil .40 Sol battle rifles, each with a long and a short magazine, and three boxes of ammunition. \
-		Heavy military hardware, and priced like it."
+	desc = "Three .40 Sol Carwo-Cawil battle rifle gunsets, one per person. Each has a short and a standard magazine and a box of ammunition. Requires Armory access to open, or Weapon Permit access to purchase."
 	cost = CARGO_CRATE_VALUE * 60
-	contains = list(
+	contains = list(/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/infanterie = 3)
 		/obj/item/gun/ballistic/automatic/sol_rifle = 3,
 		/obj/item/ammo_box/magazine/c40sol_rifle/standard = 3,
 		/obj/item/ammo_box/magazine/c40sol_rifle = 3,
@@ -60,7 +58,7 @@
 // The Lanca is Bubber's, and it had the same flaw: access_view hides the listing but nothing locked the
 // crate, so the gun came out loose. Same fix, applied here so Bubber's file stays as it is.
 /datum/supply_pack/imports/riflecrate
-	desc = "Need some more reliable firepower than the standard Sakhno? Look no further than these bad boys. Featuring a more modern semi-automatic action, these bad babies will be sure to make anyone regret messing with you. Ships in a case that only opens to a weapons permit. Don't mind the fees..."
+	desc = "Need some more reliable firepower than the standard Sakhno? Look no further than these bad boys. Featuring a more modern semi-automatic action, these babies will be sure to make anyone regret messing with you. Requires Weapon Permit access to purchase."
 	cost = 2800
 	contains = list(/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/lanca)
 
@@ -92,7 +90,7 @@
 
 /datum/supply_pack/security/armory/kiboko_riot
 	name = "Kiboko .980 Riot Pack"
-	desc = "Three boxes of .980 Tydhouer tear gas shells, for when the crowd needs to disperse faster than it wants to."
+	desc = "Three boxes of .980 Tydhouer tear gas shells for the Kiboko."
 	cost = CARGO_CRATE_VALUE * 8
 	contains = list(/obj/item/ammo_box/c980grenade/riot = 3)
 	crate_name = "kiboko riot pack"
@@ -101,8 +99,7 @@
 // the armory with the multi-packs.
 /datum/supply_pack/security/armory/kiboko_he_shells
 	name = ".980 Tydhouer High Explosive Box"
-	desc = "Four high explosive shells for the Kiboko. Carwo's lawyers would like it noted that these \
-		are sold for demolition work."
+	desc = "Four high explosive shells for the Kiboko. Carwo's lawyers would like it noted that these are sold for demolition work. Blowing an assistant's limbs off counts as demolition, right?"
 	cost = 3000
 	contains = list(/obj/item/ammo_box/c980grenade/explosive)
 	crate_name = "high explosive shell crate"
@@ -156,8 +153,7 @@
 // The riot pack's mean older sibling. Priced so it hurts: a lone HE box is already 3000.
 /datum/supply_pack/security/armory/kiboko_assault
 	name = "Kiboko .980 Assault Pack"
-	desc = "Two boxes of .980 Tydhouer high explosive and two of shrapnel. Carwo's paperwork describes this \
-		as a perimeter defense kit. Nobody who has seen it used calls it that."
+	desc = "Two boxes of .980 Tydhouer high explosive grenades and two of shrapnel. You can almost sense the terror of a future hostage you 'rescue' with these."
 	cost = CARGO_CRATE_VALUE * 40
 	contains = list(
 		/obj/item/ammo_box/c980grenade/explosive = 2,

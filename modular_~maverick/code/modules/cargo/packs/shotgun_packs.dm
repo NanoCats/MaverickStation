@@ -20,15 +20,12 @@
 		/obj/item/ammo_box/advanced/s12gauge/hunter,
 	)
 
+// Ships in a Carwo gunset like the rest of Carwo's catalogue, with the same accessories as before.
 /datum/supply_pack/goody/renoster_shotgun
-	desc = "A common modern shotgun used by Terran Government Police."
+	desc = "A common modern shotgun used by Terran Government Police. Includes a pouch, a bandolier, and a box of rubber shells. Requires Weapon Permit access to purchase."
 	cost = PAYCHECK_COMMAND * 14
-	contains = list(
-		/obj/item/gun/ballistic/shotgun/riot/sol,
-		/obj/item/storage/pouch/ammo,
-		/obj/item/storage/belt/bandolier,
-		/obj/item/ammo_box/advanced/s12gauge/rubber,
-	)
+	access_view = ACCESS_WEAPONS
+	contains = list(/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/renoster)
 
 /datum/supply_pack/goody/renoster_shotgun_lesslethal
 	name = "Ystervark LTL Shotgun Single-Pack"

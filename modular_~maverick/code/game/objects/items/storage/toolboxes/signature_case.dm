@@ -280,6 +280,13 @@ GLOBAL_LIST_EMPTY(signature_choices)
 	/// Every weapon this role's case has handed out
 	var/list/datum/weakref/issued_weapons = list()
 
+// The base type is only a template for the per-role objectives. It is never a target in its own right:
+// the surplus case is rare maintenance loot, and making it a theft objective would be unfair.
+/datum/objective_item/steal/signature_weapon/target_exists()
+	if(type == /datum/objective_item/steal/signature_weapon)
+		return FALSE
+	return ..()
+
 /datum/objective_item/steal/signature_weapon/check_special_completion(obj/item/thing)
 	// another gun of the same make does not count, only the one that came out of the case
 	for(var/datum/weakref/issued_ref as anything in issued_weapons)

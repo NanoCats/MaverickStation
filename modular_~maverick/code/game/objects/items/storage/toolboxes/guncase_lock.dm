@@ -64,8 +64,11 @@
 		if(id_card.registered_name == keyed_to)
 			return TRUE
 		// Not the owner. Anyone with the case's own access can still get it open unless that is switched off,
-		// because a case literally nobody else can open is an antagonist's dream.
-		return allow_confiscation && check_access(id_card)
+		// because a case literally nobody else can open is an antagonist's dream. A case with no access of its
+		// own has nobody to confiscate it: check_access() passes everyone when nothing is required.
+		if(!allow_confiscation || !(length(req_access) || length(req_one_access)))
+			return FALSE
+		return check_access(id_card)
 	if(required_trim)
 		return istype(id_card.trim, required_trim)
 	return check_access(id_card)

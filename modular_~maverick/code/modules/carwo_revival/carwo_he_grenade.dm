@@ -10,10 +10,11 @@
 
 /obj/item/ammo_casing/c980grenade/explosive
 	name = ".980 Tydhouer high explosive grenade"
-	desc = "A large grenade shell that will detonate at a range given to it by the gun that fires it. \
-		This one is filled with the real thing. The stencilling on the side is almost entirely warnings."
+	desc = "A .980 Tydhouer high explosive shell. Did you know this cartridge is explicitly banned in most sectors of space?"
 
-	icon_state = "980_explosive"
+	// Its own sprite: upstream's yellow 980_explosive belongs to the shrapnel shell
+	icon = 'modular_~maverick/icons/obj/weapons/guns/ammo/carwo_he.dmi'
+	icon_state = "980_he"
 
 	projectile_type = /obj/projectile/bullet/c980grenade/explosive
 
@@ -52,7 +53,7 @@
 
 /obj/item/ammo_box/c980grenade/explosive
 	name = "ammo box (.980 Tydhouer high explosive)"
-	desc = "A box of four .980 Tydhouer high explosive grenades. There is a great deal of fine print."
+	desc = "A box of four .980 Tydhouer high explosive shells."
 
 	icon_state = "980box_explosive"
 
