@@ -142,3 +142,15 @@
 
 /datum/supply_pack/company_import/vitezstvi/sol_ammo/sol40_pierce
 	item_type = /obj/item/ammo_box/c40sol/pierce
+
+// The riot pack's mean older sibling. Priced so it hurts: a lone HE box is already 3000.
+/datum/supply_pack/security/armory/kiboko_breaching
+	name = "Kiboko .980 Breaching Pack"
+	desc = "Two boxes of .980 Tydhouer high explosive and two of shrapnel. Carwo's paperwork describes this \
+		as an obstacle clearance kit. Nobody who has seen it used calls it that."
+	cost = CARGO_CRATE_VALUE * 40
+	contains = list(
+		/obj/item/ammo_box/c980grenade/explosive = 2,
+		/obj/item/ammo_box/c980grenade/shrapnel = 2,
+	)
+	crate_name = "kiboko breaching pack"
