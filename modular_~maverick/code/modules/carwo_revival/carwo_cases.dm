@@ -239,6 +239,83 @@
 		/obj/item/ammo_box/c35sol/incapacitator = 1,
 	), src)
 
+// Cargo's version of the gunsets. Same case, but the lock answers to a weapons permit instead of any ID,
+// because these arrive through the order console rather than the loadout. Access is set on each type
+// rather than patched in at delivery, so a case spawned any other way behaves the same.
+/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit
+	name = "weapons permit gunset"
+	desc = "A thick pelican case in SolGov blue with a permit reader on the lid. It only opens to a weapons permit."
+	CARWO_NEUTRAL_LIVERY
+
+	weapon_to_spawn = null
+	extra_to_spawn = null
+	req_access = list(ACCESS_WEAPONS)
+
+/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/Initialize(mapload)
+	. = ..()
+	// Cargo's single-packs put a permit pin in any gun they ship. With the gun inside a case that pass
+	// cannot see it, so the case does it.
+	if(!CONFIG_GET(flag/permit_pins))
+		return
+	for(var/obj/item/gun/packed in contents)
+		QDEL_NULL(packed.pin)
+		packed.pin = new /obj/item/firing_pin/permit_pin(packed)
+
+/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/sindano
+	name = "\improper Carwo 'Sindano' gunset"
+	desc = "A thick pelican case in SolGov blue with a permit reader on the lid. The label indicates that it contains one Sindano submachine gun and ammunition for same."
+
+/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/sindano/PopulateContents()
+	generate_items_inside(list(
+		/obj/item/gun/ballistic/automatic/sol_smg = 1,
+		/obj/item/ammo_box/magazine/c35sol_pistol = 1,
+		/obj/item/ammo_box/magazine/c35sol_pistol/stendo = 1,
+		/obj/item/ammo_box/c35sol = 1,
+	), src)
+
+/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/infanterie
+	name = "\improper Carwo-Cawil 'Infanterie' gunset"
+	desc = "A thick pelican case in SolGov blue with a permit reader on the lid. The label indicates that it contains one Carwo-Cawil battle rifle and ammunition for same."
+
+/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/infanterie/PopulateContents()
+	generate_items_inside(list(
+		/obj/item/gun/ballistic/automatic/sol_rifle = 1,
+		/obj/item/ammo_box/magazine/c40sol_rifle/standard = 1,
+		/obj/item/ammo_box/magazine/c40sol_rifle = 1,
+		/obj/item/ammo_box/c40sol = 1,
+	), src)
+
+/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/elite
+	name = "\improper Cawil 'Elite' marksman gunset"
+	desc = "A thick pelican case in SolGov blue with a permit reader on the lid. The label indicates that it contains one Cawil marksman rifle and ammunition for same."
+
+/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/elite/PopulateContents()
+	generate_items_inside(list(
+		/obj/item/gun/ballistic/automatic/sol_rifle/marksman = 1,
+		/obj/item/ammo_box/magazine/c40sol_rifle/standard = 2,
+		/obj/item/ammo_box/c40sol = 1,
+	), src)
+
+/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/kiboko
+	name = "\improper Carwo 'Kiboko' gunset"
+	desc = "A thick pelican case in SolGov blue with a permit reader on the lid. The label indicates that it contains one Kiboko grenade launcher and a magazine. Shells are sold separately."
+
+/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/kiboko/PopulateContents()
+	generate_items_inside(list(
+		/obj/item/gun/ballistic/automatic/sol_grenade_launcher = 1,
+		/obj/item/ammo_box/magazine/c980_grenade = 1,
+	), src)
+
+/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/lanca
+	name = "\improper Lanca battle rifle gunset"
+	desc = "A thick pelican case with a permit reader on the lid. The label indicates that it contains one Lanca battle rifle and two spare magazines."
+
+/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/lanca/PopulateContents()
+	generate_items_inside(list(
+		/obj/item/gun/ballistic/automatic/lanca = 1,
+		/obj/item/ammo_box/magazine/lanca = 2,
+	), src)
+
 #undef CARWO_CASE_YELLOW
 #undef CARWO_CASE_SOLGOV
 #undef CARWO_NEUTRAL_LIVERY

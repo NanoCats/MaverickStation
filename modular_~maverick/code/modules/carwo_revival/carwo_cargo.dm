@@ -2,76 +2,56 @@
 // Renoster. These put the rest of the catalogue back, priced well above the Lanca single-order at
 // 2500 since they all hit harder than it does. The Qarad stays off the console on purpose.
 
-/datum/supply_pack/imports/cawil_battle_rifle
-	name = "Carwo-Cawil Battle Rifle Single-Order"
-	desc = "A heavy .40 Sol battle rifle, the standard infantry arm of half of TerraGov. Carwo opened \
-		its military line to civilian sale some years ago and has been quietly delighted with the margins ever since."
-	cost = 4500
-	contains = list(
-		/obj/item/gun/ballistic/automatic/sol_rifle,
-		/obj/item/ammo_box/magazine/c40sol_rifle/standard,
-	)
-	crate_type = /obj/structure/closet/crate/secure/weapon
-	crate_name = "battle rifle crate"
-	access_view = ACCESS_WEAPONS
+// Where the Carwo catalogue sits on the console:
+//   Company Imports (Sol Defense)  the guns, sold singly to the crew as permit-locked gunsets with
+//                                  ordinary ball ammunition only
+//   Armory                         anything bought in bulk, and anything that hits harder than ball
+// These were left under Imports when the guns were removed, which was before Company Imports existed,
+// and the crates only set access_view (who can see the listing) with nothing locking the crate.
 
-/datum/supply_pack/imports/cawil_marksman
-	name = "Cawil Marksman Rifle Single-Order"
-	desc = "The marksman pattern of the Cawil. Semi-automatic, scoped, and a good deal more accurate \
-		than the rifle it is built from. Takes any standard TerraGov rifle magazine."
-	cost = 4000
-	contains = list(
-		/obj/item/gun/ballistic/automatic/sol_rifle/marksman,
-		/obj/item/ammo_box/magazine/c40sol_rifle,
-	)
-	crate_type = /obj/structure/closet/crate/secure/weapon
-	crate_name = "marksman rifle crate"
-	access_view = ACCESS_WEAPONS
+/datum/supply_pack/company_import/sol_defense/gunsets
+	cost = PAYCHECK_COMMAND * 28
 
-/datum/supply_pack/imports/sindano_smg
-	name = "Sindano Submachine Gun Single-Order"
+/datum/supply_pack/company_import/sol_defense/gunsets/sindano
+	item_type = /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/sindano
 	desc = "A compact .35 Sol burst-fire submachine gun. Popular with TerraGov vehicle crews and \
-		anyone else who has to fight in a corridor."
-	cost = 2500
-	contains = list(
-		/obj/item/gun/ballistic/automatic/sol_smg,
-		/obj/item/ammo_box/magazine/c35sol_pistol,
-	)
-	crate_type = /obj/structure/closet/crate/secure/weapon
-	crate_name = "submachine gun crate"
-	access_view = ACCESS_WEAPONS
+		anyone else who has to fight in a corridor. Comes in a gunset with a short and a long magazine \
+		and a box of ammunition. The case only opens to a weapons permit."
 
-/datum/supply_pack/imports/kiboko_launcher
-	name = "Kiboko Grenade Launcher Single-Order"
-	desc = "A .980 Tydhouer grenade launcher with a rangefinder, so the shell goes off where you \
-		tell it to rather than where it lands. Shells are sold separately, for obvious reasons."
-	cost = 5000
-	contains = list(
-		/obj/item/gun/ballistic/automatic/sol_grenade_launcher,
-		/obj/item/ammo_box/magazine/c980_grenade,
-	)
-	crate_type = /obj/structure/closet/crate/secure/weapon
-	crate_name = "grenade launcher crate"
-	access_view = ACCESS_WEAPONS
+/datum/supply_pack/company_import/sol_defense/gunsets/infanterie
+	item_type = /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/infanterie
+	cost = PAYCHECK_COMMAND * 47
+	desc = "A heavy .40 Sol battle rifle, the standard infantry arm of half of TerraGov. Comes in a gunset \
+		with a long and a short magazine and a box of ammunition. The case only opens to a weapons permit."
 
-/datum/supply_pack/imports/kiboko_he_shells
-	name = ".980 Tydhouer High Explosive Box"
-	desc = "Four high explosive shells for the Kiboko. Carwo's lawyers would like it noted that these \
-		are sold for demolition work."
-	cost = 3000
-	contains = list(/obj/item/ammo_box/c980grenade/explosive)
-	crate_type = /obj/structure/closet/crate/secure/weapon
-	crate_name = "high explosive shell crate"
-	access_view = ACCESS_WEAPONS
+/datum/supply_pack/company_import/sol_defense/gunsets/elite
+	item_type = /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/elite
+	cost = PAYCHECK_COMMAND * 42
+	desc = "The marksman pattern of the Cawil: semi-automatic, scoped, and a good deal more accurate than the \
+		rifle it is built from. Comes in a gunset with two long magazines and a box of ammunition. \
+		The case only opens to a weapons permit."
+
+/datum/supply_pack/company_import/sol_defense/gunsets/kiboko
+	item_type = /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/kiboko
+	cost = PAYCHECK_COMMAND * 52
+	desc = "A .980 Tydhouer grenade launcher with a rangefinder, so the shell goes off where you tell it to \
+		rather than where it lands. Comes in a gunset with a magazine. Shells are sold separately, for \
+		obvious reasons. The case only opens to a weapons permit."
+
+// The Lanca is Bubber's, and it had the same flaw: access_view hides the listing but nothing locked the
+// crate, so the gun came out loose. Same fix, applied here so Bubber's file stays as it is.
+/datum/supply_pack/imports/riflecrate
+	desc = "Need some more reliable firepower than the standard Sakhno? Look no further than these bad boys. Featuring a more modern semi-automatic action, these bad babies will be sure to make anyone regret messing with you. Ships in a case that only opens to a weapons permit. Don't mind the fees..."
+	cost = 2800
+	contains = list(/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/lanca)
 
 // Ammunition to keep them fed. These are the listings Skyrat last shipped, at the prices it last
 // charged, restored after they were removed downstream along with the guns they supplied.
 
-/datum/supply_pack/security/lethalsolrifles
+/datum/supply_pack/security/armory/lethalsolrifles
 	name = ".40 Ammunition Crates"
 	desc = "Four boxes of .40 Sol Long, plus one each of match and incendiary."
 	cost = CARGO_CRATE_VALUE * 10
-	access = ACCESS_SECURITY
 	contains = list(
 		/obj/item/ammo_box/c40sol = 4,
 		/obj/item/ammo_box/c40sol/pierce = 1,
@@ -79,11 +59,10 @@
 	)
 	crate_name = ".40 ammo crate"
 
-/datum/supply_pack/security/lethalsolpistols
+/datum/supply_pack/security/armory/lethalsolpistols
 	name = ".35 Ammunition Crates"
 	desc = "Three boxes of .35 Sol Short and three of ripper."
 	cost = CARGO_CRATE_VALUE * 10
-	access = ACCESS_SECURITY
 	contains = list(
 		/obj/item/ammo_box/c35sol = 3,
 		/obj/item/ammo_box/c35sol/ripper = 3,
@@ -96,6 +75,16 @@
 	cost = CARGO_CRATE_VALUE * 8
 	contains = list(/obj/item/ammo_box/c980grenade/riot = 3)
 	crate_name = "kiboko riot pack"
+
+// High explosive is not something the crew can buy a box of off the shelf, so the single box lives in
+// the armory with the multi-packs.
+/datum/supply_pack/security/armory/kiboko_he_shells
+	name = ".980 Tydhouer High Explosive Box"
+	desc = "Four high explosive shells for the Kiboko. Carwo's lawyers would like it noted that these \
+		are sold for demolition work."
+	cost = 3000
+	contains = list(/obj/item/ammo_box/c980grenade/explosive)
+	crate_name = "high explosive shell crate"
 
 // Empty Sol magazines, one per order, alongside the Kiboko ones upstream still sells
 
