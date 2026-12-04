@@ -10829,9 +10829,7 @@
 #include "modular_zubbers\modules\wood_walls\code\new_floors.dm"
 #include "modular_~maverick\code\controllers\configuration\entries\maverick_config_entries.dm"
 #include "modular_~maverick\code\controllers\subsystem\maverick_loot.dm"
-// MAVERICK EDIT BEGIN - Include computer map icon overrides
 #include "modular_~maverick\code\game\machinery\computer_map_icons.dm"
-// MAVERICK EDIT END
 #include "modular_~maverick\code\modules\admin\cheat_engine.dm"
 #include "modular_~maverick\code\modules\admin\local_debug.dm"
 #include "modular_~maverick\code\modules\admin\stale_build_check.dm"
@@ -10880,9 +10878,7 @@
 #include "modular_~maverick\code\modules\mod\gags\mod_gags.dm"
 #include "modular_~maverick\code\modules\mod\gags\mod_gags_hooks.dm"
 #include "modular_~maverick\code\modules\mod\gags\mod_gags_skins.dm"
-// MAVERICK EDIT BEGIN - Include presawn shotgun worn icon overrides
 #include "modular_~maverick\code\modules\projectiles\guns\ballistic\presawn_worn_icon.dm"
-// MAVERICK EDIT END
 #include "modular_~maverick\code\modules\research\research_on_deconstruct.dm"
 #include "modular_~maverick\code\modules\robotics_surgery_tray\robotics_surgery_tray.dm"
 #include "modular_~maverick\code\modules\security\armory_shotguns.dm"
