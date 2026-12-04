@@ -1,6 +1,8 @@
 /*
  * Acquisition for the stun baton skin system (see modular_~maverick/code/modules/security/baton_skins.dm).
- * Single briefcase: ORDER_EMAG_ONLY, so the cargo console has to be hacked first before this even shows up.
+ * TF2 crate/key split: the case itself is sold cheap and open to anyone with cargo access, same as any
+ * other goody pack. No hack needed to buy it. It's close to worthless without a key, and the key is
+ * where the real cost sits.
  * Six-pack crate: a normal security department order, gated by ACCESS_SECURITY like any other sec gear,
  * same as the rest of /datum/supply_pack/security.
  */
@@ -13,9 +15,9 @@
 
 /datum/supply_pack/goody/baton_briefcase
 	name = "\"Lost\" Security Briefcase"
-	desc = "A single baton briefcase that fell off the back of a supply shuttle. Nobody will miss it. Needs a key, sold separately."
+	desc = "A single baton briefcase that fell off the back of a supply shuttle. Needs a key, sold separately."
 	cost = 10
-	order_flags = ORDER_GOODY | ORDER_EMAG_ONLY
+	order_flags = ORDER_GOODY
 	contains = list(/obj/structure/mystery_box/baton_briefcase)
 
 /datum/supply_pack/security/baton_briefcase_sixpack
