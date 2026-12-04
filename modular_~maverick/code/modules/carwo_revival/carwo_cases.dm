@@ -90,8 +90,7 @@
 
 /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/kiboko
 	name = "\improper Carwo 'Kiboko' gunset"
-	desc = "A thick gun case with foam inserts laid out to fit a grenade launcher and a \
-		generous assortment of things to put through it."
+	desc = "A thick pelican case in SolGov blue. The label indicates that it contains one Kiboko grenade launcher and ammunition for same."
 
 	CARWO_NEUTRAL_LIVERY
 
@@ -115,6 +114,7 @@
 
 /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/infanterie
 	name = "\improper Carwo-Cawil 'Infanterie' gunset"
+	desc = "A thick pelican case in SolGov blue. The label indicates that it contains one Carwo-Cawil battle rifle and ammunition for same."
 
 	CARWO_NEUTRAL_LIVERY
 
@@ -126,7 +126,8 @@
 	new weapon_to_spawn (src)
 
 	generate_items_inside(list(
-		/obj/item/ammo_box/magazine/c40sol_rifle/standard/starts_empty = 2,
+		/obj/item/ammo_box/magazine/c40sol_rifle/standard/starts_empty = 1,
+		/obj/item/ammo_box/magazine/c40sol_rifle/starts_empty = 1,
 		/obj/item/ammo_box/c40sol = 1,
 		/obj/item/ammo_box/c40sol/pierce = 1,
 		/obj/item/ammo_box/c40sol/incendiary = 1,
@@ -135,6 +136,7 @@
 
 /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/elite
 	name = "\improper Cawil 'Elite' marksman gunset"
+	desc = "A thick pelican case in SolGov blue. The label indicates that it contains one Cawil marksman rifle and ammunition for same."
 
 	CARWO_NEUTRAL_LIVERY
 
@@ -154,6 +156,7 @@
 // The type path says Outomaties after the sprite, but the gun itself is the Qarad
 /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/outomaties
 	name = "\improper Carwo 'Qarad' gunset"
+	desc = "A thick pelican case in SolGov blue. The label indicates that it contains one Qarad light machinegun and ammunition for same."
 
 	CARWO_NEUTRAL_LIVERY
 
@@ -172,6 +175,7 @@
 
 /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/renoster
 	name = "\improper Carwo 'Renoster' gunset"
+	desc = "A thick pelican case in SolGov blue. The label indicates that it contains one Renoster shotgun and ammunition for same."
 
 	CARWO_NEUTRAL_LIVERY
 
@@ -179,6 +183,36 @@
 
 /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/renoster/PopulateContents()
 	new weapon_to_spawn (src)
+
+	generate_items_inside(list(
+		/obj/item/ammo_box/advanced/s12gauge = 1,
+		/obj/item/ammo_box/advanced/s12gauge/buckshot = 1,
+		/obj/item/ammo_box/advanced/s12gauge/rubber = 1,
+		/obj/item/ammo_box/advanced/s12gauge/bean = 1,
+	), src)
+
+// The same shotgun with the safeties filed off: military ammunition, the tube already full of milspec
+// slugs, and no factory label. Leadership's naming.
+/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/renoster/fuck_you_die
+	name = "unlabeled 'Renoster' gunset"
+	desc = "A thick pelican case in SolGov blue. Someone has scratched a crude illustration of a shotgun-wielding \
+		humanoid surrounded by explosions and corpses into its surface. Various permutations of \
+		\"HAHAHAHAHAHAHA\" accompany the illustration. The manufacturer's original labeling is conspicuously \
+		absent. You suspect this particular gunset was assembled without official authorization."
+
+/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/renoster/fuck_you_die/PopulateContents()
+	var/obj/item/gun/ballistic/shotgun/riot/sol/renoster = new weapon_to_spawn (src)
+	// Swap the factory shells in the tube and chamber for milspec slugs
+	var/obj/item/ammo_box/magazine/tube = renoster.magazine
+	for(var/shell in tube.stored_ammo)
+		if(isdatum(shell))
+			qdel(shell)
+	tube.stored_ammo.Cut()
+	tube.top_off(/obj/item/ammo_casing/shotgun/milspec)
+	if(renoster.chambered)
+		QDEL_NULL(renoster.chambered)
+		renoster.chamber_round()
+	renoster.update_appearance()
 
 	generate_items_inside(list(
 		/obj/item/ammo_box/advanced/s12gauge/milspec = 1,
@@ -191,6 +225,7 @@
 // Skyrat's Sindano case stays yellow, since that one is theirs. This is the same set in Maverick's
 // livery with the gun loaded, so the loadout's Carwo row matches.
 /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/sindano/loaded
+	desc = "A thick pelican case in SolGov blue. The label indicates that it contains one Sindano submachine gun and ammunition for same."
 	CARWO_NEUTRAL_LIVERY
 
 	weapon_to_spawn = /obj/item/gun/ballistic/automatic/sol_smg

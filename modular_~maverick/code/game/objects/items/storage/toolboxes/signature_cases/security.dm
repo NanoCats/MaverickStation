@@ -5,6 +5,8 @@
 #define SIGNATURE_SPARE_MAGAZINES 2
 /// Boxes of shells packed with a signature shotgun, which has no magazine to spare
 #define SIGNATURE_SPARE_SHELL_BOXES 2
+/// A revolver reloads from speed loaders, so it gets one more of those in place of a magazine
+#define PROTECTOR_SPARE_LOADERS 3
 
 /obj/item/storage/toolbox/guncase/signature/head_of_security
 	name = "head of security's service weapon case"
@@ -117,8 +119,8 @@
 
 // Every officer's sidearm. This replaces the sidearm voucher and the vendor trip it needed: the same
 // three options, in a case that sits in the locker and stays a case afterwards. Painted after the
-// voucher it replaces, down to the cream diagonals. No steal objective, because a sidearm every officer
-// on the station is carrying one of makes a poor theft target.
+// voucher it replaces, down to the cream diagonals. No steal objective: those are for the signature
+// cases of high value staff, and every officer has one of these.
 /obj/item/storage/toolbox/guncase/signature/security_sidearm
 	name = "security sidearm case"
 	desc = "A standard-issue sidearm case in Nanotrasen navy, striped across the lid in Security cream. The quartermaster's requisition number is still stencilled on the underside."
@@ -151,11 +153,10 @@
 
 /datum/signature_choice/security_sidearm/protector
 	name = "Protector Revolver"
-	blurb = "A compact backup revolver with a built-in light, chambered in the same 9mm Murphy as everything else in the department. Murphy magazines notch onto the cylinder to top the speed loaders up."
+	blurb = "A compact backup revolver with a built-in light, chambered in the same 9mm Murphy as everything else in the department. Ships with three speed loaders."
 	item_path = /obj/item/gun/ballistic/revolver/protector_revolver
 	extras = list(
-		/obj/item/ammo_box/speedloader/security = SIGNATURE_SPARE_MAGAZINES,
-		/obj/item/ammo_box/magazine/security = 1,
+		/obj/item/ammo_box/speedloader/security = PROTECTOR_SPARE_LOADERS,
 		/obj/item/ammo_box/c9mm/security = 1,
 	)
 
@@ -166,3 +167,4 @@
 
 #undef SIGNATURE_SPARE_MAGAZINES
 #undef SIGNATURE_SPARE_SHELL_BOXES
+#undef PROTECTOR_SPARE_LOADERS

@@ -36,6 +36,10 @@
 	name = "Renoster Shotgun Gunset"
 	item_path = /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/renoster
 
+/datum/loadout_item/weaponry/carwo/renoster/fuck_you_die
+	name = "Unlabeled Renoster Shotgun Gunset"
+	item_path = /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/renoster/fuck_you_die
+
 /datum/loadout_item/weaponry/carwo/sindano
 	name = "Sindano Submachine Gun Gunset"
 	item_path = /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/sindano/loaded
