@@ -22,7 +22,7 @@
 
 // Ships in a Carwo gunset like the rest of Carwo's catalogue, with the same accessories as before.
 /datum/supply_pack/goody/renoster_shotgun
-	desc = "A common modern shotgun used by Terran Government Police. Includes a pouch, a bandolier, and a box of rubber shells. Requires Weapon Permit access to purchase."
+	desc = "A common modern shotgun used by Terran Government Police. Includes a pouch, a bandolier, and a box of rubber shells."
 	cost = PAYCHECK_COMMAND * 14
 	access_view = ACCESS_WEAPONS
 	contains = list(/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/renoster)
