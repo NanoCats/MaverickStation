@@ -278,7 +278,7 @@ Security HUDs! Basic mode shows only the job.
 	var/permit_icon_state = wear_id?.get_gun_permit_iconstate()
 	if(!permit_icon_state)
 		permit_icon_state = "hudfan_no"
-	set_hud_image_state(PERMIT_HUD, hud_state = permit_icon_state) // MAVERICK EDIT - keep the HUD icon file and select its permit state.
+	set_hud_image_state(PERMIT_HUD, permit_icon_state)
 	//SKYRAT EDIT END
 
 /mob/living/proc/sec_hud_set_implants()
