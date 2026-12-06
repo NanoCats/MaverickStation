@@ -319,6 +319,12 @@
 
 /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/lanca
 	name = "\improper Lanca battle rifle gunset"
+	icon = /obj/item/storage/toolbox/guncase/signature/quartermaster::icon
+	icon_state = /obj/item/storage/toolbox/guncase/signature/quartermaster::icon_state
+	post_init_icon_state = null
+	greyscale_config = null
+	greyscale_colors = null
+	flags_1 = parent_type::flags_1 & ~IS_PLAYER_COLORABLE_1
 	desc = "A thick Pelican case with a weapons permit reader set into the lid. The label lists a Lanca battle rifle and two spare magazines."
 
 /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/lanca/PopulateContents()
