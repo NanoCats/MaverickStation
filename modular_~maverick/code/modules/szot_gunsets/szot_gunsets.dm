@@ -1,4 +1,6 @@
 #define SZOT_CASE_COLORS "#83825E#545461"
+/// Body, latches, and the X on the lid in Szot purple
+#define SZOT_COMPACT_COLORS "#83825E#545461#7E1980"
 
 // Szot Dynamica's guns ship the same way Carwo's do: one permit-locked gunset per gun, so a crate of
 // three is plainly meant to outfit three people. The case is the QM's Szot case, recolourable.
@@ -52,6 +54,57 @@
 		/obj/item/ammo_box/c60strela = 1,
 	), src)
 
+/// Small guns get the compact shell, so a revolver does not rattle around in a rifle case.
+/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/szot/compact
+	name = "compact Szot Dynamica gunset"
+	desc = "A compact Pelican case in Szot olive with a weapons permit reader set into the lid."
+	icon = 'modular_~maverick/icons/obj/szot_case_preview.dmi'
+	icon_state = "case_szot_compact"
+	post_init_icon_state = "case_szot_compact"
+	greyscale_config = /datum/greyscale_config/signature_case/compact
+	greyscale_colors = SZOT_COMPACT_COLORS
+	w_class = WEIGHT_CLASS_NORMAL
+
+/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/szot/compact/bobr
+	name = "\improper Szot 'Bóbr' gunset"
+	desc = "A compact Pelican case in Szot olive with a weapons permit reader set into the lid. The label lists a Bóbr 12 gauge revolver and shells."
+
+/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/szot/compact/bobr/PopulateContents()
+	generate_items_inside(list(
+		/obj/item/gun/ballistic/revolver/shotgun_revolver = 1,
+		/obj/item/ammo_box/advanced/s12gauge/bean = 1,
+	), src)
+
+// Loadout copies for testing. No access of their own, so the case keys to whoever spawns with it.
+/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/szot/lanca/loadout
+	req_access = null
+/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/szot/miecz/loadout
+	req_access = null
+/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/szot/wylom/loadout
+	req_access = null
+/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/szot/compact/bobr/loadout
+	req_access = null
+
+/datum/loadout_item/weaponry/szot
+	abstract_type = /datum/loadout_item/weaponry/szot
+	required_staff_tier = LOADOUT_STAFF_ADMIN
+
+/datum/loadout_item/weaponry/szot/lanca
+	name = "Lanca Battle Rifle Gunset"
+	item_path = /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/szot/lanca/loadout
+
+/datum/loadout_item/weaponry/szot/miecz
+	name = "Miecz Submachine Gun Gunset"
+	item_path = /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/szot/miecz/loadout
+
+/datum/loadout_item/weaponry/szot/wylom
+	name = "Wyłom Anti-Materiel Rifle Gunset"
+	item_path = /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/szot/wylom/loadout
+
+/datum/loadout_item/weaponry/szot/bobr
+	name = "Bóbr 12 GA Revolver Gunset"
+	item_path = /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/szot/compact/bobr/loadout
+
 /// Loose .60 Strela, so the Wylom gunset carries reserve ammunition like the others. Drawn in Szot's box
 /// style: the brown lid and grey tray of the Cesarzowa box, with three fat purple steel-tipped rounds.
 /obj/item/ammo_box/c60strela
@@ -81,8 +134,13 @@
 	cost = CARGO_CRATE_VALUE * 15
 	contains = list(/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/szot/miecz = 3)
 
+/datum/supply_pack/goody/shotgun_revolver
+	desc = "Contains 1 Bóbr revolver, chambered in 12 gauge. For when you really want the power of a shotgun in the palm of your hand. Comes in a compact gunset with a box of beanbag shells."
+	contains = list(/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/szot/compact/bobr)
+
 /datum/supply_pack/security/armory/antimatcrate
 	desc = "Do you have a hard target that you need dead? That ion gun not stopping the bad guy with a mech? Buy this to acquire a singular Wyłom in a gunset, with two spare magazines and a box of ammunition."
 	contains = list(/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/szot/wylom)
 
 #undef SZOT_CASE_COLORS
+#undef SZOT_COMPACT_COLORS
