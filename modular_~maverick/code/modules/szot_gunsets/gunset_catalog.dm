@@ -79,3 +79,34 @@
 
 #undef CARWO_CRATE
 #undef SZOT_CRATE
+
+// Maker crates. Same as the weapons crate, painted in the maker's livery: Carwo in SolGov blue with slate
+// straps and a gold Sol sun, Szot in its olive with purple straps and the gold three point crown.
+/obj/structure/closet/crate/secure/weapon/carwo
+	name = "\improper Carwo Defense Systems crate"
+	desc = "A secure weapons crate in SolGov blue, with a gold Sol sun stencilled on the lid."
+	icon = 'modular_~maverick/icons/obj/storage/maker_crates.dmi'
+	icon_state = "carwo_weaponcrate"
+	base_icon_state = "carwo_weaponcrate"
+
+/obj/structure/closet/crate/secure/weapon/szot
+	name = "\improper Szot Dynamica crate"
+	desc = "A secure weapons crate in Szot olive with purple straps and a gold three point crown on the lid."
+	icon = 'modular_~maverick/icons/obj/storage/maker_crates.dmi'
+	icon_state = "szot_weaponcrate"
+	base_icon_state = "szot_weaponcrate"
+
+/datum/supply_pack/security/armory/sindano_pack
+	crate_type = /obj/structure/closet/crate/secure/weapon/carwo
+/datum/supply_pack/security/armory/infanterie_pack
+	crate_type = /obj/structure/closet/crate/secure/weapon/carwo
+/datum/supply_pack/security/armory/peacekeepers
+	crate_type = /obj/structure/closet/crate/secure/weapon/carwo
+/datum/supply_pack/security/armory/kiboko
+	crate_type = /obj/structure/closet/crate/secure/weapon/carwo
+/datum/supply_pack/imports/riflecrate
+	crate_type = /obj/structure/closet/crate/secure/weapon/szot
+/datum/supply_pack/security/miecz
+	crate_type = /obj/structure/closet/crate/secure/weapon/szot
+/datum/supply_pack/security/armory/antimatcrate
+	crate_type = /obj/structure/closet/crate/secure/weapon/szot
