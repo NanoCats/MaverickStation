@@ -10903,5 +10903,6 @@
 #include "modular_~maverick\code\modules\signature_cases\overrides.dm"
 #include "modular_~maverick\code\modules\surgery\synth_self_surgery.dm"
 #include "modular_~maverick\code\modules\synths\power_cord_optional.dm"
+#include "modular_~maverick\code\modules\szot_gunsets\gunset_catalog.dm"
 #include "modular_~maverick\code\modules\szot_gunsets\szot_gunsets.dm"
 // END_INCLUDE

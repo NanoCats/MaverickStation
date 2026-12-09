@@ -61,7 +61,7 @@
 	icon = 'modular_~maverick/icons/obj/szot_case_preview.dmi'
 	icon_state = "case_szot_compact"
 	post_init_icon_state = "case_szot_compact"
-	greyscale_config = /datum/greyscale_config/signature_case/compact
+	greyscale_config = /datum/greyscale_config/szot_case/compact
 	greyscale_colors = SZOT_COMPACT_COLORS
 	w_class = WEIGHT_CLASS_NORMAL
 
@@ -121,7 +121,6 @@
 // Cargo. The order console appends the access lines itself.
 /datum/supply_pack/imports/riflecrate
 	desc = "Need some more reliable firepower than the standard Sakhno? Look no further than these bad boys. Featuring a more modern semi-automatic action, these babies will be sure to make anyone regret messing with you."
-	cost = 2800
 	contains = list(/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/szot/lanca)
 
 /datum/supply_pack/goody/miecz
