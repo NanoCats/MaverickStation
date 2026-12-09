@@ -1,6 +1,6 @@
 #define SZOT_CASE_COLORS "#83825E#545461"
-/// Body, latches, and the X on the lid in Szot purple
-#define SZOT_COMPACT_COLORS "#83825E#545461#7E1980"
+/// Body, latches, and the crown on the lid in gold
+#define SZOT_COMPACT_COLORS "#83825E#545461#E8C75A"
 
 // Szot Dynamica's guns ship the same way Carwo's do: one permit-locked gunset per gun, so a crate of
 // three is plainly meant to outfit three people. The case is the QM's Szot case, recolourable.
