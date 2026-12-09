@@ -36,9 +36,9 @@
 	///Whether the magazine should start with nothing in it
 	var/start_empty = FALSE
 
-	/// If this and ammo_band_icon aren't null, run update_ammo_band(). Is the color of the band, such as blue on the detective's Iceblox.
+	/// Tint of the ammo band, such as blue on the detective's Iceblox. Null hides the band.
 	var/ammo_band_color
-	/// If this and ammo_band_color aren't null, run update_ammo_band(). Is the greyscale icon used for the ammo band.
+	/// Authored greyscale icon state for the ammo band.
 	var/ammo_band_icon
 	/// Is the greyscale icon used for the ammo band when it's empty of bullets, only if it's not null.
 	var/ammo_band_icon_empty
@@ -57,7 +57,10 @@
 		qdel(prototype)
 		set_custom_materials(new_materials)
 
-	update_icon_state()
+	if(start_empty)
+		update_icon(UPDATE_ICON)
+	else
+		update_icon_state()
 
 /obj/item/ammo_box/Destroy(force)
 	for (var/obj/item/ammo_casing/casing as anything in stored_ammo)
@@ -204,7 +207,7 @@
 
 /obj/item/ammo_box/item_interaction(mob/living/user, obj/item/tool, list/modifiers)
 	if(IS_WRITING_UTENSIL(tool))
-		if(!ammo_band_icon)
+		if(!get_ammo_band())
 			balloon_alert(user, "no indicator support!")
 			return
 		var/new_color = tgui_color_picker(user, "Set a new ammo band color, cancel to remove indicator", "Ammo Box Indicator Color", ammo_band_color)
@@ -293,17 +296,21 @@
 
 /obj/item/ammo_box/update_overlays()
 	. = ..()
-	if(ammo_band_color && ammo_band_icon)
-		. += update_ammo_band()
+	if(!ammo_band_color)
+		return
+	var/image/ammo_band = get_ammo_band()
+	if(ammo_band)
+		ammo_band.color = ammo_band_color
+		ammo_band.appearance_flags = RESET_COLOR|KEEP_APART
+		. += ammo_band
 
-/obj/item/ammo_box/proc/update_ammo_band()
-	var/band_icon = ammo_band_icon
-	if(!(length(stored_ammo)) && ammo_band_icon_empty)
-		band_icon = ammo_band_icon_empty
-	var/image/ammo_band_image = image(icon, src, band_icon)
-	ammo_band_image.color = ammo_band_color
-	ammo_band_image.appearance_flags = RESET_COLOR|KEEP_APART
-	return ammo_band_image
+/// Returns the uncolored band overlay, if this item has one.
+/obj/item/ammo_box/proc/get_ammo_band()
+	if(!length(stored_ammo) && icon_exists(icon, ammo_band_icon_empty))
+		return image(icon, src, ammo_band_icon_empty)
+	if(icon_exists(icon, ammo_band_icon))
+		return image(icon, src, ammo_band_icon)
+	return null
 
 /obj/item/ammo_box/magazine
 	name = "A magazine (what?)"
@@ -312,6 +319,62 @@
 	ammo_box_multiload = AMMO_BOX_MULTILOAD_IN // so you can't use a magazine like a bootleg speedloader
 	drop_sound = 'sound/items/handling/gun/ballistics/magazine/magazine_drop1.ogg'
 	pickup_sound = 'sound/items/handling/gun/ballistics/magazine/magazine_pickup1.ogg'
+
+/obj/item/ammo_box/magazine/Initialize(mapload)
+	if(!ammo_band_color && !(item_flags & ABSTRACT))
+		ammo_band_color = COLOR_VERY_LIGHT_GRAY
+	return ..()
+
+/obj/item/ammo_box/magazine/get_ammo_band()
+	. = ..()
+	if(. || (item_flags & ABSTRACT) || !icon_exists(icon, icon_state))
+		return
+
+	var/static/list/bands_by_icon = list()
+	var/list/bands_by_state = bands_by_icon[icon]
+	if(isnull(bands_by_state))
+		bands_by_state = list()
+		bands_by_icon[icon] = bands_by_state
+	if(!(icon_state in bands_by_state))
+		bands_by_state[icon_state] = build_ammo_band() || FALSE
+
+	var/icon/band = bands_by_state[icon_state]
+	if(band)
+		return image(band, src)
+
+/// Fits a stripe inside the sprite, favoring wide, continuous rows near its center.
+/obj/item/ammo_box/magazine/proc/build_ammo_band()
+	var/icon/magazine_sprite = icon(icon, icon_state, SOUTH, 1)
+	var/width = magazine_sprite.Width()
+	var/height = magazine_sprite.Height()
+	var/best_score = -INFINITY
+	var/band_start
+	var/band_end
+	var/band_row
+	for(var/y in 1 to height)
+		var/run_start
+		for(var/x in 1 to width + 1)
+			if(x <= width && magazine_sprite.GetPixel(x, y))
+				if(isnull(run_start))
+					run_start = x
+				continue
+			if(isnull(run_start))
+				continue
+			var/run_width = x - run_start
+			var/score = run_width - abs(y - (height + 1) / 2)
+			if(run_width >= 3 && score > best_score)
+				best_score = score
+				band_start = run_start + 1
+				band_end = x - 2
+				band_row = y
+			run_start = null
+
+	if(isnull(band_row))
+		return null
+	var/icon/band = icon('icons/blanks/32x32.dmi', "nothing")
+	band.Scale(width, height)
+	band.DrawBox(COLOR_WHITE, band_start, band_row, band_end, band_row)
+	return band
 
 ///Count of number of bullets in the magazine
 /obj/item/ammo_box/magazine/proc/ammo_count(countempties = TRUE)
