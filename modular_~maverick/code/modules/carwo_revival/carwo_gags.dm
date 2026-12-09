@@ -142,16 +142,27 @@
 	greyscale_config_worn = null
 	update_greyscale()
 
-// The Ystervark refit is its own orange paint job and is not part of this palette.
+// The Ystervark refit keeps its safety orange by default, but it is the same family and recolours the
+// same way. Its layers were solved from its own art (it has no barrel threading, so the Renoster's do
+// not fit), and these defaults reproduce that art pixel for pixel. The compile time icon stays the
+// upstream sheet, which is the same picture, so menus show what spawns.
+#define YSTERVARK_COLORS "#F88040#70B2FF"
 
 /obj/item/gun/ballistic/shotgun/riot/sol/lesslethal
 	icon = CARWO_UPSTREAM_48
-	greyscale_config = null
-	greyscale_config_worn = null
-	greyscale_config_inhand_left = null
-	greyscale_config_inhand_right = null
-	greyscale_colors = null
-	flags_1 = parent_type::flags_1 & ~(IS_PLAYER_COLORABLE_1 | NO_NEW_GAGS_PREVIEW_1)
+	greyscale_colors = YSTERVARK_COLORS
+
+/obj/item/gun/ballistic/shotgun/riot/sol/lesslethal/do_sawoff()
+	. = ..()
+	if(!.)
+		return
+	// The parent points the hands at the Renoster's sawn-off art; the Ystervark has its own.
+	lefthand_file = initial(lefthand_file)
+	righthand_file = initial(righthand_file)
+	inhand_icon_state = "renosterlesslethal_sawn"
+	update_greyscale()
+
+#undef YSTERVARK_COLORS
 
 
 #undef CARWO_DEFAULT_COLORS
