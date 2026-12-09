@@ -643,7 +643,7 @@
 /obj/structure/mystery_box/baton_briefcase
 	name = "baton briefcase"
 	desc = "A small case bearing a Security crest. A label reads: KEY SOLD SEPARATELY FROM CARGO. \
-	[span_bolddanger("WARNING: THIS CASE CONTAINS AN ANTI-THEFT EXPLOSIVE. DO NOT FORCE OPEN.")]"
+	<span class='bolddanger'>WARNING: THIS CASE CONTAINS AN ANTI-THEFT EXPLOSIVE. DO NOT FORCE OPEN.</span>"
 	icon = 'icons/obj/storage/case.dmi'
 	icon_state = "lockbox+l"
 	anchored = FALSE
@@ -697,12 +697,12 @@
 	reveal_prop.start_animation(src)
 
 /// Called by the reveal prop once it has something to show. Case doesn't expire, so there is nothing to start a countdown on.
-/obj/structure/mystery_box/baton_briefcase/proc/present_weapon()
+/obj/structure/mystery_box/baton_briefcase/present_weapon()
 	visible_message(span_notice("[src] has finished choosing a baton!"), vision_distance = COMBAT_MESSAGE_RANGE)
 
 /// Someone claims the rolled baton from the reveal prop. Reached via the reveal prop's own attack_hand.
 /// Hands off the exact item that was built and shown during present_item() - no second roll on claim.
-/obj/structure/mystery_box/baton_briefcase/proc/grant_weapon(mob/living/user)
+/obj/structure/mystery_box/baton_briefcase/grant_weapon(mob/living/user)
 	if(!reveal_prop || !reveal_prop.claimable || !reveal_prop.rolled_item)
 		return
 	var/obj/item/melee/baton/security/skin/prize = reveal_prop.rolled_item
