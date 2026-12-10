@@ -143,10 +143,11 @@
 	update_greyscale()
 
 // The Ystervark refit keeps its safety orange by default, but it is the same family and recolours the
-// same way. Its layers were solved from its own art (it has no barrel threading, so the Renoster's do
-// not fit), and these defaults reproduce that art pixel for pixel. The compile time icon stays the
-// upstream sheet, which is the same picture, so menus show what spawns.
-#define YSTERVARK_COLORS "#F88040#70B2FF"
+// same way. Its layers are true greyscale made from its own art (it has no barrel threading, so the
+// Renoster's do not fit), because its orange shades shift hue and solving them exactly baked orange into
+// every recolour. These defaults come within a few points of the art. The compile time icon stays the
+// upstream sheet, so menus show the original picture.
+#define YSTERVARK_COLORS "#FF620F#5CA6FF"
 
 /obj/item/gun/ballistic/shotgun/riot/sol/lesslethal
 	icon = CARWO_UPSTREAM_48
