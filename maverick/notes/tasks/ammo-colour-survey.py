@@ -18,7 +18,7 @@ INTERNAL_CASINGS = {
 FIELDS = (
     "parent_type name icon icon_state base_icon_state caliber projectile_type ammo_type "
     "ammo_to_spawn max_ammo multiple_sprites multiple_sprite_use_base ammo_band_color ammo_band_icon "
-    "ammo_band_icon_empty greyscale_config greyscale_colors color abstract_type lead_or_laser"
+    "ammo_band_icon_empty greyscale_config greyscale_colors color abstract_type item_flags lead_or_laser"
 ).split()
 FIELD = re.compile(r"\t(?:var/(?:\w+/)*)?(" + "|".join(FIELDS) + r")\s*=\s*(.+)")
 TYPE = re.compile(r"(/(?:\w+/)*\w+)(?:/(?:proc/)?(\w+)\(.*)?$")
@@ -375,7 +375,18 @@ def survey(root, historical=None):
         kind = round_kind(ammo, projectile, name)
         if not included:
             issues.append(f"declaration outside tgstation.dme at `{source}`")
-        if lookup(path, "abstract_type")[0] == path:
+        abstract = lookup(path, "abstract_type")[0] == path
+        internal = BOX + "/magazine/internal" in parents
+        abstract_item = re.search(r"\bABSTRACT\b", get("item_flags", raw=True))
+        if casing:
+            scope = "Out of scope (loose casing)"
+        elif internal:
+            scope = "Out of scope (internal magazine)"
+        elif abstract or abstract_item or not included or path == BOX + "/speedloader":
+            scope = "Out of scope (abstract or inactive type)"
+        else:
+            scope = "Handled container"
+        if abstract:
             issues.append(f"abstract base at `{lookup(path, 'abstract_type')[1]}`")
         if kind == "Unclassified":
             issues.append(f"round kind at `{lookup(ammo, 'projectile_type')[1] or source}`")
@@ -461,7 +472,7 @@ def survey(root, historical=None):
             elif (icon, state) != ("icons/obj/weapons/guns/ammo.dmi", "s-casing-live"):
                 body_swatch = colour(art.get_flattened_data())
         rows.append(dict(path=path, source=source, kind=kind, subtype=subtype, ammo=ammo,
-                         caliber=caliber, icon=icon, state=state, tint=tint, band=band,
+                         scope=scope, caliber=caliber, icon=icon, state=state, tint=tint, band=band,
                          empty=empty, colour_source=colour_source, measured=measured,
                          body_swatch=body_swatch, issues=list(dict.fromkeys(issues)),
                          art=art, historical=historical is not None))
@@ -479,6 +490,9 @@ def survey(root, historical=None):
                     row.update(measured=measured, colour_source="Sprite variant pixels",
                                reference=parent["path"])
     for row in rows:
+        if (row["scope"] == "Handled container" and row["subtype"] in ("Ammo box", "Shell box")
+                and not row["measured"] and row["body_swatch"]):
+            row.update(measured=row["body_swatch"], colour_source="Box body")
         if not row["measured"] and row["art"] is not None:
             row["issues"].append(f"no isolated marking sample at `{row['source']}`")
     return rows, excluded
@@ -506,7 +520,10 @@ def contact_sheet(rows, target):
             sheet.paste(art, (x + 8, y), art)
             label = row["path"].split("/")[-1]
             draw.text((x + 8, y + 132), f"{row['id']}  {label}"[:39], fill="white")
-            draw.text((x + 8, y + 147), f"{row['caliber'] or '?'}  {row['measured'] or '?'}"[:39], fill="#D6DEE6")
+            swatch_label = f"{row['caliber'] or '?'}  {row['measured'] or '?'}"
+            if row["scope"] != "Handled container":
+                swatch_label += "  (out of scope)"
+            draw.text((x + 8, y + 147), swatch_label, fill="#D6DEE6")
         top += cell_height * math.ceil(len(group) / 5)
     sheet.save(target)
 
@@ -523,7 +540,8 @@ def report(rows, excluded, revision, history, out):
         "# Ammo colour survey", "",
         f"MaverickStation source commit `{revision}`.", "",
         f"{len(rows)} type rows. {sum(r['colour_source'].startswith('ammo_band_color') for r in rows)} "
-        f"record runtime tints. {sum(not r['measured'] for r in rows)} lack an isolated mark.", "",
+        f"record runtime tints. {sum(r['scope'] == 'Handled container' and not r['measured'] for r in rows)} "
+        "handled containers lack a recorded colour.", "",
         f"Excluded {excluded} internal energy-lens and laser projectile casing types.", "",
         "Default full containers and live casings only. DMI previews use the first frame and direction. "
         "The standard shell hull sample uses pixel rectangle x=11–14, y=16–19. Variant pixels are "
@@ -531,6 +549,8 @@ def report(rows, excluded, revision, history, out):
         "Sprite marks use the highest CIELAB lightness among shades present in at least three visible pixels, "
         "after removing every colour in the generic live casing. Runtime bands use the configured tint "
         "as the colour of record. The contact sheets apply that tint to the original shaded overlay. "
+        "For handled ammo and shell boxes with no identified band or print, the most frequent visible "
+        "body shade is recorded. Magazine and speed-loader colours require a band or mark. "
         "Eight-digit tints retain alpha in the tables. Round-kind groups use casing and projectile identifiers.", "",
         "Rerun from the checkout with Python 3 and Pillow 12.1 or later installed. "
         "Run `python3 maverick/notes/tasks/ammo-colour-survey.py` "
@@ -555,12 +575,14 @@ def report(rows, excluded, revision, history, out):
         contact_sheet(visible, out / filename)
         lines.append(f"- [{kind} at 4×]({filename})")
     lines += ["", "## Conflicts", "",
+              "Conflicts cover handled ammo boxes, shell boxes, external magazines and speed loaders. "
+              "Loose casings, internal magazines and abstract or inactive types remain in the inventory. "
               "Groups use CIELAB CIE76 ΔE below 10 between every pair of member RGB values. "
               "The script assigns hex values in sorted order and uses rough hue names. "
               "Alpha is excluded from the distance calculation. Exact recorded hex values remain visible.", ""]
     by_shade = defaultdict(list)
     for row in rows:
-        if row["measured"] and row["kind"] != "Unclassified":
+        if row["scope"] == "Handled container" and row["measured"]:
             by_shade[row["measured"]].append(row)
     by_kind = defaultdict(list)
     hue_counts = Counter()
@@ -571,14 +593,17 @@ def report(rows, excluded, revision, history, out):
         label = f"{hue} {hue_counts[hue]}"
         detail = []
         kinds = set()
+        calibres = set()
         for shade in group:
             shade_rows = by_shade[shade]
-            kinds.update(row["kind"] for row in shade_rows)
+            kinds.update(row["kind"] for row in shade_rows if row["kind"] != "Unclassified")
+            calibres.update(row["caliber"] or "Unresolved" for row in shade_rows)
             detail.append(f"{shade} ({', '.join(row['id'] for row in shade_rows)})")
         for kind in sorted(kinds):
             by_kind[kind].append(label)
         conflict = f" · shared by {', '.join(sorted(kinds))}" if len(kinds) > 1 else ""
         lines.append(f"- **{label}** · {', '.join(detail)}{conflict}")
+        lines.append(f"  - Calibres · {', '.join(sorted(calibres, key=str.casefold))}")
     lines += ["", "### One round kind across multiple colour groups", ""]
     for kind, labels in sorted(by_kind.items()):
         if len(labels) > 1:
@@ -587,12 +612,12 @@ def report(rows, excluded, revision, history, out):
     lines += ["## Inventory", ""]
     for kind, group in groups.items():
         lines += [f"### {kind}", "",
-                  "| ID | Type | Form | Calibre | Default round | DMI and full/live state | Mark hex / source | Full band / tint / empty band |",
-                  "| --- | --- | --- | --- | --- | --- | --- | --- |"]
+                  "| ID | Type | Form | Conflict scope | Calibre | Default round | DMI and full/live state | Colour hex / source | Full band / tint / empty band |",
+                  "| --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
         for row in group:
             path = row["path"] + (" (historical)" if row["historical"] else "")
             cells = [
-                row["id"], f"`{path}`", row["subtype"], row["caliber"],
+                row["id"], f"`{path}`", row["subtype"], row["scope"], row["caliber"],
                 f"`{row['ammo']}`" if row["ammo"] != row["path"] and row["ammo"] else "",
                 f"`{row['icon']}` · `{row['state'] or '?'}`" if row["icon"] else "",
                 " · ".join(filter(None, (row["measured"], row["colour_source"],
@@ -607,7 +632,7 @@ def report(rows, excluded, revision, history, out):
         if row["issues"]:
             lines.append(f"- **{row['id']}** `{row['path']}` · " + " · ".join(row["issues"]))
     lines += ["", "## Appendix · Sprite body swatches", "",
-              "The most frequent visible RGB on the box or case. These swatches are separate from round marks.", "",
+              "The most frequent visible RGB on the box or case. These swatches are for rows without a recorded identifying colour.", "",
               "| ID | Type | Body hex |", "| --- | --- | --- |"]
     for row in rows:
         if row["body_swatch"] and not row["measured"]:

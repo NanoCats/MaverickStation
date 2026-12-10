@@ -15,10 +15,10 @@ Next: the next step, if there is one.
 ```
 
 ## 2026-12-10 ammo-colour-survey (#83) Ammunition colour inventory
-Done: recorded configured runtime tints and the lightest substantial sprite mark shades. Removed the generic casing colours from marks and excluded 159 internal casings. Grouped conflicts by CIELAB distance and moved body swatches to the appendix.
-Checked: 610 inventory rows, including 13 historical R10 types. Verified 47 configured tints, 43 colour groups, 27 contact sheets, and a byte-for-byte rerun.
-Not checked: in-game rendering and unresolved definitions or markings listed in the report. 523 rows lack an isolated mark.
-Decisions: used CIE76 with every pair in each group below 10. Retained the earlier Bubberstation sprite for the six full R10 loaders.
+Done: scoped conflicts to handled containers and kept loose casings, internal magazines, and abstract or inactive types marked out of scope in the inventory. Used body swatches for 71 ammo or shell boxes without a band or isolated mark. Listed the calibres covered by each colour group.
+Checked: 610 inventory rows, including 13 historical R10 types. Verified 57 colour groups, 27 sheets, and a byte-for-byte rerun. The four 10mm box variants share the same red 10mmbox state on this branch.
+Not checked: in-game rendering and unresolved definitions or markings listed in the report. 133 handled containers lack a recorded colour.
+Decisions: used the most frequent visible body shade for boxes that lack an identified band or print. Retained the earlier Bubberstation sprite for the six full R10 loaders.
 Waiting on: leadership review of the survey.
 Next: leadership chooses the ammo colour code.
 
