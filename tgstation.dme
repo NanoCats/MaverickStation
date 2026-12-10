@@ -10827,6 +10827,7 @@
 #include "modular_zubbers\modules\taur_mechanics\taur_clothing_offset.dm"
 #include "modular_zubbers\modules\voskhod\code\mod_suit.dm"
 #include "modular_zubbers\modules\wood_walls\code\new_floors.dm"
+#include "modular_~maverick\code\__HELPERS\bf3_spare_vars.dm"
 #include "modular_~maverick\code\controllers\configuration\entries\maverick_config_entries.dm"
 #include "modular_~maverick\code\controllers\subsystem\maverick_loot.dm"
 #include "modular_~maverick\code\datums\greyscale\config_types\carwo_cases.dm"
