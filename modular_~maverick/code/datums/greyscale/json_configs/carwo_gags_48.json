@@ -1,0 +1,738 @@
+{
+	"infanterie": [
+		{
+			"type": "icon_state",
+			"icon_state": "infanterie_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "infanterie_body",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "infanterie_sights",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		}
+	],
+	"infanterie_bolt": [
+		{
+			"type": "icon_state",
+			"icon_state": "infanterie_bolt_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "infanterie_bolt_body",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "infanterie_bolt_sights",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		}
+	],
+	"infanterie_bolt_locked": [
+		{
+			"type": "icon_state",
+			"icon_state": "infanterie_bolt_locked_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "infanterie_bolt_locked_body",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "infanterie_bolt_locked_sights",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		}
+	],
+	"infanterie_mag_rifle_standard": [
+		{
+			"type": "icon_state",
+			"icon_state": "infanterie_mag_rifle_standard_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "infanterie_mag_rifle_standard_body",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "infanterie_mag_rifle_standard_sights",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		}
+	],
+	"infanterie_mag_rifle_short": [
+		{
+			"type": "icon_state",
+			"icon_state": "infanterie_mag_rifle_short_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "infanterie_mag_rifle_short_body",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "infanterie_mag_rifle_short_sights",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		}
+	],
+	"infanterie_mag_rifle_long": [
+		{
+			"type": "icon_state",
+			"icon_state": "infanterie_mag_rifle_long_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "infanterie_mag_rifle_long_body",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "infanterie_mag_rifle_long_sights",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		}
+	],
+	"infanterie_mag_rifle_drum": [
+		{
+			"type": "icon_state",
+			"icon_state": "infanterie_mag_rifle_drum_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "infanterie_mag_rifle_drum_body",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "infanterie_mag_rifle_drum_sights",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		}
+	],
+	"infanterie_suppressor": [
+		{
+			"type": "icon_state",
+			"icon_state": "infanterie_suppressor_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "infanterie_suppressor_body",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "infanterie_suppressor_sights",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		}
+	],
+	"elite": [
+		{
+			"type": "icon_state",
+			"icon_state": "elite_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "elite_body",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "elite_sights",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		}
+	],
+	"elite_bolt": [
+		{
+			"type": "icon_state",
+			"icon_state": "elite_bolt_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "elite_bolt_body",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "elite_bolt_sights",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		}
+	],
+	"elite_bolt_locked": [
+		{
+			"type": "icon_state",
+			"icon_state": "elite_bolt_locked_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "elite_bolt_locked_body",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "elite_bolt_locked_sights",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		}
+	],
+	"elite_mag_rifle_standard": [
+		{
+			"type": "icon_state",
+			"icon_state": "elite_mag_rifle_standard_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "elite_mag_rifle_standard_body",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "elite_mag_rifle_standard_sights",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		}
+	],
+	"elite_mag_rifle_short": [
+		{
+			"type": "icon_state",
+			"icon_state": "elite_mag_rifle_short_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "elite_mag_rifle_short_body",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "elite_mag_rifle_short_sights",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		}
+	],
+	"elite_mag_rifle_long": [
+		{
+			"type": "icon_state",
+			"icon_state": "elite_mag_rifle_long_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "elite_mag_rifle_long_body",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "elite_mag_rifle_long_sights",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		}
+	],
+	"elite_mag_rifle_drum": [
+		{
+			"type": "icon_state",
+			"icon_state": "elite_mag_rifle_drum_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "elite_mag_rifle_drum_body",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "elite_mag_rifle_drum_sights",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		}
+	],
+	"elite_suppressor": [
+		{
+			"type": "icon_state",
+			"icon_state": "elite_suppressor_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "elite_suppressor_body",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "elite_suppressor_sights",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		}
+	],
+	"outomaties": [
+		{
+			"type": "icon_state",
+			"icon_state": "outomaties_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "outomaties_body",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "outomaties_sights",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		}
+	],
+	"outomaties_bolt": [
+		{
+			"type": "icon_state",
+			"icon_state": "outomaties_bolt_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "outomaties_bolt_body",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "outomaties_bolt_sights",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		}
+	],
+	"outomaties_mag_rifle_standard": [
+		{
+			"type": "icon_state",
+			"icon_state": "outomaties_mag_rifle_standard_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "outomaties_mag_rifle_standard_body",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "outomaties_mag_rifle_standard_sights",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		}
+	],
+	"outomaties_mag_rifle_short": [
+		{
+			"type": "icon_state",
+			"icon_state": "outomaties_mag_rifle_short_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "outomaties_mag_rifle_short_body",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "outomaties_mag_rifle_short_sights",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		}
+	],
+	"outomaties_mag_rifle_long": [
+		{
+			"type": "icon_state",
+			"icon_state": "outomaties_mag_rifle_long_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "outomaties_mag_rifle_long_body",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "outomaties_mag_rifle_long_sights",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		}
+	],
+	"outomaties_mag_rifle_drum": [
+		{
+			"type": "icon_state",
+			"icon_state": "outomaties_mag_rifle_drum_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "outomaties_mag_rifle_drum_body",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "outomaties_mag_rifle_drum_sights",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		}
+	],
+	"outomaties_suppressor": [
+		{
+			"type": "icon_state",
+			"icon_state": "outomaties_suppressor_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "outomaties_suppressor_body",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "outomaties_suppressor_sights",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		}
+	],
+	"renoster": [
+		{
+			"type": "icon_state",
+			"icon_state": "renoster_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "renoster_body",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "renoster_sights",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		}
+	],
+	"renoster_sawn": [
+		{
+			"type": "icon_state",
+			"icon_state": "renoster_sawn_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "renoster_sawn_body",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "renoster_sawn_sights",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		}
+	],
+	"renoster_suppressor": [
+		{
+			"type": "icon_state",
+			"icon_state": "renoster_suppressor_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "renoster_suppressor_body",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "renoster_suppressor_sights",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		}
+	],
+	"renoster_sawn_suppressor": [
+		{
+			"type": "icon_state",
+			"icon_state": "renoster_sawn_suppressor_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "renoster_sawn_suppressor_body",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "renoster_sawn_suppressor_sights",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		}
+	],
+	"kiboko": [
+		{
+			"type": "icon_state",
+			"icon_state": "kiboko_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "kiboko_body",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "kiboko_sights",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		}
+	],
+	"kiboko_bolt": [
+		{
+			"type": "icon_state",
+			"icon_state": "kiboko_bolt_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "kiboko_bolt_body",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "kiboko_bolt_sights",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		}
+	],
+	"kiboko_bolt_locked": [
+		{
+			"type": "icon_state",
+			"icon_state": "kiboko_bolt_locked_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "kiboko_bolt_locked_body",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "kiboko_bolt_locked_sights",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		}
+	],
+	"kiboko_mag_granata_standard": [
+		{
+			"type": "icon_state",
+			"icon_state": "kiboko_mag_granata_standard_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "kiboko_mag_granata_standard_body",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "kiboko_mag_granata_standard_sights",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		}
+	],
+	"kiboko_mag_granata_drum": [
+		{
+			"type": "icon_state",
+			"icon_state": "kiboko_mag_granata_drum_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "kiboko_mag_granata_drum_body",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "kiboko_mag_granata_drum_sights",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		}
+	]
+}
