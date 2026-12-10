@@ -41,14 +41,21 @@
 	// The preference preview dummy calls this without a real item
 	if(isnull(equipped_item))
 		return
-	// A custom name or description belongs on the gun, not only on the box it came in
+	// A custom name or description belongs to the gun. The case keeps its own label, so it still says what
+	// it was packed to hold, and only takes the gun's name in quotes so the owner can tell it apart.
 	if(istype(equipped_item, /obj/item/storage/toolbox/guncase))
 		var/obj/item/gun/packed_gun = locate() in equipped_item
 		if(packed_gun)
 			if(item_details?[INFO_NAMED])
 				packed_gun.name = equipped_item.name
+				equipped_item.name = "\"[packed_gun.name]\" gunset"
 			if(item_details?[INFO_DESCRIBED])
 				packed_gun.desc = equipped_item.desc
+				equipped_item.desc = initial(equipped_item.desc)
+			if(item_details?[INFO_NAMED] || item_details?[INFO_DESCRIBED])
+				ADD_TRAIT(packed_gun, TRAIT_WAS_RENAMED, TRAIT_SOURCE_LOADOUT)
+				packed_gun.AddElement(/datum/element/examined_when_worn)
+				SEND_SIGNAL(packed_gun, COMSIG_NAME_CHANGED)
 	// Stamp a locking case to whoever it was issued to, the way a claimed personal locker is. Applies to
 	// any gun case with a lock, so a Carwo gunset picked in the loadout belongs to its owner rather than
 	// staying on the public setting it ships with. Skipped for the loadout preview dummy, which has no

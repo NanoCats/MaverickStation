@@ -317,20 +317,20 @@
 		/obj/item/ammo_box/advanced/s12gauge/rubber = 1,
 	), src)
 
-/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/lanca
-	name = "\improper Lanca battle rifle gunset"
-	icon = /obj/item/storage/toolbox/guncase/signature/quartermaster::icon
-	icon_state = /obj/item/storage/toolbox/guncase/signature/quartermaster::icon_state
-	post_init_icon_state = null
-	greyscale_config = null
-	greyscale_colors = null
-	flags_1 = parent_type::flags_1 & ~IS_PLAYER_COLORABLE_1
-	desc = "A thick Pelican case with a weapons permit reader set into the lid. The label lists a Lanca battle rifle and two spare magazines."
+/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/ystervark
+	name = "\improper Carwo 'Ystervark' gunset"
+	desc = "A thick Pelican case in safety orange with blue latches and a weapons permit reader set into the lid. The label lists a Ystervark less-lethal shotgun and beanbag shells."
+	// Safety orange with the gun's own blue on the latches, so the less-lethal specialty product is told
+	// apart from the rest of the SolGov blue range at a glance. The preview sheet is that same default.
+	icon = 'modular_~maverick/icons/obj/ystervark_case_preview.dmi'
+	greyscale_colors = "#F88040#2666D6"
 
-/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/lanca/PopulateContents()
+/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/ystervark/PopulateContents()
 	generate_items_inside(list(
-		/obj/item/gun/ballistic/automatic/lanca = 1,
-		/obj/item/ammo_box/magazine/lanca = 2,
+		/obj/item/gun/ballistic/shotgun/riot/sol/lesslethal = 1,
+		/obj/item/storage/pouch/ammo = 1,
+		/obj/item/storage/belt/bandolier = 1,
+		/obj/item/ammo_box/advanced/s12gauge/bean = 1,
 	), src)
 
 #undef CARWO_CASE_YELLOW

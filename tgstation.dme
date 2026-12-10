@@ -10833,6 +10833,7 @@
 #include "modular_~maverick\code\datums\greyscale\config_types\carwo_cases.dm"
 #include "modular_~maverick\code\datums\greyscale\config_types\carwo_defense_systems.dm"
 #include "modular_~maverick\code\datums\greyscale\config_types\signature_case.dm"
+#include "modular_~maverick\code\datums\greyscale\config_types\szot_case.dm"
 #include "modular_~maverick\code\game\objects\items\storage\toolboxes\guncase_lock.dm"
 #include "modular_~maverick\code\game\objects\items\storage\toolboxes\signature_case.dm"
 #include "modular_~maverick\code\game\objects\items\storage\toolboxes\signature_cases\blueshield.dm"
@@ -10854,7 +10855,6 @@
 #include "modular_~maverick\code\modules\cargo\good_assistant_points.dm"
 #include "modular_~maverick\code\modules\cargo\markets\lizard_gas_boards.dm"
 #include "modular_~maverick\code\modules\cargo\packs\shotgun_packs.dm"
-#include "modular_~maverick\code\modules\carwo_revival\carwo_cargo.dm"
 #include "modular_~maverick\code\modules\carwo_revival\carwo_cases.dm"
 #include "modular_~maverick\code\modules\carwo_revival\carwo_designs.dm"
 #include "modular_~maverick\code\modules\carwo_revival\carwo_gags.dm"
@@ -10903,4 +10903,6 @@
 #include "modular_~maverick\code\modules\signature_cases\overrides.dm"
 #include "modular_~maverick\code\modules\surgery\synth_self_surgery.dm"
 #include "modular_~maverick\code\modules\synths\power_cord_optional.dm"
+#include "modular_~maverick\code\modules\szot_gunsets\gunset_catalog.dm"
+#include "modular_~maverick\code\modules\szot_gunsets\szot_gunsets.dm"
 // END_INCLUDE
