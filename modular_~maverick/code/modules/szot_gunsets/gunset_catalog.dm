@@ -5,8 +5,9 @@
 // Two ways to buy, and only two:
 //   Single-Pack  Goodies. One permit-locked gunset, bought privately out of your own account. Cargo
 //                cannot put these on the department budget. Listed to weapon permit holders.
-//   Crate        Security or Armory. Bulk (three gunsets) or the heavy guns, in a locked crate in the
-//                maker's livery. Bought on the cargo budget, opened by Security or the Armory.
+//   Crate        Bulk (three gunsets) or the heavy guns, in a locked crate in the maker's livery, bought
+//                on the cargo budget. Security and Armory crates open for those departments. The Lanca
+//                is the one crate under Imports, and it opens with a weapon permit.
 //
 // Names:  <Maker> '<Gun>' <Type> Gunset Single-Pack
 //         <Maker> '<Gun>' <Type> Gunsets (x3)
@@ -48,13 +49,6 @@
 	access_view = ACCESS_WEAPONS
 	contains = list(/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/ystervark)
 
-/datum/supply_pack/goody/lanca_single
-	name = "Szot 'Lanca' Battle Rifle Gunset Single-Pack"
-	desc = "Need some more reliable firepower than the standard Sakhno? Look no further than these bad boys. Featuring a more modern semi-automatic action, these babies will be sure to make anyone regret messing with you. Includes two magazines and a box of ammunition."
-	cost = 3100
-	access_view = ACCESS_WEAPONS
-	contains = list(/obj/item/storage/toolbox/guncase/skyrat/szot_case/lanca)
-
 /datum/supply_pack/goody/miecz
 	name = "Szot 'Miecz' SMG Gunset Single-Pack"
 	desc = "Contains one Miecz Submachinegun, one of the newest guns to make it out of the PSC. Due to import fees and general rarity, this one's gonna be expensive. Includes two magazines and a box of ammunition."
@@ -68,10 +62,6 @@
 	cost = PAYCHECK_COMMAND * 22
 	access_view = ACCESS_WEAPONS
 	contains = list(/obj/item/storage/toolbox/guncase/skyrat/szot_case/compact/bobr)
-
-// Upstream sold the Lanca on the cargo budget in an unlocked crate. It is a Single-Pack above now.
-/datum/supply_pack/imports/riflecrate
-	order_flags = ORDER_INVISIBLE
 
 // Crates
 
@@ -125,6 +115,18 @@
 	cost = CARGO_CRATE_VALUE * 15
 	contains = list(/obj/item/storage/toolbox/guncase/skyrat/szot_case/miecz = 3)
 	crate_name = "Szot 'Miecz' gunsets crate"
+	crate_type = /obj/structure/closet/crate/secure/weapon/szot
+
+// Szot ships to anyone who can pay, which is how its guns end up as contraband. The Lanca stays on the
+// cargo budget under Imports, as upstream had it, but the crate now takes a weapon permit to open.
+/datum/supply_pack/imports/riflecrate
+	name = "Szot 'Lanca' Battle Rifle Gunset"
+	desc = "Need some more reliable firepower than the standard Sakhno? Look no further than these bad boys. Featuring a more modern semi-automatic action, these babies will be sure to make anyone regret messing with you. Includes two magazines and a box of ammunition."
+	cost = 3100
+	access = ACCESS_WEAPONS
+	access_view = ACCESS_WEAPONS
+	contains = list(/obj/item/storage/toolbox/guncase/skyrat/szot_case/lanca)
+	crate_name = "Szot 'Lanca' gunset crate"
 	crate_type = /obj/structure/closet/crate/secure/weapon/szot
 
 /datum/supply_pack/security/armory/antimatcrate
