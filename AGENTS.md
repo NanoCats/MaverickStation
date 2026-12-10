@@ -2,7 +2,7 @@
 
 MaverickStation is a private downstream fork of Bubberstation (SS13, BYOND/DM). Leadership owns it and makes every design call. This file is how work gets done here. Read it before any task. If it ever disagrees with `.claude/CLAUDE.md`, that file is leadership's own and it wins. The shared notes are in `maverick/notes/`; read `known-issues.md` before you build or test anything.
 
-Each rule says why it exists. Most of them came from a mistake that cost a round of testing.
+Each rule states its reason.
 
 ## 1. Before you build: propose, ask, stop
 
@@ -16,25 +16,27 @@ For anything visual (sprites, colours, UI), the plan includes a rendered mockup 
 
 You do not need to ask about choices that are cheap to undo, such as a variable name or which file a helper goes in. Make the call, and say what you chose in the handoff. Ask about anything that is hard to undo, or that a player will notice.
 
-**Why:** leadership tests in game, and a playtest is the most expensive step. A plan costs a minute to read. A wrong build costs a round.
+Stay inside the task. Do not refactor, rename, reformat, move or delete anything the task did not ask for. If a change outside the task looks necessary, stop and ask. If you did something you did not plan, say so in the handoff.
+
+**Why:** changes are tested in game, and a playtest is the most expensive step. A plan is cheap to review. A wrong build costs a playtest.
 
 ## 2. Find every definition before you change one
 
-DM lets any file redefine a type's variables, and the last definition in `tgstation.dme` order wins. One cargo pack was once set in three files that overrode each other, so its real price and access could not be seen from any one place.
+DM lets any file redefine a type's variables, and the last definition in `tgstation.dme` order wins. A type can be set in several files that override each other, so no single file shows its real values.
 
 Before you change a type:
 
 - `grep -rn "^/the/type/path$"` across the whole repo, including `code/`, `modular_skyrat/`, `modular_zubbers/` and `modular_~maverick/`.
 - Read every hit, and check which one loads last.
-- Check `parent_type` overrides. A type with `parent_type` set is not a child of the path it is written under, so it gets that parent's behaviour. One Goodies pack was secretly a Company Import this way, so the cargo budget could buy it.
+- Check `parent_type` overrides. A type with `parent_type` set is not a child of the path it is written under, so it gets that parent's behaviour, including flags such as who may buy a cargo pack.
 
 When a feature is spread over many files, pull its values into one file that loads last, and say in its header comment that it is the only place to set them. Example: `modular_~maverick/code/modules/szot_gunsets/gunset_catalog.dm`.
 
 ## 3. Check facts instead of guessing
 
-If a claim can be checked, check it before you build on it: read the proc, grep the define, run the code. "The order console adds the access text by itself" was true. The other side assumed it was false and was wrong.
+If a claim can be checked, check it before you build on it: read the proc, grep the define, run the code.
 
-When you measure something, measure the right group. One colour investigation gave three wrong answers in a row, because it pooled pixels from different guns that each had their own default colour. Measure per item, per layer, then compare.
+When you measure something, measure the right group. Pooling data from items that differ (for example guns with different default colours) gives wrong answers. Measure per item, per layer, then compare.
 
 If you could not check something, say so in the handoff. Do not present a guess as a fact.
 
@@ -57,7 +59,7 @@ If a rule must always hold (every gun ships in a gunset, every crate that sells 
 
 ## 6. Sprites and colours
 
-Pixel art at 32x32 has no room for error. One misplaced pixel is visible. Do not draw sprites freehand. This is the order to work in:
+At 32x32, one misplaced pixel is visible. Do not draw sprites freehand. Work in this order:
 
 1. **Derive** from existing art when you can: recolour, hue-rotate, cut, or combine sprites that are already in the repo. Write a script that does it, so the result can be made again.
 2. **Measure**: compare your output to the source pixel by pixel. Report how many pixels changed and by how much.
@@ -101,4 +103,4 @@ GAGS notes:
 
 ## 10. Hand over with the handoff format
 
-End every task with an entry in `maverick/notes/handoff.md`, in the format at the top of that file. The next agent, human or not, starts from that entry.
+End every task with an entry in `maverick/notes/handoff.md`, in the format at the top of that file. The next task starts from that entry.

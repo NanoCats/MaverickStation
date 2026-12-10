@@ -18,6 +18,6 @@ Next: the next step, if there is one.
 Done: every Carwo and Szot gun ships in a gunset. Single guns are private Goodies "Single-Packs" listed to weapon permit holders. Bulk and heavy guns are locked crates in maker livery. All of it is set in `modular_~maverick/code/modules/szot_gunsets/gunset_catalog.dm` and nowhere else. A loadout custom name and description go on the gun, not the case. The Ystervark is recolourable without its orange bleeding into recolours.
 Checked: unit test `gunset_catalog` enforces the catalogue rules. Full local suite clean apart from known issues. Ystervark default compared pixel by pixel with the original art.
 Not checked: the Ystervark sheen layer has not been seen in game.
-Decisions: the Lanca stays under Imports on the cargo budget, in a crate that opens with a weapon permit (leadership's call).
-Waiting on: #80 merge when CI is green (leadership approved).
+Decisions: the Lanca stays under Imports on the cargo budget, in a crate that opens with a weapon permit (leadership decision).
+Waiting on: #80 merge when CI is green (approved by leadership).
 Next: ammo bands, then the ammo colour survey (`tasks/ammo-colour-survey.md`).
