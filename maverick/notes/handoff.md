@@ -14,6 +14,14 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-10 ammo-colour-survey Ammunition colour inventory
+Done: surveyed 756 MaverickStation types and 13 historical R10 types. The report includes full-state measurements, runtime band tints, colour conflicts, 4x contact sheets, and a rerunnable script.
+Checked: cross-checked all explicit casing and ammo box declarations. Verified 44 measured runtime bands, including six R10 loaders using earlier upstream art. Verified 27 PNGs and a byte-for-byte rerun.
+Not checked: in-game rendering and unresolved definitions or markings listed in the report. 261 rows have body swatches only and 176 have no pixel sample.
+Decisions: split the sheets by round kind. Used the earlier Bubberstation revision with the intact 38-6 state to show the six historical speed loaders.
+Waiting on: leadership review of the survey.
+Next: leadership chooses the ammo colour code.
+
 ## 2026-12-09 szot-gunsets (#80) Carwo and Szot gun catalogue
 Done: every Carwo and Szot gun ships in a gunset. Single guns are private Goodies "Single-Packs" listed to weapon permit holders. Bulk and heavy guns are locked crates in maker livery. All of it is set in `modular_~maverick/code/modules/szot_gunsets/gunset_catalog.dm` and nowhere else. A loadout custom name and description go on the gun, not the case. The Ystervark is recolourable without its orange bleeding into recolours.
 Checked: unit test `gunset_catalog` enforces the catalogue rules. Full local suite clean apart from known issues. Ystervark default compared pixel by pixel with the original art.
