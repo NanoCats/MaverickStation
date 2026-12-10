@@ -14,11 +14,11 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
-## 2026-12-10 ammo-colour-survey Ammunition colour inventory
-Done: surveyed 756 MaverickStation types and 13 historical R10 types. The report includes full-state measurements, runtime band tints, colour conflicts, 4x contact sheets, and a rerunnable script.
-Checked: cross-checked all explicit casing and ammo box declarations. Verified 44 measured runtime bands, including six R10 loaders using earlier upstream art. Verified 27 PNGs and a byte-for-byte rerun.
-Not checked: in-game rendering and unresolved definitions or markings listed in the report. 261 rows have body swatches only and 176 have no pixel sample.
-Decisions: split the sheets by round kind. Used the earlier Bubberstation revision with the intact 38-6 state to show the six historical speed loaders.
+## 2026-12-10 ammo-colour-survey (#83) Ammunition colour inventory
+Done: recorded configured runtime tints and the lightest substantial sprite mark shades. Removed the generic casing colours from marks and excluded 159 internal casings. Grouped conflicts by CIELAB distance and moved body swatches to the appendix.
+Checked: 610 inventory rows, including 13 historical R10 types. Verified 47 configured tints, 43 colour groups, 27 contact sheets, and a byte-for-byte rerun.
+Not checked: in-game rendering and unresolved definitions or markings listed in the report. 523 rows lack an isolated mark.
+Decisions: used CIE76 with every pair in each group below 10. Retained the earlier Bubberstation sprite for the six full R10 loaders.
 Waiting on: leadership review of the survey.
 Next: leadership chooses the ammo colour code.
 

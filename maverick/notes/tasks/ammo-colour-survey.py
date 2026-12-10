@@ -1,5 +1,6 @@
 """Run from any directory with Python 3 and Pillow. See the generated report."""
 import argparse
+import colorsys
 from collections import Counter, defaultdict
 from functools import cache
 import math
@@ -11,6 +12,9 @@ from PIL import Image, ImageChops, ImageDraw
 
 CASING = "/obj/item/ammo_casing"
 BOX = "/obj/item/ammo_box"
+INTERNAL_CASINGS = {
+    CASING + suffix for suffix in ("/energy", "/laser", "/caseless/c22hl", "/caseless/c22ls")
+}
 FIELDS = (
     "parent_type name icon icon_state base_icon_state caliber projectile_type ammo_type "
     "ammo_to_spawn max_ammo multiple_sprites multiple_sprite_use_base ammo_band_color ammo_band_icon "
@@ -151,13 +155,63 @@ def colour(pixels):
     return "#" + bytes(rgb).hex().upper()
 
 
+@cache
+def lab(hex_value):
+    """Convert sRGB to CIELAB using the D65 white point."""
+    rgb = [channel / 255 for channel in bytes.fromhex(hex_value[1:7])]
+    r, g, b = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in rgb]
+    xyz = (
+        (0.4124564 * r + 0.3575761 * g + 0.1804375 * b) / 0.95047,
+        0.2126729 * r + 0.7151522 * g + 0.0721750 * b,
+        (0.0193339 * r + 0.1191920 * g + 0.9503041 * b) / 1.08883,
+    )
+    delta = 6 / 29
+    x, y, z = [v ** (1 / 3) if v > delta ** 3 else v / (3 * delta ** 2) + 4 / 29 for v in xyz]
+    return 116 * y - 16, 500 * (x - y), 200 * (y - z)
+
+
+def mark_colour(pixels, generic_colours):
+    counts = Counter(pixel[:3] for pixel in pixels if pixel[3] and pixel[:3] not in generic_colours)
+    shades = ["#" + bytes(rgb).hex().upper() for rgb, count in counts.items() if count >= 3]
+    return max(shades, key=lambda shade: (lab(shade)[0], shade), default="")
+
+
 def tint_overlay(base, overlay, tint):
     digits = tint.removeprefix("#")
     rgba = bytes.fromhex(digits if len(digits) == 8 else digits + "FF")
     tinted = ImageChops.multiply(overlay, Image.new("RGBA", overlay.size, tuple(rgba)))
-    composite = Image.alpha_composite(base, tinted)
-    sample = [pixel for pixel, mask in zip(composite.get_flattened_data(), tinted.get_flattened_data()) if mask[3]]
-    return composite, colour(sample)
+    if tinted.getbbox() is None:
+        raise ValueError("empty band mask")
+    return Image.alpha_composite(base, tinted)
+
+
+def hue_name(shades):
+    representative = min(shades, key=lambda shade: sum(math.dist(lab(shade), lab(other)) for other in shades))
+    lightness, a, b = lab(representative)
+    if math.hypot(a, b) < 10:
+        return "Black" if lightness < 20 else "White" if lightness > 90 else "Grey"
+    rgb = [channel / 255 for channel in bytes.fromhex(representative[1:7])]
+    angle = colorsys.rgb_to_hsv(*rgb)[0] * 360
+    for boundary, hue in (
+        (15, "Red"), (48, "Orange"), (72, "Yellow"), (165, "Green"),
+        (200, "Cyan"), (255, "Blue"), (285, "Purple"), (345, "Magenta"),
+    ):
+        if angle < boundary:
+            return hue
+    return "Red"
+
+
+def colour_groups(shades):
+    """Keep every pair within a group below the CIE76 threshold."""
+    groups = []
+    for shade in sorted(shades):
+        for group in groups:
+            if all(math.dist(lab(shade), lab(member)) < 10 for member in group):
+                group.append(shade)
+                break
+        else:
+            groups.append([shade])
+    return groups
 
 
 KIND_PATTERNS = (
@@ -267,7 +321,10 @@ def survey(root, historical=None):
                 return ancestor, *procedures[ancestor][method]
         return "", "", []
 
+    generic = frame(root, "icons/obj/weapons/guns/ammo.dmi", "s-casing-live")
+    generic_colours = {pixel[:3] for pixel in generic.get_flattened_data() if pixel[3]}
     rows = []
+    excluded = 0
     for path, declarations in sorted(locations.items()):
         parents = ancestry(path)
         casing = CASING in parents
@@ -284,6 +341,9 @@ def survey(root, historical=None):
         if not casing and BOX not in parents and not storage:
             continue
         if historical is not None and path not in historical:
+            continue
+        if INTERNAL_CASINGS.intersection(parents):
+            excluded += 1
             continue
         source, included = next((entry for entry in reversed(declarations) if entry[1]), declarations[0])
         subtype = "Casing" if casing else "Ammo box"
@@ -353,7 +413,7 @@ def survey(root, historical=None):
                     if re.match(r"(?:src\.)?(?:icon|icon_state|color|ammo_type|ammo_band_\w+|greyscale_\w+)\s*=|apply_generic_art\(", line):
                         dynamic = True
                         issues.append(f"runtime appearance or load at `{location}`")
-        colour_source, measured, art = "", "", None
+        colour_source, measured, body_swatch, art = "", "", "", None
         if all((included, icon, state)) and not dynamic:
             try:
                 art = frame(root, icon, state)
@@ -378,22 +438,15 @@ def survey(root, historical=None):
 
         if tint and band:
             colour_source = "ammo_band_color"
-            if art is not None and not other_overlay:
-                try:
-                    art, measured = tint_overlay(art, frame(root, icon, band), tint)
-                    if not measured:
-                        raise ValueError("empty band mask")
-                except (OSError, KeyError, ValueError):
-                    issues.append(f"band pixels unresolved at `{lookup(path, 'ammo_band_icon')[1]}`")
-            elif icon and state and not dynamic and not other_overlay:
-                # The configured band can survive removal of the full base state in historical art.
-                try:
-                    mask = frame(root, icon, band)
-                    _, measured = tint_overlay(Image.new("RGBA", mask.size), mask, tint)
-                    if measured:
-                        colour_source = "ammo_band_color (overlay only)"
-                except (OSError, KeyError, ValueError):
-                    issues.append(f"band state unavailable at `{lookup(path, 'ammo_band_icon')[1]}`")
+            measured = tint.upper()
+            try:
+                if art is not None and not other_overlay:
+                    art = tint_overlay(art, frame(root, icon, band), tint)
+                elif icon and state and not dynamic and not other_overlay:
+                    frame(root, icon, band)
+                    colour_source = "ammo_band_color (overlay only)"
+            except (OSError, KeyError, ValueError):
+                issues.append(f"band preview unresolved at `{lookup(path, 'ammo_band_icon')[1]}`")
         elif art is not None and not other_overlay and not any(
             lookup(path, field)[0] and not get(field) and lookup(path, field)[0] != "null"
             for field in ("ammo_band_color", "ammo_band_icon")
@@ -401,37 +454,34 @@ def survey(root, historical=None):
             # These hulls share the same diagonal primer/tip geometry in ammo.dmi.
             hulls = {"blshell", "gshell", "ishell", "ishell2", "rshell", "bshell", "stunshell"}
             if icon == "icons/obj/weapons/guns/ammo.dmi" and state.removesuffix("-live") in hulls:
-                measured = colour(art.crop((11, 16, 15, 20)).get_flattened_data())
-                colour_source = "Sprite hull"
-            elif icon == "icons/obj/weapons/guns/ammo.dmi" and state == "s-casing-live":
-                measured = colour(art.crop((12, 15, 14, 17)).get_flattened_data())
-                colour_source = "Sprite tip (shared)"
-            else:
-                measured = colour(art.get_flattened_data())
-                colour_source = "Sprite body (proxy)" if measured else ""
-            if not measured:
-                issues.append(f"no visible pixels at `{source}`")
+                pixels = art.crop((11, 16, 15, 20)).get_flattened_data()
+                measured = mark_colour(pixels, generic_colours)
+                if measured:
+                    colour_source = "Sprite hull"
+            elif (icon, state) != ("icons/obj/weapons/guns/ammo.dmi", "s-casing-live"):
+                body_swatch = colour(art.get_flattened_data())
         rows.append(dict(path=path, source=source, kind=kind, subtype=subtype, ammo=ammo,
                          caliber=caliber, icon=icon, state=state, tint=tint, band=band,
                          empty=empty, colour_source=colour_source, measured=measured,
-                         issues=list(dict.fromkeys(issues)), art=art, historical=historical is not None))
+                         body_swatch=body_swatch, issues=list(dict.fromkeys(issues)),
+                         art=art, historical=historical is not None))
     by_type = {row["path"]: row for row in rows}
-    for row in rows:
-        if row["colour_source"] != "Sprite body (proxy)":
-            continue
+    for row in (item for item in rows if item["body_swatch"]):
         parent = next((by_type[key] for key in ancestry(row["path"])[1:] if key in by_type), None)
-        if parent and parent["icon"] == row["icon"] and parent["colour_source"] == "Sprite body (proxy)":
+        if parent and parent["icon"] == row["icon"] and parent["body_swatch"]:
             art, reference = row["art"], parent["art"]
             pixels, original = art.get_flattened_data(), reference.get_flattened_data()
             visible = sum(pixel[3] > 0 for pixel in pixels)
             changed = [pixel for pixel, before in zip(pixels, original) if pixel != before]
             if art.getbbox() == reference.getbbox() and 0 < len(changed) <= visible / 3 and all(pixel[3] for pixel in changed):
-                row["measured"] = colour(changed)
-                row["colour_source"] = "Sprite variant pixels"
-                row["reference"] = parent["path"]
-        if row["colour_source"] == "Sprite body (proxy)":
+                measured = mark_colour(changed, generic_colours)
+                if measured:
+                    row.update(measured=measured, colour_source="Sprite variant pixels",
+                               reference=parent["path"])
+    for row in rows:
+        if not row["measured"] and row["art"] is not None:
             row["issues"].append(f"no isolated marking sample at `{row['source']}`")
-    return rows
+    return rows, excluded
 
 
 def contact_sheet(rows, target):
@@ -461,7 +511,7 @@ def contact_sheet(rows, target):
     sheet.save(target)
 
 
-def report(rows, revision, history, out):
+def report(rows, excluded, revision, history, out):
     rows.sort(key=lambda row: (row["kind"], row["historical"], row["path"]))
     for index, row in enumerate(rows, 1):
         row["id"] = f"A{index:03}"
@@ -472,19 +522,16 @@ def report(rows, revision, history, out):
     lines = [
         "# Ammo colour survey", "",
         f"MaverickStation source commit `{revision}`.", "",
-        f"{len(rows)} type rows. "
-        f"{sum(r['colour_source'] in ('ammo_band_color', 'ammo_band_color (earlier full art)') and bool(r['measured']) for r in rows)} have measured runtime bands. "
-        f"{sum(r['colour_source'] == 'Sprite body (proxy)' for r in rows)} have a body swatch with no isolated marking. "
-        f"{sum(not r['measured'] for r in rows)} have no defensible pixel sample.", "",
-        "Default full containers and live casings only. DMI previews use the first frame and direction. The standard shell hull uses pixel rectangle x=11–14, y=16–19. "
-        "The shared live casing tip uses x=12–13, y=15–16. Variant pixels are localized changes against the listed parent art and may include decorative details. "
-        "Runtime-band hex is the most frequent RGB under the tinted mask after alpha compositing. "
-        "The configured tint is listed separately, including alpha where present. An overlay-only sample "
-        "uses a transparent background when the full base state is missing. "
-        "Sprite body is the most frequent visible RGB across the frame. It is a proxy for appearance "
-        "and may represent the case or housing instead of a tip or printed mark. "
-        "Round-kind groups use casing and projectile identifiers. Ballistic, unspecified retains "
-        "projectiles without a more specific identified effect.", "",
+        f"{len(rows)} type rows. {sum(r['colour_source'].startswith('ammo_band_color') for r in rows)} "
+        f"record runtime tints. {sum(not r['measured'] for r in rows)} lack an isolated mark.", "",
+        f"Excluded {excluded} internal energy-lens and laser projectile casing types.", "",
+        "Default full containers and live casings only. DMI previews use the first frame and direction. "
+        "The standard shell hull sample uses pixel rectangle x=11–14, y=16–19. Variant pixels are "
+        "localized changes against the listed parent art and may include decorative details. "
+        "Sprite marks use the highest CIELAB lightness among shades present in at least three visible pixels, "
+        "after removing every colour in the generic live casing. Runtime bands use the configured tint "
+        "as the colour of record. The contact sheets apply that tint to the original shaded overlay. "
+        "Eight-digit tints retain alpha in the tables. Round-kind groups use casing and projectile identifiers.", "",
         "Rerun from the checkout with Python 3 and Pillow 12.1 or later installed. "
         "Run `python3 maverick/notes/tasks/ammo-colour-survey.py` "
         "for MaverickStation. To include the historical rows, pass "
@@ -493,10 +540,10 @@ def report(rows, revision, history, out):
     ]
     historical_bands = [row for row in rows if row["historical"] and row["tint"]]
     if historical_bands:
-        lines += ["| ID | Round kind | Configured tint | Measured band |",
-                  "| --- | --- | --- | --- |"]
+        lines += ["| ID | Round kind | Runtime band tint |",
+                  "| --- | --- | --- |"]
         for row in historical_bands:
-            lines.append(f"| {row['id']} | {row['kind']} | {row['tint'].upper()} | {row['measured'] or '-'} |")
+            lines.append(f"| {row['id']} | {row['kind']} | {row['measured'] or '-'} |")
         lines.append("")
     lines += ["## Contact sheets", ""]
     for kind, subset in groups.items():
@@ -508,35 +555,39 @@ def report(rows, revision, history, out):
         contact_sheet(visible, out / filename)
         lines.append(f"- [{kind} at 4×]({filename})")
     lines += ["", "## Conflicts", "",
-              "Exact RGB matches. The configured tint comparison includes known tints whose full appearance is unresolved.", ""]
-    for origin in ("Configured tint", "Rendered marks", "Sprite body (proxy)"):
-        by_kind, by_hex = defaultdict(lambda: defaultdict(list)), defaultdict(lambda: defaultdict(list))
-        for row in rows:
-            source = row["colour_source"]
-            value = ""
-            if origin == "Configured tint" and source.startswith("ammo_band_color"):
-                value = row["tint"].upper()
-            if origin == "Rendered marks" and source in ("ammo_band_color", "ammo_band_color (earlier full art)", "Sprite hull", "Sprite tip (shared)", "Sprite variant pixels"):
-                value = row["measured"]
-            if origin == source == "Sprite body (proxy)":
-                value = row["measured"]
-            if value and row["kind"] != "Unclassified":
-                by_kind[row["kind"]][value].append(row["id"])
-                by_hex[value][row["kind"]].append(row["id"])
-        lines += [f"### {origin}", ""]
-        for heading, mapping in (("One kind, multiple colours", by_kind), ("One colour, multiple kinds", by_hex)):
-            lines.extend([f"**{heading}**", ""])
-            conflicts = {key: values for key, values in mapping.items() if len(values) > 1}
-            for key, values in sorted(conflicts.items()):
-                detail = ", ".join(f"{value} ({', '.join(ids)})" for value, ids in sorted(values.items()))
-                lines.append(f"- **{key}** · {detail}")
-            if not conflicts:
-                lines.append("None measured.")
-            lines.append("")
+              "Groups use CIELAB CIE76 ΔE below 10 between every pair of member RGB values. "
+              "The script assigns hex values in sorted order and uses rough hue names. "
+              "Alpha is excluded from the distance calculation. Exact recorded hex values remain visible.", ""]
+    by_shade = defaultdict(list)
+    for row in rows:
+        if row["measured"] and row["kind"] != "Unclassified":
+            by_shade[row["measured"]].append(row)
+    by_kind = defaultdict(list)
+    hue_counts = Counter()
+    lines += ["### Colour groups", ""]
+    for group in sorted(colour_groups(by_shade), key=lambda group: (hue_name(group), group)):
+        hue = hue_name(group)
+        hue_counts[hue] += 1
+        label = f"{hue} {hue_counts[hue]}"
+        detail = []
+        kinds = set()
+        for shade in group:
+            shade_rows = by_shade[shade]
+            kinds.update(row["kind"] for row in shade_rows)
+            detail.append(f"{shade} ({', '.join(row['id'] for row in shade_rows)})")
+        for kind in sorted(kinds):
+            by_kind[kind].append(label)
+        conflict = f" · shared by {', '.join(sorted(kinds))}" if len(kinds) > 1 else ""
+        lines.append(f"- **{label}** · {', '.join(detail)}{conflict}")
+    lines += ["", "### One round kind across multiple colour groups", ""]
+    for kind, labels in sorted(by_kind.items()):
+        if len(labels) > 1:
+            lines.append(f"- **{kind}** · {', '.join(labels)}")
+    lines.append("")
     lines += ["## Inventory", ""]
     for kind, group in groups.items():
         lines += [f"### {kind}", "",
-                  "| ID | Type | Form | Calibre | Default round | DMI and full/live state | Hex / source | Full band / tint / empty band |",
+                  "| ID | Type | Form | Calibre | Default round | DMI and full/live state | Mark hex / source | Full band / tint / empty band |",
                   "| --- | --- | --- | --- | --- | --- | --- | --- |"]
         for row in group:
             path = row["path"] + (" (historical)" if row["historical"] else "")
@@ -555,6 +606,12 @@ def report(rows, revision, history, out):
     for row in rows:
         if row["issues"]:
             lines.append(f"- **{row['id']}** `{row['path']}` · " + " · ".join(row["issues"]))
+    lines += ["", "## Appendix · Sprite body swatches", "",
+              "The most frequent visible RGB on the box or case. These swatches are separate from round marks.", "",
+              "| ID | Type | Body hex |", "| --- | --- | --- |"]
+    for row in rows:
+        if row["body_swatch"] and not row["measured"]:
+            lines.append(f"| {row['id']} | `{row['path']}` | {row['body_swatch']} |")
     (out / "ammo-colour-survey-results.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
@@ -565,7 +622,7 @@ def main():
     parser.add_argument("--historical-art-checkout", type=Path, help="Earlier Bubberstation checkout with the intact 38-6 state")
     parser.add_argument("--historical-checkout", type=Path, help="Bubberstation checkout at the R10 source revision")
     args = parser.parse_args()
-    rows = survey(root)
+    rows, excluded = survey(root)
     history = f"Removal found with `git log -S'R10'` at [`{R10_REMOVAL[:11]}`](https://github.com/Bubberstation/Bubberstation/commit/{R10_REMOVAL}). "
     if args.historical_art_checkout and not args.historical_checkout:
         parser.error("--historical-art-checkout requires --historical-checkout")
@@ -573,13 +630,14 @@ def main():
         upstream = args.historical_checkout.resolve()
         if git(upstream, "rev-parse", "HEAD") != R10_PARENT:
             parser.error(f"Historical checkout must be at {R10_PARENT}")
-        historical = survey(upstream, R10_TYPES)
+        historical, historical_excluded = survey(upstream, R10_TYPES)
+        excluded += historical_excluded
         if args.historical_art_checkout:
             earlier = args.historical_art_checkout.resolve()
             if git(earlier, "rev-parse", "HEAD") != R10_EARLIER:
                 parser.error(f"Earlier art checkout must be at {R10_EARLIER}")
             loader_types = {path for path in R10_TYPES if "/speedloader" in path}
-            earlier_rows = {row["path"]: row for row in survey(earlier, loader_types)}
+            earlier_rows = {row["path"]: row for row in survey(earlier, loader_types)[0]}
             for row in historical:
                 previous = earlier_rows.get(row["path"])
                 if not previous or previous["colour_source"] != "ammo_band_color":
@@ -606,13 +664,13 @@ def main():
                 "The unresolved list retains the missing state at removal."
             )
         else:
-            history += "The loader rows show the overlay on transparency."
+            history += "The loader rows record the configured tints."
     else:
         history += "Historical DMI measurements require the pre-removal checkout."
     base = git(root, "merge-base", "HEAD", "master")
     out = args.output_dir or Path(__file__).resolve().parent
     out.mkdir(parents=True, exist_ok=True)
-    report(rows, base, history, out)
+    report(rows, excluded, base, history, out)
 
 
 if __name__ == "__main__":
