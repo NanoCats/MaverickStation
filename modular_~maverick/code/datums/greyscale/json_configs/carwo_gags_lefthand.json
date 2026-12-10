@@ -176,11 +176,21 @@
 		},
 		{
 			"type": "icon_state",
+			"icon_state": "renosterlesslethal_sheen",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
 			"icon_state": "renosterlesslethal_sights",
 			"blend_mode": "overlay",
 			"color_ids": [
 				2
 			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "renosterlesslethal_sights_sheen",
+			"blend_mode": "overlay"
 		}
 	],
 	"renosterlesslethal_sawn": [
@@ -199,11 +209,21 @@
 		},
 		{
 			"type": "icon_state",
+			"icon_state": "renosterlesslethal_sawn_sheen",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
 			"icon_state": "renosterlesslethal_sawn_sights",
 			"blend_mode": "overlay",
 			"color_ids": [
 				2
 			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "renosterlesslethal_sawn_sights_sheen",
+			"blend_mode": "overlay"
 		}
 	]
 }
