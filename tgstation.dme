@@ -10883,5 +10883,6 @@
 #include "modular_~maverick\code\modules\security\armory_shotguns.dm"
 #include "modular_~maverick\code\modules\security\fine_evasion.dm"
 #include "modular_~maverick\code\modules\surgery\synth_self_surgery.dm"
+#include "modular_~maverick\code\modules\surgery\tongue_voicebox_hybrid.dm"
 #include "modular_~maverick\code\modules\synths\power_cord_optional.dm"
 // END_INCLUDE
