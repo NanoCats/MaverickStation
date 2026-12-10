@@ -122,28 +122,5 @@
 	ammo_type = /obj/item/ammo_casing/p60strela
 	max_ammo = 6
 
-// Cargo. The order console appends the access lines itself.
-/datum/supply_pack/imports/riflecrate
-	desc = "Need some more reliable firepower than the standard Sakhno? Look no further than these bad boys. Featuring a more modern semi-automatic action, these babies will be sure to make anyone regret messing with you."
-	contains = list(/obj/item/storage/toolbox/guncase/skyrat/szot_case/lanca)
-
-/datum/supply_pack/goody/miecz
-	desc = "Contains one Miecz Submachinegun, one of the newest guns to make it out of the PSC. Due to import fees and general rarity, this one's gonna be expensive. Comes in a gunset with two magazines and a box of ammunition."
-	cost = PAYCHECK_COMMAND * 14
-	contains = list(/obj/item/storage/toolbox/guncase/skyrat/szot_case/miecz)
-
-/datum/supply_pack/security/miecz
-	desc = "Three Miecz submachine gun gunsets, one per person. Each has two magazines and a box of ammunition."
-	cost = CARGO_CRATE_VALUE * 15
-	contains = list(/obj/item/storage/toolbox/guncase/skyrat/szot_case/miecz = 3)
-
-/datum/supply_pack/goody/shotgun_revolver
-	desc = "Contains 1 Bóbr revolver, chambered in 12 gauge. For when you really want the power of a shotgun in the palm of your hand. Comes in a compact gunset with a box of beanbag shells."
-	contains = list(/obj/item/storage/toolbox/guncase/skyrat/szot_case/compact/bobr)
-
-/datum/supply_pack/security/armory/antimatcrate
-	desc = "Do you have a hard target that you need dead? That ion gun not stopping the bad guy with a mech? Buy this to acquire a singular Wyłom in a gunset, with two spare magazines and a box of ammunition."
-	contains = list(/obj/item/storage/toolbox/guncase/skyrat/szot_case/wylom)
-
 #undef SZOT_CASE_COLORS
 #undef SZOT_COMPACT_COLORS
