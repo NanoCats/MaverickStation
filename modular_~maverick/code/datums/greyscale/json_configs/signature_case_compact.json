@@ -1,0 +1,126 @@
+{
+	"case_signature_compact": [
+		{
+			"type": "icon_state",
+			"icon_state": "case_signature_compact_body",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "case_signature_compact_latch",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "case_signature_compact_mark",
+			"blend_mode": "overlay",
+			"color_ids": [
+				3
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "case_signature_compact_fixed",
+			"blend_mode": "overlay"
+		}
+	],
+	"case_signature_compact_unlocked": [
+		{
+			"type": "icon_state",
+			"icon_state": "case_signature_compact_unlocked_body",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "case_signature_compact_unlocked_latch",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "case_signature_compact_unlocked_mark",
+			"blend_mode": "overlay",
+			"color_ids": [
+				3
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "case_signature_compact_unlocked_fixed",
+			"blend_mode": "overlay"
+		}
+	],
+	"case_signature_compact-open": [
+		{
+			"type": "icon_state",
+			"icon_state": "case_signature_compact-open_body",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "case_signature_compact-open_latch",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "case_signature_compact-open_mark",
+			"blend_mode": "overlay",
+			"color_ids": [
+				3
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "case_signature_compact-open_fixed",
+			"blend_mode": "overlay"
+		}
+	],
+	"case_signature_compact-broken": [
+		{
+			"type": "icon_state",
+			"icon_state": "case_signature_compact-broken_body",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "case_signature_compact-broken_latch",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "case_signature_compact-broken_mark",
+			"blend_mode": "overlay",
+			"color_ids": [
+				3
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "case_signature_compact-broken_fixed",
+			"blend_mode": "overlay"
+		}
+	]
+}
