@@ -14,6 +14,8 @@
 	name = "collar"
 	desc = "A pink collar with a heart-shaped tag. It doesn't seem to have a clasp anymore."
 	greyscale_colors = BIMBO_COLLAR_COLORS
+	// Only spawned by the makeover, never mapped, so it needs no map preview icon.
+	flags_1 = parent_type::flags_1 | NO_NEW_GAGS_PREVIEW_1
 	tagname = BIMBO_ID_ASSIGNMENT
 	resistance_flags = INDESTRUCTIBLE | LAVA_PROOF | FIRE_PROOF | UNACIDABLE | ACID_PROOF
 
@@ -30,6 +32,7 @@
 	name = "pink high heels"
 	desc = "Tall, glossy and pink. They used to be a much more sensible pair of shoes."
 	greyscale_colors = BIMBO_LUSTWISH_PINK
+	flags_1 = parent_type::flags_1 | NO_NEW_GAGS_PREVIEW_1
 
 /// Cosmetic trim for the makeover. Applied as an override, so the card keeps its real trim and access underneath.
 /datum/id_trim/maverick_bimbo
