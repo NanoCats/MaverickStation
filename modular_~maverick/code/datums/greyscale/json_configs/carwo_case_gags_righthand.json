@@ -1,0 +1,25 @@
+{
+	"yellowcase": [
+		{
+			"type": "icon_state",
+			"icon_state": "yellowcase_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "yellowcase_shell",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "yellowcase_latch",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		}
+	]
+}
