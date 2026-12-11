@@ -19,6 +19,8 @@
 	var/current_tier = BIMBO_TIER_NONE
 	/// world.time until which the post-climax clarity lasts
 	var/clarity_until = 0
+	/// world.time until which the holder is satisfied and the arousal floor is off. Climax starts it, met needs keep it going.
+	var/satiated_until = 0
 	/// Counts life ticks so the slow checks only run every few ticks
 	var/life_ticks = 0
 	COOLDOWN_DECLARE(examine_arousal_cooldown)
@@ -181,11 +183,28 @@
 	if(!holder.has_status_effect(/datum/status_effect/climax))
 		return
 	clarity_until = world.time + BIMBO_CLARITY_DURATION
+	satiated_until = max(satiated_until, world.time + BIMBO_SATIETY_DURATION)
 	to_chat(holder, span_notice("Your head clears up, at least for a little while."))
 
+/// TRUE while any of the holder's needs is met: someone paid attention, they admired themselves, or the outfit is cute.
+/datum/component/bimbo/proc/needs_met()
+	var/mob/living/carbon/human/holder = parent
+	var/datum/mood/mood = holder.mob_mood
+	if(!mood)
+		return FALSE
+	if(mood.mood_events["bimbo_attention"] || mood.mood_events["bimbo_mirror"])
+		return TRUE
+	var/datum/mood_event/fashion = mood.mood_events["bimbo_fashion"]
+	return istype(fashion, /datum/mood_event/bimbo_cute_outfit)
+
 /// Keeps arousal above a floor and slows its natural drain. adjust_arousal checks the ERP pref.
+/// While satiated the floor is off, so arousal drains like anyone else's. Met needs stretch that out.
 /datum/component/bimbo/proc/handle_arousal(seconds_per_tick)
 	if(world.time < clarity_until)
+		return
+	if(world.time < satiated_until)
+		if(needs_met())
+			satiated_until = max(satiated_until, world.time + BIMBO_SATIETY_SUSTAIN)
 		return
 	var/mob/living/carbon/human/holder = parent
 	var/fraction = get_intensity() / BIMBO_MAX_INTENSITY
