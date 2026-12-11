@@ -137,7 +137,9 @@ GLOBAL_LIST_INIT_TYPED(random_hallucination_weighted_list, /list, generate_hallu
 		if(weight <= 0)
 			continue
 
-		LAZYSET(weighted_list["[initial(hallucination_type.hallucination_tier)]"], hallucination_type, weight)
+		// MAVERICK EDIT BEGIN - pick_weight() needs whole numbers. Fractional weights like 0.1 let it roll past the total and return null, which runtimes the caller. Scaled by ten to keep the tenths, as tgstation did.
+		LAZYSET(weighted_list["[initial(hallucination_type.hallucination_tier)]"], hallucination_type, max(1, round(weight * 10)))
+		// MAVERICK EDIT END
 
 	return weighted_list
 

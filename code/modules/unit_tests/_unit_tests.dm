@@ -380,6 +380,7 @@
 #include "~maverick\bimbo_makeover.dm"
 #include "~maverick\bimbo_speech.dm"
 #include "~maverick\elephant_probes.dm"
+#include "~maverick\gunset_catalog.dm"
 #include "~maverick\maxtac.dm"
 #include "~maverick\mod_gags.dm"
 #include "~maverick\multilayer_cable_mapload.dm"
