@@ -80,21 +80,3 @@
 	icon = 'modular_skyrat/master_files/icons/obj/clothing/glasses.dmi'
 	worn_icon = 'modular_skyrat/master_files/icons/mob/clothing/eyes.dmi'
 	icon_state = "armadyne_glasses"
-
-/obj/item/clothing/gloves/combat/armadyne
-	name = "armadyne combat gloves"
-	desc = "Tactical and sleek. Worn by Armadyne representatives."
-	icon = 'modular_skyrat/master_files/icons/obj/clothing/gloves.dmi'
-	worn_icon = 'modular_skyrat/master_files/icons/mob/clothing/hands.dmi'
-	icon_state = "armadyne_gloves"
-	worn_icon_state = "armadyne_gloves"
-	cut_type = null
-
-/obj/item/clothing/shoes/jackboots/armadyne
-	name = "armadyne combat boots"
-	desc = "Tactical and sleek. Worn by Armadyne representatives."
-	icon = 'modular_skyrat/master_files/icons/obj/clothing/shoes.dmi'
-	worn_icon = 'modular_skyrat/master_files/icons/mob/clothing/feet.dmi'
-	icon_state = "armadyne_boots"
-	inhand_icon_state = "jackboots"
-	worn_icon_state = "armadyne_boots"

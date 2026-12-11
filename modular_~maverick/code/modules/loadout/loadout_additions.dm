@@ -24,6 +24,8 @@
 /datum/loadout_item/suit/armadyne_jacket
 	name = "Armadyne Jacket"
 	item_path = /obj/item/clothing/suit/armor/vest/armadyne
+	// It carries full armor vest values, so it stays with Security.
+	restricted_roles = list(ALL_JOBS_SEC)
 
 /datum/loadout_item/suit/armadyne_armor
 	name = "Armadyne Armor Vest"
@@ -33,14 +35,6 @@
 /datum/loadout_item/gloves/peacekeeper
 	name = "Peacekeeper Gloves"
 	item_path = /obj/item/clothing/gloves/combat/peacekeeper
-
-/datum/loadout_item/gloves/armadyne
-	name = "Armadyne Combat Gloves"
-	item_path = /obj/item/clothing/gloves/combat/armadyne
-
-/datum/loadout_item/shoes/armadyne
-	name = "Armadyne Combat Boots"
-	item_path = /obj/item/clothing/shoes/jackboots/armadyne
 
 /datum/loadout_item/glasses/armadyne_hud
 	name = "Armadyne HUD Glasses"
