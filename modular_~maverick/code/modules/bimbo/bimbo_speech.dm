@@ -94,7 +94,7 @@ GLOBAL_LIST_INIT(bimbo_openers, list("um", "uh", "so", "okay", "ok", "like", "he
 	if(intensity >= BIMBO_AIRHEAD_INTENSITY && !(first_word in GLOB.bimbo_openers) && prob(intensity / 4))
 		// Lowercase the old first letter, except for "I" and its contractions
 		var/keep_capital = first_word == "i" || findtext(words[1], "I'") == 1
-		var/rest = keep_capital ? message : "[lowertext(copytext_char(message, 1, 2))][copytext_char(message, 2)]"
+		var/rest = keep_capital ? message : "[LOWER_TEXT(copytext_char(message, 1, 2))][copytext_char(message, 2)]"
 		message = "[pick("Um,", "Like,", "Omg,", "Okay so,")] [rest]"
 
 	// Uptalk on plain statements
