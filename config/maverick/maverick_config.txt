@@ -66,3 +66,5 @@ MAVERICK_FINE_EVASION_MINUTES 10
 MAVERICK_AERI_GRAFFITI_CHANCE 50
 ## Crates from the supply shuttle land on tiles marked with a delivery, bot or box decal first. Set to 0 to go back to random free tiles.
 MAVERICK_CARGO_MARKED_BAYS 1
+## Uncomment to turn AMAS off entirely. No watchdogs run and no automatons are dispatched.
+#MAVERICK_AMAS_DISABLED
