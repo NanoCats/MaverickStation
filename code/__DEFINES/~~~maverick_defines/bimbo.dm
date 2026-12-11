@@ -32,6 +32,10 @@
 #define BIMBO_CLARITY_MULTIPLIER 0.75
 /// How long the clarity window lasts
 #define BIMBO_CLARITY_DURATION (3 MINUTES)
+/// How long climax keeps the arousal floor off
+#define BIMBO_SATIETY_DURATION (10 MINUTES)
+/// While satiated, a met need keeps the satiety going for at least this long
+#define BIMBO_SATIETY_SUSTAIN (3 MINUTES)
 
 /// Arousal floor at full intensity. Scales down with intensity.
 #define BIMBO_AROUSAL_FLOOR_MAX 40
