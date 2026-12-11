@@ -1,0 +1,34 @@
+# Known issues
+
+Things that look like your bug and are not. Check here before you spend time on a failure.
+
+## Build
+
+- **BF-3: "invalid variable" compile error in a file you did not touch.** A BYOND 516.1689 bug: an overflow in the compiler's variable table at about 65,468 variable definitions. The file and variable it names are random victims. Fixed in BYOND 516.1690, which is not out yet. Until then: add or remove any one `var` declaration anywhere and rebuild. Spare vars for this live in `modular_~maverick/code/__HELPERS/bf3_spare_vars.dm`. Do not add lint rules against `NAMEOF_STATIC`, `type::` or typed statics for this; two earlier theories blamed those and were wrong. When 516.1690 ships, update the pinned BYOND version.
+- **Server segfaults at startup, or "undefined symbol: rg_git_revparse" / "dmi_read_metadata".** The native libraries are missing (common after a container restart). Rerun `tools/ci/install_rust_g.sh` and `tools/ci/install_dreamluau.sh`.
+- **Include out of order.** The linter checks that `tgstation.dme` is sorted. Run `python3 tools/ticked_file_enforcement/ticked_file_enforcement.py < tools/ticked_file_enforcement/schemas/tgstation_dme.json`.
+
+## Local unit test failures that are expected
+
+A clean local run of `runtimestation_minimal` is about 458 passed, 14 failed, 9 skipped (status 2 in `unit_tests.json` means skipped). The 14 are:
+
+- Screenshot tests (`screenshot_*`, `cardboard_cutouts`, `transformation_sting`): no reference images in a local run.
+- `create_and_destroy`: "Unable to find a blobstart landmark" for the nuke disk. Locally every atom runs on one map that has no blobstart.
+
+Also seen, not every run:
+
+- `job_display_order` when the Human AI station trait rolls (Human AI and AI share a display order). Also fails on master.
+- On Delta: `plane_layer_sanity` (a stray flick_visual) and `monkey_business` (an ambient showering timer runtime).
+
+Anything else that fails is assumed to be caused by your change until you show it is not.
+
+## CI
+
+- CI only runs on PRs that target `master`. A PR based on another branch shows no checks.
+- Map icons: the test run regenerates `icons/map_icons/`. If you changed an item's look and did not commit the regenerated icons, CI fails.
+- `create_and_destroy` also flakes in CI, upstream as well. One rerun is fine. A second failure is real.
+
+## GAGS
+
+- The Carwo guns (except the Ystervark) use layers that store slightly tinted pixels, so their default matches the original art exactly. The price is a faint blue tint on recolours. Leadership accepted this on 2026-12-09. Do not "fix" it.
+- The Ystervark uses true greyscale layers plus white sheen layers. Its default lands within 2 points of the art.
