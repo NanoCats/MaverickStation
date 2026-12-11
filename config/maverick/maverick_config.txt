@@ -32,9 +32,9 @@ MAVERICK_LOG_RETENTION_DAYS 90
 ## so runtimes show in the Debug Log chat tab. Only with the localhost admin rank on.
 MAVERICK_LOCAL_DEBUG
 
-
 ## Uncomment to bring back the old hexacrocin overdose bimbo trauma. Off by default, the overdose feeds the new bimbo system instead.
 #MAVERICK_LEGACY_BIMBO_TRAUMA
+
 ## Species roster. These adjust which species can be picked in character setup, on top of the
 ## upstream ROUNDSTART_RACES list. Use species IDs, one per line. Disabled wins over enabled.
 MAVERICK_SPECIES_DISABLED vox
@@ -62,22 +62,6 @@ MAVERICK_AUTOMAPPER_DISABLED metastation_blacksmith
 ## Minutes an unpaid citation has before it becomes a Fine Evasion crime and sets arrest status. 0 turns fine evasion off.
 MAVERICK_FINE_EVASION_MINUTES 10
 
-## Species roster. These adjust which species can be picked in character setup, on top of the
-## upstream ROUNDSTART_RACES list. Use species IDs, one per line. Disabled wins over enabled.
-MAVERICK_SPECIES_DISABLED vox
-MAVERICK_SPECIES_DISABLED vox_primalis
-MAVERICK_SPECIES_DISABLED teshari
-MAVERICK_SPECIES_DISABLED cursekin
-MAVERICK_SPECIES_DISABLED xeno
-MAVERICK_SPECIES_DISABLED zombie
-MAVERICK_SPECIES_ENABLED primitive_felinid
-MAVERICK_SPECIES_ENABLED ashwalker
-MAVERICK_SPECIES_ENABLED silverscale
-MAVERICK_SPECIES_ENABLED dullahan
-MAVERICK_SPECIES_ENABLED skeleton
-MAVERICK_SPECIES_ENABLED monkey
-## Uncomment to bring back the old hexacrocin overdose bimbo trauma. Off by default, the overdose feeds the new bimbo system instead.
-#MAVERICK_LEGACY_BIMBO_TRAUMA
 ## Percent chance per round that one station floor logo gets the "Aeri" graffiti tag over SPACE. 0 turns it off, 100 tags every round.
 MAVERICK_AERI_GRAFFITI_CHANCE 50
 ## Crates from the supply shuttle land on tiles marked with a delivery, bot or box decal first. Set to 0 to go back to random free tiles.
