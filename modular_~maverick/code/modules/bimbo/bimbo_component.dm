@@ -127,6 +127,10 @@
 
 /datum/component/bimbo/proc/on_life(datum/source, seconds_per_tick, times_fired)
 	SIGNAL_HANDLER
+	// Emotes and cancelled do_afters can sleep, and a signal handler must not.
+	INVOKE_ASYNC(src, PROC_REF(process_life), seconds_per_tick)
+
+/datum/component/bimbo/proc/process_life(seconds_per_tick)
 	var/mob/living/carbon/human/holder = parent
 	if(holder.stat == DEAD)
 		return
