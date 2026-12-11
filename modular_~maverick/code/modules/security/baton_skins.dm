@@ -1,8 +1,8 @@
 /*
  * Stun baton skins. Revived from Bubberstation's abandoned "Torment Nexus" PR (goofball, unmerged,
  * PR #2858), without the prisoner-labor mechanic. Acquisition here is purely cargo-side:
- * - A single briefcase, sold dirt cheap off the cargo goody list, same as any other goody pack. No
- *   hack needed. TF2 crate/key split: the case is near-worthless on its own, the key is the real cost.
+ * - A single briefcase, sold dirt cheap off the cargo goody list to anyone with security access.
+ *   TF2 crate/key split: the case is near-worthless on its own, the key is the real cost.
  * - A security department order for a six-pack crate, gated by standard security access like
  *   any other sec gear.
  * Forcing a briefcase open without its key, or emagging it, destroys the contents and the
