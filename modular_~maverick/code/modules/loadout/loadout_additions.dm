@@ -21,24 +21,14 @@
 	name = "British Officers Coat"
 	item_path = /obj/item/clothing/suit/british_officer
 
-/datum/loadout_item/suit/armadyne_jacket
-	name = "Armadyne Jacket"
-	item_path = /obj/item/clothing/suit/armor/vest/armadyne
-	// It carries full armor vest values, so it stays with Security.
-	restricted_roles = list(ALL_JOBS_SEC)
-
-/datum/loadout_item/suit/armadyne_armor
-	name = "Armadyne Armor Vest"
-	item_path = /obj/item/clothing/suit/armor/vest/armadyne/armor
-	restricted_roles = list(ALL_JOBS_SEC)
-
 /datum/loadout_item/gloves/peacekeeper
 	name = "Peacekeeper Gloves"
 	item_path = /obj/item/clothing/gloves/combat/peacekeeper
 
+// The rest of the Armadyne set is already in the loadout upstream. Only the glasses were missing.
 /datum/loadout_item/glasses/armadyne_hud
 	name = "Armadyne HUD Glasses"
-	item_path = /obj/item/clothing/glasses/hud/security/sunglasses/armadyne
+	item_path = /obj/item/clothing/glasses/hud/security/sunglasses/peacekeeper/armadyne
 	restricted_roles = list(ALL_JOBS_SEC)
 
 /datum/loadout_item/head/sol_police_helmet

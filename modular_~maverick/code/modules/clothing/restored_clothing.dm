@@ -55,28 +55,3 @@
 	base_icon_state = "security_helmet-novisor"
 	supports_variations_flags = CLOTHING_SNOUTED_VARIATION_NO_NEW_ICON
 	armor_type = /datum/armor/head_helmet
-
-/obj/item/clothing/suit/armor/vest/armadyne
-	name = "armadyne jacket"
-	desc = "An Armadyne branded track jacket, with a thin nanocarbon lining inside for protective purposes. Worn by Armadyne corporate, or wealthy supporters."
-	icon = 'modular_skyrat/master_files/icons/obj/clothing/suits.dmi'
-	worn_icon = 'modular_skyrat/master_files/icons/mob/clothing/suit.dmi'
-	icon_state = "armadyne_jacket"
-	worn_icon_state = "armadyne_jacket"
-	supports_variations_flags = CLOTHING_DIGITIGRADE_VARIATION_NO_NEW_ICON
-
-/obj/item/clothing/suit/armor/vest/armadyne/Initialize(mapload)
-	. = ..()
-	AddComponent(/datum/component/toggle_icon, "zipper")
-
-/obj/item/clothing/suit/armor/vest/armadyne/armor
-	name = "armadyne armor vest"
-	desc = "A nanocarbon and high-grade polymer vest, with the worn-red Armadyne logo printed on the back. Used by Armadyne corporate when they need emergency armor."
-	icon_state = "armadyne_armor"
-	worn_icon_state = "armadyne_armor"
-
-/obj/item/clothing/glasses/hud/security/sunglasses/armadyne
-	name = "armadyne hud glasses"
-	icon = 'modular_skyrat/master_files/icons/obj/clothing/glasses.dmi'
-	worn_icon = 'modular_skyrat/master_files/icons/mob/clothing/eyes.dmi'
-	icon_state = "armadyne_glasses"
