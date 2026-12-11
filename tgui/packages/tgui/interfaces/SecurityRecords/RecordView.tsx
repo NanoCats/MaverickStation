@@ -13,7 +13,11 @@ import {
 
 import { CharacterPreview } from '../common/CharacterPreview';
 import { EditableText } from '../common/EditableText';
-import { CRIMESTATUS2COLOR, CRIMESTATUS2DESC, CRIMESTATUS2ICON } from './constants';
+import {
+  CRIMESTATUS2COLOR,
+  CRIMESTATUS2DESC,
+  CRIMESTATUS2ICON,
+} from './constants';
 import { CrimeWatcher } from './CrimeWatcher';
 import { getSecurityRecord } from './helpers';
 import { RecordPrint } from './RecordPrint';
@@ -110,7 +114,12 @@ const RecordInfo = (props) => {
           }
           fill
           title={
-            <Table.Cell backgroundColor={CRIMESTATUS2COLOR[wanted_status]} color="white"> {/* MAVERICK EDIT CHANGE - WARRANTS - Original: color={CRIMESTATUS2COLOR[wanted_status]} */}
+            <Table.Cell
+              backgroundColor={CRIMESTATUS2COLOR[wanted_status]}
+              color="white"
+            >
+              {' '}
+              {/* MAVERICK EDIT CHANGE - WARRANTS - Original: color={CRIMESTATUS2COLOR[wanted_status]} */}
               {name}
             </Table.Cell>
           }
