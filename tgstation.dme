@@ -10832,6 +10832,7 @@
 #include "modular_~maverick\code\modules\branding\space_law_book.dm"
 #include "modular_~maverick\code\modules\branding\top_bar_buttons.dm"
 #include "modular_~maverick\code\modules\cargo\good_assistant_points.dm"
+#include "modular_~maverick\code\modules\cargo\marked_cargo_bays.dm"
 #include "modular_~maverick\code\modules\cargo\markets\lizard_gas_boards.dm"
 #include "modular_~maverick\code\modules\cargo\packs\baton_skin_packs.dm"
 #include "modular_~maverick\code\modules\cargo\packs\shotgun_packs.dm"
