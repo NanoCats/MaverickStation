@@ -18,8 +18,10 @@
 	return
 
 /// The trait gear choice of whoever plays this mob. Mobs without a player wear it.
-/proc/get_trait_gear_choice(mob/living/spawned)
-	return spawned.client?.prefs?.read_preference(/datum/preference/choiced/maverick_trait_gear) || TRAIT_GEAR_WEAR
+/// At roundstart the mob has no client yet when the spawn signal fires, so pass the client the signal gives.
+/proc/get_trait_gear_choice(mob/living/spawned, client/player_client)
+	var/client/owner = player_client || spawned.client
+	return owner?.prefs?.read_preference(/datum/preference/choiced/maverick_trait_gear) || TRAIT_GEAR_WEAR
 
 /// Puts trait gear the player does not want worn into their bag, or deletes it
 /proc/handle_unwanted_trait_gear(mob/living/spawned, obj/item/gear, choice)
@@ -29,9 +31,9 @@
 	if(choice == TRAIT_GEAR_NONE || !spawned.equip_to_storage(gear, ITEM_SLOT_BACK, indirect_action = TRUE))
 		qdel(gear)
 
-/datum/station_trait/birthday/on_job_after_spawn(datum/source, datum/job/job, mob/living/spawned_mob)
+/datum/station_trait/birthday/on_job_after_spawn(datum/source, datum/job/job, mob/living/spawned_mob, client/player_client)
 	SIGNAL_HANDLER
-	var/choice = get_trait_gear_choice(spawned_mob)
+	var/choice = get_trait_gear_choice(spawned_mob, player_client)
 	var/obj/item/old_hat = spawned_mob.get_item_by_slot(ITEM_SLOT_HEAD)
 	. = ..()
 	var/obj/item/new_hat = spawned_mob.get_item_by_slot(ITEM_SLOT_HEAD)
@@ -40,7 +42,8 @@
 
 /datum/station_trait/wallets/on_job_after_spawn(datum/source, datum/job/job, mob/living/living_mob, mob/M, joined_late)
 	SIGNAL_HANDLER
-	var/choice = get_trait_gear_choice(living_mob)
+	// The fourth signal argument is the player's client, despite the upstream name.
+	var/choice = get_trait_gear_choice(living_mob, M)
 	if(choice == TRAIT_GEAR_WEAR)
 		return ..()
 	if(choice == TRAIT_GEAR_BAG)
@@ -51,7 +54,7 @@
 /// Scryers move your neck item to make room. With the pref off, the scryer goes in the bag and the neck item stays put.
 /datum/station_trait/scryers/on_job_after_spawn(datum/source, datum/job/job, mob/living/spawned, client/player_client)
 	SIGNAL_HANDLER
-	var/choice = get_trait_gear_choice(spawned)
+	var/choice = get_trait_gear_choice(spawned, player_client)
 	if(choice == TRAIT_GEAR_WEAR)
 		return ..()
 	if(choice == TRAIT_GEAR_NONE)
