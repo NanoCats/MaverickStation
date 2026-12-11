@@ -66,7 +66,7 @@
 	var/obj/item/brain_processor/new_mmi = prefs_get_brain_to_use(player_client?.prefs?.read_preference(/datum/preference/choiced/brain_type), TRUE)
 	if(!mmi || !new_mmi || new_mmi == mmi.type)
 		return
-	new_mmi = new new_mmi(src)
+	new_mmi = new new_mmi(src, FALSE) // MAVERICK EDIT - no ghost ping, the player is already in this borg
 
 	// Probably shitcode, but silicon code is spaghetti as fuck. // Future me: Yes it is
 	if(istype(new_mmi, /obj/item/brain_processor/organic))
