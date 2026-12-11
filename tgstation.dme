@@ -10897,6 +10897,7 @@
 #include "modular_~maverick\code\modules\species_roster\species_roster.dm"
 #include "modular_~maverick\code\modules\station_traits\trait_gear_pref.dm"
 #include "modular_~maverick\code\modules\surgery\synth_self_surgery.dm"
+#include "modular_~maverick\code\modules\surgery\tongue_voicebox_hybrid.dm"
 #include "modular_~maverick\code\modules\synths\power_cord_optional.dm"
 #include "modular_~maverick\code\modules\szot_gunsets\gunset_catalog.dm"
 #include "modular_~maverick\code\modules\szot_gunsets\szot_gunsets.dm"
