@@ -32,7 +32,6 @@
 		qdel(gear)
 
 /datum/station_trait/birthday/on_job_after_spawn(datum/source, datum/job/job, mob/living/spawned_mob, client/player_client)
-	SIGNAL_HANDLER
 	var/choice = get_trait_gear_choice(spawned_mob, player_client)
 	var/obj/item/old_hat = spawned_mob.get_item_by_slot(ITEM_SLOT_HEAD)
 	. = ..()
@@ -41,7 +40,6 @@
 		handle_unwanted_trait_gear(spawned_mob, new_hat, choice)
 
 /datum/station_trait/wallets/on_job_after_spawn(datum/source, datum/job/job, mob/living/living_mob, mob/M, joined_late)
-	SIGNAL_HANDLER
 	// The fourth signal argument is the player's client, despite the upstream name.
 	var/choice = get_trait_gear_choice(living_mob, M)
 	if(choice == TRAIT_GEAR_WEAR)
@@ -53,7 +51,6 @@
 
 /// Scryers move your neck item to make room. With the pref off, the scryer goes in the bag and the neck item stays put.
 /datum/station_trait/scryers/on_job_after_spawn(datum/source, datum/job/job, mob/living/spawned, client/player_client)
-	SIGNAL_HANDLER
 	var/choice = get_trait_gear_choice(spawned, player_client)
 	if(choice == TRAIT_GEAR_WEAR)
 		return ..()
