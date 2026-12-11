@@ -6,7 +6,7 @@
 	// there, which would leave a dead powernet behind for the cable_powernets test to find.
 	var/turf/user_turf
 	var/turf/wall_turf
-	for(var/turf/open/floor/candidate in block(run_loc_floor_bottom_left, run_loc_floor_top_right))
+	for(var/turf/open/candidate in block(run_loc_floor_bottom_left, run_loc_floor_top_right))
 		var/turf/next = get_step(candidate, EAST)
 		if(!isopenturf(next) || !(next in block(run_loc_floor_bottom_left, run_loc_floor_top_right)))
 			continue
