@@ -197,25 +197,13 @@
 		baton.turn_on(body)
 	return baton.active ? baton : null
 
-/// Fires at someone. Returns TRUE if a shot went off.
+/// Fires at someone once our reflexes allow (see skill.dm). Returns TRUE if a shot goes off now or very soon.
 /datum/amas_brain/security/proc/shoot_at(mob/living/target, lethal)
-	var/obj/item/gun/energy/gun = get_gun(lethal)
-	if(isnull(gun) || !gun.can_shoot())
-		return FALSE
-	body.face_atom(target)
-	if(!gun.try_fire_gun(target, body))
-		return FALSE
-	log_combat(body, target, "shot at", gun, "(AMAS security, [lethal ? "lethal" : "less-lethal"])")
-	return TRUE
+	return shoot_with(get_gun(lethal), target, "(AMAS security, [lethal ? "lethal" : "less-lethal"])")
 
-/// Hits someone next to us with the baton. Returns TRUE if it landed.
+/// Hits someone next to us with the baton once our reflexes allow. Returns TRUE if the blow lands now or very soon.
 /datum/amas_brain/security/proc/strike(mob/living/target)
-	var/obj/item/melee/baton/security/baton = get_baton()
-	if(isnull(baton))
-		return FALSE
-	body.face_atom(target)
-	baton.melee_attack_chain(body, target)
-	return TRUE
+	return hit_with(get_baton(), target, "(AMAS security)")
 
 /// Something to cuff with. Automatons carry a pouch of zipties, cyborgs make them.
 /datum/amas_brain/security/proc/get_restraints()

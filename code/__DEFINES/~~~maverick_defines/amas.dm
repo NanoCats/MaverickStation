@@ -238,3 +238,17 @@
 #define AMAS_UNATTENDED_RANGE 2
 /// The fine an AMAS officer writes for carrying a weapon without a permit, once it is put away
 #define AMAS_PERMIT_FINE 100
+
+// Combat skill. Each unit rolls how good a fighter it is, from a sluggish newbie up to a very robust human player.
+/// A target we have not gone for in this long is noticed afresh, and we have to react to it again
+#define AMAS_SKILL_FORGET_TIME (5 SECONDS)
+/// How often a brain thinks. An attack due before the next think is timed to the moment instead.
+#define AMAS_SKILL_THINK_TIME (1 SECONDS)
+/// A target that is down or pinned is this many times easier to hit
+#define AMAS_SKILL_EASY_TARGET_FACTOR 3
+/// How much better than average the Justice Enforcer Team rolls, as a fraction of the whole range. Still capped at the best.
+#define AMAS_SKILL_ENFORCER_BIAS 0.25
+/// Combat telemetry: a summary of everyone's numbers goes into the log this often
+#define AMAS_TELEMETRY_SUMMARY_TIME (5 MINUTES)
+/// Combat telemetry ignores a "reaction" longer than this. Past it, the person chose to wait.
+#define AMAS_TELEMETRY_MAX_REACTION (10 SECONDS)
