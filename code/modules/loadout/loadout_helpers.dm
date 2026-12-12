@@ -78,13 +78,23 @@
 			loadout_datums -= item
 			continue
 
-		if(loadout_placement_preference == LOADOUT_OVERRIDE_CASE && !visuals_only)
+		// MAVERICK EDIT ADDITION BEGIN - Staff and access gates
+		var/gate_failure = item.check_maverick_gates(preference_source, equipped_outfit, visuals_only)
+		if(gate_failure)
+			if(preference_source.parent && !visuals_only)
+				to_chat(preference_source.parent, span_warning("You were unable to get a loadout item ([item.name]) due to [gate_failure]!"))
+			loadout_datums -= item
+			continue
+		// MAVERICK EDIT ADDITION END
+
+		if(loadout_placement_preference == LOADOUT_OVERRIDE_CASE && !visuals_only && item.spawns_item) // MAVERICK EDIT CHANGE - Added spawns_item
 			if(!travel_suitcase)
 				travel_suitcase  = new(loc)
 			new item.item_path(travel_suitcase)
 		else
 		// BUBBER EDIT ADDITION END
 			item.insert_path_into_outfit(equipped_outfit, src, visuals_only, loadout_placement_preference)
+	var/list/personal_effects = visuals_only ? null : equipped_outfit.take_personal_effects(loadout_datums) // MAVERICK EDIT - Small items go in a personal effects box
 	// Equip the outfit loadout items included
 	if(!equipped_outfit.equip(src, visuals_only))
 		return FALSE
@@ -93,6 +103,7 @@
 	if(travel_suitcase)
 		put_in_hands(travel_suitcase)
 	// BUBBER EDIT ADDITION END
+	pack_personal_effects(personal_effects) // MAVERICK EDIT - Small items go in a personal effects box
 
 	// Handle any snowflake on_equips.
 	var/list/new_contents = get_all_gear(INCLUDE_PROSTHETICS|INCLUDE_ABSTRACT|INCLUDE_ACCESSORIES)
