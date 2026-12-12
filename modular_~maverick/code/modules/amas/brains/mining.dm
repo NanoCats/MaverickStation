@@ -344,6 +344,8 @@
 	var/datum/amas_brain/mining/miner = brain
 	if(!istype(miner))
 		return
+	// An accelerator only charges in hand, so an automaton carries it ready the whole time it is down here
+	miner.get_kinetic_gun()
 	var/mob/living/threat = miner.closest_threat()
 	if(isnull(threat))
 		return
