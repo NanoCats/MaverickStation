@@ -10858,6 +10858,7 @@
 #include "modular_~maverick\code\modules\amas\brains\generic.dm"
 #include "modular_~maverick\code\modules\amas\brains\janitor.dm"
 #include "modular_~maverick\code\modules\amas\brains\medical.dm"
+#include "modular_~maverick\code\modules\amas\brains\mining.dm"
 #include "modular_~maverick\code\modules\amas\watchdogs\cleanliness.dm"
 #include "modular_~maverick\code\modules\amas\watchdogs\materials.dm"
 #include "modular_~maverick\code\modules\amas\watchdogs\medical.dm"

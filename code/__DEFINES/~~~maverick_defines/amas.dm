@@ -34,3 +34,19 @@
 #define AMAS_TREATMENT_BLEED_REDUCTION 1
 /// The most automatons an admin can keep in one job from the control panel
 #define AMAS_MAX_HEADCOUNT 10
+/// Health a revived body is left at, halfway between crit and death, the same as a defibrillator
+#define AMAS_REVIVE_HEALTH ((HEALTH_THRESHOLD_CRIT + HEALTH_THRESHOLD_DEAD) * 0.5)
+/// Ore a mining unit carries before it heads home to deposit it
+#define AMAS_MINER_LOAD 30
+/// How far from the lavaland mining dock a mining unit digs, in tiles
+#define AMAS_MINER_RANGE 20
+/// How long a mining unit takes to drill through one rock
+#define AMAS_MINER_DIG_TIME (4 SECONDS)
+/// A mining unit needs this much cell charge before it sets out for lavaland
+#define AMAS_MINER_START_CHARGE 60
+/// A mining unit on lavaland heads home once its cell drops below this
+#define AMAS_MINER_RETURN_CHARGE 35
+/// The longest a mining unit stays on lavaland in one trip
+#define AMAS_MINER_TRIP_TIME (15 MINUTES)
+/// How close lavaland fauna must get before a mining unit shoots at it, in tiles
+#define AMAS_MINER_DEFEND_RANGE 6

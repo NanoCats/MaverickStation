@@ -15,7 +15,7 @@ Rules the module follows:
 ### Current state
 
 - `SSamas` runs watchdogs. The materials watchdog measures ore silo inflow against a target that scales with living players.
-- The power watchdog checks solars and SMES units. The medical watchdog watches for hurt crew who need a doctor.
+- The power watchdog checks solars and SMES units. The medical watchdog watches for hurt crew who need a doctor, and the body recovery watchdog for dead crew left lying around.
 - The cleanliness watchdog counts messy tiles in the station's rooms and halls. Only messes made during the round count, mapped grime is left alone.
 - A shortfall that lasts past its grace period gets help: a cyborg from a cyborg factory if the watchdog has one, otherwise an automaton.
 - Automatons turn up in the arrivals hallway where no player can see, and the arrival is announced on the radio like any new hire.
@@ -31,7 +31,9 @@ A brain runs one body, a cyborg or an automaton. It has a list of task types in 
 - Engineering unit (cyborg): recharge at a cyborg charger, solar tracking, SMES setup, replace broken or burnt out lights, patrol.
 - Station engineer (automaton): same as the cyborg minus recharging. It starts with a light replacer and glass.
 - Janitor (automaton): mops messes within 12 tiles, otherwise patrols.
-- Medical doctor (automaton): treats crew in crit anywhere on the station, and hurt or bleeding crew who are in medbay. Treatment takes 5 seconds and heals a fixed amount, like a pack of gauze and a kit would.
+- Medical doctor (automaton): treats crew in crit anywhere on the station, and hurt or bleeding crew who are in medbay. Treatment takes 5 seconds and heals a fixed amount, like a pack of gauze and a kit would. It treats organic crew only.
+- Paramedic (automaton): fetches dead crew. A body that can still be saved is dragged to a bed in medbay (stasis first), patched up until a defibrillator can work, and shocked back with the compact defibrillator it carries. A body past saving goes to a free morgue tray. Synths, androids and automatons are dragged to Robotics and left for the roboticists, never to medbay. Between bodies it treats patients like the doctor.
+- Mining unit (cyborg): charges to 60% or more, takes the mining shuttle to lavaland through the shuttle consoles, digs ore within 20 tiles of the outpost (tunnelling through plain rock toward buried ore, never gibtonite), and comes home when it carries 30 ore, its cell drops below 35%, it is badly hurt, or it has been down there 15 minutes. It shoots lavaland fauna that comes close and delivers the ore to the ore redemption machine. No path that crosses lava or a chasm is ever taken.
 - Every other job (automaton): patrols its department, the halls and the common rooms.
 
 `/datum/amas_task/patrol` is shared. Put it last in any brain that should walk around between jobs. `/datum/amas_task/move_to` is the admin "walk here" order. `GLOB.amas_job_brains` maps a job to its brain.
@@ -42,7 +44,7 @@ To add a job: write its tasks, a brain that lists them, add the job to `GLOB.ama
 
 ### Staffing
 
-- At roundstart, a minute after the round begins, watchdogs with `roundstart_staffing` get a body if no player in their department joined. Power is the only one for now.
+- At roundstart, a minute after the round begins, watchdogs with `roundstart_staffing` get a body if no player in their department joined. Power (engineering cyborg) and materials (mining cyborg) do this.
 - Headcount targets keep a set number of automatons in a job no matter what the station needs. 0 means staff by need. Set them in the control panel.
 - Factories inside the AI satellite are picked last, so a cyborg is not built somewhere it cannot walk out of.
 

@@ -101,12 +101,14 @@
 /datum/amas_task/recharge
 	name = "Recharging"
 	continuous = TRUE
+	/// The task only starts when the cell is below this percentage
+	var/start_below = AMAS_RECHARGE_START
 
 /datum/amas_task/recharge/get_candidates()
 	return SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/recharge_station)
 
 /datum/amas_task/recharge/pick_target()
-	if(brain.get_charge_percent() >= AMAS_RECHARGE_START)
+	if(brain.get_charge_percent() >= start_below)
 		return FALSE
 	return ..()
 
