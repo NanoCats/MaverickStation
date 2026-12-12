@@ -58,6 +58,7 @@
 	REMOVE_TRAIT(holder, TRAIT_BIMBO, BIMBO_TRAIT_SOURCE)
 	holder.remove_actionspeed_modifier(/datum/actionspeed_modifier/bimbo)
 	holder.clear_mood_event("bimbo_fashion")
+	holder.clear_mood_event("bimbo_heels")
 	holder.clear_mood_event("bimbo_bliss")
 	holder.clear_alert(ALERT_BIMBO_HEAT)
 	var/datum/bank_account/account = SSeconomy.bank_accounts_by_id["[holder.account_id]"]
@@ -152,6 +153,7 @@
 	enforce_size_floor()
 	apply_lipstick()
 	update_fashion_mood()
+	update_heels_mood()
 	update_bliss()
 	if(hardcore)
 		hardcore_upkeep()

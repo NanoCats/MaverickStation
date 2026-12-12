@@ -67,6 +67,8 @@
 
 /// Share of negative mood that blissful ignorance cancels at full intensity
 #define BIMBO_BLISS_MAX 0.5
+/// Extra mood for a bimbo wearing her Seamless Heels, on top of the cute outfit mood
+#define BIMBO_SEAMLESS_HEELS_MOOD 3
 /// Do-after slowdown at full intensity
 #define BIMBO_MAX_ACTION_SLOWDOWN 0.2
 /// Bubbleheaded only: chance that a word over the length cap gets forgotten

@@ -10,7 +10,11 @@
 	var/mob/living/carbon/human/holder = parent
 	var/new_mood
 	if(holder.wear_suit && is_type_in_typecache(holder.wear_suit, bulky_gear) && !is_lustwish_modsuit_part(holder.wear_suit))
-		new_mood = /datum/mood_event/bimbo_ugly_outfit
+		new_mood = /datum/mood_event/bimbo_seamless_heels
+	description = span_userlove("My heels are, like, perfect. I'm never taking them off!")
+	mood_change = BIMBO_SEAMLESS_HEELS_MOOD
+
+/datum/mood_event/bimbo_ugly_outfit
 	else if(is_wearing_cute_outfit())
 		new_mood = /datum/mood_event/bimbo_cute_outfit
 
@@ -21,6 +25,19 @@
 		holder.add_mood_event("bimbo_fashion", new_mood)
 	else
 		holder.clear_mood_event("bimbo_fashion")
+
+/// Seamless Heels are the best part of any outfit. A bimbo wearing hers feels extra good, on top of the cute outfit mood.
+/datum/component/bimbo/proc/update_heels_mood()
+	var/mob/living/carbon/human/holder = parent
+	var/datum/quirk/equipping/seamless_clothes/heels_quirk = holder.get_quirk(/datum/quirk/equipping/seamless_clothes)
+	var/wearing_heels = !!(heels_quirk?.shoes && holder.shoes == heels_quirk.shoes)
+	var/has_mood = !!holder.mob_mood?.mood_events["bimbo_heels"]
+	if(wearing_heels == has_mood)
+		return
+	if(wearing_heels)
+		holder.add_mood_event("bimbo_heels", /datum/mood_event/bimbo_seamless_heels)
+	else
+		holder.clear_mood_event("bimbo_heels")
 
 /datum/component/bimbo/proc/is_wearing_cute_outfit()
 	var/mob/living/carbon/human/holder = parent
