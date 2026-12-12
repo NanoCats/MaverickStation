@@ -197,3 +197,15 @@
 #define AMAS_THREAT_SCAN_INTERVAL (3 SECONDS)
 /// How long before the same person is called in again for the same kind of threat
 #define AMAS_THREAT_CALLOUT_COOLDOWN (2 MINUTES)
+
+/// Armory shelf categories the warden sorts into
+#define AMAS_ARMORY_WEAPONS "weapons"
+#define AMAS_ARMORY_AMMO "ammo"
+#define AMAS_ARMORY_ARMOR "armor"
+#define AMAS_ARMORY_TACTICAL "tactical gear"
+/// How many items the warden puts on one rack or table before using the next
+#define AMAS_ARMORY_SHELF_SPACE 6
+/// How often the warden looks over the armory for things out of place
+#define AMAS_ARMORY_CHECK_INTERVAL (1 MINUTES)
+/// The alert level at which the warden opens the armory shutters
+#define AMAS_ARMORY_OPEN_LEVEL SEC_LEVEL_RED

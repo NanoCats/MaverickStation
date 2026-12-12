@@ -377,9 +377,10 @@
 #include "weird_food.dm"
 #include "wizard_loadout.dm"
 // MAVERICK EDIT BEGIN - Maverick unit tests
+#include "~maverick\amas_armory.dm"
 #include "~maverick\amas_behaviour.dm"
-#include "~maverick\amas_figure.dm"
 #include "~maverick\amas_botany.dm"
+#include "~maverick\amas_figure.dm"
 #include "~maverick\amas_mining.dm"
 #include "~maverick\amas_security.dm"
 #include "~maverick\amas_threats.dm"

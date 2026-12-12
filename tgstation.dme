@@ -10866,6 +10866,7 @@
 #include "modular_~maverick\code\modules\amas\brains\robotics.dm"
 #include "modular_~maverick\code\modules\amas\brains\security.dm"
 #include "modular_~maverick\code\modules\amas\brains\warden.dm"
+#include "modular_~maverick\code\modules\amas\brains\warden_armory.dm"
 #include "modular_~maverick\code\modules\amas\security\brig.dm"
 #include "modular_~maverick\code\modules\amas\security\crimes.dm"
 #include "modular_~maverick\code\modules\amas\security\emag.dm"
