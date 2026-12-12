@@ -81,3 +81,10 @@
 	if(maverick_roster_disabled())
 		return FALSE
 	return ..()
+
+// Hearthkin were a ghost-role species, set up by hand, so a fresh Hearthkin character started with no ears or tail.
+// Give new characters the same lynx ears and cat tail the species preview shows.
+/datum/species/human/felinid/primitive/get_default_mutant_bodyparts()
+	. = ..()
+	.["ears"] = list("Lynx", FALSE)
+	.["tail"] = list("Cat", FALSE)
