@@ -74,20 +74,26 @@
 			closest = other
 	return closest
 
-/// The best weapon module we have: a gun if one can shoot, otherwise the hardest hitting thing we carry
+/// The best weapon module we have: an emag gun that can shoot first, then any gun that can, then the hardest hitting thing we carry
 /datum/amas_brain/proc/get_emag_weapon()
 	if(!iscyborg(body))
 		return null
 	var/mob/living/silicon/robot/unit = body
+	var/obj/item/gun/backup_gun
 	var/obj/item/best
 	for(var/obj/item/module as anything in unit.model?.modules)
 		if(istype(module, /obj/item/gun))
 			var/obj/item/gun/gun = module
-			if(gun.can_shoot())
+			if(!gun.can_shoot())
+				continue
+			if(module in unit.model.emag_modules)
 				return amas_hold_module(unit, gun) ? gun : null
+			backup_gun ||= gun
 			continue
 		if(module.force > best?.force)
 			best = module
+	if(backup_gun)
+		return amas_hold_module(unit, backup_gun) ? backup_gun : null
 	return amas_hold_module(unit, best) ? best : null
 
 /**
