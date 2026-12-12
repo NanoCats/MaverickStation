@@ -106,3 +106,13 @@ GLOBAL_LIST_INIT(department_guard_trims, typecacheof(list(
 		logged = new /datum/crime(details = "Set by [source].", author = setter_name)
 		logged.warrant_kind = "alert"
 	target.crimes += logged
+
+/// Death Warrant Authority is an ordinary access, so any card can hold it, but only the Captain's card can hand it out or take it away at an ID console.
+/datum/computer_file/program/card_mod/ui_act(action, params, datum/tgui/ui, datum/ui_state/state)
+	if(action == "PRG_access" && params["access_target"] == ACCESS_DEATH_WARRANT && computer?.alt_stored_id)
+		var/obj/item/card/id/auth_card = computer.stored_id
+		if(!(ACCESS_CAPTAIN in auth_card?.GetAccess()))
+			playsound(computer, 'sound/machines/terminal/terminal_error.ogg', 50, FALSE)
+			to_chat(usr, span_warning("Only the Captain's card can grant or remove Death Warrant Authority."))
+			return TRUE
+	return ..()
