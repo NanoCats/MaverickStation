@@ -45,7 +45,8 @@
 // stops counting as customizable, so it leaves character setup too.
 /datum/species/New()
 	. = ..()
-	if(always_customizable && config && maverick_roster_disabled())
+	// Species prototypes are made before the config loads, so skip the check until it has
+	if(always_customizable && length(config?.entries_by_type) && maverick_roster_disabled())
 		always_customizable = FALSE
 
 // Some species have their own override that unlocks them on a holiday and returns before
