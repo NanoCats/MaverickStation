@@ -53,7 +53,7 @@ ADMIN_VERB(amas_build_unit, R_SPAWN, "Build AMAS Unit", "Have AMAS build the cyb
 
 	var/mob/living/silicon/robot/unit = SSamas.dispatch_unit(picked)
 	if(isnull(unit))
-		to_chat(user, span_warning("AMAS built nothing. A unit for [picked.name] may already be working, or there is no powered cyborg factory."))
+		to_chat(user, span_warning("AMAS built nothing. A unit for [picked.name] may already be working, or there is no powered AMAS factory."))
 		return
 	log_admin("[key_name(user)] had AMAS build [unit.real_name] for [picked.name].")
 	message_admins("[key_name_admin(user)] had AMAS build [unit.real_name] for [picked.name] at [ADMIN_VERBOSEJMP(unit)].")
