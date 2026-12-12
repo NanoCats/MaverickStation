@@ -32,24 +32,15 @@
 	)
 	/// Creatures that hit us lately, as weakref to the world.time of the last hit
 	var/list/grudges = list()
-	/// When anything last hit us, so a dig in progress stops
-	var/last_hit_at = 0
 	/// When this lavaland stay began, kept across tasks so an interrupted dig does not restart the clock
 	var/lavaland_since
 	/// The last creature we logged backing off from, so it is logged once
 	var/datum/weakref/last_logged_threat
 
 /datum/amas_brain/mining/Destroy()
-	if(body)
-		UnregisterSignal(body, COMSIG_ATOM_WAS_ATTACKED)
 	grudges = null
 	last_logged_threat = null
 	return ..()
-
-/datum/amas_brain/mining/register_body()
-	. = ..()
-	body.AddElement(/datum/element/relay_attackers)
-	RegisterSignal(body, COMSIG_ATOM_WAS_ATTACKED, PROC_REF(on_attacked))
 
 /datum/amas_brain/mining/setup_body()
 	. = ..()
@@ -63,11 +54,11 @@
 	if(!pack?.atom_storage?.attempt_insert(gun, miner, messages = FALSE) && !miner.put_in_hands(gun))
 		gun.forceMove(miner.drop_location())
 
-/datum/amas_brain/mining/proc/on_attacked(datum/source, atom/attacker, attack_flags)
-	SIGNAL_HANDLER
+/// Remembers what hit us, so we fight back and back off from it
+/datum/amas_brain/mining/on_body_attacked(datum/source, atom/attacker, attack_flags)
+	. = ..()
 	if(!isliving(attacker) || attacker == body)
 		return
-	last_hit_at = world.time
 	var/datum/weakref/attacker_ref = WEAKREF(attacker)
 	if(isnull(grudges[attacker_ref]))
 		log_activity("Attacked by [attacker].")

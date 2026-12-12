@@ -84,3 +84,55 @@ ADMIN_VERB(amas_dispatch_automaton, R_SPAWN, "Dispatch AMAS Automaton", "Have AM
 	log_admin("[key_name(user)] had AMAS send [automaton.real_name] for [picked.name].")
 	message_admins("[key_name_admin(user)] had AMAS send [automaton.real_name] for [picked.name] at [ADMIN_VERBOSEJMP(automaton)].")
 	BLACKBOX_LOG_ADMIN_VERB("Dispatch AMAS Automaton")
+
+ADMIN_VERB(amas_set_wanted, R_ADMIN, "AMAS Set Wanted Level", "Set how many stars AMAS security has on someone, from 0 to 6. Six locks the Justice Enforcer Team on them. 0 clears them.", ADMIN_CATEGORY_DEBUG)
+	var/list/people = list()
+	for(var/mob/living/person as anything in GLOB.mob_living_list)
+		if(person.stat == DEAD || !amas_is_lawful_subject(person) || SSamas.brain_of(person))
+			continue
+		people["[person.real_name] ([amas_seen_name(person)], [SSamas.stars_on(person)] stars)"] = person
+	var/picked_name = tgui_input_list(user, "Whose wanted level?", "AMAS Set Wanted Level", sort_list(people))
+	var/mob/living/picked = people[picked_name]
+	if(isnull(picked))
+		return
+	var/stars = tgui_input_number(user, "How many stars? 0 clears them, 6 locks on the Justice Enforcer Team.", "AMAS Set Wanted Level", SSamas.stars_on(picked), AMAS_STARS_MAX, 0)
+	if(isnull(stars) || QDELETED(picked))
+		return
+	var/datum/amas_wanted/entry = stars ? SSamas.get_or_make_wanted(picked) : SSamas.find_wanted(picked)
+	if(isnull(entry))
+		return
+	entry.seen(picked)
+	entry.set_stars(stars, "Set by an admin")
+	log_admin("[key_name(user)] set [key_name(picked)]'s AMAS wanted level to [stars].")
+	message_admins("[key_name_admin(user)] set [ADMIN_LOOKUPFLW(picked)]'s AMAS wanted level to [stars].")
+	BLACKBOX_LOG_ADMIN_VERB("AMAS Set Wanted Level")
+
+ADMIN_VERB(amas_freeze_wanted, R_ADMIN, "AMAS Freeze Wanted System", "Stop or restart AMAS security: while frozen, no new charges are laid and officers chase nobody. Good for combat tests.", ADMIN_CATEGORY_DEBUG)
+	SSamas.wanted_frozen = !SSamas.wanted_frozen
+	log_admin("[key_name(user)] [SSamas.wanted_frozen ? "froze" : "unfroze"] the AMAS wanted system.")
+	message_admins("[key_name_admin(user)] [SSamas.wanted_frozen ? "froze" : "unfroze"] the AMAS wanted system.")
+	BLACKBOX_LOG_ADMIN_VERB("AMAS Freeze Wanted System")
+
+ADMIN_VERB(amas_security_banner, R_ADMIN, "AMAS Security Banner", "Force the banner across everyone's screen, or hand it back to the wanted system.", ADMIN_CATEGORY_DEBUG)
+	var/static/list/choices = list(
+		"Automatic" = null,
+		"Security assault (yellow)" = AMAS_BANNER_ASSAULT,
+		"Locked on (red)" = AMAS_BANNER_LOCKED_ON,
+		"All clear (green)" = AMAS_BANNER_ALL_CLEAR,
+	)
+	var/picked = tgui_input_list(user, "Which banner?", "AMAS Security Banner", choices)
+	if(isnull(picked))
+		return
+	SSamas.banner_override = choices[picked]
+	SSamas.banner_state = "refresh"
+	SSamas.update_banner()
+	log_admin("[key_name(user)] set the AMAS security banner to [picked].")
+	BLACKBOX_LOG_ADMIN_VERB("AMAS Security Banner")
+
+ADMIN_VERB(amas_track_down_time, R_ADMIN, "AMAS Track Down Time", "Set how long someone on the run with four stars or more may sit still off the station before a kill squad drops on them.", ADMIN_CATEGORY_DEBUG)
+	var/minutes = tgui_input_number(user, "Minutes before a kill squad comes for someone sitting still off the station:", "AMAS Track Down Time", SSamas.track_down_time / (1 MINUTES), 60, 1)
+	if(isnull(minutes))
+		return
+	SSamas.track_down_time = minutes MINUTES
+	log_admin("[key_name(user)] set the AMAS track down time to [minutes] minutes.")
+	BLACKBOX_LOG_ADMIN_VERB("AMAS Track Down Time")

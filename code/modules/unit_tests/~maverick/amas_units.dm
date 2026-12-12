@@ -73,8 +73,10 @@
 	for(var/watchdog_type in SSamas.watchdogs)
 		var/datum/amas_watchdog/watchdog = SSamas.watchdogs[watchdog_type]
 		TEST_ASSERT(!watchdog.dispatch_unit_model || ispath(watchdog.dispatch_brain, /datum/amas_brain), "[watchdog.name] builds cyborgs with no brain for them.")
+	var/datum/amas_watchdog/security/security = SSamas.watchdogs[/datum/amas_watchdog/security]
+	TEST_ASSERT_EQUAL(security.dispatch_brain, /datum/amas_brain/security/unit, "The security watchdog builds no security units.")
 	for(var/model_type in GLOB.amas_patrol_models)
-		TEST_ASSERT(!ispath(model_type, /mob/living/silicon/robot/model/security), "Security cyborgs are offered as patrol units before the wanted system exists.")
+		TEST_ASSERT(!ispath(model_type, /mob/living/silicon/robot/model/security), "Security cyborgs are offered as plain patrol units, without a security brain.")
 
 	// Plain frames switched over without the animation, since the model subtypes keep transforming after the test ends
 	var/obj/machinery/cyborg_factory/factory = allocate(/obj/machinery/cyborg_factory, run_loc_floor_bottom_left)

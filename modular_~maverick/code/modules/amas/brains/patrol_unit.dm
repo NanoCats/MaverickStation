@@ -18,10 +18,11 @@ GLOBAL_LIST_INIT(amas_model_departments, list(
 	/obj/item/robot_model/medical = DEPARTMENT_MEDICAL,
 	/obj/item/robot_model/miner = DEPARTMENT_CARGO,
 	/obj/item/robot_model/sci = DEPARTMENT_SCIENCE,
+	/obj/item/robot_model/security = DEPARTMENT_SECURITY,
 	/obj/item/robot_model/service = DEPARTMENT_SERVICE,
 ))
 
-/// Station cyborg models admins can have AMAS build as patrol units. Security models wait on the wanted system.
+/// Station cyborg models admins can have AMAS build as patrol units. Security cyborgs come from the security watchdog, with a security brain.
 GLOBAL_LIST_INIT(amas_patrol_models, list(
 	/mob/living/silicon/robot/model/clown,
 	/mob/living/silicon/robot/model/engineering,
