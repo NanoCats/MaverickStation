@@ -48,7 +48,7 @@
 /// The "Weapons Permit" Access, or the one that lets you walk past secbots without them charging at you as you hold your weaponry.
 #define ACCESS_WEAPONS "weapons"
 // MAVERICK EDIT ADDITION START - WARRANTS
-/// Authority to file a death warrant. Held by the Captain, Head of Security and Warden. Only the Captain's card can grant it to anyone else.
+/// Authority to file a death warrant. Held by the Captain, Head of Security and Warden. Only the Captain's card can grant it at an ID console (see warrant_authority.dm).
 #define ACCESS_DEATH_WARRANT "death_warrant"
 // MAVERICK EDIT ADDITION END
 /// Access used for the Head of Security's personal quarters in mapping, as well as other HoS-related things.
@@ -355,7 +355,8 @@
 	ACCESS_XENOBIOLOGY, \
 	ACCESS_BARBER, \
 	ACCESS_BLACKSMITH, \
-) // SKYRAT EDIT ADDITION
+	ACCESS_DEATH_WARRANT, \
+) // SKYRAT EDIT ADDITION, MAVERICK EDIT ADDITION - WARRANTS - ACCESS_DEATH_WARRANT
 
 /// Command staff/secure accesses, think bridge/armoury, ai_upload, notably access to modify ID cards themselves. Do not use direct, access via SSid_access.get_flag_access_list(ACCESS_FLAG_COMMAND)
 #define COMMAND_ACCESS list( \
@@ -388,8 +389,7 @@
 /// Captains private rooms. Do not use direct, access via SSid_access.get_flag_access_list(ACCESS_FLAG_CAPTAIN)
 #define CAPTAIN_ACCESS list( \
 	ACCESS_CAPTAIN, \
-	ACCESS_DEATH_WARRANT, \
-) // MAVERICK EDIT - WARRANTS - only a captain level card can hand out death warrant authority
+)
 /// Centcom area stuff. Do not use direct, access via SSid_access.get_flag_access_list(ACCESS_FLAG_CENTCOM)
 #define CENTCOM_ACCESS list( \
 	ACCESS_CENT_BAR, \
