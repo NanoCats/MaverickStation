@@ -39,6 +39,7 @@ A brain runs one body, a cyborg or an automaton. It has a list of task types in 
 - Every other job (automaton): patrols its department, the halls and the common rooms.
 - Patrol units (cyborg): admins can build any station model except security from the Build AMAS Unit verb. It patrols its model's department, the halls and the common rooms, and recharges.
 - Security officer (automaton) and security unit (cyborg): see Security below.
+- Warden (automaton): see Dispatch below.
 
 `/datum/amas_task/patrol` is shared. Put it last in any brain that should walk around between jobs. `/datum/amas_task/move_to` is the admin "walk here" order. `GLOB.amas_job_brains` maps a job to its brain.
 
@@ -60,6 +61,19 @@ AMAS security keeps a GTA style wanted level, 0 to 6 stars, on anyone it has cha
 - Charges go into the crew records. Player security clearing, discharging or paroling the record ends it, and a warrant set by hand gets picked up by AMAS officers.
 - An emagged AMAS cyborg follows and defends its emagger with its emag weapons for 5 minutes, then crashes, reboots and goes back to work. Emagging one in view of a witness is 2 stars.
 - The security watchdog sends an officer automaton or a security cyborg when no player security is aboard.
+
+### Dispatch (warden automaton)
+
+The warden automaton works from what a player warden sees: suit sensors and the radio. It stands at a crew monitor, one in Security first, and reads it every 5 seconds. Away from the console it reads its handheld crew monitor. Without either it is blind.
+
+- Someone whose sensors drop to critical or dead is called in on the medical channel with their room, if the sensors give one. The nearest idle or patrolling AMAS medic is sent to treat them, or the paramedic to recover a body, and named over the radio.
+- If they were fine on the last reading and the vitals show 40 or more brute and burn, more than oxygen and toxin damage, security hears "Possible assault" and the nearest free officer checks a few spots there.
+- Calls for help: on the security channel any trouble word counts ("help", "attack", "changeling"...). Out loud or on the common channel the call has to ask for someone ("help", "security", "medic"...). The room named in the message comes first, then the caller's sensors, then where they stand if they said it to its face. With none of those it asks for a location. Medic calls send a medic, who patches up the first hurt person it finds there.
+- Wanted suspects whose sensors show a location move their last known spot there, and security hears where. It is a lead, not a sighting: the stars still go grey and the search still runs out. Sensors off loses the warden.
+- It is a security officer too, so it arrests suspects that come past its desk.
+- The dispatch watchdog sends a warden when AMAS officers or medics are aboard and no player is warden.
+
+Some shortcuts are fine as long as nobody sees them (Aeri). The planned rule: a unit may skip steps and spawn a result only when no player has seen the spot for about a minute, the station could really have done it, and the costs and logs are real.
 
 ### Staffing
 
