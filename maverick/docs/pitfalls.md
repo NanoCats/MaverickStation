@@ -45,5 +45,5 @@ Traps that cost earlier sessions time. Each line says what to do instead.
 
 - `gh` in Claude sessions: REST only (`gh api ...`). GraphQL and `gh pr` / `gh issue` are blocked.
 - Never leave a PR branch with zero commits ahead of its base (no `git reset --hard` onto the base, no force push). GitHub closes the PR and leadership cannot reopen it.
-- The playtest label is `Needs Playtest`. Older docs say `needs-playtest`; that label no longer exists.
+- The playtest label is `Needs Playtest`, with capitals and a space. A lowercase `needs-playtest` label was deleted; do not recreate it.
 - No `Co-Authored-By` lines or "Generated with" footers, in commits or PRs.
