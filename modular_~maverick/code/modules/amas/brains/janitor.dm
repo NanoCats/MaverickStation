@@ -1,5 +1,7 @@
 /// The janitor automaton: mops up the messes nearest to it, and walks the halls looking for more
 /datum/amas_brain/janitor
+	name = "Janitor automaton"
+	department = DEPARTMENT_SERVICE
 	task_types = list(
 		/datum/amas_task/clean_mess,
 		/datum/amas_task/patrol,
@@ -11,6 +13,7 @@
  * The janitor only notices messes it is close to, like a person would. Patrolling the halls brings it to the rest.
  */
 /datum/amas_task/clean_mess
+	name = "Mopping a mess"
 	work_time = 4 SECONDS
 
 /datum/amas_task/clean_mess/get_candidates()

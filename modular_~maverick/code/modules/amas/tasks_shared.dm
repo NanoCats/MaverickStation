@@ -1,4 +1,4 @@
-// Tasks any AMAS body can use, whatever its job.
+// Tasks and helpers any AMAS body can use, whatever its job.
 
 /// Whether an AMAS body should look after this area: station rooms, but not maintenance, the solars or the AI's rooms.
 /proc/amas_is_kept_area(area/checked)
@@ -8,21 +8,43 @@
 		return FALSE
 	return TRUE
 
+/// The department a job works for, by name
+/proc/amas_job_department(datum/job/job)
+	var/datum/job_department/main_department = job?.departments_list?[1]
+	if(isnull(main_department))
+		return DEPARTMENT_UNASSIGNED
+	return initial(main_department.department_name)
+
+/// The root area types a department works in, for patrols
+/proc/amas_department_area_roots(department)
+	switch(department)
+		if(DEPARTMENT_ENGINEERING)
+			return list(/area/station/engineering)
+		if(DEPARTMENT_MEDICAL)
+			return list(/area/station/medical)
+		if(DEPARTMENT_SCIENCE)
+			return list(/area/station/science)
+		if(DEPARTMENT_CARGO)
+			return list(/area/station/cargo)
+		if(DEPARTMENT_SECURITY)
+			return list(/area/station/security)
+		if(DEPARTMENT_SERVICE)
+			return list(/area/station/service)
+		if(DEPARTMENT_COMMAND, DEPARTMENT_CAPTAIN)
+			return list(/area/station/command)
+	return list()
+
 /**
- * Wanders to a random spot in the halls or common rooms.
+ * Wanders to a random spot in the halls, the common rooms, or the body's own department.
  *
  * Put it last in a brain's task list: when there is nothing else to do, the body walks around like crew between jobs,
  * which also brings it close to work it can only spot nearby, like a fresh mess.
  */
 /datum/amas_task/patrol
+	name = "Walking a patrol"
 
 /datum/amas_task/patrol/pick_target()
-	var/static/list/patrol_area_types
-	if(isnull(patrol_area_types))
-		patrol_area_types = list()
-		for(var/area_type in GLOB.the_station_areas)
-			if(ispath(area_type, /area/station/hallway) || ispath(area_type, /area/station/commons))
-				patrol_area_types += area_type
+	var/list/patrol_area_types = brain.get_patrol_area_types()
 	if(!length(patrol_area_types))
 		return FALSE
 	var/turf/spot = get_safe_random_station_turf(patrol_area_types)
@@ -33,3 +55,100 @@
 
 /datum/amas_task/patrol/still_needed()
 	return !QDELETED(target) && !brain.body.Adjacent(target)
+
+/datum/amas_task/patrol/describe()
+	return "walking a patrol through [get_area_name(target, TRUE)]"
+
+/// The station area types this body walks through when it has nothing to do: halls, common rooms and its own department
+/datum/amas_brain/proc/get_patrol_area_types()
+	var/list/roots = list(/area/station/hallway, /area/station/commons) + amas_department_area_roots(department)
+	var/list/patrol_area_types = list()
+	for(var/area_type in GLOB.the_station_areas)
+		for(var/root in roots)
+			if(ispath(area_type, root))
+				patrol_area_types += area_type
+				break
+	return patrol_area_types
+
+/**
+ * Walks to an admin's chosen spot and waits there.
+ *
+ * Given from the control panel. The body stays put once it arrives, until the order is cancelled or another one comes in.
+ */
+/datum/amas_task/move_to
+	name = "Walking to an ordered spot"
+	continuous = TRUE
+	/// Set once we got there, so we announce it once
+	var/arrived = FALSE
+
+/datum/amas_task/move_to/still_needed()
+	return !QDELETED(target)
+
+/datum/amas_task/move_to/do_job(mob/living/worker)
+	if(arrived)
+		return
+	arrived = TRUE
+	brain.set_doing("Holding position at [get_area_name(target, TRUE)] (admin order)")
+
+/datum/amas_task/move_to/describe()
+	return "[arrived ? "holding position" : "walking"] at [get_area_name(target, TRUE)]"
+
+/**
+ * Sends a cyborg to sit in a recharging station until its cell is nearly full.
+ *
+ * Cyborg brains put this first. It only starts when the cell runs low, and the brain drops other work for it when the cell is nearly flat.
+ */
+/datum/amas_task/recharge
+	name = "Recharging"
+	continuous = TRUE
+
+/datum/amas_task/recharge/get_candidates()
+	return SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/recharge_station)
+
+/datum/amas_task/recharge/pick_target()
+	if(brain.get_charge_percent() >= AMAS_RECHARGE_START)
+		return FALSE
+	return ..()
+
+/datum/amas_task/recharge/needs_job(obj/machinery/recharge_station/charger)
+	if(!charger.is_operational || charger.panel_open)
+		return FALSE
+	if(charger.occupant && charger.occupant != brain.body)
+		return FALSE
+	return TRUE
+
+/datum/amas_task/recharge/still_needed()
+	return ..() && brain.get_charge_percent() < AMAS_RECHARGE_STOP
+
+/datum/amas_task/recharge/do_job(mob/living/silicon/robot/worker)
+	var/obj/machinery/recharge_station/charger = target
+	if(worker.loc == charger)
+		return
+	if(!charger.state_open)
+		charger.open_machine()
+	worker.forceMove(get_turf(charger))
+	charger.close_machine(worker)
+	brain.set_doing("Recharging at [get_area_name(charger, TRUE)], cell at [brain.get_charge_percent()]%")
+
+/datum/amas_task/recharge/on_end(mob/living/silicon/robot/worker)
+	var/obj/machinery/recharge_station/charger = target
+	if(!QDELETED(charger) && worker && worker.loc == charger)
+		charger.open_machine()
+
+/datum/amas_task/recharge/describe()
+	return "recharging at [get_area_name(target, TRUE)]"
+
+/// Cyborgs drop what they are doing to recharge once their cell is nearly flat
+/datum/amas_brain/check_urgent()
+	if(!iscyborg(body) || istype(current_task, /datum/amas_task/recharge) || current_task?.ordered)
+		return
+	if(!(/datum/amas_task/recharge in task_types))
+		return
+	if(get_charge_percent() >= AMAS_RECHARGE_URGENT)
+		return
+	var/datum/amas_task/recharge/recharge = new(src)
+	if(!recharge.pick_target())
+		qdel(recharge)
+		return
+	log_activity("Cell at [get_charge_percent()]%, dropping work to recharge.")
+	give_task(recharge)

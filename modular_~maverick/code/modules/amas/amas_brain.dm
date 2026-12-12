@@ -1,15 +1,20 @@
 /**
- * Runs an AMAS body: a cyborg built at a cyborg factory, or an automaton that came in on the arrivals shuttle.
+ * Runs an AMAS body: a cyborg built at an AMAS factory, or an automaton that came in on the arrivals shuttle.
  *
  * The brain keeps a list of task types. Each tick it works the current task, or asks the task types for the next job.
  * It walks with the move manager's JPS loop and does the job once it stands next to the target.
  * A job with a work time takes that long, the way it would for a person, and can be interrupted.
  * A player taking control of the body pauses the brain.
+ *
+ * Admins steer a brain from the AMAS control panel: orders, pausing, recall and resets all go through procs here,
+ * and every decision lands in the activity log so the panel can show what the body is doing and why.
  */
 /datum/amas_brain
+	/// Shown in the control panel
+	var/name = "AMAS unit"
 	/// The body this brain runs, a cyborg or an automaton
 	var/mob/living/body
-	/// Where we came from: a cyborg factory, or the arrivals seat an automaton spawned on. We go back there when there is nothing to do.
+	/// Where we came from: an AMAS factory, or the arrivals spot an automaton spawned on. We go back there when there is nothing to do.
 	var/atom/home
 	/// Task types this unit knows, in order of priority
 	var/list/task_types = list()
@@ -17,13 +22,15 @@
 	var/datum/amas_task/current_task
 	/// How often we failed to reach each target, keyed by REF() so we hold no hard references
 	var/list/unreachable = list()
+	/// Targets we were told to leave alone, keyed by REF(), with the world.time we may look at them again
+	var/list/skip_until = list()
 	/// The move loop walking us to the current target
 	var/datum/move_loop/has_target/jps/move_loop
 	/// Set once we reported that there is nothing left to do, so the radio is not spammed
 	var/reported_idle = FALSE
 	/// Set while a timed job is in progress, so the next tick does not start another one
 	var/working = FALSE
-	/// The watchdog this body was sent for. Null for bodies an admin spawned by hand.
+	/// The watchdog this body was sent for. Null for bodies an admin hired by hand.
 	var/datum/amas_watchdog/assignment
 	/// world.time since the assignment has been healthy, or null while it still needs us
 	var/assignment_healthy_since
@@ -31,23 +38,44 @@
 	var/leaving = FALSE
 	/// Jobs given up on since we last went idle because we could not reach them
 	var/abandoned_tasks = 0
+	/// The department this body works for, by name. Used for department pauses and the panel filter.
+	var/department = DEPARTMENT_UNASSIGNED
+	/// Set by an admin to stop this one body
+	var/paused = FALSE
+	/// Whether the body was paused on the last tick, so a pause is logged once
+	var/was_paused = FALSE
+	/// Recent decisions, newest last, for the control panel
+	var/list/activity_log = list()
+	/// What the body is doing right now, in plain words, for the panel and for ghosts who examine it
+	var/doing_text = "Starting up"
 
-/datum/amas_brain/New(mob/living/new_body, atom/new_home, datum/amas_watchdog/new_assignment)
+/datum/amas_brain/New(mob/living/new_body, atom/new_home, datum/amas_watchdog/new_assignment, datum/job/new_job)
 	body = new_body
 	home = new_home
 	assignment = new_assignment
+	var/datum/job/job = new_job || SSjob.get_job_type(assignment?.dispatch_job)
+	if(job)
+		department = amas_job_department(job)
 	register_body()
 	RegisterSignal(body, COMSIG_QDELETING, PROC_REF(on_body_deleted))
+	RegisterSignal(body, COMSIG_ATOM_EXAMINE, PROC_REF(on_body_examined))
 	START_PROCESSING(SSprocessing, src)
+	setup_body()
+	log_activity("Online. [assignment ? "Assigned to [LOWER_TEXT(assignment.name)]." : "No assignment."]")
 
 /datum/amas_brain/Destroy()
 	STOP_PROCESSING(SSprocessing, src)
 	stop_moving()
-	QDEL_NULL(current_task)
+	end_task()
+	SSamas.unregister_brain(src)
 	body = null
 	home = null
 	assignment = null
 	return ..()
+
+/// Called once the brain takes over its body. Give it the tools its tasks need here.
+/datum/amas_brain/proc/setup_body()
+	return
 
 /// Puts the body on the right AMAS roster
 /datum/amas_brain/proc/register_body()
@@ -60,6 +88,36 @@
 	SIGNAL_HANDLER
 	qdel(src)
 
+/// Ghosts and admins see what the body is up to when they examine it
+/datum/amas_brain/proc/on_body_examined(datum/source, mob/user, list/examine_list)
+	SIGNAL_HANDLER
+	if(!isobserver(user) && !check_rights_for(user.client, R_ADMIN))
+		return
+	examine_list += span_notice("AMAS: [doing_text].")
+
+/// Adds a line to the activity log
+/datum/amas_brain/proc/log_activity(text)
+	activity_log += "[round_timestamp()] [text]"
+	if(length(activity_log) > AMAS_ACTIVITY_LOG_LENGTH)
+		activity_log.Cut(1, length(activity_log) - AMAS_ACTIVITY_LOG_LENGTH + 1)
+
+/// Sets what the body is doing, and logs it when it changes
+/datum/amas_brain/proc/set_doing(text)
+	if(doing_text == text)
+		return
+	doing_text = text
+	log_activity(text)
+
+/// Why the body is doing what it does, in plain words
+/datum/amas_brain/proc/get_reason()
+	if(current_task?.ordered)
+		return "admin order"
+	if(leaving)
+		return "recalled"
+	if(assignment)
+		return "[assignment.name] at [round(assignment.health * 100)]%: [assignment.status_text]"
+	return "standing duty"
+
 /// Whether the body can work right now. Cyborgs need charge in their cell.
 /datum/amas_brain/proc/can_work()
 	if(body.stat != STABLE || body.client || body.incapacitated)
@@ -69,6 +127,10 @@
 		return !!unit.cell?.charge
 	return TRUE
 
+/// Whether an admin switch has stopped this body: its own pause, its department's, or all of AMAS
+/datum/amas_brain/proc/is_paused()
+	return paused || SSamas.paused || SSamas.paused_departments[department]
+
 /// The access we path with. Cyborgs open every station door, automatons only the ones on their ID.
 /datum/amas_brain/proc/get_path_access()
 	if(iscyborg(body))
@@ -76,15 +138,32 @@
 	var/obj/item/card/id/card = body.get_idcard(hand_first = FALSE)
 	return card ? card.GetAccess() : list()
 
+/// The body's cell charge from 0 to 100, or null for bodies without one
+/datum/amas_brain/proc/get_charge_percent()
+	if(!iscyborg(body))
+		return null
+	var/mob/living/silicon/robot/unit = body
+	return unit.cell ? round(unit.cell.percent()) : 0
+
 /datum/amas_brain/process(seconds_per_tick)
 	if(working)
 		return
 	if(!can_work())
 		stop_moving()
+		set_doing(body.stat == DEAD ? "Destroyed" : (body.client ? "Under player control" : "Out of action"))
 		return
+	if(is_paused())
+		if(!was_paused)
+			was_paused = TRUE
+			stop_moving()
+			set_doing("Paused by an admin")
+		return
+	was_paused = FALSE
 
 	if(check_recall())
 		return
+
+	check_urgent()
 
 	if(isnull(current_task))
 		current_task = find_task()
@@ -92,6 +171,7 @@
 			go_home()
 			return
 		reported_idle = FALSE
+		set_doing("[capitalize(current_task.describe())] ([get_reason()])")
 
 	if(!current_task.still_needed())
 		finish_task()
@@ -102,12 +182,18 @@
 		return
 
 	stop_moving()
-	body.face_atom(current_task.target)
+	if(current_task.target != body.loc)
+		body.face_atom(current_task.target)
 	if(current_task.work_time)
 		INVOKE_ASYNC(src, PROC_REF(do_timed_job), current_task)
 		return
 	current_task.do_job(body)
-	finish_task()
+	if(!current_task.continuous)
+		finish_task()
+
+/// Drops the current task for one that cannot wait, like a cyborg with a flat cell heading for a charger
+/datum/amas_brain/proc/check_urgent()
+	return
 
 /// Works a job that takes time. A person walking off, a shove or a stun cuts it short and the task is tried again later.
 /datum/amas_brain/proc/do_timed_job(datum/amas_task/task)
@@ -135,6 +221,9 @@
 	// Nothing is measured during warmup, so an automaton sent early by an admin stays until there is a real reading
 	if(STATION_TIME_PASSED() < assignment.warmup)
 		return FALSE
+	// A department kept at a set headcount keeps its people
+	if(SSamas.headcount_targets[assignment.dispatch_job])
+		return FALSE
 	if(assignment.health < assignment.shortfall_threshold)
 		assignment_healthy_since = null
 		return FALSE
@@ -143,18 +232,29 @@
 		return FALSE
 	if(world.time - assignment_healthy_since < AMAS_RECALL_DELAY)
 		return FALSE
-	leaving = TRUE
-	finish_task()
-	body.say(pick("Shift's covered here. Heading back out!", "Looks like you're all set. Catch the next shuttle!", "Assignment complete! Returning to Micron Control Systems."))
-	log_game("AMAS: [body.real_name] was recalled, [assignment.name] has been healthy for [DisplayTimeText(AMAS_RECALL_DELAY)].")
-	leave_station()
+	recall("[assignment.name] has been healthy for [DisplayTimeText(AMAS_RECALL_DELAY)]")
 	return TRUE
+
+/// Sends the body home: back to arrivals for an automaton, back to its factory for a cyborg
+/datum/amas_brain/proc/recall(reason)
+	if(leaving)
+		return
+	leaving = TRUE
+	end_task()
+	if(iscyborg(body))
+		body.say("Recall order received. Returning to the AMAS factory.")
+	else
+		body.say(pick("Shift's covered here. Heading back out!", "Looks like you're all set. Catch the next shuttle!", "Assignment complete! Returning to Micron Control Systems."))
+	log_activity("Recalled: [reason].")
+	log_game("AMAS: [body.real_name] was recalled: [reason].")
+	leave_station()
 
 /// Walks back to where we arrived and leaves once nobody is watching
 /datum/amas_brain/proc/leave_station()
 	if(QDELETED(home))
 		home = get_turf(body)
 	if(get_turf(body) != get_turf(home))
+		set_doing("Heading [iscyborg(body) ? "back to the AMAS factory" : "back to arrivals"] to leave ([get_reason()])")
 		if(get_dist(body, home) <= 1)
 			stop_moving()
 			body.Move(get_turf(home), get_dir(body, home))
@@ -163,6 +263,7 @@
 		return
 	stop_moving()
 	if(amas_is_observed(body))
+		set_doing("Waiting to leave until nobody is looking")
 		return
 	log_game("AMAS: [body.real_name] left the station from [AREACOORD(body)].")
 	qdel(body)
@@ -176,8 +277,45 @@
 		qdel(task)
 	return null
 
+/// Gives the body a task right now, dropping whatever it was doing
+/datum/amas_brain/proc/give_task(datum/amas_task/task, ordered = FALSE)
+	end_task()
+	task.ordered = ordered
+	current_task = task
+	reported_idle = FALSE
+	set_doing("[capitalize(task.describe())] ([get_reason()])")
+
+/// Drops the current task and leaves its target alone for a while
+/datum/amas_brain/proc/cancel_task(skip_time = AMAS_CANCEL_SKIP_TIME)
+	if(isnull(current_task))
+		return
+	if(current_task.target && !isturf(current_task.target))
+		skip_until[REF(current_task.target)] = world.time + skip_time
+	log_activity("Task cancelled: [current_task.describe()].")
+	end_task()
+
+/// Clears everything that can leave a body stuck: the current task, the path, give-ups and skips. Optionally puts it back home.
+/datum/amas_brain/proc/reset(send_home = FALSE)
+	end_task()
+	working = FALSE
+	unreachable.Cut()
+	skip_until.Cut()
+	abandoned_tasks = 0
+	reported_idle = FALSE
+	if(send_home && !QDELETED(home))
+		body.forceMove(get_turf(home))
+	log_activity("Reset by an admin[send_home ? " and moved home" : ""].")
+
 /datum/amas_brain/proc/finish_task()
+	if(current_task)
+		log_activity("Done: [current_task.describe()].")
+	end_task()
+
+/// Stops and deletes the current task without logging it as done
+/datum/amas_brain/proc/end_task()
 	stop_moving()
+	if(current_task)
+		current_task.on_end(body)
 	QDEL_NULL(current_task)
 
 /// Starts walking to the target, or counts a failure if we are stuck
@@ -221,19 +359,23 @@
 	if(unreachable[REF(target)] < AMAS_MAX_PATH_FAILURES)
 		return
 	log_game("AMAS: [body.real_name] could not reach [target] at [AREACOORD(target)] and gave up on it.")
+	log_activity("Gave up: could not reach [target] at [get_area_name(target, TRUE)].")
 	if(current_task?.target == target)
 		abandoned_tasks++
-		finish_task()
+		end_task()
 
 /datum/amas_brain/proc/is_reachable(atom/target)
-	return unreachable[REF(target)] < AMAS_MAX_PATH_FAILURES
+	if(unreachable[REF(target)] >= AMAS_MAX_PATH_FAILURES)
+		return FALSE
+	var/skip_time = skip_until[REF(target)]
+	return isnull(skip_time) || world.time >= skip_time
 
 /datum/amas_brain/proc/stop_moving()
 	if(move_loop)
 		qdel(move_loop)
 	move_loop = null
 
-/// Walks back to the factory and parks there
+/// Walks back home and parks there
 /datum/amas_brain/proc/go_home()
 	if(!reported_idle)
 		reported_idle = TRUE
@@ -244,30 +386,31 @@
 		abandoned_tasks = 0
 	if(QDELETED(home) || get_turf(body) == get_turf(home))
 		stop_moving()
+		set_doing("On standby, nothing needs doing")
 		return
+	set_doing("Heading back to standby, nothing needs doing")
 	if(get_dist(body, home) <= 1)
 		stop_moving()
 		body.Move(get_turf(home), get_dir(body, home))
 		return
 	head_to(home)
 
-/// The engineering unit: brings station power up
-/datum/amas_brain/engineering
-	task_types = list(
-		/datum/amas_task/solar_tracking,
-		/datum/amas_task/smes_setup,
-	)
-
 /**
  * One job for an AMAS unit: a target, and something to do to it once we stand next to it.
  */
 /datum/amas_task
+	/// Shown in the control panel's task list
+	var/name = "Task"
 	/// The brain doing this task
 	var/datum/amas_brain/brain
 	/// What we walk to and work on
 	var/atom/target
 	/// How long the job takes once we stand next to the target. 0 means it is done at once.
 	var/work_time = 0
+	/// A continuous job is done again every tick until it is no longer needed, like sitting in a charger
+	var/continuous = FALSE
+	/// Set when an admin gave this task by hand
+	var/ordered = FALSE
 
 /datum/amas_task/New(datum/amas_brain/new_brain)
 	brain = new_brain
@@ -300,6 +443,10 @@
 /datum/amas_task/proc/still_needed()
 	return !QDELETED(target) && needs_job(target)
 
+/// What the body is doing, as a lower case phrase: "mopping a mess in the Bar"
+/datum/amas_task/proc/describe()
+	return "[LOWER_TEXT(name)] at [target ? get_area_name(target, TRUE) : "nowhere"]"
+
 /// Called when a timed job starts, for the flavour message. The worker is standing next to the target.
 /datum/amas_task/proc/start_job(mob/living/worker)
 	return
@@ -308,46 +455,6 @@
 /datum/amas_task/proc/do_job(mob/living/worker)
 	return
 
-/// Turns on sun tracking at a solar control console
-/datum/amas_task/solar_tracking
-
-/datum/amas_task/solar_tracking/get_candidates()
-	return SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/solar_control)
-
-/datum/amas_task/solar_tracking/needs_job(obj/machinery/power/solar_control/console)
-	return console.track == SOLAR_TRACK_OFF && !(console.machine_stat & (BROKEN|NOPOWER))
-
-/datum/amas_task/solar_tracking/do_job(mob/living/silicon/robot/worker)
-	var/obj/machinery/power/solar_control/console = target
-	console.search_for_connected()
-	if(console.connected_tracker)
-		console.track = SOLAR_TRACK_AUTO
-		console.connected_tracker.sun_update(SSsun, SSsun.azimuth)
-	else
-		console.track = SOLAR_TRACK_TIMED
-	console.update_appearance()
-	worker.visible_message(span_notice("[worker] sets [console] to track the sun."))
-	playsound(console, 'sound/machines/terminal/terminal_button07.ogg', 45, TRUE)
-	log_game("AMAS: [worker.real_name] turned on solar tracking at [AREACOORD(console)].")
-
-/// Sets an SMES to charge and output at full rate
-/datum/amas_task/smes_setup
-
-/datum/amas_task/smes_setup/get_candidates()
-	return SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/smes)
-
-/datum/amas_task/smes_setup/needs_job(obj/machinery/power/smes/smes)
-	if(isnull(smes.terminal) || (smes.machine_stat & BROKEN) || smes.panel_open)
-		return FALSE
-	return !smes.input_attempt || !smes.output_attempt || smes.input_level < smes.input_level_max || smes.output_level < smes.output_level_max
-
-/datum/amas_task/smes_setup/do_job(mob/living/silicon/robot/worker)
-	var/obj/machinery/power/smes/smes = target
-	smes.input_attempt = TRUE
-	smes.input_level = smes.input_level_max
-	smes.output_attempt = TRUE
-	smes.output_level = smes.output_level_max
-	smes.update_appearance(UPDATE_OVERLAYS)
-	worker.visible_message(span_notice("[worker] sets [smes] to full input and output."))
-	playsound(smes, 'sound/machines/terminal/terminal_button07.ogg', 45, TRUE)
-	log_game("AMAS: [worker.real_name] set [smes] to full input and output at [AREACOORD(smes)].")
+/// Called when the task ends for any reason, done or not
+/datum/amas_task/proc/on_end(mob/living/worker)
+	return

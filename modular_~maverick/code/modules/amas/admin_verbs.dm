@@ -11,21 +11,12 @@ ADMIN_VERB(amas_status, R_DEBUG, "AMAS Status", "Show what each AMAS watchdog me
 	lines += "<b>Units: [length(SSamas.units)]</b>"
 	for(var/mob/living/silicon/robot/unit as anything in SSamas.units)
 		var/datum/amas_brain/brain = SSamas.units[unit]
-		var/doing = brain.current_task ? "working on [brain.current_task.target] at [AREACOORD(brain.current_task.target)]" : "on standby"
-		lines += "[unit.real_name] [unit.stat == DEAD ? "DEAD" : doing], cell [unit.cell ? round(unit.cell.percent()) : 0]%"
+		lines += "[unit.real_name]: [brain ? brain.doing_text : "no brain"], cell [unit.cell ? round(unit.cell.percent()) : 0]% at [AREACOORD(unit)]"
 
 	lines += "<b>Automatons: [length(SSamas.automatons)]</b>"
 	for(var/mob/living/carbon/human/automaton as anything in SSamas.automatons)
 		var/datum/amas_brain/brain = SSamas.automatons[automaton]
-		var/doing = "no brain"
-		if(brain)
-			if(brain.leaving)
-				doing = "leaving the station"
-			else if(brain.current_task)
-				doing = "[brain.current_task.type == /datum/amas_task/patrol ? "walking to" : "working on"] [brain.current_task.target]"
-			else
-				doing = "idle"
-		lines += "[automaton.real_name] ([automaton.job]) [automaton.stat == DEAD ? "DEAD" : doing] at [AREACOORD(automaton)]"
+		lines += "[automaton.real_name] ([automaton.job]): [brain ? brain.doing_text : "no brain"] at [AREACOORD(automaton)]"
 
 	to_chat(user, boxed_message(jointext(lines, "\n")))
 	BLACKBOX_LOG_ADMIN_VERB("AMAS Status")

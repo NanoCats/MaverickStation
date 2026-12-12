@@ -7,6 +7,7 @@
 	shortfall_threshold = 1
 	grace_period = 5 MINUTES
 	warmup = 10 MINUTES
+	roundstart_staffing = TRUE
 
 /datum/amas_watchdog/power/measure()
 	var/total = 0

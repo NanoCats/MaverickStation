@@ -15,11 +15,12 @@ Rules the module follows:
 ### Current state
 
 - `SSamas` runs watchdogs. The materials watchdog measures ore silo inflow against a target that scales with living players.
+- The power watchdog checks solars and SMES units. The medical watchdog watches for hurt crew who need a doctor.
 - The cleanliness watchdog counts messy tiles in the station's rooms and halls. Only messes made during the round count, mapped grime is left alone.
 - A shortfall that lasts past its grace period gets help: a cyborg from a cyborg factory if the watchdog has one, otherwise an automaton.
 - Automatons turn up in the arrivals hallway where no player can see, and the arrival is announced on the radio like any new hire.
 - Once the function they were sent for has been healthy for 15 minutes, automatons walk back to arrivals and leave where nobody is watching. Real crew doing the work counts.
-- Automatons can also be spawned by admins. They have the job outfit, ID, access, a bank account and a random name and gender. Hand-spawned automatons have no brain.
+- Automatons can also be spawned by admins. They have the job outfit, ID, access, a bank account and a random name and gender. Automatons spawned with the Spawn verb have no brain.
 - At roundstart, AMAS installs its AMAS core on a free secondary AI spot. The core only announces itself for now.
 - Automatons have a synth brain and synthetic parts. A dead automaton is repaired and revived with the same reboot surgery as a synth.
 
@@ -27,16 +28,27 @@ Rules the module follows:
 
 A brain runs one body, a cyborg or an automaton. It has a list of task types in priority order. Each task finds the nearest target that needs work, the body walks there with JPS, and the job is done. A task with a `work_time` takes that long and can be interrupted, the way it would for a person. Automatons path with the access on their ID, cyborgs with all station access.
 
-- Engineering unit (cyborg): solar tracking, SMES setup.
-- Janitor (automaton): mops messes within 12 tiles, otherwise patrols the halls and common rooms.
+- Engineering unit (cyborg): recharge at a cyborg charger, solar tracking, SMES setup, replace broken or burnt out lights, patrol.
+- Station engineer (automaton): same as the cyborg minus recharging. It starts with a light replacer and glass.
+- Janitor (automaton): mops messes within 12 tiles, otherwise patrols.
+- Medical doctor (automaton): treats crew in crit anywhere on the station, and hurt or bleeding crew who are in medbay. Treatment takes 5 seconds and heals a fixed amount, like a pack of gauze and a kit would.
+- Every other job (automaton): patrols its department, the halls and the common rooms.
 
-`/datum/amas_task/patrol` is shared. Put it last in any brain that should walk around between jobs.
+`/datum/amas_task/patrol` is shared. Put it last in any brain that should walk around between jobs. `/datum/amas_task/move_to` is the admin "walk here" order. `GLOB.amas_job_brains` maps a job to its brain.
 
-To add a job: write its tasks, a brain that lists them, and a watchdog that measures the function and names the brain in `dispatch_automaton_brain` (or `dispatch_unit_model` and `dispatch_brain` for a cyborg).
+Every brain keeps a short activity log and a "doing" line with the reason behind it. Ghosts and admins see the doing line when they examine a body. A target a body could not reach is given up on after a few tries, and a cancelled target is left alone for 5 minutes.
+
+To add a job: write its tasks, a brain that lists them, add the job to `GLOB.amas_job_brains`, and if AMAS should send it by itself, a watchdog that measures the function and names the brain in `dispatch_automaton_brain` (or `dispatch_unit_model` and `dispatch_brain` for a cyborg).
+
+### Staffing
+
+- At roundstart, a minute after the round begins, watchdogs with `roundstart_staffing` get a body if no player in their department joined. Power is the only one for now.
+- Headcount targets keep a set number of automatons in a job no matter what the station needs. 0 means staff by need. Set one with `SSamas.set_headcount()`.
+- Factories inside the AI satellite are picked last, so a cyborg is not built somewhere it cannot walk out of.
 
 ### Admin verbs (Debug tab)
 
-- AMAS Status: watchdog readings and the automaton roster.
+- AMAS Status: watchdog readings and the automaton roster in chat.
 - Spawn AMAS Automaton: builds an automaton for a job where you stand, with no brain.
 - Build AMAS Unit: has AMAS build the cyborg for a watchdog now.
 - Dispatch AMAS Automaton: has AMAS send the automaton for a watchdog now, skipping warmup and grace period.
