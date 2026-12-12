@@ -25,6 +25,8 @@
 	var/list/mod_themes = list()
 	/// Look-alikes that do not count: costumes, toys, stealth gear
 	var/list/not_these = list()
+	/// The alert level the AMAS core calls when this goes out on the radio, if it is running the station. Null for none.
+	var/raises_alert
 
 /datum/amas_threat/New()
 	worn = typecacheof(worn)
@@ -54,6 +56,7 @@
 	name = "Nuclear operative"
 	callout = "NUKIE"
 	stars = 5
+	raises_alert = SEC_LEVEL_RED
 	mod_themes = list(/datum/mod_theme/syndicate, /datum/mod_theme/elite)
 
 /datum/amas_threat/wizard
@@ -174,3 +177,18 @@ GLOBAL_LIST_INIT(amas_threats, init_amas_threats())
 		return FALSE
 	threat_callouts[key] = world.time + AMAS_THREAT_CALLOUT_COOLDOWN
 	return TRUE
+
+/**
+ * A threat callout just went out on the security channel. When AMAS is running the station and the threat calls for it,
+ * the AMAS core raises the alert, the way a captain or AI would.
+ */
+/datum/controller/subsystem/amas/proc/threat_called_in(callout, atom/where)
+	for(var/datum/amas_threat/threat as anything in GLOB.amas_threats)
+		if(threat.callout != callout || isnull(threat.raises_alert))
+			continue
+		if(SSsecurity_level.get_current_level_as_number() >= threat.raises_alert || !runs_the_station())
+			return FALSE
+		SSsecurity_level.set_level(threat.raises_alert)
+		log_game("AMAS: the AMAS core raised the alert for [LOWER_TEXT(threat.name)] sighted at [AREACOORD(where)].")
+		return TRUE
+	return FALSE

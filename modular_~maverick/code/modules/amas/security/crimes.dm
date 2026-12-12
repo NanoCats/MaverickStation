@@ -221,6 +221,7 @@ GLOBAL_LIST_INIT(amas_tool_weapons, typecacheof(list(
 			entry.seen(offender)
 			if(callout)
 				security_radio(brain.body, "[callout] in [get_area_name(offender, TRUE)]!")
+				threat_called_in(callout, offender)
 			brain.on_crime_witnessed(offender, crime)
 			return TRUE
 		if(brain.emag_master_ref || brain.calling_in)

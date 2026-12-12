@@ -75,3 +75,28 @@
 	TEST_ASSERT_EQUAL(entry.stars, nukie.stars, "A radioed sighting gave the wrong number of stars.")
 	amas_test_reset_wanted()
 	SSamas.threat_callouts.Cut()
+
+/// A nukie callout makes the AMAS core call red alert, but only while AMAS runs the station
+/datum/unit_test/amas_nukie_alert
+	var/obj/machinery/amas_ai_core/old_core
+
+/datum/unit_test/amas_nukie_alert/Run()
+	old_core = SSamas.ai_core
+	var/obj/machinery/amas_ai_core/core = allocate(/obj/machinery/amas_ai_core, run_loc_floor_top_right)
+	SSamas.ai_core = core
+	SSsecurity_level.set_level(SEC_LEVEL_GREEN, FALSE)
+	TEST_ASSERT(SSamas.runs_the_station(), "AMAS does not run the station with its core up and nobody in command.")
+	TEST_ASSERT(!SSamas.threat_called_in("SYNDIE", run_loc_floor_bottom_left), "A syndie callout raised the alert.")
+	TEST_ASSERT(SSamas.threat_called_in("NUKIE", run_loc_floor_bottom_left), "A nukie callout did not raise the alert.")
+	TEST_ASSERT_EQUAL(SSsecurity_level.get_current_level_as_number(), SEC_LEVEL_RED, "A nukie callout did not make it red alert.")
+
+	SSsecurity_level.set_level(SEC_LEVEL_GREEN, FALSE)
+	core.dead = TRUE
+	TEST_ASSERT(!SSamas.threat_called_in("NUKIE", run_loc_floor_bottom_left), "A dead core raised the alert.")
+	TEST_ASSERT_EQUAL(SSsecurity_level.get_current_level_as_number(), SEC_LEVEL_GREEN, "The alert went up with the core dead.")
+
+/datum/unit_test/amas_nukie_alert/Destroy()
+	SSsecurity_level.set_level(SEC_LEVEL_GREEN, FALSE)
+	SSamas.ai_core = old_core
+	old_core = null
+	return ..()

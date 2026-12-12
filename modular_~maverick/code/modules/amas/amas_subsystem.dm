@@ -30,6 +30,7 @@ SUBSYSTEM_DEF(amas)
 		can_fire = FALSE
 		return SS_INIT_NO_NEED
 
+	security_handoff_delay = CONFIG_GET(number/maverick_amas_security_handoff_seconds) SECONDS
 	for(var/watchdog_type in subtypesof(/datum/amas_watchdog))
 		watchdogs[watchdog_type] = new watchdog_type
 	RegisterSignal(SSticker, COMSIG_TICKER_ROUND_STARTING, PROC_REF(on_round_starting))

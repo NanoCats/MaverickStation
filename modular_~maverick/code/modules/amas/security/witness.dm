@@ -117,6 +117,7 @@
 	var/suspect = offender_name == "Unknown" ? "someone in [offender_description]" : offender_name
 	if(callout)
 		SSamas.security_radio(body, "[callout] in [get_area_name(crime_turf, TRUE)]!")
+		SSamas.threat_called_in(callout, crime_turf)
 	else
 		SSamas.security_radio(body, "[crime] at [get_area_name(crime_turf, TRUE)]. Suspect: [suspect].")
 	brain.log_activity("Reported [offender_name] for [LOWER_TEXT(crime)].")

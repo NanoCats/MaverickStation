@@ -1,8 +1,8 @@
 /**
  * The warden keeps the armory.
  *
- * It opens the armory shutters when the alert level reaches red and shuts them again once it drops. It unpacks weapon
- * crates that cargo delivers to Security. And when it is not busy, it walks the armory and puts things where they belong:
+ * It opens the armory shutters when the alert level reaches amber and shuts them again once it drops. It unpacks weapon
+ * crates that cargo delivers to Security, and racks what off-duty officers leave on the armory desk. And when it is not busy, it walks the armory and puts things where they belong:
  * weapons with weapons, ammo with ammo, armor with armor, tactical gear with tactical gear. Each rack or table holds one
  * kind of thing. A shelf keeps the kind most of its items already are, so a mapped armory keeps its layout, and an empty
  * shelf takes whatever kind needs room, preferring a spot next to shelves of the same kind. Items on a shelf it touched
@@ -111,7 +111,9 @@
 		return FALSE
 	var/turf/spot = item.loc
 	if(!amas_is_armory(spot))
-		// Outside the armory we only fetch what came out of a crate we unpacked
+		// Outside the armory we only fetch what came out of a crate we unpacked, or what an officer turned in
+		if(SSamas.is_turned_in(item))
+			return TRUE
 		for(var/datum/weakref/crate_ref as anything in unpacked_crates)
 			var/obj/structure/closet/crate/crate = crate_ref.resolve()
 			if(crate && crate.loc == spot)
@@ -158,6 +160,9 @@
 			unpacked_crates -= crate_ref
 			continue
 		spots |= get_turf(crate)
+	for(var/obj/item/turned_in as anything in SSamas.turned_in_items())
+		if(turned_in.z == body.z)
+			spots |= get_turf(turned_in)
 	for(var/turf/spot as anything in spots)
 		for(var/obj/item/item in spot)
 			if(out_of_place(item) && shelf_for(amas_armory_category(item)) && is_reachable(item))
@@ -247,7 +252,7 @@
 		put_away.target = stray
 		give_task(put_away)
 
-/// Presses the armory shutter button: open on red alert, shut again after
+/// Presses the armory shutter button: open on amber alert or higher, shut again after
 /datum/amas_task/armory_shutters
 	name = "Working the armory shutters"
 
@@ -342,6 +347,7 @@
 	if(!warden.shelf_kinds[shelf])
 		warden.shelf_kinds[shelf] = kind
 	amas_arrange_shelf(shelf)
+	SSamas.armory_turn_ins -= WEAKREF(carried)
 	warden.log_activity("Put \a [carried] on the [kind] shelf in [get_area_name(shelf, TRUE)].")
 	carried = null
 	done = TRUE

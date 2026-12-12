@@ -73,7 +73,8 @@
 		return ..()
 	if(SSamas.wanted_frozen && !lethal_force)
 		return
-	if(current_task?.ordered)
+	// Handing over to player security: we finish what we started and pick up nothing new
+	if(handing_off || current_task?.ordered)
 		return
 	var/mob/living/suspect = find_suspect()
 	if(isnull(suspect))

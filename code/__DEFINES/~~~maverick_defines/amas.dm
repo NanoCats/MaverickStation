@@ -208,7 +208,15 @@
 /// How often the warden looks over the armory for things out of place
 #define AMAS_ARMORY_CHECK_INTERVAL (1 MINUTES)
 /// The alert level at which the warden opens the armory shutters
-#define AMAS_ARMORY_OPEN_LEVEL SEC_LEVEL_RED
+#define AMAS_ARMORY_OPEN_LEVEL SEC_LEVEL_AMBER
+/// The lowest alert level at which security may ask the warden for a weapon
+#define AMAS_ARMORY_REQUEST_LEVEL SEC_LEVEL_BLUE
+/// How long before the warden hands the same person another weapon
+#define AMAS_ARMORY_REQUEST_COOLDOWN (10 MINUTES)
+/// How long a weapon the warden left on the desk waits for its owner before it goes back on the rack
+#define AMAS_ARMORY_ISSUE_HOLD (5 MINUTES)
+/// Default for how long AMAS officers keep working once player security is on duty. Admins can change it.
+#define AMAS_SECURITY_HANDOFF_DELAY (1 MINUTES)
 /// How often the warden flicks to a security camera from its desk
 #define AMAS_WARDEN_CAMERA_INTERVAL (30 SECONDS)
 /// How long the warden watches each camera it flicks to

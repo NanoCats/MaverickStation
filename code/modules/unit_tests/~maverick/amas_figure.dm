@@ -36,6 +36,8 @@
 	var/start_size = breasts.genital_size
 	TEST_ASSERT(amas_aphro_pref(automaton, /datum/preference/toggle/erp/breast_enlargement), "Automatons do not take breast enlargement.")
 	TEST_ASSERT(!amas_aphro_pref(automaton, /datum/preference/toggle/erp/gender_change), "Automatons take gender change.")
+	TEST_ASSERT(!amas_aphro_pref(automaton, /datum/preference/toggle/erp/new_genitalia_growth), "Chems can grow new genitals on automatons.")
+	TEST_ASSERT(!amas_aphro_pref(automaton, /datum/preference/toggle/erp/genitalia_removal), "Chems can remove automaton parts.")
 	automaton.reagents.add_reagent(/datum/reagent/drug/aphrodisiac/succubus_milk, 15)
 	for(var/i in 1 to 60)
 		automaton.reagents.metabolize(automaton, SSMOBS_DT, can_overdose = TRUE)
