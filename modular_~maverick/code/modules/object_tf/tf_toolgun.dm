@@ -9,11 +9,12 @@
 /obj/item/tf_toolgun
 	name = "TF toolgun"
 	desc = "A LustWish novelty built around a strange revolver frame. Sample an item, then share its shape with a willing friend. Use it in hand to switch modes. Alt-click to take back the sampled item."
-	icon = 'modular_zubbers/icons/obj/equipment/architector_items.dmi'
-	icon_state = "toolgun"
-	inhand_icon_state = "toolgun"
-	lefthand_file = 'modular_zubbers/icons/mob/inhands/architector_items_lefthand.dmi'
-	righthand_file = 'modular_zubbers/icons/mob/inhands/architector_items_righthand.dmi'
+	// A pink recolor of the architector toolgun, so it can't be mistaken for the building tool
+	icon = 'modular_~maverick/icons/obj/object_tf/tf_toolgun.dmi'
+	icon_state = "tf_toolgun"
+	inhand_icon_state = "tf_toolgun"
+	lefthand_file = 'modular_~maverick/icons/mob/inhands/tf_toolgun_lefthand.dmi'
+	righthand_file = 'modular_~maverick/icons/mob/inhands/tf_toolgun_righthand.dmi'
 	w_class = WEIGHT_CLASS_SMALL
 	throwforce = 0
 	pickup_sound = 'modular_zubbers/sound/phystools/toolgun_select.ogg'
