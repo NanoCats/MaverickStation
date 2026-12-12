@@ -10830,6 +10830,7 @@
 #include "modular_~maverick\code\__HELPERS\bf3_spare_vars.dm"
 #include "modular_~maverick\code\controllers\configuration\entries\maverick_config_entries.dm"
 #include "modular_~maverick\code\controllers\subsystem\maverick_loot.dm"
+#include "modular_~maverick\code\datums\components\earprotection.dm"
 #include "modular_~maverick\code\datums\greyscale\config_types\carwo_cases.dm"
 #include "modular_~maverick\code\datums\greyscale\config_types\carwo_defense_systems.dm"
 #include "modular_~maverick\code\datums\greyscale\config_types\signature_case.dm"
