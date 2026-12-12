@@ -83,10 +83,10 @@
 	TEST_ASSERT_EQUAL(witness.calling_in.crime, "Assault", "The witness reported the wrong crime.")
 
 	// Hurting the witness cuts the call off
-	var/datum/amas_witness_call/call = witness.calling_in
+	var/datum/amas_witness_call/witness_call = witness.calling_in
 	witness.last_hit_at = world.time + 1
-	TEST_ASSERT_NOTNULL(call.interruption(), "Hurting the witness did not stop the call.")
-	call.cut_off("a test")
+	TEST_ASSERT_NOTNULL(witness_call.interruption(), "Hurting the witness did not stop the call.")
+	witness_call.cut_off("a test")
 	TEST_ASSERT_NULL(witness.calling_in, "A cut off call stayed on the witness.")
 	TEST_ASSERT_EQUAL(SSamas.stars_on(attacker), 0, "A cut off call still laid a charge.")
 
