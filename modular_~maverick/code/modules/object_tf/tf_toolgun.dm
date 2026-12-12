@@ -148,6 +148,7 @@
 	animate(glow, alpha = 60, time = 0.5 SECONDS, loop = -1)
 	animate(alpha = 255, time = 0.5 SECONDS)
 	victim.Immobilize(TF_TOOLGUN_TRANSFORM_TIME, ignore_canstun = TRUE)
+	victim.apply_status_effect(/datum/status_effect/tf_toolgun_change)
 	victim.visible_message(
 		span_userlove("[victim] starts to shimmer and fold into the shape of [sampled_item]!"),
 		span_userlove("Your body starts to shimmer and fold into the shape of [sampled_item]!"),
@@ -160,6 +161,7 @@
 	busy = FALSE
 	if(!QDELETED(victim))
 		victim.remove_filter(TF_TOOLGUN_GLOW_FILTER)
+		victim.remove_status_effect(/datum/status_effect/tf_toolgun_change)
 	if(QDELETED(victim) || victim.stat == DEAD || QDELETED(sampled_item) || victim.GetComponent(/datum/component/object_tf))
 		return
 	var/obj/item/new_shape = sampled_item
@@ -189,3 +191,25 @@
 /obj/machinery/vending/dorms/build_inventories(start_empty)
 	contraband[/obj/item/tf_toolgun] = 1
 	return ..()
+
+/// The change taking hold: you go red in the face and your strength drains away fast
+/datum/status_effect/tf_toolgun_change
+	id = "tf_toolgun_change"
+	duration = TF_TOOLGUN_TRANSFORM_TIME
+	status_type = STATUS_EFFECT_REPLACE
+	tick_interval = 1 SECONDS
+	alert_type = null
+	/// Seconds since the change started, so the blush can be topped up before it fades
+	var/elapsed = 0
+
+/datum/status_effect/tf_toolgun_change/on_apply()
+	owner.emote("blush")
+	return TRUE
+
+/datum/status_effect/tf_toolgun_change/tick(seconds_between_ticks)
+	owner.adjust_stamina_loss(TF_TOOLGUN_STAMINA_PER_SECOND * seconds_between_ticks)
+	elapsed += seconds_between_ticks
+	// The blush overlay lasts about five seconds
+	if(elapsed >= 5)
+		elapsed = 0
+		owner.emote("blush")

@@ -8,7 +8,9 @@
 /// Time between TF toolgun uses
 #define TF_TOOLGUN_COOLDOWN (2 SECONDS)
 /// How long the transformation animation runs
-#define TF_TOOLGUN_TRANSFORM_TIME (5 SECONDS)
+#define TF_TOOLGUN_TRANSFORM_TIME (10 SECONDS)
+/// Stamina the change drains each second while it takes hold
+#define TF_TOOLGUN_STAMINA_PER_SECOND 12
 /// Time between wobbles when someone in an object tries to move
 #define OBJECT_TF_WOBBLE_COOLDOWN (2 SECONDS)
 /// Filter name for the glow while someone turns into an object
