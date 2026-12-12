@@ -139,19 +139,23 @@
 
 /// Security's radio, for witnesses and officers. It speaks from where the speaker stands, so a jammer or dead telecomms stops it.
 /datum/controller/subsystem/amas/proc/security_radio(atom/movable/speaker, message)
+	dispatch_radio(speaker, message, RADIO_CHANNEL_SECURITY)
+
+/// Says something over the AMAS radio on a channel: security, medical, or null for the common channel
+/datum/controller/subsystem/amas/proc/dispatch_radio(atom/movable/speaker, message, channel)
 	if(QDELETED(radio))
 		radio = new /obj/item/radio/amas_security
 	radio.forceMove(speaker)
-	radio.talk_into(speaker, message, RADIO_CHANNEL_SECURITY)
+	radio.talk_into(speaker, message, channel)
 	radio.moveToNullspace()
 
 /datum/controller/subsystem/amas
-	/// The radio witnesses and officers report on
+	/// The radio witnesses, officers and the warden talk on
 	var/obj/item/radio/amas_security/radio
 
 /obj/item/radio/amas_security
 	name = "AMAS security radio"
-	keyslot = /obj/item/encryptionkey/headset_sec
+	keyslot = /obj/item/encryptionkey/amas_dispatch
 	subspace_transmission = TRUE
 	canhear_range = 0
 
@@ -159,3 +163,8 @@
 	. = ..()
 	set_broadcasting(TRUE)
 	set_listening(FALSE)
+
+/// Security and medical, for the warden's dispatch calls
+/obj/item/encryptionkey/amas_dispatch
+	name = "AMAS dispatch encryption key"
+	channels = list(RADIO_CHANNEL_SECURITY = 1, RADIO_CHANNEL_MEDICAL = 1)

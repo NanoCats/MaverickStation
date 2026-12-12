@@ -19,6 +19,7 @@ GLOBAL_LIST_INIT(amas_job_brains, list(
 	/datum/job/security_officer = /datum/amas_brain/security,
 	/datum/job/shaft_miner = /datum/amas_brain/mining,
 	/datum/job/station_engineer = /datum/amas_brain/engineering/automaton,
+	/datum/job/warden = /datum/amas_brain/security/warden,
 ))
 
 /// The brain type an automaton for this job runs

@@ -160,3 +160,25 @@
 
 /// From /mob/living/silicon/robot/emag_act() when an emag subverts the unit: (mob/user)
 #define COMSIG_AMAS_UNIT_EMAGGED "amas_unit_emagged"
+
+/// How often a warden at its post reads the crew monitor
+#define AMAS_WARDEN_SCAN_INTERVAL (5 SECONDS)
+/// How long the warden keeps trying to send someone to an incident before it drops it
+#define AMAS_INCIDENT_TIME (3 MINUTES)
+/// How long before the warden takes another radio call from the same person
+#define AMAS_WARDEN_CALLER_COOLDOWN (20 SECONDS)
+/// How many spots an officer checks around a reported incident
+#define AMAS_RESPOND_SWEEPS 3
+/// How far a medic looks for a hurt caller once it reaches the spot they reported
+#define AMAS_RESPOND_LOOK_RANGE 5
+
+/// What a crew monitor shows of someone's vitals
+#define AMAS_SENSOR_ALIVE "alive"
+#define AMAS_SENSOR_CRITICAL "critical"
+#define AMAS_SENSOR_DEAD "dead"
+
+/// Kinds of incident the warden sends people to
+#define AMAS_INCIDENT_MEDICAL "medical"
+#define AMAS_INCIDENT_BODY "body"
+#define AMAS_INCIDENT_VIOLENCE "violence"
+#define AMAS_INCIDENT_CALL_FOR_MEDIC "call for a medic"

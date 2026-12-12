@@ -660,6 +660,12 @@
 
 /datum/amas_task/search/do_job(mob/living/worker)
 	sweeps++
+	// The warden may have a fresher lead from the suspect's suit sensors
+	var/datum/amas_wanted/entry = entry_ref?.resolve()
+	var/turf/lead = entry?.last_seen_turf
+	if(lead && lead.z == worker.z && get_dist(worker, lead) > AMAS_RESPOND_LOOK_RANGE * 2 && brain.is_reachable(lead))
+		target = lead
+		return
 	var/list/spots = list()
 	for(var/turf/open/spot in RANGE_TURFS(6, get_turf(worker)))
 		if(!spot.is_blocked_turf() && brain.is_reachable(spot))
