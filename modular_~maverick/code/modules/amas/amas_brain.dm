@@ -199,7 +199,7 @@
 /datum/amas_brain/proc/do_timed_job(datum/amas_task/task)
 	working = TRUE
 	task.start_job(body)
-	var/finished = do_after(body, task.work_time, task.target, timed_action_flags = IGNORE_HELD_ITEM)
+	var/finished = do_after(body, task.work_time, task.target, timed_action_flags = IGNORE_HELD_ITEM, extra_checks = CALLBACK(task, TYPE_PROC_REF(/datum/amas_task, can_keep_working)))
 	working = FALSE
 	if(QDELETED(src) || QDELETED(task) || task != current_task)
 		return
@@ -470,3 +470,7 @@
 /// Called when the task ends for any reason, done or not
 /datum/amas_task/proc/on_end(mob/living/worker)
 	return
+
+/// Checked all through a timed job. Return FALSE to stop it early.
+/datum/amas_task/proc/can_keep_working()
+	return TRUE

@@ -16,7 +16,10 @@
  * The mining cyborg: rides the mining shuttle to lavaland, digs ore near the outpost and brings it home to the ore redemption machine.
  *
  * It recharges before every trip, since there are no chargers on lavaland, and comes home early when its cell runs low,
- * when it is hurt, or when its satchel is full. It shoots lavaland fauna that comes close with its kinetic accelerator.
+ * when it is hurt, when its satchel is full or when a storm is coming. It is a slow, careful miner: it leaves rock near
+ * live fauna alone, and only fights what hits it or comes for it, backing off while its kinetic accelerator recharges.
+ *
+ * Shaft miner automatons run the same brain and carry a kinetic accelerator of their own.
  */
 /datum/amas_brain/mining
 	name = "Mining unit"
@@ -27,6 +30,140 @@
 		/datum/amas_task/mining_trip,
 		/datum/amas_task/patrol,
 	)
+	/// Creatures that hit us lately, as weakref to the world.time of the last hit
+	var/list/grudges = list()
+	/// When anything last hit us, so a dig in progress stops
+	var/last_hit_at = 0
+	/// When this lavaland stay began, kept across tasks so an interrupted dig does not restart the clock
+	var/lavaland_since
+	/// The last creature we logged backing off from, so it is logged once
+	var/datum/weakref/last_logged_threat
+
+/datum/amas_brain/mining/Destroy()
+	if(body)
+		UnregisterSignal(body, COMSIG_ATOM_WAS_ATTACKED)
+	grudges = null
+	last_logged_threat = null
+	return ..()
+
+/datum/amas_brain/mining/register_body()
+	. = ..()
+	body.AddElement(/datum/element/relay_attackers)
+	RegisterSignal(body, COMSIG_ATOM_WAS_ATTACKED, PROC_REF(on_attacked))
+
+/datum/amas_brain/mining/setup_body()
+	. = ..()
+	if(iscyborg(body))
+		return
+	var/mob/living/carbon/human/miner = body
+	if(!istype(miner) || locate(/obj/item/gun/energy/recharge/kinetic_accelerator) in miner.get_all_contents())
+		return
+	var/obj/item/gun/energy/recharge/kinetic_accelerator/gun = new(miner)
+	var/obj/item/pack = miner.back
+	if(!pack?.atom_storage?.attempt_insert(gun, miner, messages = FALSE) && !miner.put_in_hands(gun))
+		gun.forceMove(miner.drop_location())
+
+/datum/amas_brain/mining/proc/on_attacked(datum/source, atom/attacker, attack_flags)
+	SIGNAL_HANDLER
+	if(!isliving(attacker) || attacker == body)
+		return
+	last_hit_at = world.time
+	var/datum/weakref/attacker_ref = WEAKREF(attacker)
+	if(isnull(grudges[attacker_ref]))
+		log_activity("Attacked by [attacker].")
+	grudges[attacker_ref] = world.time
+
+/// Whether a creature is wildlife: a mob run by the game, not by a player
+/proc/amas_is_wildlife(mob/living/creature)
+	if(creature.client || creature.mind)
+		return FALSE
+	return isbasicmob(creature) || isanimal(creature)
+
+/// Whether this wildlife means us harm: it hit us lately, or it has picked us as its target
+/datum/amas_brain/mining/proc/is_threat(mob/living/creature)
+	if(creature.stat == DEAD || !amas_is_wildlife(creature))
+		return FALSE
+	var/hit_at = grudges[WEAKREF(creature)]
+	if(hit_at && world.time - hit_at < AMAS_MINER_GRUDGE_TIME)
+		return TRUE
+	return creature.ai_controller?.blackboard[BB_CURRENT_TARGET] == body
+
+/// Whether a creature hit us in the last few seconds
+/datum/amas_brain/mining/proc/hit_us_just_now(mob/living/creature)
+	var/hit_at = grudges[WEAKREF(creature)]
+	return hit_at && world.time - hit_at < 5 SECONDS
+
+/// The closest wildlife in sight that means us harm, or null
+/datum/amas_brain/mining/proc/closest_threat()
+	var/mob/living/closest
+	var/closest_distance = INFINITY
+	for(var/mob/living/creature in oview(AMAS_MINER_WATCH_RANGE, body))
+		if(!is_threat(creature))
+			continue
+		var/distance = get_dist(body, creature)
+		if(distance < closest_distance)
+			closest_distance = distance
+			closest = creature
+	return closest
+
+/// The kinetic accelerator we fight with. An automaton takes it in hand.
+/datum/amas_brain/mining/proc/get_kinetic_gun()
+	if(iscyborg(body))
+		var/mob/living/silicon/robot/unit = body
+		return locate(/obj/item/gun/energy/recharge/kinetic_accelerator) in unit.model?.modules
+	var/obj/item/gun/energy/recharge/kinetic_accelerator/gun = locate() in body.held_items
+	if(gun)
+		return gun
+	gun = locate() in body.get_all_contents()
+	if(isnull(gun) || !body.put_in_hands(gun))
+		return null
+	return gun
+
+/// Fires the kinetic accelerator at a threat. Returns TRUE if it fired.
+/datum/amas_brain/mining/proc/shoot_at(mob/living/threat)
+	var/obj/item/gun/energy/recharge/kinetic_accelerator/gun = get_kinetic_gun()
+	if(isnull(gun) || !gun.can_shoot())
+		return FALSE
+	body.face_atom(threat)
+	if(!gun.try_fire_gun(threat, body))
+		return FALSE
+	log_combat(body, threat, "shot at", gun, "(AMAS mining unit defending itself)")
+	return TRUE
+
+/// A safer tile nearby to back off to: away from the threat and, where we can, toward the outpost
+/datum/amas_brain/mining/proc/find_retreat_spot(mob/living/threat)
+	var/obj/docking_port/stationary/outpost = amas_find_dock(AMAS_MINING_AWAY_DOCK)
+	var/threat_distance = get_dist(body, threat)
+	var/turf/best
+	var/best_score = -INFINITY
+	for(var/turf/open/spot in RANGE_TURFS(AMAS_MINER_RETREAT_RANGE, get_turf(body)))
+		var/distance = get_dist(spot, threat)
+		if(distance <= threat_distance || spot.is_blocked_turf() || !amas_turf_is_safe(spot, body) || !is_reachable(spot))
+			continue
+		var/score = distance * 3 - get_dist(body, spot)
+		if(outpost?.z == spot.z)
+			score -= get_dist(spot, outpost)
+		if(score > best_score)
+			best_score = score
+			best = spot
+	return best
+
+/// Live wildlife on a level within range of a spot, so we can leave rock near it alone
+/proc/amas_wildlife_around(turf/spot, range)
+	. = list()
+	for(var/mob/living/creature as anything in GLOB.mob_living_list)
+		if(creature.z != spot.z || creature.stat == DEAD || get_dist(creature, spot) > range || !amas_is_wildlife(creature))
+			continue
+		. += creature
+
+/// A storm that hurts anyone caught outside, coming or raging on a level, or null
+/proc/amas_storm_on_level(z_level)
+	for(var/datum/weather/storm as anything in SSweather.processing)
+		if(!(storm.weather_flags & WEATHER_MOBS) || storm.stage >= WIND_DOWN_STAGE)
+			continue
+		if(z_level in storm.impacted_z_levels)
+			return storm
+	return null
 
 /// The ore satchel the body carries
 /datum/amas_brain/proc/get_ore_satchel()
@@ -140,9 +277,12 @@
 	var/return_reason
 	/// What we last logged while travelling, so waiting is logged once
 	var/last_travel_note
+	/// Where we are backing off to from a threat
+	var/turf/retreat_spot
 
 /datum/amas_task/mining_trip/Destroy()
 	dig_spot = null
+	retreat_spot = null
 	return ..()
 
 /datum/amas_task/mining_trip/pick_target()
@@ -155,11 +295,15 @@
 		var/charge = brain.get_charge_percent()
 		if(!isnull(charge) && charge < AMAS_MINER_START_CHARGE)
 			return FALSE
+		// No setting out into a storm
+		var/obj/docking_port/stationary/outpost = amas_find_dock(AMAS_MINING_AWAY_DOCK)
+		if(amas_storm_on_level(outpost.z))
+			return FALSE
 		leg = TRIP_OUTBOUND
 	else if(is_mining_level(body.z))
-		// A body left on lavaland, by a reset or a lost shuttle, picks up from where it is
+		// A body left on lavaland, by a reset, an interrupted dig or a lost shuttle, picks up from where it is
 		leg = TRIP_MINING
-		arrived_at = world.time
+		arrived_at = get_lavaland_since()
 	else
 		leg = TRIP_INBOUND
 	update_target()
@@ -168,10 +312,68 @@
 /datum/amas_task/mining_trip/still_needed()
 	if(leg == TRIP_DONE)
 		return FALSE
-	if(is_mining_level(brain.body.z))
-		defend(brain.body)
 	update_target()
+	if(leg != TRIP_DONE && is_mining_level(brain.body.z))
+		stay_safe()
 	return !isnull(target) && leg != TRIP_DONE
+
+/// A dig stops the moment anything hits us
+/datum/amas_task/mining_trip/can_keep_working()
+	var/datum/amas_brain/mining/miner = brain
+	if(!istype(miner))
+		return TRUE
+	return world.time - miner.last_hit_at > 1 SECONDS
+
+/// When this lavaland stay began. Only mining brains remember it across tasks.
+/datum/amas_task/mining_trip/proc/get_lavaland_since()
+	var/datum/amas_brain/mining/miner = brain
+	if(!istype(miner))
+		return world.time
+	if(isnull(miner.lavaland_since))
+		miner.lavaland_since = world.time
+	return miner.lavaland_since
+
+/**
+ * Keeps the miner out of trouble on lavaland.
+ *
+ * Wildlife that hit us or is coming for us gets shot once it is in range. While the accelerator recharges we back away
+ * from anything close, and we back out of reach of anything hitting us from further than we can shoot.
+ * Otherwise we stop digging and hold our ground until the threat is gone. On the way home we only shoot and keep walking.
+ */
+/datum/amas_task/mining_trip/proc/stay_safe()
+	var/datum/amas_brain/mining/miner = brain
+	if(!istype(miner))
+		return
+	var/mob/living/threat = miner.closest_threat()
+	if(isnull(threat))
+		return
+	var/distance = get_dist(miner.body, threat)
+	var/fired = FALSE
+	if(distance <= AMAS_MINER_FIRE_RANGE)
+		fired = miner.shoot_at(threat)
+	if(leg != TRIP_MINING)
+		return
+	work_time = 0
+	var/should_back_off = (distance <= AMAS_MINER_BACKOFF_RANGE && !fired) || (distance > AMAS_MINER_FIRE_RANGE && miner.hit_us_just_now(threat))
+	var/turf/spot
+	if(should_back_off)
+		// Keep heading for the same spot while it still takes us away, so we do not dither
+		if(retreat_spot && get_turf(miner.body) != retreat_spot && get_dist(retreat_spot, threat) > distance)
+			spot = retreat_spot
+		else
+			spot = miner.find_retreat_spot(threat)
+	retreat_spot = spot
+	if(spot)
+		target = spot
+		var/datum/weakref/threat_ref = WEAKREF(threat)
+		if(miner.last_logged_threat != threat_ref)
+			miner.last_logged_threat = threat_ref
+			miner.log_activity("Backing off from [threat].")
+		miner.set_doing("Backing off from [threat] near the lavaland outpost ([miner.get_reason()])")
+		return
+	// Hold our ground and face it
+	target = get_turf(miner.body)
+	miner.set_doing("Holding off [threat] near the lavaland outpost ([miner.get_reason()])")
 
 /datum/amas_task/mining_trip/describe()
 	switch(leg)
@@ -189,7 +391,10 @@
 		if(!travel_toward(AMAS_MINING_AWAY_DOCK))
 			return
 		leg = TRIP_MINING
-		arrived_at = world.time
+		var/datum/amas_brain/mining/miner = brain
+		if(istype(miner))
+			miner.lavaland_since = null
+		arrived_at = get_lavaland_since()
 		brain.log_activity("Arrived at the lavaland outpost.")
 	if(leg == TRIP_MINING)
 		var/reason = get_return_reason()
@@ -209,6 +414,9 @@
 		if(!travel_toward(AMAS_MINING_HOME_DOCK))
 			return
 		brain.log_activity("Back on the station with [brain.get_ore_load()] ore.")
+		var/datum/amas_brain/mining/miner = brain
+		if(istype(miner))
+			miner.lavaland_since = null
 		leg = TRIP_DONE
 		target = null
 
@@ -317,8 +525,10 @@
 	var/charge = brain.get_charge_percent()
 	if(!isnull(charge) && charge < AMAS_MINER_RETURN_CHARGE)
 		return "cell at [charge]%"
-	if(body.health < body.maxHealth * 0.5)
+	if(body.health < body.maxHealth * AMAS_MINER_RETURN_HEALTH)
 		return "damaged"
+	if(amas_storm_on_level(body.z))
+		return "a storm is coming"
 	if(world.time - arrived_at > AMAS_MINER_TRIP_TIME)
 		return "shift on lavaland over"
 	return null
@@ -336,8 +546,17 @@
 		return null
 	var/list/ore_rocks = list()
 	var/list/exposed_rocks = list()
+	var/list/wildlife = amas_wildlife_around(get_turf(outpost), AMAS_MINER_RANGE + AMAS_MINER_FAUNA_BUFFER)
 	for(var/turf/closed/mineral/rock in RANGE_TURFS(AMAS_MINER_RANGE, get_turf(outpost)))
 		if(istype(rock, /turf/closed/mineral/gibtonite) || istype(rock, /turf/closed/mineral/strong) || !brain.is_reachable(rock))
+			continue
+		// A careful miner leaves rock near live wildlife alone
+		var/too_close = FALSE
+		for(var/mob/living/creature as anything in wildlife)
+			if(get_dist(creature, rock) <= AMAS_MINER_FAUNA_BUFFER)
+				too_close = TRUE
+				break
+		if(too_close)
 			continue
 		var/has_ore = rock.mineral_type && rock.mineral_amt > 0
 		if(has_ore)
@@ -436,29 +655,6 @@
 		if(!satchel.atom_storage.attempt_insert(ore, worker, messages = FALSE))
 			satchel_full = TRUE
 			return
-
-/// Shoots lavaland fauna that comes close with the kinetic accelerator
-/datum/amas_task/mining_trip/proc/defend(mob/living/worker)
-	if(!iscyborg(worker))
-		return
-	var/mob/living/silicon/robot/unit = worker
-	var/obj/item/gun/energy/recharge/kinetic_accelerator/gun = locate() in unit.model?.modules
-	if(isnull(gun) || !gun.can_shoot())
-		return
-	var/mob/living/closest
-	var/closest_distance = INFINITY
-	for(var/mob/living/basic/mining/fauna in oview(AMAS_MINER_DEFEND_RANGE, worker))
-		if(fauna.stat == DEAD)
-			continue
-		var/distance = get_dist(worker, fauna)
-		if(distance < closest_distance)
-			closest_distance = distance
-			closest = fauna
-	if(isnull(closest))
-		return
-	worker.face_atom(closest)
-	if(gun.try_fire_gun(closest, worker))
-		log_combat(worker, closest, "shot at", gun, "(AMAS mining unit defending itself)")
 
 #undef TRIP_OUTBOUND
 #undef TRIP_MINING

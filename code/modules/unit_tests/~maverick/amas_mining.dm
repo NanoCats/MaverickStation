@@ -1,0 +1,48 @@
+/// The careful miner: a shaft miner automaton gets the mining brain and an accelerator, fights back only at what hits it, backs off and heads home early
+/datum/unit_test/amas_careful_miner
+
+/datum/unit_test/amas_careful_miner/Run()
+	TEST_ASSERT_EQUAL(GLOB.amas_job_brains[/datum/job/shaft_miner], /datum/amas_brain/mining, "Shaft miners do not get the mining brain.")
+	var/datum/amas_watchdog/materials/watchdog = SSamas.watchdogs[/datum/amas_watchdog/materials]
+	TEST_ASSERT_EQUAL(watchdog.dispatch_automaton_brain, /datum/amas_brain/mining, "The materials watchdog sends no shaft miner automaton when there is no factory.")
+
+	var/datum/job/miner_job = SSjob.get_job_type(/datum/job/shaft_miner)
+	var/mob/living/carbon/human/automaton = create_amas_automaton(run_loc_floor_bottom_left, miner_job)
+	allocated += automaton
+	var/datum/amas_brain/mining/brain = new(automaton, run_loc_floor_bottom_left, null, miner_job)
+	brain.paused = TRUE // Driven by hand below
+	TEST_ASSERT_NOTNULL(brain.get_ore_satchel(), "The shaft miner automaton has no ore satchel.")
+	TEST_ASSERT_NOTNULL(locate(/obj/item/gun/energy/recharge/kinetic_accelerator) in automaton.get_all_contents(), "The shaft miner automaton has no kinetic accelerator.")
+
+	// Wildlife that leaves us alone is no threat. Crew never count as wildlife.
+	var/mob/living/basic/mouse/critter = allocate(/mob/living/basic/mouse, locate(automaton.x + 1, automaton.y, automaton.z))
+	critter.ai_controller?.set_ai_status(AI_STATUS_OFF)
+	TEST_ASSERT(amas_is_wildlife(critter), "A mouse did not count as wildlife.")
+	TEST_ASSERT(!amas_is_wildlife(automaton), "A crew member counted as wildlife.")
+	TEST_ASSERT(!brain.is_threat(critter), "Wildlife that never touched the miner counted as a threat.")
+	TEST_ASSERT_NULL(brain.closest_threat(), "The miner saw a threat where there was none.")
+
+	// Once it hits us, it is a threat and any dig in progress stops
+	var/datum/amas_task/mining_trip/task = new(brain)
+	TEST_ASSERT(task.can_keep_working(), "The miner would stop digging with nothing hitting it.")
+	SEND_SIGNAL(automaton, COMSIG_ATOM_WAS_ATTACKED, critter, ATTACKER_DAMAGING_ATTACK)
+	TEST_ASSERT(brain.is_threat(critter), "Wildlife that hit the miner did not count as a threat.")
+	TEST_ASSERT_EQUAL(brain.closest_threat(), critter, "The miner did not spot the creature that hit it.")
+	TEST_ASSERT(!task.can_keep_working(), "A dig did not stop when the miner was hit.")
+
+	// It backs off to a tile further from the threat
+	var/turf/spot = brain.find_retreat_spot(critter)
+	TEST_ASSERT_NOTNULL(spot, "The miner found nowhere to back off to.")
+	TEST_ASSERT(get_dist(spot, critter) > get_dist(automaton, critter), "The miner's retreat spot was no further from the threat.")
+
+	// And it shoots back with the accelerator in hand
+	TEST_ASSERT(brain.shoot_at(critter), "The miner did not fire its kinetic accelerator at the creature that hit it.")
+	TEST_ASSERT_NOTNULL(locate(/obj/item/gun/energy/recharge/kinetic_accelerator) in automaton.held_items, "The miner fired without the accelerator in hand.")
+
+	// A careful miner heads home well before it is in real danger
+	task.arrived_at = world.time
+	TEST_ASSERT_NULL(task.get_return_reason(), "An unhurt miner wanted to head home: [task.get_return_reason()].")
+	automaton.adjust_brute_loss(automaton.maxHealth * (1 - AMAS_MINER_RETURN_HEALTH) + 5)
+	TEST_ASSERT_EQUAL(task.get_return_reason(), "damaged", "A hurt miner did not head home.")
+	TEST_ASSERT_NULL(amas_storm_on_level(automaton.z), "The test level reported a storm.")
+	qdel(task)
