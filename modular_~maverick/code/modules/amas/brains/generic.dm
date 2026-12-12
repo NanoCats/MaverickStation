@@ -12,6 +12,7 @@
 /// Brains for the jobs AMAS can actually work. Every other job gets the generic brain.
 GLOBAL_LIST_INIT(amas_job_brains, list(
 	/datum/job/janitor = /datum/amas_brain/janitor,
+	/datum/job/cargo_technician = /datum/amas_brain/cargo,
 	/datum/job/doctor = /datum/amas_brain/medical,
 	/datum/job/station_engineer = /datum/amas_brain/engineering/automaton,
 ))
