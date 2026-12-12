@@ -340,3 +340,45 @@
 
 	lava_spot.ChangeTurf(lava_spot_type)
 	dug.ChangeTurf(rock_spot_type)
+
+/// The roboticist repairs a broken automaton pass by pass and reboots it
+/datum/unit_test/amas_roboticist
+
+/datum/unit_test/amas_roboticist/Run()
+	TEST_ASSERT_EQUAL(GLOB.amas_job_brains[/datum/job/roboticist], /datum/amas_brain/robotics, "Roboticists do not get the roboticist brain.")
+	var/datum/job/roboticist = SSjob.get_job_type(/datum/job/roboticist)
+	var/mob/living/carbon/human/automaton = create_amas_automaton(run_loc_floor_bottom_left, roboticist)
+	allocated += automaton
+	var/datum/amas_brain/robotics/brain = new(automaton, run_loc_floor_bottom_left, null, roboticist)
+	brain.paused = TRUE // Driven by hand below
+
+	var/datum/job/janitor = SSjob.get_job_type(/datum/job/janitor)
+	var/mob/living/carbon/human/broken = create_amas_automaton(get_step(run_loc_floor_bottom_left, EAST), janitor)
+	allocated += broken
+	var/datum/amas_brain/janitor_brain = new /datum/amas_brain/janitor(broken, run_loc_floor_bottom_left, null, janitor)
+	janitor_brain.paused = TRUE
+	broken.adjust_brute_loss(150)
+	broken.adjust_fire_loss(100)
+	if(broken.stat != DEAD)
+		broken.death()
+	TEST_ASSERT_EQUAL(broken.stat, DEAD, "The broken automaton did not die.")
+	TEST_ASSERT(amas_can_reboot(broken), "A freshly broken automaton could not be rebooted.")
+	TEST_ASSERT(!amas_needs_repair(broken), "A machine outside Robotics counted as needing the roboticist.")
+
+	var/datum/amas_task/repair_machine/task = new(brain)
+	task.target = broken
+	for(var/pass in 1 to 20)
+		task.do_job(automaton)
+		if(broken.stat != DEAD)
+			break
+	TEST_ASSERT_NOTEQUAL(broken.stat, DEAD, "The roboticist never rebooted the automaton. Health [broken.health], frame damage [amas_frame_damage(broken)].")
+	qdel(task)
+
+	var/mob/living/carbon/human/person = allocate(/mob/living/carbon/human/consistent, run_loc_floor_top_right)
+	person.mind_initialize()
+	TEST_ASSERT(!amas_needs_repair(person), "An organic crew member counted as a machine to repair.")
+	ADD_TRAIT(broken, TRAIT_SUICIDED, TRAIT_GENERIC)
+	broken.death()
+	TEST_ASSERT(!amas_can_reboot(broken), "A machine that suicided counted as rebootable.")
+	qdel(brain)
+	qdel(janitor_brain)

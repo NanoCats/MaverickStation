@@ -54,3 +54,9 @@
 #define AMAS_PARAMEDIC_SIGHT_RANGE 7
 /// Percent chance a paramedic automaton's patrol goes anywhere on the station instead of the halls and medbay
 #define AMAS_PARAMEDIC_WIDE_PATROL_CHANCE 35
+/// Damage a machine needs before the roboticist automaton bothers repairing it
+#define AMAS_REPAIR_DAMAGE 10
+/// Brute and burn a roboticist automaton repairs per pass, like a welder and a cable coil
+#define AMAS_REPAIR_HEAL 20
+/// How long one repair pass takes
+#define AMAS_REPAIR_TIME (5 SECONDS)

@@ -14,6 +14,7 @@ GLOBAL_LIST_INIT(amas_job_brains, list(
 	/datum/job/janitor = /datum/amas_brain/janitor,
 	/datum/job/doctor = /datum/amas_brain/medical,
 	/datum/job/paramedic = /datum/amas_brain/paramedic,
+	/datum/job/roboticist = /datum/amas_brain/robotics,
 	/datum/job/station_engineer = /datum/amas_brain/engineering/automaton,
 ))
 
