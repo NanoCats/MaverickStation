@@ -12,10 +12,18 @@ SUBSYSTEM_DEF(amas)
 
 	/// All watchdogs, keyed by type
 	var/list/datum/amas_watchdog/watchdogs = list()
-	/// Every automaton in the round
+	/// Every automaton in the round, and the brain running it. Automatons an admin spawned by hand have no brain.
 	var/list/mob/living/carbon/human/automatons = list()
 	/// Every AMAS cyborg in the round, and the brain running it
 	var/list/mob/living/silicon/robot/units = list()
+	/// Set by an admin to stop every AMAS body and all new dispatches
+	var/paused = FALSE
+	/// Department names an admin paused. Bodies of that department stop, and its watchdogs send nobody.
+	var/list/paused_departments = list()
+	/// Job types an admin set a headcount for, and how many automatons AMAS keeps in that job
+	var/list/headcount_targets = list()
+	/// Set once roundstart staffing ran, so it runs once
+	var/roundstart_staffing_done = FALSE
 
 /datum/controller/subsystem/amas/Initialize()
 	if(CONFIG_GET(flag/maverick_amas_disabled))
@@ -24,69 +32,153 @@ SUBSYSTEM_DEF(amas)
 
 	for(var/watchdog_type in subtypesof(/datum/amas_watchdog))
 		watchdogs[watchdog_type] = new watchdog_type
-	RegisterSignal(SSticker, COMSIG_TICKER_ROUND_STARTING, PROC_REF(install_ai_core))
+	RegisterSignal(SSticker, COMSIG_TICKER_ROUND_STARTING, PROC_REF(on_round_starting))
 	return SS_INIT_SUCCESS
+
+/datum/controller/subsystem/amas/proc/on_round_starting()
+	SIGNAL_HANDLER
+	install_ai_core()
+	addtimer(CALLBACK(src, PROC_REF(roundstart_staffing)), AMAS_ROUNDSTART_STAFFING_DELAY)
 
 /datum/controller/subsystem/amas/fire(resumed)
 	for(var/watchdog_type in watchdogs)
 		var/datum/amas_watchdog/watchdog = watchdogs[watchdog_type]
 		watchdog.evaluate()
+	keep_headcounts()
 
 /datum/controller/subsystem/amas/stat_entry(msg)
-	msg = "W:[length(watchdogs)]|A:[length(automatons)]|U:[length(units)]"
+	msg = "W:[length(watchdogs)]|A:[length(automatons)]|U:[length(units)][paused ? "|PAUSED" : ""]"
 	return ..()
+
+/// Whether AMAS may send anyone for this department right now
+/datum/controller/subsystem/amas/proc/can_dispatch_for(department)
+	return can_fire && !paused && !paused_departments[department]
 
 /**
  * Called by a watchdog when its function has been short for longer than its grace period.
  *
- * If the watchdog has a cyborg for the job and no unit of that model is already working, AMAS builds one at a cyborg factory.
- * Otherwise the shortfall is only logged, since automaton dispatch is not built yet.
+ * AMAS sends a cyborg if the watchdog has one, otherwise an automaton on the arrivals shuttle.
+ * Nothing is sent if one is already working on that function. If nothing could be sent, the watchdog tries again on the next check.
  */
 /datum/controller/subsystem/amas/proc/report_shortfall(datum/amas_watchdog/watchdog)
 	if(watchdog.shortfall_reported)
 		return
-	watchdog.shortfall_reported = TRUE
-	if(dispatch_unit(watchdog))
+	if(!can_dispatch_for(watchdog.get_department()))
 		return
-	log_game("AMAS: shortfall in [watchdog.name] ([watchdog.status_text]). Would dispatch: [watchdog.dispatch_job ? initial(watchdog.dispatch_job.title) : "nothing"].")
+	if(watchdog.has_active_body() || dispatch_unit(watchdog) || dispatch_automaton(watchdog))
+		watchdog.shortfall_reported = TRUE
+		return
+	if(world.time >= watchdog.next_dispatch_failure_log)
+		watchdog.next_dispatch_failure_log = world.time + 5 MINUTES
+		log_game("AMAS: shortfall in [watchdog.name] ([watchdog.status_text]), nothing could be sent. Trying again.")
+
+/**
+ * Staffs vital jobs nobody took at roundstart, without waiting for a shortfall.
+ *
+ * Station SMES units only last a short while, so waiting for the power watchdog's warmup would leave the station dark.
+ * Watchdogs with roundstart_staffing set get their body right away when no player works in their department.
+ */
+/datum/controller/subsystem/amas/proc/roundstart_staffing()
+	if(roundstart_staffing_done)
+		return
+	roundstart_staffing_done = TRUE
+	for(var/watchdog_type in watchdogs)
+		var/datum/amas_watchdog/watchdog = watchdogs[watchdog_type]
+		if(!watchdog.roundstart_staffing)
+			continue
+		var/datum/job/job = SSjob.get_job_type(watchdog.dispatch_job)
+		if(isnull(job) || department_has_players(job.departments_bitflags))
+			continue
+		if(!can_dispatch_for(watchdog.get_department()))
+			continue
+		log_game("AMAS: no [LOWER_TEXT(job.title)]s or anyone else in their department at roundstart, staffing [watchdog.name] now.")
+		if(dispatch_unit(watchdog) || dispatch_automaton(watchdog))
+			watchdog.shortfall_reported = TRUE
+
+/// Whether any living player works in a department with these flags
+/datum/controller/subsystem/amas/proc/department_has_players(department_flags)
+	if(!department_flags)
+		return FALSE
+	for(var/mob/living/player in GLOB.player_list)
+		if(player.stat == DEAD || (player in automatons))
+			continue
+		if(player.mind?.assigned_role?.departments_bitflags & department_flags)
+			return TRUE
+	return FALSE
 
 /// Builds a cyborg for the watchdog's function. Returns the unit, or null if none was built.
 /datum/controller/subsystem/amas/proc/dispatch_unit(datum/amas_watchdog/watchdog)
 	if(isnull(watchdog.dispatch_unit_model))
 		return null
 	for(var/mob/living/silicon/robot/unit as anything in units)
-		if(unit.type == watchdog.dispatch_unit_model && unit.stat != DEAD)
+		var/datum/amas_brain/brain = units[unit]
+		if(unit.type == watchdog.dispatch_unit_model && unit.stat != DEAD && !brain?.leaving)
 			return null
 	var/obj/machinery/cyborg_factory/factory = pick_factory()
 	if(isnull(factory))
-		log_game("AMAS: shortfall in [watchdog.name], but there is no working cyborg factory.")
+		log_game("AMAS: shortfall in [watchdog.name], but there is no working AMAS factory.")
 		return null
-	var/mob/living/silicon/robot/unit = factory.build_amas_unit(watchdog.dispatch_unit_model, watchdog.dispatch_brain)
+	var/mob/living/silicon/robot/unit = factory.build_amas_unit(watchdog.dispatch_unit_model, watchdog.dispatch_brain, watchdog)
 	minor_announce("Station [LOWER_TEXT(watchdog.name)] below operating threshold. Automated unit [unit.real_name] assembled at [get_area_name(factory, TRUE)] and assigned to restore it.", "Automated Management And Staffing:")
 	return unit
 
-/// A powered factory on a station level, or null
+/**
+ * A powered factory on a station level, or null.
+ *
+ * Factories in the main station come first. The AI satellite is often cut off from the rest of the station
+ * by space or a transit tube, and a unit built there could never walk to its work.
+ */
 /datum/controller/subsystem/amas/proc/pick_factory()
 	var/list/working = list()
+	var/list/main_station = list()
 	for(var/obj/machinery/cyborg_factory/factory as anything in GLOB.cyborg_factories)
-		if(is_station_level(factory.z) && !(factory.machine_stat & NOPOWER))
-			working += factory
+		if(!is_station_level(factory.z) || (factory.machine_stat & NOPOWER))
+			continue
+		working += factory
+		if(!istype(get_area(factory), /area/station/ai))
+			main_station += factory
+	if(length(main_station))
+		return pick(main_station)
 	if(length(working))
 		return pick(working)
 	return null
 
+/// Every brain in the round, cyborgs and automatons
+/datum/controller/subsystem/amas/proc/all_brains()
+	var/list/brains = list()
+	for(var/mob/living/body as anything in units)
+		if(units[body])
+			brains += units[body]
+	for(var/mob/living/body as anything in automatons)
+		if(automatons[body])
+			brains += automatons[body]
+	return brains
+
 /datum/controller/subsystem/amas/proc/register_unit(mob/living/silicon/robot/unit, datum/amas_brain/brain)
+	var/known = (unit in units)
 	units[unit] = brain
+	if(known)
+		return
 	RegisterSignal(unit, COMSIG_QDELETING, PROC_REF(on_unit_deleted))
 
 /datum/controller/subsystem/amas/proc/on_unit_deleted(mob/living/silicon/robot/unit)
 	SIGNAL_HANDLER
 	units -= unit
 
-/datum/controller/subsystem/amas/proc/register_automaton(mob/living/carbon/human/automaton)
-	automatons += automaton
+/datum/controller/subsystem/amas/proc/register_automaton(mob/living/carbon/human/automaton, datum/amas_brain/brain)
+	var/known = (automaton in automatons)
+	automatons[automaton] = brain
+	if(known)
+		return
 	RegisterSignal(automaton, COMSIG_QDELETING, PROC_REF(on_automaton_deleted))
 
 /datum/controller/subsystem/amas/proc/on_automaton_deleted(mob/living/carbon/human/automaton)
 	SIGNAL_HANDLER
 	automatons -= automaton
+
+/// Takes a deleted brain off its body's roster entry, so the body shows as having no brain
+/datum/controller/subsystem/amas/proc/unregister_brain(datum/amas_brain/brain)
+	if(brain.body in units)
+		units[brain.body] = null
+	if(brain.body in automatons)
+		automatons[brain.body] = null

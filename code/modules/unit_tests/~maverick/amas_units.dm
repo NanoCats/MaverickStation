@@ -31,3 +31,32 @@
 	qdel(unit)
 	TEST_ASSERT(QDELETED(brain), "The brain outlived its unit.")
 	TEST_ASSERT(!(unit in SSamas.units), "The unit stayed on the AMAS roster after deletion.")
+
+/// A janitor automaton gets a brain and a place on the roster, notices a fresh mess, mops it up, and comes off the roster when it is deleted.
+/datum/unit_test/amas_janitor_automaton
+
+/datum/unit_test/amas_janitor_automaton/Run()
+	var/datum/job/janitor = SSjob.get_job_type(/datum/job/janitor)
+	var/mob/living/carbon/human/automaton = create_amas_automaton(run_loc_floor_bottom_left, janitor)
+	allocated += automaton
+	var/datum/amas_brain/janitor/brain = new(automaton, run_loc_floor_bottom_left)
+	TEST_ASSERT_EQUAL(SSamas.automatons[automaton], brain, "The automaton was not put on the roster with its brain.")
+	TEST_ASSERT(length(brain.get_path_access()), "The janitor automaton paths with no access at all.")
+
+	var/turf/messy = locate(run_loc_floor_bottom_left.x + 1, run_loc_floor_bottom_left.y, run_loc_floor_bottom_left.z)
+	var/obj/effect/decal/cleanable/vomit/mess = new(messy)
+	TEST_ASSERT(mess in GLOB.amas_messes, "A mess made during the round was not tracked.")
+
+	var/datum/amas_task/clean_mess/task = new(brain)
+	task.target = messy
+	TEST_ASSERT(task.needs_job(messy), "The janitor did not see the mess as needing a mop.")
+	task.do_job(automaton)
+	TEST_ASSERT(QDELETED(mess), "The janitor job did not clean the mess.")
+	TEST_ASSERT(!(mess in GLOB.amas_messes), "A cleaned mess stayed on the mess list.")
+	qdel(task)
+
+	TEST_ASSERT(!amas_is_observed(automaton), "A spot counted as watched with no players around.")
+
+	qdel(automaton)
+	TEST_ASSERT(QDELETED(brain), "The brain outlived its automaton.")
+	TEST_ASSERT(!(automaton in SSamas.automatons), "The automaton stayed on the roster after deletion.")

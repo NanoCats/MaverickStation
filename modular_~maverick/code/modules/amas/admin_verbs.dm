@@ -11,12 +11,12 @@ ADMIN_VERB(amas_status, R_DEBUG, "AMAS Status", "Show what each AMAS watchdog me
 	lines += "<b>Units: [length(SSamas.units)]</b>"
 	for(var/mob/living/silicon/robot/unit as anything in SSamas.units)
 		var/datum/amas_brain/brain = SSamas.units[unit]
-		var/doing = brain.current_task ? "working on [brain.current_task.target] at [AREACOORD(brain.current_task.target)]" : "on standby"
-		lines += "[unit.real_name] [unit.stat == DEAD ? "DEAD" : doing], cell [unit.cell ? round(unit.cell.percent()) : 0]%"
+		lines += "[unit.real_name]: [brain ? brain.doing_text : "no brain"], cell [unit.cell ? round(unit.cell.percent()) : 0]% at [AREACOORD(unit)]"
 
 	lines += "<b>Automatons: [length(SSamas.automatons)]</b>"
 	for(var/mob/living/carbon/human/automaton as anything in SSamas.automatons)
-		lines += "[automaton.real_name] ([automaton.job]) [automaton.stat == DEAD ? "DEAD" : "active"] at [AREACOORD(automaton)]"
+		var/datum/amas_brain/brain = SSamas.automatons[automaton]
+		lines += "[automaton.real_name] ([automaton.job]): [brain ? brain.doing_text : "no brain"] at [AREACOORD(automaton)]"
 
 	to_chat(user, boxed_message(jointext(lines, "\n")))
 	BLACKBOX_LOG_ADMIN_VERB("AMAS Status")
@@ -58,3 +58,26 @@ ADMIN_VERB(amas_build_unit, R_SPAWN, "Build AMAS Unit", "Have AMAS build the cyb
 	log_admin("[key_name(user)] had AMAS build [unit.real_name] for [picked.name].")
 	message_admins("[key_name_admin(user)] had AMAS build [unit.real_name] for [picked.name] at [ADMIN_VERBOSEJMP(unit)].")
 	BLACKBOX_LOG_ADMIN_VERB("Build AMAS Unit")
+
+ADMIN_VERB(amas_dispatch_automaton, R_SPAWN, "Dispatch AMAS Automaton", "Have AMAS send the automaton for a watchdog right now, skipping its warmup and grace period. It arrives on the shuttle like a real hire.", ADMIN_CATEGORY_DEBUG)
+	var/list/watchdogs_by_name = list()
+	for(var/watchdog_type in SSamas.watchdogs)
+		var/datum/amas_watchdog/watchdog = SSamas.watchdogs[watchdog_type]
+		if(watchdog.dispatch_automaton_brain)
+			watchdogs_by_name[watchdog.name] = watchdog
+	if(!length(watchdogs_by_name))
+		to_chat(user, span_warning("No AMAS watchdog sends automatons yet."))
+		return
+
+	var/picked_name = tgui_input_list(user, "Send an automaton for which function?", "Dispatch AMAS Automaton", sort_list(watchdogs_by_name))
+	var/datum/amas_watchdog/picked = watchdogs_by_name[picked_name]
+	if(isnull(picked))
+		return
+
+	var/mob/living/carbon/human/automaton = SSamas.dispatch_automaton(picked)
+	if(isnull(automaton))
+		to_chat(user, span_warning("AMAS sent nobody. One may already be working on [picked.name], or every arrivals seat is in view of a player."))
+		return
+	log_admin("[key_name(user)] had AMAS send [automaton.real_name] for [picked.name].")
+	message_admins("[key_name_admin(user)] had AMAS send [automaton.real_name] for [picked.name] at [ADMIN_VERBOSEJMP(automaton)].")
+	BLACKBOX_LOG_ADMIN_VERB("Dispatch AMAS Automaton")

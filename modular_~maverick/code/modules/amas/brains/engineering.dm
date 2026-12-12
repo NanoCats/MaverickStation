@@ -1,0 +1,122 @@
+/// The engineering cyborg: brings station power up, keeps the lights on, and walks engineering and the halls between jobs
+/datum/amas_brain/engineering
+	name = "Engineering unit"
+	department = DEPARTMENT_ENGINEERING
+	task_types = list(
+		/datum/amas_task/recharge,
+		/datum/amas_task/solar_tracking,
+		/datum/amas_task/smes_setup,
+		/datum/amas_task/replace_light,
+		/datum/amas_task/patrol,
+	)
+
+/// The engineering automaton: the same work on foot, with a light replacer and some glass in its bag
+/datum/amas_brain/engineering/automaton
+	name = "Engineering automaton"
+	task_types = list(
+		/datum/amas_task/solar_tracking,
+		/datum/amas_task/smes_setup,
+		/datum/amas_task/replace_light,
+		/datum/amas_task/patrol,
+	)
+
+/datum/amas_brain/engineering/automaton/setup_body()
+	var/mob/living/carbon/human/automaton = body
+	if(!istype(automaton) || locate(/obj/item/lightreplacer) in automaton.get_all_contents())
+		return
+	var/obj/item/lightreplacer/replacer = new(automaton)
+	var/obj/item/stack/sheet/glass/glass = new(automaton, 10)
+	for(var/obj/item/item as anything in list(replacer, glass))
+		if(!automaton.equip_to_storage(item, ITEM_SLOT_BACK, indirect_action = TRUE) && !automaton.put_in_hands(item))
+			item.forceMove(automaton.drop_location())
+
+/// Turns on sun tracking at a solar control console
+/datum/amas_task/solar_tracking
+	name = "Turning on solar tracking"
+
+/datum/amas_task/solar_tracking/get_candidates()
+	return SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/solar_control)
+
+/datum/amas_task/solar_tracking/needs_job(obj/machinery/power/solar_control/console)
+	return console.track == SOLAR_TRACK_OFF && !(console.machine_stat & (BROKEN|NOPOWER))
+
+/datum/amas_task/solar_tracking/do_job(mob/living/worker)
+	var/obj/machinery/power/solar_control/console = target
+	console.search_for_connected()
+	if(console.connected_tracker)
+		console.track = SOLAR_TRACK_AUTO
+		console.connected_tracker.sun_update(SSsun, SSsun.azimuth)
+	else
+		console.track = SOLAR_TRACK_TIMED
+	console.update_appearance()
+	worker.visible_message(span_notice("[worker] sets [console] to track the sun."))
+	playsound(console, 'sound/machines/terminal/terminal_button07.ogg', 45, TRUE)
+	log_game("AMAS: [worker.real_name] turned on solar tracking at [AREACOORD(console)].")
+
+/// Sets an SMES to charge and output at full rate
+/datum/amas_task/smes_setup
+	name = "Setting an SMES to full charge"
+
+/datum/amas_task/smes_setup/get_candidates()
+	return SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/smes)
+
+/datum/amas_task/smes_setup/needs_job(obj/machinery/power/smes/smes)
+	if(isnull(smes.terminal) || (smes.machine_stat & BROKEN) || smes.panel_open)
+		return FALSE
+	return !smes.input_attempt || !smes.output_attempt || smes.input_level < smes.input_level_max || smes.output_level < smes.output_level_max
+
+/datum/amas_task/smes_setup/do_job(mob/living/worker)
+	var/obj/machinery/power/smes/smes = target
+	smes.input_attempt = TRUE
+	smes.input_level = smes.input_level_max
+	smes.output_attempt = TRUE
+	smes.output_level = smes.output_level_max
+	smes.update_appearance(UPDATE_OVERLAYS)
+	worker.visible_message(span_notice("[worker] sets [smes] to full input and output."))
+	playsound(smes, 'sound/machines/terminal/terminal_button07.ogg', 45, TRUE)
+	log_game("AMAS: [worker.real_name] set [smes] to full input and output at [AREACOORD(smes)].")
+
+/**
+ * Puts a new tube in a light that broke, burned out or lost its tube during the round.
+ *
+ * Uses the body's own light replacer, and feeds it glass when it runs dry, the way a person would.
+ * Lights that were dark when the round started are left alone, since maps leave some rooms dark on purpose.
+ */
+/datum/amas_task/replace_light
+	name = "Replacing a light"
+	work_time = 1.5 SECONDS
+
+/datum/amas_task/replace_light/pick_target()
+	if(isnull(get_replacer()))
+		return FALSE
+	return ..()
+
+/datum/amas_task/replace_light/get_candidates()
+	return GLOB.amas_dark_lights
+
+/datum/amas_task/replace_light/needs_job(obj/machinery/light/light)
+	if(light.status == LIGHT_OK)
+		return FALSE
+	return amas_is_kept_area(get_area(light))
+
+/datum/amas_task/replace_light/describe()
+	return "replacing a light in [get_area_name(target, TRUE)]"
+
+/// The light replacer the body carries, or null
+/datum/amas_task/replace_light/proc/get_replacer()
+	return locate(/obj/item/lightreplacer) in brain.body.get_all_contents()
+
+/datum/amas_task/replace_light/do_job(mob/living/worker)
+	var/obj/item/lightreplacer/replacer = get_replacer()
+	if(isnull(replacer))
+		return
+	if(replacer.uses <= 0)
+		var/obj/item/stack/sheet/glass/glass = locate() in worker.get_all_contents()
+		if(glass)
+			replacer.item_interaction(worker, glass)
+	if(replacer.uses <= 0)
+		brain.log_activity("Light replacer is empty and there is no glass to refill it.")
+		return
+	if(replacer.replace_light(target, worker))
+		GLOB.amas_dark_lights -= target
+		worker.visible_message(span_notice("[worker] fits a new tube into [target]."))
