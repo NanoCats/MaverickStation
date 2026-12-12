@@ -382,6 +382,7 @@
 #include "~maverick\elephant_probes.dm"
 #include "~maverick\maxtac.dm"
 #include "~maverick\mod_gags.dm"
+#include "~maverick\mule_custom.dm"
 #include "~maverick\multilayer_cable_mapload.dm"
 #include "~maverick\overlay_lighting_cells.dm"
 // MAVERICK EDIT END
