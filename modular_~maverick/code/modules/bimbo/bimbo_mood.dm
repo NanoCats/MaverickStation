@@ -10,11 +10,7 @@
 	var/mob/living/carbon/human/holder = parent
 	var/new_mood
 	if(holder.wear_suit && is_type_in_typecache(holder.wear_suit, bulky_gear) && !is_lustwish_modsuit_part(holder.wear_suit))
-		new_mood = /datum/mood_event/bimbo_seamless_heels
-	description = span_userlove("My heels are, like, perfect. I'm never taking them off!")
-	mood_change = BIMBO_SEAMLESS_HEELS_MOOD
-
-/datum/mood_event/bimbo_ugly_outfit
+		new_mood = /datum/mood_event/bimbo_ugly_outfit
 	else if(is_wearing_cute_outfit())
 		new_mood = /datum/mood_event/bimbo_cute_outfit
 
@@ -96,6 +92,10 @@
 /datum/mood_event/bimbo_cute_outfit
 	description = span_userlove("This outfit is super cute.")
 	mood_change = 2
+
+/datum/mood_event/bimbo_seamless_heels
+	description = span_userlove("My heels are, like, perfect. I'm never taking them off!")
+	mood_change = BIMBO_SEAMLESS_HEELS_MOOD
 
 /datum/mood_event/bimbo_ugly_outfit
 	description = span_userlove("Ugh, this is so not cute.")
