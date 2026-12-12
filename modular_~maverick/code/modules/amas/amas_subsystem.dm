@@ -110,6 +110,15 @@ SUBSYSTEM_DEF(amas)
 			return TRUE
 	return FALSE
 
+/// Whether a living player holds any of these jobs. AMAS leaves a seat to its player.
+/datum/controller/subsystem/amas/proc/job_has_players(list/job_types)
+	for(var/mob/living/player in GLOB.player_list)
+		if(player.stat == DEAD || (player in automatons))
+			continue
+		if(is_type_in_list(player.mind?.assigned_role, job_types))
+			return TRUE
+	return FALSE
+
 /// Builds a cyborg for the watchdog's function. Returns the unit, or null if none was built.
 /datum/controller/subsystem/amas/proc/dispatch_unit(datum/amas_watchdog/watchdog)
 	if(isnull(watchdog.dispatch_unit_model))

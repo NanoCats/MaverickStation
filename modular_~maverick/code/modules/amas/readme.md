@@ -28,6 +28,8 @@ Rules the module follows:
 
 A brain runs one body, a cyborg or an automaton. It has a list of task types in priority order. Each task finds the nearest target that needs work, the body walks there with JPS, and the job is done. A task with a `work_time` takes that long and can be interrupted, the way it would for a person. Automatons path with the access on their ID, cyborgs with all station access.
 
+Automatons get a name from the common name lists, so no alien sounding names. Each has a random figure: female frames a breast size from A to E cup, everyone a butt size from average to hefty, weighted toward the middle. They have a synth liver and stomach, so synth chems work on them, and size chems like succubus milk grow or shrink them. With no player to set content preferences, they take size changes and nothing that adds, removes or swaps parts (`GLOB.amas_automaton_erp_prefs`).
+
 - Engineering unit (cyborg): recharge at a cyborg charger, solar tracking, SMES setup, replace broken or burnt out lights, patrol.
 - Station engineer (automaton): same as the cyborg minus recharging. It starts with a light replacer and glass.
 - Janitor (automaton or cyborg): mops messes within 12 tiles, otherwise patrols. The cyborg also recharges.
@@ -51,7 +53,7 @@ To add a job: write its tasks, a brain that lists them, add the job to `GLOB.ama
 
 AMAS security keeps a GTA style wanted level, 0 to 6 stars, on anyone it has charges on. The stars show in the top right of that player's screen. They are white while security can see you, grey while it searches, flashing as the search runs out and red at six. When the search ends they leave the screen, and the charges stay.
 
-- Crimes only reach AMAS when an AMAS body sees them. Cameras and the AI never report. An AMAS officer who sees a crime lays the charge at once. Anyone else starts a radio call (a filling triangle over its head); the charge lands after 6 seconds unless the witness is hurt, knocked down, grabbed or jammed.
+- Crimes only reach AMAS when an AMAS body sees them, or the warden happens to be watching the right camera. The AI never reports. An AMAS officer who sees a crime lays the charge at once. Anyone else starts a radio call (a filling triangle over its head); the charge lands after 6 seconds unless the witness is hurt, knocked down, grabbed or jammed.
 - Assault is 2 stars, assault on an officer 3, murder 4. One light hit is forgiven, a second within 20 seconds or one heavy hit is assault. Hitting back at an attacker, shoves, and fighting someone already wanted are not crimes. Violence on top of 3 stars or more adds a star.
 - Friendly fire on an AMAS body: a warning, a firmer warning, then it turns hostile and reports it. Grudges fade with peace and stay with that body.
 - Weapons: a gun without a weapons permit is 1 star after a warning, 2 if it stays out. Plasma cutters, PKAs and crushers are fine for supply staff and permit holders, and count as weapons once used on a person.
@@ -61,6 +63,12 @@ AMAS security keeps a GTA style wanted level, 0 to 6 stars, on anyone it has cha
 - Charges go into the crew records. Player security clearing, discharging or paroling the record ends it, and a warrant set by hand gets picked up by AMAS officers.
 - An emagged AMAS cyborg follows and defends its emagger with its emag weapons for 5 minutes, then crashes, reboots and goes back to work. Emagging one in view of a witness is 2 stars.
 - The security watchdog sends an officer automaton or a security cyborg when no player security is aboard.
+
+Threat sightings: some sights put someone straight on the wanted list, without waiting for a crime, with a callout on the security radio ("NUKIE in the Bar!"). Only what a unit can see counts: worn suits and hats, and what is in hand, on the belt, on the back or in suit storage. Costumes and toys do not count. A sighting only raises the stars to its level, and the same person is not called in for the same thing again for 2 minutes. The table lives in `security/threats.dm`:
+
+- 5 stars: NUKIE (a deployed syndicate or elite MODsuit), WIZARD (real robes or hat, or an enchanted MODsuit), NINJA (ninja MODsuit or energy katana).
+- 4 stars: CULTIST (cult robes or blade), CHANGELING (arm blade, tentacle, chitin), ABDUCTOR (abductor vest or baton).
+- 3 stars: HERETIC (eldritch robes or blade, not the void cloak), SYNDIE (red syndicate space suit, C-20r, Bulldog, L6 SAW, lit energy sword).
 
 Wanted music: a loop plays for anyone with stars, more intense as they climb (one or two stars, three or four, five, six). The four shipped loops are synthesized by `modular_~maverick/sound/amas/wanted/make_loops.py`. Drop a file named for the tier (`low`, `mid`, `high`, `lockon`; ogg, mp3 or wav) into `config/maverick/wanted_music/` to play your own; that folder is gitignored. It plays at the player's ambience volume.
 
@@ -73,6 +81,8 @@ Warden automaton (security). It stands at a crew monitor, one in Security first,
 - If someone was fine on the last reading, then drops to critical or dead with 40 or more brute and burn on their vitals (more than oxygen and toxin damage), security hears "Possible assault" and the nearest free officer checks a few spots there.
 - Calls for security: on the security channel any trouble word counts ("help", "attack", "changeling"...). Out loud or on the common channel the call has to ask for security ("security", "officer", "warden"...). The room named in the message comes first, then the caller's sensors, then where they stand if they said it to its face. With none of those it asks for a location. A call that only asks for a medic is left to the medics.
 - Wanted suspects whose sensors show a location move their last known spot there, and security hears where. It is a lead, not a sighting: the stars still go grey and the search still runs out. Sensors off loses the warden.
+- With a camera console within 4 tiles of its post, it flicks to one station camera every 30 seconds and watches it for 10, favouring cameras with someone in shot. A crime it catches goes on the books, out on the radio ("On camera: assault in the Bar"), and an officer is sent. It sees one feed at a time, so most crimes go unseen.
+- Armory: at red alert or higher it presses the armory shutter button, and presses it again when the alert drops. Crates of armory gear delivered to Security get unpacked. Every minute or so it puts one stray item away: weapons, ammo, armor and tactical gear each get their own rack or table. A shelf keeps the kind most of its items already are; an empty one takes whatever needs room, next to its own kind if it can. A shelf it touches is laid out in a neat staggered row. It only moves loose items, never anything in a locker or someone's hands.
 - It is a security officer too, so it arrests suspects that come past its desk.
 - The dispatch watchdog sends a warden when AMAS officers are aboard and no player is warden.
 
@@ -86,6 +96,7 @@ Some shortcuts are fine as long as nobody sees them (Aeri). The planned rule: a 
 ### Staffing
 
 - At roundstart, a minute after the round begins, watchdogs with `roundstart_staffing` get a body if no player in their department joined. Power (engineering cyborg) and materials (mining cyborg) do this.
+- Seats go to players. The security watchdog stands down while any player security is aboard, the dispatch watchdog while there is a player warden, the medical watchdog while there is a player doctor or CMO, and body recovery while there is a player paramedic. An automaton already sent stays until its function has been healthy for 15 minutes.
 - Headcount targets keep a set number of automatons in a job no matter what the station needs. 0 means staff by need. Set them in the control panel.
 - Factories inside the AI satellite are picked last, so a cyborg is not built somewhere it cannot walk out of.
 
