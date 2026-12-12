@@ -1,0 +1,749 @@
+#define ARREST_SUBDUE 1
+#define ARREST_CUFF 2
+#define ARREST_ESCORT 3
+
+/**
+ * AMAS security: officer automatons and security cyborgs.
+ *
+ * An officer only acts on what it knows. It recognises people with charges when it sees them, sees crimes happen in
+ * front of it, and hears witness calls over the radio. It never knows where someone is without seeing them: once a
+ * suspect gets out of sight, it searches where they were last seen until the heat dies down.
+ *
+ * Up to three stars it brings people in alive: disabler and baton, then cuffs, then a brig cell for two minutes a star.
+ * At four and five stars it shoots to kill, though someone who lies down with empty hands still gets cuffed and goes to
+ * the permanent brig. At six stars nobody takes them alive.
+ *
+ * Someone carrying a weapon without a permit gets told to put it away first, and only gets arrested for refusing.
+ */
+/datum/amas_brain/security
+	name = "Security officer"
+	department = DEPARTMENT_SECURITY
+	task_types = list(
+		/datum/amas_task/recharge_gun,
+		/datum/amas_task/weapon_check,
+		/datum/amas_task/search,
+		/datum/amas_task/patrol,
+	)
+	/// Shoots to kill at any star count and never takes prisoners. The Justice Enforcer Team.
+	var/lethal_force = FALSE
+	/// Knows where its target is without seeing them
+	var/tracks_targets = FALSE
+	/// People told to put a weapon away, keyed by weakref, with the world.time they may be checked again
+	var/list/weapon_checked = list()
+	/// A gun we had to leave in a recharger, so we come back for it
+	var/datum/weakref/gun_left_charging
+
+/// The security cyborg runs on its cell, so it recharges itself rather than its gun
+/datum/amas_brain/security/unit
+	name = "Security unit"
+	task_types = list(
+		/datum/amas_task/recharge,
+		/datum/amas_task/weapon_check,
+		/datum/amas_task/search,
+		/datum/amas_task/patrol,
+	)
+
+/datum/amas_brain/security/Destroy()
+	weapon_checked = null
+	return ..()
+
+/datum/amas_brain/security/setup_body()
+	. = ..()
+	if(!ishuman(body))
+		return
+	give_gear(/obj/item/melee/baton/security/loaded)
+	if(!locate(/obj/item/gun/energy) in body.get_all_contents())
+		give_gear(/obj/item/gun/energy/e_gun)
+
+/// Gives an automaton a piece of kit if it has none: into its bag, its hands, or at its feet
+/datum/amas_brain/security/proc/give_gear(gear_type)
+	if(locate(gear_type) in body.get_all_contents())
+		return
+	var/obj/item/gear = new gear_type(body)
+	var/mob/living/carbon/human/officer = body
+	var/obj/item/pack = officer.back
+	if(pack?.atom_storage?.attempt_insert(gear, body, messages = FALSE))
+		return
+	if(!body.put_in_hands(gear))
+		gear.forceMove(body.drop_location())
+
+/// Officers fight anyone who attacks them, and go after suspects they see. Everything else waits.
+/datum/amas_brain/security/check_danger()
+	if(emag_master_ref)
+		return ..()
+	if(SSamas.wanted_frozen && !lethal_force)
+		return
+	if(current_task?.ordered)
+		return
+	var/mob/living/suspect = find_suspect()
+	if(isnull(suspect))
+		return
+	var/datum/amas_task/arrest/arrest = current_task
+	if(istype(arrest))
+		var/mob/living/current_suspect = arrest.get_suspect()
+		if(current_suspect == suspect || arrest.stage == ARREST_ESCORT)
+			return
+		if(current_suspect && arrest.still_needed() && priority_of(current_suspect) >= priority_of(suspect))
+			return
+	if(istype(current_task, /datum/amas_task/recharge) && get_charge_percent() < AMAS_RECHARGE_URGENT)
+		return
+	arrest = new(src)
+	arrest.set_suspect(suspect)
+	give_task(arrest)
+	body.say(halt_line(suspect), forced = "AMAS security")
+
+/// How badly we want someone: their stars, or three for someone who attacked us
+/datum/amas_brain/security/proc/priority_of(mob/living/person)
+	var/priority = 0
+	var/datum/amas_wanted/entry = SSamas.find_wanted(person)
+	if(entry && !entry.jailed && wants_entry(entry))
+		priority = entry.stars
+	if(is_hostile_to(person))
+		priority = max(priority, 3)
+	return priority
+
+/// Whether we go after someone with these charges
+/datum/amas_brain/security/proc/wants_entry(datum/amas_wanted/entry)
+	return entry.stars >= 2
+
+/// Whether we can see someone, or know where they are anyway
+/datum/amas_brain/security/proc/can_see(mob/living/person)
+	if(tracks_targets)
+		return TRUE
+	return get_dist(body, person) <= AMAS_WITNESS_RANGE && (person in view(AMAS_WITNESS_RANGE, body))
+
+/**
+ * Looks at everyone in sight. Anyone AMAS has charges on gets recognised, and the heat comes back on.
+ * Returns the person we should go after first, or null.
+ */
+/datum/amas_brain/security/proc/find_suspect()
+	var/mob/living/best
+	var/best_priority = 0
+	for(var/mob/living/person in view(AMAS_WITNESS_RANGE, body))
+		if(person == body || person.stat == DEAD || !amas_is_lawful_subject(person) || SSamas.brain_of(person))
+			continue
+		var/datum/amas_wanted/entry = SSamas.find_wanted(person)
+		if(entry && !entry.jailed && entry.stars)
+			if(!entry.active)
+				log_activity("Recognised [entry.name], wanted on [entry.stars] [entry.stars == 1 ? "star" : "stars"].")
+			entry.seen(person)
+		var/priority = priority_of(person)
+		if(!priority)
+			continue
+		if(priority > best_priority || (priority == best_priority && get_dist(body, person) < get_dist(body, best)))
+			best_priority = priority
+			best = person
+	return best
+
+/// The weapon check task picks people up from here, so a check is only started once in a while per person
+/datum/amas_brain/security/proc/may_weapon_check(mob/living/person)
+	var/next_check = weapon_checked[WEAKREF(person)]
+	return isnull(next_check) || world.time >= next_check
+
+/// A crime we saw lands right away. A violent one makes us drop what we are doing for it.
+/datum/amas_brain/security/on_crime_witnessed(mob/living/offender, crime)
+	log_activity("Saw [offender] commit [LOWER_TEXT(crime)].")
+
+/// Whether we may kill this person: six stars or a lethal unit, or four stars and up while they still fight
+/datum/amas_brain/security/proc/lethal_against(mob/living/person)
+	if(lethal_force)
+		return TRUE
+	var/datum/amas_wanted/entry = SSamas.find_wanted(person)
+	return entry?.stars >= AMAS_STARS_LETHAL
+
+/// Whether we are past taking this person alive
+/datum/amas_brain/security/proc/kill_on_sight(mob/living/person)
+	if(lethal_force)
+		return TRUE
+	var/datum/amas_wanted/entry = SSamas.find_wanted(person)
+	return entry?.stars >= AMAS_STARS_LOCK_ON
+
+/// Our gun, in hand and set to the right mode. A cyborg only has a lethal gun while emagged.
+/datum/amas_brain/security/proc/get_gun(lethal)
+	if(iscyborg(body))
+		var/mob/living/silicon/robot/unit = body
+		var/obj/item/gun/energy/gun
+		if(lethal)
+			gun = locate(/obj/item/gun/energy/laser/cyborg) in unit.model?.modules
+		gun ||= locate(/obj/item/gun/energy/disabler/cyborg) in unit.model?.modules
+		gun ||= locate(/obj/item/gun/energy) in unit.model?.modules
+		return amas_hold_module(unit, gun) ? gun : null
+	var/obj/item/gun/energy/gun = locate() in body.held_items
+	if(isnull(gun))
+		gun = locate() in body.get_all_contents()
+		if(isnull(gun) || istype(gun.loc, /obj/machinery/recharger) || !free_a_hand() || !body.put_in_hands(gun))
+			return null
+	amas_set_gun_mode(gun, lethal)
+	return gun
+
+/// Our baton, in hand and switched on
+/datum/amas_brain/security/proc/get_baton()
+	var/obj/item/melee/baton/security/baton
+	if(iscyborg(body))
+		var/mob/living/silicon/robot/unit = body
+		baton = locate() in unit.model?.modules
+		if(!amas_hold_module(unit, baton))
+			return null
+	else
+		baton = locate() in body.held_items
+		if(isnull(baton))
+			baton = locate() in body.get_all_contents()
+			if(isnull(baton) || !free_a_hand() || !body.put_in_hands(baton))
+				return null
+	if(!baton.active && baton.cell?.charge >= baton.cell_hit_cost)
+		baton.turn_on(body)
+	return baton.active ? baton : null
+
+/// Fires at someone. Returns TRUE if a shot went off.
+/datum/amas_brain/security/proc/shoot_at(mob/living/target, lethal)
+	var/obj/item/gun/energy/gun = get_gun(lethal)
+	if(isnull(gun) || !gun.can_shoot())
+		return FALSE
+	body.face_atom(target)
+	if(!gun.try_fire_gun(target, body))
+		return FALSE
+	log_combat(body, target, "shot at", gun, "(AMAS security, [lethal ? "lethal" : "less-lethal"])")
+	return TRUE
+
+/// Hits someone next to us with the baton. Returns TRUE if it landed.
+/datum/amas_brain/security/proc/strike(mob/living/target)
+	var/obj/item/melee/baton/security/baton = get_baton()
+	if(isnull(baton))
+		return FALSE
+	body.face_atom(target)
+	baton.melee_attack_chain(body, target)
+	return TRUE
+
+/// Something to cuff with. Automatons carry a pouch of zipties, cyborgs make them.
+/datum/amas_brain/security/proc/get_restraints()
+	var/obj/item/restraints/handcuffs/cuffs = locate() in body.held_items
+	if(cuffs)
+		return cuffs
+	if(iscyborg(body))
+		return new /obj/item/restraints/handcuffs/cable/zipties(body)
+	if(!free_a_hand())
+		return null
+	cuffs = new /obj/item/restraints/handcuffs/cable/zipties(body)
+	if(!body.put_in_hands(cuffs))
+		qdel(cuffs)
+		return null
+	return cuffs
+
+/// Makes sure an automaton has a hand free, putting what it holds away in its bag. Only drops something if it has nowhere to put it.
+/datum/amas_brain/security/proc/free_a_hand()
+	if(length(body.get_empty_held_indexes()))
+		return TRUE
+	var/mob/living/carbon/human/officer = body
+	var/obj/item/pack = officer.back
+	for(var/obj/item/held in body.held_items)
+		if(pack?.atom_storage?.attempt_insert(held, body, messages = FALSE))
+			return TRUE
+	for(var/obj/item/held in body.held_items)
+		if(body.dropItemToGround(held))
+			return TRUE
+	return FALSE
+
+/datum/amas_brain/security/proc/halt_line(mob/living/suspect)
+	if(kill_on_sight(suspect))
+		return iscyborg(body) ? "Lethal force authorized." : pick("Target sighted. Open fire!", "There they are! Take them down!")
+	if(iscyborg(body))
+		return pick("Halt! Security!", "Stop right there, criminal scum!", "Do not resist. You are under arrest.")
+	return pick("Freeze! Security!", "Stop right there!", "Hands where I can see them!", "On the ground, now!")
+
+/datum/amas_brain/security/witness_line(mob/living/offender, crime)
+	return iscyborg(body) ? "Infraction recorded." : "I saw that!"
+
+/// Security does not run from a fight
+/datum/amas_brain/security/hostile_line(mob/living/offender)
+	return iscyborg(body) ? pick("Assault on an officer. Responding.", "Hostile action confirmed. Subduing.") : pick("Assaulting an officer? Bad idea.", "You're done!")
+
+/// Puts a cyborg module in one of its hands, making room if it has to. Returns TRUE if the module is held.
+/proc/amas_hold_module(mob/living/silicon/robot/unit, obj/item/module)
+	if(isnull(module))
+		return FALSE
+	if(unit.activated(module))
+		return TRUE
+	if(unit.held_items[1] && unit.held_items[2] && unit.held_items[3])
+		unit.deactivate_module(unit.held_items[1])
+	return unit.activate_module(module)
+
+/// Switches an energy gun to its lethal or less-lethal mode, if it has both
+/proc/amas_set_gun_mode(obj/item/gun/energy/gun, lethal)
+	if(length(gun.ammo_type) < 2)
+		return
+	for(var/attempt in 1 to length(gun.ammo_type))
+		var/obj/item/ammo_casing/energy/shot = gun.ammo_type[gun.select]
+		if(!!shot.harmful == !!lethal)
+			return
+		gun.select_fire(null)
+
+/// Whether someone has been put down: knocked over, stunned, out cold, or lying there with empty hands
+/proc/amas_is_subdued(mob/living/person)
+	if(amas_is_complying(person))
+		return TRUE
+	return HAS_TRAIT(person, TRAIT_INCAPACITATED) || person.IsKnockdown() || person.IsParalyzed()
+
+/**
+ * Chases someone down and brings them in. One task in stages, so the body never forgets what it was doing halfway:
+ * subdue them, cuff them once they are down, then drag them to a brig cell and lock them in.
+ *
+ * Officers shoot from range and baton up close. A suspect who gets out of sight for a few seconds is lost, and the
+ * search task takes over from where they were last seen.
+ */
+/datum/amas_task/arrest
+	name = "Making an arrest"
+	continuous = TRUE
+	/// Who we are after
+	var/datum/weakref/suspect_ref
+	/// The charges we are bringing them in on
+	var/datum/weakref/entry_ref
+	/// Which stage we are on
+	var/stage = ARREST_SUBDUE
+	/// When we last saw them
+	var/last_seen_at = 0
+	/// The cell turf they go in
+	var/turf/cell_turf
+	/// The cell's timer, or null for the permanent brig
+	var/datum/weakref/cell_timer_ref
+
+/datum/amas_task/arrest/Destroy()
+	suspect_ref = null
+	entry_ref = null
+	cell_turf = null
+	cell_timer_ref = null
+	return ..()
+
+/datum/amas_task/arrest/pick_target()
+	return FALSE
+
+/datum/amas_task/arrest/proc/set_suspect(mob/living/suspect)
+	suspect_ref = WEAKREF(suspect)
+	target = suspect
+	last_seen_at = world.time
+	var/datum/amas_wanted/entry = SSamas.find_wanted(suspect)
+	entry_ref = entry ? WEAKREF(entry) : null
+
+/datum/amas_task/arrest/proc/get_suspect()
+	return suspect_ref?.resolve()
+
+/// The charges, even if the suspect changed clothes or hid their face on the way
+/datum/amas_task/arrest/proc/get_entry()
+	var/datum/amas_wanted/entry = entry_ref?.resolve()
+	if(QDELETED(entry))
+		var/mob/living/suspect = get_suspect()
+		entry = suspect ? SSamas.find_wanted(suspect) : null
+		entry_ref = entry ? WEAKREF(entry) : null
+	return entry
+
+/datum/amas_task/arrest/still_needed()
+	var/datum/amas_brain/security/officer = brain
+	var/mob/living/suspect = get_suspect()
+	if(QDELETED(suspect) || suspect.stat == DEAD || suspect.z != officer.body.z)
+		return FALSE
+	var/datum/amas_wanted/entry = get_entry()
+	if(stage == ARREST_ESCORT)
+		if(!iscarbon(suspect))
+			return FALSE
+		var/mob/living/carbon/prisoner = suspect
+		if(!prisoner.handcuffed)
+			// They broke free
+			stage = ARREST_SUBDUE
+			target = suspect
+			officer.body.stop_pulling()
+			return TRUE
+		return !QDELETED(cell_turf)
+	if(officer.can_see(suspect))
+		last_seen_at = world.time
+		entry?.seen(suspect)
+	else if(world.time - last_seen_at > AMAS_PURSUIT_MEMORY)
+		officer.log_activity("Lost sight of [suspect].")
+		return FALSE
+	if(entry?.jailed)
+		return FALSE
+	if(officer.is_hostile_to(suspect))
+		return TRUE
+	return entry && officer.wants_entry(entry) && (!SSamas.wanted_frozen || officer.lethal_force)
+
+/// Shoots from where we stand while we close in. We keep walking.
+/datum/amas_task/arrest/act_from_range(mob/living/worker)
+	if(stage != ARREST_SUBDUE)
+		return FALSE
+	var/datum/amas_brain/security/officer = brain
+	var/mob/living/suspect = get_suspect()
+	if(isnull(suspect) || get_dist(worker, suspect) <= 1 || !(suspect in view(AMAS_WITNESS_RANGE, worker)))
+		return FALSE
+	var/kill = officer.kill_on_sight(suspect)
+	if(!kill && amas_is_subdued(suspect))
+		return FALSE
+	officer.shoot_at(suspect, kill || officer.lethal_against(suspect))
+	return FALSE
+
+/datum/amas_task/arrest/do_job(mob/living/worker)
+	var/datum/amas_brain/security/officer = brain
+	var/mob/living/suspect = get_suspect()
+	switch(stage)
+		if(ARREST_SUBDUE)
+			if(officer.kill_on_sight(suspect))
+				if(!officer.shoot_at(suspect, TRUE))
+					officer.strike(suspect)
+				return
+			if(iscarbon(suspect) && amas_is_subdued(suspect))
+				stage = ARREST_CUFF
+			else
+				if(!(amas_is_subdued(suspect) && !iscarbon(suspect)))
+					officer.strike(suspect)
+				return
+			// Cuff them straight away
+			do_job(worker)
+		if(ARREST_CUFF)
+			var/mob/living/carbon/prisoner = suspect
+			if(prisoner.handcuffed)
+				start_escort(worker)
+				return
+			if(!amas_is_subdued(prisoner))
+				stage = ARREST_SUBDUE
+				return
+			INVOKE_ASYNC(src, PROC_REF(cuff), worker, prisoner)
+		if(ARREST_ESCORT)
+			if(target == suspect)
+				// Picking them back up after they got pulled away from us
+				worker.start_pulling(suspect)
+				target = cell_turf
+				return
+			jail(worker)
+
+/datum/amas_task/arrest/proc/cuff(mob/living/worker, mob/living/carbon/prisoner)
+	var/datum/amas_brain/security/officer = brain
+	officer.working = TRUE
+	var/obj/item/restraints/handcuffs/cuffs = officer.get_restraints()
+	cuffs?.attempt_to_cuff(prisoner, worker)
+	if(!QDELETED(cuffs) && cuffs.loc == worker && iscyborg(worker))
+		qdel(cuffs)
+	officer.working = FALSE
+	if(QDELETED(src) || officer.current_task != src)
+		return
+	if(prisoner.handcuffed)
+		officer.log_activity("Cuffed [prisoner].")
+		start_escort(worker)
+
+/// Finds them a cell and starts dragging them there
+/datum/amas_task/arrest/proc/start_escort(mob/living/worker)
+	var/datum/amas_brain/security/officer = brain
+	var/mob/living/suspect = get_suspect()
+	var/datum/amas_wanted/entry = get_entry()
+	var/permanent = !entry || entry.stars >= AMAS_STARS_LETHAL
+	var/obj/machinery/status_display/door_timer/timer
+	if(!permanent)
+		timer = amas_free_brig_cell(worker)
+	if(timer)
+		cell_turf = amas_cell_inside(timer)
+		cell_timer_ref = WEAKREF(timer)
+	else
+		cell_turf = amas_permabrig_turf()
+		cell_timer_ref = null
+	if(isnull(cell_turf))
+		officer.log_activity("No brig cell free for [suspect]. Letting them go with the charges standing.")
+		worker.say("No cells free. Consider yourself warned.", forced = "AMAS security")
+		entry?.active = FALSE
+		officer.finish_task()
+		return
+	stage = ARREST_ESCORT
+	target = cell_turf
+	worker.start_pulling(suspect)
+	worker.say(pick("You're coming with me.", "You have the right to remain silent.", "Let's go. Nice and easy."), forced = "AMAS security")
+	officer.set_doing("Taking [suspect] to [timer ? timer.name : "the permanent brig"] ([officer.get_reason()])")
+
+/datum/amas_task/arrest/proc/jail(mob/living/worker)
+	var/datum/amas_brain/security/officer = brain
+	var/mob/living/carbon/prisoner = get_suspect()
+	var/datum/amas_wanted/entry = get_entry()
+	worker.stop_pulling()
+	// Weapons stay outside
+	for(var/obj/item/item as anything in amas_visible_gear(prisoner))
+		if(amas_is_illegal_weapon(item, prisoner) && prisoner.temporarilyRemoveItemFromInventory(item, force = TRUE))
+			item.forceMove(get_turf(worker))
+	prisoner.forceMove(cell_turf)
+	prisoner.uncuff()
+	var/obj/machinery/status_display/door_timer/timer = cell_timer_ref?.resolve()
+	var/sentence
+	if(timer)
+		var/stars = entry ? entry.stars : 1
+		timer.set_timer(stars * AMAS_BRIG_TIME_PER_STAR)
+		timer.timer_start()
+		sentence = "[DisplayTimeText(stars * AMAS_BRIG_TIME_PER_STAR)] in [timer.name]"
+	else
+		sentence = "the permanent brig"
+	if(entry)
+		entry.jailed = TRUE
+		entry.active = FALSE
+		entry.cell_timer_ref = timer ? WEAKREF(timer) : null
+		entry.hide_stars()
+		START_PROCESSING(SSprocessing, entry)
+	var/datum/record/crew/record = entry?.get_record()
+	if(record)
+		record.wanted_status = WANTED_PRISONER
+		update_matching_security_huds(record.name)
+	worker.say(pick("Think about what you did.", "Enjoy your stay.", "Next time, follow the rules."), forced = "AMAS security")
+	SSamas.security_radio(worker, "[entry ? entry.name : prisoner.name] booked: [sentence].")
+	officer.log_activity("Jailed [prisoner]: [sentence].")
+	log_game("AMAS: [worker.real_name] jailed [key_name(prisoner)]: [sentence].")
+	SSamas.update_banner()
+	officer.finish_task()
+
+/datum/amas_task/arrest/describe()
+	var/mob/living/suspect = get_suspect()
+	switch(stage)
+		if(ARREST_CUFF)
+			return "cuffing [suspect]"
+		if(ARREST_ESCORT)
+			return "taking [suspect] to the brig"
+	return "going after [suspect ? suspect : "a suspect"]"
+
+/// A powered brig cell timer that is not running, closest to the officer, or null
+/proc/amas_free_brig_cell(mob/living/officer)
+	var/obj/machinery/status_display/door_timer/best
+	for(var/obj/machinery/status_display/door_timer/timer as anything in SSmachines.get_machines_by_type(/obj/machinery/status_display/door_timer))
+		if(timer.z != officer.z || timer.timing || (timer.machine_stat & (NOPOWER|BROKEN)))
+			continue
+		var/turf/inside = amas_cell_inside(timer)
+		if(isnull(inside) || (locate(/mob/living/carbon) in inside))
+			continue
+		if(isnull(best) || get_dist(officer, timer) < get_dist(officer, best))
+			best = timer
+	return best
+
+/// The turf inside a timer's cell: across its window door, on the side away from the timer
+/proc/amas_cell_inside(obj/machinery/status_display/door_timer/timer)
+	for(var/datum/weakref/door_ref as anything in timer.doors)
+		var/obj/machinery/door/window/brigdoor/door = door_ref.resolve()
+		if(!istype(door))
+			continue
+		var/turf/door_turf = get_turf(door)
+		var/turf/across = get_step(door_turf, door.dir)
+		var/turf/inside = get_dist(door_turf, timer) > get_dist(across, timer) ? door_turf : across
+		if(isopenturf(inside) && !inside.is_blocked_turf())
+			return inside
+	return null
+
+/// A free spot in the permanent brig, or anywhere in security on maps without one
+/proc/amas_permabrig_turf()
+	var/list/prison_areas = list()
+	var/list/security_areas = list()
+	for(var/area_type in GLOB.the_station_areas)
+		if(ispath(area_type, /area/station/security/prison))
+			prison_areas += area_type
+		else if(ispath(area_type, /area/station/security))
+			security_areas += area_type
+	if(length(prison_areas))
+		return get_safe_random_station_turf(prison_areas)
+	if(length(security_areas))
+		return get_safe_random_station_turf(security_areas)
+	return null
+
+/**
+ * Tells someone carrying a weapon without a permit to put it away.
+ *
+ * It costs them one star and ten seconds. Putting it away clears the star. Still holding it after that is refusing to
+ * surrender a weapon, two stars, and the arrest starts.
+ */
+/datum/amas_task/weapon_check
+	name = "Checking a weapon"
+	continuous = TRUE
+	/// The weapon we told them about
+	var/datum/weakref/weapon_ref
+	/// When we told them, or null while we walk over
+	var/warned_at
+
+/datum/amas_task/weapon_check/Destroy()
+	weapon_ref = null
+	return ..()
+
+/datum/amas_task/weapon_check/pick_target()
+	var/datum/amas_brain/security/officer = brain
+	if(SSamas.wanted_frozen)
+		return FALSE
+	for(var/mob/living/person in view(AMAS_WITNESS_RANGE, officer.body))
+		if(person == officer.body || person.stat == DEAD || !amas_is_lawful_subject(person) || SSamas.brain_of(person))
+			continue
+		if(!officer.may_weapon_check(person) || SSamas.stars_on(person) >= 2)
+			continue
+		var/obj/item/weapon = amas_illegal_weapon_on(person)
+		if(isnull(weapon))
+			continue
+		target = person
+		weapon_ref = WEAKREF(weapon)
+		return TRUE
+	return FALSE
+
+/datum/amas_task/weapon_check/still_needed()
+	var/mob/living/person = target
+	if(QDELETED(person) || person.stat == DEAD || SSamas.stars_on(person) >= 2)
+		return FALSE
+	var/obj/item/weapon = weapon_ref?.resolve()
+	var/still_carried = weapon && (weapon in amas_visible_gear(person))
+	if(!still_carried)
+		if(warned_at)
+			comply(person)
+		return FALSE
+	if(warned_at && world.time - warned_at >= AMAS_WEAPON_WARN_TIME)
+		refuse(person, weapon)
+		return FALSE
+	return TRUE
+
+/datum/amas_task/weapon_check/do_job(mob/living/worker)
+	if(warned_at)
+		return
+	var/datum/amas_brain/security/officer = brain
+	var/mob/living/person = target
+	var/obj/item/weapon = weapon_ref?.resolve()
+	warned_at = world.time
+	officer.weapon_checked[WEAKREF(person)] = world.time + AMAS_WEAPON_WARN_COOLDOWN
+	worker.face_atom(person)
+	worker.say("You can't carry [weapon] around without a permit. Put it away. You have [DisplayTimeText(AMAS_WEAPON_WARN_TIME)].", forced = "AMAS security")
+	var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(person)
+	entry.add_charge("Carrying a weapon without a permit", 1, worker.real_name)
+	entry.seen(person)
+	officer.log_activity("Told [person] to put away [weapon].")
+
+/datum/amas_task/weapon_check/proc/comply(mob/living/person)
+	var/datum/amas_brain/security/officer = brain
+	officer.body.say(pick("Thank you, citizen.", "Much better. Carry on.", "Good. Keep it that way."), forced = "AMAS security")
+	officer.log_activity("[person] put the weapon away.")
+	var/datum/amas_wanted/entry = SSamas.find_wanted(person)
+	if(entry && entry.stars <= 1)
+		entry.clear("[entry.name] put the weapon away when told")
+
+/datum/amas_task/weapon_check/proc/refuse(mob/living/person, obj/item/weapon)
+	var/datum/amas_brain/security/officer = brain
+	var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(person)
+	entry.add_charge("Refusing to surrender a weapon", 2, officer.body.real_name)
+	entry.seen(person)
+	officer.log_activity("[person] kept [weapon] out. Arresting.")
+
+/datum/amas_task/weapon_check/describe()
+	return "telling [target] to put a weapon away"
+
+/**
+ * Searches for someone who got away: walks to where they were last seen, then around nearby, until the heat dies down.
+ */
+/datum/amas_task/search
+	name = "Searching for a suspect"
+	continuous = TRUE
+	/// Who we are looking for
+	var/datum/weakref/entry_ref
+	/// How many spots we checked
+	var/sweeps = 0
+
+/datum/amas_task/search/Destroy()
+	entry_ref = null
+	return ..()
+
+/datum/amas_task/search/pick_target()
+	var/datum/amas_brain/security/officer = brain
+	if(SSamas.wanted_frozen && !officer.lethal_force)
+		return FALSE
+	var/datum/amas_wanted/best
+	for(var/datum/amas_wanted/entry as anything in SSamas.wanted)
+		if(!entry.active || entry.jailed || !officer.wants_entry(entry) || entry.in_pursuit())
+			continue
+		if(isnull(entry.last_seen_turf) || entry.last_seen_turf.z != officer.body.z || !officer.is_reachable(entry.last_seen_turf))
+			continue
+		if(isnull(best) || get_dist(officer.body, entry.last_seen_turf) < get_dist(officer.body, best.last_seen_turf))
+			best = entry
+	if(isnull(best))
+		return FALSE
+	entry_ref = WEAKREF(best)
+	target = best.last_seen_turf
+	return TRUE
+
+/datum/amas_task/search/still_needed()
+	var/datum/amas_wanted/entry = entry_ref?.resolve()
+	return !QDELETED(target) && entry && entry.active && !entry.jailed && sweeps < 6
+
+/datum/amas_task/search/do_job(mob/living/worker)
+	sweeps++
+	var/list/spots = list()
+	for(var/turf/open/spot in RANGE_TURFS(6, get_turf(worker)))
+		if(!spot.is_blocked_turf() && brain.is_reachable(spot))
+			spots += spot
+	if(length(spots))
+		target = pick(spots)
+
+/datum/amas_task/search/describe()
+	var/datum/amas_wanted/entry = entry_ref?.resolve()
+	return "searching for [entry ? entry.name : "a suspect"] around [get_area_name(target, TRUE)]"
+
+/**
+ * Takes an automaton's energy gun to a wall recharger when it runs low, and waits for it.
+ */
+/datum/amas_task/recharge_gun
+	name = "Recharging a gun"
+	continuous = TRUE
+	/// The gun
+	var/obj/item/gun/energy/gun
+
+/datum/amas_task/recharge_gun/Destroy()
+	gun = null
+	return ..()
+
+/datum/amas_task/recharge_gun/get_candidates()
+	return SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/recharger)
+
+/datum/amas_task/recharge_gun/pick_target()
+	if(iscyborg(brain.body))
+		return FALSE
+	var/datum/amas_brain/security/officer = brain
+	// A gun we left charging comes first
+	var/obj/item/gun/energy/left = officer.gun_left_charging?.resolve()
+	officer.gun_left_charging = null
+	if(left && istype(left.loc, /obj/machinery/recharger) && left.z == officer.body.z)
+		gun = left
+		target = left.loc
+		return TRUE
+	gun = locate() in brain.body.get_all_contents()
+	if(isnull(gun))
+		return FALSE
+	if(isnull(gun.cell) || gun.cell.percent() >= 25 || gun.selfcharge)
+		return FALSE
+	return ..()
+
+/datum/amas_task/recharge_gun/needs_job(obj/machinery/recharger/charger)
+	return charger.anchored && charger.is_operational && (isnull(charger.charging) || charger.charging == gun)
+
+/datum/amas_task/recharge_gun/still_needed()
+	if(QDELETED(gun) || QDELETED(target))
+		return FALSE
+	if(gun.loc == target)
+		return TRUE
+	return needs_job(target) && gun.cell?.percent() < 100
+
+/datum/amas_task/recharge_gun/do_job(mob/living/worker)
+	var/obj/machinery/recharger/charger = target
+	if(gun.loc != charger)
+		if(worker.temporarilyRemoveItemFromInventory(gun) || gun.loc == worker || !ismob(gun.loc))
+			gun.forceMove(charger)
+			brain.set_doing("Recharging [gun] at [get_area_name(charger, TRUE)]")
+		return
+	if(gun.cell?.percent() >= 100)
+		take_gun(worker)
+
+/datum/amas_task/recharge_gun/proc/take_gun(mob/living/worker)
+	if(QDELETED(gun) || !istype(gun.loc, /obj/machinery/recharger))
+		return
+	if(!worker.Adjacent(gun.loc))
+		var/datum/amas_brain/security/officer = brain
+		officer.gun_left_charging = WEAKREF(gun)
+		return
+	if(!worker.put_in_hands(gun))
+		gun.forceMove(worker.drop_location())
+	gun = null
+
+/datum/amas_task/recharge_gun/on_end(mob/living/worker)
+	take_gun(worker)
+
+/datum/amas_task/recharge_gun/describe()
+	return "recharging a gun at [get_area_name(target, TRUE)]"
+
+#undef ARREST_SUBDUE
+#undef ARREST_CUFF
+#undef ARREST_ESCORT

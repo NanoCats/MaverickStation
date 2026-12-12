@@ -1,0 +1,345 @@
+/**
+ * The AMAS wanted system: stars from 0 to 6 for people AMAS security knows broke the law.
+ *
+ * There are no magic cops. AMAS only knows what was actually seen: by an AMAS officer, by a witness whose radio call
+ * got through, or by player security setting a warrant in the records. It knows people by the name their face shows
+ * (their ID when the face is hidden, like the security HUD), and by their outfit when neither shows a name.
+ *
+ * Criminal status and heat are kept apart. Charges go in the security records, so every unit and every player officer
+ * sees the same thing. Heat is whether units are chasing someone right now, searching for them, or have lost them.
+ * Losing the heat does not drop the charges: the next officer who recognises you arrests you.
+ */
+/datum/amas_wanted
+	/// The name AMAS knows this person by. "Unknown" for someone whose face and ID showed no name.
+	var/name
+	/// What they wore when last seen, for telling apart people AMAS only knows as Unknown
+	var/description
+	/// From 0 to 6
+	var/stars = 0
+	/// Every charge AMAS laid, newest last
+	var/list/charges = list()
+	/// The person, once AMAS has laid eyes on them
+	var/datum/weakref/person_ref
+	/// Where AMAS security last saw them
+	var/turf/last_seen_turf
+	/// world.time AMAS security last saw them
+	var/last_seen_at = 0
+	/// Whether units are after them right now. Off once a search runs out.
+	var/active = FALSE
+	/// Set at six stars: the Justice Enforcer Team is hunting them and nothing calls it off but death or an admin
+	var/locked_on = FALSE
+	/// Set when a kill squad is sent after them off the station
+	var/hunted = FALSE
+	/// Set once outside help was called for them, so it is called once
+	var/reinforcements_sent = FALSE
+	/// Set while they serve a sentence
+	var/jailed = FALSE
+	/// The brig timer of their cell, if they are in one
+	var/datum/weakref/cell_timer_ref
+	/// When they left the station's levels with stars on, or null while they are aboard
+	var/off_station_since
+	/// Where they were when the track-down clock last started
+	var/turf/off_station_turf
+	/// The star icons on their screen
+	var/list/atom/movable/screen/amas_wanted_star/star_icons
+	/// The client those icons are on
+	var/client/shown_to
+
+/datum/amas_wanted/New(new_name, mob/living/person)
+	name = new_name
+	if(person)
+		person_ref = WEAKREF(person)
+		description = amas_outfit_description(person)
+
+/datum/amas_wanted/Destroy()
+	STOP_PROCESSING(SSprocessing, src)
+	hide_stars()
+	person_ref = null
+	last_seen_turf = null
+	off_station_turf = null
+	cell_timer_ref = null
+	return ..()
+
+/// The person, or null if AMAS never saw them or they are gone
+/datum/amas_wanted/proc/get_person()
+	return person_ref?.resolve()
+
+/// The crew record that goes with this name, or null for Unknowns and people without one
+/datum/amas_wanted/proc/get_record()
+	if(name == "Unknown")
+		return null
+	return find_record(name)
+
+/**
+ * Lays a charge. Stars go up to the crime's level, and violence on top of violence climbs from there:
+ * any new violent crime by someone already at three stars or more adds a star.
+ */
+/datum/amas_wanted/proc/add_charge(crime, crime_stars, reported_by)
+	if(SSamas.wanted_frozen)
+		return
+	var/old_stars = stars
+	if(crime_stars >= 2 && stars >= 3 && active)
+		stars = min(stars + 1, AMAS_STARS_MAX)
+	stars = clamp(max(stars, crime_stars), 0, AMAS_STARS_MAX)
+	charges += "[round_timestamp()] [crime] ([reported_by])"
+	var/datum/record/crew/record = get_record()
+	if(record)
+		record.crimes += new /datum/crime(name = crime, details = "Reported by [reported_by].", author = "AMAS")
+		if(stars >= 2)
+			record.wanted_status = WANTED_ARREST
+		else if(record.wanted_status == WANTED_NONE)
+			record.wanted_status = WANTED_SUSPECT
+		update_matching_security_huds(name)
+	log_game("AMAS: [name] charged with [crime] by [reported_by], [old_stars] to [stars] stars.")
+	activate()
+	SSamas.on_stars_changed(src, old_stars)
+
+/// Sets the stars by hand, for admins. 0 clears them.
+/datum/amas_wanted/proc/set_stars(new_stars, reason)
+	var/old_stars = stars
+	stars = clamp(new_stars, 0, AMAS_STARS_MAX)
+	if(!stars)
+		clear(reason)
+		return
+	var/datum/record/crew/record = get_record()
+	if(record)
+		record.wanted_status = stars >= 2 ? WANTED_ARREST : WANTED_SUSPECT
+		update_matching_security_huds(name)
+	charges += "[round_timestamp()] [reason]"
+	activate()
+	SSamas.on_stars_changed(src, old_stars)
+
+/// Puts units back on the case: from a new charge, or an officer recognising someone with charges
+/datum/amas_wanted/proc/activate()
+	if(!stars)
+		return
+	active = TRUE
+	if(!last_seen_turf)
+		var/mob/living/person = get_person()
+		if(person)
+			last_seen_turf = get_turf(person)
+		last_seen_at = world.time
+	START_PROCESSING(SSprocessing, src)
+	update_stars()
+	SSamas.update_banner()
+
+/// An AMAS officer has eyes on them
+/datum/amas_wanted/proc/seen(mob/living/person)
+	if(person)
+		person_ref = WEAKREF(person)
+		last_seen_turf = get_turf(person)
+		var/new_description = amas_outfit_description(person)
+		if(new_description)
+			description = new_description
+	last_seen_at = world.time
+	if(!active)
+		activate()
+		return
+	update_stars()
+
+/// Whether units saw them a moment ago, or lost them and are searching
+/datum/amas_wanted/proc/in_pursuit()
+	return active && world.time - last_seen_at <= AMAS_PURSUIT_MEMORY
+
+/// How long units search before the heat dies down
+/datum/amas_wanted/proc/search_time()
+	return stars * AMAS_SEARCH_TIME_PER_STAR
+
+/// Whether a person in front of a unit is this one: by name, or by outfit for someone AMAS only knows as Unknown
+/datum/amas_wanted/proc/matches(mob/living/person, seen_name)
+	if(seen_name != "Unknown")
+		return seen_name == name
+	if(name != "Unknown")
+		// A hidden face, but we know who wears that outfit
+		return get_person() == person && description == amas_outfit_description(person)
+	return description && description == amas_outfit_description(person)
+
+/datum/amas_wanted/process(seconds_per_tick)
+	var/mob/living/person = get_person()
+	if((locked_on || hunted) && person?.stat == DEAD)
+		clear("[name] is dead")
+		return
+	if(jailed)
+		check_sentence()
+		return
+	check_record()
+	if(QDELETED(src) || !stars)
+		return
+	check_on_the_run(person)
+	if(active && !locked_on && !hunted && world.time - last_seen_at > search_time())
+		active = FALSE
+		log_game("AMAS: lost [name] ([stars] stars). The search is over, the charges stand.")
+		SSamas.update_banner()
+	update_stars()
+	if(!active && !off_station_since)
+		STOP_PROCESSING(SSprocessing, src)
+
+/// Player security clearing the record, or setting them free on parole, ends it
+/datum/amas_wanted/proc/check_record()
+	var/datum/record/crew/record = get_record()
+	if(isnull(record))
+		return
+	switch(record.wanted_status)
+		if(WANTED_NONE, WANTED_DISCHARGED, WANTED_PAROLE)
+			clear("security set [name]'s record to [LOWER_TEXT(record.wanted_status)]")
+
+/// A cell sentence ends when the cell timer runs out
+/datum/amas_wanted/proc/check_sentence()
+	var/obj/machinery/status_display/door_timer/timer = cell_timer_ref?.resolve()
+	if(timer?.timing)
+		return
+	if(isnull(timer) && !cell_timer_ref)
+		// A permanent sentence only ends when security changes the record
+		var/datum/record/crew/record = get_record()
+		if(record && record.wanted_status != WANTED_PRISONER)
+			jailed = FALSE
+			clear("security released [name]")
+		return
+	var/datum/record/crew/record = get_record()
+	if(record)
+		record.wanted_status = WANTED_DISCHARGED
+		update_matching_security_huds(name)
+	jailed = FALSE
+	clear("[name] served their sentence")
+
+/**
+ * Leaving the station with four stars or more stops the chase, but you are on the run.
+ * Stay in one place long enough and the law tracks you down with a kill squad in pods.
+ */
+/datum/amas_wanted/proc/check_on_the_run(mob/living/person)
+	if(isnull(person) || person.stat == DEAD || stars < AMAS_STARS_ON_THE_RUN || hunted)
+		off_station_since = null
+		return
+	var/turf/here = get_turf(person)
+	if(isnull(here) || is_station_level(here.z))
+		off_station_since = null
+		return
+	if(isnull(off_station_since) || isnull(off_station_turf) || off_station_turf.z != here.z || get_dist(here, off_station_turf) > AMAS_ON_THE_RUN_MOVE_RANGE)
+		off_station_since = world.time
+		off_station_turf = here
+		return
+	if(world.time - off_station_since < SSamas.track_down_time)
+		return
+	SSamas.send_kill_squad(src, person)
+
+/// Drops every star and the heat, and takes the stars off their screen
+/datum/amas_wanted/proc/clear(reason)
+	var/old_stars = stars
+	stars = 0
+	active = FALSE
+	hunted = FALSE
+	jailed = FALSE
+	off_station_since = null
+	STOP_PROCESSING(SSprocessing, src)
+	hide_stars()
+	if(reason)
+		log_game("AMAS: [name] cleared ([reason]).")
+	if(locked_on)
+		SSamas.end_lock_on(src, reason)
+	SSamas.wanted -= src
+	SSamas.on_stars_changed(src, old_stars)
+	SSamas.update_banner()
+	qdel(src)
+
+/// Puts the right stars on the person's screen: solid while chased, flashing while searched for, red at six
+/datum/amas_wanted/proc/update_stars()
+	var/mob/living/person = get_person()
+	var/client/viewer = person?.client
+	if(!active || !stars || isnull(viewer))
+		hide_stars()
+		return
+	if(shown_to != viewer)
+		hide_stars()
+		shown_to = viewer
+		star_icons = list()
+		for(var/position in 1 to AMAS_STARS_MAX)
+			star_icons += new /atom/movable/screen/amas_wanted_star(null, null, position)
+		viewer.screen += star_icons
+	var/flashing = !in_pursuit() && !locked_on
+	for(var/atom/movable/screen/amas_wanted_star/star as anything in star_icons)
+		star.show(star.position <= stars, locked_on, flashing)
+
+/datum/amas_wanted/proc/hide_stars()
+	if(shown_to && length(star_icons))
+		shown_to.screen -= star_icons
+	QDEL_LIST(star_icons)
+	star_icons = null
+	shown_to = null
+
+/// What someone is wearing, as AMAS describes them when it cannot see a face: "a blue jumpsuit and an armor vest"
+/proc/amas_outfit_description(mob/living/person)
+	if(!ishuman(person))
+		return person?.name
+	var/mob/living/carbon/human/human_person = person
+	var/list/clothes = list()
+	if(human_person.wear_suit)
+		clothes += human_person.wear_suit.name
+	if(human_person.w_uniform)
+		clothes += human_person.w_uniform.name
+	if(human_person.head)
+		clothes += human_person.head.name
+	return length(clothes) ? english_list(clothes) : "no clothes"
+
+/// The name AMAS sees on someone: their face, or their ID when the face is hidden, like the security HUD
+/proc/amas_seen_name(mob/living/person)
+	if(ishuman(person))
+		var/mob/living/carbon/human/human_person = person
+		return human_person.get_face_name(human_person.get_id_name("Unknown"))
+	return person.real_name || person.name
+
+/// Whether a person is someone the wanted system deals with at all: a crew member, a player, or an AMAS body
+/proc/amas_is_lawful_subject(mob/living/person)
+	if(!isliving(person) || amas_is_wildlife(person))
+		return FALSE
+	return ishuman(person) || iscyborg(person) || !isnull(person.mind)
+
+/datum/controller/subsystem/amas
+	/// Everyone AMAS security has charges on
+	var/list/datum/amas_wanted/wanted = list()
+	/// Set by an admin: no new charges, and units stop chasing anyone. For combat tests.
+	var/wanted_frozen = FALSE
+	/// How long someone on the run may stay put before a kill squad comes. Admins can change it.
+	var/track_down_time = AMAS_TRACK_DOWN_TIME
+
+/// The wanted entry for a person in front of a unit, or null if AMAS has nothing on them
+/datum/controller/subsystem/amas/proc/find_wanted(mob/living/person, seen_name)
+	seen_name ||= amas_seen_name(person)
+	for(var/datum/amas_wanted/entry as anything in wanted)
+		if(entry.matches(person, seen_name))
+			return entry
+	// Player security can set a warrant by hand
+	if(seen_name == "Unknown")
+		return null
+	var/datum/record/crew/record = find_record(seen_name)
+	if(record?.wanted_status != WANTED_ARREST)
+		return null
+	var/datum/amas_wanted/entry = new(seen_name, person)
+	entry.stars = 2
+	entry.charges += "[round_timestamp()] Warrant in the security records"
+	wanted += entry
+	return entry
+
+/// The wanted entry for a person, made if there is none yet
+/datum/controller/subsystem/amas/proc/get_or_make_wanted(mob/living/person)
+	var/seen_name = amas_seen_name(person)
+	var/datum/amas_wanted/entry = find_wanted(person, seen_name)
+	if(entry)
+		return entry
+	entry = new(seen_name, person)
+	wanted += entry
+	return entry
+
+/// How many stars AMAS has on someone right now, as far as a unit looking at them can tell
+/datum/controller/subsystem/amas/proc/stars_on(mob/living/person)
+	var/datum/amas_wanted/entry = find_wanted(person)
+	return entry ? entry.stars : 0
+
+/// Called whenever someone's stars change. Sets off outside help and the six-star lock-on.
+/datum/controller/subsystem/amas/proc/on_stars_changed(datum/amas_wanted/entry, old_stars)
+	if(QDELETED(entry))
+		return
+	if(entry.stars >= AMAS_STARS_LOCK_ON && !entry.locked_on)
+		lock_on(entry)
+	else if(entry.stars >= AMAS_STARS_REINFORCEMENTS && !entry.reinforcements_sent)
+		send_reinforcements(entry)
+	update_banner()
