@@ -60,13 +60,11 @@
 // LustWish pills: two of them is an overdose.
 /obj/item/reagent_containers/applicator/pill/bimbonium
 	name = "Bimbonium pill"
-	desc = "A glittery pink pill shaped like a pair of lips. LustWish warns not to take more than one."
-	icon_state = "pill_happy"
+	desc = "A glittery pink pill shaped like a little heart. LustWish warns not to take more than one."
+	// The pink candy heart sprite is already pill sized, so it needs no tint.
+	icon = 'icons/obj/holiday/holiday_misc.dmi'
+	icon_state = "candyheart"
 	list_reagents = list(/datum/reagent/drug/aphrodisiac/bimbonium = BIMBONIUM_PILL_DOSE)
-
-/obj/item/reagent_containers/applicator/pill/bimbonium/Initialize(mapload)
-	. = ..()
-	add_atom_colour(BIMBO_LUSTWISH_PINK, FIXED_COLOUR_PRIORITY)
 
 /obj/item/storage/pill_bottle/bimbonium
 	name = "LustWish Bimbonium pills"
