@@ -87,7 +87,9 @@
 		if(isnull(key.resolve()))
 			sensor_states -= key
 	for(var/mob/living/carbon/human/person as anything in GLOB.human_list)
-		if(person == body || isnull(person.mind) || !is_station_level(person.z) || SSamas.brain_of(person))
+		if(person == body || isnull(person.mind) || SSamas.brain_of(person))
+			continue
+		if(!is_station_level(person.z) && person.z != body.z)
 			continue
 		var/datum/weakref/key = WEAKREF(person)
 		var/old_state = sensor_states[key]
@@ -564,10 +566,16 @@ GLOBAL_LIST_INIT(amas_area_filler_words, list(
 			best = place
 	return best
 
-/// An open spot in an area on the given level, to send someone to
+/// An open spot in an area to send someone to, on the given level if the area has one there
 /proc/amas_spot_in_area(area/place, z_level)
 	var/list/spots = list()
+	var/list/spots_on_level = list()
 	for(var/turf/open/floor/spot in place.get_turfs_from_all_zlevels())
-		if(spot.z == z_level && !spot.is_blocked_turf())
-			spots += spot
+		if(spot.is_blocked_turf())
+			continue
+		spots += spot
+		if(spot.z == z_level)
+			spots_on_level += spot
+	if(length(spots_on_level))
+		return pick(spots_on_level)
 	return length(spots) ? pick(spots) : null

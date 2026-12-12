@@ -101,19 +101,29 @@
 	amas_test_reset_wanted()
 	var/turf/start = run_loc_floor_bottom_left
 	var/datum/amas_brain/security/warden/warden = amas_test_responder(start, /datum/job/warden, /datum/amas_brain/security/warden)
-	var/datum/amas_brain/medical/doctor = amas_test_responder(locate(start.x + 1, start.y + 2, start.z), /datum/job/doctor, /datum/amas_brain/medical)
-	var/datum/amas_brain/security/officer = amas_test_responder(locate(start.x + 3, start.y + 2, start.z), /datum/job/security_officer, /datum/amas_brain/security)
-	allocated += list(warden.body, doctor.body, officer.body)
+	allocated += warden.body
 
-	// A station room on this level whose name the warden can pick out of a message
+	// A station room the warden can pick out of a message
 	var/area/room
+	var/turf/room_spot
 	for(var/area_type in GLOB.the_station_areas)
 		var/area/place = GLOB.areas_by_type[area_type]
-		if(place && amas_spot_in_area(place, start.z) && amas_area_named_in("help, someone is attacking me in the [place.name]!") == place)
+		if(isnull(place) || amas_area_named_in("help, someone is attacking me in the [place.name]!") != place)
+			continue
+		// A room called something like "Security Office" would trip the call words by itself
+		if(length(amas_message_words(place.name) & (GLOB.amas_address_words | GLOB.amas_trouble_words | GLOB.amas_medic_words)))
+			continue
+		room_spot = amas_spot_in_area(place, start.z)
+		if(room_spot)
 			room = place
 			break
-	TEST_ASSERT_NOTNULL(room, "No station room on the test level could be named in a message.")
+	TEST_ASSERT_NOTNULL(room, "No station room could be named in a message.")
 	TEST_ASSERT_NULL(amas_area_named_in("help, something is wrong"), "A message with no room in it matched a room.")
+
+	// The responders stand in that room, so it is on their level
+	var/datum/amas_brain/medical/doctor = amas_test_responder(room_spot, /datum/job/doctor, /datum/amas_brain/medical)
+	var/datum/amas_brain/security/officer = amas_test_responder(room_spot, /datum/job/security_officer, /datum/amas_brain/security)
+	allocated += list(doctor.body, officer.body)
 
 	var/mob/living/carbon/human/caller_one = amas_test_crew(locate(start.x + 5, start.y, start.z), "Caller One", SENSOR_OFF)
 	var/mob/living/carbon/human/caller_two = amas_test_crew(locate(start.x + 6, start.y, start.z), "Caller Two", SENSOR_COORDS)
@@ -133,6 +143,7 @@
 
 	// No room named: the caller's sensors say where they are
 	officer.end_task()
+	officer.body.forceMove(locate(start.x + 3, start.y + 2, start.z))
 	TEST_ASSERT(warden.take_call(caller_two, "help security, changeling!", FREQ_SECURITY), "A call with sensors on was ignored.")
 	response = officer.current_task
 	TEST_ASSERT(istype(response), "No officer was sent to a caller with tracking sensors.")
