@@ -1,5 +1,5 @@
 /**
- * Species with always_customizable (Ash Walkers, primitive felinids, primal podpeople, lycans) only list
+ * Species with always_customizable (Ash Walkers, primitive felinids, primal podpeople) only list
  * their own native languages in the language menu, so they could never learn Galactic Common.
  * Common is now on their list as a choice. They still do not get it by default.
  */
