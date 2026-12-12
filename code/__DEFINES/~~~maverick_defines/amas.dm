@@ -209,3 +209,9 @@
 #define AMAS_ARMORY_CHECK_INTERVAL (1 MINUTES)
 /// The alert level at which the warden opens the armory shutters
 #define AMAS_ARMORY_OPEN_LEVEL SEC_LEVEL_RED
+/// How often the warden flicks to a security camera from its desk
+#define AMAS_WARDEN_CAMERA_INTERVAL (30 SECONDS)
+/// How long the warden watches each camera it flicks to
+#define AMAS_WARDEN_CAMERA_WATCH (10 SECONDS)
+/// How close a camera console has to be to the warden's post for it to use it
+#define AMAS_WARDEN_CAMERA_CONSOLE_RANGE 4

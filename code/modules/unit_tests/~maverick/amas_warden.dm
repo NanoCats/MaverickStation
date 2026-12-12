@@ -278,3 +278,40 @@
 	warden.pass_on_leads()
 	TEST_ASSERT_EQUAL(entry.last_seen_turf, start, "The warden tracked a suspect with their sensors off.")
 	amas_test_reset_wanted()
+
+/// From its desk, with a camera console in reach, the warden watches one camera at a time and reports crimes it catches
+/datum/unit_test/amas_warden_cameras
+
+/datum/unit_test/amas_warden_cameras/Run()
+	amas_test_reset_wanted()
+	var/turf/corner = run_loc_floor_bottom_left
+	var/obj/machinery/computer/crew/monitor = allocate(/obj/machinery/computer/crew, locate(corner.x + 1, corner.y, corner.z))
+	allocate(/obj/machinery/computer/security, locate(corner.x + 2, corner.y, corner.z))
+	var/datum/job/job = SSjob.get_job_type(/datum/job/warden)
+	var/mob/living/carbon/human/warden_body = create_amas_automaton(corner, job)
+	allocated += warden_body
+	var/datum/amas_brain/security/warden/warden = new(warden_body, corner, null, job)
+	STOP_PROCESSING(SSprocessing, warden)
+	TEST_ASSERT_NULL(warden.camera_console(), "The warden used a camera console away from its post.")
+	var/datum/amas_task/man_post/post = new(warden)
+	post.target = monitor
+	warden.give_task(post)
+	TEST_ASSERT_NOTNULL(warden.camera_console(), "The warden at its post did not find the camera console beside it.")
+
+	var/obj/machinery/camera/camera = allocate(/obj/machinery/camera/autoname/directional/south, locate(corner.x + 3, corner.y + 3, corner.z))
+	var/mob/living/carbon/human/suspect = amas_test_person(locate(corner.x + 3, corner.y + 2, corner.z), "Camera Suspect")
+	allocated += suspect
+	TEST_ASSERT_NULL(SSamas.camera_watcher_of(suspect), "The warden had someone on camera without watching one.")
+	// The test room is not a station level, so the glance is set by hand
+	warden.watching_camera = WEAKREF(camera)
+	warden.watching_until = world.time + AMAS_WARDEN_CAMERA_WATCH
+	TEST_ASSERT_EQUAL(warden.current_camera(), camera, "The warden is not watching the camera it flicked to.")
+	TEST_ASSERT_EQUAL(SSamas.camera_watcher_of(suspect), warden, "The warden did not see someone on the camera it was watching.")
+	warden.camera_saw(suspect, "Assault", 2)
+	var/datum/amas_wanted/entry = SSamas.find_wanted(suspect)
+	TEST_ASSERT_NOTNULL(entry, "A crime caught on camera did not go on the books.")
+	TEST_ASSERT_EQUAL(entry.stars, 2, "A crime caught on camera got the wrong stars.")
+	TEST_ASSERT_EQUAL(length(warden.incidents), 1, "Nobody was sent for a crime caught on camera.")
+	warden.watching_until = 0
+	TEST_ASSERT_NULL(SSamas.camera_watcher_of(suspect), "The warden kept watching after the glance ended.")
+	amas_test_reset_wanted()

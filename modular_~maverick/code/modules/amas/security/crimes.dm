@@ -213,8 +213,6 @@ GLOBAL_LIST_INIT(amas_tool_weapons, typecacheof(list(
 	if(wanted_frozen || QDELETED(offender))
 		return FALSE
 	var/list/witnesses = witnesses_of(offender, list(victim))
-	if(!length(witnesses))
-		return FALSE
 	var/datum/amas_brain/closest
 	for(var/datum/amas_brain/brain as anything in witnesses)
 		if(istype(brain, /datum/amas_brain/security) && !brain.emag_master_ref)
@@ -229,6 +227,11 @@ GLOBAL_LIST_INIT(amas_tool_weapons, typecacheof(list(
 			continue
 		if(isnull(closest) || get_dist(brain.body, offender) < get_dist(closest.body, offender))
 			closest = brain
+	// Nobody with a radio closer than the warden's camera
+	var/datum/amas_brain/security/warden/watcher = camera_watcher_of(offender)
+	if(watcher)
+		watcher.camera_saw(offender, crime, crime_stars, callout)
+		return TRUE
 	if(isnull(closest))
 		return FALSE
 	closest.start_witness_call(offender, crime, crime_stars, callout)
