@@ -141,10 +141,22 @@
 	TEST_ASSERT_EQUAL(crew_card.assignment, "Cargo Technician", "Someone else's card turned")
 	TEST_ASSERT_EQUAL(target.wear_neck.name, "collar - [BIMBO_ID_ASSIGNMENT]", "The collar name is redundant or wrong")
 
-/// Cheerleader outfits fit the look, so the reality overwrite leaves them on.
-/datum/unit_test/bimbo_keeps_cheerleader
+/// Bimbo-coded outfits fit the look, so the reality overwrite leaves them on. Ordinary job gear and mascot suits do not.
+/datum/unit_test/bimbo_keeps_coded_outfits
 
-/datum/unit_test/bimbo_keeps_cheerleader/Run()
-	for(var/path in list(/obj/item/clothing/under/costume/ba_cheerleader, /obj/item/clothing/under/syndicate/ba_cheerleader, /obj/item/clothing/gloves/ba_cheerleader/command, /obj/item/clothing/shoes/sneakers/ba_cheerleader))
+/datum/unit_test/bimbo_keeps_coded_outfits/Run()
+	var/list/kept = list(
+		/obj/item/clothing/under/costume/ba_cheerleader,
+		/obj/item/clothing/under/syndicate/ba_cheerleader,
+		/obj/item/clothing/gloves/ba_cheerleader/command,
+		/obj/item/clothing/shoes/sneakers/ba_cheerleader,
+		/obj/item/clothing/under/costume/seifuku/red,
+		/obj/item/clothing/under/rank/security/security_bunnysuit,
+		/obj/item/clothing/head/playbunnyears/security,
+	)
+	for(var/path in kept)
 		var/obj/item/piece = allocate(path)
 		TEST_ASSERT(is_thematic_piece(piece), "[path] is not kept by the Bimbo overwrite")
+	for(var/path in list(/obj/item/clothing/under/rank/security/officer, /obj/item/clothing/suit/costume/bunnysuit, /obj/item/clothing/shoes/jackboots))
+		var/obj/item/piece = allocate(path)
+		TEST_ASSERT(!is_thematic_piece(piece), "[path] is kept by the Bimbo overwrite but should not be")

@@ -205,7 +205,7 @@
 
 /**
  * Worn pieces that already fit the look, so the overwrite leaves them on: anything from LustWish,
- * the cheerleader outfits, dresses, skirts, maid outfits and heels. You picked it, and reality agrees.
+ * bimbo-coded outfits (cheerleader, schoolgirl, bunny suits and more, see bimbo_outfits.dm), dresses, skirts, maid outfits and heels. You picked it, and reality agrees.
  */
 /proc/is_thematic_piece(obj/item/worn)
 	if(isnull(worn))
@@ -214,9 +214,11 @@
 		return TRUE
 	if(istype(worn, /obj/item/clothing/under/dress))
 		return TRUE
-	if(is_type_in_typecache(worn, GLOB.bimbo_cheerleader_pieces))
+	if(is_type_in_typecache(worn, GLOB.bimbo_coded_outfits))
 		return TRUE
 	var/worn_name = LOWER_TEXT(worn.name)
+	if(istype(worn, /obj/item/clothing/under) && findtext(worn_name, "bunny"))
+		return TRUE
 	for(var/word in list("skirt", "dress", "maid", "heel", "stocking", "garter", "corset", "lingerie", "bikini"))
 		if(findtext(worn_name, word))
 			return TRUE
