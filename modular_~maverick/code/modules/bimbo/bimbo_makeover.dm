@@ -12,7 +12,7 @@
 /// The collar the overwrite locks on. Indestructible, and it won't come off.
 /obj/item/clothing/neck/human_petcollar/bimbo
 	name = "collar"
-	desc = "A pink collar with a heart-shaped tag. It doesn't seem to have a clasp anymore."
+	desc = "A glossy black collar with a purple heart-shaped tag. It doesn't seem to have a clasp anymore."
 	greyscale_colors = BIMBO_COLLAR_COLORS
 	// Only spawned by the makeover, never mapped, so it needs no map preview icon.
 	flags_1 = parent_type::flags_1 | NO_NEW_GAGS_PREVIEW_1

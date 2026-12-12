@@ -248,6 +248,10 @@
 /datum/component/bimbo/proc/spill_contents(obj/item/vanishing)
 	var/mob/living/carbon/human/holder = parent
 	var/atom/drop_spot = holder.drop_location()
+	// A key that only fits the vanishing collar would be junk on the floor
+	for(var/obj/item/key/kink_collar/collar_key in vanishing)
+		if(collar_key.key_id == REF(vanishing))
+			qdel(collar_key)
 	if(vanishing.atom_storage)
 		vanishing.atom_storage.remove_all(drop_spot)
 	for(var/obj/item/inside in vanishing)

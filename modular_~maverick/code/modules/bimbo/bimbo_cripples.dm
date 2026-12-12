@@ -124,8 +124,25 @@
 		buttons_ok_until = world.time + BIMBO_BUTTONS_OK_TIME
 		return NONE
 	buttons_confused_until = world.time + BIMBO_BUTTONS_CONFUSED_TIME
+	var/mob/living/holder = parent
+	holder.apply_status_effect(/datum/status_effect/bimbo_buttons)
 	to_chat(parent, span_userlove(pick("Ugh, there are, like, way too many buttons.", "Which one was the... um. Hmm.", "You poke at [machine] and it beeps at you. Rude.")))
 	return COMPONENT_CANT_USE_MACHINE_INTERACT
+
+/// Shows on the HUD while consoles are too confusing to use, so it doesn't look like the console is broken
+/datum/status_effect/bimbo_buttons
+	id = "bimbo_buttons"
+	duration = BIMBO_BUTTONS_CONFUSED_TIME
+	status_type = STATUS_EFFECT_REFRESH
+	tick_interval = STATUS_EFFECT_NO_TICK
+	show_duration = TRUE
+	alert_type = /atom/movable/screen/alert/status_effect/bimbo_buttons
+
+/atom/movable/screen/alert/status_effect/bimbo_buttons
+	name = "Confused (Bimbo)"
+	desc = "How am I supposed to use this stupid thing?"
+	icon = 'modular_~maverick/icons/hud/bimbo_alert.dmi'
+	icon_state = "bimbo_heat"
 
 /// Taking real damage snaps you out of it for a while, so you are never completely defenseless
 /datum/component/bimbo

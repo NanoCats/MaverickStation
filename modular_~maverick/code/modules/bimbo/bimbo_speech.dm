@@ -72,7 +72,13 @@ GLOBAL_LIST_INIT(bimbo_accent, list(
 ))
 
 /// Openers a line can already start with. A line that starts with one gets no extra interjection.
-GLOBAL_LIST_INIT(bimbo_openers, list("um", "uh", "so", "okay", "ok", "like", "hey", "oh", "omg", "well", "hmm", "wait", "hi", "hello"))
+/// Lines that open with one of these already sound ditzy enough, so no opener goes in front. Interjections count too,
+/// since "Omg, god that's hot" reads like a typo.
+GLOBAL_LIST_INIT(bimbo_openers, list(
+	"um", "uh", "so", "okay", "ok", "like", "hey", "oh", "omg", "well", "hmm", "wait", "hi", "hello",
+	"god", "gosh", "omfg", "wow", "ugh", "ew", "eww", "aw", "aww", "ah", "yay", "yes", "yeah", "yep", "yup", "no", "nope",
+	"oops", "jeez", "geez", "damn", "fuck", "shit", "holy", "dude", "girl", "lol", "babe", "hun", "bestie",
+))
 
 /// Runs a full message through the accent.
 /datum/component/bimbo/proc/bimbofy_message(message, intensity)

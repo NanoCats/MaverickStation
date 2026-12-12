@@ -94,7 +94,7 @@
 /// LustWish palette pink (leadership's palette board)
 #define BIMBO_LUSTWISH_PINK "#E590B9"
 /// Slut collar colors: collar, tag
-#define BIMBO_COLLAR_COLORS "#E590B9#7B48A6"
+#define BIMBO_COLLAR_COLORS "#2C2B32#7B48A6"
 /// The LustWish palette, in the order GAGS channels get it: main charcoal, main purple, pink glow, cool grey, bright violet, deep shadow
 #define BIMBO_LUSTWISH_SUIT_PALETTE list("#2C2B32", "#7B48A6", "#E590B9", "#353D46", "#AD66BE", "#1C1B20")
 /// What an ID card says after the overwrite. Plain cards also turn LustWish black.
