@@ -41,11 +41,11 @@
 	playsound(src, 'sound/machines/beep/twobeep.ogg', 50, FALSE)
 	visible_message(span_warning("[src]'s screen flickers and goes dark."))
 	if(SSticker.HasRoundStarted())
-		minor_announce("AMAS core offline.", "AMAS")
+		minor_announce("Core offline. Automated staffing suspended.", "Automated Management And Staffing:")
 	log_game("AMAS: AI core knocked offline at [AREACOORD(src)].")
 
 /obj/machinery/amas_ai_core/proc/announce_online()
-	minor_announce("AMAS core online! Have a great shift!", "AMAS")
+	minor_announce("Core online at [get_area_name(src, TRUE)]. Automated staffing active.", "Automated Management And Staffing:")
 
 /// Puts the AMAS core on the first free secondary AI spot. Does nothing if every spot is taken.
 /datum/controller/subsystem/amas/proc/install_ai_core()
