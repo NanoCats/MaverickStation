@@ -60,3 +60,23 @@
 #define AMAS_REPAIR_HEAL 20
 /// How long one repair pass takes
 #define AMAS_REPAIR_TIME (5 SECONDS)
+/// How long a botanist automaton takes to water, feed and weed one tray
+#define AMAS_BOTANY_TEND_TIME (3 SECONDS)
+/// How long a botanist automaton takes to harvest, clear or plant one tray
+#define AMAS_BOTANY_WORK_TIME (2 SECONDS)
+/// Water below this share of a tray's tank gets the tray watered
+#define AMAS_BOTANY_WATER_SHARE 0.4
+/// Nutrients below this share of a tray's tank gets the tray fed
+#define AMAS_BOTANY_NUTRIENT_SHARE 0.25
+/// Weeds or pests at this level or above get pulled or sprayed
+#define AMAS_BOTANY_PEST_LEVEL 4
+/// How much of a crop one growing tray is counted as bringing in
+#define AMAS_BOTANY_EXPECTED_YIELD 3
+/// Extra stock of a crop the kitchen asked for by name
+#define AMAS_BOTANY_REQUEST_AMOUNT 5
+/// How long a request from the kitchen stays on the botanist's list
+#define AMAS_BOTANY_REQUEST_TIME (20 MINUTES)
+/// Seeds of each crop a botanist automaton keeps back from its harvests for replanting
+#define AMAS_BOTANY_KEEP_SEEDS 2
+/// Produce a botanist automaton carries before it takes it to the kitchen even with trays still to see to
+#define AMAS_BOTANY_FULL_BAG 15
