@@ -30,9 +30,13 @@ GLOBAL_DATUM(aeri_graffiti_tagger, /datum/aeri_graffiti_tagger)
 		if(is_station_level(spot.z))
 			station_spots += spot
 	spots.Cut()
-	if(!length(station_spots) || !prob(CONFIG_GET(number/maverick_aeri_graffiti_chance)))
+	if(!length(station_spots))
+		return
+	if(!prob(CONFIG_GET(number/maverick_aeri_graffiti_chance)))
+		log_game("Aeri graffiti: rolled no tag this round ([length(station_spots)] station logos).")
 		return
 	var/turf/top_left = pick(station_spots)
+	log_game("Aeri graffiti: tagged the logo at [AREACOORD(top_left)], one of [length(station_spots)] station logos.")
 	for(var/piece in 1 to 6)
 		var/column = (piece - 1) >> 1
 		var/row = (piece - 1) % 2
