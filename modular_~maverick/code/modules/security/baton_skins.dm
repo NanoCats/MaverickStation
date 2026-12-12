@@ -566,6 +566,8 @@
 	/// The actual constructed prize once the roll settles - built once in present_item() and handed
 	/// off as-is on claim, rather than re-rolled a second time
 	var/obj/item/melee/baton/security/skin/rolled_item
+	/// Pending scroll frames, cleared once the result shows so a late frame can't paint over it
+	var/list/scroll_timers = list()
 
 /obj/effect/abstract/mystery_box_item/baton_crate/Initialize(mapload)
 	. = ..()
@@ -575,6 +577,9 @@
 	add_filter("weapon_rays", 3, list("type" = "rays", "size" = 14, "color" = COLOR_SECURITY_RED))
 
 /obj/effect/abstract/mystery_box_item/baton_crate/Destroy()
+	for(var/timer_id in scroll_timers)
+		deltimer(timer_id)
+	scroll_timers = null
 	QDEL_NULL(rolled_item)
 	return ..()
 
@@ -589,7 +594,7 @@
 	while((change_counter + change_delay_delta + change_delay) < choosing_duration)
 		change_delay += change_delay_delta
 		change_counter += change_delay
-		addtimer(CALLBACK(src, PROC_REF(update_random_icon), null), change_counter)
+		scroll_timers += addtimer(CALLBACK(src, PROC_REF(update_random_icon), null), change_counter, TIMER_STOPPABLE)
 
 	addtimer(CALLBACK(src, PROC_REF(present_item)), choosing_duration)
 
@@ -606,12 +611,16 @@
 	loop_icon_changes()
 
 /obj/effect/abstract/mystery_box_item/baton_crate/present_item()
+	for(var/timer_id in scroll_timers)
+		deltimer(timer_id)
+	scroll_timers.Cut()
 	var/datum/baton_model/final_model = pick_weight(possible_models)
 	rolled_item = new /obj/item/melee/baton/security/skin(src, final_model)
 	name = rolled_item.name
 	desc = rolled_item.desc
+	// Show exactly what lands in your hand: the finished skin, in the same state the item is in
 	icon = rolled_item.icon
-	icon_state = "stunbaton"
+	icon_state = rolled_item.icon_state
 
 	var/highest_rarity = baton_higher_rarity(rolled_item.chosen_model.rarity_hex, rolled_item.chosen_skin.rarity_hex)
 	switch(highest_rarity)
@@ -637,16 +646,84 @@
 	claimable = TRUE
 
 // ====================
-// The small briefcase. Fully stands on its own, nothing here edits the base mystery_box class.
+// The small briefcase. While locked it is an ordinary item you can carry, bag or drag around.
+// Using the key on it drops it and unfolds the reveal structure below in its place.
 // ====================
 
-/obj/structure/mystery_box/baton_briefcase
+/obj/item/baton_briefcase
 	name = "baton briefcase"
 	desc = "A small case bearing a Security crest. A label reads: KEY SOLD SEPARATELY FROM CARGO. \
 	<span class='bolddanger'>WARNING: THIS CASE CONTAINS AN ANTI-THEFT EXPLOSIVE. DO NOT FORCE OPEN.</span>"
 	icon = 'icons/obj/storage/case.dmi'
 	icon_state = "lockbox+l"
-	anchored = FALSE
+	inhand_icon_state = "lockbox"
+	lefthand_file = 'icons/mob/inhands/equipment/briefcase_lefthand.dmi'
+	righthand_file = 'icons/mob/inhands/equipment/briefcase_righthand.dmi'
+	w_class = WEIGHT_CLASS_NORMAL
+	max_integrity = 250
+	/// Prevents two keys working on the case at once
+	var/being_opened = FALSE
+
+/obj/item/baton_briefcase/attackby(obj/item/attacking_item, mob/user, params)
+	if(istype(attacking_item, /obj/item/baton_key))
+		unlock(attacking_item, user)
+		return TRUE
+	// Only tools and real weapons count as forcing it. Bumping it with a pen or a bag does nothing.
+	if(attacking_item.tool_behaviour || attacking_item.force >= 5)
+		baton_case_detonate(src, user, attacking_item)
+		qdel(src)
+		return TRUE
+	return ..()
+
+/obj/item/baton_briefcase/emag_act(mob/user, obj/item/card/emag/emag_card)
+	baton_case_detonate(src, user, emag_card)
+	qdel(src)
+	return TRUE
+
+/// Turns the key, then sets the case down and starts the reveal
+/obj/item/baton_briefcase/proc/unlock(obj/item/baton_key/key, mob/user)
+	if(key.being_used || being_opened)
+		return
+	key.being_used = TRUE
+	being_opened = TRUE
+	playsound(src, 'sound/effects/doorcreaky.ogg', 80, FALSE, -1)
+	Shake(3, 0, 0.5 SECONDS)
+	if(!do_after(user, 3.75 SECONDS, src))
+		Shake(3, 0, 0.5 SECONDS)
+		key.being_used = FALSE
+		being_opened = FALSE
+		return
+	var/turf/case_turf = get_turf(src)
+	if(!case_turf)
+		key.being_used = FALSE
+		being_opened = FALSE
+		return
+	qdel(key)
+	var/obj/structure/mystery_box/baton_briefcase/opened_case = new(case_turf)
+	qdel(src)
+	opened_case.open_case(user)
+
+/// Punishes anyone who tries to force a case open without the proper key, or emags it. Shared by the carried case and the opened one.
+/proc/baton_case_detonate(atom/case, mob/living/user, obj/item/attacking_item)
+	playsound(case, 'sound/effects/explosion/explosion1.ogg', 100, TRUE)
+	explosion(case, light_impact_range = 1, flash_range = 2, adminlog = FALSE)
+	if(iscarbon(user))
+		var/mob/living/carbon/victim = user
+		var/held_index = victim.get_held_index_of_item(attacking_item)
+		if(held_index)
+			var/zone = IS_LEFT_INDEX(held_index) ? BODY_ZONE_L_ARM : BODY_ZONE_R_ARM
+			var/obj/item/bodypart/ruined_arm = victim.get_bodypart(zone)
+			ruined_arm?.dismember(BRUTE)
+	case.visible_message(span_danger("[case] detonates in a shower of shrapnel!"))
+
+/// The opened case. It only exists while the reveal plays out, then breaks down once the baton is taken.
+/obj/structure/mystery_box/baton_briefcase
+	name = "baton briefcase"
+	desc = "An open Security baton case, busy choosing a baton."
+	icon = 'icons/obj/storage/case.dmi'
+	icon_state = "lockbox+l"
+	anchored = TRUE
+	density = FALSE
 	max_integrity = 250
 	damage_deflection = 15
 	/// Icon state shown once the case has been forced open or emagged
@@ -666,21 +743,8 @@
 
 /obj/structure/mystery_box/baton_briefcase/attackby(obj/item/attacking_item, mob/user, params)
 	. = ..()
-	if(istype(attacking_item, /obj/item/baton_key))
-		var/obj/item/baton_key/key = attacking_item
-		if(key.being_used)
-			return
-		key.being_used = TRUE
-		playsound(src, 'sound/effects/doorcreaky.ogg', 80, FALSE, -1)
-		Shake(3, 0, 0.5 SECONDS)
-		if(do_after(user, 3.75 SECONDS, src))
-			qdel(attacking_item)
-			open_case(user)
-		else
-			Shake(3, 0, 0.5 SECONDS)
-			key.being_used = FALSE
-		return
-	detonate(user, attacking_item)
+	if(attacking_item.tool_behaviour || attacking_item.force >= 5)
+		detonate(user, attacking_item)
 
 /obj/structure/mystery_box/baton_briefcase/emag_act(mob/user, obj/item/card/emag/emag_card)
 	detonate(user, emag_card)
@@ -688,7 +752,6 @@
 
 /// Case opened properly, start the reveal
 /obj/structure/mystery_box/baton_briefcase/proc/open_case(mob/user)
-	anchored = TRUE
 	Shake(3, 0, 0.5 SECONDS)
 	playsound(src, 'modular_~maverick/sound/effects/mysterybox/baton_crate_open.ogg', 80, FALSE, -1)
 	reveal_prop = new(src)
@@ -714,20 +777,10 @@
 	visible_message(span_notice("[src] breaks down."))
 	deconstruct(disassembled = FALSE)
 
-/// Punishes anyone who tries to force the case open without the proper key, or emags it. Tools or emag alike.
+/// Forcing the opened case still sets off the anti-theft charge
 /obj/structure/mystery_box/baton_briefcase/proc/detonate(mob/living/user, obj/item/attacking_item)
-	playsound(src, 'sound/effects/explosion/explosion1.ogg', 100, TRUE)
-	explosion(src, light_impact_range = 1, flash_range = 2, adminlog = FALSE)
-
-	if(iscarbon(user))
-		var/mob/living/carbon/victim = user
-		var/held_index = victim.get_held_index_of_item(attacking_item)
-		var/zone = IS_LEFT_INDEX(held_index) ? BODY_ZONE_L_ARM : BODY_ZONE_R_ARM
-		var/obj/item/bodypart/ruined_arm = victim.get_bodypart(zone)
-		ruined_arm?.dismember(BRUTE)
-
+	baton_case_detonate(src, user, attacking_item)
 	icon_state = icon_broken
-	visible_message(span_danger("[src] detonates in a shower of shrapnel!"))
 	deconstruct(disassembled = FALSE)
 
 #undef BATON_SKIN_ICON

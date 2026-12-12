@@ -18,12 +18,12 @@
 	cost = 10
 	order_flags = ORDER_GOODY
 	access_view = ACCESS_SECURITY
-	contains = list(/obj/structure/mystery_box/baton_briefcase)
+	contains = list(/obj/item/baton_briefcase)
 
 /datum/supply_pack/security/baton_briefcase_sixpack
 	name = "Baton Briefcase Crate"
 	desc = "A secure crate holding six baton briefcases. Keys sold separately from cargo."
 	cost = CARGO_CRATE_VALUE * 2
 	access_view = ACCESS_SECURITY
-	contains = list(/obj/structure/mystery_box/baton_briefcase = 6)
+	contains = list(/obj/item/baton_briefcase = 6)
 	crate_name = "baton briefcase crate"
