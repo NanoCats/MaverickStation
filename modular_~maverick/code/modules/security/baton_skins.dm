@@ -654,8 +654,8 @@
 	name = "baton briefcase"
 	desc = "A small case bearing a Security crest. A label reads: KEY SOLD SEPARATELY FROM CARGO. \
 	<span class='bolddanger'>WARNING: THIS CASE CONTAINS AN ANTI-THEFT EXPLOSIVE. DO NOT FORCE OPEN.</span>"
-	icon = 'icons/obj/storage/case.dmi'
-	icon_state = "lockbox+l"
+	icon = 'modular_~maverick/icons/obj/storage/baton_case.dmi'
+	icon_state = "baton_case"
 	inhand_icon_state = "lockbox"
 	lefthand_file = 'icons/mob/inhands/equipment/briefcase_lefthand.dmi'
 	righthand_file = 'icons/mob/inhands/equipment/briefcase_righthand.dmi'
@@ -720,14 +720,14 @@
 /obj/structure/mystery_box/baton_briefcase
 	name = "baton briefcase"
 	desc = "An open Security baton case, busy choosing a baton."
-	icon = 'icons/obj/storage/case.dmi'
-	icon_state = "lockbox+l"
+	icon = 'modular_~maverick/icons/obj/storage/baton_case.dmi'
+	icon_state = "baton_case_open"
 	anchored = TRUE
 	density = FALSE
 	max_integrity = 250
 	damage_deflection = 15
 	/// Icon state shown once the case has been forced open or emagged
-	var/icon_broken = "lockbox+b"
+	var/icon_broken = "baton_case_broken"
 	/// Direct reference to the floating reveal prop while active, so grant_weapon() need not search for it
 	var/obj/effect/abstract/mystery_box_item/baton_crate/reveal_prop
 
