@@ -2,6 +2,9 @@
 /datum/amas_watchdog/materials
 	name = "Materials"
 	dispatch_job = /datum/job/shaft_miner
+	dispatch_unit_model = /mob/living/silicon/robot/model/miner
+	dispatch_brain = /datum/amas_brain/mining
+	roundstart_staffing = TRUE
 	/// Only deposits newer than this count toward the target
 	var/window = 20 MINUTES
 	/// Sheets per window the station wants with nobody aboard

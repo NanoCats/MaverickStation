@@ -205,6 +205,9 @@
 		return
 	if(finished && task.still_needed())
 		task.do_job(body)
+		// A job in stages, like carrying a body, keeps going until it is no longer needed
+		if(task.continuous && task.still_needed())
+			return
 	finish_task()
 
 /**
@@ -342,20 +345,29 @@
 
 /datum/amas_brain/proc/on_path_finished(datum/move_loop/has_target/jps/source, list/path)
 	SIGNAL_HANDLER
-	if(length(path))
-		return
 	var/atom/target = source.target
-	INVOKE_ASYNC(src, PROC_REF(give_up), target)
+	if(!length(path))
+		INVOKE_ASYNC(src, PROC_REF(give_up), target)
+		return
+	// The pathfinder walks straight over lava and chasms, so a path through one is no path at all
+	for(var/turf/step as anything in path)
+		if(!amas_turf_is_safe(step, body))
+			INVOKE_ASYNC(src, PROC_REF(give_up), target, TRUE)
+			return
 
 /datum/amas_brain/proc/on_loop_deleted()
 	SIGNAL_HANDLER
 	move_loop = null
 
-/// Counts a failed attempt to reach the target. Past AMAS_MAX_PATH_FAILURES we drop the job.
-/datum/amas_brain/proc/give_up(atom/target)
+/// Counts a failed attempt to reach the target. Past AMAS_MAX_PATH_FAILURES we drop the job. A hopeless target, like one past lava, is dropped at once.
+/datum/amas_brain/proc/give_up(atom/target, hopeless = FALSE)
 	if(isnull(target))
 		return
-	unreachable[REF(target)] += 1
+	if(hopeless)
+		stop_moving()
+		unreachable[REF(target)] = AMAS_MAX_PATH_FAILURES
+	else
+		unreachable[REF(target)] += 1
 	if(unreachable[REF(target)] < AMAS_MAX_PATH_FAILURES)
 		return
 	log_game("AMAS: [body.real_name] could not reach [target] at [AREACOORD(target)] and gave up on it.")

@@ -198,3 +198,145 @@
 	qdel(automaton)
 	data = panel.ui_data(null)
 	TEST_ASSERT_NULL(data["selected"], "A deleted body stayed selected.")
+
+/// A paramedic automaton revives a fresh body, puts a body past saving in the morgue, and leaves machines to Robotics
+/datum/unit_test/amas_paramedic_recovery
+
+/datum/unit_test/amas_paramedic_recovery/Run()
+	TEST_ASSERT_EQUAL(GLOB.amas_job_brains[/datum/job/paramedic], /datum/amas_brain/paramedic, "Paramedics do not get the paramedic brain.")
+	var/datum/job/paramedic = SSjob.get_job_type(/datum/job/paramedic)
+	var/mob/living/carbon/human/automaton = create_amas_automaton(run_loc_floor_bottom_left, paramedic)
+	allocated += automaton
+	var/datum/amas_brain/paramedic/brain = new(automaton, run_loc_floor_bottom_left, null, paramedic)
+	brain.paused = TRUE // Driven by hand below
+	TEST_ASSERT_NOTNULL(locate(/obj/item/defibrillator) in automaton.get_all_contents(), "The paramedic came without a defibrillator.")
+
+	var/mob/living/carbon/human/patient = allocate(/mob/living/carbon/human/consistent, get_step(run_loc_floor_bottom_left, EAST))
+	patient.mind_initialize()
+	patient.death()
+	TEST_ASSERT_EQUAL(patient.stat, DEAD, "The patient did not die.")
+	TEST_ASSERT(amas_needs_recovery(patient), "A dead crew member lying out did not need recovery.")
+	TEST_ASSERT(amas_can_revive(patient), "A fresh body could not be revived (defib check [patient.can_defib()]).")
+	TEST_ASSERT(!amas_needs_treatment(patient), "A dead body counted as a patient for the doctor.")
+	var/datum/amas_task/recover_body/reviving = new(brain)
+	reviving.patient = patient
+	reviving.target = patient
+	reviving.revive(automaton)
+	TEST_ASSERT_NOTEQUAL(patient.stat, DEAD, "The paramedic did not bring the body back. Health [patient.health].")
+	qdel(reviving)
+
+	var/mob/living/carbon/human/lost = allocate(/mob/living/carbon/human/consistent, run_loc_floor_top_right)
+	lost.mind_initialize()
+	ADD_TRAIT(lost, TRAIT_DEFIB_BLACKLISTED, TRAIT_GENERIC)
+	lost.death()
+	TEST_ASSERT(!amas_can_revive(lost), "A body that cannot be defibrillated counted as revivable.")
+	var/turf/morgue_spot = locate(run_loc_floor_bottom_left.x + 1, run_loc_floor_bottom_left.y + 2, run_loc_floor_bottom_left.z)
+	var/obj/structure/bodycontainer/morgue/morgue = allocate(/obj/structure/bodycontainer/morgue, morgue_spot)
+	morgue.setDir(EAST)
+	morgue.open()
+	COOLDOWN_RESET(morgue, open_close_cd)
+	var/datum/amas_task/recover_body/storing = new(brain)
+	storing.patient = lost
+	storing.destination = morgue
+	storing.store(automaton)
+	TEST_ASSERT_EQUAL(lost.loc, morgue, "The body past saving did not end up in the morgue tray.")
+	TEST_ASSERT(!amas_needs_recovery(lost), "A body in the morgue still needed recovery.")
+	qdel(storing)
+
+	var/mob/living/carbon/human/broken = create_amas_automaton(get_step(run_loc_floor_top_right, WEST), paramedic)
+	allocated += broken
+	broken.mind_initialize()
+	broken.death()
+	TEST_ASSERT(amas_is_robotic(broken), "An automaton did not count as a machine.")
+	TEST_ASSERT(amas_needs_recovery(broken), "A broken automaton outside Robotics did not need recovery.")
+	TEST_ASSERT(!amas_can_revive(broken), "A broken automaton counted as revivable with a defibrillator.")
+
+/// A paramedic automaton carries a crew monitor, finds far away people only through suit sensors, and sometimes patrols the whole station
+/datum/unit_test/amas_paramedic_monitor
+
+/datum/unit_test/amas_paramedic_monitor/Run()
+	var/datum/job/paramedic = SSjob.get_job_type(/datum/job/paramedic)
+	var/mob/living/carbon/human/automaton = create_amas_automaton(run_loc_floor_bottom_left, paramedic)
+	allocated += automaton
+	var/datum/amas_brain/paramedic/brain = new(automaton, run_loc_floor_bottom_left, null, paramedic)
+	brain.paused = TRUE
+	TEST_ASSERT(brain.has_crew_monitor(), "The paramedic came without a crew monitor.")
+
+	var/mob/living/carbon/human/near = allocate(/mob/living/carbon/human/consistent, get_step(run_loc_floor_bottom_left, EAST))
+	TEST_ASSERT(brain.can_locate(near), "The paramedic could not find someone standing next to it.")
+
+	var/turf/far_spot = locate(run_loc_floor_bottom_left.x + AMAS_PARAMEDIC_SIGHT_RANGE + 5, run_loc_floor_bottom_left.y, run_loc_floor_bottom_left.z)
+	TEST_ASSERT_NOTNULL(far_spot, "No turf far enough away for the test.")
+	var/mob/living/carbon/human/far = allocate(/mob/living/carbon/human/consistent, far_spot)
+	TEST_ASSERT(!brain.can_locate(far), "The paramedic found someone out of sight with no suit sensors.")
+
+	var/obj/item/clothing/under/sensor_test/under = allocate(/obj/item/clothing/under/sensor_test)
+	far.equip_to_slot_or_del(under, ITEM_SLOT_ICLOTHING)
+	under.set_sensor_mode(SENSOR_VITALS)
+	TEST_ASSERT(!brain.can_locate(far), "The paramedic found someone whose sensors do not give a location.")
+	under.set_sensor_mode(SENSOR_COORDS)
+	TEST_ASSERT(brain.can_locate(far), "The paramedic did not find someone with tracking sensors on its monitor.")
+
+	var/obj/item/sensor_device/monitor = locate() in automaton.get_all_contents()
+	qdel(monitor)
+	TEST_ASSERT(!brain.has_crew_monitor(), "The crew monitor was not removed.")
+	TEST_ASSERT(!brain.can_locate(far), "The paramedic found someone far away without its crew monitor.")
+	TEST_ASSERT(brain.can_locate(near), "The paramedic lost track of someone next to it without its crew monitor.")
+
+	var/list/patrol_area_types = list()
+	for(var/i in 1 to 40)
+		patrol_area_types |= brain.get_patrol_area_types()
+	var/wide = FALSE
+	for(var/area_type in patrol_area_types)
+		if(!ispath(area_type, /area/station/hallway) && !ispath(area_type, /area/station/commons) && !ispath(area_type, /area/station/medical))
+			wide = TRUE
+			break
+	TEST_ASSERT(wide, "The paramedic never patrolled outside the halls and medbay.")
+
+/// A mining unit digs ore into its satchel, refuses paths over lava, heads home when full, and is the unit sent for materials
+/datum/unit_test/amas_miner
+
+/datum/unit_test/amas_miner/Run()
+	var/datum/amas_watchdog/materials/watchdog = SSamas.watchdogs[/datum/amas_watchdog/materials]
+	TEST_ASSERT_EQUAL(watchdog.dispatch_unit_model, /mob/living/silicon/robot/model/miner, "The materials watchdog does not build mining units.")
+	TEST_ASSERT_EQUAL(watchdog.dispatch_brain, /datum/amas_brain/mining, "The materials watchdog does not give its units the mining brain.")
+
+	// A plain cyborg switched over without the animation, since the model subtypes keep transforming after the test ends
+	var/mob/living/silicon/robot/unit = allocate(/mob/living/silicon/robot, run_loc_floor_bottom_left)
+	unit.model.transform_to(/obj/item/robot_model/miner, forced = TRUE, transform = FALSE)
+	TEST_ASSERT(istype(unit.model, /obj/item/robot_model/miner), "The test cyborg did not become a mining cyborg.")
+	var/datum/job/miner_job = SSjob.get_job_type(/datum/job/shaft_miner)
+	var/datum/amas_brain/mining/brain = new(unit, run_loc_floor_bottom_left, null, miner_job)
+	brain.paused = TRUE // Driven by hand below
+	TEST_ASSERT_NOTNULL(brain.get_ore_satchel(), "The mining unit has no ore satchel.")
+	TEST_ASSERT_EQUAL(brain.get_ore_load(), 0, "The mining unit started with ore.")
+
+	var/turf/rock_spot = get_step(run_loc_floor_bottom_left, EAST)
+	var/rock_spot_type = rock_spot.type
+	var/turf/closed/mineral/iron/rock = rock_spot.ChangeTurf(/turf/closed/mineral/iron)
+	TEST_ASSERT(amas_rock_is_exposed(rock, unit), "A rock next to open floor did not count as exposed.")
+	var/datum/amas_task/mining_trip/task = new(brain)
+	task.dig_spot = rock
+	task.target = rock
+	task.arrived_at = world.time
+	task.dig(unit)
+	var/turf/dug = get_step(run_loc_floor_bottom_left, EAST)
+	TEST_ASSERT(!istype(dug, /turf/closed/mineral), "Drilling left the rock standing.")
+	TEST_ASSERT(brain.get_ore_load() > 0, "Drilling an iron rock put no ore in the satchel.")
+	TEST_ASSERT_NULL(task.get_return_reason(), "The unit wanted to head home after one rock: [task.get_return_reason()].")
+
+	new /obj/item/stack/ore/iron(run_loc_floor_bottom_left, AMAS_MINER_LOAD)
+	task.collect_ore(unit)
+	TEST_ASSERT_NOTNULL(task.get_return_reason(), "A unit with a full load did not want to head home.")
+	qdel(task)
+
+	var/turf/lava_spot = get_step(run_loc_floor_bottom_left, NORTH)
+	var/lava_spot_type = lava_spot.type
+	lava_spot.ChangeTurf(/turf/open/lava/smooth)
+	lava_spot = get_step(run_loc_floor_bottom_left, NORTH)
+	TEST_ASSERT(!amas_turf_is_safe(lava_spot, unit), "Open lava counted as safe to walk on.")
+	brain.give_up(lava_spot, hopeless = TRUE)
+	TEST_ASSERT(!brain.is_reachable(lava_spot), "A target past lava was not given up on at once.")
+
+	lava_spot.ChangeTurf(lava_spot_type)
+	dug.ChangeTurf(rock_spot_type)

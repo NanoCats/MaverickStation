@@ -101,12 +101,14 @@
 /datum/amas_task/recharge
 	name = "Recharging"
 	continuous = TRUE
+	/// The task only starts when the cell is below this percentage
+	var/start_below = AMAS_RECHARGE_START
 
 /datum/amas_task/recharge/get_candidates()
 	return SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/recharge_station)
 
 /datum/amas_task/recharge/pick_target()
-	if(brain.get_charge_percent() >= AMAS_RECHARGE_START)
+	if(brain.get_charge_percent() >= start_below)
 		return FALSE
 	return ..()
 
@@ -152,3 +154,15 @@
 		return
 	log_activity("Cell at [get_charge_percent()]%, dropping work to recharge.")
 	give_task(recharge)
+
+/// Whether this body knows where someone is. Most brains know about everyone; some only find people they can track or see.
+/datum/amas_brain/proc/can_locate(mob/living/person)
+	return TRUE
+
+/// Keeps only the people this body knows the whereabouts of
+/datum/amas_brain/proc/filter_locatable(list/people)
+	var/list/found = list()
+	for(var/mob/living/person as anything in people)
+		if(can_locate(person))
+			found += person
+	return found
