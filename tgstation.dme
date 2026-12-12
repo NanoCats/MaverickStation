@@ -10855,6 +10855,7 @@
 #include "modular_~maverick\code\modules\bimbo\bimbo_attack.dm"
 #include "modular_~maverick\code\modules\bimbo\bimbo_body.dm"
 #include "modular_~maverick\code\modules\bimbo\bimbo_brainmelt.dm"
+#include "modular_~maverick\code\modules\bimbo\bimbo_cheerleader.dm"
 #include "modular_~maverick\code\modules\bimbo\bimbo_component.dm"
 #include "modular_~maverick\code\modules\bimbo\bimbo_cripples.dm"
 #include "modular_~maverick\code\modules\bimbo\bimbo_hardcore.dm"

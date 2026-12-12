@@ -140,3 +140,11 @@
 	TEST_ASSERT_EQUAL(spare.assignment, "Assistant", "A spare ID in the bag turned")
 	TEST_ASSERT_EQUAL(crew_card.assignment, "Cargo Technician", "Someone else's card turned")
 	TEST_ASSERT_EQUAL(target.wear_neck.name, "collar - [BIMBO_ID_ASSIGNMENT]", "The collar name is redundant or wrong")
+
+/// Cheerleader outfits fit the look, so the reality overwrite leaves them on.
+/datum/unit_test/bimbo_keeps_cheerleader
+
+/datum/unit_test/bimbo_keeps_cheerleader/Run()
+	for(var/path in list(/obj/item/clothing/under/costume/ba_cheerleader, /obj/item/clothing/under/syndicate/ba_cheerleader, /obj/item/clothing/gloves/ba_cheerleader/command, /obj/item/clothing/shoes/sneakers/ba_cheerleader))
+		var/obj/item/piece = allocate(path)
+		TEST_ASSERT(is_thematic_piece(piece), "[path] is not kept by the Bimbo overwrite")
