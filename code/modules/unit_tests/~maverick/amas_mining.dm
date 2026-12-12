@@ -35,6 +35,7 @@
 	TEST_ASSERT_NOTNULL(spot, "The miner found nowhere to back off to.")
 	TEST_ASSERT(get_dist(spot, critter) > get_dist(automaton, critter), "The miner's retreat spot was no further from the threat.")
 
+	TEST_ASSERT(ISADVANCEDTOOLUSER(automaton), "The automaton frame cannot use tools or pull a trigger.")
 	// And it shoots back with the accelerator in hand. It only charges once held, so charge it here instead of waiting.
 	var/obj/item/gun/energy/recharge/kinetic_accelerator/gun = brain.get_kinetic_gun()
 	TEST_ASSERT_NOTNULL(gun, "The miner could not take its kinetic accelerator in hand.")
