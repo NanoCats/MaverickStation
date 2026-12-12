@@ -68,3 +68,6 @@ MAVERICK_AERI_GRAFFITI_CHANCE 50
 MAVERICK_CARGO_MARKED_BAYS 1
 ## Uncomment to turn AMAS off entirely. No watchdogs run and no automatons are dispatched.
 #MAVERICK_AMAS_DISABLED
+## Uncomment to bring back the upstream job restrictions (negative quirks, augments, missing hands, missing languages, species lists).
+## Off by default, so every job is open to every character. The flavor text requirement is separate and unchanged.
+#MAVERICK_JOB_RESTRICTIONS

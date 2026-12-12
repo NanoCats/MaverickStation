@@ -13,3 +13,6 @@
 
 /// Turns the old hexacrocin overdose bimbo trauma back on. Off by default, the overdose feeds the bimbo component instead.
 /datum/config_entry/flag/maverick_legacy_bimbo_trauma
+
+/// Brings back the upstream job restrictions: negative quirks, augments, missing hands, missing languages and species lists. Off by default, so every job is open to every character
+/datum/config_entry/flag/maverick_job_restrictions
