@@ -48,13 +48,13 @@ To add a job: write its tasks, a brain that lists them, add the job to `GLOB.ama
 
 ### Security
 
-AMAS security keeps a GTA style wanted level, 0 to 6 stars, on anyone it has charges on. The stars show in the top right of that player's screen.
+AMAS security keeps a GTA style wanted level, 0 to 6 stars, on anyone it has charges on. The stars show in the top right of that player's screen. They are white while security can see you, grey while it searches, flashing as the search runs out and red at six. When the search ends they leave the screen, and the charges stay.
 
 - Crimes only reach AMAS when an AMAS body sees them. Cameras and the AI never report. An AMAS officer who sees a crime lays the charge at once. Anyone else starts a radio call (a filling triangle over its head); the charge lands after 6 seconds unless the witness is hurt, knocked down, grabbed or jammed.
 - Assault is 2 stars, assault on an officer 3, murder 4. One light hit is forgiven, a second within 20 seconds or one heavy hit is assault. Hitting back at an attacker, shoves, and fighting someone already wanted are not crimes. Violence on top of 3 stars or more adds a star.
 - Friendly fire on an AMAS body: a warning, a firmer warning, then it turns hostile and reports it. Grudges fade with peace and stay with that body.
 - Weapons: a gun without a weapons permit is 1 star after a warning, 2 if it stays out. Plasma cutters, PKAs and crushers are fine for supply staff and permit holders, and count as weapons once used on a person.
-- Officers arrest from 2 stars: disabler shots at range, baton up close, cuffs, then a free brig cell with 2 minutes per star on the timer. 4 stars or more means the permabrig. With no free cell, they are let go with the charges standing. Lethal shots from 4 stars, reinforcements by pod at 5.
+- Officers arrest from 2 stars: disabler shots at range, baton up close, cuffs, then a free brig cell with 2 minutes per star on the timer. Booking sends contraband and dangerous items to the evidence locker and the rest of the prisoner's things (bag, belt, pockets, ID, headset, coat, hat, gloves) to a brig locker that unlocks on release. 4 stars or more means the permabrig. With no free cell, they are let go with the charges standing. Lethal shots from 4 stars, reinforcements by pod at 5.
 - 6 stars: red stars, a station announcement, and the Justice Enforcer Team in pods. They shoot on sight, never take surrender, and leave once the target is dead or cleared, with a green ALL CLEAR banner.
 - Someone with 4 stars or more who leaves the station level is on the run. Staying in one place there for the track down time (10 minutes) brings a kill squad.
 - Charges go into the crew records. Player security clearing, discharging or paroling the record ends it, and a warrant set by hand gets picked up by AMAS officers.
