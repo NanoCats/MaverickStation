@@ -46,3 +46,13 @@ MAVERICK_AUTOMAPPER_DISABLED metastation_blacksmith
 
 ## Minutes an unpaid citation has before it becomes a Fine Evasion crime and sets arrest status. 0 turns fine evasion off.
 MAVERICK_FINE_EVASION_MINUTES 10
+
+## Respawn. Dead players and observers can use the Respawn verb in the OOC tab to go back to the lobby and join again.
+## 0 = off, 1 = respawn as any character, 2 = respawn only as a character you have not played yet this round.
+## Admins can cycle this mid-round with the Toggle Respawn verb.
+ALLOW_RESPAWN 2
+
+## How long a player must be dead before Respawn works, in deciseconds (600 is 1 minute, 9000 is 15 minutes).
+## Admins can change it mid-round with the Set Respawn Delay verb.
+## Note: RESPAWN_GRACE_PERIOD in bubbers/bubbers_config.txt skips this wait for the first part of the round.
+RESPAWN_DELAY 9000
