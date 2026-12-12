@@ -234,6 +234,21 @@
 	qdel(syringe_gun)
 	qdel(tag_gun)
 
+	// Mining tools stay in mining and on the mining shuttle, and get taken in anywhere else
+	var/obj/item/gun/energy/recharge/kinetic_accelerator/pka = allocate(/obj/item/gun/energy/recharge/kinetic_accelerator, gun_turf)
+	var/obj/item/kinetic_crusher/crusher = allocate(/obj/item/kinetic_crusher, gun_turf)
+	var/obj/item/gun/energy/plasmacutter/cutter = allocate(/obj/item/gun/energy/plasmacutter, gun_turf)
+	TEST_ASSERT(amas_is_loose_contraband(pka), "A PKA left in medbay is not taken in.")
+	for(var/mining_area in list(/area/station/cargo/miningoffice, /area/mine/production, /area/shuttle/mining))
+		var/area/place = new mining_area
+		set_turf_to_area(gun_turf, place)
+		for(var/obj/item/tool as anything in list(pka, crusher, cutter))
+			TEST_ASSERT(!amas_is_loose_contraband(tool), "\The [tool] in [mining_area] was treated as contraband.")
+	set_turf_to_area(gun_turf, medbay)
+	qdel(pka)
+	qdel(crusher)
+	qdel(cutter)
+
 	// A tank bomb is disarmed before it is taken, but science may keep one
 	var/area/station/science/ordnance/ordnance = new
 	set_turfs_to_area(list(gun_turf), ordnance)

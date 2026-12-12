@@ -25,7 +25,7 @@ GLOBAL_LIST_INIT(amas_harmless_guns, typecacheof(list(
 		return istype(item, /obj/item/transfer_valve) || istype(item, /obj/item/grenade)
 	if(istype(place, /area/station/medical))
 		return istype(item, /obj/item/grenade/chem_grenade) || istype(item, /obj/item/gun/syringe) || istype(item, /obj/item/gun/medbeam)
-	if(istype(place, /area/station/cargo) || istype(place, /area/mine) || istype(place, /area/lavaland))
+	if(istype(place, /area/station/cargo) || istype(place, /area/mine) || istype(place, /area/lavaland) || istype(place, /area/icemoon) || istype(place, /area/shuttle/mining))
 		return is_type_in_typecache(item, GLOB.amas_tool_weapons)
 	if(istype(place, /area/station/command/heads_quarters))
 		return istype(item, /obj/item/gun)
