@@ -31,6 +31,7 @@ A brain runs one body, a cyborg or an automaton. It has a list of task types in 
 - Engineering unit (cyborg): recharge at a cyborg charger, solar tracking, SMES setup, replace broken or burnt out lights, patrol.
 - Station engineer (automaton): same as the cyborg minus recharging. It starts with a light replacer and glass.
 - Janitor (automaton): mops messes within 12 tiles, otherwise patrols.
+- Cargo technician (automaton): switches on the Auto Deliver tag of manifested crates in the cargo bay when a MULEbot is free to take them, and carries private order cases to the cargo lobby. The logistics watchdog sends one when crates or order cases pile up.
 - Medical doctor (automaton): treats crew in crit anywhere on the station, and hurt or bleeding crew who are in medbay. Treatment takes 5 seconds and heals a fixed amount, like a pack of gauze and a kit would.
 - Every other job (automaton): patrols its department, the halls and the common rooms.
 
@@ -39,6 +40,16 @@ A brain runs one body, a cyborg or an automaton. It has a list of task types in 
 Every brain keeps a short activity log and a "doing" line with the reason behind it. Ghosts and admins see the doing line when they examine a body. A target a body could not reach is given up on after a few tries, and a cancelled target is left alone for 5 minutes.
 
 To add a job: write its tasks, a brain that lists them, add the job to `GLOB.amas_job_brains`, and if AMAS should send it by itself, a watchdog that measures the function and names the brain in `dispatch_automaton_brain` (or `dispatch_unit_model` and `dispatch_brain` for a cyborg).
+
+### MULEbots
+
+Mapped MULEbots are swapped for `/mob/living/basic/bot/mulebot/custom` at mapload, and the cargo crate sells that type. The custom MULE does Auto Deliver jobs when nobody is driving it (no player, no pAI) and it is not emagged. Personality MULEs and the GHOULbot are left alone.
+
+- Crates from departmental orders get an Auto Deliver tag (`/datum/component/mule_auto_delivery`), switched on. Crates ordered by crew get one switched off; it only works while the manifest is attached. Cargo staff toggle it with Alt-Right-Click, and the tag comes off when the crate is opened.
+- A free MULE fetches the nearest tagged crate in the cargo bay or on the docked supply shuttle, then tries a ladder of drop spots: a delivery beacon in the area, the room itself, the hallway outside, and if all fail it brings the crate home and radios why.
+- For the trip it borrows the crate's access and the access of the destination's doors, never armory, captain, AI upload, vault or HoS. The pass is taken back when the job ends.
+- It radios only deliveries, returns and "I need help! Problem with X at Y!". Other lines are local chatter.
+- Emag fully hacks it. Its speed follows its motor wires and stays right after a player leaves or it gets hit.
 
 ### Staffing
 
