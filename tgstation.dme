@@ -10856,6 +10856,7 @@
 #include "modular_~maverick\code\modules\carwo_revival\carwo_designs.dm"
 #include "modular_~maverick\code\modules\carwo_revival\carwo_gags.dm"
 #include "modular_~maverick\code\modules\carwo_revival\carwo_he_grenade.dm"
+#include "modular_~maverick\code\modules\client\new_slot_reset.dm"
 #include "modular_~maverick\code\modules\client\quirk_reset_loop.dm"
 #include "modular_~maverick\code\modules\clothing\restored_clothing.dm"
 #include "modular_~maverick\code\modules\clothing\spacesuit_cell_hud.dm"
