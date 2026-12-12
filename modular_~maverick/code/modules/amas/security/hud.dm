@@ -1,7 +1,8 @@
 /**
  * What the wanted system puts on people's screens.
  *
- * The wanted person sees six stars in the top right corner: gold and solid while units are on them, flashing while
+ * The wanted person sees six star badges in the top right corner, flat dark hexagons in the style of a phone UI:
+ * a gold rim and white star while units are on them, flashing while
  * units search for them, red and solid at six stars.
  *
  * Everyone sees a banner across the top of the screen during the worst of it, Payday style: yellow while security
