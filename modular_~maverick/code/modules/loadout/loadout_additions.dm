@@ -8,7 +8,7 @@
 	name = "Schoolgirl Uniform (Colorable)"
 	item_path = /obj/item/clothing/under/costume/seifuku
 
-/datum/loadout_item/toys/lewd/nice_goggles
+/datum/loadout_item/glasses/nice_goggles
 	name = "Surprisingly Nice Looking Goggles"
 	item_path = /obj/item/clothing/glasses/nice_goggles
 
