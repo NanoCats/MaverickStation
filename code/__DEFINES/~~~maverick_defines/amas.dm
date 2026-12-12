@@ -92,3 +92,69 @@
 #define AMAS_BOTANY_KEEP_SEEDS 2
 /// Produce a botanist automaton carries before it takes it to the kitchen even with trays still to see to
 #define AMAS_BOTANY_FULL_BAG 15
+
+// AMAS wanted system and security units
+
+/// The most stars anyone can have
+#define AMAS_STARS_MAX 6
+/// Stars at which AMAS security may use lethal force
+#define AMAS_STARS_LETHAL 4
+/// Stars at which AMAS calls in outside help
+#define AMAS_STARS_REINFORCEMENTS 5
+/// Stars at which the Justice Enforcer Team locks on
+#define AMAS_STARS_LOCK_ON 6
+/// Stars at which leaving the station only puts you on the run
+#define AMAS_STARS_ON_THE_RUN 4
+/// How far AMAS bodies see a crime from
+#define AMAS_WITNESS_RANGE 7
+/// How long a witness takes to radio in a crime
+#define AMAS_WITNESS_CALL_TIME (6 SECONDS)
+/// How many frames the witness call icon has, past the empty one
+#define AMAS_WITNESS_CALL_FRAMES 8
+/// Someone seen by security this recently is in pursuit. Past that, units are searching.
+#define AMAS_PURSUIT_MEMORY (5 SECONDS)
+/// How long units search for someone they lost, per star
+#define AMAS_SEARCH_TIME_PER_STAR (40 SECONDS)
+/// Hits on the same person within this window count as an attack, not an accident
+#define AMAS_ASSAULT_WINDOW (20 SECONDS)
+/// Someone hit by their victim this recently was defending themselves
+#define AMAS_SELF_DEFENSE_WINDOW (30 SECONDS)
+/// A weapon with at least this much force makes one hit severe
+#define AMAS_SEVERE_FORCE 18
+/// Grievance points at which a unit warns firmly
+#define AMAS_GRIEVANCE_FIRM 1.5
+/// Grievance points at which a unit turns hostile
+#define AMAS_GRIEVANCE_HOSTILE 3
+/// How long it takes one grievance point to fade during peace
+#define AMAS_GRIEVANCE_DECAY (45 SECONDS)
+/// How long a unit stays hostile after the last hit
+#define AMAS_HOSTILE_TIME (2 MINUTES)
+/// How long someone has to put an unpermitted weapon away after a warning
+#define AMAS_WEAPON_WARN_TIME (10 SECONDS)
+/// How long before the same unit warns the same person about a weapon again
+#define AMAS_WEAPON_WARN_COOLDOWN (3 MINUTES)
+/// Brig time per star for a cell sentence
+#define AMAS_BRIG_TIME_PER_STAR (2 MINUTES)
+/// How long an emagged AMAS cyborg serves whoever emagged it before it shuts down
+#define AMAS_EMAG_LOYALTY_TIME (5 MINUTES)
+/// How long the green ALL CLEAR banner stays up
+#define AMAS_ALL_CLEAR_TIME (30 SECONDS)
+/// Default for how long someone on the run may stay in one place before the law tracks them down
+#define AMAS_TRACK_DOWN_TIME (10 MINUTES)
+/// How far someone on the run has to move to reset the track-down clock
+#define AMAS_ON_THE_RUN_MOVE_RANGE 15
+/// Justice Enforcers sent when someone gets six stars
+#define AMAS_ENFORCER_TEAM_SIZE 4
+/// Justice Enforcers sent to track down someone on the run
+#define AMAS_KILL_SQUAD_SIZE 2
+/// Officers sent as outside help at five stars
+#define AMAS_REINFORCEMENT_COUNT 2
+
+/// Public safety banners
+#define AMAS_BANNER_NONE null
+#define AMAS_BANNER_ASSAULT "assault"
+#define AMAS_BANNER_LOCKED_ON "locked_on"
+#define AMAS_BANNER_ALL_CLEAR "all_clear"
+
+/// From /mob/living/silicon/robot/emag_act() when an emag subverts the unit: (mob/user)
+#define COMSIG_AMAS_UNIT_EMAGGED "amas_unit_emagged"

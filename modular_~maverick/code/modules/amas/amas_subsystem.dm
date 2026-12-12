@@ -33,6 +33,8 @@ SUBSYSTEM_DEF(amas)
 	for(var/watchdog_type in subtypesof(/datum/amas_watchdog))
 		watchdogs[watchdog_type] = new watchdog_type
 	RegisterSignal(SSticker, COMSIG_TICKER_ROUND_STARTING, PROC_REF(on_round_starting))
+	RegisterSignal(SSdcs, COMSIG_GLOB_JOB_AFTER_SPAWN, PROC_REF(on_job_after_spawn))
+	RegisterSignal(SSdcs, COMSIG_GLOB_MOB_LOGGED_IN, PROC_REF(on_mob_logged_in))
 	return SS_INIT_SUCCESS
 
 /datum/controller/subsystem/amas/proc/on_round_starting()
@@ -45,6 +47,8 @@ SUBSYSTEM_DEF(amas)
 		var/datum/amas_watchdog/watchdog = watchdogs[watchdog_type]
 		watchdog.evaluate()
 	keep_headcounts()
+	check_lock_ons()
+	prune_hit_ledger()
 
 /datum/controller/subsystem/amas/stat_entry(msg)
 	msg = "W:[length(watchdogs)]|A:[length(automatons)]|U:[length(units)][paused ? "|PAUSED" : ""]"

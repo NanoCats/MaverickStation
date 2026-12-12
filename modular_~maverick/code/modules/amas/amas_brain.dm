@@ -67,6 +67,7 @@
 	STOP_PROCESSING(SSprocessing, src)
 	stop_moving()
 	end_task()
+	QDEL_NULL(calling_in)
 	SSamas.unregister_brain(src)
 	body = null
 	home = null
@@ -83,6 +84,7 @@
 		SSamas.register_unit(body, src)
 	else
 		SSamas.register_automaton(body, src)
+	watch_attacks()
 
 /datum/amas_brain/proc/on_body_deleted()
 	SIGNAL_HANDLER
@@ -163,6 +165,7 @@
 	if(check_recall())
 		return
 
+	check_danger()
 	check_urgent()
 
 	if(isnull(current_task))
@@ -175,6 +178,10 @@
 
 	if(!current_task.still_needed())
 		finish_task()
+		return
+
+	// Some jobs are done from where we stand, like shooting
+	if(current_task.act_from_range(body))
 		return
 
 	if(!body.Adjacent(current_task.target))
@@ -474,3 +481,7 @@
 /// Checked all through a timed job. Return FALSE to stop it early.
 /datum/amas_task/proc/can_keep_working()
 	return TRUE
+
+/// Called every tick before the body walks to the target. Return TRUE if the task acted from where the body stands, so it does not walk this tick.
+/datum/amas_task/proc/act_from_range(mob/living/worker)
+	return FALSE
