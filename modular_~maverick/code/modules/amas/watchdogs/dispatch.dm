@@ -1,6 +1,7 @@
 /**
- * Watches whether anyone directs the AMAS officers and medics on duty. With AMAS responders aboard and no player
- * warden, AMAS sends a warden automaton to sit at the crew monitor and dispatch them.
+ * Watches whether anyone directs the AMAS officers on duty. With AMAS officers aboard and no player warden, AMAS sends
+ * a warden automaton to sit at the crew monitor and dispatch them. Medics need no dispatcher: they watch their own
+ * crew monitors.
  */
 /datum/amas_watchdog/dispatch
 	name = "Dispatch"
@@ -18,10 +19,10 @@
 	for(var/datum/amas_brain/brain as anything in SSamas.all_brains())
 		if(brain.leaving || brain.body.stat == DEAD || istype(brain, /datum/amas_brain/security/warden))
 			continue
-		if(istype(brain, /datum/amas_brain/medical) || istype(brain, /datum/amas_brain/paramedic) || istype(brain, /datum/amas_brain/security))
+		if(istype(brain, /datum/amas_brain/security))
 			responders++
 	if(!responders)
-		status_text = "No AMAS officers or medics to direct"
+		status_text = "No AMAS officers to direct"
 		return 1
-	status_text = "[responders] AMAS [responders == 1 ? "responder" : "responders"] and nobody at the warden's desk"
+	status_text = "[responders] AMAS [responders == 1 ? "officer" : "officers"] and nobody at the warden's desk"
 	return 0

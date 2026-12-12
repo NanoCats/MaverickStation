@@ -1,12 +1,13 @@
 /**
- * The warden automaton: AMAS dispatch.
+ * The warden automaton: security dispatch.
  *
  * It sits at the crew monitor in the warden's office and works from what a player warden would see: suit sensors and
- * the radio. When someone's sensors drop to critical or dead, it calls it in on the medical channel and sends a medic,
- * or a paramedic for a body. When the vitals show brute or burn injuries, it also sends an officer to look for whoever
- * did it. Crew who call for help on the security channel, or call for security on the common channel, get an officer
- * sent to the room they name, or to where their sensors put them. It also tells officers where a wanted suspect's
- * sensors show them, so a search starts in the right place.
+ * the radio. When someone's sensors drop to critical or dead with brute or burn injuries on their vitals, it sends an
+ * officer to look for whoever did it. Crew who call for help on the security channel, or call for security on the
+ * common channel, get an officer sent to the room they name, or to where their sensors put them. It also tells officers
+ * where a wanted suspect's sensors show them, so a search starts in the right place.
+ *
+ * Medical calls are not its job: AMAS medics watch their own crew monitors and answer calls for a medic themselves.
  *
  * Away from its post it reads its handheld crew monitor. Without either, it is blind. It is still a security officer,
  * so it arrests suspects that walk past its desk.
@@ -79,8 +80,8 @@
 	work_incidents()
 
 /**
- * One look at the crew monitor. Anyone whose sensors just dropped to critical or dead gets called in, and the
- * vitals decide whether security goes too.
+ * One look at the crew monitor. Anyone whose sensors just dropped to critical or dead with fight injuries on their
+ * vitals gets an officer sent to where they fell.
  */
 /datum/amas_brain/security/warden/proc/watch_sensors()
 	for(var/datum/weakref/key as anything in sensor_states.Copy())
@@ -97,22 +98,17 @@
 		sensor_states[key] = state
 		if(state == old_state || (state != AMAS_SENSOR_CRITICAL && state != AMAS_SENSOR_DEAD))
 			continue
-		report_down(person, state, old_state)
+		report_assault(person, state, old_state)
 	pass_on_leads()
 
-/// Someone's sensors just dropped. Calls it in on medical, and on security too when it looks like violence.
-/datum/amas_brain/security/warden/proc/report_down(mob/living/carbon/human/person, state, old_state)
-	var/turf/location = amas_sensors_show_location(person, body) ? get_turf(person) : null
-	var/where = location ? "in [get_area_name(location, TRUE)]" : "but their sensors don't show where"
-	var/dead = state == AMAS_SENSOR_DEAD
-	SSamas.dispatch_radio(body, "[person.real_name] [dead ? "is reading dead" : "is in critical condition"] [where].", RADIO_CHANNEL_MEDICAL)
-	log_activity("Sensors: [person.real_name] [dead ? "died" : "went critical"] [where].")
-	if(location)
-		add_incident(dead ? AMAS_INCIDENT_BODY : AMAS_INCIDENT_MEDICAL, location, person)
-	// Only a fall we watched happen counts, and only when the vitals show it
-	if(old_state != AMAS_SENSOR_ALIVE || !location || !amas_sensors_show_injuries(person))
+/// Someone's sensors just dropped. When we watched them fall and the vitals show a beating, it goes out on security.
+/datum/amas_brain/security/warden/proc/report_assault(mob/living/carbon/human/person, state, old_state)
+	if(old_state != AMAS_SENSOR_ALIVE || !amas_sensors_show_location(person, body) || !amas_sensors_show_injuries(person))
 		return
+	var/turf/location = get_turf(person)
+	var/dead = state == AMAS_SENSOR_DEAD
 	SSamas.security_radio(body, "Possible assault: [person.real_name]'s sensors show [dead ? "them dead" : "them critical"] with [amas_injury_kind(person)] injuries in [get_area_name(location, TRUE)].")
+	log_activity("Sensors: possible assault on [person.real_name] in [get_area_name(location, TRUE)].")
 	add_incident(AMAS_INCIDENT_VIOLENCE, location, person)
 
 /datum/amas_brain/security/warden/proc/add_incident(kind, turf/location, mob/living/person)
@@ -128,36 +124,19 @@
 			incidents -= incident
 			qdel(incident)
 			continue
-		var/datum/amas_brain/responder = find_responder(incident)
+		var/datum/amas_brain/responder = amas_find_responder(incident)
 		if(isnull(responder))
 			continue
 		send(responder, incident)
 		incidents -= incident
 		qdel(incident)
 
-/// The closest AMAS body free to take this incident, or null
-/datum/amas_brain/security/warden/proc/find_responder(datum/amas_incident/incident)
-	var/datum/amas_brain/best
-	var/best_distance = INFINITY
-	for(var/datum/amas_brain/brain as anything in SSamas.all_brains())
-		if(!incident.can_respond(brain) || !amas_free_to_respond(brain))
-			continue
-		var/atom/destination = incident.get_destination()
-		if(isnull(destination) || destination.z != brain.body.z || !brain.is_reachable(destination))
-			continue
-		var/distance = get_dist(brain.body, destination)
-		if(distance < best_distance)
-			best_distance = distance
-			best = brain
-	return best
-
 /// Gives the responder its job, and says who is going over the radio
 /datum/amas_brain/security/warden/proc/send(datum/amas_brain/responder, datum/amas_incident/incident)
 	var/datum/amas_task/task = incident.make_task(responder)
 	responder.give_task(task)
 	var/place = get_area_name(incident.get_destination(), TRUE)
-	var/channel = incident.kind == AMAS_INCIDENT_VIOLENCE ? RADIO_CHANNEL_SECURITY : RADIO_CHANNEL_MEDICAL
-	SSamas.dispatch_radio(body, "[responder.body.real_name], [incident.order_text()] in [place].", channel)
+	SSamas.security_radio(body, "[responder.body.real_name], [incident.order_text()] in [place].")
 	log_activity("Sent [responder.body.real_name] to [incident.kind] in [place].")
 	responder.log_activity("Sent by the warden to [incident.kind] in [place].")
 
@@ -195,17 +174,20 @@
 	INVOKE_ASYNC(src, PROC_REF(take_call), speaker, hearing_args[HEARING_RAW_MESSAGE], hearing_args[HEARING_RADIO_FREQ])
 
 /**
- * A crew member asking for help. Over the security channel any word about trouble counts. Out loud or on the
- * common channel they have to ask for security or a medic, so ordinary chatter about a fight is left alone.
+ * A crew member asking for security. Over the security channel any word about trouble counts. Out loud or on the
+ * common channel they have to ask for security, so ordinary chatter about a fight is left alone. A plain call for a
+ * medic is the medics' to answer.
  * The room they name comes first, then where their sensors put them, then where they stand if they said it to our face.
  */
 /datum/amas_brain/security/warden/proc/take_call(mob/living/speaker, message, frequency)
 	if(frequency && frequency != FREQ_SECURITY && frequency != FREQ_COMMON)
 		return FALSE
 	var/list/words = amas_message_words(message)
-	var/wants_security = length(words & GLOB.amas_trouble_words)
-	var/wants_medic = length(words & GLOB.amas_medic_words)
-	if(!wants_security && !wants_medic)
+	var/list/trouble = words & GLOB.amas_trouble_words
+	// "Help, I need a medic" asks for a medic, not for us
+	if(length(words & GLOB.amas_medic_words))
+		trouble -= "help"
+	if(!length(trouble))
 		return FALSE
 	if(frequency != FREQ_SECURITY && !length(words & GLOB.amas_address_words))
 		return FALSE
@@ -215,42 +197,22 @@
 	caller_cooldowns[key] = world.time + AMAS_WARDEN_CALLER_COOLDOWN
 	var/reply_channel = frequency == FREQ_SECURITY ? RADIO_CHANNEL_SECURITY : null
 	var/speaker_name = first_name(speaker.real_name)
-	var/turf/location
-	var/area/named_area = amas_area_named_in(message)
-	if(named_area)
-		location = amas_spot_in_area(named_area, body.z)
-	if(isnull(location) && ishuman(speaker) && amas_sensors_show_location(speaker, body))
-		location = get_turf(speaker)
-	if(isnull(location) && !frequency)
-		location = get_turf(speaker)
+	var/turf/location = amas_call_location(speaker, message, frequency, body, at_post() || has_crew_monitor())
 	if(isnull(location))
 		reply(reply_channel, "[speaker_name], copy. What's your location?")
-		log_activity("[speaker.real_name] called for help, no location.")
+		log_activity("[speaker.real_name] called for security, no location.")
 		return TRUE
 	var/place = get_area_name(location, TRUE)
-	log_activity("[speaker.real_name] called for [wants_security ? "security" : "a medic"] in [place].")
-	var/list/sent = list()
-	if(wants_security)
-		var/datum/amas_incident/violence = new(AMAS_INCIDENT_VIOLENCE, location, null)
-		var/datum/amas_brain/officer = find_responder(violence)
-		if(officer)
-			officer.give_task(violence.make_task(officer))
-			officer.log_activity("Sent by the warden to a call for help in [place].")
-			sent += officer.body.real_name
-		qdel(violence)
-	if(wants_medic)
-		var/datum/amas_incident/medic_call = new(AMAS_INCIDENT_CALL_FOR_MEDIC, location, null)
-		var/datum/amas_brain/medic = find_responder(medic_call)
-		SSamas.dispatch_radio(body, "[speaker.real_name] is asking for a medic in [place].", RADIO_CHANNEL_MEDICAL)
-		if(medic)
-			medic.give_task(medic_call.make_task(medic))
-			medic.log_activity("Sent by the warden to a call for a medic in [place].")
-			sent += medic.body.real_name
-		qdel(medic_call)
-	if(length(sent))
-		reply(reply_channel, "[speaker_name], copy. [english_list(sent)] [length(sent) == 1 ? "is" : "are"] on the way to [place].")
+	log_activity("[speaker.real_name] called for security in [place].")
+	var/datum/amas_incident/violence = new(AMAS_INCIDENT_VIOLENCE, location, null)
+	var/datum/amas_brain/officer = amas_find_responder(violence)
+	if(officer)
+		officer.give_task(violence.make_task(officer))
+		officer.log_activity("Sent by the warden to a call for help in [place].")
+		reply(reply_channel, "[speaker_name], copy. [officer.body.real_name] is on the way to [place].")
 	else
 		reply(reply_channel, "[speaker_name], copy. Nobody free right now, hold tight in [place].")
+	qdel(violence)
 	return TRUE
 
 /// Answers on the channel the call came in on, or out loud
@@ -379,7 +341,7 @@
 	patient = null
 	return ..()
 
-/// Only the warden hands these out
+/// Only dispatch hands these out: the warden for officers, the medics for each other
 /datum/amas_task/respond/pick_target()
 	return FALSE
 
@@ -430,6 +392,40 @@
 			best_distance = distance
 			best = person
 	return best
+
+/// The closest AMAS body free to take this incident, or null
+/proc/amas_find_responder(datum/amas_incident/incident)
+	var/atom/destination = incident.get_destination()
+	if(isnull(destination))
+		return null
+	var/datum/amas_brain/best
+	var/best_distance = INFINITY
+	for(var/datum/amas_brain/brain as anything in SSamas.all_brains())
+		if(!incident.can_respond(brain) || !amas_free_to_respond(brain))
+			continue
+		if(destination.z != brain.body.z || !brain.is_reachable(destination))
+			continue
+		var/distance = get_dist(brain.body, destination)
+		if(distance < best_distance)
+			best_distance = distance
+			best = brain
+	return best
+
+/**
+ * Where a call for help came from, as whoever took it would know: the room the caller named, then where their sensors
+ * put them on the listener's crew monitor, then where they stand if they said it out loud. Null if none of those.
+ */
+/proc/amas_call_location(mob/living/speaker, message, frequency, mob/living/listener, sees_sensors = TRUE)
+	var/area/named_area = amas_area_named_in(message)
+	if(named_area)
+		var/turf/spot = amas_spot_in_area(named_area, listener.z)
+		if(spot)
+			return spot
+	if(sees_sensors && ishuman(speaker) && amas_sensors_show_location(speaker, listener))
+		return get_turf(speaker)
+	if(!frequency)
+		return get_turf(speaker)
+	return null
 
 /// Whether this person could use a medic: alive, not a machine, and down, bleeding or badly hurt
 /proc/amas_is_hurt(mob/living/carbon/human/person)
