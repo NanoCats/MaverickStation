@@ -64,7 +64,7 @@ SUBSYSTEM_DEF(amas)
 		log_game("AMAS: shortfall in [watchdog.name], but there is no working cyborg factory.")
 		return null
 	var/mob/living/silicon/robot/unit = factory.build_amas_unit(watchdog.dispatch_unit_model, watchdog.dispatch_brain)
-	minor_announce("[watchdog.name] is below target. [unit.real_name] has been built to help out.", "AMAS")
+	minor_announce("Station [LOWER_TEXT(watchdog.name)] below operating threshold. Automated unit [unit.real_name] assembled at [get_area_name(factory, TRUE)] and assigned to restore it.", "Automated Management And Staffing:")
 	return unit
 
 /// A powered factory on a station level, or null

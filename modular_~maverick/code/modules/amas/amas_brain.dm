@@ -29,6 +29,8 @@
 	var/assignment_healthy_since
 	/// Set once we are heading home to leave the station
 	var/leaving = FALSE
+	/// Jobs given up on since we last went idle because we could not reach them
+	var/abandoned_tasks = 0
 
 /datum/amas_brain/New(mob/living/new_body, atom/new_home, datum/amas_watchdog/new_assignment)
 	body = new_body
@@ -220,6 +222,7 @@
 		return
 	log_game("AMAS: [body.real_name] could not reach [target] at [AREACOORD(target)] and gave up on it.")
 	if(current_task?.target == target)
+		abandoned_tasks++
 		finish_task()
 
 /datum/amas_brain/proc/is_reachable(atom/target)
@@ -234,7 +237,11 @@
 /datum/amas_brain/proc/go_home()
 	if(!reported_idle)
 		reported_idle = TRUE
-		body.say("All assigned tasks complete. Returning to standby.")
+		if(abandoned_tasks)
+			body.say("[abandoned_tasks] assigned [abandoned_tasks == 1 ? "task" : "tasks"] unreachable. Returning to standby.")
+		else
+			body.say("All assigned tasks complete. Returning to standby.")
+		abandoned_tasks = 0
 	if(QDELETED(home) || get_turf(body) == get_turf(home))
 		stop_moving()
 		return

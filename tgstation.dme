@@ -10850,6 +10850,7 @@
 #include "modular_~maverick\code\modules\amas\dispatch.dm"
 #include "modular_~maverick\code\modules\amas\mess_tracking.dm"
 #include "modular_~maverick\code\modules\amas\tasks_shared.dm"
+#include "modular_~maverick\code\modules\amas\observe.dm"
 #include "modular_~maverick\code\modules\amas\watchdog.dm"
 #include "modular_~maverick\code\modules\amas\brains\janitor.dm"
 #include "modular_~maverick\code\modules\amas\watchdogs\cleanliness.dm"
