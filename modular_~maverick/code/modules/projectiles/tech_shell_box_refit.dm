@@ -1,22 +1,23 @@
 // Tech shell boxes: the boxes for the shells you craft from a technological shell (pulse, FRAG-12, ion, meteor).
 // A shell box is the ammo workbench's key for its round, so these boxes must not come cheap.
 // You refit any empty shotgun shell box with a screwdriver, the same way the improvised shell box is made,
-// and calibrate the new chip with a few live shells of that type, which the refit uses up.
-// Spent casings never count: the refit is refused while one of the sample type is in reach.
+// and calibrate the new chip with a full box worth of live shells of that type. The shells go into the new box,
+// so you end with one full box of them, with the right chip.
+// Spent casings never count: the refit is refused while one of that type is in reach.
 // The spent buckshot box from cargo is the cheap box to start from.
 // Dangerous rounds still need a hacked bench or the ammo disk before they print.
 
-/// How many live shells a tech shell box refit uses up
-#define TECH_SHELL_BOX_SAMPLES 3
+/// A full shotgun shell box: the live shells a refit needs, which come back packed in the new box
+#define TECH_SHELL_BOX_SAMPLES 7
 
 /datum/crafting_recipe/tech_shell_box
 	abstract_type = /datum/crafting_recipe/tech_shell_box
 	tool_behaviors = list(TOOL_SCREWDRIVER, TOOL_MULTITOOL)
 	blacklist = list(/obj/item/ammo_box/advanced/s12gauge/junk)
 	steps = list(
-		"Any empty shotgun shell box works, even a spent buckshot box",
-		"Only live shells calibrate the new chip, and they are used up",
-		"Spent casings of that shell type must be out of reach",
+		"Start with an empty shotgun shell box",
+		"Bring a full box worth of live shells, they get packed into the new box",
+		"Keep spent shells of that kind out of reach",
 	)
 	time = 5 SECONDS
 	category = CAT_WEAPON_AMMO
@@ -39,8 +40,8 @@
 
 /datum/crafting_recipe/tech_shell_box/pulse
 	name = "Pulse Slug Box"
-	desc = "Swap the chip in an empty shotgun shell box for one calibrated to pulse slugs."
-	result = /obj/item/ammo_box/advanced/s12gauge/pulse/empty
+	desc = "Rechip an empty shotgun shell box and pack it with a full load of pulse slugs."
+	result = /obj/item/ammo_box/advanced/s12gauge/pulse
 	reqs = list(
 		/obj/item/ammo_box/advanced/s12gauge = 1,
 		/obj/item/ammo_casing/shotgun/pulseslug = TECH_SHELL_BOX_SAMPLES,
@@ -48,8 +49,8 @@
 
 /datum/crafting_recipe/tech_shell_box/frag12
 	name = "FRAG-12 Slug Box"
-	desc = "Swap the chip in an empty shotgun shell box for one calibrated to FRAG-12 slugs."
-	result = /obj/item/ammo_box/advanced/s12gauge/frag12/empty
+	desc = "Rechip an empty shotgun shell box and pack it with a full load of FRAG-12 slugs."
+	result = /obj/item/ammo_box/advanced/s12gauge/frag12
 	reqs = list(
 		/obj/item/ammo_box/advanced/s12gauge = 1,
 		/obj/item/ammo_casing/shotgun/frag12 = TECH_SHELL_BOX_SAMPLES,
@@ -57,8 +58,8 @@
 
 /datum/crafting_recipe/tech_shell_box/ion
 	name = "Ion Shell Box"
-	desc = "Swap the chip in an empty shotgun shell box for one calibrated to ion scatter shells."
-	result = /obj/item/ammo_box/advanced/s12gauge/ion/empty
+	desc = "Rechip an empty shotgun shell box and pack it with a full load of ion scatter shells."
+	result = /obj/item/ammo_box/advanced/s12gauge/ion
 	reqs = list(
 		/obj/item/ammo_box/advanced/s12gauge = 1,
 		/obj/item/ammo_casing/shotgun/ion = TECH_SHELL_BOX_SAMPLES,
@@ -66,23 +67,11 @@
 
 /datum/crafting_recipe/tech_shell_box/meteor
 	name = "Meteor Slug Box"
-	desc = "Swap the chip in an empty shotgun shell box for one calibrated to meteor slugs."
-	result = /obj/item/ammo_box/advanced/s12gauge/meteor/empty
+	desc = "Rechip an empty shotgun shell box and pack it with a full load of meteor slugs."
+	result = /obj/item/ammo_box/advanced/s12gauge/meteor
 	reqs = list(
 		/obj/item/ammo_box/advanced/s12gauge = 1,
 		/obj/item/ammo_casing/shotgun/meteorslug = TECH_SHELL_BOX_SAMPLES,
 	)
-
-/obj/item/ammo_box/advanced/s12gauge/pulse/empty
-	start_empty = TRUE
-
-/obj/item/ammo_box/advanced/s12gauge/frag12/empty
-	start_empty = TRUE
-
-/obj/item/ammo_box/advanced/s12gauge/ion/empty
-	start_empty = TRUE
-
-/obj/item/ammo_box/advanced/s12gauge/meteor/empty
-	start_empty = TRUE
 
 #undef TECH_SHELL_BOX_SAMPLES
