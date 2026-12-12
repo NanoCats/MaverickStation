@@ -10,6 +10,8 @@
 	TEST_ASSERT_NULL(amas_armory_category(allocate(/obj/item/toy/crayon/red)), "A crayon belongs in the armory.")
 
 	var/turf/corner = run_loc_floor_bottom_left
+	for(var/obj/item/thing in corner)
+		qdel(thing)
 	var/area/station/security/armory/armory = new
 	var/list/turfs = list()
 	for(var/dx in 0 to 3)
