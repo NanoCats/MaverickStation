@@ -11,12 +11,24 @@
 		return
 	if(!exposed_mob.mob_consents(/datum/preference/toggle/erp/breast_enlargement))
 		return
+	start_lactating(exposed_mob)
 	burst_clothes = TRUE
 	burst_out_of_clothes(exposed_mob)
 
 /datum/reagent/drug/aphrodisiac/succubus_milk/on_mob_end_metabolize(mob/living/affected_mob)
 	. = ..()
 	burst_clothes = FALSE
+
+/// Turns lactation on for the rest of the round if the drinker had it off. Saved in the DNA too, so new breasts keep it.
+/datum/reagent/drug/aphrodisiac/succubus_milk/proc/start_lactating(mob/living/carbon/human/exposed_mob)
+	var/obj/item/organ/genital/breasts/breasts = exposed_mob.get_organ_slot(ORGAN_SLOT_BREASTS)
+	if(!istype(breasts) || breasts.lactates)
+		return
+	breasts.lactates = TRUE
+	if(exposed_mob.dna)
+		exposed_mob.dna.features["breasts_lactation"] = TRUE
+	exposed_mob.apply_status_effect(/datum/status_effect/body_fluid_regen/breasts)
+	to_chat(exposed_mob, span_userlove("Your chest aches with a heavy, swollen warmth, and you feel your breasts start to fill with milk."))
 
 /**
  * The chest swells until the clothes over it rip apart, and a little milk spills on the floor.
