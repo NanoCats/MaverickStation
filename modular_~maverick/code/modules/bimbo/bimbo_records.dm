@@ -25,7 +25,7 @@
 		addtimer(CALLBACK(src, PROC_REF(update_records), tries + 1), BIMBO_RECORD_PHOTO_RETRY)
 		return
 	record_update_queued = FALSE
-	var/datum/record/crew/record = GLOB.manifest.find_record(holder.real_name)
+	var/datum/record/crew/record = find_record(holder.real_name)
 	if(!record)
 		return
 	switch(holder.gender)
