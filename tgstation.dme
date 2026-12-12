@@ -10901,6 +10901,7 @@
 #include "modular_~maverick\code\modules\security\armory_shotguns.dm"
 #include "modular_~maverick\code\modules\security\fine_evasion.dm"
 #include "modular_~maverick\code\modules\signature_cases\overrides.dm"
+#include "modular_~maverick\code\modules\species_roster\species_common_language.dm"
 #include "modular_~maverick\code\modules\species_roster\species_roster.dm"
 #include "modular_~maverick\code\modules\surgery\synth_self_surgery.dm"
 #include "modular_~maverick\code\modules\synths\power_cord_optional.dm"
