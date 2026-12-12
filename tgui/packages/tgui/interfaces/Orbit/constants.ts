@@ -34,6 +34,11 @@ export const DEPARTMENT2COLOR: Record<string, Department> = {
     trims: ['Atmospheric Technician', 'Chief Engineer', 'Station Engineer', 'Telecomms Specialist', 'Engineering Guard'],
     // BUBBER EDIT ADDITION - Telecomms Specialist, Engineering Guard
   },
+  // MAVERICK EDIT ADDITION - LustWish makeover job
+  lustwish: {
+    color: 'pink',
+    trims: ['Slut'],
+  },
   medical: {
     color: 'teal',
     trims: [
