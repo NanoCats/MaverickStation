@@ -37,7 +37,7 @@
 	replacement_chance = 0
 	. = ..()
 	motor_speed = speed
-	RegisterSignals(src, list(COMSIG_ATOM_WAS_ATTACKED, COMSIG_ATOM_BULLET_ACT, COMSIG_LIVING_HEALTH_UPDATE), PROC_REF(reapply_motor_speed))
+	RegisterSignals(src, list(COMSIG_ATOM_BULLET_ACT, COMSIG_LIVING_HEALTH_UPDATE), PROC_REF(reapply_motor_speed))
 	RegisterSignal(wires, COMSIG_CUT_WIRE(WIRE_AVOIDANCE), PROC_REF(on_safety_cut))
 
 /mob/living/basic/bot/mulebot/custom/Destroy()
@@ -58,6 +58,11 @@
 		return
 	speed = motor_speed
 	update_basic_mob_varspeed()
+
+// Bots already listen for attacks with after_attacked, so hook that instead of a second listener
+/mob/living/basic/bot/mulebot/custom/after_attacked(datum/source, atom/attacker, attack_flags)
+	. = ..()
+	reapply_motor_speed()
 
 /mob/living/basic/bot/mulebot/custom/Login()
 	. = ..()
