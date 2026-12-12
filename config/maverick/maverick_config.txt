@@ -76,3 +76,8 @@ MAVERICK_CARGO_MARKED_BAYS 1
 ## How many seconds AMAS officers keep working once player security is on duty. They finish the arrest they are on,
 ## make no new ones, then turn in their gear and leave.
 MAVERICK_AMAS_SECURITY_HANDOFF_SECONDS 60
+
+## Uncomment to record how players and AMAS units fight (reaction time, hit rate, pace, time to down, damage taken)
+## to amas_combat.log in the round's log folder. Used to tune the AMAS skill range. Costs some CPU, so test builds only.
+## Admins can also switch it on mid round with "AMAS Combat Telemetry".
+#MAVERICK_AMAS_COMBAT_TELEMETRY
