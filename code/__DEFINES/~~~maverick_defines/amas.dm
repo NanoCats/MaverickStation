@@ -192,3 +192,8 @@
 #define AMAS_WANTED_MUSIC_FOLDER "config/maverick/wanted_music/"
 /// How loud the wanted music plays, in percent, before the player's ambience volume setting
 #define AMAS_WANTED_MUSIC_VOLUME 60
+
+/// How often AMAS bodies look around for obvious threats, like a nuclear operative in full gear
+#define AMAS_THREAT_SCAN_INTERVAL (3 SECONDS)
+/// How long before the same person is called in again for the same kind of threat
+#define AMAS_THREAT_CALLOUT_COOLDOWN (2 MINUTES)

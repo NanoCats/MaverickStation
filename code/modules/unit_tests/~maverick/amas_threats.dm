@@ -1,0 +1,77 @@
+/// Obvious antagonist gear in plain sight puts someone straight onto the wanted list, with a callout, and costumes do not
+/datum/unit_test/amas_threats
+
+/datum/unit_test/amas_threats/Run()
+	amas_test_reset_wanted()
+	SSamas.threat_callouts.Cut()
+	// The table is sorted most dangerous first
+	var/datum/amas_threat/first = GLOB.amas_threats[1]
+	var/datum/amas_threat/last = GLOB.amas_threats[length(GLOB.amas_threats)]
+	TEST_ASSERT(first.stars >= last.stars, "Threats are not sorted most dangerous first.")
+
+	var/mob/living/carbon/human/person = amas_test_person(locate(run_loc_floor_bottom_left.x + 3, run_loc_floor_bottom_left.y, run_loc_floor_bottom_left.z), "Threat Test")
+	allocated += person
+	TEST_ASSERT_NULL(amas_threat_on(person), "Someone in plain clothes counted as a threat.")
+
+	// A costume is not a wizard, the real robe is
+	var/obj/item/clothing/suit/wizrobe/fake/costume = allocate(/obj/item/clothing/suit/wizrobe/fake)
+	person.equip_to_slot_if_possible(costume, ITEM_SLOT_OCLOTHING)
+	TEST_ASSERT_NULL(amas_threat_on(person), "A wizard costume counted as a wizard.")
+	qdel(costume)
+	var/obj/item/clothing/suit/wizrobe/robe = allocate(/obj/item/clothing/suit/wizrobe)
+	person.equip_to_slot_if_possible(robe, ITEM_SLOT_OCLOTHING)
+	TEST_ASSERT(istype(amas_threat_on(person), /datum/amas_threat/wizard), "A real wizard robe did not count as a wizard.")
+	qdel(robe)
+
+	// A switched off energy sword in hand gives nothing away, a lit one does
+	var/obj/item/melee/energy/sword/saber/sword = allocate(/obj/item/melee/energy/sword/saber)
+	person.put_in_hands(sword)
+	TEST_ASSERT_NULL(amas_threat_on(person), "A switched off energy sword counted as a threat.")
+	sword.attack_self(person)
+	TEST_ASSERT(istype(amas_threat_on(person), /datum/amas_threat/syndicate), "A lit energy sword did not count as a syndicate agent.")
+	qdel(sword)
+
+	// A nuclear operative MODsuit only counts once deployed
+	var/obj/item/mod/control/pre_equipped/nuclear/modsuit = allocate(/obj/item/mod/control/pre_equipped/nuclear)
+	person.equip_to_slot_if_possible(modsuit, ITEM_SLOT_BACK)
+	TEST_ASSERT_NULL(amas_threat_on(person), "A folded up MODsuit on the back counted as a nuclear operative.")
+	modsuit.active = TRUE
+	TEST_ASSERT(istype(amas_threat_on(person), /datum/amas_threat/nuclear_operative), "A deployed syndicate MODsuit did not count as a nuclear operative.")
+
+	// Nobody around to see it: nothing happens
+	var/datum/amas_threat/nukie = amas_threat_on(person)
+	TEST_ASSERT(!SSamas.threat_seen(person, nukie), "A threat with nobody watching was called in.")
+	TEST_ASSERT_NULL(SSamas.find_wanted(person), "A threat with nobody watching got stars.")
+
+	// An officer sees it: five stars at once
+	var/datum/job/job = SSjob.get_job_type(/datum/job/security_officer)
+	var/mob/living/carbon/human/officer_body = create_amas_automaton(run_loc_floor_bottom_left, job)
+	allocated += officer_body
+	var/datum/amas_brain/security/officer = new(officer_body, run_loc_floor_bottom_left, null, job)
+	STOP_PROCESSING(SSprocessing, officer)
+	TEST_ASSERT(SSamas.threat_seen(person, nukie), "An officer looking right at a nuclear operative did not call it in.")
+	var/datum/amas_wanted/entry = SSamas.find_wanted(person)
+	TEST_ASSERT_NOTNULL(entry, "A sighted nuclear operative is not wanted.")
+	TEST_ASSERT_EQUAL(entry.stars, nukie.stars, "A sighted nuclear operative got the wrong number of stars.")
+	// The same sighting again does not stack or repeat
+	TEST_ASSERT(!SSamas.threat_seen(person, nukie), "The same threat was called in twice in a row.")
+	TEST_ASSERT_EQUAL(entry.stars, nukie.stars, "Seeing the same threat again added stars.")
+
+	// Anyone else sees it: they shout the callout and radio it in
+	amas_test_reset_wanted()
+	SSamas.threat_callouts.Cut()
+	qdel(officer) // The body stays, but nobody is behind its eyes
+	var/datum/job/assistant = SSjob.get_job_type(/datum/job/assistant)
+	var/mob/living/carbon/human/witness_body = create_amas_automaton(run_loc_floor_bottom_left, assistant)
+	allocated += witness_body
+	var/datum/amas_brain/generic/witness = new(witness_body, run_loc_floor_bottom_left, null, assistant)
+	STOP_PROCESSING(SSprocessing, witness)
+	TEST_ASSERT(SSamas.threat_seen(person, nukie), "A crew automaton looking at a nuclear operative did not call it in.")
+	TEST_ASSERT_NOTNULL(witness.calling_in, "The witness did not start a call.")
+	TEST_ASSERT_EQUAL(witness.calling_in.callout, "NUKIE", "The witness call has the wrong callout.")
+	witness.calling_in.complete()
+	entry = SSamas.find_wanted(person)
+	TEST_ASSERT_NOTNULL(entry, "A radioed sighting did not make them wanted.")
+	TEST_ASSERT_EQUAL(entry.stars, nukie.stars, "A radioed sighting gave the wrong number of stars.")
+	amas_test_reset_wanted()
+	SSamas.threat_callouts.Cut()

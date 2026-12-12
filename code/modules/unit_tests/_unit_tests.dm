@@ -381,6 +381,7 @@
 #include "~maverick\amas_botany.dm"
 #include "~maverick\amas_mining.dm"
 #include "~maverick\amas_security.dm"
+#include "~maverick\amas_threats.dm"
 #include "~maverick\amas_units.dm"
 #include "~maverick\amas_wanted_music.dm"
 #include "~maverick\amas_warden.dm"

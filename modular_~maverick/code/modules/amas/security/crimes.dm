@@ -207,8 +207,9 @@ GLOBAL_LIST_INIT(amas_tool_weapons, typecacheof(list(
 /**
  * Someone committed a crime. An AMAS officer who saw it lays the charge at once.
  * Otherwise the closest AMAS body that saw it radios it in, unless someone stops the call.
+ * A callout, like "NUKIE", goes out on the radio as "NUKIE in the Bar!" in place of the usual report.
  */
-/datum/controller/subsystem/amas/proc/crime_seen(mob/living/offender, crime, crime_stars, atom/victim)
+/datum/controller/subsystem/amas/proc/crime_seen(mob/living/offender, crime, crime_stars, atom/victim, callout)
 	if(wanted_frozen || QDELETED(offender))
 		return FALSE
 	var/list/witnesses = witnesses_of(offender, list(victim))
@@ -220,6 +221,8 @@ GLOBAL_LIST_INIT(amas_tool_weapons, typecacheof(list(
 			var/datum/amas_wanted/entry = get_or_make_wanted(offender)
 			entry.add_charge(crime, crime_stars, brain.body.real_name)
 			entry.seen(offender)
+			if(callout)
+				security_radio(brain.body, "[callout] in [get_area_name(offender, TRUE)]!")
 			brain.on_crime_witnessed(offender, crime)
 			return TRUE
 		if(brain.emag_master_ref || brain.calling_in)
@@ -228,5 +231,5 @@ GLOBAL_LIST_INIT(amas_tool_weapons, typecacheof(list(
 			closest = brain
 	if(isnull(closest))
 		return FALSE
-	closest.start_witness_call(offender, crime, crime_stars)
+	closest.start_witness_call(offender, crime, crime_stars, callout)
 	return TRUE

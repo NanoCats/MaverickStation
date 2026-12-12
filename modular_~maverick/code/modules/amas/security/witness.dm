@@ -19,6 +19,8 @@
 	var/crime
 	/// Stars it is worth
 	var/crime_stars
+	/// What goes out on the radio for a threat sighting, like "NUKIE", or null for an ordinary report
+	var/callout
 	/// Where it happened
 	var/turf/crime_turf
 	/// world.time the call started
@@ -26,17 +28,18 @@
 	/// The triangle over the witness's head
 	var/mutable_appearance/call_icon
 
-/datum/amas_witness_call/New(datum/amas_brain/new_brain, mob/living/offender, new_crime, new_stars)
+/datum/amas_witness_call/New(datum/amas_brain/new_brain, mob/living/offender, new_crime, new_stars, new_callout)
 	brain = new_brain
 	offender_ref = WEAKREF(offender)
 	offender_name = amas_seen_name(offender)
 	offender_description = amas_outfit_description(offender)
 	crime = new_crime
 	crime_stars = new_stars
+	callout = new_callout
 	crime_turf = get_turf(offender)
 	started_at = world.time
 	brain.body.face_atom(offender)
-	brain.body.say(brain.witness_line(offender, crime), forced = "AMAS witness")
+	brain.body.say(callout ? brain.threat_line(callout) : brain.witness_line(offender, crime), forced = "AMAS witness")
 	brain.log_activity("Saw [offender_name] commit [LOWER_TEXT(crime)], radioing security.")
 	update_icon(0)
 	START_PROCESSING(SSfastprocess, src)
@@ -112,7 +115,10 @@
 	entry.last_seen_at = world.time
 	entry.add_charge(crime, crime_stars, "[body.real_name] by radio")
 	var/suspect = offender_name == "Unknown" ? "someone in [offender_description]" : offender_name
-	SSamas.security_radio(body, "[crime] at [get_area_name(crime_turf, TRUE)]. Suspect: [suspect].")
+	if(callout)
+		SSamas.security_radio(body, "[callout] in [get_area_name(crime_turf, TRUE)]!")
+	else
+		SSamas.security_radio(body, "[crime] at [get_area_name(crime_turf, TRUE)]. Suspect: [suspect].")
 	brain.log_activity("Reported [offender_name] for [LOWER_TEXT(crime)].")
 	qdel(src)
 
@@ -121,10 +127,10 @@
 	var/datum/amas_witness_call/calling_in
 
 /// Starts a radio call about a crime this body saw
-/datum/amas_brain/proc/start_witness_call(mob/living/offender, crime, crime_stars)
+/datum/amas_brain/proc/start_witness_call(mob/living/offender, crime, crime_stars, callout)
 	if(calling_in)
 		return
-	calling_in = new(src, offender, crime, crime_stars)
+	calling_in = new(src, offender, crime, crime_stars, callout)
 
 /// What a witness shouts as it grabs its radio
 /datum/amas_brain/proc/witness_line(mob/living/offender, crime)
@@ -136,6 +142,12 @@
 		if(DEPARTMENT_MEDICAL)
 			return pick("Hey! Stop that! Security!", "I'm calling this in!", "Security, we have an assault!")
 	return pick("Hey! Security!", "I'm calling security!", "Somebody help! Security!", "That's it, I'm calling this in!")
+
+/// What a witness shouts on seeing an obvious threat, like a nuclear operative
+/datum/amas_brain/proc/threat_line(callout)
+	if(iscyborg(body))
+		return pick("Hostile identified: [LOWER_TEXT(callout)]. Alerting security.", "Threat detected. Notifying security.")
+	return pick("[capitalize(LOWER_TEXT(callout))]! Security!", "Oh no, it's a [LOWER_TEXT(callout)]!", "[callout]! [callout]!")
 
 /// Security's radio, for witnesses and officers. It speaks from where the speaker stands, so a jammer or dead telecomms stops it.
 /datum/controller/subsystem/amas/proc/security_radio(atom/movable/speaker, message)

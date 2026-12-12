@@ -10872,6 +10872,7 @@
 #include "modular_~maverick\code\modules\amas\security\hud.dm"
 #include "modular_~maverick\code\modules\amas\security\music.dm"
 #include "modular_~maverick\code\modules\amas\security\six_stars.dm"
+#include "modular_~maverick\code\modules\amas\security\threats.dm"
 #include "modular_~maverick\code\modules\amas\security\wanted.dm"
 #include "modular_~maverick\code\modules\amas\security\witness.dm"
 #include "modular_~maverick\code\modules\amas\watchdogs\botany.dm"

@@ -1,0 +1,176 @@
+/**
+ * Threat sightings: some sights put someone on the wanted list at once, several stars deep, with a callout on the radio.
+ *
+ * A nuclear operative walking down the hall in a red syndicate MODsuit gets "NUKIE in the Bar!" and five stars, without
+ * waiting to see them commit a crime. It only counts what an AMAS body actually sees: worn suits and hats, and what is in
+ * their hands, belt, back and suit storage. Nothing in bags. Costumes and toy copies do not count.
+ *
+ * The sighting goes through the same witness rules as any crime: an AMAS officer who sees it calls it at once, anyone else
+ * grabs the radio and can be stopped. A sighting only ever raises the stars to its level. It never adds on top.
+ *
+ * The table is in amas_threat subtypes below, most dangerous first. Change the stars or the callout there.
+ */
+/datum/amas_threat
+	/// What goes on the charge sheet, before " sighted"
+	var/name = "Threat"
+	/// What gets shouted on the radio, before " in <place>!"
+	var/callout = "THREAT"
+	/// The wanted level a sighting raises someone to
+	var/stars = 3
+	/// Worn suits and hats that give it away
+	var/list/worn = list()
+	/// Weapons and tools that give it away when seen in hand, on the belt, on the back or in suit storage
+	var/list/carried = list()
+	/// MODsuit themes that give it away when the suit is deployed
+	var/list/mod_themes = list()
+	/// Look-alikes that do not count: costumes, toys, stealth gear
+	var/list/not_these = list()
+
+/datum/amas_threat/New()
+	worn = typecacheof(worn)
+	carried = typecacheof(carried)
+	not_these = typecacheof(not_these)
+
+/// What gives this person away as this threat, or null if nothing visible does
+/datum/amas_threat/proc/spot(mob/living/carbon/human/person)
+	for(var/obj/item/clothing in list(person.wear_suit, person.head))
+		if(is_type_in_typecache(clothing, worn) && !is_type_in_typecache(clothing, not_these))
+			return clothing
+	for(var/obj/item/item as anything in amas_visible_gear(person))
+		if(is_type_in_typecache(item, carried) && !is_type_in_typecache(item, not_these) && looks_dangerous(item))
+			return item
+		var/obj/item/mod/control/suit = item
+		if(istype(suit) && suit.active && is_type_in_list(suit.theme, mod_themes))
+			return suit
+	return null
+
+/// Whether a carried item is out and dangerous: a switched off energy sword looks like a pen-light
+/datum/amas_threat/proc/looks_dangerous(obj/item/item)
+	if(istype(item, /obj/item/melee/energy))
+		return HAS_TRAIT(item, TRAIT_TRANSFORM_ACTIVE)
+	return TRUE
+
+/datum/amas_threat/nuclear_operative
+	name = "Nuclear operative"
+	callout = "NUKIE"
+	stars = 5
+	mod_themes = list(/datum/mod_theme/syndicate, /datum/mod_theme/elite)
+
+/datum/amas_threat/wizard
+	name = "Wizard"
+	callout = "WIZARD"
+	stars = 5
+	worn = list(/obj/item/clothing/suit/wizrobe, /obj/item/clothing/head/wizard)
+	mod_themes = list(/datum/mod_theme/enchanted)
+	not_these = list(/obj/item/clothing/suit/wizrobe/fake, /obj/item/clothing/head/wizard/fake)
+
+/datum/amas_threat/ninja
+	name = "Space ninja"
+	callout = "NINJA"
+	stars = 5
+	carried = list(/obj/item/energy_katana)
+	mod_themes = list(/datum/mod_theme/ninja)
+
+/datum/amas_threat/cultist
+	name = "Cultist"
+	callout = "CULTIST"
+	stars = 4
+	worn = list(/obj/item/clothing/suit/hooded/cultrobes)
+	carried = list(/obj/item/melee/cultblade)
+	// Heretic robes are cult robes in the code, and the void cloak is meant to go unseen
+	not_these = list(/obj/item/clothing/suit/hooded/cultrobes/eldritch, /obj/item/clothing/suit/hooded/cultrobes/void)
+
+/datum/amas_threat/changeling
+	name = "Changeling"
+	callout = "CHANGELING"
+	stars = 4
+	worn = list(/obj/item/clothing/suit/armor/changeling, /obj/item/clothing/suit/space/changeling)
+	carried = list(/obj/item/melee/arm_blade, /obj/item/gun/magic/tentacle, /obj/item/shield/changeling)
+	not_these = list(/obj/item/melee/arm_blade/false, /obj/item/melee/arm_blade/slime)
+
+/datum/amas_threat/abductor
+	name = "Abductor"
+	callout = "ABDUCTOR"
+	stars = 4
+	worn = list(/obj/item/clothing/suit/armor/abductor/vest)
+	carried = list(/obj/item/melee/baton/abductor)
+
+/datum/amas_threat/heretic
+	name = "Heretic"
+	callout = "HERETIC"
+	stars = 3
+	worn = list(/obj/item/clothing/suit/hooded/cultrobes/eldritch)
+	carried = list(/obj/item/melee/sickly_blade)
+	not_these = list(/obj/item/clothing/suit/hooded/cultrobes/void)
+
+/datum/amas_threat/syndicate
+	name = "Syndicate agent"
+	callout = "SYNDIE"
+	stars = 3
+	worn = list(/obj/item/clothing/suit/space/syndicate)
+	carried = list(
+		/obj/item/gun/ballistic/automatic/c20r,
+		/obj/item/gun/ballistic/shotgun/bulldog,
+		/obj/item/gun/ballistic/automatic/l6_saw,
+		/obj/item/melee/energy/sword/saber,
+	)
+
+/// Every kind of threat sighting, most dangerous first
+GLOBAL_LIST_INIT(amas_threats, init_amas_threats())
+
+/proc/init_amas_threats()
+	var/list/threats = list()
+	for(var/threat_type in subtypesof(/datum/amas_threat))
+		threats += new threat_type
+	return sortTim(threats, GLOBAL_PROC_REF(cmp_amas_threat))
+
+/proc/cmp_amas_threat(datum/amas_threat/a, datum/amas_threat/b)
+	return b.stars - a.stars
+
+/// The most dangerous threat this person visibly is, or null
+/proc/amas_threat_on(mob/living/carbon/human/person)
+	if(!istype(person))
+		return null
+	for(var/datum/amas_threat/threat as anything in GLOB.amas_threats)
+		if(threat.spot(person))
+			return threat
+	return null
+
+/datum/controller/subsystem/amas
+	/// world.time of the next look around for threats
+	var/next_threat_scan = 0
+	/// "person ref|threat name" with the world.time that person may be called in for that threat again
+	var/list/threat_callouts = list()
+
+/**
+ * Looks for anyone in plain sight of an AMAS body who is obviously a threat. Cheap when nobody is: it only checks
+ * gear first, and only looks for witnesses around people whose gear gives them away.
+ */
+/datum/controller/subsystem/amas/proc/scan_for_threats()
+	if(world.time < next_threat_scan)
+		return
+	next_threat_scan = world.time + AMAS_THREAT_SCAN_INTERVAL
+	if(wanted_frozen)
+		return
+	for(var/key in threat_callouts)
+		if(world.time >= threat_callouts[key])
+			threat_callouts -= key
+	for(var/mob/living/carbon/human/person as anything in GLOB.human_list)
+		if(person.stat == DEAD || brain_of(person) || !amas_is_lawful_subject(person))
+			continue
+		var/datum/amas_threat/threat = amas_threat_on(person)
+		if(threat)
+			threat_seen(person, threat)
+
+/// Someone in threat gear might have been seen. Raises their stars to the threat's level, with a callout, if a body saw it.
+/datum/controller/subsystem/amas/proc/threat_seen(mob/living/carbon/human/person, datum/amas_threat/threat)
+	var/key = "[REF(person)]|[threat.name]"
+	if(world.time < threat_callouts[key])
+		return FALSE
+	var/datum/amas_wanted/entry = find_wanted(person)
+	if(entry && (entry.jailed || (entry.active && entry.stars >= threat.stars)))
+		return FALSE
+	if(!crime_seen(person, "[threat.name] sighted", threat.stars, null, threat.callout))
+		return FALSE
+	threat_callouts[key] = world.time + AMAS_THREAT_CALLOUT_COOLDOWN
+	return TRUE

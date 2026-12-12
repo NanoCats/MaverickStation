@@ -140,8 +140,9 @@
 /datum/amas_task/recharge/describe()
 	return "recharging at [get_area_name(target, TRUE)]"
 
-/// Cyborgs drop what they are doing to recharge once their cell is nearly flat
+/// Cyborgs drop what they are doing to recharge once their cell is nearly flat. Every body also keeps an eye out for obvious threats.
 /datum/amas_brain/check_urgent()
+	SSamas.scan_for_threats()
 	if(!iscyborg(body) || istype(current_task, /datum/amas_task/recharge) || current_task?.ordered)
 		return
 	if(!(/datum/amas_task/recharge in task_types))
