@@ -113,6 +113,8 @@
 /datum/amas_wanted/proc/activate()
 	if(!stars)
 		return
+	if(!active)
+		active_since = world.time
 	active = TRUE
 	if(!last_seen_turf)
 		var/mob/living/person = get_person()

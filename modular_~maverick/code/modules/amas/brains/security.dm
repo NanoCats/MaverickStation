@@ -14,6 +14,7 @@
  * the permanent brig. At six stars nobody takes them alive.
  *
  * Someone carrying a weapon without a permit gets told to put it away first, and only gets arrested for refusing.
+ * At red alert and up, anyone may carry weapons and contraband is ignored.
  */
 /datum/amas_brain/security
 	name = "Security officer"
@@ -21,6 +22,7 @@
 	task_types = list(
 		/datum/amas_task/recharge_gun,
 		/datum/amas_task/weapon_check,
+		/datum/amas_task/seize_contraband,
 		/datum/amas_task/search,
 		/datum/amas_task/patrol,
 	)
@@ -577,6 +579,10 @@
 /datum/amas_task/weapon_check/still_needed()
 	var/mob/living/person = target
 	if(QDELETED(person) || person.stat == DEAD || SSamas.stars_on(person) >= 2)
+		return FALSE
+	if(amas_weapons_free())
+		if(warned_at)
+			comply(person)
 		return FALSE
 	var/obj/item/weapon = weapon_ref?.resolve()
 	var/still_carried = weapon && (weapon in amas_visible_gear(person))

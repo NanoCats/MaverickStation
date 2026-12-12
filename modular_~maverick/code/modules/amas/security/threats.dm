@@ -179,16 +179,12 @@ GLOBAL_LIST_INIT(amas_threats, init_amas_threats())
 	return TRUE
 
 /**
- * A threat callout just went out on the security channel. When AMAS is running the station and the threat calls for it,
- * the AMAS core raises the alert, the way a captain or AI would.
+ * A threat callout just went out on the security channel. When the threat calls for a higher alert, the AMAS core asks
+ * for it: see request_alert() for when it raises the alert itself.
  */
 /datum/controller/subsystem/amas/proc/threat_called_in(callout, atom/where)
 	for(var/datum/amas_threat/threat as anything in GLOB.amas_threats)
 		if(threat.callout != callout || isnull(threat.raises_alert))
 			continue
-		if(SSsecurity_level.get_current_level_as_number() >= threat.raises_alert || !runs_the_station())
-			return FALSE
-		SSsecurity_level.set_level(threat.raises_alert)
-		log_game("AMAS: the AMAS core raised the alert for [LOWER_TEXT(threat.name)] sighted at [AREACOORD(where)].")
-		return TRUE
+		return request_alert(threat.raises_alert, "[LOWER_TEXT(threat.name)] sighted at [AREACOORD(where)]")
 	return FALSE

@@ -52,8 +52,14 @@ GLOBAL_LIST_INIT(amas_tool_weapons, typecacheof(list(
 			gear += worn
 	return gear
 
-/// Whether carrying this item is a crime for this person
+/// Whether the alert is high enough that anyone may carry weapons and contraband is ignored
+/proc/amas_weapons_free()
+	return SSsecurity_level.get_current_level_as_number() >= AMAS_WEAPONS_FREE_LEVEL
+
+/// Whether carrying this item is a crime for this person. At red alert and up, carrying is never a crime.
 /proc/amas_is_illegal_weapon(obj/item/item, mob/living/person)
+	if(amas_weapons_free())
+		return FALSE
 	if(is_type_in_typecache(item, GLOB.amas_tool_weapons))
 		if(WEAKREF(item) in SSamas.weapons_used_on_people)
 			return TRUE

@@ -67,15 +67,3 @@
 /datum/controller/subsystem/amas
 	/// The AMAS core AMAS installed this round, if any
 	var/obj/machinery/amas_ai_core/ai_core
-
-/**
- * Whether AMAS is the one running the station: its core is up, and no player AI, captain or head of security is aboard
- * to make the calls themselves.
- */
-/datum/controller/subsystem/amas/proc/runs_the_station()
-	if(QDELETED(ai_core) || ai_core.dead)
-		return FALSE
-	for(var/mob/living/silicon/ai/ai as anything in GLOB.ai_list)
-		if(ai.stat != DEAD && ai.mind)
-			return FALSE
-	return !job_has_players(list(/datum/job/captain, /datum/job/head_of_security))

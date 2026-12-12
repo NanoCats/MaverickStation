@@ -223,3 +223,16 @@
 #define AMAS_WARDEN_CAMERA_WATCH (10 SECONDS)
 /// How close a camera console has to be to the warden's post for it to use it
 #define AMAS_WARDEN_CAMERA_CONSOLE_RANGE 4
+
+/// How close a security member must come to a wanted person to count as answering them
+#define AMAS_ANSWER_RANGE 7
+/// How long a wanted person can go without security coming near before they count as unanswered
+#define AMAS_UNANSWERED_TIME (4 MINUTES)
+/// How long the heads get to raise the alert themselves after a threat that calls for it, before the AMAS core does
+#define AMAS_ALERT_HEADS_GRACE (3 MINUTES)
+/// How long a manual alert change holds before the AMAS core may raise the alert again
+#define AMAS_ALERT_OVERRIDE_TIME (10 MINUTES)
+/// From this alert level up, anyone may carry weapons and AMAS security ignores contraband
+#define AMAS_WEAPONS_FREE_LEVEL SEC_LEVEL_RED
+/// How close someone must stand to an item for it to count as theirs, not left lying around
+#define AMAS_UNATTENDED_RANGE 2

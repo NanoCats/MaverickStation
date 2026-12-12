@@ -52,7 +52,7 @@
 		return work_off_duty()
 	if(leaving || !hands_off_to_players())
 		return ..()
-	if(!SSamas.department_has_players(DEPARTMENT_BITFLAG_SECURITY))
+	if(!SSamas.department_has_players(DEPARTMENT_BITFLAG_SECURITY) || SSamas.security_failing())
 		player_security_since = null
 		handing_off = FALSE
 		return ..()

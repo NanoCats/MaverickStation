@@ -36,6 +36,7 @@ SUBSYSTEM_DEF(amas)
 	RegisterSignal(SSticker, COMSIG_TICKER_ROUND_STARTING, PROC_REF(on_round_starting))
 	RegisterSignal(SSdcs, COMSIG_GLOB_JOB_AFTER_SPAWN, PROC_REF(on_job_after_spawn))
 	RegisterSignal(SSdcs, COMSIG_GLOB_MOB_LOGGED_IN, PROC_REF(on_mob_logged_in))
+	RegisterSignal(SSsecurity_level, COMSIG_SECURITY_LEVEL_CHANGED, PROC_REF(on_alert_changed))
 	return SS_INIT_SUCCESS
 
 /datum/controller/subsystem/amas/proc/on_round_starting()
@@ -44,6 +45,8 @@ SUBSYSTEM_DEF(amas)
 	addtimer(CALLBACK(src, PROC_REF(roundstart_staffing)), AMAS_ROUNDSTART_STAFFING_DELAY)
 
 /datum/controller/subsystem/amas/fire(resumed)
+	track_security_response()
+	check_pending_alert()
 	for(var/watchdog_type in watchdogs)
 		var/datum/amas_watchdog/watchdog = watchdogs[watchdog_type]
 		watchdog.evaluate()

@@ -16,6 +16,9 @@
 
 /datum/amas_watchdog/security/measure()
 	if(SSamas.department_has_players(DEPARTMENT_BITFLAG_SECURITY))
+		if(SSamas.security_failing())
+			status_text = "Security is on duty, but trouble is going unanswered: [english_list(SSamas.unanswered_names)]"
+			return 0
 		status_text = "Security is on duty"
 		return 1
 	var/wanted = 0

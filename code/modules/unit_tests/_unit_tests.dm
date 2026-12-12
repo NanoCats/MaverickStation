@@ -383,6 +383,7 @@
 #include "~maverick\amas_figure.dm"
 #include "~maverick\amas_mining.dm"
 #include "~maverick\amas_off_duty.dm"
+#include "~maverick\amas_response.dm"
 #include "~maverick\amas_security.dm"
 #include "~maverick\amas_threats.dm"
 #include "~maverick\amas_units.dm"
