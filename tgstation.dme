@@ -10792,6 +10792,7 @@
 #include "modular_~maverick\code\controllers\configuration\entries\amas.dm"
 #include "modular_~maverick\code\controllers\configuration\entries\maverick_config_entries.dm"
 #include "modular_~maverick\code\controllers\subsystem\maverick_loot.dm"
+#include "modular_~maverick\code\datums\components\crafting\implant_tools.dm"
 #include "modular_~maverick\code\datums\greyscale\config_types\carwo_cases.dm"
 #include "modular_~maverick\code\datums\greyscale\config_types\carwo_defense_systems.dm"
 #include "modular_~maverick\code\datums\greyscale\config_types\signature_case.dm"
