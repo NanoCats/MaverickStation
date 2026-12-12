@@ -50,3 +50,7 @@
 #define AMAS_MINER_TRIP_TIME (15 MINUTES)
 /// How close lavaland fauna must get before a mining unit shoots at it, in tiles
 #define AMAS_MINER_DEFEND_RANGE 6
+/// How far the paramedic automaton can spot someone without its crew monitor
+#define AMAS_PARAMEDIC_SIGHT_RANGE 7
+/// Percent chance a paramedic automaton's patrol goes anywhere on the station instead of the halls and medbay
+#define AMAS_PARAMEDIC_WIDE_PATROL_CHANCE 35

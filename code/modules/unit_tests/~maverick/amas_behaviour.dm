@@ -251,6 +251,48 @@
 	TEST_ASSERT(amas_needs_recovery(broken), "A broken automaton outside Robotics did not need recovery.")
 	TEST_ASSERT(!amas_can_revive(broken), "A broken automaton counted as revivable with a defibrillator.")
 
+/// A paramedic automaton carries a crew monitor, finds far away people only through suit sensors, and sometimes patrols the whole station
+/datum/unit_test/amas_paramedic_monitor
+
+/datum/unit_test/amas_paramedic_monitor/Run()
+	var/datum/job/paramedic = SSjob.get_job_type(/datum/job/paramedic)
+	var/mob/living/carbon/human/automaton = create_amas_automaton(run_loc_floor_bottom_left, paramedic)
+	allocated += automaton
+	var/datum/amas_brain/paramedic/brain = new(automaton, run_loc_floor_bottom_left, null, paramedic)
+	brain.paused = TRUE
+	TEST_ASSERT(brain.has_crew_monitor(), "The paramedic came without a crew monitor.")
+
+	var/mob/living/carbon/human/near = allocate(/mob/living/carbon/human/consistent, get_step(run_loc_floor_bottom_left, EAST))
+	TEST_ASSERT(brain.can_locate(near), "The paramedic could not find someone standing next to it.")
+
+	var/turf/far_spot = locate(run_loc_floor_bottom_left.x + AMAS_PARAMEDIC_SIGHT_RANGE + 5, run_loc_floor_bottom_left.y, run_loc_floor_bottom_left.z)
+	TEST_ASSERT_NOTNULL(far_spot, "No turf far enough away for the test.")
+	var/mob/living/carbon/human/far = allocate(/mob/living/carbon/human/consistent, far_spot)
+	TEST_ASSERT(!brain.can_locate(far), "The paramedic found someone out of sight with no suit sensors.")
+
+	var/obj/item/clothing/under/sensor_test/under = allocate(/obj/item/clothing/under/sensor_test)
+	far.equip_to_slot_or_del(under, ITEM_SLOT_ICLOTHING)
+	under.set_sensor_mode(SENSOR_VITALS)
+	TEST_ASSERT(!brain.can_locate(far), "The paramedic found someone whose sensors do not give a location.")
+	under.set_sensor_mode(SENSOR_COORDS)
+	TEST_ASSERT(brain.can_locate(far), "The paramedic did not find someone with tracking sensors on its monitor.")
+
+	var/obj/item/sensor_device/monitor = locate() in automaton.get_all_contents()
+	qdel(monitor)
+	TEST_ASSERT(!brain.has_crew_monitor(), "The crew monitor was not removed.")
+	TEST_ASSERT(!brain.can_locate(far), "The paramedic found someone far away without its crew monitor.")
+	TEST_ASSERT(brain.can_locate(near), "The paramedic lost track of someone next to it without its crew monitor.")
+
+	var/list/patrol_area_types = list()
+	for(var/i in 1 to 40)
+		patrol_area_types |= brain.get_patrol_area_types()
+	var/wide = FALSE
+	for(var/area_type in patrol_area_types)
+		if(!ispath(area_type, /area/station/hallway) && !ispath(area_type, /area/station/commons) && !ispath(area_type, /area/station/medical))
+			wide = TRUE
+			break
+	TEST_ASSERT(wide, "The paramedic never patrolled outside the halls and medbay.")
+
 /// A mining unit digs ore into its satchel, refuses paths over lava, heads home when full, and is the unit sent for materials
 /datum/unit_test/amas_miner
 

@@ -15,6 +15,9 @@
  * The paramedic automaton: fetches the dead. Crew who can still be saved go to a bed in medbay and get shocked
  * back to life with its defibrillator. Crew past saving go to the morgue. Synths and automatons go to Robotics.
  * Between bodies it treats crew who are down.
+ *
+ * It finds people with its handheld crew monitor, which shows anyone whose suit sensors report their location,
+ * or by seeing them. Its patrols sometimes take it anywhere on the station, to find the people the monitor misses.
  */
 /datum/amas_brain/paramedic
 	name = "Paramedic automaton"
@@ -27,11 +30,52 @@
 
 /datum/amas_brain/paramedic/setup_body()
 	var/mob/living/carbon/human/automaton = body
-	if(!istype(automaton) || locate(/obj/item/defibrillator) in automaton.get_all_contents())
+	if(!istype(automaton))
 		return
-	var/obj/item/defibrillator/compact/loaded/defib = new(automaton)
-	if(!automaton.equip_to_slot_if_possible(defib, ITEM_SLOT_BELT, disable_warning = TRUE) && !automaton.equip_to_storage(defib, ITEM_SLOT_BACK, indirect_action = TRUE) && !automaton.put_in_hands(defib))
-		defib.forceMove(automaton.drop_location())
+	if(!(locate(/obj/item/defibrillator) in automaton.get_all_contents()))
+		var/obj/item/defibrillator/compact/loaded/defib = new(automaton)
+		if(!automaton.equip_to_slot_if_possible(defib, ITEM_SLOT_BELT, disable_warning = TRUE) && !automaton.equip_to_storage(defib, ITEM_SLOT_BACK, indirect_action = TRUE) && !automaton.put_in_hands(defib))
+			defib.forceMove(automaton.drop_location())
+	if(!(locate(/obj/item/sensor_device) in automaton.get_all_contents()))
+		var/obj/item/sensor_device/monitor = new(automaton)
+		if(!automaton.equip_to_storage(monitor, ITEM_SLOT_BACK, indirect_action = TRUE) && !automaton.equip_to_slot_if_possible(monitor, ITEM_SLOT_LPOCKET, disable_warning = TRUE) && !automaton.equip_to_slot_if_possible(monitor, ITEM_SLOT_RPOCKET, disable_warning = TRUE))
+			monitor.forceMove(automaton.drop_location())
+
+/// The paramedic finds people on its crew monitor, if it still has one, or by seeing them.
+/datum/amas_brain/paramedic/can_locate(mob/living/person)
+	if(person.z == body.z && get_dist(body, person) <= AMAS_PARAMEDIC_SIGHT_RANGE && can_see(body, person, AMAS_PARAMEDIC_SIGHT_RANGE))
+		return TRUE
+	return has_crew_monitor() && amas_sensors_show_location(person, body)
+
+/// Whether the paramedic is carrying a handheld crew monitor
+/datum/amas_brain/paramedic/proc/has_crew_monitor()
+	return !!(locate(/obj/item/sensor_device) in body.get_all_contents())
+
+/// Sometimes the paramedic walks anywhere on the station, so it comes across people its monitor cannot see.
+/datum/amas_brain/paramedic/get_patrol_area_types()
+	if(!prob(AMAS_PARAMEDIC_WIDE_PATROL_CHANCE))
+		return ..()
+	var/list/patrol_area_types = list()
+	for(var/area_type in GLOB.the_station_areas)
+		if(amas_is_kept_area(GLOB.areas_by_type[area_type]))
+			patrol_area_types += area_type
+	return patrol_area_types
+
+/**
+ * Whether a crew monitor held by the viewer would show where this person is: suit sensors on full tracking that are
+ * not broken, or monitoring nanites, on the viewer's level or anywhere on the station when both are aboard it.
+ */
+/proc/amas_sensors_show_location(mob/living/carbon/human/person, atom/viewer)
+	if(!istype(person) || isnull(viewer))
+		return FALSE
+	if(person.z != viewer.z && !(is_station_level(person.z) && is_station_level(viewer.z)))
+		return FALSE
+	if(person in GLOB.nanite_sensors_list)
+		return TRUE
+	if(!(person in GLOB.suit_sensors_list))
+		return FALSE
+	var/obj/item/clothing/under/uniform = person.w_uniform
+	return istype(uniform) && uniform.has_sensor > NO_SENSORS && uniform.sensor_mode >= SENSOR_COORDS
 
 
 /// Whether this body is a machine: synths, androids and automatons. Machines go to Robotics, not medbay.
@@ -68,7 +112,7 @@
 	work_time = 5 SECONDS
 
 /datum/amas_task/treat_patient/get_candidates()
-	return amas_patients()
+	return brain.filter_locatable(amas_patients())
 
 /datum/amas_task/treat_patient/needs_job(mob/living/carbon/human/patient)
 	return amas_needs_treatment(patient)
@@ -169,7 +213,7 @@
 	return ..()
 
 /datum/amas_task/recover_body/get_candidates()
-	return amas_dead_crew()
+	return brain.filter_locatable(amas_dead_crew())
 
 /datum/amas_task/recover_body/needs_job(mob/living/carbon/human/body)
 	if(!amas_needs_recovery(body))

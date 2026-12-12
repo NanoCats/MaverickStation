@@ -154,3 +154,15 @@
 		return
 	log_activity("Cell at [get_charge_percent()]%, dropping work to recharge.")
 	give_task(recharge)
+
+/// Whether this body knows where someone is. Most brains know about everyone; some only find people they can track or see.
+/datum/amas_brain/proc/can_locate(mob/living/person)
+	return TRUE
+
+/// Keeps only the people this body knows the whereabouts of
+/datum/amas_brain/proc/filter_locatable(list/people)
+	var/list/found = list()
+	for(var/mob/living/person as anything in people)
+		if(can_locate(person))
+			found += person
+	return found
