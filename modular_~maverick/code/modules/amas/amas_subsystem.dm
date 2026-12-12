@@ -57,7 +57,7 @@ SUBSYSTEM_DEF(amas)
 /**
  * Called by a watchdog when its function has been short for longer than its grace period.
  *
- * AMAS sends a cyborg if the watchdog has one, otherwise an automaton on the arrivals shuttle.
+ * AMAS sends a cyborg or an automaton on the arrivals shuttle, whichever the watchdog has, picking by its unit_chance when it has both.
  * Nothing is sent if one is already working on that function. If nothing could be sent, the watchdog tries again on the next check.
  */
 /datum/controller/subsystem/amas/proc/report_shortfall(datum/amas_watchdog/watchdog)
@@ -65,7 +65,7 @@ SUBSYSTEM_DEF(amas)
 		return
 	if(!can_dispatch_for(watchdog.get_department()))
 		return
-	if(watchdog.has_active_body() || dispatch_unit(watchdog) || dispatch_automaton(watchdog))
+	if(watchdog.has_active_body() || dispatch_body(watchdog))
 		watchdog.shortfall_reported = TRUE
 		return
 	if(world.time >= watchdog.next_dispatch_failure_log)
@@ -92,7 +92,7 @@ SUBSYSTEM_DEF(amas)
 		if(!can_dispatch_for(watchdog.get_department()))
 			continue
 		log_game("AMAS: no [LOWER_TEXT(job.title)]s or anyone else in their department at roundstart, staffing [watchdog.name] now.")
-		if(dispatch_unit(watchdog) || dispatch_automaton(watchdog))
+		if(dispatch_body(watchdog))
 			watchdog.shortfall_reported = TRUE
 
 /// Whether any living player works in a department with these flags
@@ -182,3 +182,16 @@ SUBSYSTEM_DEF(amas)
 		units[brain.body] = null
 	if(brain.body in automatons)
 		automatons[brain.body] = null
+
+/// Sends a cyborg or an automaton for the watchdog, picking by its unit_chance and falling back to the other. Returns the body, or null.
+/datum/controller/subsystem/amas/proc/dispatch_body(datum/amas_watchdog/watchdog)
+	if(prob(watchdog.unit_chance))
+		return dispatch_unit(watchdog) || dispatch_automaton(watchdog)
+	return dispatch_automaton(watchdog) || dispatch_unit(watchdog)
+
+/// Builds a patrol cyborg of any station model at an AMAS factory. Returns the unit, or null with no working factory.
+/datum/controller/subsystem/amas/proc/build_patrol_unit(model_type)
+	var/obj/machinery/cyborg_factory/factory = pick_factory()
+	if(isnull(factory))
+		return null
+	return factory.build_amas_unit(model_type, /datum/amas_brain/patrol_unit)

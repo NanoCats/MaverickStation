@@ -11,6 +11,15 @@
 		/datum/amas_task/patrol,
 	)
 
+/// The medical cyborg: treats crew who are down, with trips to a charger. Fetching the dead stays the paramedic's job.
+/datum/amas_brain/medical/unit
+	name = "Medical unit"
+	task_types = list(
+		/datum/amas_task/recharge,
+		/datum/amas_task/treat_patient,
+		/datum/amas_task/patrol,
+	)
+
 /**
  * The paramedic automaton: fetches the dead. Crew who can still be saved go to a bed in medbay and get shocked
  * back to life with its defibrillator. Crew past saving go to the morgue. Synths and automatons go to Robotics.
@@ -121,7 +130,7 @@
 	return "treating [target] in [get_area_name(target, TRUE)]"
 
 /datum/amas_task/treat_patient/start_job(mob/living/worker)
-	worker.visible_message(span_notice("[worker] kneels by [target] and starts patching [target.p_them()] up."))
+	worker.visible_message(span_notice("[worker] [iscyborg(worker) ? "rolls up to" : "kneels by"] [target] and starts patching [target.p_them()] up."))
 
 /datum/amas_task/treat_patient/do_job(mob/living/worker)
 	var/mob/living/carbon/human/patient = target

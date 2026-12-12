@@ -16,6 +16,11 @@
 		BODY_ZONE_R_LEG = /obj/item/bodypart/leg/right/robot/advanced/amas_automaton,
 	)
 
+// The synth brain does not carry the traits a normal brain gives, so the frame provides them. Without these an automaton cannot pull a trigger or read.
+/datum/species/android/amas_automaton/New()
+	. = ..()
+	inherent_traits = inherent_traits + list(TRAIT_ADVANCEDTOOLUSER, TRAIT_LITERATE, TRAIT_CAN_STRIP)
+
 /obj/item/bodypart/head/robot/android/amas_automaton
 	bodytype = BODYTYPE_ROBOTIC | BODYTYPE_SYNTHETIC
 

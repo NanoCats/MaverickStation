@@ -48,8 +48,20 @@
 #define AMAS_MINER_RETURN_CHARGE 35
 /// The longest a mining unit stays on lavaland in one trip
 #define AMAS_MINER_TRIP_TIME (15 MINUTES)
-/// How close lavaland fauna must get before a mining unit shoots at it, in tiles
-#define AMAS_MINER_DEFEND_RANGE 6
+/// How far a mining unit watches for fauna that means it harm, in tiles
+#define AMAS_MINER_WATCH_RANGE 7
+/// How close a threat must be before a mining unit shoots at it. A kinetic blast only travels three tiles.
+#define AMAS_MINER_FIRE_RANGE 3
+/// A mining unit backs away from a threat this close while its accelerator recharges
+#define AMAS_MINER_BACKOFF_RANGE 2
+/// How far a mining unit looks for a safer tile to back off to
+#define AMAS_MINER_RETREAT_RANGE 5
+/// A mining unit leaves rock this close to live fauna alone
+#define AMAS_MINER_FAUNA_BUFFER 4
+/// How long a mining unit remembers a creature that hit it
+#define AMAS_MINER_GRUDGE_TIME (30 SECONDS)
+/// A mining unit heads home once its health drops below this share of its maximum
+#define AMAS_MINER_RETURN_HEALTH 0.7
 /// How far the paramedic automaton can spot someone without its crew monitor
 #define AMAS_PARAMEDIC_SIGHT_RANGE 7
 /// Percent chance a paramedic automaton's patrol goes anywhere on the station instead of the halls and medbay

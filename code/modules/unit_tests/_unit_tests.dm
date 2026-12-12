@@ -379,6 +379,7 @@
 // MAVERICK EDIT BEGIN - Maverick unit tests
 #include "~maverick\amas_behaviour.dm"
 #include "~maverick\amas_botany.dm"
+#include "~maverick\amas_mining.dm"
 #include "~maverick\amas_units.dm"
 #include "~maverick\elephant_probes.dm"
 #include "~maverick\maxtac.dm"
