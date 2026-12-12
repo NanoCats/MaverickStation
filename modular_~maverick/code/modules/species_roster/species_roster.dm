@@ -40,6 +40,14 @@
 		return TRUE
 	return ..()
 
+// Skyrat also lists every always_customizable species in character setup (Ash Walkers, Hearthkin,
+// primal podpeople, lycans), whatever the roundstart list says. A species the roster disables
+// stops counting as customizable, so it leaves character setup too.
+/datum/species/New()
+	. = ..()
+	if(always_customizable && config && maverick_roster_disabled())
+		always_customizable = FALSE
+
 // Some species have their own override that unlocks them on a holiday and returns before
 // reaching the base proc above. Wrap each one so a disabled species stays disabled on holidays too.
 /datum/species/dullahan/check_roundstart_eligible()
