@@ -1,9 +1,9 @@
 /**
  * What the wanted system puts on people's screens.
  *
- * The wanted person sees six star badges in the top right corner, flat dark hexagons in the style of a phone UI:
- * a gold rim and white star while units are on them, flashing while
- * units search for them, red and solid at six stars.
+ * The wanted person sees their stars in the top right corner, GTA style: white while security can see them, grey once
+ * security has lost sight of them and is searching, flashing when the search is about to be called off, and red and solid
+ * at six stars. When the search ends the stars leave the screen, but the charges stay on the books.
  *
  * Everyone sees a banner across the top of the screen during the worst of it, Payday style: yellow while security
  * assaults someone at four or five stars, red while the Justice Enforcer Team is locked on, and green ALL CLEAR for a
@@ -25,15 +25,16 @@
 	position = new_position || 1
 	screen_loc = "EAST-[AMAS_STARS_MAX - position]:-4,NORTH:-4"
 
-/atom/movable/screen/amas_wanted_star/proc/show(filled, red, flash)
-	icon_state = filled ? (red ? "star_red" : "star_full") : "star_empty"
-	flash = flash && filled
+/// Sets the star to "empty", "white", "grey" or "red", and starts or stops it flashing
+/atom/movable/screen/amas_wanted_star/proc/show(state, flash)
+	icon_state = "star_[state]"
+	flash = flash && state != "empty"
 	if(flash == flashing)
 		return
 	flashing = flash
 	if(flashing)
-		animate(src, alpha = 40, time = 0.5 SECONDS, loop = -1)
-		animate(alpha = 255, time = 0.5 SECONDS)
+		animate(src, alpha = 40, time = 0.4 SECONDS, loop = -1)
+		animate(alpha = 255, time = 0.4 SECONDS)
 	else
 		animate(src, alpha = 255, time = 0)
 

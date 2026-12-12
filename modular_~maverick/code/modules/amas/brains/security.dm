@@ -458,13 +458,11 @@
 	var/mob/living/carbon/prisoner = get_suspect()
 	var/datum/amas_wanted/entry = get_entry()
 	worker.stop_pulling()
-	// Weapons stay outside
-	for(var/obj/item/item as anything in amas_visible_gear(prisoner))
-		if(amas_is_illegal_weapon(item, prisoner) && prisoner.temporarilyRemoveItemFromInventory(item, force = TRUE))
-			item.forceMove(get_turf(worker))
+	var/obj/machinery/status_display/door_timer/timer = cell_timer_ref?.resolve()
+	// Booking: contraband to evidence, the rest of their things to a brig locker
+	var/booked = amas_book_prisoner(prisoner, timer, cell_turf, entry)
 	prisoner.forceMove(cell_turf)
 	prisoner.uncuff()
-	var/obj/machinery/status_display/door_timer/timer = cell_timer_ref?.resolve()
 	var/sentence
 	if(timer)
 		var/stars = entry ? entry.stars : 1
@@ -484,7 +482,7 @@
 		record.wanted_status = WANTED_PRISONER
 		update_matching_security_huds(record.name)
 	worker.say(pick("Think about what you did.", "Enjoy your stay.", "Next time, follow the rules."), forced = "AMAS security")
-	SSamas.security_radio(worker, "[entry ? entry.name : prisoner.name] booked: [sentence].")
+	SSamas.security_radio(worker, "[entry ? entry.name : prisoner.name] booked: [sentence][booked ? ", [booked]" : ""].")
 	officer.log_activity("Jailed [prisoner]: [sentence].")
 	log_game("AMAS: [worker.real_name] jailed [key_name(prisoner)]: [sentence].")
 	SSamas.update_banner()

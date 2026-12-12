@@ -224,3 +224,39 @@
 	TEST_ASSERT(!unit.emagged, "The unit kept its hacked software after crashing.")
 	TEST_ASSERT_NULL(locate(/obj/item/gun/energy/laser/cyborg) in unit.model.modules, "The unit kept its emag laser after crashing.")
 	amas_test_reset_wanted()
+
+/// Booking: contraband, even hidden in a bag, goes to evidence; everything else to a brig locker that unlocks on release
+/datum/unit_test/amas_brig_booking
+
+/datum/unit_test/amas_brig_booking/Run()
+	amas_test_reset_wanted()
+	var/turf/cell = run_loc_floor_bottom_left
+	var/obj/structure/closet/secure_closet/evidence/evidence = allocate(/obj/structure/closet/secure_closet/evidence, locate(cell.x + 3, cell.y, cell.z))
+	var/obj/structure/closet/secure_closet/brig/locker = allocate(/obj/structure/closet/secure_closet/brig, locate(cell.x + 2, cell.y, cell.z))
+	QDEL_LIST(locker.contents) // Brig lockers come with a prisoner outfit
+	var/mob/living/carbon/human/prisoner = amas_test_person(cell, "Prisoner Test")
+	allocated += prisoner
+	var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(prisoner)
+	entry.stars = 2
+	var/obj/item/clothing/under/color/grey/jumpsuit = new(prisoner)
+	prisoner.equip_to_slot_or_del(jumpsuit, ITEM_SLOT_ICLOTHING)
+	var/obj/item/storage/backpack/bag = new(prisoner)
+	prisoner.equip_to_slot_or_del(bag, ITEM_SLOT_BACK)
+	var/obj/item/knife/kitchen/knife = new(bag)
+	var/obj/item/book/novel = new(bag)
+	var/obj/item/gun/energy/disabler/gun = new(prisoner)
+	prisoner.put_in_hands(gun)
+
+	var/booked = amas_book_prisoner(prisoner, null, cell, entry)
+	TEST_ASSERT_NOTNULL(booked, "Booking took nothing.")
+	TEST_ASSERT_EQUAL(gun.loc, evidence, "The prisoner's gun did not go to evidence.")
+	TEST_ASSERT_EQUAL(knife.loc, evidence, "A knife hidden in a bag did not go to evidence.")
+	TEST_ASSERT_EQUAL(bag.loc, locker, "The prisoner's bag did not go to the brig locker.")
+	TEST_ASSERT_EQUAL(novel.loc, bag, "Harmless things left the prisoner's bag.")
+	TEST_ASSERT_EQUAL(prisoner.w_uniform, jumpsuit, "The prisoner lost their jumpsuit.")
+	TEST_ASSERT(locker.locked, "The brig locker was left unlocked.")
+	TEST_ASSERT_EQUAL(entry.belongings_locker_ref?.resolve(), locker, "The wanted entry does not know where the belongings went.")
+
+	entry.release_belongings()
+	TEST_ASSERT(!locker.locked, "The brig locker stayed locked after release.")
+	amas_test_reset_wanted()

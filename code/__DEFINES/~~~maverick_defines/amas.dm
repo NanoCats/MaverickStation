@@ -115,6 +115,8 @@
 #define AMAS_PURSUIT_MEMORY (5 SECONDS)
 /// How long units search for someone they lost, per star
 #define AMAS_SEARCH_TIME_PER_STAR (40 SECONDS)
+/// The stars flash for this long before units give up a search
+#define AMAS_SEARCH_WARNING_TIME (15 SECONDS)
 /// Hits on the same person within this window count as an attack, not an accident
 #define AMAS_ASSAULT_WINDOW (20 SECONDS)
 /// Someone hit by their victim this recently was defending themselves

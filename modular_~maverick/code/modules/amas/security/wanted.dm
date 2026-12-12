@@ -192,6 +192,7 @@
 		// A permanent sentence only ends when security changes the record
 		var/datum/record/crew/record = get_record()
 		if(record && record.wanted_status != WANTED_PRISONER)
+			release_belongings()
 			jailed = FALSE
 			clear("security released [name]")
 		return
@@ -199,6 +200,7 @@
 	if(record)
 		record.wanted_status = WANTED_DISCHARGED
 		update_matching_security_huds(name)
+	release_belongings()
 	jailed = FALSE
 	clear("[name] served their sentence")
 
@@ -241,7 +243,7 @@
 	SSamas.update_banner()
 	qdel(src)
 
-/// Puts the right stars on the person's screen: solid while chased, flashing while searched for, red at six
+/// Puts the right stars on the person's screen: white while security sees them, grey while it searches, flashing as the search runs out, red at six
 /datum/amas_wanted/proc/update_stars()
 	var/mob/living/person = get_person()
 	var/client/viewer = person?.client
@@ -255,9 +257,21 @@
 		for(var/position in 1 to AMAS_STARS_MAX)
 			star_icons += new /atom/movable/screen/amas_wanted_star(null, null, position)
 		viewer.screen += star_icons
-	var/flashing = !in_pursuit() && !locked_on
+	var/state = "white"
+	var/flashing = FALSE
+	if(locked_on)
+		state = "red"
+	else if(!in_pursuit())
+		state = "grey"
+		flashing = search_ending()
 	for(var/atom/movable/screen/amas_wanted_star/star as anything in star_icons)
-		star.show(star.position <= stars, locked_on, flashing)
+		star.show(star.position <= stars ? state : "empty", flashing)
+
+/// Whether units are about to give up the search, so the stars flash as a warning
+/datum/amas_wanted/proc/search_ending()
+	if(locked_on || hunted || in_pursuit())
+		return FALSE
+	return world.time - last_seen_at > search_time() - AMAS_SEARCH_WARNING_TIME
 
 /datum/amas_wanted/proc/hide_stars()
 	if(shown_to && length(star_icons))
