@@ -92,7 +92,7 @@
 	if(!finished || QDELETED(src))
 		return
 	holder.add_mood_event("bimbo_mirror", /datum/mood_event/bimbo_mirror)
-	to_chat(holder, span_userlove(pick("You look sooo good. Like, wow.", "Okay, yeah. You'd totally do you.", "Lips: perfect. Hair: perfect. Everything: perfect.")))
+	to_chat(holder, span_userlove(pick("You look sooo good. Like, wow.", "Okay, yeah. You'd totally do you.", "Lips: perfect. Hair: perfect. Everything: perfect.", "You blow yourself a kiss. Hot.", "You practice your pout. Fifteen times. For science.", "You look like someone's favorite toy. Good.")))
 	holder.emote("giggle")
 
 /// A mirror, or someone cute nearby
@@ -126,7 +126,7 @@
 	buttons_confused_until = world.time + BIMBO_BUTTONS_CONFUSED_TIME
 	var/mob/living/holder = parent
 	holder.apply_status_effect(/datum/status_effect/bimbo_buttons)
-	to_chat(parent, span_userlove(pick("Ugh, there are, like, way too many buttons.", "Which one was the... um. Hmm.", "You poke at [machine] and it beeps at you. Rude.")))
+	to_chat(parent, span_userlove(pick("Ugh, there are, like, way too many buttons.", "Which one was the... um. Hmm.", "You poke at [machine] and it beeps at you. Rude.", "You stare at [machine] until somebody smart shows up. Nobody does.", "Numbers? On [machine]? Hard pass.", "You press the shiniest button on [machine]. Nothing good happens.")))
 	return COMPONENT_CANT_USE_MACHINE_INTERACT
 
 /// Shows on the HUD while consoles are too confusing to use, so it doesn't look like the console is broken

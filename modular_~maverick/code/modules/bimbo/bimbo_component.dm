@@ -216,7 +216,7 @@
 		holder.adjust_arousal(0.05 * fraction * seconds_per_tick)
 
 	if(holder.arousal >= AROUSAL_HIGH && SPT_PROB(1, seconds_per_tick))
-		to_chat(holder, span_purple(pick("It's sooo hard to think straight like this.", "Everything feels warm and fuzzy and distracting.")))
+		to_chat(holder, span_purple(pick("It's sooo hard to think straight like this.", "Everything feels warm and fuzzy and distracting.", "Thinking is for people who aren't this cute.", "Your head is, like, totally empty except for one thing.")))
 
 /// Heat icon and sweat while aroused. A nudge to go take care of it, never a punishment.
 /datum/component/bimbo/proc/update_heat(seconds_per_tick)
@@ -233,7 +233,7 @@
 	sweat.pixel_x = 10
 	sweat.pixel_y = 10
 	holder.flick_overlay_static(sweat, 5 SECONDS)
-	to_chat(holder, span_purple(pick("You're getting all hot and sweaty.", "A bead of sweat rolls down your neck.", "Is it warm in here, or is it just you?")))
+	to_chat(holder, span_purple(pick("You're getting all hot and sweaty.", "A bead of sweat rolls down your neck.", "Is it warm in here, or is it just you?", "Your skin is all flushed and shiny. Everyone can totally tell.", "You squirm in place. It's sooo obvious what you want.")))
 
 /// Long do_afters can get dropped halfway through.
 /datum/component/bimbo/proc/try_lose_focus()
@@ -245,7 +245,7 @@
 	if(!interrupt_long_actions(BIMBO_ATTENTION_SPAN))
 		return
 	COOLDOWN_START(src, lose_focus_cooldown, BIMBO_LOSE_FOCUS_COOLDOWN)
-	to_chat(parent, span_purple(pick("Wait, what was I doing?", "Um... what was this for again?", "You totally lose your train of thought.")))
+	to_chat(parent, span_purple(pick("Wait, what was I doing?", "Um... what was this for again?", "You totally lose your train of thought.", "That was, like, way too many steps. Bored now.", "Your hands stop. Your brain left a while ago.", "Ugh, work is for people with smart brains.")))
 
 /// Cancels any do_after of the holder that runs at least min_length. Returns TRUE if one was cancelled.
 /datum/component/bimbo/proc/interrupt_long_actions(min_length = 0)
@@ -419,11 +419,23 @@
 		"Your mind keeps wandering somewhere naughty.",
 		"You feel totally in the mood.",
 		"Someone cute would really make your day right now.",
+		"You wonder if anyone's checking you out. You kinda hope so.",
+		"Your outfit could totally be shorter. Just saying.",
+		"You catch yourself arching your back for no reason. Oops.",
+		"Being stared at feels sooo nice. Is someone staring? Please?",
+		"You forgot what you were thinking about, but it was probably about being touched.",
+		"You're, like, really pretty. Somebody should tell you. Out loud. A lot.",
 	)
 	var/static/list/strong_thoughts = list(
 		"You can't get sex off your mind!",
 		"You're bursting with tension!",
 		"You really, really need someone right now.",
 		"Every thought you have ends up in the same place.",
+		"You'd let literally anyone use you right now. Like, anyone.",
+		"Your body feels like it was made for one thing, and it isn't thinking.",
+		"You want someone to call you a good girl sooo badly.",
+		"You're just a pretty toy, and toys are supposed to be played with.",
+		"All you can think about is being bent over something.",
+		"Your brain is pink fuzz and your body is begging. Same thing, really.",
 	)
 	to_chat(holder, span_userlove(pick(holder.arousal >= AROUSAL_MEDIUM ? strong_thoughts : mild_thoughts)))

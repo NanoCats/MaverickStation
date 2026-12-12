@@ -10843,6 +10843,8 @@
 #include "modular_~maverick\code\modules\bimbo\bimbo_overrides.dm"
 #include "modular_~maverick\code\modules\bimbo\bimbo_quirk.dm"
 #include "modular_~maverick\code\modules\bimbo\bimbo_ray.dm"
+#include "modular_~maverick\code\modules\bimbo\bimbo_records.dm"
+#include "modular_~maverick\code\modules\bimbo\bimbo_smite.dm"
 #include "modular_~maverick\code\modules\bimbo\bimbo_speech.dm"
 #include "modular_~maverick\code\modules\bimbo\bimbonium.dm"
 #include "modular_~maverick\code\modules\branding\aeri_graffiti.dm"
