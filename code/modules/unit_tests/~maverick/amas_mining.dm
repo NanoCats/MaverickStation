@@ -47,7 +47,11 @@
 	// A careful miner heads home well before it is in real danger
 	task.arrived_at = world.time
 	TEST_ASSERT_NULL(task.get_return_reason(), "An unhurt miner wanted to head home: [task.get_return_reason()].")
-	automaton.adjust_brute_loss(automaton.maxHealth * (1 - AMAS_MINER_RETURN_HEALTH) + 5)
+	// Robotic limbs shrug off some of the damage, so keep hitting until it is below the line
+	for(var/i in 1 to 10)
+		if(automaton.health < automaton.maxHealth * AMAS_MINER_RETURN_HEALTH)
+			break
+		automaton.adjust_brute_loss(10)
 	TEST_ASSERT_EQUAL(task.get_return_reason(), "damaged", "A hurt miner did not head home.")
 	TEST_ASSERT_NULL(amas_storm_on_level(automaton.z), "The test level reported a storm.")
 	qdel(task)
