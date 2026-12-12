@@ -7,6 +7,15 @@
 		/datum/amas_task/patrol,
 	)
 
+/// The janitor cyborg: the same mopping and patrols, with trips to a charger
+/datum/amas_brain/janitor/unit
+	name = "Janitor unit"
+	task_types = list(
+		/datum/amas_task/recharge,
+		/datum/amas_task/clean_mess,
+		/datum/amas_task/patrol,
+	)
+
 /**
  * Mops up a messy tile.
  *

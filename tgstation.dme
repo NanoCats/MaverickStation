@@ -10860,6 +10860,7 @@
 #include "modular_~maverick\code\modules\amas\brains\janitor.dm"
 #include "modular_~maverick\code\modules\amas\brains\medical.dm"
 #include "modular_~maverick\code\modules\amas\brains\mining.dm"
+#include "modular_~maverick\code\modules\amas\brains\patrol_unit.dm"
 #include "modular_~maverick\code\modules\amas\brains\robotics.dm"
 #include "modular_~maverick\code\modules\amas\watchdogs\botany.dm"
 #include "modular_~maverick\code\modules\amas\watchdogs\cleanliness.dm"

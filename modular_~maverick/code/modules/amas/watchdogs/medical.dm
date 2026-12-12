@@ -3,6 +3,9 @@
 	name = "Medical"
 	dispatch_job = /datum/job/doctor
 	dispatch_automaton_brain = /datum/amas_brain/medical
+	dispatch_unit_model = /mob/living/silicon/robot/model/medical
+	dispatch_brain = /datum/amas_brain/medical/unit
+	unit_chance = 50
 	grace_period = 2 MINUTES
 	warmup = 5 MINUTES
 
