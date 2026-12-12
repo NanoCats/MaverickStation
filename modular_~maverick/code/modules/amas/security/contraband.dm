@@ -1,29 +1,68 @@
 /**
  * Contraband left lying around.
  *
- * An officer who spots contraband nobody is standing by picks it up and takes it to the evidence locker. That is
- * anything the game marks as contraband (black market goods, contraband from vendors and crates), emags, tank bombs,
- * and weapons that need a permit left in a hallway, maintenance or a public room. Things in security are the warden's.
- * At red alert and up, contraband is ignored.
+ * An officer who spots contraband nobody is standing by picks it up and takes it to the evidence locker: anything the
+ * game marks as contraband, emags, bombs, grenades, and any gun or weapon that needs a permit. A tank bomb gets its
+ * trigger and tanks taken off first, so it cannot go off. Things where they belong are left alone: anything in security,
+ * bombs and grenades in science, chem grenades and medical guns in medbay, mining tools in cargo and mining, guns in a
+ * head's office, and the bar's shotgun in the bar. At red alert and up, contraband is ignored.
  */
 
-/// Public places where a weapon lying around counts as unattended contraband
-GLOBAL_LIST_INIT(amas_public_areas, typecacheof(list(
-	/area/station/hallway,
-	/area/station/maintenance,
-	/area/station/commons,
+/// Guns that cannot hurt anyone, so nobody takes them in
+GLOBAL_LIST_INIT(amas_harmless_guns, typecacheof(list(
+	/obj/item/gun/ballistic/automatic/pistol/toy,
+	/obj/item/gun/ballistic/automatic/toy,
+	/obj/item/gun/ballistic/shotgun/toy,
+	/obj/item/gun/energy/laser/bluetag,
+	/obj/item/gun/energy/laser/redtag,
 )))
+
+/// Whether an item is where it belongs, like a bomb in science, so officers leave it alone
+/proc/amas_belongs_here(obj/item/item, area/place)
+	if(istype(place, /area/station/security))
+		return TRUE
+	if(istype(place, /area/station/science))
+		return istype(item, /obj/item/transfer_valve) || istype(item, /obj/item/grenade)
+	if(istype(place, /area/station/medical))
+		return istype(item, /obj/item/grenade/chem_grenade) || istype(item, /obj/item/gun/syringe) || istype(item, /obj/item/gun/medbeam)
+	if(istype(place, /area/station/cargo) || istype(place, /area/mine) || istype(place, /area/lavaland))
+		return is_type_in_typecache(item, GLOB.amas_tool_weapons)
+	if(istype(place, /area/station/command/heads_quarters))
+		return istype(item, /obj/item/gun)
+	if(istype(place, /area/station/service/bar))
+		return istype(item, /obj/item/gun/ballistic/shotgun/doublebarrel)
+	return FALSE
 
 /// Whether an item lying here is contraband an officer should take in
 /proc/amas_is_loose_contraband(obj/item/item)
-	if(!isturf(item.loc) || item.anchored)
+	if(!isturf(item.loc) || item.anchored || SSamas.is_turned_in(item))
 		return FALSE
-	var/area/place = get_area(item)
-	if(istype(place, /area/station/security) || SSamas.is_turned_in(item))
+	if(amas_belongs_here(item, get_area(item)))
 		return FALSE
-	if(HAS_TRAIT(item, TRAIT_CONTRABAND) || istype(item, /obj/item/card/emag) || istype(item, /obj/item/transfer_valve))
+	if(istype(item, /obj/item/grenade))
+		var/obj/item/grenade/grenade = item
+		return !grenade.active
+	if(istype(item, /obj/item/transfer_valve))
+		var/obj/item/transfer_valve/valve = item
+		return !(valve.valve_open && valve.tank_one && valve.tank_two)
+	if(HAS_TRAIT(item, TRAIT_CONTRABAND) || istype(item, /obj/item/card/emag))
 		return TRUE
-	return (item.item_flags & NEEDS_PERMIT) && is_type_in_typecache(place, GLOB.amas_public_areas)
+	if(istype(item, /obj/item/gun))
+		return !is_type_in_typecache(item, GLOB.amas_harmless_guns)
+	return !!(item.item_flags & NEEDS_PERMIT)
+
+/// Takes the trigger and the tanks off a tank bomb so it cannot go off. Returns the trigger, if it had one.
+/proc/amas_disarm_transfer_valve(obj/item/transfer_valve/valve)
+	var/obj/item/assembly/trigger = valve.attached_device
+	if(trigger)
+		trigger.on_detach()
+		valve.attached_device = null
+	valve.split_gases()
+	valve.valve_open = FALSE
+	for(var/obj/item/tank/tank in list(valve.tank_one, valve.tank_two))
+		tank.forceMove(valve.drop_location())
+	valve.update_appearance()
+	return trigger
 
 /// Whether anyone alive stands close enough to an item for it to be theirs
 /proc/amas_is_attended(obj/item/item)
@@ -46,6 +85,13 @@ GLOBAL_LIST_INIT(amas_public_areas, typecacheof(list(
 			continue
 		items += item
 	return items
+
+/// Picks an item up into a hand or the backpack. Returns TRUE if we have it.
+/datum/amas_brain/security/proc/take_item(obj/item/item)
+	if(body.put_in_hands(item))
+		return TRUE
+	var/mob/living/carbon/human/human_body = body
+	return !!human_body.back?.atom_storage?.attempt_insert(item, body, override = TRUE)
 
 /// The nearest evidence locker we can open on our level, or any other security locker if there is none
 /datum/amas_brain/security/proc/find_evidence_locker()
@@ -113,11 +159,20 @@ GLOBAL_LIST_INIT(amas_public_areas, typecacheof(list(
 		stow(worker)
 		return
 	var/obj/item/item = target
-	var/mob/living/carbon/human/officer_body = worker
-	if(!worker.put_in_hands(item) && !officer_body.back?.atom_storage?.attempt_insert(item, worker, override = TRUE))
-		officer.give_up(item, hopeless = TRUE)
-		return
-	officer.seized += WEAKREF(item)
+	var/list/to_take = list(item)
+	if(istype(item, /obj/item/transfer_valve))
+		var/obj/item/trigger = amas_disarm_transfer_valve(item)
+		worker.visible_message(span_notice("[worker] takes the tanks and the trigger off [item]."))
+		officer.log_activity("Disarmed [item] at [get_area_name(worker, TRUE)].")
+		if(trigger)
+			to_take += trigger
+	for(var/obj/item/taking as anything in to_take)
+		if(!officer.take_item(taking))
+			if(taking == item)
+				officer.give_up(item, hopeless = TRUE)
+				return
+			continue
+		officer.seized += WEAKREF(taking)
 	worker.visible_message(span_notice("[worker] picks up [item] and bags it as evidence."))
 	officer.log_activity("Picked up [item] at [get_area_name(worker, TRUE)] for evidence.")
 	var/obj/structure/closet/secure_closet/locker = officer.find_evidence_locker()

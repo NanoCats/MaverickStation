@@ -243,3 +243,21 @@ GLOBAL_LIST_INIT(amas_tool_weapons, typecacheof(list(
 		return FALSE
 	closest.start_witness_call(offender, crime, crime_stars, callout)
 	return TRUE
+
+/**
+ * Writes a citation for a lesser crime, the way a player officer does at the records console: on the person's crew
+ * record, with a PDA message and the fine evasion clock. Returns the citation, or null for someone with no record.
+ */
+/datum/controller/subsystem/amas/proc/issue_citation(mob/living/person, crime, fine, mob/living/officer)
+	var/seen_name = amas_seen_name(person)
+	if(seen_name == "Unknown")
+		return null
+	var/datum/record/crew/record = find_record(seen_name)
+	if(isnull(record))
+		return null
+	var/datum/crime/citation/citation = new(name = crime, details = "Issued by [officer.real_name].", author = officer.real_name, fine = fine)
+	record.citations += citation
+	citation.alert_owner(officer, officer, record.name, "You have been issued a [fine][MONEY_SYMBOL] citation for [crime]. Fines are payable at Security.")
+	citation.start_evasion_clock(record)
+	log_game("AMAS: [officer.real_name] fined [record.name] [fine] credits for [LOWER_TEXT(crime)].")
+	return citation

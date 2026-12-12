@@ -236,3 +236,5 @@
 #define AMAS_WEAPONS_FREE_LEVEL SEC_LEVEL_RED
 /// How close someone must stand to an item for it to count as theirs, not left lying around
 #define AMAS_UNATTENDED_RANGE 2
+/// The fine an AMAS officer writes for carrying a weapon without a permit, once it is put away
+#define AMAS_PERMIT_FINE 100

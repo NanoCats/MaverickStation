@@ -219,10 +219,86 @@
 	TEST_ASSERT(!length(officer.seized_items()), "The officer still carries seized contraband.")
 	officer.end_task()
 
+	// Guns go in wherever they lie, unless they belong there
+	var/turf/gun_turf = locate(corner.x + 2, corner.y + 2, corner.z)
+	var/area/station/medical/medbay/central/medbay = new
+	old_areas[gun_turf] = gun_turf.loc
+	set_turfs_to_area(list(gun_turf), medbay)
+	var/obj/item/gun/ballistic/automatic/pistol/loose_pistol = allocate(/obj/item/gun/ballistic/automatic/pistol, gun_turf)
+	var/obj/item/gun/syringe/syringe_gun = allocate(/obj/item/gun/syringe, gun_turf)
+	var/obj/item/gun/energy/laser/redtag/tag_gun = allocate(/obj/item/gun/energy/laser/redtag, gun_turf)
+	TEST_ASSERT(amas_is_loose_contraband(loose_pistol), "A pistol left in medbay is not taken in.")
+	TEST_ASSERT(!amas_is_loose_contraband(syringe_gun), "A syringe gun in medbay was treated as contraband.")
+	TEST_ASSERT(!amas_is_loose_contraband(tag_gun), "A laser tag gun was treated as contraband.")
+	qdel(loose_pistol)
+	qdel(syringe_gun)
+	qdel(tag_gun)
+
+	// A tank bomb is disarmed before it is taken, but science may keep one
+	var/area/station/science/ordnance/ordnance = new
+	set_turfs_to_area(list(gun_turf), ordnance)
+	var/obj/item/transfer_valve/valve = allocate(/obj/item/transfer_valve, gun_turf)
+	TEST_ASSERT(!amas_is_loose_contraband(valve), "A tank bomb in science was treated as contraband.")
+	set_turf_to_area(gun_turf, medbay)
+	TEST_ASSERT(amas_is_loose_contraband(valve), "A tank bomb outside science is not taken in.")
+	var/obj/item/tank/internals/plasma/tank_one = allocate(/obj/item/tank/internals/plasma, valve)
+	var/obj/item/tank/internals/oxygen/tank_two = allocate(/obj/item/tank/internals/oxygen, valve)
+	var/obj/item/assembly/signaler/trigger = allocate(/obj/item/assembly/signaler, valve)
+	valve.tank_one = tank_one
+	valve.tank_two = tank_two
+	valve.attached_device = trigger
+	trigger.holder = valve
+	task = new(officer)
+	task.target = valve
+	officer.give_task(task)
+	task.do_job(officer.body)
+	TEST_ASSERT_NULL(valve.attached_device, "The tank bomb still has its trigger.")
+	TEST_ASSERT(isnull(valve.tank_one) && isnull(valve.tank_two), "The tank bomb still has its tanks.")
+	TEST_ASSERT_EQUAL(tank_one.loc, gun_turf, "A tank did not come off onto the floor.")
+	TEST_ASSERT(valve in officer.seized_items(), "The officer did not take the disarmed valve.")
+	TEST_ASSERT(trigger in officer.seized_items(), "The officer did not take the bomb's trigger.")
+	officer.end_task()
+
 /datum/unit_test/amas_contraband/Destroy()
 	for(var/turf/spot as anything in old_areas)
 		set_turf_to_area(spot, old_areas[spot])
 	old_areas = null
 	SSsecurity_level.set_level(SEC_LEVEL_GREEN, FALSE)
 	SSamas.manual_alert_at = null
+	return ..()
+
+/// A lesser crime gets a fine on the crew record, not an arrest
+/datum/unit_test/amas_lesser_crime_fine
+	var/datum/record/crew/record
+
+/datum/unit_test/amas_lesser_crime_fine/Run()
+	amas_test_reset_wanted()
+	SSsecurity_level.set_level(SEC_LEVEL_GREEN, FALSE)
+	var/turf/corner = run_loc_floor_bottom_left
+	var/mob/living/carbon/human/carrier = amas_test_crew(locate(corner.x + 1, corner.y, corner.z), "Fined Test")
+	allocated += carrier
+	record = new /datum/record/crew(name = "Fined Test")
+	var/datum/amas_brain/security/officer = amas_test_responder(corner, /datum/job/security_officer, /datum/amas_brain/security)
+	allocated += officer.body
+	var/obj/item/gun/ballistic/automatic/pistol/pistol = allocate(/obj/item/gun/ballistic/automatic/pistol)
+	carrier.put_in_hands(pistol)
+
+	var/datum/amas_task/weapon_check/check = new(officer)
+	TEST_ASSERT(check.pick_target(), "The officer did not notice the pistol.")
+	officer.give_task(check)
+	check.do_job(officer.body)
+	TEST_ASSERT_EQUAL(SSamas.stars_on(carrier), 1, "Carrying without a permit did not give one star.")
+	carrier.dropItemToGround(pistol)
+	pistol.forceMove(carrier.loc)
+	TEST_ASSERT(!check.still_needed(), "The check went on after the pistol was put away.")
+	TEST_ASSERT_EQUAL(SSamas.stars_on(carrier), 0, "Putting the pistol away did not clear the star.")
+	TEST_ASSERT_EQUAL(length(record.citations), 1, "Putting the pistol away did not get a fine.")
+	var/datum/crime/citation/citation = record.citations[1]
+	TEST_ASSERT_EQUAL(citation.fine, AMAS_PERMIT_FINE, "The fine is the wrong amount.")
+	TEST_ASSERT_NOTEQUAL(record.wanted_status, WANTED_ARREST, "A fine set arrest status.")
+	officer.end_task()
+	amas_test_reset_wanted()
+
+/datum/unit_test/amas_lesser_crime_fine/Destroy()
+	QDEL_NULL(record)
 	return ..()

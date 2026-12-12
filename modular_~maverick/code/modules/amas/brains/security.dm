@@ -582,7 +582,7 @@
 		return FALSE
 	if(amas_weapons_free())
 		if(warned_at)
-			comply(person)
+			comply(person, fine = FALSE)
 		return FALSE
 	var/obj/item/weapon = weapon_ref?.resolve()
 	var/still_carried = weapon && (weapon in amas_visible_gear(person))
@@ -610,13 +610,18 @@
 	entry.seen(person)
 	officer.log_activity("Told [person] to put away [weapon].")
 
-/datum/amas_task/weapon_check/proc/comply(mob/living/person)
+/// They put it away. A lesser crime gets a fine, not an arrest. At red alert there is nothing to fine.
+/datum/amas_task/weapon_check/proc/comply(mob/living/person, fine = TRUE)
 	var/datum/amas_brain/security/officer = brain
-	officer.body.say(pick("Thank you, citizen.", "Much better. Carry on.", "Good. Keep it that way."), forced = "AMAS security")
-	officer.log_activity("[person] put the weapon away.")
 	var/datum/amas_wanted/entry = SSamas.find_wanted(person)
 	if(entry && entry.stars <= 1)
 		entry.clear("[entry.name] put the weapon away when told")
+	var/datum/crime/citation/citation = fine && SSamas.issue_citation(person, "Carrying a weapon without a permit", AMAS_PERMIT_FINE, officer.body)
+	if(citation)
+		officer.body.say("Thank you. That's a [AMAS_PERMIT_FINE] credit fine for carrying without a permit, payable at Security.", forced = "AMAS security")
+	else
+		officer.body.say(pick("Thank you, citizen.", "Much better. Carry on.", "Good. Keep it that way."), forced = "AMAS security")
+	officer.log_activity("[person] put the weapon away[citation ? ", fined [AMAS_PERMIT_FINE] credits" : ""].")
 
 /datum/amas_task/weapon_check/proc/refuse(mob/living/person, obj/item/weapon)
 	var/datum/amas_brain/security/officer = brain
