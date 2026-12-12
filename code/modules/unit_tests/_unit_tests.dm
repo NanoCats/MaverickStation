@@ -379,6 +379,7 @@
 // MAVERICK EDIT BEGIN - Maverick unit tests
 #include "~maverick\elephant_probes.dm"
 #include "~maverick\gunset_catalog.dm"
+#include "~maverick\loadout_icons.dm"
 #include "~maverick\maxtac.dm"
 #include "~maverick\mod_gags.dm"
 #include "~maverick\multilayer_cable_mapload.dm"
