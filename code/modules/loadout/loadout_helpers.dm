@@ -32,6 +32,7 @@
 	var/obj/item/storage/briefcase/empty/travel_suitcase
 	var/loadout_placement_preference = preference_source.read_preference(/datum/preference/choiced/loadout_override_preference)
 	// BUBBER EDIT ADDITION END
+	var/list/job_case_items = list() // MAVERICK EDIT - Job items in a case
 	var/list/item_details = preference_source.read_preference(/datum/preference/loadout)
 	item_details = item_details[preference_source.read_preference(/datum/preference/loadout_index)] // BUBBER EDIT ADDITION - Custom Loadouts
 	var/list/loadout_datums = loadout_list_to_datums(item_details)
@@ -93,7 +94,10 @@
 			new item.item_path(travel_suitcase)
 		else
 		// BUBBER EDIT ADDITION END
+			var/backpack_length = length(equipped_outfit.backpack_contents) // MAVERICK EDIT - Job items in a case
 			item.insert_path_into_outfit(equipped_outfit, src, visuals_only, loadout_placement_preference)
+			if(loadout_placement_preference == LOADOUT_OVERRIDE_JOB_CASE && !visuals_only) // MAVERICK EDIT - Job items in a case
+				job_case_items += equipped_outfit.take_displaced_job_items(backpack_length, item, preference_source) // MAVERICK EDIT - Job items in a case
 	var/list/personal_effects = visuals_only ? null : equipped_outfit.take_personal_effects(loadout_datums) // MAVERICK EDIT - Small items go in a personal effects box
 	// Equip the outfit loadout items included
 	if(!equipped_outfit.equip(src, visuals_only))
@@ -103,6 +107,7 @@
 	if(travel_suitcase)
 		put_in_hands(travel_suitcase)
 	// BUBBER EDIT ADDITION END
+	pack_job_case(job_case_items) // MAVERICK EDIT - Job items in a case
 	pack_personal_effects(personal_effects) // MAVERICK EDIT - Small items go in a personal effects box
 
 	// Handle any snowflake on_equips.
