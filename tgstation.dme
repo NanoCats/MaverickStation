@@ -10845,6 +10845,7 @@
 #include "modular_~maverick\code\modules\amas\amas_brain.dm"
 #include "modular_~maverick\code\modules\amas\amas_subsystem.dm"
 #include "modular_~maverick\code\modules\amas\automaton.dm"
+#include "modular_~maverick\code\modules\amas\automaton_figure.dm"
 #include "modular_~maverick\code\modules\amas\automaton_species.dm"
 #include "modular_~maverick\code\modules\amas\control_panel.dm"
 #include "modular_~maverick\code\modules\amas\cyborg_factory.dm"
