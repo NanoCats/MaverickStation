@@ -46,3 +46,7 @@ MAVERICK_AUTOMAPPER_DISABLED metastation_blacksmith
 
 ## Minutes an unpaid citation has before it becomes a Fine Evasion crime and sets arrest status. 0 turns fine evasion off.
 MAVERICK_FINE_EVASION_MINUTES 10
+
+## Uncomment to bring back the upstream job restrictions (negative quirks, augments, missing hands, missing languages, species lists).
+## Off by default, so every job is open to every character. The flavor text requirement is separate and unchanged.
+#MAVERICK_JOB_RESTRICTIONS
