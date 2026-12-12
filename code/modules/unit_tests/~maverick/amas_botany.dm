@@ -64,7 +64,8 @@
 	var/picked = length(brain.carried_produce())
 	TEST_ASSERT(picked > 0, "Harvesting put nothing in the bag.")
 	TEST_ASSERT(!isnull(brain.find_kept_seed(/obj/item/seeds/tomato)), "The botanist kept no seed back for replanting.")
-	TEST_ASSERT(amas_tray_empty(tray), "The tomato plant was not cleared after its harvest.")
+	TEST_ASSERT(!amas_tray_harvestable(tray), "The tray was still ripe after its harvest.")
+	tray.set_seed(null) // Tomatoes grow back. Clear the tray for the next part.
 	qdel(harvest)
 
 	// Delivery to a fridge
