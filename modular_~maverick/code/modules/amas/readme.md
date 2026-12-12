@@ -37,13 +37,29 @@ A brain runs one body, a cyborg or an automaton. It has a list of task types in 
 - Roboticist (automaton): repairs synths, androids, automatons and cyborgs in Robotics, 20 brute and 20 burn per 5 second pass, and reboots a dead one once its frame is sound, like the reboot surgery. Organic crew and machines outside Robotics are not its job. The robotics watchdog sends one when machines wait there.
 - Botanist (automaton): grows what the kitchen needs. It harvests ripe trays in hydroponics into its plant bag, pulls dead plants, and waters, feeds and weeds trays. Empty trays get the crop the kitchen is shortest on: while a cook is aboard it keeps the staples in stock (wheat, tomatoes, potatoes, cabbage, carrots, onions, rice, corn, apples, bananas, sugarcane), counting the produce fridges and what is already growing. A cook asking for a crop ("need more potatoes"), or anyone talking to botany ("botany, can we get some limes?"), by voice or radio, adds five of it for 20 minutes, and it says when they are in. Seeds come from its own harvests first, then the MegaSeed Servitor. Produce goes to a smartfridge in the kitchen, or the one in hydroponics. The hydroponics watchdog sends one when trays go untended or the kitchen runs low on staples while a cook is aboard.
 - Every other job (automaton): patrols its department, the halls and the common rooms.
-- Patrol units (cyborg): admins can build any station model except security from the Build AMAS Unit verb. It patrols its model's department, the halls and the common rooms, and recharges. Security models wait on the wanted system.
+- Patrol units (cyborg): admins can build any station model except security from the Build AMAS Unit verb. It patrols its model's department, the halls and the common rooms, and recharges.
+- Security officer (automaton) and security unit (cyborg): see Security below.
 
 `/datum/amas_task/patrol` is shared. Put it last in any brain that should walk around between jobs. `/datum/amas_task/move_to` is the admin "walk here" order. `GLOB.amas_job_brains` maps a job to its brain.
 
 Every brain keeps a short activity log and a "doing" line with the reason behind it. Ghosts and admins see the doing line when they examine a body. A target a body could not reach is given up on after a few tries, and a cancelled target is left alone for 5 minutes.
 
 To add a job: write its tasks, a brain that lists them, add the job to `GLOB.amas_job_brains`, and if AMAS should send it by itself, a watchdog that measures the function and names the brain in `dispatch_automaton_brain` (or `dispatch_unit_model` and `dispatch_brain` for a cyborg).
+
+### Security
+
+AMAS security keeps a GTA style wanted level, 0 to 6 stars, on anyone it has charges on. The stars show in the top right of that player's screen.
+
+- Crimes only reach AMAS when an AMAS body sees them. Cameras and the AI never report. An AMAS officer who sees a crime lays the charge at once. Anyone else starts a radio call (a filling triangle over its head); the charge lands after 6 seconds unless the witness is hurt, knocked down, grabbed or jammed.
+- Assault is 2 stars, assault on an officer 3, murder 4. One light hit is forgiven, a second within 20 seconds or one heavy hit is assault. Hitting back at an attacker, shoves, and fighting someone already wanted are not crimes. Violence on top of 3 stars or more adds a star.
+- Friendly fire on an AMAS body: a warning, a firmer warning, then it turns hostile and reports it. Grudges fade with peace and stay with that body.
+- Weapons: a gun without a weapons permit is 1 star after a warning, 2 if it stays out. Plasma cutters, PKAs and crushers are fine for supply staff and permit holders, and count as weapons once used on a person.
+- Officers arrest from 2 stars: disabler shots at range, baton up close, cuffs, then a free brig cell with 2 minutes per star on the timer. 4 stars or more means the permabrig. With no free cell, they are let go with the charges standing. Lethal shots from 4 stars, reinforcements by pod at 5.
+- 6 stars: red stars, a station announcement, and the Justice Enforcer Team in pods. They shoot on sight, never take surrender, and leave once the target is dead or cleared, with a green ALL CLEAR banner.
+- Someone with 4 stars or more who leaves the station level is on the run. Staying in one place there for the track down time (10 minutes) brings a kill squad.
+- Charges go into the crew records. Player security clearing, discharging or paroling the record ends it, and a warrant set by hand gets picked up by AMAS officers.
+- An emagged AMAS cyborg follows and defends its emagger with its emag weapons for 5 minutes, then crashes, reboots and goes back to work. Emagging one in view of a witness is 2 stars.
+- The security watchdog sends an officer automaton or a security cyborg when no player security is aboard.
 
 ### Staffing
 
@@ -71,6 +87,10 @@ Every action is logged to the admin log.
 - Spawn AMAS Automaton: builds an automaton for a job where you stand, with no brain.
 - Build AMAS Unit: has AMAS build the cyborg for a watchdog now.
 - Dispatch AMAS Automaton: has AMAS send the automaton for a watchdog now, skipping warmup and grace period.
+- AMAS Set Wanted Level: set anyone's stars from 0 to 6.
+- AMAS Freeze Wanted System: no new charges and no chases while frozen, for combat tests.
+- AMAS Security Banner: force a banner on everyone's screen, or hand it back.
+- AMAS Track Down Time: how long someone on the run can sit still before the kill squad comes.
 
 ### Config
 
