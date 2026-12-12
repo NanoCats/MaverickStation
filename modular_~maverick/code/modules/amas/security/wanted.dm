@@ -243,7 +243,7 @@
 	SSamas.update_banner()
 	qdel(src)
 
-/// Puts the right stars on the person's screen: white while security sees them, grey while it searches, flashing as the search runs out, red at six
+/// Puts the right stars on the person's screen: white while security sees them, grey while it searches, flashing as the search runs out, red at six. The wanted music follows them.
 /datum/amas_wanted/proc/update_stars()
 	var/mob/living/person = get_person()
 	var/client/viewer = person?.client
@@ -266,6 +266,7 @@
 		flashing = search_ending()
 	for(var/atom/movable/screen/amas_wanted_star/star as anything in star_icons)
 		star.show(star.position <= stars ? state : "empty", flashing)
+	update_music(viewer)
 
 /// Whether units are about to give up the search, so the stars flash as a warning
 /datum/amas_wanted/proc/search_ending()
@@ -274,6 +275,7 @@
 	return world.time - last_seen_at > search_time() - AMAS_SEARCH_WARNING_TIME
 
 /datum/amas_wanted/proc/hide_stars()
+	stop_music()
 	if(shown_to && length(star_icons))
 		shown_to.screen -= star_icons
 	QDEL_LIST(star_icons)

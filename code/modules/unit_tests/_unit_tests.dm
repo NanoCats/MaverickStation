@@ -382,6 +382,7 @@
 #include "~maverick\amas_mining.dm"
 #include "~maverick\amas_security.dm"
 #include "~maverick\amas_units.dm"
+#include "~maverick\amas_wanted_music.dm"
 #include "~maverick\amas_warden.dm"
 #include "~maverick\elephant_probes.dm"
 #include "~maverick\maxtac.dm"

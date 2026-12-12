@@ -177,8 +177,18 @@
 #define AMAS_SENSOR_CRITICAL "critical"
 #define AMAS_SENSOR_DEAD "dead"
 
-/// Kinds of incident the warden sends people to
+/// Kinds of incident dispatch sends people to: the warden for officers, medics for each other
 #define AMAS_INCIDENT_MEDICAL "medical"
 #define AMAS_INCIDENT_BODY "body"
 #define AMAS_INCIDENT_VIOLENCE "violence"
 #define AMAS_INCIDENT_CALL_FOR_MEDIC "call for a medic"
+
+/// Wanted music tiers, quietest first: one or two stars, three or four, five, and locked on at six
+#define AMAS_MUSIC_LOW "low"
+#define AMAS_MUSIC_MID "mid"
+#define AMAS_MUSIC_HIGH "high"
+#define AMAS_MUSIC_LOCKON "lockon"
+/// A server's own wanted music goes here, named for its tier (low.ogg, mid.ogg and so on), in place of the shipped loops
+#define AMAS_WANTED_MUSIC_FOLDER "config/maverick/wanted_music/"
+/// How loud the wanted music plays, in percent, before the player's ambience volume setting
+#define AMAS_WANTED_MUSIC_VOLUME 60
