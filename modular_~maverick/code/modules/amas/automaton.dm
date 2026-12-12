@@ -15,7 +15,9 @@ GLOBAL_LIST_INIT(amas_job_name_preferences, list(
 	automaton.gender = pick(MALE, FEMALE)
 	automaton.physique = automaton.gender
 	automaton.voice = SStts.random_tts_voice(automaton.gender)
-	automaton.fully_replace_character_name(automaton.real_name, generate_random_name(automaton.gender, unique = TRUE))
+	// Common names only. Left to itself the name picker sometimes uses an alien language.
+	automaton.fully_replace_character_name(automaton.real_name, generate_random_name(automaton.gender, unique = TRUE, language_weights = list(/datum/language/common = 1)))
+	amas_give_figure(automaton)
 	automaton.dna.features["flavor_text"] = AMAS_AUTOMATON_FLAVOR_TEXT
 	automaton.job = job.title
 	automaton.on_job_equipping(job, null)

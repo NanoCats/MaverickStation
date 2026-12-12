@@ -1,0 +1,360 @@
+/**
+ * The warden keeps the armory.
+ *
+ * It opens the armory shutters when the alert level reaches amber and shuts them again once it drops. It unpacks weapon
+ * crates that cargo delivers to Security, and racks what off-duty officers leave on the armory desk. And when it is not busy, it walks the armory and puts things where they belong:
+ * weapons with weapons, ammo with ammo, armor with armor, tactical gear with tactical gear. Each rack or table holds one
+ * kind of thing. A shelf keeps the kind most of its items already are, so a mapped armory keeps its layout, and an empty
+ * shelf takes whatever kind needs room, preferring a spot next to shelves of the same kind. Items on a shelf it touched
+ * are laid out in a neat staggered row, a few pixels apart, the way racked guns are mapped.
+ *
+ * It moves one item at a time, by hand, and only items lying loose: nothing out of lockers, nothing from someone's hands.
+ */
+
+/// Which armory shelf an item belongs on, or null for things the warden leaves alone
+/proc/amas_armory_category(obj/item/item)
+	if(!istype(item) || item.anchored || HAS_TRAIT(item, TRAIT_NODROP))
+		return null
+	if(istype(item, /obj/item/gun) || istype(item, /obj/item/melee))
+		return AMAS_ARMORY_WEAPONS
+	if(istype(item, /obj/item/ammo_box) || istype(item, /obj/item/ammo_casing) || istype(item, /obj/item/stock_parts/power_store))
+		return AMAS_ARMORY_AMMO
+	if(istype(item, /obj/item/clothing/suit/armor) || istype(item, /obj/item/clothing/head/helmet))
+		return AMAS_ARMORY_ARMOR
+	if(istype(item, /obj/item/grenade) || istype(item, /obj/item/shield) || istype(item, /obj/item/restraints) \
+		|| istype(item, /obj/item/assembly/flash) || istype(item, /obj/item/storage/box) || istype(item, /obj/item/storage/belt/security) \
+		|| istype(item, /obj/item/clothing/mask/gas) || istype(item, /obj/item/clothing/glasses/hud/security))
+		return AMAS_ARMORY_TACTICAL
+	return null
+
+/// Whether this turf is in an armory
+/proc/amas_is_armory(turf/spot)
+	return istype(get_area(spot), /area/station/security/armory)
+
+/// The rack or table on a turf, if any
+/proc/amas_shelf_on(turf/spot)
+	return (locate(/obj/structure/rack) in spot) || (locate(/obj/structure/table) in spot)
+
+/// Items on a turf that belong in the armory
+/proc/amas_armory_items_on(turf/spot)
+	var/list/items = list()
+	for(var/obj/item/item in spot)
+		if(amas_armory_category(item))
+			items += item
+	return items
+
+/**
+ * Lays a shelf's items out in a neat row, sorted so the same things sit together. Weapons and armor go in a diagonal
+ * stagger like mapped gun racks. Ammo and tactical gear go in a small grid.
+ */
+/proc/amas_arrange_shelf(turf/spot)
+	var/list/items = amas_armory_items_on(spot)
+	if(!length(items))
+		return
+	items = sortTim(items, GLOBAL_PROC_REF(cmp_amas_shelf_item))
+	var/category = amas_armory_category(items[1])
+	var/count = length(items)
+	for(var/index in 1 to count)
+		var/obj/item/item = items[index]
+		item.setDir(SOUTH)
+		if(category == AMAS_ARMORY_WEAPONS || category == AMAS_ARMORY_ARMOR)
+			var/offset = round((index - 1) * 3 - (count - 1) * 1.5)
+			item.pixel_x = offset
+			item.pixel_y = offset
+		else
+			var/column = (index - 1) % 3
+			var/row = round((index - 1) / 3)
+			item.pixel_x = -8 + column * 8
+			item.pixel_y = 4 - row * 8
+
+/proc/cmp_amas_shelf_item(obj/item/a, obj/item/b)
+	return sorttext("[b.type]", "[a.type]")
+
+/datum/amas_brain/security/warden
+	/// The kind of thing each armory shelf holds, keyed by the shelf's turf
+	var/list/shelf_kinds = list()
+	/// world.time of the next look over the armory
+	var/next_armory_check = 0
+	/// Crates we opened, keyed by weakref, so we carry what was in them to the armory
+	var/list/unpacked_crates = list()
+	/// Whether we opened the armory shutters for the alert
+	var/opened_armory = FALSE
+
+/// Every rack and table turf in the armories on our level
+/datum/amas_brain/security/warden/proc/armory_shelves()
+	var/list/shelves = list()
+	for(var/area/station/security/armory/armory in GLOB.areas)
+		for(var/turf/spot as anything in armory.get_turfs_by_zlevel(body.z))
+			if(amas_shelf_on(spot))
+				shelves += spot
+	return shelves
+
+/// Decides which kind of thing a shelf holds: whatever most of its items are. Empty shelves stay open.
+/datum/amas_brain/security/warden/proc/read_shelf(turf/spot)
+	if(shelf_kinds[spot])
+		return shelf_kinds[spot]
+	var/list/counts = list()
+	for(var/obj/item/item as anything in amas_armory_items_on(spot))
+		counts[amas_armory_category(item)] += 1
+	var/best
+	for(var/kind in counts)
+		if(isnull(best) || counts[kind] > counts[best])
+			best = kind
+	if(best)
+		shelf_kinds[spot] = best
+	return best
+
+/// Whether an item is somewhere it does not belong
+/datum/amas_brain/security/warden/proc/out_of_place(obj/item/item)
+	var/kind = amas_armory_category(item)
+	if(isnull(kind) || !isturf(item.loc))
+		return FALSE
+	var/turf/spot = item.loc
+	if(!amas_is_armory(spot))
+		// Outside the armory we only fetch what came out of a crate we unpacked, or what an officer turned in
+		if(SSamas.is_turned_in(item))
+			return TRUE
+		for(var/datum/weakref/crate_ref as anything in unpacked_crates)
+			var/obj/structure/closet/crate/crate = crate_ref.resolve()
+			if(crate && crate.loc == spot)
+				return TRUE
+		return FALSE
+	if(!amas_shelf_on(spot))
+		return TRUE
+	var/shelf_kind = read_shelf(spot)
+	return shelf_kind && shelf_kind != kind
+
+/// The shelf an item of this kind should go on: one of its kind with room, else an empty one next to its kind
+/datum/amas_brain/security/warden/proc/shelf_for(kind)
+	var/list/shelves = armory_shelves()
+	var/turf/best
+	var/best_score = INFINITY
+	for(var/turf/spot as anything in shelves)
+		var/shelf_kind = read_shelf(spot)
+		var/filled = length(amas_armory_items_on(spot))
+		var/score
+		if(shelf_kind == kind && filled < AMAS_ARMORY_SHELF_SPACE)
+			score = filled
+		else if(isnull(shelf_kind) && !filled)
+			score = 100
+			for(var/turf/neighbour as anything in shelves)
+				if(get_dist(neighbour, spot) == 1 && read_shelf(neighbour) == kind)
+					score = 50
+					break
+		else
+			continue
+		score += get_dist(body, spot) / 100
+		if(score < best_score)
+			best_score = score
+			best = spot
+	return best
+
+/// Something in the armory out of place that we can put away, or null
+/datum/amas_brain/security/warden/proc/find_stray()
+	var/list/spots = list()
+	for(var/area/station/security/armory/armory in GLOB.areas)
+		spots += armory.get_turfs_by_zlevel(body.z)
+	for(var/datum/weakref/crate_ref as anything in unpacked_crates.Copy())
+		var/obj/structure/closet/crate/crate = crate_ref.resolve()
+		if(QDELETED(crate) || !crate.opened)
+			unpacked_crates -= crate_ref
+			continue
+		spots |= get_turf(crate)
+	for(var/obj/item/turned_in as anything in SSamas.turned_in_items())
+		if(turned_in.z == body.z)
+			spots |= get_turf(turned_in)
+	for(var/turf/spot as anything in spots)
+		for(var/obj/item/item in spot)
+			if(out_of_place(item) && shelf_for(amas_armory_category(item)) && is_reachable(item))
+				return item
+	return null
+
+/// A closed crate in Security full of armory gear, waiting to be unpacked
+/datum/amas_brain/security/warden/proc/find_delivery()
+	var/datum/job_department/security = SSjob.get_department_type(/datum/job_department/security)
+	for(var/area_type in security.department_delivery_areas)
+		var/area/place = GLOB.areas_by_type[area_type]
+		if(isnull(place))
+			continue
+		for(var/turf/spot as anything in place.get_turfs_by_zlevel(body.z))
+			for(var/obj/structure/closet/crate/crate in spot)
+				if(!crate.opened && amas_is_armory_crate(crate) && is_reachable(crate))
+					return crate
+	return null
+
+/// Whether most of what is in a crate belongs in the armory
+/proc/amas_is_armory_crate(obj/structure/closet/crate/crate)
+	var/armory_gear = 0
+	var/total = 0
+	for(var/obj/item/item in crate)
+		total++
+		if(amas_armory_category(item))
+			armory_gear++
+	return total && armory_gear * 2 >= total
+
+/// The shutters and buttons of the armory: button = list of the shutters it works
+/datum/amas_brain/security/warden/proc/armory_buttons()
+	var/list/found = list()
+	for(var/obj/machinery/button/door/button as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/button/door))
+		if(button.z != body.z || !button.id || button.panel_open || !amas_is_armory(get_turf(button)))
+			continue
+		var/list/shutters = list()
+		for(var/obj/machinery/door/poddoor/shutter as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/door/poddoor))
+			if(shutter.id == button.id && shutter.z == button.z)
+				shutters += shutter
+		if(length(shutters))
+			found[button] = shutters
+	return found
+
+/// Whether the armory shutters should be open now
+/proc/amas_armory_should_open()
+	return SSsecurity_level.get_current_level_as_number() >= AMAS_ARMORY_OPEN_LEVEL
+
+/// A button to press to put the armory shutters where the alert level wants them, or null
+/datum/amas_brain/security/warden/proc/armory_button_to_press()
+	var/want_open = amas_armory_should_open()
+	if(!want_open && !opened_armory)
+		return null
+	var/list/buttons = armory_buttons()
+	for(var/obj/machinery/button/door/button as anything in buttons)
+		var/obj/machinery/door/poddoor/shutter = buttons[button][1]
+		if(!shutter.is_operational)
+			continue
+		if(want_open == !!shutter.density && is_reachable(button))
+			return button
+	return null
+
+/// Armory work cuts in on watching the crew monitor: the shutters at once, crates and tidying now and then
+/datum/amas_brain/security/warden/check_urgent()
+	. = ..()
+	if(!ishuman(body) || leaving)
+		return
+	if(current_task && !istype(current_task, /datum/amas_task/man_post) && !istype(current_task, /datum/amas_task/patrol))
+		return
+	var/obj/machinery/button/door/button = armory_button_to_press()
+	if(button)
+		var/datum/amas_task/armory_shutters/shutter_task = new(src)
+		shutter_task.target = button
+		give_task(shutter_task)
+		return
+	if(world.time < next_armory_check)
+		return
+	next_armory_check = world.time + AMAS_ARMORY_CHECK_INTERVAL
+	var/obj/structure/closet/crate/crate = find_delivery()
+	if(crate)
+		var/datum/amas_task/unpack_crate/unpack = new(src)
+		unpack.target = crate
+		give_task(unpack)
+		return
+	var/obj/item/stray = find_stray()
+	if(stray)
+		var/datum/amas_task/put_away/put_away = new(src)
+		put_away.target = stray
+		give_task(put_away)
+
+/// Presses the armory shutter button: open on amber alert or higher, shut again after
+/datum/amas_task/armory_shutters
+	name = "Working the armory shutters"
+
+/datum/amas_task/armory_shutters/pick_target()
+	var/datum/amas_brain/security/warden/warden = brain
+	target = warden.armory_button_to_press()
+	return !isnull(target)
+
+/datum/amas_task/armory_shutters/still_needed()
+	var/datum/amas_brain/security/warden/warden = brain
+	return !QDELETED(target) && warden.armory_button_to_press() == target
+
+/datum/amas_task/armory_shutters/describe()
+	return amas_armory_should_open() ? "opening the armory for the alert" : "closing the armory after the alert"
+
+/datum/amas_task/armory_shutters/do_job(mob/living/worker)
+	var/obj/machinery/button/door/button = target
+	var/datum/amas_brain/security/warden/warden = brain
+	var/opening = amas_armory_should_open()
+	if(!button.attempt_press(worker))
+		warden.log_activity("Could not work the armory shutters in [get_area_name(button, TRUE)].")
+		return
+	warden.opened_armory = opening
+	SSamas.security_radio(worker, opening ? "Armory is open for the alert." : "Alert's down. Armory is closed.")
+
+/// Opens a crate of armory gear delivered to Security, so its contents can go on the shelves
+/datum/amas_task/unpack_crate
+	name = "Unpacking a delivery"
+	work_time = 2 SECONDS
+
+/datum/amas_task/unpack_crate/still_needed()
+	var/obj/structure/closet/crate/crate = target
+	return !QDELETED(crate) && !crate.opened
+
+/datum/amas_task/unpack_crate/describe()
+	return "unpacking a delivery in [get_area_name(target, TRUE)]"
+
+/datum/amas_task/unpack_crate/do_job(mob/living/worker)
+	var/obj/structure/closet/crate/crate = target
+	var/datum/amas_brain/security/warden/warden = brain
+	if(crate.locked)
+		if(!crate.allowed(worker))
+			return
+		crate.togglelock(worker, silent = TRUE)
+	if(crate.open(worker))
+		warden.unpacked_crates += WEAKREF(crate)
+		warden.next_armory_check = 0
+		warden.log_activity("Unpacked [crate.name] in [get_area_name(crate, TRUE)].")
+
+/// Carries one item to the right armory shelf and sets the shelf straight
+/datum/amas_task/put_away
+	name = "Putting away armory gear"
+	continuous = TRUE
+	/// What we are carrying
+	var/obj/item/carried
+	/// Set once the item is on its shelf
+	var/done = FALSE
+
+/datum/amas_task/put_away/Destroy()
+	carried = null
+	return ..()
+
+/datum/amas_task/put_away/still_needed()
+	if(done || QDELETED(target))
+		return FALSE
+	if(carried)
+		return !QDELETED(carried) && (carried in brain.body.held_items)
+	var/datum/amas_brain/security/warden/warden = brain
+	return warden.out_of_place(target)
+
+/datum/amas_task/put_away/describe()
+	if(carried)
+		return "putting \a [carried] away in [get_area_name(target, TRUE)]"
+	return "picking up \a [target] in [get_area_name(target, TRUE)]"
+
+/datum/amas_task/put_away/do_job(mob/living/worker)
+	var/datum/amas_brain/security/warden/warden = brain
+	if(isnull(carried))
+		var/obj/item/item = target
+		var/turf/shelf = warden.shelf_for(amas_armory_category(item))
+		if(isnull(shelf) || !worker.put_in_hands(item))
+			done = TRUE
+			return
+		carried = item
+		target = shelf
+		return
+	var/turf/shelf = target
+	var/kind = amas_armory_category(carried)
+	if(!worker.transferItemToLoc(carried, shelf))
+		done = TRUE
+		return
+	if(!warden.shelf_kinds[shelf])
+		warden.shelf_kinds[shelf] = kind
+	amas_arrange_shelf(shelf)
+	SSamas.armory_turn_ins -= WEAKREF(carried)
+	warden.log_activity("Put \a [carried] on the [kind] shelf in [get_area_name(shelf, TRUE)].")
+	carried = null
+	done = TRUE
+	// More to put away goes straight on
+	warden.next_armory_check = 0
+
+/datum/amas_task/put_away/on_end(mob/living/worker)
+	if(carried && (carried in worker.held_items))
+		worker.dropItemToGround(carried)
+	carried = null

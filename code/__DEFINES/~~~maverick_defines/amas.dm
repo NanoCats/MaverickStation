@@ -8,3 +8,233 @@
 #define AMAS_MAX_PATH_LENGTH 250
 /// How many times an AMAS unit tries to reach a job before it gives up on it
 #define AMAS_MAX_PATH_FAILURES 5
+/// How long the function an automaton was sent for must stay healthy before the automaton goes home
+#define AMAS_RECALL_DELAY (15 MINUTES)
+/// How far away a janitor automaton notices a mess, in tiles
+#define AMAS_JANITOR_NOTICE_RANGE 12
+/// How many lines a brain keeps in its activity log for the control panel
+#define AMAS_ACTIVITY_LOG_LENGTH 40
+/// How long a body leaves a target alone after an admin cancels its task there
+#define AMAS_CANCEL_SKIP_TIME (5 MINUTES)
+/// How long after the round starts AMAS checks for vital jobs nobody took, so the roundstart crew has spawned
+#define AMAS_ROUNDSTART_STAFFING_DELAY (1 MINUTES)
+/// A cyborg below this cell charge looks for a charger when it picks its next job
+#define AMAS_RECHARGE_START 30
+/// A cyborg below this cell charge drops its work to go charge
+#define AMAS_RECHARGE_URGENT 15
+/// A charging cyborg gets up once its cell reaches this
+#define AMAS_RECHARGE_STOP 95
+/// Brute, burn and toxin damage that sends crew in medbay to the front of a medical automaton's queue
+#define AMAS_MEDBAY_TREATMENT_DAMAGE 25
+/// Brute and burn a medical automaton heals per treatment. Toxins heal at half this.
+#define AMAS_TREATMENT_HEAL 15
+/// Suffocation a medical automaton clears per treatment for crew in critical condition
+#define AMAS_TREATMENT_OXY_HEAL 40
+/// How much a treatment slows each bleeding wound
+#define AMAS_TREATMENT_BLEED_REDUCTION 1
+/// The most automatons an admin can keep in one job from the control panel
+#define AMAS_MAX_HEADCOUNT 10
+/// Health a revived body is left at, halfway between crit and death, the same as a defibrillator
+#define AMAS_REVIVE_HEALTH ((HEALTH_THRESHOLD_CRIT + HEALTH_THRESHOLD_DEAD) * 0.5)
+/// Ore a mining unit carries before it heads home to deposit it
+#define AMAS_MINER_LOAD 30
+/// How far from the lavaland mining dock a mining unit digs, in tiles
+#define AMAS_MINER_RANGE 20
+/// How long a mining unit takes to drill through one rock
+#define AMAS_MINER_DIG_TIME (4 SECONDS)
+/// A mining unit needs this much cell charge before it sets out for lavaland
+#define AMAS_MINER_START_CHARGE 60
+/// A mining unit on lavaland heads home once its cell drops below this
+#define AMAS_MINER_RETURN_CHARGE 35
+/// The longest a mining unit stays on lavaland in one trip
+#define AMAS_MINER_TRIP_TIME (15 MINUTES)
+/// How far a mining unit watches for fauna that means it harm, in tiles
+#define AMAS_MINER_WATCH_RANGE 7
+/// How close a threat must be before a mining unit shoots at it. A kinetic blast only travels three tiles.
+#define AMAS_MINER_FIRE_RANGE 3
+/// A mining unit backs away from a threat this close while its accelerator recharges
+#define AMAS_MINER_BACKOFF_RANGE 2
+/// How far a mining unit looks for a safer tile to back off to
+#define AMAS_MINER_RETREAT_RANGE 5
+/// A mining unit leaves rock this close to live fauna alone
+#define AMAS_MINER_FAUNA_BUFFER 4
+/// How long a mining unit remembers a creature that hit it
+#define AMAS_MINER_GRUDGE_TIME (30 SECONDS)
+/// A mining unit heads home once its health drops below this share of its maximum
+#define AMAS_MINER_RETURN_HEALTH 0.7
+/// How far the paramedic automaton can spot someone without its crew monitor
+#define AMAS_PARAMEDIC_SIGHT_RANGE 7
+/// Percent chance a paramedic automaton's patrol goes anywhere on the station instead of the halls and medbay
+#define AMAS_PARAMEDIC_WIDE_PATROL_CHANCE 35
+/// Damage a machine needs before the roboticist automaton bothers repairing it
+#define AMAS_REPAIR_DAMAGE 10
+/// Brute and burn a roboticist automaton repairs per pass, like a welder and a cable coil
+#define AMAS_REPAIR_HEAL 20
+/// How long one repair pass takes
+#define AMAS_REPAIR_TIME (5 SECONDS)
+/// How long a botanist automaton takes to water, feed and weed one tray
+#define AMAS_BOTANY_TEND_TIME (3 SECONDS)
+/// How long a botanist automaton takes to harvest, clear or plant one tray
+#define AMAS_BOTANY_WORK_TIME (2 SECONDS)
+/// Water below this share of a tray's tank gets the tray watered
+#define AMAS_BOTANY_WATER_SHARE 0.4
+/// Nutrients below this share of a tray's tank gets the tray fed
+#define AMAS_BOTANY_NUTRIENT_SHARE 0.25
+/// Weeds or pests at this level or above get pulled or sprayed
+#define AMAS_BOTANY_PEST_LEVEL 4
+/// How much of a crop one growing tray is counted as bringing in
+#define AMAS_BOTANY_EXPECTED_YIELD 3
+/// Extra stock of a crop the kitchen asked for by name
+#define AMAS_BOTANY_REQUEST_AMOUNT 5
+/// How long a request from the kitchen stays on the botanist's list
+#define AMAS_BOTANY_REQUEST_TIME (20 MINUTES)
+/// Seeds of each crop a botanist automaton keeps back from its harvests for replanting
+#define AMAS_BOTANY_KEEP_SEEDS 2
+/// Produce a botanist automaton carries before it takes it to the kitchen even with trays still to see to
+#define AMAS_BOTANY_FULL_BAG 15
+
+// AMAS wanted system and security units
+
+/// The most stars anyone can have
+#define AMAS_STARS_MAX 6
+/// Stars at which AMAS security may use lethal force
+#define AMAS_STARS_LETHAL 4
+/// Stars at which AMAS calls in outside help
+#define AMAS_STARS_REINFORCEMENTS 5
+/// Stars at which the Justice Enforcer Team locks on
+#define AMAS_STARS_LOCK_ON 6
+/// Stars at which leaving the station only puts you on the run
+#define AMAS_STARS_ON_THE_RUN 4
+/// How far AMAS bodies see a crime from
+#define AMAS_WITNESS_RANGE 7
+/// How long a witness takes to radio in a crime
+#define AMAS_WITNESS_CALL_TIME (6 SECONDS)
+/// How many frames the witness call icon has, past the empty one
+#define AMAS_WITNESS_CALL_FRAMES 8
+/// Someone seen by security this recently is in pursuit. Past that, units are searching.
+#define AMAS_PURSUIT_MEMORY (5 SECONDS)
+/// How long units search for someone they lost, per star
+#define AMAS_SEARCH_TIME_PER_STAR (40 SECONDS)
+/// The stars flash for this long before units give up a search
+#define AMAS_SEARCH_WARNING_TIME (15 SECONDS)
+/// Hits on the same person within this window count as an attack, not an accident
+#define AMAS_ASSAULT_WINDOW (20 SECONDS)
+/// Someone hit by their victim this recently was defending themselves
+#define AMAS_SELF_DEFENSE_WINDOW (30 SECONDS)
+/// A weapon with at least this much force makes one hit severe
+#define AMAS_SEVERE_FORCE 18
+/// Grievance points at which a unit warns firmly
+#define AMAS_GRIEVANCE_FIRM 1.5
+/// Grievance points at which a unit turns hostile
+#define AMAS_GRIEVANCE_HOSTILE 3
+/// How long it takes one grievance point to fade during peace
+#define AMAS_GRIEVANCE_DECAY (45 SECONDS)
+/// How long a unit stays hostile after the last hit
+#define AMAS_HOSTILE_TIME (2 MINUTES)
+/// How long someone has to put an unpermitted weapon away after a warning
+#define AMAS_WEAPON_WARN_TIME (10 SECONDS)
+/// How long before the same unit warns the same person about a weapon again
+#define AMAS_WEAPON_WARN_COOLDOWN (3 MINUTES)
+/// Brig time per star for a cell sentence
+#define AMAS_BRIG_TIME_PER_STAR (2 MINUTES)
+/// How long an emagged AMAS cyborg serves whoever emagged it before it shuts down
+#define AMAS_EMAG_LOYALTY_TIME (5 MINUTES)
+/// How long the green ALL CLEAR banner stays up
+#define AMAS_ALL_CLEAR_TIME (30 SECONDS)
+/// Default for how long someone on the run may stay in one place before the law tracks them down
+#define AMAS_TRACK_DOWN_TIME (10 MINUTES)
+/// How far someone on the run has to move to reset the track-down clock
+#define AMAS_ON_THE_RUN_MOVE_RANGE 15
+/// Justice Enforcers sent when someone gets six stars
+#define AMAS_ENFORCER_TEAM_SIZE 4
+/// Justice Enforcers sent to track down someone on the run
+#define AMAS_KILL_SQUAD_SIZE 2
+/// Officers sent as outside help at five stars
+#define AMAS_REINFORCEMENT_COUNT 2
+
+/// Public safety banners
+#define AMAS_BANNER_NONE null
+#define AMAS_BANNER_ASSAULT "assault"
+#define AMAS_BANNER_LOCKED_ON "locked_on"
+#define AMAS_BANNER_ALL_CLEAR "all_clear"
+
+/// From /mob/living/silicon/robot/emag_act() when an emag subverts the unit: (mob/user)
+#define COMSIG_AMAS_UNIT_EMAGGED "amas_unit_emagged"
+
+/// How often a warden at its post reads the crew monitor
+#define AMAS_WARDEN_SCAN_INTERVAL (5 SECONDS)
+/// How long the warden keeps trying to send someone to an incident before it drops it
+#define AMAS_INCIDENT_TIME (3 MINUTES)
+/// How long before the warden takes another radio call from the same person
+#define AMAS_WARDEN_CALLER_COOLDOWN (20 SECONDS)
+/// How many spots an officer checks around a reported incident
+#define AMAS_RESPOND_SWEEPS 3
+/// How far a medic looks for a hurt caller once it reaches the spot they reported
+#define AMAS_RESPOND_LOOK_RANGE 5
+
+/// What a crew monitor shows of someone's vitals
+#define AMAS_SENSOR_ALIVE "alive"
+#define AMAS_SENSOR_CRITICAL "critical"
+#define AMAS_SENSOR_DEAD "dead"
+
+/// Kinds of incident dispatch sends people to: the warden for officers, medics for each other
+#define AMAS_INCIDENT_MEDICAL "medical"
+#define AMAS_INCIDENT_BODY "body"
+#define AMAS_INCIDENT_VIOLENCE "violence"
+#define AMAS_INCIDENT_CALL_FOR_MEDIC "call for a medic"
+
+/// Wanted music tiers, quietest first: one or two stars, three or four, five, and locked on at six
+#define AMAS_MUSIC_LOW "low"
+#define AMAS_MUSIC_MID "mid"
+#define AMAS_MUSIC_HIGH "high"
+#define AMAS_MUSIC_LOCKON "lockon"
+/// A server's own wanted music goes here, named for its tier (low.ogg, mid.ogg and so on), in place of the shipped loops
+#define AMAS_WANTED_MUSIC_FOLDER "config/maverick/wanted_music/"
+/// How loud the wanted music plays, in percent, before the player's ambience volume setting
+#define AMAS_WANTED_MUSIC_VOLUME 60
+
+/// How often AMAS bodies look around for obvious threats, like a nuclear operative in full gear
+#define AMAS_THREAT_SCAN_INTERVAL (3 SECONDS)
+/// How long before the same person is called in again for the same kind of threat
+#define AMAS_THREAT_CALLOUT_COOLDOWN (2 MINUTES)
+
+/// Armory shelf categories the warden sorts into
+#define AMAS_ARMORY_WEAPONS "weapons"
+#define AMAS_ARMORY_AMMO "ammo"
+#define AMAS_ARMORY_ARMOR "armor"
+#define AMAS_ARMORY_TACTICAL "tactical gear"
+/// How many items the warden puts on one rack or table before using the next
+#define AMAS_ARMORY_SHELF_SPACE 6
+/// How often the warden looks over the armory for things out of place
+#define AMAS_ARMORY_CHECK_INTERVAL (1 MINUTES)
+/// The alert level at which the warden opens the armory shutters
+#define AMAS_ARMORY_OPEN_LEVEL SEC_LEVEL_AMBER
+/// The lowest alert level at which security may ask the warden for a weapon
+#define AMAS_ARMORY_REQUEST_LEVEL SEC_LEVEL_BLUE
+/// How long before the warden hands the same person another weapon
+#define AMAS_ARMORY_REQUEST_COOLDOWN (10 MINUTES)
+/// How long a weapon the warden left on the desk waits for its owner before it goes back on the rack
+#define AMAS_ARMORY_ISSUE_HOLD (5 MINUTES)
+/// Default for how long AMAS officers keep working once player security is on duty. Admins can change it.
+#define AMAS_SECURITY_HANDOFF_DELAY (1 MINUTES)
+/// How often the warden flicks to a security camera from its desk
+#define AMAS_WARDEN_CAMERA_INTERVAL (30 SECONDS)
+/// How long the warden watches each camera it flicks to
+#define AMAS_WARDEN_CAMERA_WATCH (10 SECONDS)
+/// How close a camera console has to be to the warden's post for it to use it
+#define AMAS_WARDEN_CAMERA_CONSOLE_RANGE 4
+
+/// How close a security member must come to a wanted person to count as answering them
+#define AMAS_ANSWER_RANGE 7
+/// How long a wanted person can go without security coming near before they count as unanswered
+#define AMAS_UNANSWERED_TIME (4 MINUTES)
+/// How long the heads get to raise the alert themselves after a threat that calls for it, before the AMAS core does
+#define AMAS_ALERT_HEADS_GRACE (3 MINUTES)
+/// How long a manual alert change holds before the AMAS core may raise the alert again
+#define AMAS_ALERT_OVERRIDE_TIME (10 MINUTES)
+/// From this alert level up, anyone may carry weapons and AMAS security ignores contraband
+#define AMAS_WEAPONS_FREE_LEVEL SEC_LEVEL_RED
+/// How close someone must stand to an item for it to count as theirs, not left lying around
+#define AMAS_UNATTENDED_RANGE 2
+/// The fine an AMAS officer writes for carrying a weapon without a permit, once it is put away
+#define AMAS_PERMIT_FINE 100

@@ -93,7 +93,7 @@
 		suppress_chat = TRUE
 
 	// Begin breast growth if prefs allow it
-	if(exposed_mob.mob_consents(/datum/preference/toggle/erp/breast_enlargement)) // MAVERICK EDIT - Debug consent: mob_consents() in place of client?.prefs?.read_preference()
+	if(amas_aphro_pref(exposed_mob, /datum/preference/toggle/erp/breast_enlargement)) // MAVERICK EDIT - AMAS automatons take size chems
 		create_genitals(exposed_mob, suppress_chat, list(GENITAL_BREASTS))
 
 	// Separates gender change stuff from breast growth and shrinkage, as well as from new genitalia growth/removal

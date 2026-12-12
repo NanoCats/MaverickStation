@@ -7,6 +7,10 @@
 	lore_protected = TRUE
 	// Synth brain and synthetic parts, so the same reboot surgery that revives synths revives automatons
 	mutantbrain = /obj/item/organ/brain/synth
+	// A synth liver and stomach, so automatons take synth chems like synths do. Size chems like succubus milk included.
+	mutantliver = /obj/item/organ/liver/synth
+	mutantstomach = /obj/item/organ/stomach/synth
+	reagent_flags = PROCESS_SYNTHETIC
 	bodypart_overrides = list(
 		BODY_ZONE_HEAD = /obj/item/bodypart/head/robot/android/amas_automaton,
 		BODY_ZONE_CHEST = /obj/item/bodypart/chest/robot/android/amas_automaton,
@@ -15,6 +19,11 @@
 		BODY_ZONE_L_LEG = /obj/item/bodypart/leg/left/robot/advanced/amas_automaton,
 		BODY_ZONE_R_LEG = /obj/item/bodypart/leg/right/robot/advanced/amas_automaton,
 	)
+
+// The synth brain does not carry the traits a normal brain gives, so the frame provides them. Without these an automaton cannot pull a trigger or read.
+/datum/species/android/amas_automaton/New()
+	. = ..()
+	inherent_traits = inherent_traits + list(TRAIT_ADVANCEDTOOLUSER, TRAIT_LITERATE, TRAIT_CAN_STRIP) - TRAIT_LIVERLESS_METABOLISM
 
 /obj/item/bodypart/head/robot/android/amas_automaton
 	bodytype = BODYTYPE_ROBOTIC | BODYTYPE_SYNTHETIC

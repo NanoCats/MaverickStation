@@ -58,7 +58,12 @@
 			continue
 		spawn_point.used = TRUE
 		var/obj/machinery/amas_ai_core/core = new(core_turf)
+		ai_core = core
 		core.announce_online()
 		log_game("AMAS: AI core installed at [AREACOORD(core)].")
 		return
 	log_game("AMAS: no free secondary AI spot for the AI core.")
+
+/datum/controller/subsystem/amas
+	/// The AMAS core AMAS installed this round, if any
+	var/obj/machinery/amas_ai_core/ai_core

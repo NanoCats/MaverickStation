@@ -84,7 +84,7 @@
 		suppress_chat = TRUE
 
 	// Do prefs allow penis enlargement?
-	if(exposed_mob.mob_consents(/datum/preference/toggle/erp/penis_enlargement)) // MAVERICK EDIT - Debug consent: mob_consents() in place of client?.prefs?.read_preference()
+	if(amas_aphro_pref(exposed_mob, /datum/preference/toggle/erp/penis_enlargement)) // MAVERICK EDIT - AMAS automatons take size chems
 		// Attempt to make new male genitals if applicable
 		create_genitals(exposed_mob, suppress_chat, list(GENITAL_PENIS, GENITAL_TESTICLES))
 

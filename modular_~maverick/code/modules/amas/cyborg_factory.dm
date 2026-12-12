@@ -52,12 +52,12 @@ GLOBAL_LIST_EMPTY(cyborg_factories)
  *
  * AMAS units are plain cyborgs with no AI link and the default lawset. No player controls them.
  */
-/obj/machinery/cyborg_factory/proc/build_amas_unit(model_type, datum/amas_brain/brain_type)
+/obj/machinery/cyborg_factory/proc/build_amas_unit(model_type, datum/amas_brain/brain_type, datum/amas_watchdog/assignment)
 	var/mob/living/silicon/robot/unit = new model_type(loc, null, null, FALSE, FALSE)
 	var/prefix = uppertext(copytext(unit.model.name, 1, 4))
 	unit.fully_replace_character_name(unit.real_name, "AMAS [prefix]-[rand(100, 999)]")
 	unit.custom_name = unit.real_name
-	new brain_type(unit, src)
+	new brain_type(unit, src, assignment)
 	show_assembly(unit)
 	log_game("AMAS: built [unit.real_name] at [AREACOORD(src)].")
 	return unit
