@@ -60,6 +60,7 @@
 	qdel(order)
 
 	var/mob/living/basic/bot/mulebot/custom/mule = allocate(/mob/living/basic/bot/mulebot/custom, run_loc_floor_bottom_left)
+	TEST_ASSERT(LAZYLEN(mule.ai_controller.behavior_nodes), "Custom mule did not load its behavior tree.")
 	mule.bot_control("auto_deliver")
 	TEST_ASSERT(!mule.auto_deliver, "Auto Deliver started with nothing loaded.")
 
