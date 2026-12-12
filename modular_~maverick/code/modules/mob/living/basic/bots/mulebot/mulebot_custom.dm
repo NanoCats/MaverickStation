@@ -397,8 +397,8 @@ GLOBAL_LIST_EMPTY(custom_mulebots)
 	var/static/list/never_lend = list(ACCESS_ARMORY, ACCESS_CAPTAIN, ACCESS_AI_UPLOAD, ACCESS_VAULT, ACCESS_HOS)
 	var/list/pass = list()
 	if(job_crate)
-		pass |= job_crate.req_access
-		pass |= job_crate.req_one_access
+		pass |= job_crate.req_access || list()
+		pass |= job_crate.req_one_access || list()
 	var/list/seen_doors = list()
 	for(var/area_type in list(tag.goal_area_type) + tag.department_area_types)
 		var/area/room = GLOB.areas_by_type[area_type]
@@ -410,13 +410,15 @@ GLOBAL_LIST_EMPTY(custom_mulebots)
 					if(seen_doors[door])
 						continue
 					seen_doors[door] = TRUE
-					pass |= door.req_access
-					pass |= door.req_one_access
+					pass |= door.req_access || list()
+					pass |= door.req_one_access || list()
 	pass -= never_lend
 	pass -= access_card.access
+	pass -= null
 	pass_access = pass
-	if(length(pass))
-		access_card.add_access(pass)
+	// Straight onto the list: the simple bot card has no wildcard slots for department access,
+	// and bot_reset() rebuilds the list from initial_access afterwards anyway.
+	access_card.access |= pass
 
 /// Lets go of the crate's claim so another MULE can try it, optionally after a delay.
 /mob/living/basic/bot/mulebot/custom/proc/release_crate(skip_for = 0)

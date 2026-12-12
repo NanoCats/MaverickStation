@@ -91,7 +91,7 @@
 	TEST_ASSERT(!tag.enabled, "Someone without cargo access switched on Auto Deliver.")
 	var/obj/item/card/id/advanced/card = allocate(/obj/item/card/id/advanced)
 	card.access = list(ACCESS_CARGO)
-	clerk.equip_to_slot_or_del(card, ITEM_SLOT_ID)
+	clerk.put_in_hands(card)
 	SEND_SIGNAL(crate, COMSIG_CLICK_ALT_SECONDARY, clerk)
 	TEST_ASSERT(tag.enabled, "Cargo staff could not switch on Auto Deliver.")
 

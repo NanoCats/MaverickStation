@@ -87,7 +87,11 @@ GLOBAL_LIST_EMPTY(mule_auto_delivery_crates)
 	SIGNAL_HANDLER
 	if(!isliving(user) || !user.can_perform_action(source))
 		return NONE
-	if(!(ACCESS_CARGO in user.get_access()))
+	var/obj/item/card/id/card = user.get_idcard(hand_first = TRUE)
+	var/list/user_access = user.get_access()
+	if(card)
+		user_access |= card.GetAccess()
+	if(!(ACCESS_CARGO in user_access) && !HAS_SILICON_ACCESS(user))
 		source.balloon_alert(user, "needs cargo access!")
 		return COMPONENT_CANCEL_CLICK_ALT_SECONDARY
 	enabled = !enabled
