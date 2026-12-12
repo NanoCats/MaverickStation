@@ -161,3 +161,40 @@
 	TEST_ASSERT(!task.still_needed(), "A full cell still wanted charging.")
 	brain.finish_task()
 	TEST_ASSERT(isturf(unit.loc), "The unit stayed in the charger after charging.")
+
+/// The control panel lists a body with what it is doing, and shows its task list and log once picked
+/datum/unit_test/amas_control_panel
+
+/datum/unit_test/amas_control_panel/Run()
+	var/datum/job/janitor = SSjob.get_job_type(/datum/job/janitor)
+	var/mob/living/carbon/human/automaton = create_amas_automaton(run_loc_floor_bottom_left, janitor)
+	allocated += automaton
+	var/datum/amas_brain/janitor/brain = new(automaton, run_loc_floor_bottom_left, null, janitor)
+	brain.log_activity("Test entry.")
+
+	var/datum/amas_panel/panel = allocate(/datum/amas_panel)
+	var/list/data = panel.ui_data(null)
+	var/list/row
+	for(var/list/unit as anything in data["units"])
+		if(unit["ref"] == REF(automaton))
+			row = unit
+	TEST_ASSERT_NOTNULL(row, "The panel did not list the automaton.")
+	TEST_ASSERT_EQUAL(row["job"], janitor.title, "The panel listed the wrong job.")
+	TEST_ASSERT(length(row["doing"]), "The panel row had no doing line.")
+	TEST_ASSERT_NULL(data["selected"], "Something was selected before anyone clicked.")
+	TEST_ASSERT(length(data["jobs"]), "The panel listed no jobs.")
+
+	panel.selected_ref = REF(automaton)
+	data = panel.ui_data(null)
+	var/list/details = data["selected"]
+	TEST_ASSERT_NOTNULL(details, "Picking the automaton did not show its details.")
+	TEST_ASSERT_EQUAL(length(details["tasks"]), length(brain.task_types), "The task list did not match the brain's tasks.")
+	var/found_entry = FALSE
+	for(var/line in details["log"])
+		if(findtext(line, "Test entry."))
+			found_entry = TRUE
+	TEST_ASSERT(found_entry, "The activity log in the panel was missing an entry.")
+
+	qdel(automaton)
+	data = panel.ui_data(null)
+	TEST_ASSERT_NULL(data["selected"], "A deleted body stayed selected.")

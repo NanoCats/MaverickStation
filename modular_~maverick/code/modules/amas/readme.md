@@ -20,7 +20,7 @@ Rules the module follows:
 - A shortfall that lasts past its grace period gets help: a cyborg from a cyborg factory if the watchdog has one, otherwise an automaton.
 - Automatons turn up in the arrivals hallway where no player can see, and the arrival is announced on the radio like any new hire.
 - Once the function they were sent for has been healthy for 15 minutes, automatons walk back to arrivals and leave where nobody is watching. Real crew doing the work counts.
-- Automatons can also be spawned by admins. They have the job outfit, ID, access, a bank account and a random name and gender. Automatons spawned with the Spawn verb have no brain.
+- Automatons can also be spawned by admins. They have the job outfit, ID, access, a bank account and a random name and gender. Automatons spawned with the Spawn verb have no brain; ones hired from the control panel do.
 - At roundstart, AMAS installs its AMAS core on a free secondary AI spot. The core only announces itself for now.
 - Automatons have a synth brain and synthetic parts. A dead automaton is repaired and revived with the same reboot surgery as a synth.
 
@@ -43,11 +43,25 @@ To add a job: write its tasks, a brain that lists them, add the job to `GLOB.ama
 ### Staffing
 
 - At roundstart, a minute after the round begins, watchdogs with `roundstart_staffing` get a body if no player in their department joined. Power is the only one for now.
-- Headcount targets keep a set number of automatons in a job no matter what the station needs. 0 means staff by need. Set one with `SSamas.set_headcount()`.
+- Headcount targets keep a set number of automatons in a job no matter what the station needs. 0 means staff by need. Set them in the control panel.
 - Factories inside the AI satellite are picked last, so a cyborg is not built somewhere it cannot walk out of.
+
+### Control panel (Debug tab, AMAS Control Panel)
+
+An admin and developer tool. Needs R_DEBUG to open and R_SPAWN to hire or dispatch.
+
+- Roster of every body with job, location, health, cell charge and what it is doing. Filter by department.
+- Pick a body to see why it is doing it, its task list in priority order, where it is walking, what it gave up on, and its activity log in a box you can copy from.
+- Orders: follow, jump, walk to me, cancel task, do a task now, send home, reset, reset and move home, teleport to me.
+- Pause one body, one department or all of AMAS. Paused bodies stand still and nobody new is sent.
+- Staffing tab: hire into any job at arrivals or where you stand, and set headcounts.
+- Station functions tab: watchdog readings and buttons to send help now.
+
+Every action is logged to the admin log.
 
 ### Admin verbs (Debug tab)
 
+- AMAS Control Panel: see above.
 - AMAS Status: watchdog readings and the automaton roster in chat.
 - Spawn AMAS Automaton: builds an automaton for a job where you stand, with no brain.
 - Build AMAS Unit: has AMAS build the cyborg for a watchdog now.

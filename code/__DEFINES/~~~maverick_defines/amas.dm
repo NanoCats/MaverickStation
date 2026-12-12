@@ -32,3 +32,5 @@
 #define AMAS_TREATMENT_OXY_HEAL 40
 /// How much a treatment slows each bleeding wound
 #define AMAS_TREATMENT_BLEED_REDUCTION 1
+/// The most automatons an admin can keep in one job from the control panel
+#define AMAS_MAX_HEADCOUNT 10
