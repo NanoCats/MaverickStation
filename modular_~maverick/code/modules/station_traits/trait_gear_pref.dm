@@ -31,13 +31,23 @@
 	if(choice == TRAIT_GEAR_NONE || !spawned.equip_to_storage(gear, ITEM_SLOT_BACK, indirect_action = TRUE))
 		qdel(gear)
 
+/// Birthdays hand out a hat, a toy and an invitation. A hat that can't go on your head (say, the Captain's cap is there) goes to the bag,
+/// and a balloon or the invitation goes in your hands. With the pref off nothing is handed out, and with "bag" anything new on your head or in your hands goes to the bag.
 /datum/station_trait/birthday/on_job_after_spawn(datum/source, datum/job/job, mob/living/spawned_mob, client/player_client)
 	var/choice = get_trait_gear_choice(spawned_mob, player_client)
+	if(choice == TRAIT_GEAR_WEAR)
+		return ..()
+	if(choice == TRAIT_GEAR_NONE)
+		return
 	var/obj/item/old_hat = spawned_mob.get_item_by_slot(ITEM_SLOT_HEAD)
+	var/list/old_held = spawned_mob.held_items.Copy()
 	. = ..()
 	var/obj/item/new_hat = spawned_mob.get_item_by_slot(ITEM_SLOT_HEAD)
 	if(new_hat != old_hat)
 		handle_unwanted_trait_gear(spawned_mob, new_hat, choice)
+	for(var/obj/item/held in spawned_mob.held_items)
+		if(!(held in old_held))
+			handle_unwanted_trait_gear(spawned_mob, held, choice)
 
 /datum/station_trait/wallets/on_job_after_spawn(datum/source, datum/job/job, mob/living/living_mob, mob/M, joined_late)
 	// The fourth signal argument is the player's client, despite the upstream name.
