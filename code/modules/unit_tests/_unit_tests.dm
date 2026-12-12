@@ -378,6 +378,7 @@
 #include "wizard_loadout.dm"
 // MAVERICK EDIT BEGIN - Maverick unit tests
 #include "~maverick\amas_behaviour.dm"
+#include "~maverick\amas_cargo.dm"
 #include "~maverick\amas_units.dm"
 #include "~maverick\elephant_probes.dm"
 #include "~maverick\maxtac.dm"
