@@ -1,6 +1,6 @@
 # Working on MaverickStation
 
-MaverickStation is a private downstream fork of Bubberstation (SS13, BYOND/DM). Leadership owns it and makes every design call. This file is how work gets done here. Read it before any task. If it ever disagrees with `.claude/CLAUDE.md`, that file is leadership's own and it wins. The shared notes are in `maverick/notes/`; read `known-issues.md` before you build or test anything.
+MaverickStation is a private downstream fork of Bubberstation (SS13, BYOND/DM). Leadership owns it and makes every design call. This file is how work gets done here. Read it before any task. If it ever disagrees with `.claude/CLAUDE.md`, that file is leadership's own and it wins. The shared notes are in `maverick/notes/`; read `known-issues.md` before you build or test anything. The codebase map (where things live, how to override upstream, build and CI, AMAS) is in `maverick/docs/`, indexed from `CLAUDE.md`.
 
 Each rule states its reason.
 
@@ -90,7 +90,7 @@ GAGS notes:
 - Never force push. Never rewrite history on `master`. Never `git reset --hard` a PR branch onto its base: GitHub closes a PR with no commits, and leadership cannot reopen it.
 - You may make branches, push and open PRs. Do not merge a PR unless leadership said so for that PR. Do not delete branches. Do not change repo settings, rulesets or workflows that deploy or post.
 - Bubberstation and every other repo are read only. Never push, open PRs or comment there.
-- PR bodies: what changed, why, how to test, and a `:cl:` changelog block. Label visual or gameplay PRs `needs-playtest`.
+- PR bodies: what changed, why, how to test, and a `:cl:` changelog block. Label visual or gameplay PRs `Needs Playtest`.
 
 ## 9. Write for leadership
 
