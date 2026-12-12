@@ -81,3 +81,13 @@ MAVERICK_AMAS_SECURITY_HANDOFF_SECONDS 60
 ## to amas_combat.log in the round's log folder. Used to tune the AMAS skill range. Costs some CPU, so test builds only.
 ## Admins can also switch it on mid round with "AMAS Combat Telemetry".
 #MAVERICK_AMAS_COMBAT_TELEMETRY
+
+## Respawn. Dead players and observers can use the Respawn verb in the OOC tab to go back to the lobby and join again.
+## 0 = off, 1 = respawn as any character, 2 = respawn only as a character you have not played yet this round.
+## Admins can cycle this mid-round with the Toggle Respawn verb.
+ALLOW_RESPAWN 2
+
+## How long a player must be dead before Respawn works, in deciseconds (600 is 1 minute, 9000 is 15 minutes).
+## Admins can change it mid-round with the Set Respawn Delay verb.
+## Note: RESPAWN_GRACE_PERIOD in bubbers/bubbers_config.txt skips this wait for the first part of the round.
+RESPAWN_DELAY 9000
