@@ -30,11 +30,13 @@ SUBSYSTEM_DEF(amas)
 		can_fire = FALSE
 		return SS_INIT_NO_NEED
 
+	security_handoff_delay = CONFIG_GET(number/maverick_amas_security_handoff_seconds) SECONDS
 	for(var/watchdog_type in subtypesof(/datum/amas_watchdog))
 		watchdogs[watchdog_type] = new watchdog_type
 	RegisterSignal(SSticker, COMSIG_TICKER_ROUND_STARTING, PROC_REF(on_round_starting))
 	RegisterSignal(SSdcs, COMSIG_GLOB_JOB_AFTER_SPAWN, PROC_REF(on_job_after_spawn))
 	RegisterSignal(SSdcs, COMSIG_GLOB_MOB_LOGGED_IN, PROC_REF(on_mob_logged_in))
+	RegisterSignal(SSsecurity_level, COMSIG_SECURITY_LEVEL_CHANGED, PROC_REF(on_alert_changed))
 	return SS_INIT_SUCCESS
 
 /datum/controller/subsystem/amas/proc/on_round_starting()
@@ -43,6 +45,8 @@ SUBSYSTEM_DEF(amas)
 	addtimer(CALLBACK(src, PROC_REF(roundstart_staffing)), AMAS_ROUNDSTART_STAFFING_DELAY)
 
 /datum/controller/subsystem/amas/fire(resumed)
+	track_security_response()
+	check_pending_alert()
 	for(var/watchdog_type in watchdogs)
 		var/datum/amas_watchdog/watchdog = watchdogs[watchdog_type]
 		watchdog.evaluate()
@@ -107,6 +111,15 @@ SUBSYSTEM_DEF(amas)
 		if(player.stat == DEAD || (player in automatons))
 			continue
 		if(player.mind?.assigned_role?.departments_bitflags & department_flags)
+			return TRUE
+	return FALSE
+
+/// Whether a living player holds any of these jobs. AMAS leaves a seat to its player.
+/datum/controller/subsystem/amas/proc/job_has_players(list/job_types)
+	for(var/mob/living/player in GLOB.player_list)
+		if(player.stat == DEAD || (player in automatons))
+			continue
+		if(is_type_in_list(player.mind?.assigned_role, job_types))
 			return TRUE
 	return FALSE
 

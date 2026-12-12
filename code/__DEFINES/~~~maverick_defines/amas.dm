@@ -160,3 +160,95 @@
 
 /// From /mob/living/silicon/robot/emag_act() when an emag subverts the unit: (mob/user)
 #define COMSIG_AMAS_UNIT_EMAGGED "amas_unit_emagged"
+
+/// How often a warden at its post reads the crew monitor
+#define AMAS_WARDEN_SCAN_INTERVAL (5 SECONDS)
+/// How long the warden keeps trying to send someone to an incident before it drops it
+#define AMAS_INCIDENT_TIME (3 MINUTES)
+/// How long before the warden takes another radio call from the same person
+#define AMAS_WARDEN_CALLER_COOLDOWN (20 SECONDS)
+/// How many spots an officer checks around a reported incident
+#define AMAS_RESPOND_SWEEPS 3
+/// How far a medic looks for a hurt caller once it reaches the spot they reported
+#define AMAS_RESPOND_LOOK_RANGE 5
+
+/// What a crew monitor shows of someone's vitals
+#define AMAS_SENSOR_ALIVE "alive"
+#define AMAS_SENSOR_CRITICAL "critical"
+#define AMAS_SENSOR_DEAD "dead"
+
+/// Kinds of incident dispatch sends people to: the warden for officers, medics for each other
+#define AMAS_INCIDENT_MEDICAL "medical"
+#define AMAS_INCIDENT_BODY "body"
+#define AMAS_INCIDENT_VIOLENCE "violence"
+#define AMAS_INCIDENT_CALL_FOR_MEDIC "call for a medic"
+
+/// Wanted music tiers, quietest first: one or two stars, three or four, five, and locked on at six
+#define AMAS_MUSIC_LOW "low"
+#define AMAS_MUSIC_MID "mid"
+#define AMAS_MUSIC_HIGH "high"
+#define AMAS_MUSIC_LOCKON "lockon"
+/// A server's own wanted music goes here, named for its tier (low.ogg, mid.ogg and so on), in place of the shipped loops
+#define AMAS_WANTED_MUSIC_FOLDER "config/maverick/wanted_music/"
+/// How loud the wanted music plays, in percent, before the player's ambience volume setting
+#define AMAS_WANTED_MUSIC_VOLUME 60
+
+/// How often AMAS bodies look around for obvious threats, like a nuclear operative in full gear
+#define AMAS_THREAT_SCAN_INTERVAL (3 SECONDS)
+/// How long before the same person is called in again for the same kind of threat
+#define AMAS_THREAT_CALLOUT_COOLDOWN (2 MINUTES)
+
+/// Armory shelf categories the warden sorts into
+#define AMAS_ARMORY_WEAPONS "weapons"
+#define AMAS_ARMORY_AMMO "ammo"
+#define AMAS_ARMORY_ARMOR "armor"
+#define AMAS_ARMORY_TACTICAL "tactical gear"
+/// How many items the warden puts on one rack or table before using the next
+#define AMAS_ARMORY_SHELF_SPACE 6
+/// How often the warden looks over the armory for things out of place
+#define AMAS_ARMORY_CHECK_INTERVAL (1 MINUTES)
+/// The alert level at which the warden opens the armory shutters
+#define AMAS_ARMORY_OPEN_LEVEL SEC_LEVEL_AMBER
+/// The lowest alert level at which security may ask the warden for a weapon
+#define AMAS_ARMORY_REQUEST_LEVEL SEC_LEVEL_BLUE
+/// How long before the warden hands the same person another weapon
+#define AMAS_ARMORY_REQUEST_COOLDOWN (10 MINUTES)
+/// How long a weapon the warden left on the desk waits for its owner before it goes back on the rack
+#define AMAS_ARMORY_ISSUE_HOLD (5 MINUTES)
+/// Default for how long AMAS officers keep working once player security is on duty. Admins can change it.
+#define AMAS_SECURITY_HANDOFF_DELAY (1 MINUTES)
+/// How often the warden flicks to a security camera from its desk
+#define AMAS_WARDEN_CAMERA_INTERVAL (30 SECONDS)
+/// How long the warden watches each camera it flicks to
+#define AMAS_WARDEN_CAMERA_WATCH (10 SECONDS)
+/// How close a camera console has to be to the warden's post for it to use it
+#define AMAS_WARDEN_CAMERA_CONSOLE_RANGE 4
+
+/// How close a security member must come to a wanted person to count as answering them
+#define AMAS_ANSWER_RANGE 7
+/// How long a wanted person can go without security coming near before they count as unanswered
+#define AMAS_UNANSWERED_TIME (4 MINUTES)
+/// How long the heads get to raise the alert themselves after a threat that calls for it, before the AMAS core does
+#define AMAS_ALERT_HEADS_GRACE (3 MINUTES)
+/// How long a manual alert change holds before the AMAS core may raise the alert again
+#define AMAS_ALERT_OVERRIDE_TIME (10 MINUTES)
+/// From this alert level up, anyone may carry weapons and AMAS security ignores contraband
+#define AMAS_WEAPONS_FREE_LEVEL SEC_LEVEL_RED
+/// How close someone must stand to an item for it to count as theirs, not left lying around
+#define AMAS_UNATTENDED_RANGE 2
+/// The fine an AMAS officer writes for carrying a weapon without a permit, once it is put away
+#define AMAS_PERMIT_FINE 100
+
+// Combat skill. Each unit rolls how good a fighter it is, from a sluggish newbie up to a very robust human player.
+/// A target we have not gone for in this long is noticed afresh, and we have to react to it again
+#define AMAS_SKILL_FORGET_TIME (5 SECONDS)
+/// How often a brain thinks. An attack due before the next think is timed to the moment instead.
+#define AMAS_SKILL_THINK_TIME (1 SECONDS)
+/// A target that is down or pinned is this many times easier to hit
+#define AMAS_SKILL_EASY_TARGET_FACTOR 3
+/// How much better than average the Justice Enforcer Team rolls, as a fraction of the whole range. Still capped at the best.
+#define AMAS_SKILL_ENFORCER_BIAS 0.25
+/// Combat telemetry: a summary of everyone's numbers goes into the log this often
+#define AMAS_TELEMETRY_SUMMARY_TIME (5 MINUTES)
+/// Combat telemetry ignores a "reaction" longer than this. Past it, the person chose to wait.
+#define AMAS_TELEMETRY_MAX_REACTION (10 SECONDS)

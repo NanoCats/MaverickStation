@@ -52,8 +52,14 @@ GLOBAL_LIST_INIT(amas_tool_weapons, typecacheof(list(
 			gear += worn
 	return gear
 
-/// Whether carrying this item is a crime for this person
+/// Whether the alert is high enough that anyone may carry weapons and contraband is ignored
+/proc/amas_weapons_free()
+	return SSsecurity_level.get_current_level_as_number() >= AMAS_WEAPONS_FREE_LEVEL
+
+/// Whether carrying this item is a crime for this person. At red alert and up, carrying is never a crime.
 /proc/amas_is_illegal_weapon(obj/item/item, mob/living/person)
+	if(amas_weapons_free())
+		return FALSE
 	if(is_type_in_typecache(item, GLOB.amas_tool_weapons))
 		if(WEAKREF(item) in SSamas.weapons_used_on_people)
 			return TRUE
@@ -207,26 +213,51 @@ GLOBAL_LIST_INIT(amas_tool_weapons, typecacheof(list(
 /**
  * Someone committed a crime. An AMAS officer who saw it lays the charge at once.
  * Otherwise the closest AMAS body that saw it radios it in, unless someone stops the call.
+ * A callout, like "NUKIE", goes out on the radio as "NUKIE in the Bar!" in place of the usual report.
  */
-/datum/controller/subsystem/amas/proc/crime_seen(mob/living/offender, crime, crime_stars, atom/victim)
+/datum/controller/subsystem/amas/proc/crime_seen(mob/living/offender, crime, crime_stars, atom/victim, callout)
 	if(wanted_frozen || QDELETED(offender))
 		return FALSE
 	var/list/witnesses = witnesses_of(offender, list(victim))
-	if(!length(witnesses))
-		return FALSE
 	var/datum/amas_brain/closest
 	for(var/datum/amas_brain/brain as anything in witnesses)
 		if(istype(brain, /datum/amas_brain/security) && !brain.emag_master_ref)
 			var/datum/amas_wanted/entry = get_or_make_wanted(offender)
 			entry.add_charge(crime, crime_stars, brain.body.real_name)
 			entry.seen(offender)
+			if(callout)
+				security_radio(brain.body, "[callout] in [get_area_name(offender, TRUE)]!")
+				threat_called_in(callout, offender)
 			brain.on_crime_witnessed(offender, crime)
 			return TRUE
 		if(brain.emag_master_ref || brain.calling_in)
 			continue
 		if(isnull(closest) || get_dist(brain.body, offender) < get_dist(closest.body, offender))
 			closest = brain
+	// Nobody with a radio closer than the warden's camera
+	var/datum/amas_brain/security/warden/watcher = camera_watcher_of(offender)
+	if(watcher)
+		watcher.camera_saw(offender, crime, crime_stars, callout)
+		return TRUE
 	if(isnull(closest))
 		return FALSE
-	closest.start_witness_call(offender, crime, crime_stars)
+	closest.start_witness_call(offender, crime, crime_stars, callout)
 	return TRUE
+
+/**
+ * Writes a citation for a lesser crime, the way a player officer does at the records console: on the person's crew
+ * record, with a PDA message and the fine evasion clock. Returns the citation, or null for someone with no record.
+ */
+/datum/controller/subsystem/amas/proc/issue_citation(mob/living/person, crime, fine, mob/living/officer)
+	var/seen_name = amas_seen_name(person)
+	if(seen_name == "Unknown")
+		return null
+	var/datum/record/crew/record = find_record(seen_name)
+	if(isnull(record))
+		return null
+	var/datum/crime/citation/citation = new(name = crime, details = "Issued by [officer.real_name].", author = officer.real_name, fine = fine)
+	record.citations += citation
+	citation.alert_owner(officer, officer, record.name, "You have been issued a [fine][MONEY_SYMBOL] citation for [crime]. Fines are payable at Security.")
+	citation.start_evasion_clock(record)
+	log_game("AMAS: [officer.real_name] fined [record.name] [fine] credits for [LOWER_TEXT(crime)].")
+	return citation

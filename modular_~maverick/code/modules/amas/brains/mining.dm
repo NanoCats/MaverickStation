@@ -110,16 +110,9 @@
 		return null
 	return gun
 
-/// Fires the kinetic accelerator at a threat. Returns TRUE if it fired.
+/// Fires the kinetic accelerator at a threat once our reflexes allow. Returns TRUE if it fires now or very soon.
 /datum/amas_brain/mining/proc/shoot_at(mob/living/threat)
-	var/obj/item/gun/energy/recharge/kinetic_accelerator/gun = get_kinetic_gun()
-	if(isnull(gun) || !gun.can_shoot())
-		return FALSE
-	body.face_atom(threat)
-	if(!gun.try_fire_gun(threat, body))
-		return FALSE
-	log_combat(body, threat, "shot at", gun, "(AMAS mining unit defending itself)")
-	return TRUE
+	return shoot_with(get_kinetic_gun(), threat, "(AMAS mining unit defending itself)")
 
 /// A safer tile nearby to back off to: away from the threat and, where we can, toward the outpost
 /datum/amas_brain/mining/proc/find_retreat_spot(mob/living/threat)

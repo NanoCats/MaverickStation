@@ -14,6 +14,7 @@
  * the permanent brig. At six stars nobody takes them alive.
  *
  * Someone carrying a weapon without a permit gets told to put it away first, and only gets arrested for refusing.
+ * At red alert and up, anyone may carry weapons and contraband is ignored.
  */
 /datum/amas_brain/security
 	name = "Security officer"
@@ -21,6 +22,7 @@
 	task_types = list(
 		/datum/amas_task/recharge_gun,
 		/datum/amas_task/weapon_check,
+		/datum/amas_task/seize_contraband,
 		/datum/amas_task/search,
 		/datum/amas_task/patrol,
 	)
@@ -73,7 +75,8 @@
 		return ..()
 	if(SSamas.wanted_frozen && !lethal_force)
 		return
-	if(current_task?.ordered)
+	// Handing over to player security: we finish what we started and pick up nothing new
+	if(handing_off || current_task?.ordered)
 		return
 	var/mob/living/suspect = find_suspect()
 	if(isnull(suspect))
@@ -194,25 +197,13 @@
 		baton.turn_on(body)
 	return baton.active ? baton : null
 
-/// Fires at someone. Returns TRUE if a shot went off.
+/// Fires at someone once our reflexes allow (see skill.dm). Returns TRUE if a shot goes off now or very soon.
 /datum/amas_brain/security/proc/shoot_at(mob/living/target, lethal)
-	var/obj/item/gun/energy/gun = get_gun(lethal)
-	if(isnull(gun) || !gun.can_shoot())
-		return FALSE
-	body.face_atom(target)
-	if(!gun.try_fire_gun(target, body))
-		return FALSE
-	log_combat(body, target, "shot at", gun, "(AMAS security, [lethal ? "lethal" : "less-lethal"])")
-	return TRUE
+	return shoot_with(get_gun(lethal), target, "(AMAS security, [lethal ? "lethal" : "less-lethal"])")
 
-/// Hits someone next to us with the baton. Returns TRUE if it landed.
+/// Hits someone next to us with the baton once our reflexes allow. Returns TRUE if the blow lands now or very soon.
 /datum/amas_brain/security/proc/strike(mob/living/target)
-	var/obj/item/melee/baton/security/baton = get_baton()
-	if(isnull(baton))
-		return FALSE
-	body.face_atom(target)
-	baton.melee_attack_chain(body, target)
-	return TRUE
+	return hit_with(get_baton(), target, "(AMAS security)")
 
 /// Something to cuff with. Automatons carry a pouch of zipties, cyborgs make them.
 /datum/amas_brain/security/proc/get_restraints()
@@ -577,6 +568,10 @@
 	var/mob/living/person = target
 	if(QDELETED(person) || person.stat == DEAD || SSamas.stars_on(person) >= 2)
 		return FALSE
+	if(amas_weapons_free())
+		if(warned_at)
+			comply(person, fine = FALSE)
+		return FALSE
 	var/obj/item/weapon = weapon_ref?.resolve()
 	var/still_carried = weapon && (weapon in amas_visible_gear(person))
 	if(!still_carried)
@@ -603,13 +598,18 @@
 	entry.seen(person)
 	officer.log_activity("Told [person] to put away [weapon].")
 
-/datum/amas_task/weapon_check/proc/comply(mob/living/person)
+/// They put it away. A lesser crime gets a fine, not an arrest. At red alert there is nothing to fine.
+/datum/amas_task/weapon_check/proc/comply(mob/living/person, fine = TRUE)
 	var/datum/amas_brain/security/officer = brain
-	officer.body.say(pick("Thank you, citizen.", "Much better. Carry on.", "Good. Keep it that way."), forced = "AMAS security")
-	officer.log_activity("[person] put the weapon away.")
 	var/datum/amas_wanted/entry = SSamas.find_wanted(person)
 	if(entry && entry.stars <= 1)
 		entry.clear("[entry.name] put the weapon away when told")
+	var/datum/crime/citation/citation = fine && SSamas.issue_citation(person, "Carrying a weapon without a permit", AMAS_PERMIT_FINE, officer.body)
+	if(citation)
+		officer.body.say("Thank you. That's a [AMAS_PERMIT_FINE] credit fine for carrying without a permit, payable at Security.", forced = "AMAS security")
+	else
+		officer.body.say(pick("Thank you, citizen.", "Much better. Carry on.", "Good. Keep it that way."), forced = "AMAS security")
+	officer.log_activity("[person] put the weapon away[citation ? ", fined [AMAS_PERMIT_FINE] credits" : ""].")
 
 /datum/amas_task/weapon_check/proc/refuse(mob/living/person, obj/item/weapon)
 	var/datum/amas_brain/security/officer = brain
@@ -660,6 +660,12 @@
 
 /datum/amas_task/search/do_job(mob/living/worker)
 	sweeps++
+	// The warden may have a fresher lead from the suspect's suit sensors
+	var/datum/amas_wanted/entry = entry_ref?.resolve()
+	var/turf/lead = entry?.last_seen_turf
+	if(lead && lead.z == worker.z && get_dist(worker, lead) > AMAS_RESPOND_LOOK_RANGE * 2 && brain.is_reachable(lead))
+		target = lead
+		return
 	var/list/spots = list()
 	for(var/turf/open/spot in RANGE_TURFS(6, get_turf(worker)))
 		if(!spot.is_blocked_turf() && brain.is_reachable(spot))

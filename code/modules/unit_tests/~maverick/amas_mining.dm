@@ -41,7 +41,14 @@
 	TEST_ASSERT_NOTNULL(gun, "The miner could not take its kinetic accelerator in hand.")
 	gun.cell.give(gun.cell.maxcharge)
 	gun.recharge_newshot()
-	TEST_ASSERT(brain.shoot_at(critter), "The miner did not fire its kinetic accelerator at the creature that hit it.")
+	// Skip its reaction time, which is rolled at random, so the shot goes off now. A paused unit holds its fire, so unpause it for the shot.
+	brain.engaged_ref = WEAKREF(critter)
+	brain.engaged_last_at = world.time
+	brain.attack_ready_at = world.time
+	brain.paused = FALSE
+	var/fired = brain.shoot_at(critter)
+	brain.paused = TRUE
+	TEST_ASSERT(fired, "The miner did not fire its kinetic accelerator at the creature that hit it.")
 	TEST_ASSERT_NOTNULL(locate(/obj/item/gun/energy/recharge/kinetic_accelerator) in automaton.held_items, "The miner fired without the accelerator in hand.")
 
 	// A careful miner heads home well before it is in real danger

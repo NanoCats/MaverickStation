@@ -133,7 +133,10 @@
 	worker.visible_message(span_notice("[worker] [iscyborg(worker) ? "rolls up to" : "kneels by"] [target] and starts patching [target.p_them()] up."))
 
 /datum/amas_task/treat_patient/do_job(mob/living/worker)
-	var/mob/living/carbon/human/patient = target
+	amas_patch_up(worker, target)
+
+/// One round of patching someone up: a chunk of damage healed and bleeding slowed
+/proc/amas_patch_up(mob/living/worker, mob/living/carbon/human/patient)
 	if(patient.stat >= SOFT_CRIT)
 		patient.adjust_oxy_loss(-AMAS_TREATMENT_OXY_HEAL)
 	patient.heal_overall_damage(brute = AMAS_TREATMENT_HEAL, burn = AMAS_TREATMENT_HEAL)

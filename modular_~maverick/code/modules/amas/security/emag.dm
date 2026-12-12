@@ -118,15 +118,10 @@
 	brain.set_doing("Defending [master] from [threat] (emagged)")
 	var/obj/item/weapon = brain.get_emag_weapon()
 	if(istype(weapon, /obj/item/gun))
-		var/obj/item/gun/gun = weapon
-		worker.face_atom(threat)
-		if(gun.try_fire_gun(threat, worker))
-			log_combat(worker, threat, "shot at", gun, "(emagged AMAS unit defending [master])")
+		brain.shoot_with(weapon, threat, "(emagged AMAS unit defending [master])")
 		return TRUE
 	if(worker.Adjacent(threat))
-		worker.face_atom(threat)
-		weapon?.melee_attack_chain(worker, threat)
-		log_combat(worker, threat, "attacked", weapon, "(emagged AMAS unit defending [master])")
+		brain.hit_with(weapon, threat, "(emagged AMAS unit defending [master])")
 		return TRUE
 	brain.head_to(threat)
 	return TRUE

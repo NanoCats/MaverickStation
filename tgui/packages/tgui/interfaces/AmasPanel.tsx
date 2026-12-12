@@ -52,6 +52,7 @@ type Details = Unit & {
   skipped: number;
   home: string;
   assignment: string | null;
+  skill: string;
   log: string[];
 };
 
@@ -367,6 +368,7 @@ const UnitDetails = (props: { unit: Details }) => {
           <LabeledList.Item label="Leaving alone">
             {unit.skipped} targets
           </LabeledList.Item>
+          <LabeledList.Item label="Combat skill">{unit.skill}</LabeledList.Item>
         </LabeledList>
         <Box mt={1} mb={0.5} color="label">
           Activity log (select all and copy)

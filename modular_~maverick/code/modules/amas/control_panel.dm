@@ -131,6 +131,7 @@ ADMIN_VERB(amas_control_panel, R_DEBUG, "AMAS Control Panel", "See every AMAS bo
 		"skipped" = length(brain.skip_until),
 		"home" = brain.home ? get_area_name(brain.home, TRUE) : "None",
 		"assignment" = brain.assignment?.name,
+		"skill" = brain.describe_skill(),
 		"log" = brain.activity_log.Copy(),
 	)
 	return details
