@@ -261,6 +261,9 @@
 	var/datum/amas_brain/paramedic/brain = new(automaton, run_loc_floor_bottom_left, null, paramedic)
 	brain.paused = TRUE
 	TEST_ASSERT(brain.has_crew_monitor(), "The paramedic came without a crew monitor.")
+	var/datum/record/crew/record = find_record(automaton.real_name)
+	TEST_ASSERT_NOTNULL(record, "The automaton was not put on the crew manifest.")
+	TEST_ASSERT_EQUAL(record.rank, paramedic.title, "The automaton's manifest entry has the wrong job.")
 
 	var/mob/living/carbon/human/near = allocate(/mob/living/carbon/human/consistent, get_step(run_loc_floor_bottom_left, EAST))
 	TEST_ASSERT(brain.can_locate(near), "The paramedic could not find someone standing next to it.")

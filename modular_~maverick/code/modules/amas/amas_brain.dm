@@ -281,6 +281,9 @@
 		set_doing("Waiting to leave until nobody is looking")
 		return
 	log_game("AMAS: [body.real_name] left the station from [AREACOORD(body)].")
+	// Off the manifest, like crew who go to cryo
+	if(ishuman(body))
+		GLOB.manifest.remove(body.real_name)
 	qdel(body)
 
 /// Asks each task type, in priority order, for a job. Returns a new task or null.
