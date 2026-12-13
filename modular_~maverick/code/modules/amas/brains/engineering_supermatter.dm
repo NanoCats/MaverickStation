@@ -19,7 +19,7 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 
 // Steps of setting up the engine, in the order they are done
 #define ENGINE_STEP_CANISTER "canister"
-#define ENGINE_STEP_SCRUBBER "scrubber"
+#define ENGINE_STEP_CHAMBER_AIR "chamber air"
 #define ENGINE_STEP_PUMP "pump"
 #define ENGINE_STEP_FILTER "filter"
 #define ENGINE_STEP_FREEZER "freezer"
@@ -311,18 +311,20 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 				chamber_vent_lines |= machine.parents
 	if(loose_canister)
 		return set_step(ENGINE_STEP_CANISTER, loose_canister, free_port)
-	for(var/obj/machinery/atmospherics/components/unary/vent_scrubber/scrubber in get_engine_atmos())
-		if(get_area(scrubber) == chamber && amas_scrubber_needs_setup(scrubber))
-			return set_step(ENGINE_STEP_SCRUBBER, scrubber)
+	var/list/chamber_air = amas_chamber_air_to_set(chamber)
+	if(length(chamber_air))
+		return set_step(ENGINE_STEP_CHAMBER_AIR, amas_chamber_air_alarm(chamber, crystal) || chamber_air[1])
 	for(var/obj/machinery/atmospherics/components/binary/pump in get_engine_atmos())
-		if(pump.on || !(istype(pump, /obj/machinery/atmospherics/components/binary/pump) || istype(pump, /obj/machinery/atmospherics/components/binary/volume_pump)))
+		if(!(istype(pump, /obj/machinery/atmospherics/components/binary/pump) || istype(pump, /obj/machinery/atmospherics/components/binary/volume_pump)))
+			continue
+		if(pump.on && amas_pump_at_max(pump))
 			continue
 		var/datum/pipeline/input = pump.parents[1]
 		var/datum/pipeline/output = pump.parents[2]
 		if((input in feed_lines) || (output in chamber_vent_lines) || (input in chamber_scrub_lines) || (input in freezer_lines) || (output in freezer_lines))
 			return set_step(ENGINE_STEP_PUMP, pump)
 	for(var/obj/machinery/atmospherics/components/trinary/filter/loop_filter in get_engine_atmos())
-		if(!loop_filter.on)
+		if(!loop_filter.on || loop_filter.transfer_rate < MAX_TRANSFER_RATE)
 			return set_step(ENGINE_STEP_FILTER, loop_filter)
 	for(var/obj/machinery/atmospherics/components/unary/thermomachine/freezer in get_engine_atmos())
 		if((!freezer.on || freezer.target_temperature > freezer.min_temperature) && !freezer.panel_open && !(freezer.machine_stat & (BROKEN|NOPOWER)))
@@ -394,12 +396,12 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 			playsound(target, 'sound/items/tools/ratchet.ogg', 50, TRUE)
 			worker.visible_message(span_notice("[worker] starts wrenching [target] onto [port_for_canister]."))
 			target.balloon_alert_to_viewers("connecting...")
-		if(ENGINE_STEP_SCRUBBER)
+		if(ENGINE_STEP_CHAMBER_AIR)
 			playsound(target, 'sound/machines/terminal/terminal_button07.ogg', 45, TRUE)
-			worker.visible_message(span_notice("[worker] sets [target] to pull everything but nitrogen out of the chamber."))
+			worker.visible_message(span_notice("[worker] taps through [target]'s vent and scrubber settings."))
 		if(ENGINE_STEP_PUMP, ENGINE_STEP_FILTER)
 			playsound(target, 'sound/machines/click.ogg', 50, TRUE)
-			worker.visible_message(span_notice("[worker] checks the gauges on [target] and reaches for its switch."))
+			worker.visible_message(span_notice("[worker] checks the gauges on [target] and turns it up all the way."))
 		if(ENGINE_STEP_FREEZER)
 			playsound(target, 'sound/machines/terminal/terminal_button07.ogg', 45, TRUE)
 			worker.visible_message(span_notice("[worker] dials [target] down to its coldest setting."))
@@ -429,14 +431,15 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 			if(port_for_canister && !port_for_canister.connected_device && canister.connect(port_for_canister))
 				worker.visible_message(span_notice("[worker] wrenches [canister] onto [port_for_canister]."))
 				brain.log_activity("Connected a nitrogen canister in [get_area_name(canister, TRUE)].")
-		if(ENGINE_STEP_SCRUBBER)
-			var/obj/machinery/atmospherics/components/unary/vent_scrubber/scrubber = target
-			scrubber.on = TRUE
-			scrubber.filter_types = subtypesof(/datum/gas) - /datum/gas/nitrogen
-			scrubber.set_scrubbing(ATMOS_DIRECTION_SCRUBBING)
-			scrubber.update_appearance(UPDATE_ICON)
+		if(ENGINE_STEP_CHAMBER_AIR)
+			var/area/chamber = get_area(crystal)
+			for(var/obj/machinery/atmospherics/components/unary/device as anything in amas_chamber_air_to_set(chamber))
+				amas_set_chamber_air(device)
+			worker.visible_message(span_notice("[worker] sets the chamber vents to push everything in and the scrubbers to siphon it all out."))
+			brain.log_activity("Set the supermatter chamber's vents and scrubbers.")
 		if(ENGINE_STEP_PUMP, ENGINE_STEP_FILTER)
 			var/obj/machinery/atmospherics/components/machine = target
+			amas_set_to_max(machine)
 			machine.set_on(TRUE)
 			worker.visible_message(span_notice("[worker] switches on [machine]."))
 			brain.log_activity("Switched on [machine] in [get_area_name(machine, TRUE)].")
@@ -495,13 +498,65 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 		return FALSE
 	return (canister.air_contents.moles[/datum/gas/nitrogen] || 0) / total >= 0.9
 
-/// Whether a chamber scrubber still needs setting up to pull everything but nitrogen
-/proc/amas_scrubber_needs_setup(obj/machinery/atmospherics/components/unary/vent_scrubber/scrubber)
-	if(!scrubber.on || scrubber.scrubbing != ATMOS_DIRECTION_SCRUBBING)
-		return TRUE
-	if(/datum/gas/nitrogen in scrubber.filter_types)
-		return FALSE // Someone set it to pull nitrogen on purpose. Leave it to them.
-	return !(/datum/gas/oxygen in scrubber.filter_types) || !(/datum/gas/plasma in scrubber.filter_types)
+/**
+ * The chamber's vents and scrubbers, set the way engineers set them from the chamber air alarm:
+ * vents push in everything the loop brings, with no pressure limit inside or out, and scrubbers siphon
+ * everything back out over a wide area. The loop's filters decide what stays.
+ */
+/proc/amas_chamber_air_to_set(area/chamber)
+	. = list()
+	if(isnull(chamber))
+		return
+	for(var/obj/machinery/atmospherics/components/unary/vent_pump/vent as anything in chamber.air_vents)
+		if(!vent.on || vent.pump_direction != ATMOS_DIRECTION_RELEASING || vent.pressure_checks != ATMOS_INTERNAL_BOUND || vent.internal_pressure_bound != 0)
+			. += vent
+	for(var/obj/machinery/atmospherics/components/unary/vent_scrubber/scrubber as anything in chamber.air_scrubbers)
+		if(!scrubber.on || scrubber.scrubbing != ATMOS_DIRECTION_SIPHONING || !scrubber.widenet)
+			. += scrubber
+
+/// Sets one chamber vent or scrubber as [/proc/amas_chamber_air_to_set] wants it
+/proc/amas_set_chamber_air(obj/machinery/atmospherics/components/unary/device)
+	if(istype(device, /obj/machinery/atmospherics/components/unary/vent_pump))
+		var/obj/machinery/atmospherics/components/unary/vent_pump/vent = device
+		vent.on = TRUE
+		vent.pump_direction = ATMOS_DIRECTION_RELEASING
+		vent.pressure_checks = ATMOS_INTERNAL_BOUND
+		vent.internal_pressure_bound = 0
+	else if(istype(device, /obj/machinery/atmospherics/components/unary/vent_scrubber))
+		var/obj/machinery/atmospherics/components/unary/vent_scrubber/scrubber = device
+		scrubber.on = TRUE
+		scrubber.set_scrubbing(ATMOS_DIRECTION_SIPHONING)
+		scrubber.set_widenet(TRUE)
+	device.update_appearance(UPDATE_ICON)
+	device.investigate_log("was set up for the supermatter chamber by AMAS", INVESTIGATE_ATMOS)
+
+/// The air alarm that runs the chamber's vents and scrubbers, if one is near the crystal
+/proc/amas_chamber_air_alarm(area/chamber, obj/machinery/power/supermatter_crystal/crystal)
+	for(var/obj/machinery/airalarm/alarm as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/airalarm))
+		if(alarm.my_area == chamber && alarm.z == crystal.z && get_dist(alarm, crystal) <= AMAS_ENGINE_RANGE && !(alarm.machine_stat & (BROKEN|NOPOWER)))
+			return alarm
+
+/// Whether a pump is turned all the way up, as engineers run the engine's pumps
+/proc/amas_pump_at_max(obj/machinery/atmospherics/components/binary/pump)
+	if(istype(pump, /obj/machinery/atmospherics/components/binary/pump))
+		var/obj/machinery/atmospherics/components/binary/pump/pressure_pump = pump
+		return pressure_pump.target_pressure >= MAX_OUTPUT_PRESSURE
+	if(istype(pump, /obj/machinery/atmospherics/components/binary/volume_pump))
+		var/obj/machinery/atmospherics/components/binary/volume_pump/volume_pump = pump
+		return volume_pump.transfer_rate >= MAX_TRANSFER_RATE
+	return TRUE
+
+/// Turns a pump or filter all the way up, like alt-clicking it
+/proc/amas_set_to_max(obj/machinery/atmospherics/components/machine)
+	if(istype(machine, /obj/machinery/atmospherics/components/binary/pump))
+		var/obj/machinery/atmospherics/components/binary/pump/pressure_pump = machine
+		pressure_pump.target_pressure = MAX_OUTPUT_PRESSURE
+	else if(istype(machine, /obj/machinery/atmospherics/components/binary/volume_pump))
+		var/obj/machinery/atmospherics/components/binary/volume_pump/volume_pump = machine
+		volume_pump.transfer_rate = MAX_TRANSFER_RATE
+	else if(istype(machine, /obj/machinery/atmospherics/components/trinary/filter))
+		var/obj/machinery/atmospherics/components/trinary/filter/loop_filter = machine
+		loop_filter.transfer_rate = MAX_TRANSFER_RATE
 
 /// How much of the chamber's gas is nitrogen, from 0 to 1
 /proc/amas_chamber_nitrogen(obj/machinery/power/supermatter_crystal/crystal)
@@ -575,7 +630,7 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 
 #undef AMAS_ENGINE_CHOICE_SUPERMATTER
 #undef ENGINE_STEP_CANISTER
-#undef ENGINE_STEP_SCRUBBER
+#undef ENGINE_STEP_CHAMBER_AIR
 #undef ENGINE_STEP_PUMP
 #undef ENGINE_STEP_FILTER
 #undef ENGINE_STEP_FREEZER
