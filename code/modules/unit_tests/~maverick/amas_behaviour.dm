@@ -104,7 +104,13 @@
 	allocated += automaton
 	var/datum/amas_brain/janitor/brain = new(automaton, run_loc_floor_bottom_left, watchdog, janitor)
 	TEST_ASSERT(watchdog.has_active_body(), "The watchdog did not see the automaton sent for it.")
-	TEST_ASSERT_NULL(SSamas.dispatch_automaton(watchdog), "AMAS sent a second janitor while one was on duty.")
+	var/old_max = watchdog.max_bodies
+	watchdog.max_bodies = 1
+	TEST_ASSERT_NULL(SSamas.dispatch_automaton(watchdog), "AMAS sent a second janitor past the watchdog's limit of one.")
+	watchdog.max_bodies = 2
+	TEST_ASSERT_EQUAL(watchdog.active_body_count(), 1, "The watchdog miscounted its janitors.")
+	TEST_ASSERT(watchdog.has_room(), "A watchdog allowed two janitors had no room for a second.")
+	watchdog.max_bodies = old_max
 	TEST_ASSERT(brain in SSamas.get_staff(/datum/job/janitor), "The janitor was not counted as janitorial staff.")
 
 	brain.recall("unit test")

@@ -7,7 +7,6 @@
 	dispatch_job = /datum/job/botanist
 	dispatch_automaton_brain = /datum/amas_brain/botany
 	grace_period = 5 MINUTES
-	warmup = 15 MINUTES
 
 /datum/amas_watchdog/botany/measure()
 	var/list/trays = amas_farm_trays()

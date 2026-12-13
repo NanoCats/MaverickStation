@@ -17,7 +17,9 @@
 /// How long a body leaves a target alone after an admin cancels its task there
 #define AMAS_CANCEL_SKIP_TIME (5 MINUTES)
 /// How long after the round starts AMAS checks for vital jobs nobody took, so the roundstart crew has spawned
-#define AMAS_ROUNDSTART_STAFFING_DELAY (1 MINUTES)
+#define AMAS_ROUNDSTART_STAFFING_DELAY (30 SECONDS)
+/// How long AMAS stays out of a department that has players in it at the start of the round, so they get the first go at the work
+#define AMAS_PLAYER_HEAD_START (10 MINUTES)
 /// A cyborg below this cell charge looks for a charger when it picks its next job
 #define AMAS_RECHARGE_START 30
 /// A cyborg below this cell charge drops its work to go charge

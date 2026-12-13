@@ -10,6 +10,7 @@
 	var/base_allowed_messes = 20
 	/// Extra messy tiles allowed for each living player, since more people make more mess
 	var/messes_per_player = 3
+	max_bodies = 2
 
 /datum/amas_watchdog/cleanliness/measure()
 	var/messy = length(amas_messy_turfs())

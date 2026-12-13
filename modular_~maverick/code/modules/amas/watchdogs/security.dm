@@ -11,8 +11,8 @@
 	dispatch_brain = /datum/amas_brain/security/unit
 	unit_chance = 50
 	grace_period = 5 MINUTES
-	warmup = 10 MINUTES
-	roundstart_staffing = TRUE
+	roundstart_bodies = 2
+	max_bodies = 3
 
 /datum/amas_watchdog/security/measure()
 	if(SSamas.department_has_players(DEPARTMENT_BITFLAG_SECURITY))

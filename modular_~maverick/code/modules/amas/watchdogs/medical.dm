@@ -7,7 +7,7 @@
 	dispatch_brain = /datum/amas_brain/medical/unit
 	unit_chance = 50
 	grace_period = 2 MINUTES
-	warmup = 5 MINUTES
+	max_bodies = 2
 
 /datum/amas_watchdog/medical/measure()
 	// A player doctor has the seat: AMAS does not send a second one over their head
@@ -24,7 +24,8 @@
 	dispatch_job = /datum/job/paramedic
 	dispatch_automaton_brain = /datum/amas_brain/paramedic
 	grace_period = 2 MINUTES
-	warmup = 5 MINUTES
+	// Nobody is lying out at roundstart
+	roundstart_staffing = FALSE
 
 /datum/amas_watchdog/body_recovery/measure()
 	if(SSamas.job_has_players(list(/datum/job/paramedic)))

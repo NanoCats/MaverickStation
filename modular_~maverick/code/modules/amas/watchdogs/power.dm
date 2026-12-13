@@ -10,8 +10,8 @@
 	dispatch_brain = /datum/amas_brain/engineering
 	shortfall_threshold = 1
 	grace_period = 5 MINUTES
-	warmup = 10 MINUTES
-	roundstart_staffing = TRUE
+	roundstart_bodies = 2
+	max_bodies = 2
 
 /datum/amas_watchdog/power/measure()
 	var/arrays_total = 0
@@ -27,7 +27,7 @@
 	var/smes_total = 0
 	var/smes_fed = 0
 	for(var/obj/machinery/power/smes/smes as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/smes))
-		if(!is_station_level(smes.z) || isnull(smes.terminal) || (smes.machine_stat & BROKEN))
+		if(!is_station_level(smes.z) || isnull(smes.terminal) || (smes.machine_stat & BROKEN) || !amas_smes_feeds_grid(smes))
 			continue
 		smes_total++
 		if(smes.input_attempt && smes.output_attempt && smes.terminal.powernet?.avail > 0)

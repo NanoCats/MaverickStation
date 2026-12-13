@@ -9,7 +9,7 @@
 /datum/controller/subsystem/amas/proc/dispatch_automaton(datum/amas_watchdog/watchdog)
 	if(isnull(watchdog.dispatch_automaton_brain) || isnull(watchdog.dispatch_job))
 		return null
-	if(watchdog.has_active_body())
+	if(!watchdog.has_room())
 		return null
 	var/datum/job/job = SSjob.get_job_type(watchdog.dispatch_job)
 	if(isnull(job))

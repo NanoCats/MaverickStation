@@ -8,7 +8,6 @@
 	dispatch_job = /datum/job/warden
 	dispatch_automaton_brain = /datum/amas_brain/security/warden
 	grace_period = 2 MINUTES
-	warmup = 10 MINUTES
 
 /datum/amas_watchdog/dispatch/measure()
 	for(var/mob/living/player in GLOB.player_list)
