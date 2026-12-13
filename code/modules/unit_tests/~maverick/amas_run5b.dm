@@ -304,7 +304,7 @@
 	TEST_ASSERT(isnull(idler.current_task), "The body kept patrolling on standby.")
 
 	var/mob/living/carbon/human/viewer = allocate(/mob/living/carbon/human/consistent, locate(start.x + 1, start.y, start.z))
-	idler.body.examine(viewer)
+	SEND_SIGNAL(idler.body, COMSIG_ATOM_EXAMINE, viewer, list())
 	TEST_ASSERT(!idler.dozing, "Being examined did not wake the body.")
 
 	idler.alone_since = world.time - AMAS_DOZE_AFTER - 1
