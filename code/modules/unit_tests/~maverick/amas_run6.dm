@@ -162,7 +162,7 @@
 	TEST_ASSERT(brain.get_past(blocker, next), "The unit did nothing once it could not go around.")
 	TEST_ASSERT(brain.next_excuse_me_at > world.time, "The unit did not ask to get past when there was no way around.")
 
-/// AMAS Units wear no underwear, so the underwear picked in the editor must not hide their breasts when they are bare
+/// AMAS Units wear underwear like synths. A species that wears none must not have its genitals hidden by the underwear picked in the editor.
 /datum/unit_test/amas_bare_breasts
 
 /datum/unit_test/amas_bare_breasts/Run()
@@ -171,6 +171,7 @@
 	var/datum/job/job = SSjob.get_job_type(/datum/job/assistant)
 	var/mob/living/carbon/human/automaton = create_amas_automaton(run_loc_floor_bottom_left, job)
 	allocated += automaton
+	TEST_ASSERT(!HAS_TRAIT(automaton, TRAIT_NO_UNDERWEAR), "AMAS Units cannot wear underwear.")
 	automaton.gender = FEMALE
 	amas_give_figure(automaton)
 	for(var/obj/item/worn in automaton.get_equipped_items())
@@ -178,15 +179,21 @@
 	var/obj/item/organ/genital/breasts/breasts = automaton.get_organ_slot(ORGAN_SLOT_BREASTS)
 	TEST_ASSERT_NOTNULL(breasts, "A female automaton has no breasts.")
 	breasts.visibility_preference = GENITAL_HIDDEN_BY_CLOTHES
-	automaton.undershirt = "Shirt (Grey)"
-	automaton.bra = "Bra (Sports)"
-	automaton.underwear_visibility = NONE
-	TEST_ASSERT(HAS_TRAIT(automaton, TRAIT_NO_UNDERWEAR), "AMAS Units wear underwear now; this test needs another species.")
 	var/datum/bodypart_overlay/mutant/genital/overlay = breasts.bodypart_overlay
 	var/datum/sprite_accessory/genital/accessory = overlay?.sprite_datum
 	TEST_ASSERT_NOTNULL(accessory, "No breast sprite to check.")
-	TEST_ASSERT(!accessory.is_hidden(automaton), "Underwear the frame cannot wear hid its breasts.")
+	automaton.undershirt = "Nude"
+	automaton.underwear = "Nude"
+	automaton.bra = "Nude"
+	automaton.underwear_visibility = NONE
+	TEST_ASSERT(!accessory.is_hidden(automaton), "Bare breasts were hidden.")
+	automaton.bra = "Sports Bra"
+	TEST_ASSERT(accessory.is_hidden(automaton), "A bra did not cover an AMAS Unit's breasts.")
 
+	// A species that wears no underwear: the picked bra stays on the mob but must not hide anything
+	ADD_TRAIT(automaton, TRAIT_NO_UNDERWEAR, TRAIT_SOURCE_UNIT_TESTS)
+	TEST_ASSERT(!accessory.is_hidden(automaton), "Underwear the body cannot wear hid its breasts.")
 	var/obj/item/clothing/under/color/grey/jumpsuit = allocate(/obj/item/clothing/under/color/grey)
 	automaton.equip_to_slot_or_del(jumpsuit, ITEM_SLOT_ICLOTHING)
 	TEST_ASSERT(accessory.is_hidden(automaton), "A jumpsuit did not hide the breasts.")
+	REMOVE_TRAIT(automaton, TRAIT_NO_UNDERWEAR, TRAIT_SOURCE_UNIT_TESTS)

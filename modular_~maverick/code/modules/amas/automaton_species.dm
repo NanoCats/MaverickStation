@@ -24,9 +24,10 @@
 // The android frame it is built on is also fireproof and heatproof. Automatons are not: they catch fire and burn like a synth does.
 // They stay vacuum and cold rated, since the frontier frames are built for hull work.
 // They run on oil like synths do: they bleed it, and a medic can top it up. With no heart to stop, it needs no pump.
+// They wear underwear like synths do.
 /datum/species/android/amas_automaton/New()
 	. = ..()
-	inherent_traits = inherent_traits + list(TRAIT_ADVANCEDTOOLUSER, TRAIT_LITERATE, TRAIT_CAN_STRIP) - list(TRAIT_LIVERLESS_METABOLISM, TRAIT_NOFIRE, TRAIT_RESISTHEAT, TRAIT_NOBLOOD)
+	inherent_traits = inherent_traits + list(TRAIT_ADVANCEDTOOLUSER, TRAIT_LITERATE, TRAIT_CAN_STRIP) - list(TRAIT_LIVERLESS_METABOLISM, TRAIT_NOFIRE, TRAIT_RESISTHEAT, TRAIT_NOBLOOD, TRAIT_NO_UNDERWEAR)
 
 /obj/item/bodypart/head/robot/android/amas_automaton
 	bodytype = BODYTYPE_ROBOTIC | BODYTYPE_SYNTHETIC
