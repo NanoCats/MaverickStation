@@ -14,6 +14,14 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-13 run5-fixes Boot screen percentage, respawn grace period, build version
+Done: the boot screen throws out bad startup times from the progress cache (a startup past midnight saved negative times, so it showed 59971% and -611566%) and never shows under 0% or over 100%. RESPAWN_GRACE_PERIOD is 0 in bubbers_config.txt, so the respawn timer applies from the start of the round. New MAVERICK_VERSION define with the short commit, shown in the Status tab ("Build:") and in the corner of the lobby desktop.
+Checked: JS syntax with node --check, ticked file enforcement. Compile and tests in CI.
+Not checked: how the build tag looks on the desktop in game. The poisoned cache theory is from the numbers, not from her cache file.
+Decisions: version starts at 0.6.0 Beta. Middle number per playtest batch, last number per rebuild. Grace period off rather than shortened.
+Waiting on: playtest.
+Next: bump MAVERICK_VERSION on the playtest branch for each new build and say the number in the ready message.
+
 ## 2026-12-09 szot-gunsets (#80) Carwo and Szot gun catalogue
 Done: every Carwo and Szot gun ships in a gunset. Single guns are private Goodies "Single-Packs" listed to weapon permit holders. Bulk and heavy guns are locked crates in maker livery. All of it is set in `modular_~maverick/code/modules/szot_gunsets/gunset_catalog.dm` and nowhere else. A loadout custom name and description go on the gun, not the case. The Ystervark is recolourable without its orange bleeding into recolours.
 Checked: unit test `gunset_catalog` enforces the catalogue rules. Full local suite clean apart from known issues. Ystervark default compared pixel by pixel with the original art.
