@@ -166,6 +166,15 @@
 /// How long a dismissed squad waits for its extraction pod before slipping away when nobody is looking
 #define AMAS_EXTRACTION_TIMEOUT (1 MINUTES)
 
+/// The key of the stars observers see over a wanted person's head
+#define AMAS_OBSERVER_MARKER_KEY "amas_wanted_marker"
+/// How many tiles wide the security banner is, from the right edge of the screen
+#define AMAS_BANNER_TILES 8
+/// How many characters of the banner's scrolling words fit on it at once
+#define AMAS_BANNER_CHARACTERS 44
+/// How often the banner's words move one character along
+#define AMAS_BANNER_SCROLL_DELAY (0.2 SECONDS)
+
 /// Public safety banners
 #define AMAS_BANNER_NONE null
 #define AMAS_BANNER_ASSAULT "assault"
