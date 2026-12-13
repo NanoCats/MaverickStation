@@ -374,13 +374,23 @@
 	TEST_ASSERT(amas_can_reboot(broken), "A freshly broken automaton could not be rebooted.")
 	TEST_ASSERT(!amas_needs_repair(broken), "A machine outside Robotics counted as needing the roboticist.")
 
+	var/obj/item/defibrillator/compact/loaded/defib = new(automaton)
+	automaton.put_in_hands(defib)
+	var/charge_before = defib.cell.charge
 	var/datum/amas_task/repair_machine/task = new(brain)
 	task.target = broken
-	for(var/pass in 1 to 20)
+	var/list/steps_seen = list()
+	for(var/pass in 1 to 40)
+		task.still_needed()
+		steps_seen |= task.step
+		task.start_job(automaton)
 		task.do_job(automaton)
 		if(broken.stat != DEAD)
 			break
 	TEST_ASSERT_NOTEQUAL(broken.stat, DEAD, "The roboticist never rebooted the automaton. Health [broken.health], frame damage [amas_frame_damage(broken)].")
+	for(var/expected in list("diagnose", "weld", "wire", "reboot"))
+		TEST_ASSERT(expected in steps_seen, "The repair skipped the [expected] step. Steps: [steps_seen.Join(", ")].")
+	TEST_ASSERT(defib.cell.charge < charge_before, "The reboot did not use the roboticist's defibrillator.")
 	qdel(task)
 
 	var/mob/living/carbon/human/person = allocate(/mob/living/carbon/human/consistent, run_loc_floor_top_right)

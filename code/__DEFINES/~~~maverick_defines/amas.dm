@@ -84,6 +84,14 @@
 #define AMAS_REPAIR_HEAL 20
 /// How long one repair pass takes
 #define AMAS_REPAIR_TIME (5 SECONDS)
+/// How long a roboticist's diagnostic takes before the repairs start
+#define AMAS_REPAIR_DIAGNOSE_TIME (3 SECONDS)
+/// How long a roboticist takes to reboot a repaired machine
+#define AMAS_REPAIR_REBOOT_TIME (4 SECONDS)
+/// Reboots a roboticist tries on one machine before leaving it for crew
+#define AMAS_REPAIR_MAX_REBOOTS 2
+/// How far a roboticist looks for a loose defibrillator
+#define AMAS_REPAIR_DEFIB_SEARCH_RANGE 30
 /// How long a botanist automaton takes to water, feed and weed one tray
 #define AMAS_BOTANY_TEND_TIME (3 SECONDS)
 /// How long a botanist automaton takes to harvest, clear or plant one tray
