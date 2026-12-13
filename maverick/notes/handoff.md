@@ -118,6 +118,12 @@ Checked: unit test pride_pin_preset (pin attached to a jumpsuit, loadout pick "L
 Not checked: in game. The cause is from reading the code, not from her log, so it needs her eyes.
 Decisions: the downstream "Man-Loving-Man / Gay Pride" flag is renamed "Gay Pride" to match the base game name, so saved picks still find it.
 Waiting on: leadership playtest.
+## 2026-12-13 storyteller-untether Storyteller vote ignores player count
+Done: `modular_~maverick/code/modules/storyteller/untether_population.dm` clears every storyteller's population_min and population_max before the vote builds its list, so every votable storyteller is offered at any population.
+Checked: unit test `storyteller_untether` gives Gamer an impossible population window and checks that every votable storyteller is offered and no admin-only one is. Ticked file enforcement passes.
+Not checked: the vote has not been seen in game.
+Decisions: Extended and Enemy Within stay admin-only (votable = FALSE). The no-repeat rule on last round's storyteller type stays. No config toggle.
+Waiting on: leadership playtest and any answer on Extended and Enemy Within.
 Next: none.
 ## 2026-12-09 szot-gunsets (#80) Carwo and Szot gun catalogue
 Done: every Carwo and Szot gun ships in a gunset. Single guns are private Goodies "Single-Packs" listed to weapon permit holders. Bulk and heavy guns are locked crates in maker livery. All of it is set in `modular_~maverick/code/modules/szot_gunsets/gunset_catalog.dm` and nowhere else. A loadout custom name and description go on the gun, not the case. The Ystervark is recolourable without its orange bleeding into recolours.
