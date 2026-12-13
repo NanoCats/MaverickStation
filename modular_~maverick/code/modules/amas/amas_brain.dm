@@ -52,6 +52,10 @@
 	var/datum/job/job
 	/// world.time we next look for real work while on patrol
 	var/next_better_task_check = 0
+	/// A transit tube ride planned to reach a target we cannot walk to
+	var/datum/amas_tube_trip/tube_trip
+	/// How many tube trips we took toward each target, keyed by REF(), so a target past the tubes is not chased forever
+	var/list/tube_trips_tried = list()
 
 /datum/amas_brain/New(mob/living/new_body, atom/new_home, datum/amas_watchdog/new_assignment, datum/job/new_job)
 	body = new_body
@@ -72,6 +76,7 @@
 	stop_moving()
 	end_task()
 	QDEL_NULL(calling_in)
+	QDEL_NULL(tube_trip)
 	SSamas.unregister_brain(src)
 	body = null
 	home = null
@@ -178,6 +183,9 @@
 			set_doing("Paused by an admin")
 		return
 	was_paused = FALSE
+
+	if(ride_tube())
+		return
 
 	if(check_recall())
 		return
@@ -359,6 +367,8 @@
 	working = FALSE
 	unreachable.Cut()
 	skip_until.Cut()
+	tube_trips_tried.Cut()
+	QDEL_NULL(tube_trip)
 	abandoned_tasks = 0
 	reported_idle = FALSE
 	if(send_home && !QDELETED(home))
@@ -377,8 +387,19 @@
 		current_task.on_end(body)
 	QDEL_NULL(current_task)
 
-/// Starts walking to the target, or counts a failure if we are stuck
+/// Heads for the target: on foot, or by transit tube when a tube trip was planned for it
 /datum/amas_brain/proc/head_to(atom/target)
+	if(tube_trip)
+		// Already off the tube, or the trip was for something else
+		if(tube_trip.boarded_at || tube_trip.target_key != REF(target))
+			QDEL_NULL(tube_trip)
+		else
+			work_tube_trip()
+			return
+	path_to(target)
+
+/// Starts walking to the target, or counts a failure if we are stuck
+/datum/amas_brain/proc/path_to(atom/target)
 	if(move_loop && move_loop.target == target)
 		return
 	stop_moving()
@@ -403,7 +424,7 @@
 	SIGNAL_HANDLER
 	var/atom/target = source.target
 	if(!length(path))
-		INVOKE_ASYNC(src, PROC_REF(give_up), target)
+		INVOKE_ASYNC(src, PROC_REF(path_failed), target)
 		return
 	// The pathfinder walks straight over lava and chasms, so a path through one is no path at all
 	for(var/turf/step as anything in path)

@@ -10857,6 +10857,7 @@
 #include "modular_~maverick\code\modules\amas\skill.dm"
 #include "modular_~maverick\code\modules\amas\tasks_shared.dm"
 #include "modular_~maverick\code\modules\amas\telemetry.dm"
+#include "modular_~maverick\code\modules\amas\transit_tubes.dm"
 #include "modular_~maverick\code\modules\amas\watchdog.dm"
 #include "modular_~maverick\code\modules\amas\brains\botany.dm"
 #include "modular_~maverick\code\modules\amas\brains\brig_physician.dm"

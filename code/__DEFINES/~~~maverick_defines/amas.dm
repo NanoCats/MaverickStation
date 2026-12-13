@@ -304,3 +304,10 @@
 #define AMAS_ALARM_COOLDOWN (2 MINUTES)
 /// A second explosion on the station within this long of the last one raises the alert to amber
 #define AMAS_EXPLOSION_WINDOW (5 MINUTES)
+
+/// The longest tube line, in tiles, AMAS follows when it works out where a transit tube goes
+#define AMAS_TUBE_MAX_LENGTH 500
+/// Tube trips an AMAS body takes toward one target before it gives up on reaching it
+#define AMAS_MAX_TUBE_TRIPS 2
+/// Past this long in a transit tube pod, an AMAS body gets off at the next stop and plans again
+#define AMAS_TUBE_RIDE_LIMIT (3 MINUTES)
