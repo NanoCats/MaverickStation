@@ -49,3 +49,6 @@ MAVERICK_FINE_EVASION_MINUTES 10
 
 ## Crates from the supply shuttle land on tiles marked with a delivery, bot or box decal first. Set to 0 to go back to random free tiles.
 MAVERICK_CARGO_MARKED_BAYS 1
+
+## Everyone's starting ID card spawns inside their PDA, and the PDA spawns in the ID slot. Comment out for the upstream kit.
+MAVERICK_ID_IN_PDA
