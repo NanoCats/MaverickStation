@@ -140,14 +140,14 @@
 		clear_pending_alert()
 
 /**
- * A threat that calls for a higher alert was called in. The AMAS core raises the alert now if it runs the station,
- * holds it for the heads if they can call it, and does nothing while a manual change holds.
+ * A threat that calls for a higher alert was called in. The AMAS core raises the alert now if it runs the station or
+ * the threat cannot wait (at_once), holds it for the heads if they can call it, and does nothing while a manual change holds.
  * Returns TRUE if the alert went up.
  */
-/datum/controller/subsystem/amas/proc/request_alert(level, reason)
+/datum/controller/subsystem/amas/proc/request_alert(level, reason, at_once = FALSE)
 	if(SSsecurity_level.get_current_level_as_number() >= level || !core_online() || alert_overridden())
 		return FALSE
-	if(runs_the_station())
+	if(runs_the_station() || at_once)
 		raise_alert(level, reason)
 		return TRUE
 	if(isnull(pending_alert_level))

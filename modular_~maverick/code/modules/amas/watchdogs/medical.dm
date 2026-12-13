@@ -7,7 +7,7 @@
 	dispatch_brain = /datum/amas_brain/medical/unit
 	unit_chance = 50
 	grace_period = 2 MINUTES
-	warmup = 5 MINUTES
+	max_bodies = 2
 
 /datum/amas_watchdog/medical/measure()
 	// A player doctor has the seat: AMAS does not send a second one over their head
@@ -24,12 +24,16 @@
 	dispatch_job = /datum/job/paramedic
 	dispatch_automaton_brain = /datum/amas_brain/paramedic
 	grace_period = 2 MINUTES
-	warmup = 5 MINUTES
+	// Nobody is lying out at roundstart
+	roundstart_staffing = FALSE
 
 /datum/amas_watchdog/body_recovery/measure()
 	if(SSamas.job_has_players(list(/datum/job/paramedic)))
 		status_text = "A paramedic is on duty"
 		return 1
 	var/bodies = length(amas_dead_crew())
+	for(var/obj/item/mod/control/suit as anything in amas_downed_protean_suits())
+		if(!amas_in_robotics(suit))
+			bodies++
 	status_text = bodies ? "[bodies] [bodies == 1 ? "body" : "bodies"] to recover" : "No bodies lying out"
 	return bodies ? 0 : 1

@@ -104,7 +104,13 @@
 	allocated += automaton
 	var/datum/amas_brain/janitor/brain = new(automaton, run_loc_floor_bottom_left, watchdog, janitor)
 	TEST_ASSERT(watchdog.has_active_body(), "The watchdog did not see the automaton sent for it.")
-	TEST_ASSERT_NULL(SSamas.dispatch_automaton(watchdog), "AMAS sent a second janitor while one was on duty.")
+	var/old_max = watchdog.max_bodies
+	watchdog.max_bodies = 1
+	TEST_ASSERT_NULL(SSamas.dispatch_automaton(watchdog), "AMAS sent a second janitor past the watchdog's limit of one.")
+	watchdog.max_bodies = 2
+	TEST_ASSERT_EQUAL(watchdog.active_body_count(), 1, "The watchdog miscounted its janitors.")
+	TEST_ASSERT(watchdog.has_room(), "A watchdog allowed two janitors had no room for a second.")
+	watchdog.max_bodies = old_max
 	TEST_ASSERT(brain in SSamas.get_staff(/datum/job/janitor), "The janitor was not counted as janitorial staff.")
 
 	brain.recall("unit test")
@@ -261,6 +267,9 @@
 	var/datum/amas_brain/paramedic/brain = new(automaton, run_loc_floor_bottom_left, null, paramedic)
 	brain.paused = TRUE
 	TEST_ASSERT(brain.has_crew_monitor(), "The paramedic came without a crew monitor.")
+	var/datum/record/crew/record = find_record(automaton.real_name)
+	TEST_ASSERT_NOTNULL(record, "The automaton was not put on the crew manifest.")
+	TEST_ASSERT_EQUAL(record.rank, paramedic.title, "The automaton's manifest entry has the wrong job.")
 
 	var/mob/living/carbon/human/near = allocate(/mob/living/carbon/human/consistent, get_step(run_loc_floor_bottom_left, EAST))
 	TEST_ASSERT(brain.can_locate(near), "The paramedic could not find someone standing next to it.")
@@ -365,13 +374,23 @@
 	TEST_ASSERT(amas_can_reboot(broken), "A freshly broken automaton could not be rebooted.")
 	TEST_ASSERT(!amas_needs_repair(broken), "A machine outside Robotics counted as needing the roboticist.")
 
+	var/obj/item/defibrillator/compact/loaded/defib = new(automaton)
+	automaton.put_in_hands(defib)
+	var/charge_before = defib.cell.charge
 	var/datum/amas_task/repair_machine/task = new(brain)
 	task.target = broken
-	for(var/pass in 1 to 20)
+	var/list/steps_seen = list()
+	for(var/pass in 1 to 40)
+		task.still_needed()
+		steps_seen |= task.step
+		task.start_job(automaton)
 		task.do_job(automaton)
 		if(broken.stat != DEAD)
 			break
 	TEST_ASSERT_NOTEQUAL(broken.stat, DEAD, "The roboticist never rebooted the automaton. Health [broken.health], frame damage [amas_frame_damage(broken)].")
+	for(var/expected in list("diagnose", "weld", "wire", "reboot"))
+		TEST_ASSERT(expected in steps_seen, "The repair skipped the [expected] step. Steps: [steps_seen.Join(", ")].")
+	TEST_ASSERT(defib.cell.charge < charge_before, "The reboot did not use the roboticist's defibrillator.")
 	qdel(task)
 
 	var/mob/living/carbon/human/person = allocate(/mob/living/carbon/human/consistent, run_loc_floor_top_right)

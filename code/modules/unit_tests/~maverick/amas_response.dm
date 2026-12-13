@@ -87,7 +87,7 @@
 	SSamas.unanswered_names.Cut()
 	return ..()
 
-/// The AMAS core leaves the alert to heads who can call it, steps in when they let a threat go, and respects a manual change
+/// The AMAS core leaves the alert to heads who can call it, steps in when they let trouble go, respects a manual change, and calls red at once on a nukie
 /datum/unit_test/amas_alert_override
 	var/obj/machinery/amas_ai_core/old_core
 	var/list/players = list()
@@ -106,7 +106,7 @@
 	allocated += captain
 	TEST_ASSERT(SSamas.heads_can_call_alert(), "A captain aboard cannot call the alert.")
 	TEST_ASSERT(!SSamas.runs_the_station(), "AMAS runs the station with a captain aboard and security fine.")
-	TEST_ASSERT(!SSamas.threat_called_in("NUKIE", run_loc_floor_bottom_left), "The AMAS core raised the alert over the captain's head.")
+	TEST_ASSERT(!SSamas.request_alert(SEC_LEVEL_RED, "test trouble"), "The AMAS core raised the alert over the captain's head.")
 	TEST_ASSERT_EQUAL(SSsecurity_level.get_current_level_as_number(), SEC_LEVEL_GREEN, "The alert went up with a captain aboard.")
 	TEST_ASSERT_EQUAL(SSamas.pending_alert_level, SEC_LEVEL_RED, "The AMAS core is not holding red alert for the captain.")
 	SSamas.check_pending_alert()
@@ -130,7 +130,7 @@
 	// A manual change drops an alert AMAS was holding for the heads
 	GLOB.player_list += captain
 	SSamas.manual_alert_at = null
-	TEST_ASSERT(!SSamas.threat_called_in("NUKIE", run_loc_floor_bottom_left), "The AMAS core raised the alert over the captain's head.")
+	TEST_ASSERT(!SSamas.request_alert(SEC_LEVEL_RED, "test trouble"), "The AMAS core raised the alert over the captain's head.")
 	TEST_ASSERT_EQUAL(SSamas.pending_alert_level, SEC_LEVEL_RED, "The AMAS core is not holding red alert for the captain.")
 	SSsecurity_level.set_level(SEC_LEVEL_AMBER, FALSE)
 	TEST_ASSERT(isnull(SSamas.pending_alert_level), "A manual change did not drop the alert AMAS was holding.")
@@ -139,7 +139,15 @@
 	SSamas.manual_alert_at = null
 	SSamas.security_failing_now = TRUE
 	TEST_ASSERT(SSamas.runs_the_station(), "AMAS does not step in when security is failing.")
-	TEST_ASSERT(SSamas.threat_called_in("NUKIE", run_loc_floor_bottom_left), "The AMAS core did not raise the alert with security failing.")
+	TEST_ASSERT(SSamas.request_alert(SEC_LEVEL_RED, "test trouble"), "The AMAS core did not raise the alert with security failing.")
+
+	// A nukie sighting goes to red at once, captain or not
+	SSamas.security_failing_now = FALSE
+	SSsecurity_level.set_level(SEC_LEVEL_GREEN, FALSE)
+	SSamas.manual_alert_at = null
+	TEST_ASSERT(SSamas.heads_can_call_alert(), "The captain left the test early.")
+	TEST_ASSERT(SSamas.threat_called_in("NUKIE", run_loc_floor_bottom_left), "A nukie sighting did not raise the alert at once.")
+	TEST_ASSERT_EQUAL(SSsecurity_level.get_current_level_as_number(), SEC_LEVEL_RED, "A nukie sighting did not go straight to red.")
 
 /datum/unit_test/amas_alert_override/Destroy()
 	GLOB.player_list -= players

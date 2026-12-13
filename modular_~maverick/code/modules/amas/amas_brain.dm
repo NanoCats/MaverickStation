@@ -48,14 +48,20 @@
 	var/list/activity_log = list()
 	/// What the body is doing right now, in plain words, for the panel and for ghosts who examine it
 	var/doing_text = "Starting up"
+	/// The crew job this body stands in for, if any. Shown to ghosts, and sets its department.
+	var/datum/job/job
 	/// world.time we next look for real work while on patrol
 	var/next_better_task_check = 0
+	/// A transit tube ride planned to reach a target we cannot walk to
+	var/datum/amas_tube_trip/tube_trip
+	/// How many tube trips we took toward each target, keyed by REF(), so a target past the tubes is not chased forever
+	var/list/tube_trips_tried = list()
 
 /datum/amas_brain/New(mob/living/new_body, atom/new_home, datum/amas_watchdog/new_assignment, datum/job/new_job)
 	body = new_body
 	home = new_home
 	assignment = new_assignment
-	var/datum/job/job = new_job || SSjob.get_job_type(assignment?.dispatch_job)
+	job = new_job || SSjob.get_job_type(assignment?.dispatch_job)
 	if(job)
 		department = amas_job_department(job)
 	register_body()
@@ -70,6 +76,7 @@
 	stop_moving()
 	end_task()
 	QDEL_NULL(calling_in)
+	QDEL_NULL(tube_trip)
 	SSamas.unregister_brain(src)
 	body = null
 	home = null
@@ -97,7 +104,20 @@
 	SIGNAL_HANDLER
 	if(!isobserver(user) && !check_rights_for(user.client, R_ADMIN))
 		return
-	examine_list += span_notice("AMAS: [doing_text].")
+	var/list/stats = list("Health [round(body.health / body.maxHealth * 100)]%")
+	if(iscyborg(body))
+		stats += "Charge [get_charge_percent()]%"
+	stats += brief_status()
+	examine_list += span_notice("AMAS: [stats.Join(" | ")]")
+
+/// What the body is doing in a few words, like "Patrolling (Bar)", for examine and the observe menu
+/datum/amas_brain/proc/brief_status()
+	if(body.stat == DEAD)
+		return "Destroyed"
+	if(current_task)
+		return current_task.brief()
+	var/reason_at = findtext(doing_text, " (")
+	return reason_at ? copytext(doing_text, 1, reason_at) : doing_text
 
 /// Adds a line to the activity log
 /datum/amas_brain/proc/log_activity(text)
@@ -163,6 +183,9 @@
 			set_doing("Paused by an admin")
 		return
 	was_paused = FALSE
+
+	if(ride_tube())
+		return
 
 	if(check_recall())
 		return
@@ -239,6 +262,10 @@
 	// A department kept at a set headcount keeps its people
 	if(SSamas.headcount_targets[assignment.dispatch_job])
 		return FALSE
+	// With no player in its department, the body keeps the department going so the station feels crewed
+	if(job && !SSamas.department_has_players(job.departments_bitflags))
+		assignment_healthy_since = null
+		return FALSE
 	if(assignment.health < assignment.shortfall_threshold)
 		assignment_healthy_since = null
 		return FALSE
@@ -281,6 +308,9 @@
 		set_doing("Waiting to leave until nobody is looking")
 		return
 	log_game("AMAS: [body.real_name] left the station from [AREACOORD(body)].")
+	// Off the manifest, like crew who go to cryo
+	if(ishuman(body))
+		GLOB.manifest.remove(body.real_name)
 	qdel(body)
 
 /// Asks each task type, in priority order, for a job. Returns a new task or null.
@@ -337,6 +367,8 @@
 	working = FALSE
 	unreachable.Cut()
 	skip_until.Cut()
+	tube_trips_tried.Cut()
+	QDEL_NULL(tube_trip)
 	abandoned_tasks = 0
 	reported_idle = FALSE
 	if(send_home && !QDELETED(home))
@@ -355,8 +387,19 @@
 		current_task.on_end(body)
 	QDEL_NULL(current_task)
 
-/// Starts walking to the target, or counts a failure if we are stuck
+/// Heads for the target: on foot, or by transit tube when a tube trip was planned for it
 /datum/amas_brain/proc/head_to(atom/target)
+	if(tube_trip)
+		// Already off the tube, or the trip was for something else
+		if(tube_trip.boarded_at || tube_trip.target_key != REF(target))
+			QDEL_NULL(tube_trip)
+		else
+			work_tube_trip()
+			return
+	path_to(target)
+
+/// Starts walking to the target, or counts a failure if we are stuck
+/datum/amas_brain/proc/path_to(atom/target)
 	if(move_loop && move_loop.target == target)
 		return
 	stop_moving()
@@ -381,7 +424,7 @@
 	SIGNAL_HANDLER
 	var/atom/target = source.target
 	if(!length(path))
-		INVOKE_ASYNC(src, PROC_REF(give_up), target)
+		INVOKE_ASYNC(src, PROC_REF(path_failed), target)
 		return
 	// The pathfinder walks straight over lava and chasms, so a path through one is no path at all
 	for(var/turf/step as anything in path)
@@ -432,9 +475,9 @@
 		abandoned_tasks = 0
 	if(QDELETED(home) || get_turf(body) == get_turf(home))
 		stop_moving()
-		set_doing("On standby, nothing needs doing")
+		set_doing("On standby")
 		return
-	set_doing("Heading back to standby, nothing needs doing")
+	set_doing("Returning to standby")
 	if(get_dist(body, home) <= 1)
 		stop_moving()
 		body.Move(get_turf(home), get_dir(body, home))
@@ -492,6 +535,10 @@
 /// What the body is doing, as a lower case phrase: "mopping a mess in the Bar"
 /datum/amas_task/proc/describe()
 	return "[LOWER_TEXT(name)] at [target ? get_area_name(target, TRUE) : "nowhere"]"
+
+/// What the body is doing in a few words for examine and the observe menu: "Patrolling (Bar)"
+/datum/amas_task/proc/brief()
+	return capitalize(describe())
 
 /// Called when a timed job starts, for the flavour message. The worker is standing next to the target.
 /datum/amas_task/proc/start_job(mob/living/worker)

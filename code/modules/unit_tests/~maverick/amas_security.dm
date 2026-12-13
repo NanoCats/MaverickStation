@@ -286,3 +286,35 @@
 	TEST_ASSERT_EQUAL(arrest.get_suspect(), shooter, "The security unit went after someone other than the shooter.")
 	TEST_ASSERT(arrest.still_needed(), "The security unit dropped the arrest straight away.")
 	amas_test_reset_wanted()
+
+/// Security goes after wildlife that is attacking the crew, and leaves pets and idle creatures alone
+/datum/unit_test/amas_security_wildlife
+
+/datum/unit_test/amas_security_wildlife/Run()
+	amas_test_reset_wanted()
+	var/datum/job/job = SSjob.get_job_type(/datum/job/security_officer)
+	var/mob/living/carbon/human/officer_body = create_amas_automaton(run_loc_floor_bottom_left, job)
+	allocated += officer_body
+	var/datum/amas_brain/security/officer = new(officer_body, run_loc_floor_bottom_left, null, job)
+	STOP_PROCESSING(SSprocessing, officer)
+
+	var/turf/near = locate(run_loc_floor_bottom_left.x + 3, run_loc_floor_bottom_left.y, run_loc_floor_bottom_left.z)
+	var/mob/living/carbon/human/victim = allocate(/mob/living/carbon/human/consistent, get_step(near, NORTH))
+	var/mob/living/basic/carp/carp = allocate(/mob/living/basic/carp, near)
+	carp.ai_controller?.clear_blackboard_key(BB_CURRENT_TARGET)
+	TEST_ASSERT(!amas_is_dangerous_wildlife(carp), "A carp minding its own business counted as dangerous.")
+	officer.check_wildlife()
+	TEST_ASSERT(!istype(officer.current_task, /datum/amas_task/cull_wildlife), "The officer went after a harmless carp.")
+
+	carp.ai_controller.set_blackboard_key(BB_CURRENT_TARGET, victim)
+	TEST_ASSERT(amas_is_dangerous_wildlife(carp), "A carp going for a crewman did not count as dangerous.")
+	officer.check_wildlife()
+	TEST_ASSERT(istype(officer.current_task, /datum/amas_task/cull_wildlife), "The officer ignored a carp attacking the crew.")
+	TEST_ASSERT_EQUAL(officer.current_task.target, carp, "The officer went after the wrong thing.")
+
+	var/mob/living/basic/pet/dog/corgi/pet = allocate(/mob/living/basic/pet/dog/corgi, get_step(near, SOUTH))
+	pet.ai_controller?.set_blackboard_key(BB_CURRENT_TARGET, victim)
+	TEST_ASSERT(!amas_is_dangerous_wildlife(pet), "A pet counted as dangerous wildlife.")
+
+	carp.death()
+	TEST_ASSERT(!officer.current_task.still_needed(), "The officer kept after a dead carp.")

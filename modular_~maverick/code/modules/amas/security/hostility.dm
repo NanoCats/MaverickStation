@@ -98,6 +98,11 @@
 	if(is_hostile_to(offender))
 		hostile_until[offender_ref] = world.time + AMAS_HOSTILE_TIME
 		return
+	// No "watch your fire" for a nuclear operative or a known criminal: they meant it
+	var/datum/amas_threat/threat = amas_threat_on(offender)
+	if(threat || SSamas.stars_on(offender) >= 2)
+		turn_hostile(offender, threat)
+		return
 	if(total >= AMAS_GRIEVANCE_HOSTILE)
 		turn_hostile(offender)
 	else if(total >= AMAS_GRIEVANCE_FIRM)
@@ -114,13 +119,15 @@
 	log_activity("[firm ? "Warned" : "Forgave"] [offender] for hitting [iscyborg(body) ? "this unit" : "me"].")
 
 /// Enough is enough: report the attack and treat the attacker as hostile for a while
-/datum/amas_brain/proc/turn_hostile(mob/living/offender)
+/datum/amas_brain/proc/turn_hostile(mob/living/offender, datum/amas_threat/threat)
 	hostile_until[WEAKREF(offender)] = world.time + AMAS_HOSTILE_TIME
 	if(body.stat == STABLE)
-		body.say(hostile_line(offender), forced = "AMAS hostile")
+		body.say(threat ? threat_attack_line(threat) : hostile_line(offender), forced = "AMAS hostile")
 	log_activity("Hostile to [offender] after repeated attacks.")
 	log_game("AMAS: [body.real_name] turned hostile to [key_name(offender)] at [AREACOORD(body)].")
 	report_attack_on_self(offender)
+	if(threat && ishuman(offender))
+		SSamas.threat_seen(offender, threat)
 	end_task()
 
 /// The attack on us is a crime. Anyone else who saw it reports it. If nobody did, we report it ourselves.
@@ -162,7 +169,7 @@
 		return
 	if(istype(current_task, /datum/amas_task/flee) || current_task?.ordered)
 		return
-	var/mob/living/threat = closest_hostile()
+	var/mob/living/threat = closest_hostile() || closest_dangerous_wildlife(5)
 	if(isnull(threat) || get_dist(body, threat) > 5)
 		return
 	var/datum/amas_task/flee/flee = new(src)
@@ -192,6 +199,13 @@
 	if(department == DEPARTMENT_SCIENCE)
 		return pick("Stop that! I mean it!", "One more time and I'm calling security!")
 	return pick("I said knock it off!", "Do that again and you'll regret it.", "Last warning!")
+
+/// What a body screams when an obvious threat, like a nuclear operative, opens fire on it
+/datum/amas_brain/proc/threat_attack_line(datum/amas_threat/threat)
+	var/place = uppertext(get_area_name(body, TRUE))
+	if(iscyborg(body))
+		return pick("Under fire from [LOWER_TEXT(threat.callout)]. [capitalize(LOWER_TEXT(place))].", "Hostile [LOWER_TEXT(threat.callout)] engaging this unit in [get_area_name(body, TRUE)].")
+	return pick("OH GOD, [threat.callout]! [place]!", "[threat.callout] IN [place]! HELP!", "[threat.callout]! [threat.callout] IN [place]!")
 
 /// What a body says when it has had enough
 /datum/amas_brain/proc/hostile_line(mob/living/offender)
@@ -227,7 +241,7 @@
 
 /datum/amas_task/flee/still_needed()
 	var/mob/living/threat = threat_ref?.resolve()
-	return !QDELETED(target) && threat && threat.stat != DEAD && brain.is_hostile_to(threat) && !brain.body.Adjacent(target)
+	return !QDELETED(target) && threat && threat.stat != DEAD && (brain.is_hostile_to(threat) || amas_is_dangerous_wildlife(threat)) && !brain.body.Adjacent(target)
 
 /datum/amas_task/flee/describe()
 	var/mob/living/threat = threat_ref?.resolve()
@@ -239,3 +253,68 @@
 
 /datum/controller/subsystem/amas/proc/brain_of(mob/living/body)
 	return automatons[body] || units[body]
+
+/**
+ * Whether a creature is a danger to the crew: wildlife that is not a pet or station animal, going for someone who is not
+ * wildlife. A carp chasing a crewman counts. A carp floating about minding its own business does not, yet.
+ */
+/proc/amas_is_dangerous_wildlife(mob/living/creature)
+	if(QDELETED(creature) || creature.stat == DEAD || !amas_is_wildlife(creature))
+		return FALSE
+	if(creature.has_faction(list(FACTION_NEUTRAL, FACTION_STATION)))
+		return FALSE
+	var/mob/living/prey = creature.ai_controller?.blackboard[BB_CURRENT_TARGET]
+	if(!isliving(prey) || prey.stat == DEAD)
+		return FALSE
+	return !amas_is_wildlife(prey)
+
+/// The closest dangerous creature we can see within range, or null
+/datum/amas_brain/proc/closest_dangerous_wildlife(range = AMAS_WITNESS_RANGE)
+	var/mob/living/closest
+	for(var/mob/living/creature in view(range, body))
+		if(!amas_is_dangerous_wildlife(creature))
+			continue
+		if(isnull(closest) || get_dist(body, creature) < get_dist(body, closest))
+			closest = creature
+	return closest
+
+/**
+ * Security puts down dangerous wildlife it sees on the station: shot to kill, baton up close, no arrest.
+ * It only goes after a creature it can see, and gives up once it loses sight of it for a few seconds.
+ */
+/datum/amas_task/cull_wildlife
+	name = "Putting down a creature"
+	continuous = TRUE
+	/// When we last saw the creature
+	var/last_seen_at = 0
+
+/datum/amas_task/cull_wildlife/pick_target()
+	return FALSE
+
+/datum/amas_task/cull_wildlife/proc/set_creature(mob/living/creature)
+	target = creature
+	last_seen_at = world.time
+
+/datum/amas_task/cull_wildlife/still_needed()
+	var/mob/living/creature = target
+	if(QDELETED(creature) || creature.stat == DEAD || creature.z != brain.body.z)
+		return FALSE
+	if(creature in view(AMAS_WITNESS_RANGE, brain.body))
+		last_seen_at = world.time
+	return world.time - last_seen_at <= AMAS_PURSUIT_MEMORY
+
+/datum/amas_task/cull_wildlife/act_from_range(mob/living/worker)
+	var/datum/amas_brain/security/officer = brain
+	var/mob/living/creature = target
+	if(get_dist(worker, creature) <= 1 || !(creature in view(AMAS_WITNESS_RANGE, worker)))
+		return FALSE
+	officer.shoot_at(creature, TRUE)
+	return FALSE
+
+/datum/amas_task/cull_wildlife/do_job(mob/living/worker)
+	var/datum/amas_brain/security/officer = brain
+	if(!officer.shoot_at(target, TRUE))
+		officer.strike(target)
+
+/datum/amas_task/cull_wildlife/describe()
+	return "putting down [target] in [get_area_name(target, TRUE)]"

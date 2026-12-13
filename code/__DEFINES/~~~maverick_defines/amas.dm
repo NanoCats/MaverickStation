@@ -17,7 +17,9 @@
 /// How long a body leaves a target alone after an admin cancels its task there
 #define AMAS_CANCEL_SKIP_TIME (5 MINUTES)
 /// How long after the round starts AMAS checks for vital jobs nobody took, so the roundstart crew has spawned
-#define AMAS_ROUNDSTART_STAFFING_DELAY (1 MINUTES)
+#define AMAS_ROUNDSTART_STAFFING_DELAY (30 SECONDS)
+/// How long AMAS stays out of a department that has players in it at the start of the round, so they get the first go at the work
+#define AMAS_PLAYER_HEAD_START (10 MINUTES)
 /// A cyborg below this cell charge looks for a charger when it picks its next job
 #define AMAS_RECHARGE_START 30
 /// A cyborg below this cell charge drops its work to go charge
@@ -62,6 +64,16 @@
 #define AMAS_MINER_GRUDGE_TIME (30 SECONDS)
 /// A mining unit heads home once its health drops below this share of its maximum
 #define AMAS_MINER_RETURN_HEALTH 0.7
+/// How long fitting a new refactory into a downed protean's suit takes
+#define AMAS_RECORE_TIME (10 SECONDS)
+/// How long AMAS waits before looking for a refactory again after finding none
+#define AMAS_RECORE_RETRY_TIME (2 MINUTES)
+/// Someone charged with this many murders is left dead instead of revived for the brig
+#define AMAS_LEAVE_DEAD_KILLS 3
+/// A security body below this share of its health goes to the brig infirmary while a brig physician is on duty
+#define AMAS_SEC_REPORT_HEALTH 0.6
+/// A security body waiting in the brig infirmary goes back to work once it is back to this share of its health
+#define AMAS_SEC_REPAIRED_HEALTH 0.95
 /// How far the paramedic automaton can spot someone without its crew monitor
 #define AMAS_PARAMEDIC_SIGHT_RANGE 7
 /// Percent chance a paramedic automaton's patrol goes anywhere on the station instead of the halls and medbay
@@ -72,6 +84,14 @@
 #define AMAS_REPAIR_HEAL 20
 /// How long one repair pass takes
 #define AMAS_REPAIR_TIME (5 SECONDS)
+/// How long a roboticist's diagnostic takes before the repairs start
+#define AMAS_REPAIR_DIAGNOSE_TIME (3 SECONDS)
+/// How long a roboticist takes to reboot a repaired machine
+#define AMAS_REPAIR_REBOOT_TIME (4 SECONDS)
+/// Reboots a roboticist tries on one machine before leaving it for crew
+#define AMAS_REPAIR_MAX_REBOOTS 2
+/// How far a roboticist looks for a loose defibrillator
+#define AMAS_REPAIR_DEFIB_SEARCH_RANGE 30
 /// How long a botanist automaton takes to water, feed and weed one tray
 #define AMAS_BOTANY_TEND_TIME (3 SECONDS)
 /// How long a botanist automaton takes to harvest, clear or plant one tray
@@ -287,3 +307,15 @@
 #define AMAS_TELEMETRY_MAX_REACTION (10 SECONDS)
 /// How often a patrolling AMAS body looks for real work to drop the patrol for
 #define AMAS_BETTER_TASK_CHECK_TIME (3 SECONDS)
+
+/// How long the AMAS core waits before answering the same kind of alarm in the same room again
+#define AMAS_ALARM_COOLDOWN (2 MINUTES)
+/// A second explosion on the station within this long of the last one raises the alert to amber
+#define AMAS_EXPLOSION_WINDOW (5 MINUTES)
+
+/// The longest tube line, in tiles, AMAS follows when it works out where a transit tube goes
+#define AMAS_TUBE_MAX_LENGTH 500
+/// Tube trips an AMAS body takes toward one target before it gives up on reaching it
+#define AMAS_MAX_TUBE_TRIPS 2
+/// Past this long in a transit tube pod, an AMAS body gets off at the next stop and plans again
+#define AMAS_TUBE_RIDE_LIMIT (3 MINUTES)

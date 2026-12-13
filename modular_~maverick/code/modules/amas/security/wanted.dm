@@ -24,6 +24,8 @@
 	var/datum/weakref/observer_marked_ref
 	/// What the observer marker shows now, so it is only rebuilt when that changes
 	var/observer_marker_key
+	/// The stars observers see over their head
+	var/image/observer_marker_image
 	/// Where AMAS security last saw them
 	var/turf/last_seen_turf
 	/// world.time AMAS security last saw them
@@ -300,6 +302,7 @@
 	var/mob/living/old_person = observer_marked_ref?.resolve()
 	old_person?.remove_alt_appearance(AMAS_OBSERVER_MARKER_KEY)
 	observer_marked_ref = null
+	observer_marker_image = null
 	observer_marker_key = new_key
 	if(isnull(new_key))
 		return
@@ -307,12 +310,16 @@
 	for(var/position in 1 to stars)
 		var/mutable_appearance/star = mutable_appearance('modular_~maverick/icons/hud/amas_wanted.dmi', "star_small_[state]")
 		star.pixel_w = (position - 1) * 12 - (stars - 1) * 6
+		star.mouse_opacity = MOUSE_OPACITY_TRANSPARENT
 		marker.add_overlay(star)
 	marker.pixel_z = 22
 	marker.appearance_flags = RESET_COLOR | RESET_ALPHA | RESET_TRANSFORM | KEEP_APART
+	// Never part of what you click on: the stars sit over the person, and must not catch a click meant for them
+	marker.mouse_opacity = MOUSE_OPACITY_TRANSPARENT
 	SET_PLANE_EXPLICIT(marker, ABOVE_GAME_PLANE, person)
 	person.add_alt_appearance(/datum/atom_hud/alternate_appearance/basic/observers, AMAS_OBSERVER_MARKER_KEY, marker)
 	observer_marked_ref = WEAKREF(person)
+	observer_marker_image = marker
 
 /datum/amas_wanted/proc/hide_stars()
 	stop_music()

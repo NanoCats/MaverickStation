@@ -37,6 +37,7 @@ SUBSYSTEM_DEF(amas)
 	RegisterSignal(SSdcs, COMSIG_GLOB_JOB_AFTER_SPAWN, PROC_REF(on_job_after_spawn))
 	RegisterSignal(SSdcs, COMSIG_GLOB_MOB_LOGGED_IN, PROC_REF(on_mob_logged_in))
 	RegisterSignal(SSsecurity_level, COMSIG_SECURITY_LEVEL_CHANGED, PROC_REF(on_alert_changed))
+	watch_station_alarms()
 	return SS_INIT_SUCCESS
 
 /datum/controller/subsystem/amas/proc/on_round_starting()
@@ -47,6 +48,7 @@ SUBSYSTEM_DEF(amas)
 /datum/controller/subsystem/amas/fire(resumed)
 	track_security_response()
 	check_pending_alert()
+	trace_power_breaks()
 	for(var/watchdog_type in watchdogs)
 		var/datum/amas_watchdog/watchdog = watchdogs[watchdog_type]
 		watchdog.evaluate()
@@ -69,12 +71,18 @@ SUBSYSTEM_DEF(amas)
  * Nothing is sent if one is already working on that function. If nothing could be sent, the watchdog tries again on the next check.
  */
 /datum/controller/subsystem/amas/proc/report_shortfall(datum/amas_watchdog/watchdog)
-	if(watchdog.shortfall_reported)
+	if(watchdog.shortfall_reported && (watchdog.max_bodies <= 1 || world.time < watchdog.next_extra_dispatch))
 		return
 	if(!can_dispatch_for(watchdog.get_department()))
 		return
-	if(watchdog.has_active_body() || dispatch_body(watchdog))
+	if(players_have_head_start(watchdog))
+		return
+	if(!watchdog.has_room())
 		watchdog.shortfall_reported = TRUE
+		return
+	if(dispatch_body(watchdog))
+		watchdog.shortfall_reported = TRUE
+		watchdog.next_extra_dispatch = world.time + watchdog.grace_period
 		return
 	if(world.time >= watchdog.next_dispatch_failure_log)
 		watchdog.next_dispatch_failure_log = world.time + 5 MINUTES
@@ -83,8 +91,7 @@ SUBSYSTEM_DEF(amas)
 /**
  * Staffs vital jobs nobody took at roundstart, without waiting for a shortfall.
  *
- * Station SMES units only last a short while, so waiting for the power watchdog's warmup would leave the station dark.
- * Watchdogs with roundstart_staffing set get their body right away when no player works in their department.
+ * Watchdogs with roundstart_staffing set get their bodies right away when no player works in their department.
  */
 /datum/controller/subsystem/amas/proc/roundstart_staffing()
 	if(roundstart_staffing_done)
@@ -100,8 +107,21 @@ SUBSYSTEM_DEF(amas)
 		if(!can_dispatch_for(watchdog.get_department()))
 			continue
 		log_game("AMAS: no [LOWER_TEXT(job.title)]s or anyone else in their department at roundstart, staffing [watchdog.name] now.")
-		if(dispatch_body(watchdog))
+		for(var/i in 1 to watchdog.roundstart_bodies)
+			if(!dispatch_body(watchdog))
+				break
 			watchdog.shortfall_reported = TRUE
+			watchdog.next_extra_dispatch = world.time + watchdog.grace_period
+
+/**
+ * Players in a function's department get the first stretch of the round to do the work themselves, and AMAS keeps out
+ * of their way. With nobody in the department, AMAS steps in from roundstart.
+ */
+/datum/controller/subsystem/amas/proc/players_have_head_start(datum/amas_watchdog/watchdog)
+	if(STATION_TIME_PASSED() >= AMAS_PLAYER_HEAD_START)
+		return FALSE
+	var/datum/job/job = SSjob.get_job_type(watchdog.dispatch_job)
+	return !isnull(job) && department_has_players(job.departments_bitflags)
 
 /// Whether any living player works in a department with these flags
 /datum/controller/subsystem/amas/proc/department_has_players(department_flags)
@@ -127,10 +147,8 @@ SUBSYSTEM_DEF(amas)
 /datum/controller/subsystem/amas/proc/dispatch_unit(datum/amas_watchdog/watchdog)
 	if(isnull(watchdog.dispatch_unit_model))
 		return null
-	for(var/mob/living/silicon/robot/unit as anything in units)
-		var/datum/amas_brain/brain = units[unit]
-		if(unit.type == watchdog.dispatch_unit_model && unit.stat != DEAD && !brain?.leaving)
-			return null
+	if(!watchdog.has_room())
+		return null
 	var/obj/machinery/cyborg_factory/factory = pick_factory()
 	if(isnull(factory))
 		log_game("AMAS: shortfall in [watchdog.name], but there is no working AMAS factory.")

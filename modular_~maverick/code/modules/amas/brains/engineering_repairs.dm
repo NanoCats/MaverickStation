@@ -1,0 +1,203 @@
+/// How often AMAS traces dark APCs back to the break in their cable
+#define AMAS_POWER_TRACE_INTERVAL (1 MINUTES)
+
+/datum/controller/subsystem/amas
+	/// Tiles where cable was chewed through or cut off from the grid, with the cable layer that is missing there
+	var/list/turf/cable_breaks = list()
+	/// world.time of the next trace from dark APCs back to the grid
+	var/next_power_trace = 0
+
+/// Rats that chew through cable leave a break that AMAS engineers come and splice
+/mob/living/basic/mouse/try_bite_cable(obj/structure/cable/cable)
+	var/turf/spot = get_turf(cable)
+	var/layer = cable.cable_layer
+	. = ..()
+	if(spot && is_station_level(spot.z) && QDELETED(cable))
+		SSamas.note_cable_break(spot, layer)
+
+/// Marks a tile as missing cable on a layer. Cable layers are flags, so several layers on one tile add up.
+/datum/controller/subsystem/amas/proc/note_cable_break(turf/spot, layer = CABLE_LAYER_2)
+	cable_breaks[spot] |= layer
+
+/**
+ * Finds APCs that get no power from the grid because a run of cable between them and a powered net is gone,
+ * and marks those tiles for the engineers. Only runs while an engineer is on duty, and not too often.
+ */
+/datum/controller/subsystem/amas/proc/trace_power_breaks()
+	if(world.time < next_power_trace)
+		return
+	next_power_trace = world.time + AMAS_POWER_TRACE_INTERVAL
+	if(!length(engineers_on_duty()))
+		return
+	var/list/datum/powernet/powered = list()
+	for(var/datum/powernet/net as anything in SSmachines.powernets)
+		if(net.avail > 0)
+			powered += net
+	if(!length(powered))
+		return
+	var/list/datum/powernet/traced = list()
+	for(var/obj/machinery/power/apc/apc as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/apc))
+		if(!is_station_level(apc.z) || (apc.machine_stat & BROKEN) || apc.main_status != APC_NO_POWER)
+			continue
+		var/datum/powernet/dark_net = apc.terminal?.powernet
+		if(isnull(dark_net) || traced[dark_net])
+			continue
+		traced[dark_net] = TRUE
+		var/list/turf/gap = amas_find_cable_gap(dark_net, powered)
+		for(var/turf/spot as anything in gap)
+			note_cable_break(spot, CABLE_LAYER_2)
+
+/// Living AMAS engineering bodies on station that are not leaving
+/datum/controller/subsystem/amas/proc/engineers_on_duty()
+	var/list/found = list()
+	for(var/datum/amas_brain/brain as anything in all_brains())
+		if(istype(brain, /datum/amas_brain/engineering) && brain.body.stat != DEAD && !brain.leaving)
+			found += brain
+	return found
+
+/// The cable type that sits on a layer
+/proc/amas_cable_type_for(layer)
+	if(layer & CABLE_LAYER_2)
+		return /obj/structure/cable
+	if(layer & CABLE_LAYER_1)
+		return /obj/structure/cable/layer1
+	if(layer & CABLE_LAYER_3)
+		return /obj/structure/cable/layer3
+	return /obj/structure/cable
+
+/// The cable layers missing on a tile out of the ones asked for
+/proc/amas_missing_cable_layers(turf/spot, layers)
+	. = layers
+	for(var/obj/structure/cable/cable in spot)
+		. &= ~cable.cable_layer
+
+/**
+ * Lays one piece of cable on a tile and joins it to the cable around it, the way a coil does.
+ * Uses one length from the coil. Returns the new cable.
+ */
+/proc/amas_lay_cable(turf/spot, layer, obj/item/stack/cable_coil/coil)
+	var/cable_type = amas_cable_type_for(layer)
+	var/obj/structure/cable/new_cable = new cable_type(spot)
+	var/datum/powernet/new_net = new()
+	new_net.add_cable(new_cable)
+	for(var/direction in GLOB.cardinals)
+		new_cable.mergeConnectedNetworks(direction)
+	new_cable.mergeConnectedNetworksOnTurf()
+	coil?.use(1)
+	return new_cable
+
+/// The cable coil a body carries with some cable left on it, or null
+/proc/amas_carried_coil(mob/living/body)
+	for(var/obj/item/stack/cable_coil/coil in body.get_all_contents())
+		if(coil.get_amount() >= 1)
+			return coil
+	return null
+
+/**
+ * Splices cable back in where rats chewed through it, or where a run between a dark APC and the grid is gone.
+ * Costs real cable from the body's coil, one length a layer.
+ */
+/datum/amas_task/fix_cable
+	name = "Splicing cable"
+	work_time = 2 SECONDS
+
+/datum/amas_task/fix_cable/pick_target()
+	if(isnull(amas_carried_coil(brain.body)))
+		return FALSE
+	return ..()
+
+/datum/amas_task/fix_cable/get_candidates()
+	return SSamas.cable_breaks
+
+/datum/amas_task/fix_cable/needs_job(turf/spot)
+	var/layers = SSamas.cable_breaks[spot]
+	if(!layers)
+		return FALSE
+	if(!amas_missing_cable_layers(spot, layers))
+		SSamas.cable_breaks -= spot
+		return FALSE
+	return TRUE
+
+/datum/amas_task/fix_cable/still_needed()
+	return ..() && !isnull(amas_carried_coil(brain.body))
+
+/datum/amas_task/fix_cable/describe()
+	return "splicing cable in [get_area_name(target, TRUE)]"
+
+/datum/amas_task/fix_cable/brief()
+	return "Splicing cable ([get_area_name(target, TRUE)])"
+
+/datum/amas_task/fix_cable/start_job(mob/living/worker)
+	worker.visible_message(span_notice("[worker] starts splicing a length of cable into the break."))
+
+/datum/amas_task/fix_cable/do_job(mob/living/worker)
+	var/turf/spot = target
+	var/missing = amas_missing_cable_layers(spot, SSamas.cable_breaks[spot])
+	SSamas.cable_breaks -= spot
+	for(var/layer in list(CABLE_LAYER_1, CABLE_LAYER_2, CABLE_LAYER_3))
+		if(!(missing & layer))
+			continue
+		var/obj/item/stack/cable_coil/coil = amas_carried_coil(worker)
+		if(isnull(coil))
+			SSamas.note_cable_break(spot, layer)
+			continue
+		amas_lay_cable(spot, layer, coil)
+	playsound(spot, 'sound/items/deconstruct.ogg', 25, TRUE)
+	worker.visible_message(span_notice("[worker] splices new cable into the break."))
+	brain.log_activity("Spliced cable in [get_area_name(spot, TRUE)].")
+	log_game("AMAS: [worker.real_name] spliced cable at [AREACOORD(spot)].")
+
+/**
+ * Answers a power alarm at an APC: flips the breaker back on and puts switched off channels back on auto.
+ * A dark APC with its cable cut is left to the splicing job, which the trace finds.
+ */
+/datum/amas_task/fix_apc
+	name = "Answering a power alarm"
+	work_time = 2 SECONDS
+
+/datum/amas_task/fix_apc/get_candidates()
+	return SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/apc)
+
+/datum/amas_task/fix_apc/needs_job(obj/machinery/power/apc/apc)
+	return !isnull(amas_apc_fault(apc))
+
+/datum/amas_task/fix_apc/describe()
+	return "answering a power alarm in [get_area_name(target, TRUE)]"
+
+/datum/amas_task/fix_apc/brief()
+	return "Power alarm ([get_area_name(target, TRUE)])"
+
+/datum/amas_task/fix_apc/start_job(mob/living/worker)
+	worker.visible_message(span_notice("[worker] opens up the interface on [target] and runs a diagnostic."))
+
+/datum/amas_task/fix_apc/do_job(mob/living/worker)
+	var/obj/machinery/power/apc/apc = target
+	var/fault = amas_apc_fault(apc)
+	if(isnull(fault))
+		return
+	if(!apc.operating)
+		apc.toggle_breaker()
+	if(apc.lighting == APC_CHANNEL_OFF)
+		apc.lighting = APC_CHANNEL_AUTO_ON
+	if(apc.equipment == APC_CHANNEL_OFF)
+		apc.equipment = APC_CHANNEL_AUTO_ON
+	if(apc.environ == APC_CHANNEL_OFF)
+		apc.environ = APC_CHANNEL_AUTO_ON
+	apc.update()
+	apc.update_appearance()
+	playsound(apc, 'sound/machines/terminal/terminal_button07.ogg', 45, TRUE)
+	worker.visible_message(span_notice("[worker] resets [apc]."))
+	brain.log_activity("Fixed [fault] at the APC in [get_area_name(apc, TRUE)].")
+	log_game("AMAS: [worker.real_name] fixed [fault] at [apc] in [AREACOORD(apc)].")
+
+/// What is wrong with an APC that an engineer can fix on the spot, or null
+/proc/amas_apc_fault(obj/machinery/power/apc/apc)
+	if((apc.machine_stat & (BROKEN | MAINT)) || apc.shorted || apc.failure_timer || apc.opened != APC_COVER_CLOSED)
+		return null
+	if(!apc.operating)
+		return "a tripped breaker"
+	if(apc.lighting == APC_CHANNEL_OFF || apc.equipment == APC_CHANNEL_OFF || apc.environ == APC_CHANNEL_OFF)
+		return "a channel switched off"
+	return null
+
+#undef AMAS_POWER_TRACE_INTERVAL

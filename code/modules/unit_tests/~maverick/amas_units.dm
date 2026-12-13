@@ -19,6 +19,9 @@
 	smes_task.do_job(unit)
 	TEST_ASSERT(smes.input_attempt && smes.output_attempt, "The SMES job did not turn input and output on.")
 	TEST_ASSERT_EQUAL(smes.input_level, smes.input_level_max, "The SMES job did not set full input.")
+	TEST_ASSERT(smes.output_level < smes.output_level_max, "The SMES job set full output with nothing drawing on it.")
+	TEST_ASSERT(smes.output_level >= initial(smes.output_level), "The SMES job turned the output below its factory setting.")
+	TEST_ASSERT(!smes_task.needs_job(smes), "A set up SMES still needed setting up.")
 	qdel(smes_task)
 
 	var/obj/machinery/power/solar_control/console = allocate(/obj/machinery/power/solar_control, run_loc_floor_top_right)
@@ -164,3 +167,45 @@
 	qdel(janitor)
 	qdel(scientist)
 
+
+/// An engineer splices cable back in where it was chewed through, joining the grid back up, and resets a tripped APC breaker
+/datum/unit_test/amas_cable_splice
+
+/datum/unit_test/amas_cable_splice/Run()
+	var/obj/machinery/cyborg_factory/factory = allocate(/obj/machinery/cyborg_factory, run_loc_floor_bottom_left)
+	var/mob/living/silicon/robot/unit = factory.build_amas_unit(/mob/living/silicon/robot, /datum/amas_brain/engineering)
+	var/datum/amas_brain/brain = SSamas.units[unit]
+	brain.paused = TRUE
+	var/obj/item/stack/cable_coil/coil = new(unit, 10)
+
+	var/turf/left = locate(run_loc_floor_bottom_left.x, run_loc_floor_bottom_left.y + 2, run_loc_floor_bottom_left.z)
+	var/turf/middle = get_step(left, EAST)
+	var/turf/right = get_step(middle, EAST)
+	var/obj/structure/cable/left_cable = amas_lay_cable(left, CABLE_LAYER_2)
+	var/obj/structure/cable/right_cable = amas_lay_cable(right, CABLE_LAYER_2)
+	allocated += left_cable
+	allocated += right_cable
+	TEST_ASSERT_NOTEQUAL(left_cable.powernet, right_cable.powernet, "Two cables with a gap between them started on one powernet.")
+
+	SSamas.note_cable_break(middle, CABLE_LAYER_2)
+	var/datum/amas_task/fix_cable/task = new(brain)
+	TEST_ASSERT(task.needs_job(middle), "A chewed tile did not need splicing.")
+	TEST_ASSERT(!task.needs_job(left), "A whole tile needed splicing.")
+	task.target = middle
+	task.do_job(unit)
+	var/obj/structure/cable/spliced = locate() in middle
+	TEST_ASSERT_NOTNULL(spliced, "Splicing laid no cable.")
+	allocated += spliced
+	TEST_ASSERT_EQUAL(left_cable.powernet, right_cable.powernet, "The splice did not join the cable on either side.")
+	TEST_ASSERT_EQUAL(coil.get_amount(), 9, "The splice did not use one length of cable.")
+	TEST_ASSERT(!SSamas.cable_breaks[middle], "The spliced tile stayed on the list of breaks.")
+	TEST_ASSERT(!task.needs_job(middle), "A spliced tile still needed splicing.")
+	qdel(task)
+
+	// A break someone already fixed comes off the list without a trip
+	SSamas.note_cable_break(left, CABLE_LAYER_2)
+	var/datum/amas_task/fix_cable/check = new(brain)
+	TEST_ASSERT(!check.needs_job(left), "A tile that still had its cable needed splicing.")
+	TEST_ASSERT(!SSamas.cable_breaks[left], "A tile that still had its cable stayed on the list of breaks.")
+	qdel(check)
+	qdel(coil)
