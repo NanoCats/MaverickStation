@@ -10868,6 +10868,7 @@
 #include "modular_~maverick\code\modules\emotes\cat_screams.dm"
 #include "modular_~maverick\code\modules\emotes\vibe.dm"
 #include "modular_~maverick\code\modules\jobs\blacksmith_job.dm"
+#include "modular_~maverick\code\modules\loadout\declutter_quirk_items.dm"
 #include "modular_~maverick\code\modules\loadout\job_gear_case.dm"
 #include "modular_~maverick\code\modules\loadout\loadout_gates.dm"
 #include "modular_~maverick\code\modules\loadout\loadout_livery.dm"

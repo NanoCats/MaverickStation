@@ -377,6 +377,7 @@
 #include "weird_food.dm"
 #include "wizard_loadout.dm"
 // MAVERICK EDIT BEGIN - Maverick unit tests
+#include "~maverick\declutter_quirk_items.dm"
 #include "~maverick\elephant_probes.dm"
 #include "~maverick\gunset_catalog.dm"
 #include "~maverick\maxtac.dm"
