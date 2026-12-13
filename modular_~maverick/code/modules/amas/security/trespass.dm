@@ -30,19 +30,19 @@
 		))
 	return is_type_in_typecache(place, never_restricted_areas)
 
-/// Whether a door on this spot stands between two neighbouring tiles, the second one dir from the first
-/proc/amas_door_between(turf/from_turf, turf/to_turf, dir)
+/// Every door on these two neighbouring tiles that stands between them, the second one dir from the first
+/proc/amas_doors_between(turf/from_turf, turf/to_turf, dir)
+	. = list()
 	for(var/obj/machinery/door/door in from_turf)
-		if(istype(door, /obj/machinery/door/airlock))
-			return door
-		if(istype(door, /obj/machinery/door/window) && door.dir == dir)
-			return door
+		if(istype(door, /obj/machinery/door/airlock) || (istype(door, /obj/machinery/door/window) && door.dir == dir))
+			. += door
 	for(var/obj/machinery/door/door in to_turf)
-		if(istype(door, /obj/machinery/door/airlock))
-			return door
-		if(istype(door, /obj/machinery/door/window) && door.dir == REVERSE_DIR(dir))
-			return door
-	return null
+		if(istype(door, /obj/machinery/door/airlock) || (istype(door, /obj/machinery/door/window) && door.dir == REVERSE_DIR(dir)))
+			. += door
+
+/// Whether a counter stands between two neighbouring tiles: a table on either one. A window door in a counter is for passing things, not a way in.
+/proc/amas_counter_between(turf/from_turf, turf/to_turf)
+	return (locate(/obj/structure/table) in from_turf) || (locate(/obj/structure/table) in to_turf)
 
 /// Whether something other than a door keeps people from walking between two neighbouring tiles
 /proc/amas_border_blocked(turf/from_turf, turf/to_turf, dir)
@@ -79,20 +79,27 @@
 			var/turf/outside = get_step(inside, dir)
 			if(isnull(outside) || isclosedturf(outside) || outside.loc == place)
 				continue
-			var/obj/machinery/door/door = amas_door_between(inside, outside, dir)
-			if(isnull(door))
+			if(amas_counter_between(inside, outside))
+				continue
+			var/list/between = amas_doors_between(inside, outside, dir)
+			if(!length(between))
 				if(amas_border_blocked(inside, outside, dir))
 					continue
 				. = TRUE
 				break
-			var/obj/machinery/door/airlock/airlock = door
-			if(!length(door.req_access) && !length(door.req_one_access))
+			// One locked door in the way is enough to keep people out, wherever the others stand
+			var/list/locked = list()
+			for(var/obj/machinery/door/door as anything in between)
+				if(!length(door.req_access) && !length(door.req_one_access))
+					continue
+				if(door.unres_sides & dir)
+					continue
+				locked += door
+			if(!length(locked))
 				. = TRUE
 				break
-			if(istype(airlock) && (airlock.unres_sides & dir))
-				. = TRUE
-				break
-			doors |= WEAKREF(door)
+			for(var/obj/machinery/door/door as anything in locked)
+				doors |= WEAKREF(door)
 		if(. == TRUE)
 			break
 	SSamas.area_entry_cache[place] = .
