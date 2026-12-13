@@ -379,10 +379,12 @@
 // MAVERICK EDIT BEGIN - Maverick unit tests
 #include "~maverick\elephant_probes.dm"
 #include "~maverick\gunset_catalog.dm"
+#include "~maverick\lazy_template_atmos.dm"
 #include "~maverick\maxtac.dm"
 #include "~maverick\mod_gags.dm"
 #include "~maverick\multilayer_cable_mapload.dm"
 #include "~maverick\overlay_lighting_cells.dm"
+#include "~maverick\protean_nukie_suit.dm"
 // MAVERICK EDIT END
 // SKYRAT EDIT START
 #include "~skyrat\automapper.dm"
