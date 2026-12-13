@@ -27,3 +27,12 @@
 	access_view = ACCESS_SECURITY
 	contains = list(/obj/item/baton_briefcase = 6)
 	crate_name = "baton briefcase crate"
+
+/// Lets Security spend its department order freebie on keys instead of anything useful.
+/datum/supply_pack/security/baton_key_threepack
+	name = "Baton Case Key Crate"
+	desc = "Three baton case keys, priced at a generous 249 credits each. No refunds. All sales final."
+	cost = 747
+	access_view = ACCESS_SECURITY
+	contains = list(/obj/item/baton_key = 3)
+	crate_name = "baton key crate"
