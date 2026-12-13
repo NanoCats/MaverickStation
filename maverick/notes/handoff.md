@@ -14,6 +14,14 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-13 lone-op-respawn-fixes Run 4 fixes: nukie base atmos, held item runtime, respawn after round end, stale species config
+Done: lazy templates (the nuke ops base) now set up turf air before the machines and mobs on them, and hold new atmos machines until the template is built, which stops the burst of null air runtimes when the base loads. Mobs that lose their AI controller no longer runtime in the held item element. Respawn says "Sorry, the round is over! Maybe next time." once the round has ended. Teshari, Vox, Shadekin and Cursekin are commented out of ROUNDSTART_RACES, since Angle Grinder cuts them.
+Checked: unit tests `lazy_template_atmos_hold` and `protean_nukie_suit` pass in CI. The protean test equips the full lone op kit (minus uplink, implants and base load) and the suit comes out switched on, sealed, nukie skin, with the jetpack. So the run 4 suit failure did not reproduce in tests.
+Not checked: a real protean lone op spawn in game. If the suit still fails there, suspect the post_equip steps or the old base load runtimes, not the suit absorb. The respawn refusal has no test.
+Decisions: the config cleanup for MAVERICK_SPECIES_DISABLED lines that name cut species belongs on #88, so it is not here.
+Waiting on: playtest. Whether a lone op should load the player's own character instead of TG's random body and name.
+Next: none.
+
 ## 2026-12-09 szot-gunsets (#80) Carwo and Szot gun catalogue
 Done: every Carwo and Szot gun ships in a gunset. Single guns are private Goodies "Single-Packs" listed to weapon permit holders. Bulk and heavy guns are locked crates in maker livery. All of it is set in `modular_~maverick/code/modules/szot_gunsets/gunset_catalog.dm` and nowhere else. A loadout custom name and description go on the gun, not the case. The Ystervark is recolourable without its orange bleeding into recolours.
 Checked: unit test `gunset_catalog` enforces the catalogue rules. Full local suite clean apart from known issues. Ystervark default compared pixel by pixel with the original art.

@@ -379,6 +379,7 @@
 // MAVERICK EDIT BEGIN - Maverick unit tests
 #include "~maverick\elephant_probes.dm"
 #include "~maverick\gunset_catalog.dm"
+#include "~maverick\lazy_template_atmos.dm"
 #include "~maverick\marked_cargo_bays.dm"
 #include "~maverick\maxtac.dm"
 #include "~maverick\mod_gags.dm"
@@ -386,6 +387,7 @@
 #include "~maverick\multilayer_cable_mapload.dm"
 #include "~maverick\overlay_lighting_cells.dm"
 #include "~maverick\personal_effects.dm"
+#include "~maverick\protean_nukie_suit.dm"
 #include "~maverick\sign_indestructible_walls.dm"
 #include "~maverick\succubus_burst.dm"
 // MAVERICK EDIT END
