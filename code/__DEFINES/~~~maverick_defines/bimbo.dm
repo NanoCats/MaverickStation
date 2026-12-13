@@ -93,6 +93,8 @@
 #define BIMBO_MAKEOVER_PINK "#ff69b4"
 /// Stripper outfit skin the overwrite picks
 #define BIMBO_STRIPPER_SKIN "Latex"
+/// The Makeover button's palette, in the order GAGS channels get it: hot pink, white, LustWish pink, bright violet, soft pink
+#define BIMBO_MAKEOVER_PALETTE list("#ff69b4", "#ffffff", "#E590B9", "#AD66BE", "#ffb6d9")
 /// LustWish palette pink (leadership's palette board)
 #define BIMBO_LUSTWISH_PINK "#E590B9"
 /// Slut collar colors: collar, tag

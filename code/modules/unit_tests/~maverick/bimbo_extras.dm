@@ -23,3 +23,33 @@
 	bimbo.stop_onset_glow()
 	TEST_ASSERT_NULL(target.get_filter("bimbo_onset_glow"), "The onset glow stayed on")
 	TEST_ASSERT_NULL(bimbo.onset_light, "The onset light stayed on")
+
+/// A reality overwrite locks the owner's PDA to the Bimbo theme until the bimbo component goes
+/datum/unit_test/bimbo_theme_lock
+
+/datum/unit_test/bimbo_theme_lock/Run()
+	var/mob/living/carbon/human/consistent/target = allocate(/mob/living/carbon/human/consistent)
+	var/obj/item/modular_computer/pda/pda = allocate(/obj/item/modular_computer/pda)
+	pda.saved_identification = target.real_name
+	var/datum/component/bimbo/bimbo = target.AddComponent(/datum/component/bimbo, 50)
+	TEST_ASSERT(!pda.bimbo_theme_locked(), "The theme locked before any reality overwrite")
+	bimbo.overwrites = 1
+	TEST_ASSERT(pda.bimbo_theme_locked(), "A reality overwrite did not lock the theme")
+	qdel(bimbo)
+	TEST_ASSERT(!pda.bimbo_theme_locked(), "The theme stayed locked after the component went")
+
+/// One press of Makeover recolors everything GAGS you carry, pockets included, with no color menu
+/datum/unit_test/bimbo_makeover_inventory
+
+/datum/unit_test/bimbo_makeover_inventory/Run()
+	var/mob/living/carbon/human/consistent/target = allocate(/mob/living/carbon/human/consistent)
+	var/obj/item/clothing/under/color/grey/jumpsuit = allocate(/obj/item/clothing/under/color/grey)
+	var/obj/item/modular_computer/pda/pda = allocate(/obj/item/modular_computer/pda)
+	TEST_ASSERT(target.equip_to_slot_if_possible(jumpsuit, ITEM_SLOT_ICLOTHING, disable_warning = TRUE), "Could not dress the test bimbo")
+	TEST_ASSERT(target.equip_to_slot_if_possible(pda, ITEM_SLOT_RPOCKET, disable_warning = TRUE), "Could not put the PDA in a pocket")
+
+	var/restyled = bimbo_makeover_inventory(target, BIMBO_MAKEOVER_PALETTE)
+	TEST_ASSERT(restyled >= 2, "Makeover changed [restyled] things, expected the jumpsuit and the PDA")
+	var/list/palette = BIMBO_MAKEOVER_PALETTE
+	TEST_ASSERT_EQUAL(copytext(jumpsuit.greyscale_colors, 1, 8), palette[1], "The worn jumpsuit did not get the makeover colors")
+	TEST_ASSERT_EQUAL(copytext(pda.greyscale_colors, 1, 8), palette[1], "The PDA in the pocket did not get the makeover colors")

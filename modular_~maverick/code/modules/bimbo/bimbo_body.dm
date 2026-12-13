@@ -102,7 +102,7 @@
  * - Clothes: jumpsuit, shoes, hat, neck and gloves turn into slutty pink versions; mask and suit vanish.
  *   Pressure and internals gear is never touched. Pockets, accessories and anything stored inside drop or carry over.
  * - Job: every ID card registered to you reads "Slut", and so does the crew manifest. With no ID, you get one.
- *   Access is never touched. PDAs registered to you turn pink.
+ *   Access is never touched. PDAs you carry or that are registered to you turn pink.
  * - You black out for a moment and come to confused.
  */
 /datum/component/bimbo/proc/reality_overwrite()
@@ -167,20 +167,8 @@
 /datum/component/bimbo/proc/repaint_modsuit()
 	var/mob/living/carbon/human/holder = parent
 	var/obj/item/mod/control/suit = holder.back
-	if(!istype(suit))
+	if(!istype(suit) || !suit.bimbo_paint(BIMBO_LUSTWISH_SUIT_PALETTE))
 		return
-	var/datum/mod_gags_skin/entry = suit.get_gags_skin()
-	if(!entry)
-		return
-	var/config_type = entry.config_for(suit.get_source_icon())
-	var/datum/greyscale_config/config = SSgreyscale.configurations["[config_type]"]
-	if(!config)
-		return
-	var/list/palette = BIMBO_LUSTWISH_SUIT_PALETTE
-	var/colors = ""
-	for(var/i in 1 to config.expected_colors)
-		colors += palette[(i - 1) % length(palette) + 1]
-	suit.set_gags_colors(colors)
 	suit.lustwish_painted = TRUE
 
 /obj/item/mod/control
@@ -280,7 +268,7 @@
 
 /**
  * The ID you wear (or hold) reads "Slut", and so does the manifest. Cards in your bag and other people's cards are left alone.
- * PDAs registered to you turn pink. With no ID of yours anywhere, a new one appears on you.
+ * PDAs you carry or that are registered to you turn pink. With no ID of yours anywhere, a new one appears on you.
  */
 /datum/component/bimbo/proc/overwrite_job()
 	var/mob/living/carbon/human/holder = parent
@@ -321,10 +309,10 @@
 	if(account)
 		account.bimbo_retainer = TRUE
 
+	// Every PDA you carry turns pink, wherever it sits (pocket, belt, bag), and so do PDAs registered to you elsewhere
 	var/list/obj/item/modular_computer/pdas = list()
 	for(var/obj/item/modular_computer/pda/pda in holder.get_all_contents())
-		if(pda.saved_identification == holder.real_name)
-			pdas |= pda
+		pdas |= pda
 	for(var/messenger_ref in GLOB.pda_messengers)
 		var/datum/computer_file/program/messenger/messenger = GLOB.pda_messengers[messenger_ref]
 		var/obj/item/modular_computer/pda/pda = messenger?.computer
@@ -333,7 +321,9 @@
 	for(var/obj/item/modular_computer/pda/pda as anything in pdas)
 		// Plain tablet config: head and captain configs want more colors and crash the renderer with two
 		pda.set_greyscale(BIMBO_PDA_COLORS, /datum/greyscale_config/tablet)
-		pda.imprint_id(holder.real_name, BIMBO_ID_ASSIGNMENT)
+		pda.update_slot_icon()
+		if(!pda.saved_identification || pda.saved_identification == holder.real_name)
+			pda.imprint_id(holder.real_name, BIMBO_ID_ASSIGNMENT)
 		pda.device_theme = PDA_THEME_BIMBO
 
 /**
