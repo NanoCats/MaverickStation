@@ -32,6 +32,66 @@
 	TEST_ASSERT(QDELETED(brain), "The brain outlived its unit.")
 	TEST_ASSERT(!(unit in SSamas.units), "The unit stayed on the AMAS roster after deletion.")
 
+/// An engineering unit finds the break in the cable between a solar console and its panels, lays cable across it from its coil, and sets the console tracking.
+/datum/unit_test/amas_solar_wiring
+
+/datum/unit_test/amas_solar_wiring/Run()
+	var/obj/machinery/cyborg_factory/factory = allocate(/obj/machinery/cyborg_factory, run_loc_floor_bottom_left)
+	var/mob/living/silicon/robot/unit = factory.build_amas_unit(/mob/living/silicon/robot, /datum/amas_brain/engineering)
+	TEST_ASSERT_NOTNULL(unit, "The factory built nothing.")
+	var/datum/amas_brain/brain = SSamas.units[unit]
+	brain.paused = TRUE
+	var/obj/item/stack/cable_coil/coil = new(unit, 10)
+
+	var/turf/console_spot = locate(run_loc_floor_bottom_left.x, run_loc_floor_bottom_left.y + 1, run_loc_floor_bottom_left.z)
+	var/turf/panel_spot = locate(console_spot.x + 3, console_spot.y, console_spot.z)
+	lay_test_cable(console_spot)
+	lay_test_cable(panel_spot)
+	var/obj/machinery/power/solar_control/console = allocate(/obj/machinery/power/solar_control, console_spot)
+	var/obj/machinery/power/solar/panel = allocate(/obj/machinery/power/solar, panel_spot)
+	console.connect_to_network()
+	panel.connect_to_network()
+	TEST_ASSERT_NOTEQUAL(console.powernet, panel.powernet, "The console and panel started on one powernet.")
+
+	// The test room is not on a station level, so the task's own search skips it. Feed it what the search would find.
+	var/list/loose_nets = amas_loose_solar_nets(console)
+	TEST_ASSERT(panel.powernet in loose_nets, "The panel's powernet did not count as a loose array near the console.")
+	var/list/turf/gap = amas_find_cable_gap(console.powernet, loose_nets)
+	TEST_ASSERT_EQUAL(length(gap), 2, "The unit planned to lay [length(gap)] tiles of cable, not 2.")
+	var/datum/amas_task/wire_solars/task = new(brain)
+	task.set_job(console, gap)
+	unit.forceMove(run_loc_floor_bottom_left)
+	// What the brain does each tick: move along the cable from where it stands, or lay the next piece
+	var/rounds = 0
+	while(task.still_needed() && rounds++ < 10)
+		if(!task.act_from_range(unit))
+			task.do_job(unit)
+	TEST_ASSERT_EQUAL(coil.get_amount(), 8, "Wiring the array used [10 - coil.get_amount()] cable, not 2.")
+	TEST_ASSERT_EQUAL(console.powernet, panel.powernet, "The new cable did not join the console to the panel.")
+	TEST_ASSERT(panel in console.connected_panels, "The panel was not linked to the console.")
+	TEST_ASSERT_NOTEQUAL(console.track, SOLAR_TRACK_OFF, "The console was not set to track the sun.")
+	qdel(task)
+
+	// The tracking job leaves a console with nothing wired to it alone, rather than claim it tracks
+	var/turf/empty_spot = locate(console_spot.x, console_spot.y + 2, console_spot.z)
+	lay_test_cable(empty_spot)
+	var/obj/machinery/power/solar_control/lonely = allocate(/obj/machinery/power/solar_control, empty_spot)
+	lonely.connect_to_network()
+	var/datum/amas_task/solar_tracking/tracking = new(brain)
+	TEST_ASSERT(!tracking.needs_job(lonely), "The tracking job wanted to set a console with no panels to track.")
+	qdel(tracking)
+	qdel(unit)
+
+/// Lays one piece of cable the way a cable coil does, with its own powernet merged into its neighbours
+/datum/unit_test/amas_solar_wiring/proc/lay_test_cable(turf/spot)
+	var/obj/structure/cable/cable = allocate(/obj/structure/cable, spot)
+	var/datum/powernet/net = new()
+	net.add_cable(cable)
+	for(var/direction in GLOB.cardinals)
+		cable.mergeConnectedNetworks(direction)
+	cable.mergeConnectedNetworksOnTurf()
+	return cable
+
 /// A janitor automaton gets a brain and a place on the roster, notices a fresh mess, mops it up, and comes off the roster when it is deleted.
 /datum/unit_test/amas_janitor_automaton
 

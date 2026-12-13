@@ -2,9 +2,10 @@
  * Outside help for the worst cases.
  *
  * Five stars: two more officer automatons drop in by pod near where the suspect was last seen.
- * Six stars: the stars turn red, the station hears that the Justice Enforcer Team is locked on, and a team drops in.
- * Enforcers always know where their target is and do not take prisoners. Only the target's death, or an admin, ends it.
- * When it ends the banner reads ALL CLEAR and the team goes home.
+ * Six stars: the stars turn red, the station hears that the Justice Enforcer Team is locked on, the alert goes to red,
+ * and a MaxTac squad drops in at arrivals. They hunt by leads like anyone else: where officers, cameras and witnesses
+ * last saw the target. They do not take prisoners. The target's death, deletion, or an admin ends it. When it ends the
+ * banner reads ALL CLEAR and the squad walks back to arrivals and leaves by pod.
  *
  * Someone with four stars or more who leaves the station is on the run. Keep moving and nothing happens. Sit still on
  * another level long enough and two enforcers come for you there.
@@ -28,10 +29,27 @@
 	priority_announce("WARNING: [announced_name] LOCKED ON BY JUSTICE ENFORCER TEAM, PLEASE REMAIN CLEAR", "Automated Management And Staffing", ANNOUNCER_INTERCEPT, has_important_message = TRUE)
 	log_game("AMAS: six stars on [entry.name]. Justice Enforcer Team locked on.")
 	message_admins("AMAS: six stars on [entry.name]. The Justice Enforcer Team is locked on. Clear their stars from the AMAS panel to call it off.")
-	var/mob/living/person = entry.get_person()
-	drop_team(entry, AMAS_ENFORCER_TEAM_SIZE, person ? get_turf(person) : entry.last_seen_turf, /datum/amas_brain/security/enforcer)
+	request_alert(SEC_LEVEL_RED, "the Justice Enforcer Team locked on to [entry.name]")
+	drop_squad(entry, AMAS_ENFORCER_TEAM_SIZE)
 	entry.update_stars()
 	update_banner()
+
+/// Drops a MaxTac squad at arrivals, or where the target was last seen if they are off the station
+/datum/controller/subsystem/amas/proc/drop_squad(datum/amas_wanted/entry, count)
+	var/turf/lead = entry.last_seen_turf || get_turf(entry.get_person())
+	var/turf/drop_zone = lead
+	if(isnull(lead) || is_station_level(lead.z))
+		drop_zone = amas_arrivals_turf() || lead
+	return drop_team(entry, count, drop_zone, /datum/amas_brain/security/enforcer)
+
+/// A clear spot in arrivals, where outside help lands so it has to cross the station like anyone else
+/proc/amas_arrivals_turf()
+	var/turf/spot = get_safe_random_station_turf(list(/area/station/hallway/secondary/entry))
+	if(spot)
+		return spot
+	if(length(SSjob.latejoin_trackers))
+		return get_turf(pick(SSjob.latejoin_trackers))
+	return null
 
 /// Ends a lock-on: the team goes home, and if the target is dead the station hears ALL CLEAR
 /datum/controller/subsystem/amas/proc/end_lock_on(datum/amas_wanted/entry, reason)
@@ -69,18 +87,19 @@
 	START_PROCESSING(SSprocessing, entry)
 	log_game("AMAS: [entry.name] stayed put off the station with [entry.stars] stars. Sending a kill squad to [AREACOORD(person)].")
 	message_admins("AMAS: [entry.name] stayed put off the station with [entry.stars] stars. A kill squad is dropping on them at [ADMIN_VERBOSEJMP(person)].")
-	drop_team(entry, AMAS_KILL_SQUAD_SIZE, get_turf(person), /datum/amas_brain/security/enforcer)
+	drop_team(entry, AMAS_KILL_SQUAD_SIZE, get_turf(person), /datum/amas_brain/security/enforcer, list(AMAS_MAXTAC_MANTIS, AMAS_MAXTAC_ASSAULT))
 
 /// Drops automatons by pod around a spot, each running the given brain and sent after this person
-/datum/controller/subsystem/amas/proc/drop_team(datum/amas_wanted/entry, count, turf/near, brain_type)
+/datum/controller/subsystem/amas/proc/drop_team(datum/amas_wanted/entry, count, turf/near, brain_type, list/roles = AMAS_MAXTAC_SQUAD_ROLES)
 	if(isnull(near))
 		return list()
 	entry.next_team_at = world.time + 2 MINUTES
 	var/list/spots = amas_landing_spots(near, count)
 	var/list/team = list()
 	var/enforcer = ispath(brain_type, /datum/amas_brain/security/enforcer)
-	for(var/turf/spot as anything in spots)
-		var/mob/living/carbon/human/member = make_team_member(spot, entry, brain_type)
+	for(var/i in 1 to length(spots))
+		var/turf/spot = spots[i]
+		var/mob/living/carbon/human/member = make_team_member(spot, entry, brain_type, roles[(i - 1) % length(roles) + 1])
 		team += member
 		podspawn(list(
 			"target" = spot,
@@ -89,17 +108,48 @@
 		))
 	return team
 
-/// One automaton for a pod team
-/datum/controller/subsystem/amas/proc/make_team_member(turf/spot, datum/amas_wanted/entry, brain_type)
+/// One automaton for a pod team. Enforcers get the MaxTac kit for their role and an ERT style name: "Mantis Ramirez".
+/datum/controller/subsystem/amas/proc/make_team_member(turf/spot, datum/amas_wanted/entry, brain_type, role = AMAS_MAXTAC_ASSAULT)
 	var/datum/job/job = SSjob.get_job_type(/datum/job/security_officer)
 	var/mob/living/carbon/human/member = create_amas_automaton(spot, job)
-	if(ispath(brain_type, /datum/amas_brain/security/enforcer))
-		member.fully_replace_character_name(member.real_name, "Justice Enforcer [rand(100, 999)]")
+	var/enforcer = ispath(brain_type, /datum/amas_brain/security/enforcer)
+	if(enforcer)
+		member.fully_replace_character_name(member.real_name, "[role] [pick(GLOB.last_names)]")
 		member.delete_equipment()
-		member.equipOutfit(/datum/outfit/amas_enforcer)
+		member.equipOutfit(amas_maxtac_outfit(role))
+		amas_name_id(member)
+		var/obj/item/mod/control/suit = member.back
+		if(istype(suit))
+			suit.quick_activation()
 	var/datum/amas_brain/security/brain = new brain_type(member, spot, null, job)
 	brain.set_target_entry(entry)
+	if(enforcer)
+		var/datum/amas_brain/security/enforcer/enforcer_brain = brain
+		enforcer_brain.role = role
 	return member
+
+/// The MaxTac outfit for a squad role
+/proc/amas_maxtac_outfit(role)
+	switch(role)
+		if(AMAS_MAXTAC_COMMANDER)
+			return /datum/outfit/centcom/ert/maxtac/commander
+		if(AMAS_MAXTAC_MANTIS)
+			return /datum/outfit/centcom/ert/maxtac/mantis
+		if(AMAS_MAXTAC_HEAVY)
+			return /datum/outfit/centcom/ert/maxtac/heavy
+		if(AMAS_MAXTAC_MEDIC)
+			return /datum/outfit/centcom/ert/maxtac/medic
+		if(AMAS_MAXTAC_SNIPER)
+			return /datum/outfit/centcom/ert/maxtac/sniper
+	return /datum/outfit/centcom/ert/maxtac
+
+/// Puts the wearer's own name on their ID, so the crew monitor and records show it rather than the card's default
+/proc/amas_name_id(mob/living/carbon/human/wearer)
+	var/obj/item/card/id/card = wearer.get_idcard(hand_first = FALSE)
+	if(isnull(card))
+		return
+	card.registered_name = wearer.real_name
+	card.update_label()
 
 /// Up to count clear floor spots a few tiles from a spot, for pods to land on
 /proc/amas_landing_spots(turf/near, count)
@@ -121,7 +171,7 @@
 		if(!entry.locked_on && !entry.hunted)
 			continue
 		var/mob/living/person = entry.get_person()
-		if(isnull(person) || person.stat == DEAD || world.time < entry.next_team_at)
+		if(isnull(person) || amas_is_neutralized(person) || world.time < entry.next_team_at)
 			continue
 		var/team_on_level = FALSE
 		for(var/datum/amas_brain/brain as anything in all_brains())
@@ -132,62 +182,15 @@
 		if(team_on_level)
 			continue
 		log_game("AMAS: no enforcers left near [entry.name]. Sending another team.")
-		drop_team(entry, entry.locked_on ? AMAS_ENFORCER_TEAM_SIZE : AMAS_KILL_SQUAD_SIZE, get_turf(person), /datum/amas_brain/security/enforcer)
+		if(entry.locked_on)
+			request_alert(SEC_LEVEL_RED, "a Justice Enforcer Team was lost hunting [entry.name]")
+			drop_squad(entry, AMAS_ENFORCER_TEAM_SIZE)
+		else
+			drop_team(entry, AMAS_KILL_SQUAD_SIZE, get_turf(person), /datum/amas_brain/security/enforcer, list(AMAS_MAXTAC_MANTIS, AMAS_MAXTAC_ASSAULT))
 
 /// The brain does not care which charges a plain officer was sent for
 /datum/amas_brain/security/proc/set_target_entry(datum/amas_wanted/entry)
 	return
-
-/**
- * The Justice Enforcer Team. Knows where its target is, shoots to kill, and goes home when the target is dead.
- */
-/datum/amas_brain/security/enforcer
-	name = "Justice Enforcer"
-	lethal_force = TRUE
-	tracks_targets = TRUE
-	task_types = list(
-		/datum/amas_task/patrol,
-	)
-	/// The person we were sent for
-	var/datum/weakref/target_entry_ref
-
-/datum/amas_brain/security/enforcer/Destroy()
-	target_entry_ref = null
-	return ..()
-
-/datum/amas_brain/security/enforcer/set_target_entry(datum/amas_wanted/entry)
-	target_entry_ref = WEAKREF(entry)
-
-/// Enforcers bring their own kit
-/datum/amas_brain/security/enforcer/setup_body()
-	return
-
-/datum/amas_brain/security/enforcer/process(seconds_per_tick)
-	// Still in the pod
-	if(!isturf(body.loc))
-		return
-	if(!leaving)
-		var/datum/amas_wanted/entry = target_entry_ref?.resolve()
-		if(QDELETED(entry) || (!entry.locked_on && !entry.hunted))
-			dismiss("the target was cleared")
-	return ..()
-
-/datum/amas_brain/security/enforcer/wants_entry(datum/amas_wanted/entry)
-	return entry.locked_on || entry.hunted
-
-/datum/amas_brain/security/enforcer/find_suspect()
-	var/datum/amas_wanted/entry = target_entry_ref?.resolve()
-	var/mob/living/person = entry?.get_person()
-	if(person && person.stat != DEAD && person.z == body.z)
-		return person
-	return ..()
-
-/datum/amas_brain/security/enforcer/halt_line(mob/living/suspect)
-	return pick("Target acquired.", "Justice is served.", "Engaging target.", "Contact. Weapons free.")
-
-/// Sends the enforcer home
-/datum/amas_brain/security/enforcer/proc/dismiss(reason)
-	stand_down(pick("Target neutralized. Returning to base.", "Situation resolved. Team, pull out."), reason)
 
 /// Sends a pod officer home with its own line, rather than the line a recalled crew automaton says
 /datum/amas_brain/security/proc/stand_down(line, reason)
@@ -241,17 +244,3 @@
 		return
 	log_game("AMAS: [body.real_name] left from [AREACOORD(body)].")
 	qdel(body)
-
-/datum/outfit/amas_enforcer
-	name = "AMAS Justice Enforcer"
-	id = /obj/item/card/id/advanced/black/deathsquad
-	id_trim = /datum/id_trim/centcom/deathsquad/maxtac
-	uniform = /obj/item/clothing/under/rank/security/officer/beatcop
-	head = /obj/item/clothing/head/helmet/toggleable/riot
-	suit = /obj/item/clothing/suit/armor/riot
-	ears = /obj/item/radio/headset/headset_cent/alt/maxtac
-	glasses = /obj/item/clothing/glasses/night
-	gloves = /obj/item/clothing/gloves/tackler/combat/insulated
-	shoes = /obj/item/clothing/shoes/jackboots
-	l_hand = /obj/item/gun/energy/e_gun/nuclear
-	belt = /obj/item/melee/baton/security/loaded

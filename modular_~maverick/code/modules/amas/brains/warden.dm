@@ -183,13 +183,13 @@
 	if(frequency && frequency != FREQ_SECURITY && frequency != FREQ_COMMON)
 		return FALSE
 	var/list/words = amas_message_words(message)
-	var/list/trouble = words & GLOB.amas_trouble_words
+	var/list/trouble = words & SSamas.trouble_words
 	// "Help, I need a medic" asks for a medic, not for us
-	if(length(words & GLOB.amas_medic_words))
+	if(length(words & SSamas.medic_words))
 		trouble -= "help"
 	if(!length(trouble))
 		return FALSE
-	if(frequency != FREQ_SECURITY && !length(words & GLOB.amas_address_words))
+	if(frequency != FREQ_SECURITY && !length(words & SSamas.address_words))
 		return FALSE
 	var/datum/weakref/key = WEAKREF(speaker)
 	if(world.time < caller_cooldowns[key])
@@ -504,28 +504,32 @@
 	var/static/regex/not_letters = regex(@"[^a-z]+", "g")
 	return splittext(trim(not_letters.Replace(LOWER_TEXT(message), " ")), " ")
 
-/// Words that mean someone wants security, over the security channel
-GLOBAL_LIST_INIT(amas_trouble_words, list(
-	"help", "security", "sec", "officer", "officers", "police", "assault", "attack", "attacked", "attacking",
-	"murder", "murderer", "shooting", "shot", "stabbed", "stabbing", "fight", "fighting", "killing", "killer",
-	"traitor", "changeling", "ling", "emergency", "intruder", "break", "breaking", "robbery", "thief", "hostage",
-))
+/datum/controller/subsystem/amas
+	/// Words that mean someone wants security, over the security channel (an SSamas var, not a global: the test build sits at the engine limit on globals)
+	var/list/trouble_words = list(
+		"help", "security", "sec", "officer", "officers", "police", "assault", "attack", "attacked", "attacking",
+		"murder", "murderer", "shooting", "shot", "stabbed", "stabbing", "fight", "fighting", "killing", "killer",
+		"traitor", "changeling", "ling", "emergency", "intruder", "break", "breaking", "robbery", "thief", "hostage",
+	)
 
-/// Words that mean someone wants a medic
-GLOBAL_LIST_INIT(amas_medic_words, list(
-	"medic", "medics", "doctor", "medical", "hurt", "injured", "bleeding", "dying", "crit", "wounded",
-))
+/datum/controller/subsystem/amas
+	/// Words that mean someone wants a medic (an SSamas var, not a global: the test build sits at the engine limit on globals)
+	var/list/medic_words = list(
+		"medic", "medics", "doctor", "medical", "hurt", "injured", "bleeding", "dying", "crit", "wounded",
+	)
 
-/// Out loud or on the common channel, a call has to ask for someone with one of these
-GLOBAL_LIST_INIT(amas_address_words, list(
-	"help", "security", "sec", "officer", "officers", "police", "warden", "medic", "medics", "doctor",
-))
+/datum/controller/subsystem/amas
+	/// Out loud or on the common channel, a call has to ask for someone with one of these (an SSamas var, not a global: the test build sits at the engine limit on globals)
+	var/list/address_words = list(
+		"help", "security", "sec", "officer", "officers", "police", "warden", "medic", "medics", "doctor",
+	)
 
-/// Words in area names that say nothing about which room it is
-GLOBAL_LIST_INIT(amas_area_filler_words, list(
-	"the", "of", "and", "a", "central", "primary", "secondary", "station", "area", "room", "hallway", "aft", "fore",
-	"port", "starboard", "upper", "lower", "north", "south", "east", "west", "center", "main",
-))
+/datum/controller/subsystem/amas
+	/// Words in area names that say nothing about which room it is (an SSamas var, not a global: the test build sits at the engine limit on globals)
+	var/list/area_filler_words = list(
+		"the", "of", "and", "a", "central", "primary", "secondary", "station", "area", "room", "hallway", "aft", "fore",
+		"port", "starboard", "upper", "lower", "north", "south", "east", "west", "center", "main",
+	)
 
 /**
  * The station area a message names: the full name first, then the area whose telling words all appear in it.
@@ -546,7 +550,7 @@ GLOBAL_LIST_INIT(amas_area_filler_words, list(
 		if(findtext(text, " [jointext(name_words, " ")] "))
 			score = 100 + length(name_words)
 		else
-			var/list/telling = name_words - GLOB.amas_area_filler_words
+			var/list/telling = name_words - SSamas.area_filler_words
 			if(!length(telling))
 				continue
 			var/all_there = TRUE

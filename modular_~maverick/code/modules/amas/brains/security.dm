@@ -22,6 +22,7 @@
 	task_types = list(
 		/datum/amas_task/recharge_gun,
 		/datum/amas_task/weapon_check,
+		/datum/amas_task/trespass_check,
 		/datum/amas_task/seize_contraband,
 		/datum/amas_task/search,
 		/datum/amas_task/patrol,
@@ -41,6 +42,7 @@
 	task_types = list(
 		/datum/amas_task/recharge,
 		/datum/amas_task/weapon_check,
+		/datum/amas_task/trespass_check,
 		/datum/amas_task/search,
 		/datum/amas_task/patrol,
 	)
@@ -123,7 +125,7 @@
 	var/mob/living/best
 	var/best_priority = 0
 	for(var/mob/living/person in view(AMAS_WITNESS_RANGE, body))
-		if(person == body || person.stat == DEAD || !amas_is_lawful_subject(person) || SSamas.brain_of(person))
+		if(person == body || amas_is_neutralized(person) || !amas_is_lawful_subject(person) || SSamas.brain_of(person))
 			continue
 		var/datum/amas_wanted/entry = SSamas.find_wanted(person)
 		if(entry && !entry.jailed && entry.stars)
@@ -329,7 +331,7 @@
 /datum/amas_task/arrest/still_needed()
 	var/datum/amas_brain/security/officer = brain
 	var/mob/living/suspect = get_suspect()
-	if(QDELETED(suspect) || suspect.stat == DEAD || suspect.z != officer.body.z)
+	if(amas_is_neutralized(suspect) || suspect.z != officer.body.z)
 		return FALSE
 	var/datum/amas_wanted/entry = get_entry()
 	if(stage == ARREST_ESCORT)

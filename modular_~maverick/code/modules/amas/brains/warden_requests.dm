@@ -9,17 +9,19 @@
  * On green the answer is no. From amber up the armory is open, so they get told to help themselves.
  */
 
-/// Words that name a weapon in a request
-GLOBAL_LIST_INIT(amas_weapon_words, list(
-	"weapon", "weapons", "gun", "guns", "firearm", "rifle", "shotgun", "laser", "lasers", "disabler", "smg", "pistol",
-	"sidearm", "lethals", "armory", "armoury", "ion", "carbine",
-))
+/datum/controller/subsystem/amas
+	/// Words that name a weapon in a request (an SSamas var, not a global: the test build sits at the engine limit on globals)
+	var/list/weapon_words = list(
+		"weapon", "weapons", "gun", "guns", "firearm", "rifle", "shotgun", "laser", "lasers", "disabler", "smg", "pistol",
+		"sidearm", "lethals", "armory", "armoury", "ion", "carbine",
+	)
 
-/// Words that make it a request
-GLOBAL_LIST_INIT(amas_request_words, list(
-	"need", "request", "requesting", "requisition", "issue", "give", "get", "sign", "checkout", "borrow", "want", "can",
-	"could", "send",
-))
+/datum/controller/subsystem/amas
+	/// Words that make it a request (an SSamas var, not a global: the test build sits at the engine limit on globals)
+	var/list/request_words = list(
+		"need", "request", "requesting", "requisition", "issue", "give", "get", "sign", "checkout", "borrow", "want", "can",
+		"could", "send",
+	)
 
 /// Whether someone works in Security
 /proc/amas_is_security_crew(mob/living/person)
@@ -46,7 +48,7 @@ GLOBAL_LIST_INIT(amas_request_words, list(
 	if(frequency && frequency != FREQ_SECURITY)
 		return FALSE
 	var/list/words = amas_message_words(message)
-	if(!length(words & GLOB.amas_weapon_words) || !length(words & GLOB.amas_request_words))
+	if(!length(words & SSamas.weapon_words) || !length(words & SSamas.request_words))
 		return FALSE
 	if(!amas_is_security_crew(speaker))
 		return FALSE
@@ -80,7 +82,7 @@ GLOBAL_LIST_INIT(amas_request_words, list(
 
 /// A racked weapon to hand out: one the request names if we have it, else any gun, else any weapon
 /datum/amas_brain/security/warden/proc/find_weapon_for(list/words)
-	var/list/asked_for = words - GLOB.amas_request_words - list("weapon", "weapons", "gun", "guns", "firearm", "armory", "armoury")
+	var/list/asked_for = words - SSamas.request_words - list("weapon", "weapons", "gun", "guns", "firearm", "armory", "armoury")
 	var/obj/item/named
 	var/obj/item/any_gun
 	var/obj/item/any_weapon

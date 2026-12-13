@@ -13,6 +13,7 @@ export type AntagGroup = [string, Antagonist[]];
 
 export type OrbitData = {
   alive: Observable[];
+  amas: Observable[]; // MAVERICK EDIT - AMAS units get their own tab
   antagonists: Antagonist[];
   critical: Critical[];
   dead: Observable[];

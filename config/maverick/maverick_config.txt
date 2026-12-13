@@ -91,3 +91,11 @@ ALLOW_RESPAWN 2
 ## Admins can change it mid-round with the Set Respawn Delay verb.
 ## Note: RESPAWN_GRACE_PERIOD in bubbers/bubbers_config.txt skips this wait for the first part of the round.
 RESPAWN_DELAY 9000
+
+## Wanted music volume trims, in decibels, one per tier. Use them to level your own tracks in config/maverick/wanted_music/
+## when they were mastered at different loudness: a negative number turns a tier down, a positive one turns it up.
+## Most players will not hear a change under 2 decibels. The shipped loops are already levelled and need no trim.
+MAVERICK_AMAS_WANTED_MUSIC_TRIM_LOW 0
+MAVERICK_AMAS_WANTED_MUSIC_TRIM_MID 0
+MAVERICK_AMAS_WANTED_MUSIC_TRIM_HIGH 0
+MAVERICK_AMAS_WANTED_MUSIC_TRIM_LOCKON 0

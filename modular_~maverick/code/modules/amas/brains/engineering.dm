@@ -4,16 +4,18 @@
 	department = DEPARTMENT_ENGINEERING
 	task_types = list(
 		/datum/amas_task/recharge,
+		/datum/amas_task/wire_solars,
 		/datum/amas_task/solar_tracking,
 		/datum/amas_task/smes_setup,
 		/datum/amas_task/replace_light,
 		/datum/amas_task/patrol,
 	)
 
-/// The engineering automaton: the same work on foot, with a light replacer and some glass in its bag
+/// The engineering automaton: the same work on foot, with a light replacer, some glass and a coil of cable in its bag
 /datum/amas_brain/engineering/automaton
 	name = "Engineering automaton"
 	task_types = list(
+		/datum/amas_task/wire_solars,
 		/datum/amas_task/solar_tracking,
 		/datum/amas_task/smes_setup,
 		/datum/amas_task/replace_light,
@@ -26,11 +28,12 @@
 		return
 	var/obj/item/lightreplacer/replacer = new(automaton)
 	var/obj/item/stack/sheet/glass/glass = new(automaton, 10)
-	for(var/obj/item/item as anything in list(replacer, glass))
+	var/obj/item/stack/cable_coil/coil = new(automaton, MAXCOIL)
+	for(var/obj/item/item as anything in list(replacer, glass, coil))
 		if(!automaton.equip_to_storage(item, ITEM_SLOT_BACK, indirect_action = TRUE) && !automaton.put_in_hands(item))
 			item.forceMove(automaton.drop_location())
 
-/// Turns on sun tracking at a solar control console
+/// Turns on sun tracking at a solar control console that has panels to steer. A console with no array wired to it is the wiring task's job.
 /datum/amas_task/solar_tracking
 	name = "Turning on solar tracking"
 
@@ -38,7 +41,10 @@
 	return SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/solar_control)
 
 /datum/amas_task/solar_tracking/needs_job(obj/machinery/power/solar_control/console)
-	return console.track == SOLAR_TRACK_OFF && !(console.machine_stat & (BROKEN|NOPOWER))
+	if(console.track != SOLAR_TRACK_OFF || (console.machine_stat & (BROKEN|NOPOWER)))
+		return FALSE
+	console.search_for_connected()
+	return length(console.connected_panels) > 0
 
 /datum/amas_task/solar_tracking/do_job(mob/living/worker)
 	var/obj/machinery/power/solar_control/console = target
@@ -51,6 +57,7 @@
 	console.update_appearance()
 	worker.visible_message(span_notice("[worker] sets [console] to track the sun."))
 	playsound(console, 'sound/machines/terminal/terminal_button07.ogg', 45, TRUE)
+	brain.log_activity("Set [length(console.connected_panels)] solar panels at [get_area_name(console, TRUE)] to [console.connected_tracker ? "follow the sun tracker" : "turn on a timer"].")
 	log_game("AMAS: [worker.real_name] turned on solar tracking at [AREACOORD(console)].")
 
 /// Sets an SMES to charge and output at full rate

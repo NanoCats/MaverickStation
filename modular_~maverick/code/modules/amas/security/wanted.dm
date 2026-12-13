@@ -20,6 +20,10 @@
 	var/list/charges = list()
 	/// The person, once AMAS has laid eyes on them
 	var/datum/weakref/person_ref
+	/// Who carries the stars observers see over their head
+	var/datum/weakref/observer_marked_ref
+	/// What the observer marker shows now, so it is only rebuilt when that changes
+	var/observer_marker_key
 	/// Where AMAS security last saw them
 	var/turf/last_seen_turf
 	/// world.time AMAS security last saw them
@@ -54,6 +58,7 @@
 /datum/amas_wanted/Destroy()
 	STOP_PROCESSING(SSprocessing, src)
 	hide_stars()
+	update_observer_marker(null)
 	person_ref = null
 	last_seen_turf = null
 	off_station_turf = null
@@ -158,9 +163,14 @@
 
 /datum/amas_wanted/process(seconds_per_tick)
 	var/mob/living/person = get_person()
-	if((locked_on || hunted) && person?.stat == DEAD)
-		clear("[name] is dead")
-		return
+	if(locked_on || hunted)
+		// A target that died, was deleted or a protean beaten back into its suit ends the hunt, so the team goes home
+		if(person_ref && QDELETED(person))
+			clear("[name] is gone")
+			return
+		if(person && amas_is_neutralized(person))
+			clear("[name] was taken down")
+			return
 	if(jailed)
 		check_sentence()
 		return
@@ -236,6 +246,7 @@
 	off_station_since = null
 	STOP_PROCESSING(SSprocessing, src)
 	hide_stars()
+	update_observer_marker(null)
 	if(reason)
 		log_game("AMAS: [name] cleared ([reason]).")
 	if(locked_on)
@@ -248,6 +259,7 @@
 /// Puts the right stars on the person's screen: white while security sees them, grey while it searches, flashing as the search runs out, red at six. The wanted music follows them.
 /datum/amas_wanted/proc/update_stars()
 	var/mob/living/person = get_person()
+	update_observer_marker(person)
 	var/client/viewer = person?.client
 	if(!active || !stars || isnull(viewer))
 		hide_stars()
@@ -275,6 +287,32 @@
 	if(locked_on || hunted || in_pursuit())
 		return FALSE
 	return world.time - last_seen_at > search_time() - AMAS_SEARCH_WARNING_TIME
+
+/**
+ * Shows observers the stars over the wanted person's head, so ghosts can follow a chase.
+ * Only rebuilt when the stars, their colour or the person change.
+ */
+/datum/amas_wanted/proc/update_observer_marker(mob/living/person)
+	var/state = locked_on ? "red" : (active && in_pursuit() ? "white" : "grey")
+	var/new_key = (person && active && stars) ? "[REF(person)]-[stars]-[state]" : null
+	if(new_key == observer_marker_key)
+		return
+	var/mob/living/old_person = observer_marked_ref?.resolve()
+	old_person?.remove_alt_appearance(AMAS_OBSERVER_MARKER_KEY)
+	observer_marked_ref = null
+	observer_marker_key = new_key
+	if(isnull(new_key))
+		return
+	var/image/marker = image(loc = person)
+	for(var/position in 1 to stars)
+		var/mutable_appearance/star = mutable_appearance('modular_~maverick/icons/hud/amas_wanted.dmi', "star_small_[state]")
+		star.pixel_w = (position - 1) * 12 - (stars - 1) * 6
+		marker.add_overlay(star)
+	marker.pixel_z = 22
+	marker.appearance_flags = RESET_COLOR | RESET_ALPHA | RESET_TRANSFORM | KEEP_APART
+	SET_PLANE_EXPLICIT(marker, ABOVE_GAME_PLANE, person)
+	person.add_alt_appearance(/datum/atom_hud/alternate_appearance/basic/observers, AMAS_OBSERVER_MARKER_KEY, marker)
+	observer_marked_ref = WEAKREF(person)
 
 /datum/amas_wanted/proc/hide_stars()
 	stop_music()
@@ -361,3 +399,13 @@
 	else if(entry.stars >= AMAS_STARS_REINFORCEMENTS && !entry.reinforcements_sent)
 		send_reinforcements(entry)
 	update_banner()
+
+/// Whether someone is out of the fight for good: dead, or a protean whose mass is spent and who is stuck in its suit
+/proc/amas_is_neutralized(mob/living/person)
+	if(QDELETED(person) || person.stat == DEAD)
+		return TRUE
+	if(!iscarbon(person))
+		return FALSE
+	var/mob/living/carbon/carbon_person = person
+	var/obj/item/organ/brain/protean/core = carbon_person.get_organ_slot(ORGAN_SLOT_BRAIN)
+	return istype(core) && core.dead

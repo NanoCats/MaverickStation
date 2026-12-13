@@ -152,6 +152,29 @@
 /// Officers sent as outside help at five stars
 #define AMAS_REINFORCEMENT_COUNT 2
 
+/// MaxTac squad roles for AMAS enforcers. Each picks its kit and how it fights, and starts its name: "Mantis Ramirez".
+#define AMAS_MAXTAC_COMMANDER "Commander"
+#define AMAS_MAXTAC_MANTIS "Mantis"
+#define AMAS_MAXTAC_HEAVY "Heavy"
+#define AMAS_MAXTAC_MEDIC "Medic"
+#define AMAS_MAXTAC_SNIPER "Sniper"
+#define AMAS_MAXTAC_ASSAULT "Assault"
+/// The roles of a six star squad, handed out in order and repeated if the squad is bigger
+#define AMAS_MAXTAC_SQUAD_ROLES list(AMAS_MAXTAC_COMMANDER, AMAS_MAXTAC_MANTIS, AMAS_MAXTAC_HEAVY, AMAS_MAXTAC_MEDIC, AMAS_MAXTAC_SNIPER, AMAS_MAXTAC_ASSAULT)
+/// How hurt a squadmate has to be, as a share of their health, before the medic patches them up
+#define AMAS_MAXTAC_HEAL_BELOW 0.6
+/// How long a dismissed squad waits for its extraction pod before slipping away when nobody is looking
+#define AMAS_EXTRACTION_TIMEOUT (1 MINUTES)
+
+/// The key of the stars observers see over a wanted person's head
+#define AMAS_OBSERVER_MARKER_KEY "amas_wanted_marker"
+/// How many tiles wide the security banner is, from the right edge of the screen
+#define AMAS_BANNER_TILES 8
+/// How many characters of the banner's scrolling words fit on it at once
+#define AMAS_BANNER_CHARACTERS 44
+/// How often the banner's words move one character along
+#define AMAS_BANNER_SCROLL_DELAY (0.2 SECONDS)
+
 /// Public safety banners
 #define AMAS_BANNER_NONE null
 #define AMAS_BANNER_ASSAULT "assault"
@@ -188,10 +211,14 @@
 #define AMAS_MUSIC_MID "mid"
 #define AMAS_MUSIC_HIGH "high"
 #define AMAS_MUSIC_LOCKON "lockon"
-/// A server's own wanted music goes here, named for its tier (low.ogg, mid.ogg and so on), in place of the shipped loops
+/// A server's own wanted music goes here, named for its tier (low.ogg, mid_2.ogg, a high/ folder and so on), in place of the shipped loops
 #define AMAS_WANTED_MUSIC_FOLDER "config/maverick/wanted_music/"
 /// How loud the wanted music plays, in percent, before the player's ambience volume setting
 #define AMAS_WANTED_MUSIC_VOLUME 60
+/// How long the old tier's music takes to fade out when the tier changes
+#define AMAS_MUSIC_FADE_TIME (0.5 SECONDS)
+/// How many volume steps that fade takes
+#define AMAS_MUSIC_FADE_STEPS 5
 
 /// How often AMAS bodies look around for obvious threats, like a nuclear operative in full gear
 #define AMAS_THREAT_SCAN_INTERVAL (3 SECONDS)
@@ -238,6 +265,12 @@
 #define AMAS_UNATTENDED_RANGE 2
 /// The fine an AMAS officer writes for carrying a weapon without a permit, once it is put away
 #define AMAS_PERMIT_FINE 100
+/// How long someone told to leave a restricted room has to walk out, before a fine and then an arrest
+#define AMAS_TRESPASS_LEAVE_TIME (20 SECONDS)
+/// How long officers remember asking someone to leave. Coming back within it means a fine on sight.
+#define AMAS_TRESPASS_MEMORY (10 MINUTES)
+/// The fine for staying in, or coming back to, a room someone has no access to
+#define AMAS_TRESPASS_FINE 50
 
 // Combat skill. Each unit rolls how good a fighter it is, from a sluggish newbie up to a very robust human player.
 /// A target we have not gone for in this long is noticed afresh, and we have to react to it again
@@ -252,3 +285,5 @@
 #define AMAS_TELEMETRY_SUMMARY_TIME (5 MINUTES)
 /// Combat telemetry ignores a "reaction" longer than this. Past it, the person chose to wait.
 #define AMAS_TELEMETRY_MAX_REACTION (10 SECONDS)
+/// How often a patrolling AMAS body looks for real work to drop the patrol for
+#define AMAS_BETTER_TASK_CHECK_TIME (3 SECONDS)

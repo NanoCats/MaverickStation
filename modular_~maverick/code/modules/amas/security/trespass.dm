@@ -1,0 +1,326 @@
+/**
+ * Trespass: someone in a room their ID could not have opened the doors to.
+ *
+ * Officers work out which rooms are restricted the way a person would: by walking. Once a round, everywhere a person
+ * with no access at all could walk to from the hallways and maintenance is marked public. Any other room is restricted,
+ * and someone whose ID opens none of the locked doors on its edges is trespassing. Nobody is checked at red alert and up.
+ *
+ * It escalates slowly. First an officer asks them to leave. Staying past that, or coming back soon after, earns a fine,
+ * one star and a last chance. Staying past the last chance is refusing to leave, two stars, and the arrest starts.
+ */
+
+/datum/controller/subsystem/amas
+	/// Each area's ways in, worked out the first time someone is checked there: TRUE for a public room, else a list of door weakrefs
+	var/list/area_entry_cache = list()
+	/// Areas someone with no access could walk into from the hallways, found once a round. Null until the walk is done.
+	var/list/public_areas
+	/// For each public area, where the walk first got in, for an admin asking why a room counts as public
+	var/list/public_area_ways_in
+	/// Whether the walk that finds the public areas has started
+	var/public_walk_started = FALSE
+	/// When someone was last told to leave a restricted room, by weakref. Coming back soon after means a fine on sight.
+	var/list/trespass_warned = list()
+	/// Areas where nobody is ever checked for access, however their doors look. Not a global: the test build sits at the engine's limit on those.
+	var/list/never_restricted_areas
+
+/// Whether an area is one where nobody is ever checked for access
+/datum/controller/subsystem/amas/proc/is_never_restricted(area/place)
+	if(isnull(never_restricted_areas))
+		never_restricted_areas = typecacheof(list(
+			/area/station/maintenance,
+			/area/station/hallway,
+			/area/station/commons,
+			/area/station/security/prison,
+			/area/shuttle,
+			/area/space,
+		))
+	return is_type_in_typecache(place, never_restricted_areas)
+
+/// Whether a directional blocker on this tile closes the edge facing dir: a window, a railing, a closed window door
+/proc/amas_edge_closed_on(turf/spot, edge)
+	for(var/obj/thing in spot)
+		if(istype(thing, /obj/structure/window))
+			var/obj/structure/window/pane = thing
+			if(pane.fulltile || pane.dir == edge)
+				return TRUE
+		else if(istype(thing, /obj/structure/railing))
+			if(thing.density && thing.dir == edge)
+				return TRUE
+	return FALSE
+
+/**
+ * How someone with no access fares stepping from one tile onto its neighbour, dir away.
+ * Null when nobody walks across: a wall, a counter, a window or a closed shutter. TRUE when anyone can.
+ * Otherwise the list of doors in the way that want access. An airlock counts on the tile being stepped onto,
+ * since whoever stands on one has already got through it; a window door counts on whichever tile holds it.
+ */
+/proc/amas_edge(turf/from_turf, turf/to_turf, dir)
+	if(isnull(to_turf) || isclosedturf(to_turf) || isspaceturf(to_turf))
+		return null
+	// A table is a counter: a window door in it is for passing things across, not a way in
+	if((locate(/obj/structure/table) in from_turf) || (locate(/obj/structure/table) in to_turf))
+		return null
+	if(amas_edge_closed_on(from_turf, dir) || amas_edge_closed_on(to_turf, REVERSE_DIR(dir)))
+		return null
+	var/list/locked = list()
+	for(var/obj/machinery/door/window/windoor in from_turf)
+		if(windoor.dir == dir && windoor.requires_access())
+			locked += windoor
+	for(var/obj/thing in to_turf)
+		if(istype(thing, /obj/machinery/door/firedoor))
+			continue
+		if(istype(thing, /obj/machinery/door/poddoor))
+			if(thing.density)
+				return null
+			continue
+		if(istype(thing, /obj/machinery/door))
+			var/obj/machinery/door/door = thing
+			if(istype(door, /obj/machinery/door/window) && door.dir != REVERSE_DIR(dir))
+				continue
+			// The side we come from opens for anyone on an exit-only door
+			if(door.requires_access() && !(door.unres_sides & REVERSE_DIR(dir)))
+				locked += door
+			continue
+		if(istype(thing, /obj/structure/plasticflaps))
+			return null
+		if(thing.density && !(thing.flags_1 & ON_BORDER_1))
+			return null
+	return length(locked) ? locked : TRUE
+
+/// Whether a door wants any access at all
+/obj/machinery/door/proc/requires_access()
+	return length(req_access) || length(req_one_access)
+
+/// Whether someone with no access could be standing on a hallway or maintenance tile at all: not inside a locked
+/// airlock, and not on the plastic flaps of a MULEbot route, which lead into rooms no person walks through
+/proc/amas_can_stand_on(turf/spot)
+	for(var/obj/thing in spot)
+		if(istype(thing, /obj/structure/plasticflaps))
+			return FALSE
+		if(istype(thing, /obj/machinery/door/poddoor))
+			if(thing.density)
+				return FALSE
+			continue
+		if(istype(thing, /obj/machinery/door))
+			var/obj/machinery/door/door = thing
+			if(!istype(door, /obj/machinery/door/window) && !istype(door, /obj/machinery/door/firedoor) && door.requires_access())
+				return FALSE
+			continue
+		if(thing.density && !(thing.flags_1 & ON_BORDER_1))
+			return FALSE
+	return TRUE
+
+/// Walks out from the hallways and maintenance through every way that wants no access, and marks each area it reaches public
+/datum/controller/subsystem/amas/proc/find_public_areas()
+	public_walk_started = TRUE
+	var/list/reached = list()
+	var/list/queue = list()
+	for(var/area/place in GLOB.areas)
+		if(!istype(place, /area/station/maintenance) && !istype(place, /area/station/hallway) && !istype(place, /area/station/commons))
+			continue
+		for(var/turf/spot as anything in place.get_turfs_from_all_zlevels())
+			if(isclosedturf(spot) || !is_station_level(spot.z) || reached[spot])
+				continue
+			if(!amas_can_stand_on(spot))
+				continue
+			reached[spot] = TRUE
+			queue += spot
+	var/list/found = list()
+	var/list/ways_in = list()
+	var/index = 1
+	while(index <= length(queue))
+		var/turf/spot = queue[index]
+		index++
+		found[spot.loc] = TRUE
+		for(var/dir in GLOB.cardinals)
+			var/turf/next = get_step(spot, dir)
+			if(isnull(next) || reached[next])
+				continue
+			if(amas_edge(spot, next, dir) != TRUE)
+				continue
+			reached[next] = TRUE
+			queue += next
+			if(next.loc != spot.loc && isnull(ways_in[next.loc]))
+				ways_in[next.loc] = "from [get_area_name(spot, TRUE)] at [spot.x],[spot.y] going [dir2text(dir)]"
+		if(index % 500 == 0)
+			CHECK_TICK
+	public_areas = found
+	public_area_ways_in = ways_in
+	area_entry_cache = list()
+
+/**
+ * The ways into an area: TRUE when anyone could walk in, otherwise every door on its edges that wants access.
+ * An empty list means no locked door was found, which never counts as restricted. Until the round's walk is done,
+ * every area reads as public.
+ */
+/proc/amas_area_entries(area/place)
+	if(isnull(SSamas.public_areas))
+		if(!SSamas.public_walk_started)
+			INVOKE_ASYNC(SSamas, TYPE_PROC_REF(/datum/controller/subsystem/amas, find_public_areas))
+		return TRUE
+	if(SSamas.public_areas[place])
+		return TRUE
+	var/cached = SSamas.area_entry_cache[place]
+	if(!isnull(cached))
+		return cached
+	var/list/doors = list()
+	for(var/turf/inside as anything in place.get_turfs_from_all_zlevels())
+		if(isclosedturf(inside))
+			continue
+		for(var/dir in GLOB.cardinals)
+			var/turf/outside = get_step(inside, dir)
+			if(isnull(outside) || outside.loc == place || isclosedturf(outside))
+				continue
+			// The way in: stepping from outside onto the room's edge
+			var/edge = amas_edge(outside, inside, REVERSE_DIR(dir))
+			if(isnull(edge))
+				continue
+			if(islist(edge))
+				for(var/obj/machinery/door/door as anything in edge)
+					doors |= WEAKREF(door)
+			// An airlock mapped into the next room over still guards this one
+			for(var/obj/machinery/door/airlock/airlock in outside)
+				if(airlock.requires_access())
+					doors |= WEAKREF(airlock)
+	SSamas.area_entry_cache[place] = doors
+	return doors
+
+/// Whether someone stands in a room their ID could not have let them into
+/proc/amas_is_trespassing(mob/living/person)
+	if(!ishuman(person) || person.stat == DEAD || !is_station_level(person.z))
+		return FALSE
+	var/area/place = get_area(person)
+	if(isnull(place) || SSamas.is_never_restricted(place))
+		return FALSE
+	var/list/entries = amas_area_entries(place)
+	if(!islist(entries) || !length(entries))
+		return FALSE
+	if(iscarbon(person))
+		var/mob/living/carbon/carbon_person = person
+		if(carbon_person.handcuffed)
+			return FALSE
+	var/datum/record/crew/record = find_record(person.real_name)
+	if(record && record.wanted_status != WANTED_NONE)
+		return FALSE
+	var/obj/item/card/id/card = person.get_idcard(hand_first = TRUE)
+	var/list/access = card?.GetAccess()
+	for(var/datum/weakref/door_ref as anything in entries)
+		var/obj/machinery/door/door = door_ref.resolve()
+		// A door that is gone leaves a hole anyone could have walked through
+		if(QDELETED(door) || door.check_access_list(access))
+			return FALSE
+	return TRUE
+
+/**
+ * Asks someone to leave a room they have no access to, then fines them, then arrests them.
+ */
+/datum/amas_task/trespass_check
+	name = "Checking access"
+	continuous = TRUE
+	/// The room they should not be in
+	var/area/restricted_area
+	/// When we last told them to leave, or null while we walk over
+	var/told_at
+	/// Whether they already got the fine, so the next step is the arrest
+	var/fined = FALSE
+
+/datum/amas_task/trespass_check/Destroy()
+	restricted_area = null
+	return ..()
+
+/datum/amas_task/trespass_check/pick_target()
+	var/datum/amas_brain/security/officer = brain
+	if(SSamas.wanted_frozen || amas_weapons_free())
+		return FALSE
+	for(var/mob/living/person in view(AMAS_WITNESS_RANGE, officer.body))
+		if(person == officer.body || !amas_is_lawful_subject(person) || SSamas.brain_of(person))
+			continue
+		if(SSamas.stars_on(person) >= 2 || amas_trespass_handled(person))
+			continue
+		if(!amas_is_trespassing(person))
+			continue
+		target = person
+		restricted_area = get_area(person)
+		return TRUE
+	return FALSE
+
+/// Whether another officer is already dealing with this trespasser
+/proc/amas_trespass_handled(mob/living/person)
+	for(var/datum/amas_brain/brain as anything in SSamas.all_brains())
+		var/datum/amas_task/trespass_check/check = brain.current_task
+		if(istype(check) && check.target == person)
+			return TRUE
+	return FALSE
+
+/datum/amas_task/trespass_check/still_needed()
+	var/mob/living/person = target
+	if(QDELETED(person) || person.stat == DEAD || SSamas.stars_on(person) >= 2 || amas_weapons_free())
+		return FALSE
+	var/datum/amas_brain/security/officer = brain
+	if(!amas_is_trespassing(person) || get_area(person) != restricted_area)
+		if(told_at)
+			left(person)
+		return FALSE
+	// Out of sight, out of mind. Coming back soon after still earns the fine.
+	if(told_at && !(person in view(AMAS_WITNESS_RANGE, officer.body)))
+		officer.log_activity("Lost sight of [person] in [restricted_area.name].")
+		return FALSE
+	if(told_at && world.time - told_at >= AMAS_TRESPASS_LEAVE_TIME)
+		if(fined)
+			refuse(person)
+			return FALSE
+		fine(person)
+	return TRUE
+
+/datum/amas_task/trespass_check/do_job(mob/living/worker)
+	if(told_at)
+		return
+	var/mob/living/person = target
+	worker.face_atom(person)
+	var/warned_at = SSamas.trespass_warned[WEAKREF(person)]
+	if(warned_at && world.time - warned_at <= AMAS_TRESPASS_MEMORY)
+		fine(person, repeat = TRUE)
+		return
+	told_at = world.time
+	SSamas.trespass_warned[WEAKREF(person)] = world.time
+	worker.say(pick(
+		"You're not cleared for [restricted_area.name]. Please leave.",
+		"This is a restricted area. Your ID doesn't open these doors. Out you go, please.",
+		"Excuse me, you don't have access here. Please step out.",
+	), forced = "AMAS security")
+	brain.log_activity("Asked [person] to leave [restricted_area.name].")
+
+/// A fine and a star, and one last chance to leave
+/datum/amas_task/trespass_check/proc/fine(mob/living/person, repeat = FALSE)
+	var/datum/amas_brain/security/officer = brain
+	var/mob/living/worker = officer.body
+	told_at = world.time
+	fined = TRUE
+	SSamas.trespass_warned[WEAKREF(person)] = world.time
+	var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(person)
+	entry.add_charge("Trespassing", 1, worker.real_name)
+	entry.seen(person)
+	var/datum/crime/citation/citation = SSamas.issue_citation(person, "Trespassing in [restricted_area.name]", AMAS_TRESPASS_FINE, worker)
+	var/fine_text = citation ? "That's a [AMAS_TRESPASS_FINE] credit fine. " : ""
+	var/opener = repeat ? "I told you before, you can't be in here. " : "I asked you to leave. "
+	worker.say("[opener][fine_text]Leave now, or you're under arrest.", forced = "AMAS security")
+	officer.log_activity("Fined [person] for trespassing in [restricted_area.name][repeat ? " again" : ""].")
+
+/// They walked out. A trespass with a star and nothing worse is settled by the fine.
+/datum/amas_task/trespass_check/proc/left(mob/living/person)
+	var/datum/amas_brain/security/officer = brain
+	var/datum/amas_wanted/entry = SSamas.find_wanted(person)
+	if(entry && entry.stars <= 1)
+		entry.clear("[entry.name] left [restricted_area.name] when told")
+	officer.body.say(pick("Thank you.", "Appreciated. Stay out, please.", "Thanks. Have a good shift."), forced = "AMAS security")
+	officer.log_activity("[person] left [restricted_area.name].")
+
+/datum/amas_task/trespass_check/proc/refuse(mob/living/person)
+	var/datum/amas_brain/security/officer = brain
+	var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(person)
+	entry.add_charge("Refusing to leave a restricted area", 2, officer.body.real_name)
+	entry.seen(person)
+	officer.log_activity("[person] would not leave [restricted_area.name]. Arresting.")
+
+/datum/amas_task/trespass_check/describe()
+	return "asking [target] to leave [restricted_area?.name]"

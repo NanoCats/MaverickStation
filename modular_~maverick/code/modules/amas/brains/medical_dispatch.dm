@@ -96,9 +96,9 @@ GLOBAL_DATUM_INIT(amas_medical_watch, /datum/amas_medical_watch, new)
 		return FALSE
 	var/list/words = amas_message_words(message)
 	if(frequency == FREQ_MEDICAL)
-		if(!length(words & (GLOB.amas_medic_words | list("help"))))
+		if(!length(words & (SSamas.medic_words | list("help"))))
 			return FALSE
-	else if(!length(words & GLOB.amas_medic_address_words) || !length(words & GLOB.amas_medic_need_words))
+	else if(!length(words & SSamas.medic_address_words) || !length(words & SSamas.medic_need_words))
 		return FALSE
 	var/datum/weakref/key = WEAKREF(speaker)
 	if(world.time < caller_cooldowns[key])
@@ -124,15 +124,17 @@ GLOBAL_DATUM_INIT(amas_medical_watch, /datum/amas_medical_watch, new)
 	qdel(medic_call)
 	return TRUE
 
-/// Out loud or on the common channel, a call for a medic has to ask for one with these
-GLOBAL_LIST_INIT(amas_medic_address_words, list(
-	"medic", "medics", "doctor", "doc", "paramedic", "medical",
-))
+/datum/controller/subsystem/amas
+	/// Out loud or on the common channel, a call for a medic has to ask for one with these (an SSamas var, not a global: the test build sits at the engine limit on globals)
+	var/list/medic_address_words = list(
+		"medic", "medics", "doctor", "doc", "paramedic", "medical",
+	)
 
-/// Off the medical channel, a call for a medic also has to say they need one with one of these
-GLOBAL_LIST_INIT(amas_medic_need_words, list(
-	"help", "need", "needed", "hurt", "injured", "bleeding", "dying", "crit", "wounded", "emergency", "down", "quick", "please", "now",
-))
+/datum/controller/subsystem/amas
+	/// Off the medical channel, a call for a medic also has to say they need one with one of these (an SSamas var, not a global: the test build sits at the engine limit on globals)
+	var/list/medic_need_words = list(
+		"help", "need", "needed", "hurt", "injured", "bleeding", "dying", "crit", "wounded", "emergency", "down", "quick", "please", "now",
+	)
 
 /// Whether this AMAS body can read a crew monitor: cyborgs have one built in, the rest need a handheld one
 /proc/amas_has_crew_monitor(datum/amas_brain/brain)

@@ -48,6 +48,8 @@
 	var/list/activity_log = list()
 	/// What the body is doing right now, in plain words, for the panel and for ghosts who examine it
 	var/doing_text = "Starting up"
+	/// world.time we next look for real work while on patrol
+	var/next_better_task_check = 0
 
 /datum/amas_brain/New(mob/living/new_body, atom/new_home, datum/amas_watchdog/new_assignment, datum/job/new_job)
 	body = new_body
@@ -180,6 +182,9 @@
 		finish_task()
 		return
 
+	if(check_better_task())
+		return
+
 	// Some jobs are done from where we stand, like shooting
 	if(current_task.act_from_range(body))
 		return
@@ -279,13 +284,35 @@
 	qdel(body)
 
 /// Asks each task type, in priority order, for a job. Returns a new task or null.
-/datum/amas_brain/proc/find_task()
+/// With stop_at_type, only the task types listed before that one are asked.
+/datum/amas_brain/proc/find_task(stop_at_type)
 	for(var/task_type in task_types)
+		if(stop_at_type && ispath(task_type, stop_at_type))
+			return null
 		var/datum/amas_task/task = new task_type(src)
 		if(task.pick_target())
 			return task
 		qdel(task)
 	return null
+
+/**
+ * A patrol is what we do when there is nothing better to do, so it never holds us back from real work.
+ * Every few seconds on patrol we look for a job again, and drop the patrol for the first one we find.
+ * This is how a janitor stops for the mess it walks past, and a paramedic goes for a body it learned about mid-walk.
+ * Returns TRUE if we switched.
+ */
+/datum/amas_brain/proc/check_better_task()
+	if(!istype(current_task, /datum/amas_task/patrol) || current_task.ordered || world.time < next_better_task_check)
+		return FALSE
+	next_better_task_check = world.time + AMAS_BETTER_TASK_CHECK_TIME
+	var/datum/amas_task/better = find_task(/datum/amas_task/patrol)
+	if(isnull(better))
+		return FALSE
+	end_task()
+	current_task = better
+	reported_idle = FALSE
+	set_doing("[capitalize(better.describe())] ([get_reason()])")
+	return TRUE
 
 /// Gives the body a task right now, dropping whatever it was doing
 /datum/amas_brain/proc/give_task(datum/amas_task/task, ordered = FALSE)

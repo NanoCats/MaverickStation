@@ -44,6 +44,13 @@ export function OrbitContent(props) {
       content: data.alive,
       title: 'Alive',
     },
+    // MAVERICK EDIT BEGIN - every AMAS unit and automaton
+    {
+      color: 'teal',
+      content: data.amas,
+      title: 'AMAS',
+    },
+    // MAVERICK EDIT END
     {
       content: data.dead,
       title: 'Dead',
