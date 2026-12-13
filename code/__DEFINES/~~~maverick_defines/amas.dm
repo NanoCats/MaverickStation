@@ -317,3 +317,31 @@
 #define AMAS_MAX_TUBE_TRIPS 2
 /// Past this long in a transit tube pod, an AMAS body gets off at the next stop and plans again
 #define AMAS_TUBE_RIDE_LIMIT (3 MINUTES)
+
+// The supermatter, run by AMAS engineers when engineering has no players
+/// How long after roundstart AMAS waits before ordering an engine, so a player can still pick one
+#define AMAS_ENGINE_ORDER_GRACE (2 MINUTES)
+/// How long keying in the engine order takes
+#define AMAS_ENGINE_ORDER_TIME (6 SECONDS)
+/// How long each step of setting up the engine takes
+#define AMAS_ENGINE_STEP_TIME (3 SECONDS)
+/// How long laying each length of cable to the emitter takes
+#define AMAS_ENGINE_WIRE_TIME (1.5 SECONDS)
+/// How far from the crystal the engine's machines are looked for
+#define AMAS_ENGINE_RANGE 14
+/// How far out from the crystal an emitter's firing spot is looked for
+#define AMAS_ENGINE_FIRING_RANGE 8
+/// How many tiles of cable AMAS lays at most to wire an emitter in
+#define AMAS_ENGINE_CABLE_REACH 16
+/// The chamber needs at least this much gas on the crystal's tile before the emitter goes on
+#define AMAS_ENGINE_MIN_MOLES 50
+/// The chamber has to be at least this share nitrogen before the emitter goes on
+#define AMAS_ENGINE_MIN_NITROGEN 0.85
+/// The chamber has to be cooler than this, in kelvin, before the emitter goes on
+#define AMAS_ENGINE_MAX_START_TEMP (T0C + 60)
+/// Crystal damage at which AMAS shuts the emitters off
+#define AMAS_ENGINE_TRIP_DAMAGE 1
+/// How long AMAS waits after shutting the engine off before it may start it again
+#define AMAS_ENGINE_RESTART_DELAY (10 MINUTES)
+/// After shutting the engine off this many times in a round, AMAS leaves it to people
+#define AMAS_ENGINE_MAX_TRIPS 2

@@ -1,0 +1,136 @@
+/// AMAS engineers order the supermatter, set it up for a nitrogen start, start it only once the chamber is safe, and shut it off when it runs hot
+/datum/unit_test/amas_engine
+	priority = TEST_LONGER
+
+/datum/unit_test/amas_engine/Run()
+	var/obj/machinery/engine_choice/beacon = locate() in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/engine_choice)
+	if(isnull(beacon))
+		TEST_NOTICE(src, "This map has no engine choice beacon, so there is no supermatter to start.")
+		return
+	var/turf/center = get_turf(beacon)
+
+	// An engineering unit standing in the engine room
+	var/turf/open/floor/start_spot
+	for(var/turf/open/floor/spot in RANGE_TURFS(6, center))
+		if(!spot.is_blocked_turf() && amas_in_engine(spot) && get_area(spot) != get_area(center))
+			start_spot = spot
+			break
+	TEST_ASSERT_NOTNULL(start_spot, "There is no free floor in the engine room.")
+	var/datum/job/engineer_job = SSjob.get_job_type(/datum/job/station_engineer)
+	var/mob/living/carbon/human/engineer = create_amas_automaton(start_spot, engineer_job)
+	allocated += engineer
+	var/datum/amas_brain/engineering/automaton/brain = new(engineer, start_spot, null, engineer_job)
+	brain.paused = TRUE
+	brain.setup_body()
+	TEST_ASSERT(amas_may_run_engine(), "AMAS thinks engineering has players in a unit test.")
+
+	// Ordering the crystal at the beacon
+	var/datum/amas_task/choose_engine/order = new(brain)
+	order.target = beacon
+	order.start_job(engineer)
+	order.do_job(engineer)
+	TEST_ASSERT(beacon.deployment_timer_id, "The engine order did not start the beacon's countdown.")
+	TEST_ASSERT(!order.needs_job(beacon), "The beacon still wanted an order while counting down.")
+	qdel(order)
+	deltimer(beacon.deployment_timer_id)
+	beacon.deployment_timer_id = null
+	beacon.do_deploy(center, "Supermatter Crystal")
+	var/obj/machinery/power/supermatter_crystal/crystal = locate() in center
+	TEST_ASSERT_NOTNULL(crystal, "The beacon did not deploy a supermatter crystal.")
+	TEST_ASSERT_EQUAL(GLOB.main_supermatter_engine, crystal, "The deployed crystal is not the main engine.")
+
+	// Setting it up, step by step, until all that is left is waiting for the chamber
+	var/datum/amas_task/start_engine/setup = new(brain)
+	TEST_ASSERT(setup.pick_target(), "The engineer found nothing to do on a fresh supermatter.")
+	var/list/steps_seen = list()
+	for(var/i in 1 to 120)
+		if(!setup.still_needed())
+			break
+		steps_seen[setup.step] = TRUE
+		stand_next_to(engineer, setup.target)
+		setup.start_job(engineer)
+		setup.do_job(engineer)
+	TEST_ASSERT(!setup.still_needed(), "The engine setup never finished. Last step: [setup.step].")
+	TEST_ASSERT(steps_seen["canister"], "No nitrogen canister was connected.")
+	TEST_ASSERT(steps_seen["pump"], "No pump was switched on.")
+	TEST_ASSERT(steps_seen["weld"], "No emitter was welded down.")
+
+	var/list/pumps = list()
+	for(var/obj/machinery/atmospherics/components/binary/pump/pump in range(AMAS_ENGINE_RANGE, crystal))
+		pumps[pump.name] = pump.on
+	if("Gas to Chamber" in pumps)
+		TEST_ASSERT(pumps["Gas to Chamber"], "Gas to Chamber was left off.")
+	if("Chamber to Cooling" in pumps)
+		TEST_ASSERT(pumps["Chamber to Cooling"], "Chamber to Cooling was left off.")
+	if("Atmos to Loop" in pumps)
+		TEST_ASSERT(!pumps["Atmos to Loop"], "Station air was pumped into the engine loop.")
+	if("Cooling Bypass" in pumps)
+		TEST_ASSERT(!pumps["Cooling Bypass"], "The cooling bypass was switched on.")
+
+	var/list/spots = amas_engine_firing_spots(crystal)
+	var/obj/machinery/power/emitter/emitter
+	for(var/turf/spot as anything in spots)
+		emitter = amas_emitter_on_spot(spot, spots[spot])
+		if(emitter)
+			break
+	TEST_ASSERT_NOTNULL(emitter, "No emitter was set up aimed at the crystal.")
+	TEST_ASSERT(emitter.welded, "The emitter on the crystal was not welded down.")
+	TEST_ASSERT_NOTNULL(emitter.powernet, "The emitter on the crystal is not wired in.")
+
+	// The chamber starts as air: not enough nitrogen to start on
+	var/turf/open/crystal_turf = get_turf(crystal)
+	var/datum/gas_mixture/chamber_air = crystal_turf.return_air()
+	chamber_air.moles.Cut()
+	chamber_air.assert_gases(/datum/gas/nitrogen, /datum/gas/oxygen)
+	chamber_air.moles[/datum/gas/nitrogen] = 60
+	chamber_air.moles[/datum/gas/oxygen] = 40
+	chamber_air.temperature = T20C
+	TEST_ASSERT(!amas_engine_safe_to_start(crystal), "A chamber full of oxygen counted as safe to start.")
+	TEST_ASSERT(!emitter.active, "The emitter went on before the chamber was safe.")
+
+	// Once it is nitrogen, the engineer starts it
+	chamber_air.moles[/datum/gas/nitrogen] = 120
+	chamber_air.moles[/datum/gas/oxygen] = 0
+	TEST_ASSERT(amas_engine_safe_to_start(crystal), "A cool nitrogen chamber did not count as safe to start.")
+	TEST_ASSERT(setup.still_needed(), "The engineer did not go back to start a safe engine.")
+	TEST_ASSERT_EQUAL(setup.target, emitter, "The engineer went to start something other than the emitter.")
+	stand_next_to(engineer, emitter)
+	setup.start_job(engineer)
+	setup.do_job(engineer)
+	TEST_ASSERT(emitter.active, "The engineer did not turn the emitter on.")
+	TEST_ASSERT_EQUAL(SSamas.engine_ref?.resolve(), crystal, "AMAS is not watching the crystal it started.")
+	qdel(setup)
+
+	// It runs hot, and AMAS shuts it off and raises a power alarm
+	crystal.damage = 5
+	SSamas.watch_engine()
+	TEST_ASSERT(!emitter.active, "AMAS left the emitter on with the crystal taking damage.")
+	TEST_ASSERT_EQUAL(SSamas.engine_trips, 1, "The shutdown was not counted.")
+	TEST_ASSERT_NOTNULL(SSamas.engine_alarm, "No power alarm went up when AMAS shut the engine off.")
+	TEST_ASSERT(!SSamas.engine_may_start(crystal), "AMAS may start the engine again straight after shutting it off.")
+
+	// Leave the station as we found it, minus the beacon
+	SSamas.engine_trips = 0
+	SSamas.engine_tripped_at = 0
+	SSamas.engine_ref = null
+	QDEL_NULL(SSamas.engine_alarm)
+	emitter.active = FALSE
+	qdel(crystal)
+
+/// Puts the engineer on a free tile next to something, bringing along whatever it is dragging
+/datum/unit_test/amas_engine/proc/stand_next_to(mob/living/engineer, atom/thing)
+	var/atom/movable/pulled = engineer.pulling
+	var/turf/thing_turf = get_turf(thing)
+	for(var/turf/open/floor/spot in orange(1, thing_turf))
+		if(spot.is_blocked_turf(exclude_mobs = TRUE))
+			continue
+		engineer.forceMove(spot)
+		break
+	if(isnull(pulled))
+		return
+	for(var/turf/open/floor/spot in orange(1, engineer))
+		if(spot != thing_turf && !spot.is_blocked_turf(exclude_mobs = TRUE))
+			pulled.forceMove(spot)
+			break
+	if(engineer.pulling != pulled)
+		engineer.start_pulling(pulled)
