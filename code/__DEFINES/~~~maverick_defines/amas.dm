@@ -388,3 +388,16 @@
 #define AMAS_DOZE_SEARCH_TIME (15 SECONDS)
 /// How often security and medical units on standby look for work, since their calls cannot wait as long
 #define AMAS_DOZE_SEARCH_TIME_FAST (5 SECONDS)
+
+/// The station dock AMAS strike shuttles use: the one the CentCom ferry uses, while the ferry itself is away
+#define AMAS_STRIKE_SHUTTLE_DOCK "ferry_home"
+/// Once its team is done, how long the strike shuttle waits for stragglers before it leaves without them
+#define AMAS_STRIKE_SHUTTLE_STRAGGLER_WAIT (3 MINUTES)
+/// How long a strike shuttle may take to reach the station before the team gives up on it and pods in
+#define AMAS_STRIKE_SHUTTLE_ARRIVAL_LIMIT (2 MINUTES)
+/// How long a unit waits between telling the same rider to get off
+#define AMAS_STRIKE_SHUTTLE_WARN_COOLDOWN (5 SECONDS)
+/// Strike shuttle states
+#define AMAS_STRIKE_INBOUND "inbound"
+#define AMAS_STRIKE_DOCKED "docked"
+#define AMAS_STRIKE_OUTBOUND "outbound"

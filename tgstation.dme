@@ -10899,6 +10899,7 @@
 #include "modular_~maverick\code\modules\amas\security\off_duty.dm"
 #include "modular_~maverick\code\modules\amas\security\response.dm"
 #include "modular_~maverick\code\modules\amas\security\six_stars.dm"
+#include "modular_~maverick\code\modules\amas\security\strike_shuttle.dm"
 #include "modular_~maverick\code\modules\amas\security\threats.dm"
 #include "modular_~maverick\code\modules\amas\security\trespass.dm"
 #include "modular_~maverick\code\modules\amas\security\wanted.dm"

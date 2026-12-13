@@ -411,3 +411,46 @@
 	if(!was_on)
 		SSamas.stop_interaction_log()
 		TEST_ASSERT(isnull(SSamas.interaction_log_path), "Interaction telemetry did not stop.")
+
+/// A strike shuttle is a fresh ferry copy that fits the ferry's dock, takes a team aboard, and puts riders off
+/datum/unit_test/amas_strike_shuttle
+
+/datum/unit_test/amas_strike_shuttle/Run()
+	var/obj/docking_port/stationary/dock = SSshuttle.getDock(AMAS_STRIKE_SHUTTLE_DOCK)
+	if(isnull(dock))
+		TEST_NOTICE(src, "This map has no [AMAS_STRIKE_SHUTTLE_DOCK] dock. Strike teams pod in here.")
+		return
+	var/obj/docking_port/mobile/real_ferry = SSshuttle.getShuttle("ferry")
+	var/datum/amas_strike_shuttle/run = SSamas.build_strike_shuttle()
+	if(dock.get_docked())
+		TEST_ASSERT(isnull(run), "A strike shuttle was built while the ferry dock was taken.")
+		return
+	TEST_ASSERT(run, "No ferry template fits the ferry dock.")
+	TEST_ASSERT(run.shuttle != real_ferry, "The strike shuttle is the real ferry.")
+	TEST_ASSERT_EQUAL(run.shuttle.canDock(dock), SHUTTLE_CAN_DOCK, "The strike shuttle does not fit the ferry dock.")
+	for(var/turf/spot as anything in run.shuttle_turfs())
+		TEST_ASSERT(!(locate(/obj/machinery/computer/shuttle) in spot), "The strike shuttle kept a flight console anyone could use.")
+
+	var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(amas_test_person(run_loc_floor_bottom_left, "Shuttle Target"))
+	run.board_team(entry, 2, /datum/amas_brain/security/reinforcement, AMAS_MAXTAC_SQUAD_ROLES)
+	var/list/crew = run.crew_bodies()
+	TEST_ASSERT_EQUAL(length(crew), 2, "The team did not board.")
+	for(var/mob/living/member as anything in crew)
+		allocated += member
+		TEST_ASSERT(run.is_aboard(member), "A team member is not aboard.")
+		var/datum/amas_brain/brain = SSamas.brain_of(member)
+		TEST_ASSERT(brain.check_doze(), "A team member did not sit tight on the way in.")
+
+	var/list/floors = run.free_floors()
+	var/mob/living/carbon/human/stowaway = allocate(/mob/living/carbon/human/consistent, pick(floors))
+	run.keep_riders_off(TRUE)
+	TEST_ASSERT(!run.is_aboard(stowaway), "A rider stayed aboard the strike shuttle.")
+
+	run.state = AMAS_STRIKE_DOCKED
+	for(var/mob/living/member as anything in crew)
+		var/datum/amas_brain/security/reinforcement/brain = SSamas.brain_of(member)
+		brain.leaving = TRUE
+	TEST_ASSERT(run.ready_to_leave(), "The shuttle would not leave with its whole team aboard.")
+	qdel(run)
+	TEST_ASSERT(isnull(SSamas.strike_shuttle), "The strike shuttle was not cleared.")
+	amas_test_reset_wanted()
