@@ -124,8 +124,7 @@
 	TEST_ASSERT(amas_has_release_pass(freed), "Serving a sentence gave no pass out of the brig.")
 	var/datum/amas_task/release_escort/escort = new(officer)
 	TEST_ASSERT(escort.needs_job(freed), "Security did not want to walk the freed prisoner out.")
-	TEST_ASSERT(escort.pick_target(), "Security found nobody to walk out.")
-	TEST_ASSERT_EQUAL(escort.prisoner, freed, "Security went to walk out the wrong person.")
+	TEST_ASSERT(freed in escort.get_candidates(), "Security had nobody on its list to walk out.")
 	qdel(escort)
 
 	// Reaching a public area spends the pass

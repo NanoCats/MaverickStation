@@ -44,7 +44,12 @@
 	last_hit_at = world.time
 	if(!isliving(attacker) || attacker == body)
 		return
-	INVOKE_ASYNC(src, PROC_REF(handle_attack), attacker, attack_flags)
+	INVOKE_ASYNC(src, PROC_REF(handle_attack_after_landing), attacker, attack_flags)
+
+/// Lets the hit land first, so its damage is on the books when we weigh it
+/datum/amas_brain/proc/handle_attack_after_landing(mob/living/offender, attack_flags)
+	sleep(1)
+	handle_attack(offender, attack_flags)
 
 /datum/amas_brain/proc/on_body_damaged(datum/source, damage, damagetype)
 	SIGNAL_HANDLER
@@ -112,10 +117,6 @@
 	if(amas_is_wildlife(offender) || SSamas.brain_of(offender))
 		return
 	if(emag_master_ref?.resolve() == offender)
-		return
-	// Let the hit land first, so its damage is on the books
-	sleep(1)
-	if(QDELETED(offender) || QDELETED(body))
 		return
 	SSamas.note_hit(offender, body)
 	add_grievance(offender, attack_flags)
