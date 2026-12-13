@@ -42,7 +42,9 @@
 		return 0
 	. = 0
 	for(var/charge in entry.charges)
-		if(findtext(charge, "] Murder"))
+		// Charges read "hh:mm:ss Crime (reporter)"
+		var/crime_start = findtext(charge, " ") + 1
+		if(findtext(charge, "Murder", crime_start, crime_start + length("Murder")))
 			.++
 
 /// Whether this person is left dead: the Justice Enforcer Team was sent for them, or they killed enough people
