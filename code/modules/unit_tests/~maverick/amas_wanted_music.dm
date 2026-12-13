@@ -4,7 +4,7 @@
 /datum/unit_test/amas_wanted_music/Run()
 	amas_test_reset_wanted()
 	for(var/tier in list(AMAS_MUSIC_LOW, AMAS_MUSIC_MID, AMAS_MUSIC_HIGH, AMAS_MUSIC_LOCKON))
-		TEST_ASSERT_NOTNULL(GLOB.amas_wanted_music_shipped[tier], "No loop ships for the [tier] tier.")
+		TEST_ASSERT_NOTNULL(amas_wanted_music_shipped(tier), "No loop ships for the [tier] tier.")
 		TEST_ASSERT(isfile(SSamas.wanted_music_file(tier)), "The [tier] tier has no music to play.")
 		if(!SSamas.wanted_music_custom[tier])
 			TEST_ASSERT(SSamas.wanted_music_bar(tier) > 0, "The shipped [tier] loop has no bar length to time a change by.")

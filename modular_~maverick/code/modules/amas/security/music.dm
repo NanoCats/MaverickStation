@@ -14,23 +14,33 @@
  *
  * The music follows the player's ambience volume setting, and does not play at all when that is off.
  */
-GLOBAL_LIST_INIT(amas_wanted_music_shipped, list(
-	AMAS_MUSIC_LOW = 'modular_~maverick/sound/amas/wanted/low.ogg',
-	AMAS_MUSIC_MID = 'modular_~maverick/sound/amas/wanted/mid.ogg',
-	AMAS_MUSIC_HIGH = 'modular_~maverick/sound/amas/wanted/high.ogg',
-	AMAS_MUSIC_LOCKON = 'modular_~maverick/sound/amas/wanted/lockon.ogg',
-))
+/// The loop that ships for a tier. These are procs, not global lists, because the test build sits at the engine's limit on global variables.
+/proc/amas_wanted_music_shipped(tier)
+	switch(tier)
+		if(AMAS_MUSIC_LOW)
+			return 'modular_~maverick/sound/amas/wanted/low.ogg'
+		if(AMAS_MUSIC_MID)
+			return 'modular_~maverick/sound/amas/wanted/mid.ogg'
+		if(AMAS_MUSIC_HIGH)
+			return 'modular_~maverick/sound/amas/wanted/high.ogg'
+		if(AMAS_MUSIC_LOCKON)
+			return 'modular_~maverick/sound/amas/wanted/lockon.ogg'
 
-/// How long one bar of each shipped loop lasts, in deciseconds, so a change can wait for the next bar line
-GLOBAL_LIST_INIT(amas_wanted_music_bar_length, list(
-	AMAS_MUSIC_LOW = (240 / 120) SECONDS,
-	AMAS_MUSIC_MID = (240 / 130) SECONDS,
-	AMAS_MUSIC_HIGH = (240 / 105) SECONDS,
-	AMAS_MUSIC_LOCKON = (240 / 174) SECONDS,
-))
+/// How long one bar of a tier's shipped loop lasts, in deciseconds, so a change can wait for the next bar line
+/proc/amas_wanted_music_bar_length(tier)
+	switch(tier)
+		if(AMAS_MUSIC_LOW)
+			return (240 / 120) SECONDS
+		if(AMAS_MUSIC_MID)
+			return (240 / 130) SECONDS
+		if(AMAS_MUSIC_HIGH)
+			return (240 / 105) SECONDS
+		if(AMAS_MUSIC_LOCKON)
+			return (240 / 174) SECONDS
+	return 0
 
 /// The tiers, quietest first
-GLOBAL_LIST_INIT(amas_wanted_music_order, list(AMAS_MUSIC_LOW, AMAS_MUSIC_MID, AMAS_MUSIC_HIGH, AMAS_MUSIC_LOCKON))
+#define AMAS_WANTED_MUSIC_TIERS list(AMAS_MUSIC_LOW, AMAS_MUSIC_MID, AMAS_MUSIC_HIGH, AMAS_MUSIC_LOCKON)
 
 /// File types a server's own wanted music may use
 #define AMAS_WANTED_MUSIC_EXTENSIONS list("ogg", "mp3", "wav")
@@ -70,7 +80,7 @@ GLOBAL_LIST_INIT(amas_wanted_music_order, list(AMAS_MUSIC_LOW, AMAS_MUSIC_MID, A
 	for(var/name in entries)
 		if(amas_music_file_for(name, "stinger"))
 			wanted_music_stinger = file("[AMAS_WANTED_MUSIC_FOLDER][name]")
-	for(var/tier in GLOB.amas_wanted_music_shipped)
+	for(var/tier in AMAS_WANTED_MUSIC_TIERS)
 		var/list/found = list()
 		for(var/name in entries)
 			if(name == "[tier]/")
@@ -83,7 +93,7 @@ GLOBAL_LIST_INIT(amas_wanted_music_order, list(AMAS_MUSIC_LOW, AMAS_MUSIC_MID, A
 			wanted_music_custom[tier] = TRUE
 			log_game("AMAS: [length(found)] custom wanted music [length(found) == 1 ? "track" : "tracks"] for the [tier] tier.")
 		else
-			found += GLOB.amas_wanted_music_shipped[tier]
+			found += amas_wanted_music_shipped(tier)
 		wanted_music_files[tier] = found
 
 /// The music for a tier: one of the server's own files if any were dropped in, the shipped loop otherwise
@@ -96,7 +106,7 @@ GLOBAL_LIST_INIT(amas_wanted_music_order, list(AMAS_MUSIC_LOW, AMAS_MUSIC_MID, A
 /datum/controller/subsystem/amas/proc/wanted_music_bar(tier)
 	if(isnull(wanted_music_files))
 		load_wanted_music()
-	return wanted_music_custom[tier] ? 0 : GLOB.amas_wanted_music_bar_length[tier]
+	return wanted_music_custom[tier] ? 0 : amas_wanted_music_bar_length(tier)
 
 /// The host's volume trim for a tier, in decibels, from the config
 /proc/amas_wanted_music_trim(tier)
@@ -194,7 +204,8 @@ GLOBAL_LIST_INIT(amas_wanted_music_order, list(AMAS_MUSIC_LOW, AMAS_MUSIC_MID, A
 
 /// Where a tier sits, quietest first, to tell a change up from a change down
 /proc/amas_music_rank(tier)
-	return GLOB.amas_wanted_music_order.Find(tier)
+	var/list/tiers = AMAS_WANTED_MUSIC_TIERS
+	return tiers.Find(tier)
 
 /// Plays the right music for this person's stars. A change of tier waits for the next bar line of the loop playing.
 /datum/amas_wanted/proc/update_music(client/viewer)
@@ -270,3 +281,4 @@ GLOBAL_LIST_INIT(amas_wanted_music_order, list(AMAS_MUSIC_LOW, AMAS_MUSIC_MID, A
 	SSamas?.refresh_wanted_music(client)
 
 #undef AMAS_WANTED_MUSIC_EXTENSIONS
+#undef AMAS_WANTED_MUSIC_TIERS

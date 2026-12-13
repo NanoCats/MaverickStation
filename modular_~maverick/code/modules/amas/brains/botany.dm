@@ -243,11 +243,13 @@ GLOBAL_LIST_INIT(amas_crop_words, list(
 	"watermelons" = /obj/item/seeds/watermelon,
 ))
 
-/// Words that show someone is talking to botany, so a crop they name is a request
-GLOBAL_LIST_INIT(amas_botany_call_words, list("botany", "botanist", "botanists", "hydroponics", "hydro", "gardener", "garden", "farmer"))
+/datum/controller/subsystem/amas
+	/// Words that show someone is talking to botany, so a crop they name is a request (an SSamas var, not a global: the test build sits at the engine limit on globals)
+	var/list/botany_call_words = list("botany", "botanist", "botanists", "hydroponics", "hydro", "gardener", "garden", "farmer")
 
-/// Words that turn a cook naming a crop into a request
-GLOBAL_LIST_INIT(amas_botany_ask_words, list("need", "needs", "want", "more", "grow", "send", "bring", "please", "low", "short", "out", "some"))
+/datum/controller/subsystem/amas
+	/// Words that turn a cook naming a crop into a request (an SSamas var, not a global: the test build sits at the engine limit on globals)
+	var/list/botany_ask_words = list("need", "needs", "want", "more", "grow", "send", "bring", "please", "low", "short", "out", "some")
 
 /// The crops a message asks botany for. Anyone can ask by talking to botany. A cook only has to ask for a crop.
 /proc/amas_crops_in_message(message, from_cook = FALSE)
@@ -258,9 +260,9 @@ GLOBAL_LIST_INIT(amas_botany_ask_words, list("need", "needs", "want", "more", "g
 	for(var/word in words)
 		if(!length(word))
 			continue
-		if(word in GLOB.amas_botany_call_words)
+		if(word in SSamas.botany_call_words)
 			called = TRUE
-		if(word in GLOB.amas_botany_ask_words)
+		if(word in SSamas.botany_ask_words)
 			asked = TRUE
 		var/crop = GLOB.amas_crop_words[word]
 		if(crop)

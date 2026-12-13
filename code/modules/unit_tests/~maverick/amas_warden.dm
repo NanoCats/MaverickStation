@@ -154,7 +154,7 @@
 		if(isnull(place) || amas_area_named_in("help, someone is attacking me in the [place.name]!") != place)
 			continue
 		// A room called something like "Security Office" would trip the call words by itself
-		if(length(amas_message_words(place.name) & (GLOB.amas_address_words | GLOB.amas_trouble_words | GLOB.amas_medic_words | GLOB.amas_medic_address_words | GLOB.amas_medic_need_words)))
+		if(length(amas_message_words(place.name) & (SSamas.address_words | SSamas.trouble_words | SSamas.medic_words | SSamas.medic_address_words | SSamas.medic_need_words)))
 			continue
 		room_spot = amas_spot_in_area(place, start.z)
 		if(room_spot)
@@ -211,7 +211,7 @@
 		var/area/place = GLOB.areas_by_type[area_type]
 		if(isnull(place) || amas_area_named_in("I need a medic in the [place.name]") != place)
 			continue
-		if(length(amas_message_words(place.name) & (GLOB.amas_address_words | GLOB.amas_trouble_words | GLOB.amas_medic_words | GLOB.amas_medic_address_words | GLOB.amas_medic_need_words)))
+		if(length(amas_message_words(place.name) & (SSamas.address_words | SSamas.trouble_words | SSamas.medic_words | SSamas.medic_address_words | SSamas.medic_need_words)))
 			continue
 		room_spot = amas_spot_in_area(place, start.z)
 		if(room_spot)

@@ -9,21 +9,26 @@
  * one star and a last chance. Staying past the last chance is refusing to leave, two stars, and the arrest starts.
  */
 
-/// Areas where nobody is ever checked for access, however their doors look
-GLOBAL_LIST_INIT(amas_never_restricted_areas, typecacheof(list(
-	/area/station/maintenance,
-	/area/station/hallway,
-	/area/station/commons,
-	/area/station/security/prison,
-	/area/shuttle,
-	/area/space,
-)))
-
 /datum/controller/subsystem/amas
 	/// Each area's ways in, worked out the first time someone is checked there: TRUE for a public room, else a list of door weakrefs
 	var/list/area_entry_cache = list()
 	/// When someone was last told to leave a restricted room, by weakref. Coming back soon after means a fine on sight.
 	var/list/trespass_warned = list()
+	/// Areas where nobody is ever checked for access, however their doors look. Not a global: the test build sits at the engine's limit on those.
+	var/list/never_restricted_areas
+
+/// Whether an area is one where nobody is ever checked for access
+/datum/controller/subsystem/amas/proc/is_never_restricted(area/place)
+	if(isnull(never_restricted_areas))
+		never_restricted_areas = typecacheof(list(
+			/area/station/maintenance,
+			/area/station/hallway,
+			/area/station/commons,
+			/area/station/security/prison,
+			/area/shuttle,
+			/area/space,
+		))
+	return is_type_in_typecache(place, never_restricted_areas)
 
 /// Whether a door on this spot stands between two neighbouring tiles, the second one dir from the first
 /proc/amas_door_between(turf/from_turf, turf/to_turf, dir)
@@ -97,7 +102,7 @@ GLOBAL_LIST_INIT(amas_never_restricted_areas, typecacheof(list(
 	if(!ishuman(person) || person.stat == DEAD || !is_station_level(person.z))
 		return FALSE
 	var/area/place = get_area(person)
-	if(isnull(place) || is_type_in_typecache(place, GLOB.amas_never_restricted_areas))
+	if(isnull(place) || SSamas.is_never_restricted(place))
 		return FALSE
 	var/list/entries = amas_area_entries(place)
 	if(!islist(entries) || !length(entries))
