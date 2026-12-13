@@ -1,9 +1,23 @@
 /// A protean given a nuke ops MODsuit by an outfit wears it switched on, sealed and in the suit's own look
 /datum/unit_test/protean_nukie_suit
 
+/// The lone op full kit, minus the uplink, implants and base loading that post_equip does
 /datum/outfit/protean_nukie_suit_test
 	name = "Protean nukie suit test"
+	uniform = /obj/item/clothing/under/syndicate
+	shoes = /obj/item/clothing/shoes/combat
+	gloves = /obj/item/clothing/gloves/combat
+	ears = /obj/item/radio/headset/syndicate/alt
+	glasses = /obj/item/clothing/glasses/night
+	mask = /obj/item/clothing/mask/gas/syndicate
 	back = /obj/item/mod/control/pre_equipped/nuclear
+	r_pocket = /obj/item/tank/internals/emergency_oxygen/engi
+	internals_slot = ITEM_SLOT_RPOCKET
+	belt = /obj/item/storage/belt/military
+	box = /obj/item/storage/box/survival/syndie
+	backpack_contents = list(
+		/obj/item/pen/edagger = 1,
+	)
 
 /datum/unit_test/protean_nukie_suit/Run()
 	var/mob/living/carbon/human/consistent/operative = allocate(/mob/living/carbon/human/consistent)
