@@ -17,6 +17,11 @@
 	TEST_ASSERT(!amas_music_file_for("lockon.ogg", AMAS_MUSIC_LOW), "lockon.ogg counted as low tier music.")
 	TEST_ASSERT(!amas_music_file_for("lowkey.ogg", AMAS_MUSIC_LOW), "lowkey.ogg counted as low tier music.")
 	TEST_ASSERT(!amas_music_file_for("low.txt", AMAS_MUSIC_LOW), "A text file counted as music.")
+	TEST_ASSERT(amas_music_file_for("Medium.ogg", AMAS_MUSIC_MID), "Medium.ogg did not count as mid tier music.")
+	TEST_ASSERT(amas_music_file_for("low.ogg.ogg", AMAS_MUSIC_LOW), "A doubled extension did not count.")
+	TEST_ASSERT(amas_music_file_for("Lock-On.ogg", AMAS_MUSIC_LOCKON), "Lock-On.ogg did not count as lock-on music.")
+	TEST_ASSERT(!amas_music_file_for("medic.ogg", AMAS_MUSIC_MID), "medic.ogg counted as mid tier music.")
+	TEST_ASSERT(amas_music_folder_for("Medium/", AMAS_MUSIC_MID), "A Medium folder did not count for the mid tier.")
 	TEST_ASSERT(amas_music_rank(AMAS_MUSIC_LOCKON) > amas_music_rank(AMAS_MUSIC_HIGH), "Lock on does not rank above high.")
 
 	var/mob/living/carbon/human/suspect = amas_test_person(run_loc_floor_bottom_left, "Music Test")

@@ -43,3 +43,7 @@
 /datum/config_entry/number/maverick_amas_irredeemable_kills
 	default = 3
 	min_val = 0
+
+/// Records how players deal with AMAS units, and what the units decide, to amas_interactions.log in the round's log folder. For test builds.
+/datum/config_entry/flag/maverick_amas_interaction_telemetry
+	default = FALSE

@@ -23,7 +23,7 @@
 	var/client/owner = player_client || spawned.client
 	return owner?.prefs?.read_preference(/datum/preference/choiced/maverick_trait_gear) || TRAIT_GEAR_WEAR
 
-/// Puts trait gear the player does not want worn into their bag, or deletes it
+/// Puts trait gear the player does not want worn into their bag. If the bag is full, the gear is deleted.
 /proc/handle_unwanted_trait_gear(mob/living/spawned, obj/item/gear, choice)
 	if(QDELETED(gear) || choice == TRAIT_GEAR_WEAR)
 		return
@@ -59,7 +59,7 @@
 		if(!living_mob.equip_to_storage(wallet, ITEM_SLOT_BACK, indirect_action = TRUE))
 			qdel(wallet)
 
-/// Scryers move your neck item to make room. With the pref off, the scryer goes in the bag and the neck item stays put.
+/// Scryers move your neck item to make room. With "bag" the scryer goes in the bag and the neck item stays put. With "none" no scryer spawns.
 /datum/station_trait/scryers/on_job_after_spawn(datum/source, datum/job/job, mob/living/spawned, client/player_client)
 	var/choice = get_trait_gear_choice(spawned, player_client)
 	if(choice == TRAIT_GEAR_WEAR)

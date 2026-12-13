@@ -11,7 +11,7 @@
  */
 /obj/machinery/amas_ai_core
 	name = "AMAS core"
-	desc = "A Micron Control Systems station intelligence, installed by AMAS to manage the station when no AI is on duty. It looks happy to see you."
+	desc = "The station intelligence itself, built by Micron Control Systems and installed by Nanotrasen to run the station when no AI is on duty. It looks happy to see you."
 	icon = 'modular_~maverick/icons/mob/silicon/amas_ai.dmi'
 	icon_state = "ai-girl"
 	density = TRUE

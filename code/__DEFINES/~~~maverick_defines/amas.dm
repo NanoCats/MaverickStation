@@ -155,6 +155,8 @@
 #define AMAS_REPAIRED_HEALTH 0.95
 /// How often a unit looks at its own damage
 #define AMAS_REPAIR_CHECK_TIME (10 SECONDS)
+/// Below this share of its health, a unit pulls out of a fight to get fixed
+#define AMAS_RETREAT_HEALTH 0.3
 /// How long a unit waits in Robotics for a repair that never comes
 #define AMAS_REPAIR_WAIT_LIMIT (5 MINUTES)
 /// How long a walking body stays on one turf before it works out what is in its way
@@ -371,3 +373,31 @@
 #define AMAS_HOLSTER_CALM_TIME (15 SECONDS)
 /// How far a body looks for somewhere to run from a threat
 #define AMAS_FLEE_RANGE 9
+
+/// Shortest and longest wait between a clown automaton's pranks
+#define AMAS_CLOWN_PRANK_MIN (3 MINUTES)
+#define AMAS_CLOWN_PRANK_MAX (6 MINUTES)
+/// How long a clown automaton's lube stays on the floor
+#define AMAS_CLOWN_LUBE_TIME (30 SECONDS)
+
+/// How close a player or ghost has to be to keep an AMAS unit awake
+#define AMAS_DOZE_RANGE 10
+/// How long a unit with no real work has to be alone before it settles into standby
+#define AMAS_DOZE_AFTER (30 SECONDS)
+/// How often a unit on standby looks for real work, by default
+#define AMAS_DOZE_SEARCH_TIME (15 SECONDS)
+/// How often security and medical units on standby look for work, since their calls cannot wait as long
+#define AMAS_DOZE_SEARCH_TIME_FAST (5 SECONDS)
+
+/// The station dock AMAS strike shuttles use: the one the CentCom ferry uses, while the ferry itself is away
+#define AMAS_STRIKE_SHUTTLE_DOCK "ferry_home"
+/// Once its team is done, how long the strike shuttle waits for stragglers before it leaves without them
+#define AMAS_STRIKE_SHUTTLE_STRAGGLER_WAIT (3 MINUTES)
+/// How long a strike shuttle may take to reach the station before the team gives up on it and pods in
+#define AMAS_STRIKE_SHUTTLE_ARRIVAL_LIMIT (2 MINUTES)
+/// How long a unit waits between telling the same rider to get off
+#define AMAS_STRIKE_SHUTTLE_WARN_COOLDOWN (5 SECONDS)
+/// Strike shuttle states
+#define AMAS_STRIKE_INBOUND "inbound"
+#define AMAS_STRIKE_DOCKED "docked"
+#define AMAS_STRIKE_OUTBOUND "outbound"

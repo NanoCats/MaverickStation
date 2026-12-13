@@ -204,6 +204,17 @@ GLOBAL_LIST_INIT(amas_lines, list(
 		"Structural integrity compromised. Proceeding to Robotics.", "Damage exceeds tolerance. Seeking maintenance.",
 		"This unit requires repairs.", "Diagnostics critical. Rerouting to Robotics.",
 	),
+	// Nearly broken, pulling out of a fight to get fixed
+	"retreat" = list(
+		"I can't take much more of this. Falling back!", "I'm done, I'm done! Pulling out!", "Too hot, I need repairs!",
+		"Okay, you win this one. I'm out.", "I'm barely holding together. Backing off!", "Retreating! Somebody cover me!",
+	),
+	"retreat_borg" = list(
+		"Critical damage. Withdrawing.", "Unit integrity failing. Disengaging.", "Retreating for emergency repairs.",
+	),
+	"retreat_security" = list(
+		"Officer down, nearly. Falling back!", "I'm hit bad. Pulling back, keep them pinned!", "Can't hold, retreating to get patched!",
+	),
 	// Someone is in our way
 	"excuse_me" = list(
 		"Excuse me!", "Coming through!", "Pardon me, can I squeeze past?", "Mind letting me by?",
@@ -250,6 +261,19 @@ GLOBAL_LIST_INIT(amas_lines, list(
 	"mining_depart" = list(
 		"Off to the rock pile!", "Mining shuttle departing for the outpost.", "Heading down to dig. Back soon!",
 		"Time to make some money.", "Ore won't mine itself!",
+	),
+	// Clown test target
+	"clown_honk" = list(
+		"HONK!", "Honk honk!", "HONK HONK!", "Hey, wanna hear a joke? Honk!", "Smile! Honk!", "Got your nose! Honk!",
+		"Knock knock! Honk!", "Hee hee! Honk!", "Did you hear that? HONK!", "Pull my finger! Honk!",
+	),
+	"clown_hurt" = list(
+		"Ow! Honk!", "Hey, no fair!", "Ouch! Is that any way to treat a clown?", "Waaah! Honk...", "My nose! My beautiful nose!",
+		"Tough crowd!", "Honk?! Honk!", "I'm telling the HoP!", "Everybody's a critic!",
+	),
+	"clown_flee" = list(
+		"Help! Mime attack!", "Nope! Honk!", "Run away! Honk honk!", "I didn't do it! Honk!", "Exit, stage left!",
+		"Not the face! Not the face!",
 	),
 	// MaxTac, target left the level
 	"stand_down_offlevel" = list(

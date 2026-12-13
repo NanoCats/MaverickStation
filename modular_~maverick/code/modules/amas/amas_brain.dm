@@ -58,6 +58,18 @@
 	var/datum/amas_tube_trip/tube_trip
 	/// How many tube trips we took toward each target, keyed by REF(), so a target past the tubes is not chased forever
 	var/list/tube_trips_tried = list()
+	/// Whether this body stands still on standby when nobody is near enough to see it, to spare the server. Dispatchers and strike teams never do.
+	var/can_doze = TRUE
+	/// How often we look for real work while on standby
+	var/doze_search_time = AMAS_DOZE_SEARCH_TIME
+	/// Set while on standby: nobody near, no real work
+	var/dozing = FALSE
+	/// world.time since nobody has been near us, or 0 while someone is
+	var/alone_since = 0
+	/// world.time we next look for real work while on standby
+	var/next_doze_search = 0
+	/// Server time this brain has used thinking, in milliseconds, for the panel
+	var/think_ms = 0
 
 /datum/amas_brain/New(mob/living/new_body, atom/new_home, datum/amas_watchdog/new_assignment, datum/job/new_job)
 	body = new_body
@@ -150,6 +162,7 @@
 /// Anyone who looks at the body can tell a program runs it, not a person. Its health, charge and task are in the observe menu.
 /datum/amas_brain/proc/on_body_examined(datum/source, mob/user, list/examine_list)
 	SIGNAL_HANDLER
+	wake_up()
 	if(body.stat == DEAD || body.client)
 		return
 	examine_list += span_notice(examine_line())
@@ -233,11 +246,23 @@
 			set_doing("Paused by an admin")
 		return
 	was_paused = FALSE
+	var/started_at = TICK_USAGE_REAL
+	think()
+	var/spent = TICK_USAGE_TO_MS(started_at)
+	think_ms += spent
+	SSamas.think_ms += spent
+	if(dozing)
+		SSamas.dozing_ticks++
 
+/// One tick of the brain's work, once we know the body can work
+/datum/amas_brain/proc/think()
 	if(ride_tube())
 		return
 
 	if(check_recall())
+		return
+
+	if(check_doze())
 		return
 
 	// Grabbing a gun that was knocked out of our hands comes before anything else
@@ -407,6 +432,7 @@
 
 /// Gives the body a task right now, dropping whatever it was doing
 /datum/amas_brain/proc/give_task(datum/amas_task/task, ordered = FALSE)
+	wake_up()
 	end_task()
 	task.ordered = ordered
 	current_task = task

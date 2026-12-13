@@ -129,8 +129,8 @@
 	TEST_ASSERT(istype(SSamas.automatons[first], /datum/amas_brain/medical), "A hired doctor did not get the medical brain.")
 	TEST_ASSERT_EQUAL(length(SSamas.get_staff(/datum/job/doctor)), 2, "Hired doctors were not counted as staff.")
 
-	var/datum/job/clown = SSjob.get_job_type(/datum/job/clown)
-	var/mob/living/carbon/human/filler = SSamas.hire_automaton(clown, run_loc_floor_bottom_left)
+	var/datum/job/mime = SSjob.get_job_type(/datum/job/mime)
+	var/mob/living/carbon/human/filler = SSamas.hire_automaton(mime, run_loc_floor_bottom_left)
 	allocated += filler
 	TEST_ASSERT(istype(SSamas.automatons[filler], /datum/amas_brain/generic), "A job with no AMAS work did not get the generic brain.")
 
