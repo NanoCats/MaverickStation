@@ -173,10 +173,15 @@
 				continue
 			// The way in: stepping from outside onto the room's edge
 			var/edge = amas_edge(outside, inside, REVERSE_DIR(dir))
-			if(!islist(edge))
+			if(isnull(edge))
 				continue
-			for(var/obj/machinery/door/door as anything in edge)
-				doors |= WEAKREF(door)
+			if(islist(edge))
+				for(var/obj/machinery/door/door as anything in edge)
+					doors |= WEAKREF(door)
+			// An airlock mapped into the next room over still guards this one
+			for(var/obj/machinery/door/airlock/airlock in outside)
+				if(airlock.requires_access())
+					doors |= WEAKREF(airlock)
 	SSamas.area_entry_cache[place] = doors
 	return doors
 
