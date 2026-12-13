@@ -6,6 +6,10 @@
 		var/obj/item/clothing/under/sensor_test/under = new(spot)
 		person.equip_to_slot_or_del(under, ITEM_SLOT_ICLOTHING)
 		under.set_sensor_mode(sensor_mode)
+		// Crew wear their ID, which is the name a crew monitor shows
+		var/obj/item/card/id/advanced/card = new(spot)
+		card.registered_name = new_name
+		person.equip_to_slot_or_del(card, ITEM_SLOT_ID)
 	return person
 
 /// An AMAS automaton for a job, with its brain driven by hand

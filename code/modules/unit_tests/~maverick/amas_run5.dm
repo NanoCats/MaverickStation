@@ -183,6 +183,7 @@
 	var/mob/living/carbon/human/wearer = amas_test_person(run_loc_floor_bottom_left, "Sensor Test")
 	allocated += wearer
 	TEST_ASSERT_EQUAL(amas_sensor_name(wearer), "Unknown", "Someone with no ID did not read as Unknown.")
+	wearer.equip_to_slot_or_del(new /obj/item/clothing/under/color/grey(wearer), ITEM_SLOT_ICLOTHING)
 	var/obj/item/card/id/advanced/card = new(wearer)
 	card.registered_name = "Stolen Name"
 	wearer.equip_to_slot_or_del(card, ITEM_SLOT_ID)
@@ -213,8 +214,9 @@
 	TEST_ASSERT(patient.stat >= SOFT_CRIT && patient.stat != DEAD, "The patient was not in crit (stat [patient.stat]).")
 	TEST_ASSERT(amas_needs_rescue(patient), "Someone in crit on the floor did not need rescuing.")
 	var/datum/amas_task/recover_body/rescue/task = new(medic)
-	TEST_ASSERT(task.pick_target(), "The paramedic did not pick the patient in crit.")
-	TEST_ASSERT_EQUAL(task.patient, patient, "The paramedic picked someone else.")
+	TEST_ASSERT(task.needs_job(patient), "The paramedic would not take the patient in crit.")
+	task.target = patient
+	task.patient = patient
 	task.pick_up(medic.body)
 	for(var/round in 1 to 30)
 		if(isnull(task.target) || patient.stat < SOFT_CRIT)

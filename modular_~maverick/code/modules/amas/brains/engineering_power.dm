@@ -72,15 +72,19 @@
 		return TRUE
 	return isspaceturf(spot) && !isnull(locate(/obj/structure/lattice) in spot)
 
+/// Whether a tile is open space with nothing to stand on yet
+/proc/amas_needs_lattice(turf/spot)
+	return isspaceturf(spot) && isnull(locate(/obj/structure/lattice) in spot)
+
 /// Whether a tile needs a rod laid to make a catwalk before cable can go on it
 /proc/amas_needs_catwalk(turf/spot)
 	return isspaceturf(spot) && isnull(locate(/obj/structure/lattice/catwalk) in spot)
-
+/// Whether a unit can stand on a tile out on a job in space: floor, a door it can open, or open space with lattice to hold on to. With build, open space counts too, since the unit can lay lattice there first.
 /// Whether a unit can stand on a tile out on a job in space: floor, a door it can open, or open space with lattice to hold on to
-/proc/amas_eva_walkable(turf/spot)
+/proc/amas_eva_walkable(turf/spot, build = FALSE)
 	if(isnull(spot) || !isopenturf(spot))
 		return FALSE
-	if(isspaceturf(spot) && isnull(locate(/obj/structure/lattice) in spot))
+	if(!build && isspaceturf(spot) && isnull(locate(/obj/structure/lattice) in spot))
 		return FALSE
 	var/list/doors = list()
 	for(var/obj/machinery/door/door in spot)
@@ -164,7 +168,7 @@
  * The tiles to walk from one tile to the one next to another, out in space or in, without the station's pathfinding.
  * Returns them in order, not counting either end, or null if there is no way within reach.
  */
-/proc/amas_eva_path(turf/from, turf/destination, max_length = AMAS_CABLE_GAP_MAX * 2)
+/proc/amas_eva_path(turf/from, turf/destination, max_length = AMAS_CABLE_GAP_MAX * 2, build = FALSE)
 	if(isnull(from) || isnull(destination))
 		return null
 	if(get_dist(from, destination) <= 1)
@@ -179,7 +183,7 @@
 		var/turf/current = queue[index++]
 		for(var/direction in GLOB.cardinals)
 			var/turf/next = get_step(current, direction)
-			if(isnull(next) || came_from[next] || next == destination || !amas_eva_walkable(next))
+			if(isnull(next) || came_from[next] || next == destination || !amas_eva_walkable(next, build))
 				continue
 			came_from[next] = current
 			depth[next] = depth[current] + 1
@@ -350,6 +354,9 @@
 		return TRUE
 	if(!worker.Adjacent(target) && get_turf(worker) != target)
 		return FALSE
+	if(amas_needs_lattice(target))
+		tool_type = /obj/item/stack/rods
+		return FALSE
 	if((target in gap) && !is_wired(target))
 		tool_type = amas_needs_catwalk(target) ? /obj/item/stack/rods : /obj/item/stack/cable_coil
 		return FALSE
@@ -372,6 +379,9 @@
 		var/list/turf/next_gap = find_gap(console)
 		if(length(next_gap))
 			var/list/turf/path = amas_eva_path(here, next_gap[1])
+			// A row cut off by open space: lay lattice out to it, the way anyone with rods would
+			if(isnull(path) && get_rods())
+				path = amas_eva_path(here, next_gap[1], build = TRUE)
 			if(!isnull(path))
 				gap = next_gap
 				route = path + next_gap
@@ -382,13 +392,23 @@
 	give_up(worker)
 
 /datum/amas_task/wire_solars/start_job(mob/living/worker)
-	if(amas_needs_catwalk(target))
+	if(amas_needs_lattice(target))
+		worker.visible_message(span_notice("[worker] starts laying a lattice out into space."))
+	else if(amas_needs_catwalk(target))
 		worker.visible_message(span_notice("[worker] starts laying rods across the lattice."))
 	else
 		worker.visible_message(span_notice("[worker] starts laying cable."))
 
 /datum/amas_task/wire_solars/do_job(mob/living/worker)
 	var/turf/spot = target
+	if(amas_needs_lattice(spot))
+		var/obj/item/stack/rods/lattice_rods = get_rods()
+		if(isnull(lattice_rods) || !lattice_rods.use(1))
+			give_up(worker, "out of rods")
+			return
+		new /obj/structure/lattice(spot)
+		playsound(spot, 'sound/items/weapons/genhit.ogg', 50, TRUE)
+		return
 	if(!isturf(spot) || is_wired(spot))
 		return
 	if(amas_needs_catwalk(spot))

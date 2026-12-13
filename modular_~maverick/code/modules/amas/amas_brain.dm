@@ -70,8 +70,8 @@
 	RegisterSignal(body, COMSIG_QDELETING, PROC_REF(on_body_deleted))
 	RegisterSignal(body, COMSIG_ATOM_EXAMINE, PROC_REF(on_body_examined))
 	START_PROCESSING(SSprocessing, src)
-	setup_body()
 	give_body_hud()
+	setup_body()
 	log_activity("Online. [assignment ? "Assigned to [LOWER_TEXT(assignment.name)]." : "No assignment."]")
 
 /datum/amas_brain/Destroy()
@@ -121,6 +121,10 @@
  * finishes, so its z-level signal is left behind and the next observe throws a runtime. Build the HUD up front.
  */
 /datum/amas_brain/proc/give_body_hud()
+	amas_give_hud(body)
+
+/// Gives a mob with no player a HUD of its own, the one a player would get on login
+/proc/amas_give_hud(mob/living/body)
 	if(body.hud_used || !body.hud_type)
 		return
 	body.set_hud_used(new body.hud_type(body))
