@@ -180,3 +180,173 @@
 	var/list/minds = get_crewmember_minds()
 	TEST_ASSERT(!(null in minds), "The crew mind list picked up a null from an automaton's record.")
 	GLOB.manifest.remove(janitor.body.real_name)
+
+/// The clown automaton pulls pranks, answers to security for them, and nobody is charged for roughing it up
+/datum/unit_test/amas_clown
+
+/datum/unit_test/amas_clown/Run()
+	amas_test_reset_wanted()
+	TEST_ASSERT_EQUAL(GLOB.amas_job_brains[/datum/job/clown], /datum/amas_brain/clown, "Clowns do not get the clown brain.")
+	var/turf/start = run_loc_floor_bottom_left
+	var/datum/amas_brain/clown/clown = amas_test_responder(start, /datum/job/clown, /datum/amas_brain/clown)
+	var/datum/amas_brain/janitor/janitor = amas_test_responder(run_loc_floor_top_right, /datum/job/janitor, /datum/amas_brain/janitor)
+	allocated += list(clown.body, janitor.body)
+	clown.paused = TRUE
+	janitor.paused = TRUE
+	TEST_ASSERT(!amas_above_the_law(clown.body), "Security would leave the clown alone.")
+	TEST_ASSERT(amas_above_the_law(janitor.body), "Security would go after a janitor automaton.")
+
+	var/turf/spot = get_turf(clown.body)
+	TEST_ASSERT(isopenturf(spot), "The clown is not standing on open ground but on [spot.type].")
+	for(var/prank in list("graffiti", "peel", "lube"))
+		clown.next_prank_at = 0
+		var/datum/amas_task/prank/task = new(clown)
+		task.prank = prank
+		task.target = spot
+		task.do_job(clown.body)
+		TEST_ASSERT(clown.next_prank_at > world.time, "The clown can pull another prank ([prank]) right away.")
+		qdel(task)
+	TEST_ASSERT_NOTNULL(locate(/obj/effect/decal/cleanable/crayon) in spot, "The clown's graffiti is not on the floor.")
+	var/turf/open/beside = locate(spot.x + 1, spot.y, spot.z)
+	TEST_ASSERT(beside.GetComponent(/datum/component/wet_floor), "The clown's lube did not wet the floor next to it.")
+
+	var/mob/living/carbon/human/bully = amas_test_person(locate(start.x + 1, start.y + 1, start.z), "Clown Bully")
+	allocated += bully
+	clown.turn_hostile(bully)
+	TEST_ASSERT_EQUAL(SSamas.stars_on(bully), 0, "Roughing up the clown got someone charged.")
+	for(var/obj/effect/decal/cleanable/crayon/drawing in spot)
+		qdel(drawing)
+	for(var/obj/item/grown/bananapeel/peel in range(1, spot))
+		qdel(peel)
+	for(var/turf/open/wet in range(1, spot))
+		wet.ClearWet()
+	amas_test_reset_wanted()
+
+/// Staying out of sight long enough ends a lock-on, but the charges stand at five stars for the next officer who sees you
+/datum/unit_test/amas_escape_lock_on
+
+/datum/unit_test/amas_escape_lock_on/Run()
+	amas_test_reset_wanted()
+	var/mob/living/carbon/human/runner = amas_test_person(run_loc_floor_bottom_left, "Escape Test")
+	allocated += runner
+	var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(runner)
+	entry.stars = AMAS_STARS_MAX
+	entry.active = TRUE
+	entry.locked_on = TRUE
+	entry.reinforcements_sent = TRUE
+	entry.last_seen_at = world.time
+	TEST_ASSERT(!entry.escape_lock_on(), "A lock-on ended while the target was still in sight.")
+	entry.last_seen_at = world.time - AMAS_BANNER_GONE_AFTER - 1
+	TEST_ASSERT(entry.escape_lock_on(), "A lock-on did not end once the target got away.")
+	TEST_ASSERT(!entry.locked_on, "The entry is still locked on.")
+	TEST_ASSERT_EQUAL(entry.stars, AMAS_STARS_REINFORCEMENTS, "Getting away did not leave the target at five stars.")
+	TEST_ASSERT_EQUAL(SSamas.find_wanted(runner), entry, "Getting away dropped the charges.")
+	amas_test_reset_wanted()
+
+/// Taking an officer's sidearm, from its hands or off the floor after knocking it loose, is a crime
+/datum/unit_test/amas_sidearm_theft
+
+/datum/unit_test/amas_sidearm_theft/Run()
+	amas_test_reset_wanted()
+	var/turf/start = run_loc_floor_bottom_left
+	var/datum/amas_brain/security/officer = amas_test_responder(start, /datum/job/security_officer, /datum/amas_brain/security)
+	allocated += officer.body
+	officer.paused = TRUE
+	var/mob/living/carbon/human/thief = amas_test_person(locate(start.x + 1, start.y, start.z), "Sidearm Thief")
+	allocated += thief
+	var/obj/item/melee/baton/security/loaded/baton = allocate(/obj/item/melee/baton/security/loaded, start)
+	officer.body.drop_all_held_items()
+	TEST_ASSERT(officer.body.put_in_hands(baton), "The officer could not hold a baton.")
+	officer.body.dropItemToGround(baton)
+	baton.pickup(thief)
+	TEST_ASSERT_EQUAL(SSamas.stars_on(thief), 3, "Picking up an officer's dropped baton was not charged as theft.")
+	amas_test_reset_wanted()
+
+/// Officers know a real gun from a toy or a disabler, and fire the armory gun they drew when lethal force is called for
+/datum/unit_test/amas_armory_guns
+
+/datum/unit_test/amas_armory_guns/Run()
+	var/turf/start = run_loc_floor_bottom_left
+	var/obj/item/gun/energy/disabler/disabler = allocate(/obj/item/gun/energy/disabler, start)
+	var/obj/item/gun/energy/ionrifle/ion = allocate(/obj/item/gun/energy/ionrifle, start)
+	var/obj/item/gun/energy/laser/laser = allocate(/obj/item/gun/energy/laser, start)
+	var/obj/item/gun/ballistic/automatic/pistol/pistol = allocate(/obj/item/gun/ballistic/automatic/pistol, start)
+	TEST_ASSERT(!amas_is_real_gun(disabler), "A disabler counted as a real gun.")
+	TEST_ASSERT(!amas_is_real_gun(ion), "An ion rifle counted as a real gun.")
+	TEST_ASSERT(amas_is_real_gun(laser), "A laser gun did not count as a real gun.")
+	TEST_ASSERT(amas_is_real_gun(pistol), "A pistol did not count as a real gun.")
+
+	var/datum/amas_brain/security/officer = amas_test_responder(start, /datum/job/security_officer, /datum/amas_brain/security)
+	allocated += officer.body
+	officer.paused = TRUE
+	var/mob/living/carbon/human/person = officer.body
+	TEST_ASSERT(istype(person.s_store, /obj/item/gun), "The officer's gun is not holstered where people can see it.")
+	officer.body.drop_all_held_items()
+	TEST_ASSERT(officer.body.put_in_hands(laser), "The officer could not take the laser gun.")
+	officer.armory_gun_ref = WEAKREF(laser)
+	officer.stow(laser)
+	TEST_ASSERT_EQUAL(officer.get_gun(TRUE), laser, "The officer did not reach for its armory gun for lethal force.")
+	TEST_ASSERT(officer.get_gun(FALSE) != laser, "The officer used its armory gun for a less-lethal shot.")
+
+/// A body with nothing real to do and nobody around stands by, and anything that needs it wakes it
+/datum/unit_test/amas_standby
+
+/datum/unit_test/amas_standby/Run()
+	var/turf/start = run_loc_floor_bottom_left
+	var/datum/amas_brain/generic/idler = amas_test_responder(start, /datum/job/assistant, /datum/amas_brain/generic)
+	allocated += idler.body
+	idler.next_order_check = world.time + 1 HOURS
+	TEST_ASSERT(!idler.check_doze(), "A body stood by the moment it found itself alone.")
+	TEST_ASSERT(idler.alone_since, "Being alone was not noted.")
+	idler.alone_since = world.time - AMAS_DOZE_AFTER - 1
+	TEST_ASSERT(idler.check_doze(), "A body alone with nothing to do did not stand by.")
+	TEST_ASSERT(idler.dozing, "The body is not marked as on standby.")
+	TEST_ASSERT(isnull(idler.current_task), "The body kept patrolling on standby.")
+
+	var/mob/living/carbon/human/viewer = allocate(/mob/living/carbon/human/consistent, locate(start.x + 1, start.y, start.z))
+	SEND_SIGNAL(idler.body, COMSIG_ATOM_EXAMINE, viewer, list())
+	TEST_ASSERT(!idler.dozing, "Being examined did not wake the body.")
+
+	idler.alone_since = world.time - AMAS_DOZE_AFTER - 1
+	idler.check_doze()
+	TEST_ASSERT(idler.dozing, "The body did not go back on standby.")
+	idler.give_task(new /datum/amas_task/patrol(idler))
+	TEST_ASSERT(!idler.dozing, "An order did not wake the body.")
+	TEST_ASSERT(!idler.check_doze(), "A body with an order stood by.")
+
+	var/datum/amas_brain/security/warden/warden = amas_test_responder(locate(start.x + 2, start.y, start.z), /datum/job/warden, /datum/amas_brain/security/warden)
+	allocated += warden.body
+	warden.alone_since = world.time - AMAS_DOZE_AFTER - 1
+	TEST_ASSERT(!warden.check_doze(), "The warden stood by. Dispatch never sleeps.")
+
+/// Measures what standby saves: a dozen idle bodies thinking awake, then on standby
+/datum/unit_test/amas_standby_cost
+
+/datum/unit_test/amas_standby_cost/Run()
+	var/turf/start = run_loc_floor_bottom_left
+	var/list/datum/amas_brain/brains = list()
+	for(var/i in 1 to 12)
+		var/datum/amas_brain/generic/idler = amas_test_responder(locate(start.x + (i % 4), start.y + round(i / 4), start.z), /datum/job/assistant, /datum/amas_brain/generic)
+		allocated += idler.body
+		idler.next_order_check = world.time + 1 HOURS
+		brains += idler
+	for(var/datum/amas_brain/brain as anything in brains)
+		brain.can_doze = FALSE
+	var/started_at = TICK_USAGE_REAL
+	for(var/tick in 1 to 20)
+		for(var/datum/amas_brain/brain as anything in brains)
+			brain.process(1)
+	var/awake_ms = TICK_USAGE_TO_MS(started_at)
+	for(var/datum/amas_brain/brain as anything in brains)
+		brain.can_doze = TRUE
+		brain.alone_since = world.time - AMAS_DOZE_AFTER - 1
+		brain.check_doze()
+		TEST_ASSERT(brain.dozing, "An idle body did not stand by.")
+	started_at = TICK_USAGE_REAL
+	for(var/tick in 1 to 20)
+		for(var/datum/amas_brain/brain as anything in brains)
+			brain.process(1)
+	var/dozing_ms = TICK_USAGE_TO_MS(started_at)
+	TEST_NOTICE(src, "AMAS standby cost: 12 idle bodies x 20 ticks took [round(awake_ms, 0.01)] ms awake and [round(dozing_ms, 0.01)] ms on standby.")
+	for(var/datum/amas_brain/brain as anything in brains)
+		brain.stop_moving()

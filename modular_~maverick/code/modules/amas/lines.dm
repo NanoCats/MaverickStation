@@ -251,6 +251,19 @@ GLOBAL_LIST_INIT(amas_lines, list(
 		"Off to the rock pile!", "Mining shuttle departing for the outpost.", "Heading down to dig. Back soon!",
 		"Time to make some money.", "Ore won't mine itself!",
 	),
+	// Clown test target
+	"clown_honk" = list(
+		"HONK!", "Honk honk!", "HONK HONK!", "Hey, wanna hear a joke? Honk!", "Smile! Honk!", "Got your nose! Honk!",
+		"Knock knock! Honk!", "Hee hee! Honk!", "Did you hear that? HONK!", "Pull my finger! Honk!",
+	),
+	"clown_hurt" = list(
+		"Ow! Honk!", "Hey, no fair!", "Ouch! Is that any way to treat a clown?", "Waaah! Honk...", "My nose! My beautiful nose!",
+		"Tough crowd!", "Honk?! Honk!", "I'm telling the HoP!", "Everybody's a critic!",
+	),
+	"clown_flee" = list(
+		"Help! Mime attack!", "Nope! Honk!", "Run away! Honk honk!", "I didn't do it! Honk!", "Exit, stage left!",
+		"Not the face! Not the face!",
+	),
 	// MaxTac, target left the level
 	"stand_down_offlevel" = list(
 		"Target's off this level. Pulling out.", "Lost them here. Heading for extraction.",

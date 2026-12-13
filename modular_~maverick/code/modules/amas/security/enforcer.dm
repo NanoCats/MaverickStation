@@ -131,37 +131,6 @@
 		return gun
 	return fallback
 
-/// Swaps in a fresh magazine from our kit when a gun runs dry, and racks it. Returns TRUE if the gun can fire.
-/datum/amas_brain/security/enforcer/proc/reload(obj/item/gun/ballistic/gun)
-	if(gun.can_shoot())
-		return TRUE
-	if(gun.internal_magazine || isnull(gun.accepted_magazine_type))
-		return FALSE
-	if(gun.magazine?.ammo_count())
-		gun.rack(body)
-		return gun.can_shoot()
-	var/obj/item/ammo_box/magazine/fresh
-	for(var/obj/item/ammo_box/magazine/mag in body.get_all_contents())
-		if(mag != gun.magazine && istype(mag, gun.accepted_magazine_type) && mag.ammo_count())
-			fresh = mag
-			break
-	if(isnull(fresh))
-		return FALSE
-	if(gun.magazine)
-		var/obj/item/ammo_box/magazine/spent = gun.magazine
-		gun.magazine = null
-		spent.forceMove(body.drop_location())
-	fresh.forceMove(body)
-	gun.magazine = fresh
-	fresh.forceMove(gun)
-	playsound(gun, gun.load_sound, gun.load_sound_volume, gun.load_sound_vary)
-	gun.chamber_round()
-	if(!gun.chambered)
-		gun.rack(body)
-	gun.update_appearance()
-	body.visible_message(span_warning("[body] slaps a fresh magazine into [gun]."))
-	return gun.can_shoot()
-
 /// Puts something we hold away in our kit, or drops it if there is no room
 /datum/amas_brain/security/enforcer/proc/stash(obj/item/held)
 	if(HAS_TRAIT(held, TRAIT_NODROP))
