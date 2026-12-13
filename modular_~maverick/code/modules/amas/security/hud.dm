@@ -153,6 +153,11 @@
 		return
 	if(banner_state && banner)
 		viewer.screen |= list(banner, banner_text)
+	// Someone who stopped being a ghost keeps the images ghosts were shown, so take the stars over people's heads away
+	if(!isobserver(new_mob))
+		for(var/datum/amas_wanted/entry as anything in wanted)
+			if(entry.observer_marker_image)
+				viewer.images -= entry.observer_marker_image
 	if(!isliving(new_mob))
 		return
 	for(var/datum/amas_wanted/entry as anything in wanted)
