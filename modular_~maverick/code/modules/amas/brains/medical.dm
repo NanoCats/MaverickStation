@@ -438,7 +438,7 @@
 	log_combat(worker, patient, "revived (AMAS)")
 	brain.log_activity("Revived [patient].")
 	if(amas_is_criminal(patient) && amas_in_brig_infirmary(patient))
-		worker.say(pick("Prisoner's breathing again. Stay on that bed.", "You're alive, and you're in custody. Don't move.", "Back with us. Security will be with you shortly."))
+		worker.say(brain.amas_line("prisoner_revived"))
 
 /// Puts the body in the morgue tray we opened when we started
 /datum/amas_task/recover_body/proc/store(mob/living/worker)

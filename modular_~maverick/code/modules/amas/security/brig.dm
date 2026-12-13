@@ -38,11 +38,21 @@ GLOBAL_LIST_INIT(amas_contraband_types, typecacheof(list(
 		taken += held
 	for(var/obj/item/worn in list(prisoner.back, prisoner.belt, prisoner.s_store, prisoner.l_store, prisoner.r_store, prisoner.wear_id, prisoner.ears, prisoner.wear_suit, prisoner.gloves, prisoner.head))
 		taken += worn
-	// Plasmamen keep their helmet, and nobody loses the tank they breathe from
+	// Plasmamen keep their helmet, nobody loses the tank they breathe from, and a protean is its suit, so it keeps that.
+	// Anything stuck to them, like a cursed item or a body part, stays too.
 	for(var/obj/item/kept in taken.Copy())
-		if(kept == prisoner.internal || istype(kept, /obj/item/clothing/head/helmet/space/plasmaman))
+		if(kept == prisoner.internal || istype(kept, /obj/item/clothing/head/helmet/space/plasmaman) || amas_is_part_of(kept, prisoner))
 			taken -= kept
 	return taken
+
+/// Whether an item is part of someone and cannot come off them: a protean's suit, or anything that will not be dropped
+/proc/amas_is_part_of(obj/item/item, mob/living/carbon/human/wearer)
+	if(HAS_TRAIT(item, TRAIT_NODROP))
+		return TRUE
+	if(!isprotean(wearer))
+		return FALSE
+	var/datum/species/protean/species = wearer.dna?.species
+	return istype(item, /obj/item/mod/control/pre_equipped/protean) || (istype(species) && item == species.species_modsuit)
 
 /// The closest evidence locker to a spot in the brig, or failing that any other locker in a security room
 /proc/amas_evidence_locker(turf/near)
@@ -103,6 +113,16 @@ GLOBAL_LIST_INIT(amas_contraband_types, typecacheof(list(
 		else
 			item.forceMove(locker || evidence || here)
 			to_locker++
+	// A protean keeps its suit, but not the weapons stashed in it
+	if(isprotean(prisoner))
+		for(var/obj/item/kept as anything in list(prisoner.back))
+			if(isnull(kept) || !amas_is_part_of(kept, prisoner))
+				continue
+			for(var/obj/item/hidden in kept.get_all_contents() - kept)
+				if(istype(hidden, /obj/item/mod) || hidden.loc == prisoner || !amas_is_contraband(hidden, prisoner))
+					continue
+				hidden.forceMove(evidence || here)
+				to_evidence++
 	if(locker && to_locker)
 		var/obj/structure/closet/secure_closet/brig/brig_locker = locker
 		brig_locker.locked = TRUE

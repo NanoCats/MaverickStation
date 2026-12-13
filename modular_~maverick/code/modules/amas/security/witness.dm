@@ -138,20 +138,11 @@
 
 /// What a witness shouts as it grabs its radio
 /datum/amas_brain/proc/witness_line(mob/living/offender, crime)
-	if(iscyborg(body))
-		return pick("Infraction recorded. Notifying security.", "Contacting station security.", "Incident logged. Transmitting to security.")
-	switch(department)
-		if(DEPARTMENT_SCIENCE)
-			return pick("Good heavens, what are you doing?!", "Security! We need security in here!", "Oh no. Oh no no no. Security!")
-		if(DEPARTMENT_MEDICAL)
-			return pick("Hey! Stop that! Security!", "I'm calling this in!", "Security, we have an assault!")
-	return pick("Hey! Security!", "I'm calling security!", "Somebody help! Security!", "That's it, I'm calling this in!")
+	return amas_line("witness")
 
 /// What a witness shouts on seeing an obvious threat, like a nuclear operative
 /datum/amas_brain/proc/threat_line(callout)
-	if(iscyborg(body))
-		return pick("Hostile identified: [LOWER_TEXT(callout)]. Alerting security.", "Threat detected. Notifying security.")
-	return pick("[capitalize(LOWER_TEXT(callout))]! Security!", "Oh no, it's a [LOWER_TEXT(callout)]!", "[callout]! [callout]!")
+	return amas_line("threat_spot", amas_callout_fill(callout))
 
 /// Security's radio, for witnesses and officers. It speaks from where the speaker stands, so a jammer or dead telecomms stops it.
 /datum/controller/subsystem/amas/proc/security_radio(atom/movable/speaker, message)

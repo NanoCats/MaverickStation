@@ -437,7 +437,7 @@
 	if(!sheltering)
 		sheltering = TRUE
 		brain.log_activity("Sheltering from \the [storm.name] in the outpost.")
-		brain.body.say(pick("Storm coming, heading inside.", "Weather's turning. Waiting it out indoors.", "Ash storm inbound. Taking cover."))
+		brain.body.say(brain.amas_line("storm"))
 	brain.set_doing("Sheltering from \the [storm.name] in the lavaland outpost ([brain.get_reason()])")
 	return TRUE
 
@@ -665,7 +665,7 @@
 			if(result == "success")
 				playsound(console, 'sound/machines/terminal/terminal_button07.ogg', 45, TRUE)
 				if(send_to == AMAS_MINING_AWAY_DOCK)
-					worker.say(pick("Off to the rock pile!", "Mining shuttle departing for the outpost.", "Heading down to dig. Back soon!"))
+					worker.say(brain.amas_line("mining_depart"))
 				brain.log_activity("Sent the mining shuttle toward [send_to == AMAS_MINING_HOME_DOCK ? "the station" : "the lavaland outpost"].")
 				log_game("AMAS: [worker.real_name] sent the mining shuttle toward [send_to] using [console] at [AREACOORD(console)].")
 			travel_action = TRAVEL_WAIT

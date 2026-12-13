@@ -41,7 +41,7 @@
 	var/datum/amas_task/serve_master/serve = new(src)
 	serve.target = master
 	give_task(serve)
-	body.say(pick("New directive accepted.", "Awaiting your orders.", "Primary user updated."), forced = "AMAS emagged")
+	body.say(amas_line("emag_accept"), forced = "AMAS emagged")
 
 /// The hacked software gives out: weapons locked away, laws restored, a reboot, then back to work
 /datum/amas_brain/proc/emag_crash()

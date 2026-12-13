@@ -149,6 +149,22 @@
 #define AMAS_GRIEVANCE_DECAY (45 SECONDS)
 /// How long a unit stays hostile after the last hit
 #define AMAS_HOSTILE_TIME (2 MINUTES)
+/// Below this share of its health a unit goes to Robotics once the fight is over
+#define AMAS_SEEK_REPAIR_HEALTH 0.5
+/// A unit waiting in Robotics goes back to work at this share of its health
+#define AMAS_REPAIRED_HEALTH 0.95
+/// How often a unit looks at its own damage
+#define AMAS_REPAIR_CHECK_TIME (10 SECONDS)
+/// How long a unit waits in Robotics for a repair that never comes
+#define AMAS_REPAIR_WAIT_LIMIT (5 MINUTES)
+/// How long a walking body stays on one turf before it works out what is in its way
+#define AMAS_STUCK_TIME (3 SECONDS)
+/// How often a body looks at its department's order console
+#define AMAS_ORDER_CHECK_TIME (1 MINUTES)
+/// How long a body remembers something knocked out of its hands, to go back for it
+#define AMAS_KNOCKED_LOOSE_MEMORY (30 SECONDS)
+/// How far a body goes to pick up something knocked out of its hands
+#define AMAS_KNOCKED_LOOSE_RANGE 4
 /// How long someone has to put an unpermitted weapon away after a warning
 #define AMAS_WEAPON_WARN_TIME (10 SECONDS)
 /// How long before the same unit warns the same person about a weapon again
@@ -198,6 +214,11 @@
 #define AMAS_BANNER_ASSAULT "assault"
 #define AMAS_BANNER_LOCKED_ON "locked_on"
 #define AMAS_BANNER_ALL_CLEAR "all_clear"
+#define AMAS_BANNER_TARGET_LOST "target_lost"
+/// How long nobody has seen the target before the banner reads TARGET LOST
+#define AMAS_BANNER_LOST_AFTER (20 SECONDS)
+/// How long nobody has seen the target before the banner goes away altogether. Seen again, it comes back.
+#define AMAS_BANNER_GONE_AFTER (2 MINUTES)
 
 /// From /mob/living/silicon/robot/emag_act() when an emag subverts the unit: (mob/user)
 #define COMSIG_AMAS_UNIT_EMAGGED "amas_unit_emagged"

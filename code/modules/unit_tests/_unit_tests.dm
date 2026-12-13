@@ -388,6 +388,7 @@
 #include "~maverick\amas_off_duty.dm"
 #include "~maverick\amas_response.dm"
 #include "~maverick\amas_run5.dm"
+#include "~maverick\amas_run5b.dm"
 #include "~maverick\amas_security.dm"
 #include "~maverick\amas_skill.dm"
 #include "~maverick\amas_threats.dm"

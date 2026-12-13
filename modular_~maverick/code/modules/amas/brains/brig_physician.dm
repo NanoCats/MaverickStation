@@ -38,7 +38,7 @@
 	var/datum/amas_task/defend_self/defend = new(src)
 	defend.target = threat
 	give_task(defend)
-	body.say(pick("Stand down!", "Drop it! Now!", "Not in my infirmary!", "Hands where I can see them!"), forced = "AMAS brig physician")
+	body.say(amas_line("brig_physician_stop"), forced = "AMAS brig physician")
 	log_activity("Drawing on [threat].")
 
 /// The disabler, with charge in it, or null

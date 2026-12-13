@@ -119,7 +119,7 @@
 
 /// Puts units back on the case: from a new charge, or an officer recognising someone with charges
 /datum/amas_wanted/proc/activate()
-	if(!stars)
+	if(!stars || jailed)
 		return
 	if(!active)
 		active_since = world.time
@@ -157,6 +157,9 @@
 
 /// Whether a person in front of a unit is this one: by name, or by outfit for someone AMAS only knows as Unknown
 /datum/amas_wanted/proc/matches(mob/living/person, seen_name)
+	// Security booked this body, so it knows who is in that cell whatever they look like now
+	if(jailed && person && get_person() == person)
+		return TRUE
 	if(seen_name != "Unknown")
 		return seen_name == name
 	if(name != "Unknown")
@@ -177,6 +180,8 @@
 	if(jailed)
 		check_sentence()
 		return
+	// The banner turns to TARGET LOST, then goes away, as the trail goes cold
+	SSamas.update_banner()
 	check_record()
 	if(QDELETED(src) || !stars)
 		return
@@ -238,6 +243,25 @@
 	if(world.time - off_station_since < SSamas.track_down_time)
 		return
 	SSamas.send_kill_squad(src, person)
+
+/**
+ * Booking puts a face to the charges: an Unknown in a mask gets their real name, and whatever they look like now is what
+ * security knows them by. Any other entry under that name is folded into this one.
+ */
+/datum/amas_wanted/proc/identify(mob/living/person)
+	var/seen_name = amas_seen_name(person)
+	person_ref = WEAKREF(person)
+	description = amas_outfit_description(person) || description
+	if(seen_name == "Unknown" || seen_name == name)
+		return
+	for(var/datum/amas_wanted/other as anything in SSamas.wanted.Copy())
+		if(other == src || other.name != seen_name)
+			continue
+		stars = max(stars, other.stars)
+		charges += other.charges
+		other.clear("folded into [name]'s booking")
+	log_game("AMAS: booked [name] identified as [seen_name].")
+	name = seen_name
 
 /// Drops every star and the heat, and takes the stars off their screen
 /datum/amas_wanted/proc/clear(reason)

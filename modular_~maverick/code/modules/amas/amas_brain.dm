@@ -240,8 +240,10 @@
 	if(check_recall())
 		return
 
-	check_danger()
-	check_urgent()
+	// Grabbing a gun that was knocked out of our hands comes before anything else
+	if(!check_knocked_loose())
+		check_danger()
+		check_urgent()
 
 	if(isnull(current_task))
 		current_task = find_task()
@@ -338,7 +340,7 @@
 	if(iscyborg(body))
 		body.say("Recall order received. Returning to the AMAS factory.")
 	else
-		body.say(pick("Shift's covered here. Heading back out!", "Looks like you're all set. Catch the next shuttle!", "Assignment complete! Returning to Micron Control Systems."))
+		body.say(amas_line("recall_done"))
 	log_activity("Recalled: [reason].")
 	log_game("AMAS: [body.real_name] was recalled: [reason].")
 	leave_station()
@@ -369,6 +371,13 @@
 /// With stop_at_type, only the task types listed before that one are asked.
 /datum/amas_brain/proc/find_task(stop_at_type)
 	for(var/task_type in task_types)
+		// Between real work and a patrol, see whether the department's free order is going to waste
+		if(ispath(task_type, /datum/amas_task/patrol) && world.time >= next_order_check)
+			next_order_check = world.time + AMAS_ORDER_CHECK_TIME
+			var/datum/amas_task/department_order/order = new(src)
+			if(order.pick_target())
+				return order
+			qdel(order)
 		if(stop_at_type && ispath(task_type, stop_at_type))
 			return null
 		var/datum/amas_task/task = new task_type(src)
@@ -453,6 +462,7 @@
 /// Starts walking to the target, or counts a failure if we are stuck
 /datum/amas_brain/proc/path_to(atom/target)
 	if(move_loop && move_loop.target == target)
+		check_stuck(target)
 		return
 	stop_moving()
 	move_loop = GLOB.move_manager.jps_move(body,
