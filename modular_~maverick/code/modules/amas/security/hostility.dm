@@ -67,11 +67,14 @@
 	recent_damage.Cut()
 	return total
 
-/// Automatons and cyborgs have no blood, but a bullet through one still throws oil about
+/// Cyborgs have no blood, but a bullet through one still throws oil about
 /datum/amas_brain/proc/on_body_shot(datum/source, obj/projectile/hitting_projectile, def_zone, piercing_hit, blocked)
 	SIGNAL_HANDLER
 	wake_up()
 	if(hitting_projectile.damage_type != BRUTE || hitting_projectile.damage <= 0 || blocked >= 100)
+		return
+	// A unit with oil in it bleeds it the usual way
+	if(CAN_HAVE_BLOOD(body))
 		return
 	var/turf/spot = get_turf(body)
 	if(isnull(spot))
