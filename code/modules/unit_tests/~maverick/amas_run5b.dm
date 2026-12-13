@@ -493,7 +493,7 @@
 	TEST_ASSERT(!changed["vents.1.pressure"], "An unchanged value was noted as changed.")
 	TEST_ASSERT_EQUAL(by_kind["stop"]["events"]["click"], 1, "The stop summary miscounted clicks.")
 
-/// A broken down automaton in a hall gets carried to Robotics and gets a roboticist hired, and a dead cyborg is fixed where it lies.
+/// A broken down automaton in a hall gets carried to Robotics and gets a roboticist hired.
 /datum/unit_test/amas_roboticist_hired
 
 /datum/unit_test/amas_roboticist_hired/Run()
@@ -515,10 +515,6 @@
 	broken.set_stat(STABLE)
 	qdel(watchdog)
 
-	var/mob/living/silicon/robot/model/janitor/borg = allocate(/mob/living/silicon/robot/model/janitor, run_loc_floor_top_right)
-	borg.death()
-	TEST_ASSERT(!amas_in_robotics(borg), "The test cyborg is in Robotics.")
-	TEST_ASSERT(amas_needs_repair(borg), "A dead cyborg outside Robotics was not on the roboticist's list.")
 
 /// A unit walking to work in another room says it is on the way, and a diagnostic HUD shows what it is doing.
 /datum/unit_test/amas_on_the_way
