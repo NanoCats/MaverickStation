@@ -417,6 +417,7 @@
 #include "~maverick\object_tf.dm"
 #include "~maverick\overlay_lighting_cells.dm"
 #include "~maverick\personal_effects.dm"
+#include "~maverick\pride_pin_preset.dm"
 #include "~maverick\protean_nukie_suit.dm"
 #include "~maverick\sign_indestructible_walls.dm"
 #include "~maverick\starting_id_in_pda.dm"
