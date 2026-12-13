@@ -7,7 +7,6 @@
 	return ..()
 
 /datum/element/ai_held_item/on_click(mob/living/source, mob/living/user)
-	SIGNAL_HANDLER
 	if(isnull(source.ai_controller))
 		return
 	return ..()
