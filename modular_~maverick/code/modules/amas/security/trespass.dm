@@ -47,9 +47,10 @@
 	return FALSE
 
 /**
- * How someone with no access fares crossing from one tile to its neighbour, dir away.
+ * How someone with no access fares stepping from one tile onto its neighbour, dir away.
  * Null when nobody walks across: a wall, a counter, a window or a closed shutter. TRUE when anyone can.
- * Otherwise the list of doors in the way that want access.
+ * Otherwise the list of doors in the way that want access. An airlock counts on the tile being stepped onto,
+ * since whoever stands on one has already got through it; a window door counts on whichever tile holds it.
  */
 /proc/amas_edge(turf/from_turf, turf/to_turf, dir)
 	if(isnull(to_turf) || isclosedturf(to_turf) || isspaceturf(to_turf))
@@ -57,39 +58,36 @@
 	// A table is a counter: a window door in it is for passing things across, not a way in
 	if((locate(/obj/structure/table) in from_turf) || (locate(/obj/structure/table) in to_turf))
 		return null
-	var/list/doors = list()
-	for(var/turf/spot as anything in list(from_turf, to_turf))
-		var/edge = spot == from_turf ? dir : REVERSE_DIR(dir)
-		for(var/obj/thing in spot)
-			if(istype(thing, /obj/machinery/door/firedoor))
-				continue
-			if(istype(thing, /obj/machinery/door/poddoor))
-				if(thing.density)
-					return null
-				continue
-			if(istype(thing, /obj/machinery/door/window))
-				if(thing.dir == edge)
-					doors += thing
-				continue
-			if(istype(thing, /obj/machinery/door))
-				doors += thing
-				continue
-			if(istype(thing, /obj/structure/plasticflaps))
-				return null
-			if(istype(thing, /obj/structure/window) || istype(thing, /obj/structure/railing))
-				continue
-			if(thing.density && spot == to_turf && !(thing.flags_1 & ON_BORDER_1))
-				return null
 	if(amas_edge_closed_on(from_turf, dir) || amas_edge_closed_on(to_turf, REVERSE_DIR(dir)))
 		return null
 	var/list/locked = list()
-	for(var/obj/machinery/door/door as anything in doors)
-		if(!length(door.req_access) && !length(door.req_one_access))
+	for(var/obj/machinery/door/window/windoor in from_turf)
+		if(windoor.dir == dir && windoor.requires_access())
+			locked += windoor
+	for(var/obj/thing in to_turf)
+		if(istype(thing, /obj/machinery/door/firedoor))
 			continue
-		if(door.unres_sides & dir)
+		if(istype(thing, /obj/machinery/door/poddoor))
+			if(thing.density)
+				return null
 			continue
-		locked += door
+		if(istype(thing, /obj/machinery/door))
+			var/obj/machinery/door/door = thing
+			if(istype(door, /obj/machinery/door/window) && door.dir != REVERSE_DIR(dir))
+				continue
+			// The side we come from opens for anyone on an exit-only door
+			if(door.requires_access() && !(door.unres_sides & REVERSE_DIR(dir)))
+				locked += door
+			continue
+		if(istype(thing, /obj/structure/plasticflaps))
+			return null
+		if(thing.density && !(thing.flags_1 & ON_BORDER_1))
+			return null
 	return length(locked) ? locked : TRUE
+
+/// Whether a door wants any access at all
+/obj/machinery/door/proc/requires_access()
+	return length(req_access) || length(req_one_access)
 
 /// Walks out from the hallways and maintenance through every way that wants no access, and marks each area it reaches public
 /datum/controller/subsystem/amas/proc/find_public_areas()
@@ -143,9 +141,10 @@
 			continue
 		for(var/dir in GLOB.cardinals)
 			var/turf/outside = get_step(inside, dir)
-			if(isnull(outside) || outside.loc == place)
+			if(isnull(outside) || outside.loc == place || isclosedturf(outside))
 				continue
-			var/edge = amas_edge(inside, outside, dir)
+			// The way in: stepping from outside onto the room's edge
+			var/edge = amas_edge(outside, inside, REVERSE_DIR(dir))
 			if(!islist(edge))
 				continue
 			for(var/obj/machinery/door/door as anything in edge)
