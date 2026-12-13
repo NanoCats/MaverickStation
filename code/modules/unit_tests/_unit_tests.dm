@@ -391,6 +391,7 @@
 #include "~maverick\amas_units.dm"
 #include "~maverick\amas_wanted_music.dm"
 #include "~maverick\amas_warden.dm"
+#include "~maverick\bimbo_extras.dm"
 #include "~maverick\bimbo_makeover.dm"
 #include "~maverick\bimbo_speech.dm"
 #include "~maverick\elephant_probes.dm"

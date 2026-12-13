@@ -30,6 +30,8 @@
 	COOLDOWN_DECLARE(lose_focus_cooldown)
 	/// Limits how often an invasive thought pops up
 	COOLDOWN_DECLARE(invasive_thought_cooldown)
+	/// The Makeover button, recolors GAGS items. See bimbo_restyle.dm.
+	var/datum/action/cooldown/bimbo_restyle/restyle_action
 
 /datum/component/bimbo/Initialize(baseline = 0, from_quirk = FALSE, lipstick_color)
 	if(!ishuman(parent))
@@ -50,6 +52,8 @@
 	RegisterSignal(parent, COMSIG_HUMAN_LEWD_INTERACTION_RECEIVED, PROC_REF(on_lewd_interaction))
 	RegisterSignal(parent, COMSIG_TRY_USE_MACHINE, PROC_REF(on_try_use_machine))
 	RegisterSignal(parent, COMSIG_MOB_AFTER_APPLY_DAMAGE, PROC_REF(on_damaged))
+	restyle_action = new(src)
+	restyle_action.Grant(parent)
 	refresh(instant = TRUE)
 
 /datum/component/bimbo/UnregisterFromParent()
@@ -61,6 +65,8 @@
 	holder.clear_mood_event("bimbo_heels")
 	holder.clear_mood_event("bimbo_bliss")
 	holder.clear_alert(ALERT_BIMBO_HEAT)
+	stop_onset_glow()
+	QDEL_NULL(restyle_action)
 	var/datum/bank_account/account = SSeconomy.bank_accounts_by_id["[holder.account_id]"]
 	if(account)
 		account.bimbo_retainer = FALSE
