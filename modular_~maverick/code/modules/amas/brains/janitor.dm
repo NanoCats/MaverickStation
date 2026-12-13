@@ -3,15 +3,26 @@
 	name = "Janitor automaton"
 	department = DEPARTMENT_SERVICE
 	task_types = list(
+		/datum/amas_task/exterminate,
 		/datum/amas_task/clean_mess,
 		/datum/amas_task/patrol/sweep,
 	)
+
+/// The janitor automaton brings its own advanced mop, which wets itself, so it needs no bucket on its rounds
+/datum/amas_brain/janitor/setup_body()
+	if(!ishuman(body) || (locate(/obj/item/mop) in body.get_all_contents()))
+		return
+	var/obj/item/mop/advanced/mop = new(body)
+	mop.reagents.add_reagent(/datum/reagent/water, mop.max_reagent_volume)
+	if(!body.put_in_hands(mop))
+		mop.forceMove(body.drop_location())
 
 /// The janitor cyborg: the same mopping and rounds, with trips to a charger
 /datum/amas_brain/janitor/unit
 	name = "Janitor unit"
 	task_types = list(
 		/datum/amas_task/recharge,
+		/datum/amas_task/exterminate,
 		/datum/amas_task/clean_mess,
 		/datum/amas_task/patrol/sweep,
 	)
@@ -67,6 +78,7 @@
 /datum/amas_task/clean_mess
 	name = "Mopping a mess"
 	work_time = 4 SECONDS
+	tool_type = /obj/item/mop
 
 /datum/amas_task/clean_mess/get_candidates()
 	var/list/nearby = list()
@@ -90,3 +102,61 @@
 	messy.wash(CLEAN_SCRUB)
 	playsound(messy, 'sound/effects/slosh.ogg', 25, TRUE)
 	worker.visible_message(span_notice("[worker] mops [messy] clean."))
+	// The mop leaves the floor wet, like anyone's mop. A cyborg tops its mop up from its own water tank.
+	var/obj/item/mop/mop = locate() in worker.held_items
+	if(isnull(mop))
+		return
+	if(iscyborg(worker) && mop.reagents.total_volume < 5)
+		mop.reagents.add_reagent(/datum/reagent/water, mop.reagents.maximum_volume - mop.reagents.total_volume)
+	if(mop.reagents.total_volume >= 1)
+		mop.reagents.expose(messy, TOUCH, 10)
+		mop.reagents.remove_all(1)
+
+/**
+ * Deals with mice and other vermin the janitor sees on its rounds, the way a janitor would: a stomp, and the remains go in the bin.
+ * Tame vermin, like a mouse someone fed cheese, are somebody's pet and are left alone.
+ */
+/datum/amas_task/exterminate
+	name = "Exterminating vermin"
+	continuous = TRUE
+
+/datum/amas_task/exterminate/get_candidates()
+	var/list/found = list()
+	for(var/mob/living/creature in view(AMAS_JANITOR_NOTICE_RANGE, brain.body))
+		found += creature
+	return found
+
+/datum/amas_task/exterminate/needs_job(mob/living/creature)
+	if(creature.stat == DEAD || !amas_is_vermin(creature) || HAS_TRAIT(creature, TRAIT_TAMED) || creature.has_faction(list(FACTION_NEUTRAL, FACTION_STATION)))
+		return FALSE
+	return isturf(creature.loc) && amas_is_kept_area(get_area(creature))
+
+/datum/amas_task/exterminate/still_needed()
+	if(QDELETED(target) || !needs_job(target))
+		return FALSE
+	return target in view(AMAS_JANITOR_NOTICE_RANGE, brain.body)
+
+/datum/amas_task/exterminate/describe()
+	return "exterminating \a [target] in [get_area_name(target, TRUE)]"
+
+/datum/amas_task/exterminate/brief()
+	return "Pest control ([get_area_name(target, TRUE)])"
+
+/datum/amas_task/exterminate/do_job(mob/living/worker)
+	var/mob/living/creature = target
+	worker.visible_message(span_warning("[worker] stomps on [creature]!"), span_notice("You stomp on [creature]."))
+	playsound(creature, 'sound/effects/blob/attackblob.ogg', 40, TRUE)
+	if(istype(creature, /mob/living/basic/mouse))
+		var/mob/living/basic/mouse/mouse = creature
+		mouse.splat()
+	else
+		creature.death()
+	brain.log_activity("Killed \a [creature] in [get_area_name(creature, TRUE)].")
+	addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(amas_bin_remains), worker, creature), 1 SECONDS)
+
+/// The janitor scoops the remains into the trash
+/proc/amas_bin_remains(mob/living/worker, mob/living/creature)
+	if(QDELETED(creature) || creature.stat != DEAD || QDELETED(worker) || get_dist(worker, creature) > 1)
+		return
+	worker.visible_message(span_notice("[worker] scoops up what is left of [creature] and bins it."))
+	qdel(creature)

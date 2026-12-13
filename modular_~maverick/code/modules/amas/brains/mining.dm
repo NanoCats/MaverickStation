@@ -201,6 +201,7 @@
 /datum/amas_task/deliver_ore
 	name = "Delivering ore"
 	work_time = 2 SECONDS
+	shared_target = TRUE
 
 /datum/amas_task/deliver_ore/get_candidates()
 	return SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/mineral/ore_redemption)

@@ -38,7 +38,7 @@
 	issued_weapons = null
 	return ..()
 
-/datum/amas_brain/security/warden/take_call(mob/living/speaker, message, frequency)
+/datum/amas_brain/security/warden/take_call(mob/living/speaker, message, frequency, heard_name)
 	if(take_weapon_request(speaker, message, frequency))
 		return TRUE
 	return ..()

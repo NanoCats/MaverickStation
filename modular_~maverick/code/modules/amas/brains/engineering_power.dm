@@ -6,11 +6,13 @@
 /**
  * Finds the shortest run of tiles that would join a powernet to any of a list of other powernets with cable.
  *
- * Works on the default cable layer, the one a plain cable coil lays. Walls and open space without a catwalk
- * are never crossed, and the run never touches a third powernet, so a unit cannot short something unrelated
- * into the array. Returns the tiles to lay cable on, in order from the first net outwards, or null.
+ * Works on the default cable layer, the one a plain cable coil lays. Walls are never crossed, and the run never touches a
+ * third powernet, so a unit cannot short something unrelated into the array. Open space is crossed only on a catwalk,
+ * or, with eva set, on any lattice that a rod would turn into a catwalk, and then only over tiles a unit can stand on,
+ * because it walks the run as it lays it.
+ * Returns the tiles to lay cable on, in order from the first net outwards, or null.
  */
-/proc/amas_find_cable_gap(datum/powernet/from_net, list/datum/powernet/to_nets, max_length = AMAS_CABLE_GAP_MAX)
+/proc/amas_find_cable_gap(datum/powernet/from_net, list/datum/powernet/to_nets, max_length = AMAS_CABLE_GAP_MAX, eva = FALSE)
 	if(isnull(from_net) || !length(to_nets))
 		return null
 	var/list/came_from = list()
@@ -32,11 +34,7 @@
 			var/turf/next = get_step(current, direction)
 			if(isnull(next) || came_from[next])
 				continue
-			var/datum/powernet/found_net
-			for(var/obj/structure/cable/cable in next)
-				if(cable.cable_layer & CABLE_LAYER_2)
-					found_net = cable.powernet
-					break
+			var/datum/powernet/found_net = amas_cable_net(next)
 			if(found_net)
 				if(!(found_net in to_nets))
 					continue
@@ -47,27 +45,95 @@
 					gap.Insert(1, step_back)
 					step_back = came_from[step_back]
 				return gap
-			if(depth[current] >= max_length || isclosedturf(next) || !next.can_have_cabling())
+			if(depth[current] >= max_length || isclosedturf(next))
+				continue
+			if(eva)
+				if(!amas_cable_spot(next) || !amas_eva_walkable(next) || amas_touches_other_net(next, from_net, to_nets))
+					continue
+			else if(!next.can_have_cabling())
 				continue
 			came_from[next] = current
 			depth[next] = depth[current] + 1
 			queue += next
 	return null
 
-/// The powernets of solar panels and trackers near a console that no console controls yet
+/// The powernet of the cable on a tile's default layer, or null
+/proc/amas_cable_net(turf/spot)
+	for(var/obj/structure/cable/cable in spot)
+		if(cable.cable_layer & CABLE_LAYER_2)
+			return cable.powernet
+	return null
+
+/// Whether cable can go on a tile, counting bare lattice that one rod would turn into a catwalk
+/proc/amas_cable_spot(turf/spot)
+	if(isnull(spot) || isclosedturf(spot))
+		return FALSE
+	if(spot.can_have_cabling())
+		return TRUE
+	return isspaceturf(spot) && !isnull(locate(/obj/structure/lattice) in spot)
+
+/// Whether a tile is open space with nothing to stand on yet
+/proc/amas_needs_lattice(turf/spot)
+	return isspaceturf(spot) && isnull(locate(/obj/structure/lattice) in spot)
+
+/// Whether a tile needs a rod laid to make a catwalk before cable can go on it
+/proc/amas_needs_catwalk(turf/spot)
+	return isspaceturf(spot) && isnull(locate(/obj/structure/lattice/catwalk) in spot)
+/// Whether a unit can stand on a tile out on a job in space: floor, a door it can open, or open space with lattice to hold on to. With build, open space counts too, since the unit can lay lattice there first.
+/// Whether a unit can stand on a tile out on a job in space: floor, a door it can open, or open space with lattice to hold on to
+/proc/amas_eva_walkable(turf/spot, build = FALSE)
+	if(isnull(spot) || !isopenturf(spot))
+		return FALSE
+	if(!build && isspaceturf(spot) && isnull(locate(/obj/structure/lattice) in spot))
+		return FALSE
+	var/list/doors = list()
+	for(var/obj/machinery/door/door in spot)
+		if(door.welded || door.locked)
+			return FALSE
+		doors += door
+	return !spot.is_blocked_turf(exclude_mobs = TRUE, ignore_atoms = doors)
+
+/// Whether cable laid on a tile would join up with a powernet that is neither where it comes from nor where it goes
+/proc/amas_touches_other_net(turf/spot, datum/powernet/from_net, list/datum/powernet/to_nets)
+	for(var/direction in GLOB.cardinals)
+		var/datum/powernet/neighbour_net = amas_cable_net(get_step(spot, direction))
+		if(neighbour_net && neighbour_net != from_net && !(neighbour_net in to_nets))
+			return TRUE
+	return FALSE
+
+/**
+ * The powernets of solar panels and trackers that belong to a console's array but are not wired to it.
+ * A panel belongs to the nearest working console on its level, so a unit never wires one array into its neighbour.
+ */
 /proc/amas_loose_solar_nets(obj/machinery/power/solar_control/console)
+	var/list/consoles = list()
+	for(var/obj/machinery/power/solar_control/other as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/solar_control))
+		if(other.z == console.z && !(other.machine_stat & BROKEN))
+			consoles += other
 	var/list/nets = list()
-	for(var/obj/machinery/power/solar/panel as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/solar))
-		if(panel.z != console.z || panel.control || isnull(panel.powernet) || panel.powernet == console.powernet || (panel.machine_stat & BROKEN))
+	var/list/parts = SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/solar) + SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/tracker)
+	for(var/obj/machinery/power/part as anything in parts)
+		if(part.z != console.z || isnull(part.powernet) || part.powernet == console.powernet || (part.machine_stat & BROKEN) || (part.powernet in nets))
 			continue
-		if(get_dist(panel, console) > AMAS_SOLAR_ARRAY_RANGE)
+		var/obj/machinery/power/solar/panel = part
+		var/obj/machinery/power/tracker/tracker = part
+		if(istype(panel) ? panel.control : tracker.control)
 			continue
-		nets |= panel.powernet
+		var/distance = get_dist(part, console)
+		if(distance > AMAS_SOLAR_ARRAY_RANGE)
+			continue
+		var/nearest = TRUE
+		for(var/obj/machinery/power/solar_control/other as anything in consoles)
+			if(other != console && get_dist(part, other) < distance)
+				nearest = FALSE
+				break
+		if(nearest)
+			nets += part.powernet
 	return nets
 
 /**
- * The way from solid floor out to the first tile of a cable gap, for gaps that sit out on space catwalks.
- * Walks back from the gap over catwalks and floor until it reaches a floor tile that is not open space.
+ * The way from solid floor out to the first tile of a cable gap, for gaps that sit out in space.
+ * Walks back from the gap over lattice, floor and doors until it reaches a floor tile with no door on it.
  * Returns the tiles to walk, starting on that floor tile and ending next to the gap, or null if there is no way.
  */
 /proc/amas_catwalk_approach(turf/gap_start, max_length = AMAS_CABLE_GAP_MAX)
@@ -83,13 +149,11 @@
 		var/turf/current = queue[index++]
 		for(var/direction in GLOB.cardinals)
 			var/turf/next = get_step(current, direction)
-			if(isnull(next) || came_from[next] || !isopenturf(next) || next.is_blocked_turf(exclude_mobs = TRUE))
-				continue
-			if(isspaceturf(next) && !(locate(/obj/structure/lattice) in next))
+			if(isnull(next) || came_from[next] || !amas_eva_walkable(next))
 				continue
 			came_from[next] = current
 			depth[next] = depth[current] + 1
-			if(!isspaceturf(next))
+			if(!isspaceturf(next) && isnull(locate(/obj/machinery/door) in next))
 				var/list/approach = list()
 				var/turf/step_back = next
 				while(step_back != gap_start)
@@ -101,25 +165,63 @@
 	return null
 
 /**
+ * The tiles to walk from one tile to the one next to another, out in space or in, without the station's pathfinding.
+ * Returns them in order, not counting either end, or null if there is no way within reach.
+ */
+/proc/amas_eva_path(turf/from, turf/destination, max_length = AMAS_CABLE_GAP_MAX * 2, build = FALSE)
+	if(isnull(from) || isnull(destination))
+		return null
+	if(get_dist(from, destination) <= 1)
+		return list()
+	var/list/came_from = list()
+	var/list/depth = list()
+	came_from[from] = from
+	depth[from] = 0
+	var/list/queue = list(from)
+	var/index = 1
+	while(index <= length(queue))
+		var/turf/current = queue[index++]
+		for(var/direction in GLOB.cardinals)
+			var/turf/next = get_step(current, direction)
+			if(isnull(next) || came_from[next] || next == destination || !amas_eva_walkable(next, build))
+				continue
+			came_from[next] = current
+			depth[next] = depth[current] + 1
+			if(get_dist(next, destination) == 1 && (get_dir(next, destination) in GLOB.cardinals))
+				var/list/path = list()
+				var/turf/step_back = next
+				while(step_back != from)
+					path.Insert(1, step_back)
+					step_back = came_from[step_back]
+				return path
+			if(depth[next] < max_length)
+				queue += next
+	return null
+
+/**
  * Hooks a solar array up to its control console when the cable between them was never laid, as on some maps.
  *
  * The unit walks to the gap and lays the cable one tile at a time from its own coil, so the job costs real cable and
- * anyone watching sees it done. Gaps out on space catwalks get walked tile by tile, then the unit walks back the same way.
- * Under a floor tile the cable goes beneath the tile, as a person would after prying it.
- * Then it links the panels and tracker to the console and sets it tracking.
+ * anyone watching sees it done. Out in space it first lays a rod on bare lattice to make a catwalk, as a person would,
+ * since cable will not go on bare lattice. Under a floor tile the cable goes beneath the tile, as a person would after prying it.
+ * It keeps going until every row of the array is joined to the console, linking panels and the tracker and setting the
+ * console tracking as each row comes up, then walks back inside.
  */
 /datum/amas_task/wire_solars
 	name = "Wiring up a solar array"
 	work_time = 1 SECONDS
+	tool_type = /obj/item/stack/cable_coil
 	continuous = TRUE
 	/// The console whose array we are wiring
 	var/datum/weakref/console_ref
-	/// Every tile still to visit, in order: the walk out over catwalks, then the tiles that need cable
+	/// Every tile still to visit, in order: the walk out, then the tiles that need cable
 	var/list/turf/route = list()
 	/// The tiles that still need cable
 	var/list/turf/gap = list()
-	/// Where we stepped from out on the catwalks, so we can walk back
+	/// The way back inside once the array is done, walked from the end of the list
 	var/list/turf/walk_back = list()
+	/// Whether the array is done and we are only walking back
+	var/done = FALSE
 
 /datum/amas_task/wire_solars/Destroy()
 	route = null
@@ -132,12 +234,9 @@
 		return FALSE
 	var/closest_distance = INFINITY
 	for(var/obj/machinery/power/solar_control/console as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/solar_control))
-		if(!is_station_level(console.z) || console.z != brain.body.z || (console.machine_stat & BROKEN) || isnull(console.powernet))
+		if(!is_station_level(console.z) || console.z != brain.body.z || (console.machine_stat & BROKEN) || isnull(console.powernet) || console_claimed(console))
 			continue
-		console.search_for_connected()
-		if(length(console.connected_panels))
-			continue
-		var/list/turf/found_gap = amas_find_cable_gap(console.powernet, amas_loose_solar_nets(console))
+		var/list/turf/found_gap = find_gap(console)
 		if(!length(found_gap))
 			continue
 		var/list/turf/approach = amas_catwalk_approach(found_gap[1])
@@ -155,6 +254,25 @@
 		route = found_route
 		target = found_route[1]
 	return !isnull(target)
+
+/// The next run of cable that joins one more row of a console's array, if we carry what it takes
+/datum/amas_task/wire_solars/proc/find_gap(obj/machinery/power/solar_control/console)
+	var/list/turf/found_gap = amas_find_cable_gap(console.powernet, amas_loose_solar_nets(console), eva = TRUE)
+	if(!length(found_gap) || isnull(get_coil()))
+		return null
+	if(isnull(get_rods()))
+		for(var/turf/spot as anything in found_gap)
+			if(amas_needs_catwalk(spot))
+				return null
+	return found_gap
+
+/// Whether another engineer is already wiring this console's array
+/datum/amas_task/wire_solars/proc/console_claimed(obj/machinery/power/solar_control/console)
+	for(var/datum/amas_brain/other as anything in SSamas.all_brains())
+		var/datum/amas_task/wire_solars/other_task = other.current_task
+		if(other != brain && istype(other_task) && other_task.console_ref?.resolve() == console)
+			return TRUE
+	return FALSE
 
 /// Sets up the job on a gap found elsewhere, for an admin order or a test
 /datum/amas_task/wire_solars/proc/set_job(obj/machinery/power/solar_control/console, list/turf/found_gap)
@@ -182,53 +300,128 @@
 			return coil
 	return null
 
+/// The rods the body carries for making catwalks, or null
+/datum/amas_task/wire_solars/proc/get_rods()
+	for(var/obj/item/stack/rods/rods in brain.body.get_all_contents())
+		if(rods.get_amount() >= 1)
+			return rods
+	return null
+
 /// Whether a tile already has cable on the default layer
 /datum/amas_task/wire_solars/proc/is_wired(turf/spot)
-	for(var/obj/structure/cable/cable in spot)
-		if(cable.cable_layer & CABLE_LAYER_2)
-			return TRUE
-	return FALSE
-
-/// Steps the body onto a tile next to it. Out on a catwalk there is nothing to push off but the catwalk itself.
-/datum/amas_task/wire_solars/proc/step_onto(mob/living/worker, turf/spot)
-	if(!worker.Move(spot, get_dir(worker, spot)) && get_turf(worker) != spot)
-		worker.forceMove(spot)
+	return !isnull(amas_cable_net(spot))
 
 /**
- * Moves along the route a tile at a time once we stand next to it: onto catwalks on the way out, and onto each new
- * piece of cable while more lie ahead. A tile that still needs cable is left for do_job. Walks back when it is all done.
+ * Steps the body onto a tile next to it, opening a door in the way first. Out on lattice there is nothing to push off
+ * but the lattice itself. Returns TRUE once the body stands there, FALSE while it waits on a door.
+ */
+/datum/amas_task/wire_solars/proc/step_onto(mob/living/worker, turf/spot)
+	if(get_turf(worker) == spot)
+		return TRUE
+	for(var/obj/machinery/door/door in spot)
+		if(!door.density)
+			continue
+		if(!door.allowed(worker) || door.welded || door.locked)
+			give_up(worker, "no way through [door] at [AREACOORD(door)]")
+			return FALSE
+		if(!door.operating)
+			door.bumpopen(worker)
+		return FALSE
+	if(!worker.Move(spot, get_dir(worker, spot)) && get_turf(worker) != spot)
+		worker.forceMove(spot)
+	return TRUE
+
+/// Drops what is left of the array and heads back inside
+/datum/amas_task/wire_solars/proc/give_up(mob/living/worker, reason)
+	if(reason)
+		brain.log_activity("Stopped wiring the solar array: [reason].")
+	route = list()
+	gap = list()
+	done = TRUE
+	walk_back = amas_catwalk_approach(get_turf(worker)) || list()
+
+/**
+ * Moves along the route a tile at a time once we stand next to it: out over the lattice, then onto each new piece of
+ * cable while more lie ahead. A tile that still needs a catwalk or cable is left for do_job. When a run is done it joins
+ * the row to the console and plans the next run from where it stands, and walks back once every row is joined.
  */
 /datum/amas_task/wire_solars/act_from_range(mob/living/worker)
 	if(!length(route))
 		if(!length(walk_back))
 			return FALSE
-		var/turf/back = walk_back[length(walk_back)]
-		walk_back.len--
-		step_onto(worker, back)
+		if(step_onto(worker, walk_back[length(walk_back)]))
+			walk_back.len--
 		return TRUE
 	if(!worker.Adjacent(target) && get_turf(worker) != target)
 		return FALSE
-	if((target in gap) && !is_wired(target))
+	if(amas_needs_lattice(target))
+		tool_type = /obj/item/stack/rods
 		return FALSE
+	if((target in gap) && !is_wired(target))
+		tool_type = amas_needs_catwalk(target) ? /obj/item/stack/rods : /obj/item/stack/cable_coil
+		return FALSE
+	if(!step_onto(worker, target))
+		return TRUE
 	gap -= target
 	route -= target
 	if(!length(route))
 		finish_wiring(worker)
+		plan_next(worker)
 		return TRUE
-	var/turf/here = get_turf(worker)
-	if(isspaceturf(here) || isspaceturf(target) || isspaceturf(route[1]))
-		walk_back += here
-	step_onto(worker, target)
 	target = route[1]
 	return TRUE
 
+/// After one run of cable, finds the next row of the array to join from where we stand, or sets off back inside
+/datum/amas_task/wire_solars/proc/plan_next(mob/living/worker)
+	var/obj/machinery/power/solar_control/console = console_ref?.resolve()
+	var/turf/here = get_turf(worker)
+	if(!QDELETED(console) && !done)
+		var/list/turf/next_gap = find_gap(console)
+		if(length(next_gap))
+			var/list/turf/path = amas_eva_path(here, next_gap[1])
+			// A row cut off by open space: lay lattice out to it, the way anyone with rods would
+			if(isnull(path) && get_rods())
+				path = amas_eva_path(here, next_gap[1], build = TRUE)
+			if(!isnull(path))
+				gap = next_gap
+				route = path + next_gap
+				target = route[1]
+				return
+			give_up(worker, "no way over the lattice from [AREACOORD(here)] to [AREACOORD(next_gap[1])]")
+			return
+	give_up(worker)
+
 /datum/amas_task/wire_solars/start_job(mob/living/worker)
-	worker.visible_message(span_notice("[worker] starts laying cable."))
+	if(amas_needs_lattice(target))
+		worker.visible_message(span_notice("[worker] starts laying a lattice out into space."))
+	else if(amas_needs_catwalk(target))
+		worker.visible_message(span_notice("[worker] starts laying rods across the lattice."))
+	else
+		worker.visible_message(span_notice("[worker] starts laying cable."))
 
 /datum/amas_task/wire_solars/do_job(mob/living/worker)
-	var/obj/item/stack/cable_coil/coil = get_coil()
 	var/turf/spot = target
-	if(isnull(coil) || !isturf(spot) || is_wired(spot))
+	if(amas_needs_lattice(spot))
+		var/obj/item/stack/rods/lattice_rods = get_rods()
+		if(isnull(lattice_rods) || !lattice_rods.use(1))
+			give_up(worker, "out of rods")
+			return
+		new /obj/structure/lattice(spot)
+		playsound(spot, 'sound/items/weapons/genhit.ogg', 50, TRUE)
+		return
+	if(!isturf(spot) || is_wired(spot))
+		return
+	if(amas_needs_catwalk(spot))
+		var/obj/item/stack/rods/rods = get_rods()
+		var/obj/structure/lattice/lattice = locate(/obj/structure/lattice) in spot
+		if(isnull(rods) || isnull(lattice) || !rods.use(1))
+			give_up(worker, isnull(rods) ? "out of rods" : "no lattice to build on at [AREACOORD(spot)]")
+			return
+		lattice.replace_with_catwalk()
+		playsound(spot, 'sound/items/weapons/genhit.ogg', 50, TRUE)
+		return
+	var/obj/item/stack/cable_coil/coil = get_coil()
+	if(isnull(coil))
 		return
 	var/obj/structure/cable/new_cable = new /obj/structure/cable(spot)
 	var/datum/powernet/new_net = new()
@@ -239,14 +432,13 @@
 	coil.use(1)
 	playsound(spot, 'sound/items/deconstruct.ogg', 25, TRUE)
 
-/// Links the array to its console once the cable is down, and sets the console tracking
+/// Links the array to its console once a run of cable is down, and sets the console tracking
 /datum/amas_task/wire_solars/proc/finish_wiring(mob/living/worker)
 	var/obj/machinery/power/solar_control/console = console_ref?.resolve()
 	if(QDELETED(console))
 		return
 	console.search_for_connected()
 	if(!length(console.connected_panels))
-		brain.log_activity("Laid cable to the solar array at [get_area_name(console, TRUE)], but no panels connected.")
 		return
 	if(console.connected_tracker)
 		console.track = SOLAR_TRACK_AUTO
@@ -254,6 +446,8 @@
 	else
 		console.track = SOLAR_TRACK_TIMED
 	console.update_appearance()
+	if(length(find_gap(console)))
+		return
 	brain.log_activity("Wired [length(console.connected_panels)] solar panels to the console at [get_area_name(console, TRUE)].")
 	log_game("AMAS: [worker.real_name] wired the solar array to [console] at [AREACOORD(console)].")
 

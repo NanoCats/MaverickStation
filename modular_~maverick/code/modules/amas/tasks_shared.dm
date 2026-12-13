@@ -62,8 +62,12 @@
 /datum/amas_task/patrol/brief()
 	return "Patrolling ([get_area_name(target, TRUE)])"
 
-/// The station area types this body walks through when it has nothing to do: halls, common rooms and its own department
+/// The station area types this body walks through when it has nothing to do: its work site if it has one, otherwise halls, common rooms and its own department
 /datum/amas_brain/proc/get_patrol_area_types()
+	if(length(work_site_roots))
+		var/list/site_areas = amas_station_areas_under(work_site_roots)
+		if(length(site_areas))
+			return site_areas
 	var/list/roots = list(/area/station/hallway, /area/station/commons) + amas_department_area_roots(department)
 	var/list/patrol_area_types = list()
 	for(var/area_type in GLOB.the_station_areas)
@@ -175,4 +179,14 @@
 	for(var/mob/living/person as anything in people)
 		if(can_locate(person))
 			found += person
+	return found
+
+/// Every station area type that is one of the given types or under one of them
+/proc/amas_station_areas_under(list/roots)
+	var/list/found = list()
+	for(var/area_type in GLOB.the_station_areas)
+		for(var/root in roots)
+			if(ispath(area_type, root))
+				found += area_type
+				break
 	return found

@@ -40,6 +40,8 @@
 	var/abandoned_tasks = 0
 	/// The department this body works for, by name. Used for department pauses and the panel filter.
 	var/department = DEPARTMENT_UNASSIGNED
+	/// Area types this body keeps to between jobs, like a doctor staying in medbay. Null roams the halls and its department.
+	var/list/work_site_roots
 	/// Set by an admin to stop this one body
 	var/paused = FALSE
 	/// Whether the body was paused on the last tick, so a pause is logged once
@@ -68,6 +70,7 @@
 	RegisterSignal(body, COMSIG_QDELETING, PROC_REF(on_body_deleted))
 	RegisterSignal(body, COMSIG_ATOM_EXAMINE, PROC_REF(on_body_examined))
 	START_PROCESSING(SSprocessing, src)
+	give_body_hud()
 	setup_body()
 	log_activity("Online. [assignment ? "Assigned to [LOWER_TEXT(assignment.name)]." : "No assignment."]")
 
@@ -82,6 +85,51 @@
 	home = null
 	assignment = null
 	return ..()
+
+/**
+ * Takes a tool in hand for the job: a cyborg activates the module, an automaton takes it out of its bag.
+ * Returns TRUE if the tool is in hand. A body without that tool works without it.
+ */
+/datum/amas_brain/proc/hold_tool(tool_type)
+	if(locate(tool_type) in body.held_items)
+		return TRUE
+	if(iscyborg(body))
+		var/mob/living/silicon/robot/unit = body
+		return amas_hold_module(unit, locate(tool_type) in unit.model?.modules)
+	var/obj/item/tool = locate(tool_type) in body.get_all_contents()
+	if(isnull(tool) || !free_a_hand())
+		return FALSE
+	return body.put_in_hands(tool)
+
+/// Makes sure an automaton has a hand free, putting what it holds away in its bag. Only drops something if it has nowhere to put it.
+/datum/amas_brain/proc/free_a_hand()
+	if(length(body.get_empty_held_indexes()))
+		return TRUE
+	var/mob/living/carbon/human/person = body
+	var/obj/item/pack = istype(person) ? person.back : null
+	for(var/obj/item/held in body.held_items)
+		if(pack?.atom_storage?.attempt_insert(held, body, messages = FALSE))
+			return TRUE
+	for(var/obj/item/held in body.held_items)
+		if(body.dropItemToGround(held))
+			return TRUE
+	return FALSE
+
+/**
+ * A mob only gets its screen HUD when a player logs into it, and no player ever logs into an AMAS body.
+ * Without one, a ghost observing the body sees none of its inventory or modules, and the observe call never
+ * finishes, so its z-level signal is left behind and the next observe throws a runtime. Build the HUD up front.
+ */
+/datum/amas_brain/proc/give_body_hud()
+	amas_give_hud(body)
+
+/// Gives a mob with no player a HUD of its own, the one a player would get on login
+/proc/amas_give_hud(mob/living/body)
+	if(body.hud_used || !body.hud_type)
+		return
+	body.set_hud_used(new body.hud_type(body))
+	body.update_sight()
+	SEND_SIGNAL(body, COMSIG_MOB_HUD_CREATED)
 
 /// Called once the brain takes over its body. Give it the tools its tasks need here.
 /datum/amas_brain/proc/setup_body()
@@ -99,18 +147,20 @@
 	SIGNAL_HANDLER
 	qdel(src)
 
-/// Ghosts and admins see what the body is up to when they examine it
+/// Anyone who looks at the body can tell a program runs it, not a person. Its health, charge and task are in the observe menu.
 /datum/amas_brain/proc/on_body_examined(datum/source, mob/user, list/examine_list)
 	SIGNAL_HANDLER
-	if(!isobserver(user) && !check_rights_for(user.client, R_ADMIN))
+	if(body.stat == DEAD || body.client)
 		return
-	var/list/stats = list("Health [round(body.health / body.maxHealth * 100)]%")
-	if(iscyborg(body))
-		stats += "Charge [get_charge_percent()]%"
-	stats += brief_status()
-	examine_list += span_notice("AMAS: [stats.Join(" | ")]")
+	examine_list += span_notice(examine_line())
 
-/// What the body is doing in a few words, like "Patrolling (Bar)", for examine and the observe menu
+/// The line examine shows in place of "catatonic" or "stand-by mode"
+/datum/amas_brain/proc/examine_line()
+	if(iscyborg(body))
+		return "[body.p_Their()] status light pulses a steady AMAS blue. A control program is driving this unit."
+	return "[body.p_They()] move[body.p_s()] with the even, unhurried focus of a machine. An AMAS control program is behind those eyes, not a person."
+
+/// What the body is doing in a few words, like "Patrolling (Bar)", for the panel and the observe menu
 /datum/amas_brain/proc/brief_status()
 	if(body.stat == DEAD)
 		return "Destroyed"
@@ -219,6 +269,8 @@
 	stop_moving()
 	if(current_task.target != body.loc)
 		body.face_atom(current_task.target)
+	if(current_task.tool_type)
+		hold_tool(current_task.tool_type)
 	if(current_task.work_time)
 		INVOKE_ASYNC(src, PROC_REF(do_timed_job), current_task)
 		return
@@ -500,6 +552,10 @@
 	var/continuous = FALSE
 	/// Set when an admin gave this task by hand
 	var/ordered = FALSE
+	/// Whether several bodies may work the same target at once. Most jobs need one pair of hands: two engineers on one break only get in each other's way.
+	var/shared_target = FALSE
+	/// The tool the body takes in hand for the job, so anyone watching sees a mop in a janitor's hands. Null for jobs done bare handed.
+	var/tool_type
 
 /datum/amas_task/New(datum/amas_brain/new_brain)
 	brain = new_brain
@@ -509,11 +565,12 @@
 	target = null
 	return ..()
 
-/// Finds the closest target that needs this job. Returns TRUE if one was found.
+/// Finds the closest target that needs this job, leaving alone any another body is already on. Returns TRUE if one was found.
 /datum/amas_task/proc/pick_target()
 	var/closest_distance = INFINITY
+	var/list/claimed = shared_target ? list() : SSamas.claimed_targets(type, brain)
 	for(var/atom/candidate as anything in get_candidates())
-		if(!is_station_level(candidate.z) || candidate.z != brain.body.z || !brain.is_reachable(candidate) || !needs_job(candidate))
+		if(claimed[candidate] || !is_station_level(candidate.z) || candidate.z != brain.body.z || !brain.is_reachable(candidate) || !needs_job(candidate))
 			continue
 		var/distance = get_dist(brain.body, candidate)
 		if(distance < closest_distance)
@@ -559,3 +616,12 @@
 /// Called every tick before the body walks to the target. Return TRUE if the task acted from where the body stands, so it does not walk this tick.
 /datum/amas_task/proc/act_from_range(mob/living/worker)
 	return FALSE
+
+/// The targets other bodies are working with this kind of task right now, as an assoc list
+/datum/controller/subsystem/amas/proc/claimed_targets(task_type, datum/amas_brain/asking)
+	var/list/claimed = list()
+	for(var/datum/amas_brain/other as anything in all_brains())
+		if(other == asking || !istype(other.current_task, task_type) || isnull(other.current_task.target))
+			continue
+		claimed[other.current_task.target] = TRUE
+	return claimed

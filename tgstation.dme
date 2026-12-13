@@ -10830,6 +10830,7 @@
 #include "modular_~maverick\code\modules\amas\control_panel.dm"
 #include "modular_~maverick\code\modules\amas\cyborg_factory.dm"
 #include "modular_~maverick\code\modules\amas\dispatch.dm"
+#include "modular_~maverick\code\modules\amas\examine.dm"
 #include "modular_~maverick\code\modules\amas\light_tracking.dm"
 #include "modular_~maverick\code\modules\amas\mess_tracking.dm"
 #include "modular_~maverick\code\modules\amas\observe.dm"

@@ -12,6 +12,8 @@ GLOBAL_LIST_INIT(amas_job_name_preferences, list(
 /proc/create_amas_automaton(turf/spawn_turf, datum/job/job)
 	var/mob/living/carbon/human/automaton = new(spawn_turf)
 	automaton.set_species(/datum/species/android/amas_automaton)
+	// A HUD before any kit goes on, so every action button is made as its item is equipped. Observers need it to follow the body.
+	amas_give_hud(automaton)
 	automaton.gender = pick(MALE, FEMALE)
 	automaton.physique = automaton.gender
 	automaton.voice = SStts.random_tts_voice(automaton.gender)

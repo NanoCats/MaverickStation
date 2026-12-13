@@ -29,6 +29,8 @@
 	body.AddElement(/datum/element/relay_attackers)
 	RegisterSignal(body, COMSIG_ATOM_WAS_ATTACKED, PROC_REF(on_body_attacked))
 	RegisterSignal(body, COMSIG_LIVING_DEATH, PROC_REF(on_body_died))
+	RegisterSignal(body, COMSIG_BEING_STRIPPED, PROC_REF(on_body_stripped))
+	RegisterSignal(body, COMSIG_ATOM_BULLET_ACT, PROC_REF(on_body_shot))
 	if(iscyborg(body))
 		RegisterSignal(body, COMSIG_AMAS_UNIT_EMAGGED, PROC_REF(on_emagged))
 
@@ -38,6 +40,49 @@
 	if(!isliving(attacker) || attacker == body)
 		return
 	INVOKE_ASYNC(src, PROC_REF(handle_attack), attacker, attack_flags)
+
+/// Automatons and cyborgs have no blood, but a bullet through one still throws oil about
+/datum/amas_brain/proc/on_body_shot(datum/source, obj/projectile/hitting_projectile, def_zone, piercing_hit, blocked)
+	SIGNAL_HANDLER
+	if(hitting_projectile.damage_type != BRUTE || hitting_projectile.damage <= 0 || blocked >= 100)
+		return
+	var/turf/spot = get_turf(body)
+	if(isnull(spot))
+		return
+	new /obj/effect/temp_visual/dir_setting/bloodsplatter(spot, hitting_projectile.dir, BLOOD_COLOR_OIL)
+	if(prob(50))
+		new /obj/effect/decal/cleanable/blood/oil(spot)
+
+/**
+ * Someone is taking things off us. A body that can fight it does, the way a player would: it keeps hold of its things,
+ * tells them off, and it counts like a shove, so someone who keeps at it ends up reported. A body that is down,
+ * cuffed or stunned cannot stop it.
+ */
+/datum/amas_brain/proc/on_body_stripped(datum/source, mob/living/stripper, obj/item/item)
+	SIGNAL_HANDLER
+	if(!isliving(stripper) || stripper == body || SSamas.brain_of(stripper) || emag_master_ref?.resolve() == stripper)
+		return NONE
+	if(body.stat != STABLE || body.incapacitated || HAS_TRAIT(body, TRAIT_RESTRAINED) || body.IsStun() || body.IsParalyzed() || body.IsKnockdown())
+		return NONE
+	INVOKE_ASYNC(src, PROC_REF(refuse_strip), stripper)
+	return COMPONENT_CANT_STRIP
+
+/datum/amas_brain/proc/refuse_strip(mob/living/stripper)
+	if(QDELETED(stripper) || QDELETED(body))
+		return
+	if(world.time >= next_warning_at)
+		next_warning_at = world.time + 4 SECONDS
+		body.face_atom(stripper)
+		body.visible_message(span_warning("[body] pulls away from [stripper]!"))
+		body.say(strip_line(), forced = "AMAS stripped")
+	SSamas.note_hit(stripper, body)
+	add_grievance(stripper, ATTACKER_SHOVING)
+
+/// What a body says when someone tries to take its things
+/datum/amas_brain/proc/strip_line()
+	if(iscyborg(body))
+		return pick("Unauthorized access to unit hardware.", "Hands off this unit.", "Tampering detected. Cease.")
+	return pick("Hey! Hands off!", "What do you think you're doing?", "Get your hands off my stuff!", "Back off!")
 
 /// Works out what an attack on us means, outside the signal handler since it can speak and radio
 /datum/amas_brain/proc/handle_attack(mob/living/offender, attack_flags)
@@ -170,7 +215,10 @@
 	if(istype(current_task, /datum/amas_task/flee) || current_task?.ordered)
 		return
 	var/mob/living/threat = closest_hostile() || closest_dangerous_wildlife(5)
-	if(isnull(threat) || get_dist(body, threat) > 5)
+	if(isnull(threat))
+		return
+	// Someone with a gun out is a danger from across the room, not only up close
+	if(get_dist(body, threat) > 5 && !amas_has_gun_out(threat))
 		return
 	var/datum/amas_task/flee/flee = new(src)
 	flee.threat_ref = WEAKREF(threat)
@@ -223,21 +271,37 @@
 	/// Who we are getting away from
 	var/datum/weakref/threat_ref
 
+/**
+ * Picks somewhere to run: out of the threat's sight if there is such a spot close by, as a person ducks round a corner
+ * from a gunman, else just further away.
+ */
 /datum/amas_task/flee/pick_target()
 	var/mob/living/threat = threat_ref?.resolve()
 	if(isnull(threat))
 		return FALSE
-	var/threat_distance = get_dist(brain.body, threat)
+	var/turf/here = get_turf(brain.body)
+	var/threat_distance = get_dist(here, threat)
 	var/turf/best
-	var/best_distance = threat_distance
-	for(var/turf/open/spot in RANGE_TURFS(7, get_turf(brain.body)))
+	var/best_score = -INFINITY
+	var/list/in_sight = view(AMAS_WITNESS_RANGE, threat)
+	for(var/turf/open/spot in RANGE_TURFS(AMAS_FLEE_RANGE, here))
 		var/distance = get_dist(spot, threat)
-		if(distance <= best_distance || spot.is_blocked_turf() || !brain.is_reachable(spot))
+		var/hidden = !(spot in in_sight)
+		if((!hidden && distance <= threat_distance) || distance < 2 || spot.is_blocked_turf() || !brain.is_reachable(spot))
 			continue
-		best_distance = distance
-		best = spot
+		// Hiding counts for more than distance, and a short run for a little more than a long one
+		var/score = distance + (hidden ? 20 : 0) - get_dist(here, spot) * 0.5
+		if(score > best_score)
+			best_score = score
+			best = spot
 	target = best
 	return !isnull(target)
+
+/// Whether someone is holding a gun
+/proc/amas_has_gun_out(mob/living/person)
+	for(var/obj/item/gun/gun in person.held_items)
+		return TRUE
+	return FALSE
 
 /datum/amas_task/flee/still_needed()
 	var/mob/living/threat = threat_ref?.resolve()
@@ -257,9 +321,10 @@
 /**
  * Whether a creature is a danger to the crew: wildlife that is not a pet or station animal, going for someone who is not
  * wildlife. A carp chasing a crewman counts. A carp floating about minding its own business does not, yet.
+ * Vermin like mice never count: nobody runs from a mouse or calls security on one. The janitor deals with them.
  */
 /proc/amas_is_dangerous_wildlife(mob/living/creature)
-	if(QDELETED(creature) || creature.stat == DEAD || !amas_is_wildlife(creature))
+	if(QDELETED(creature) || creature.stat == DEAD || !amas_is_wildlife(creature) || amas_is_vermin(creature))
 		return FALSE
 	if(creature.has_faction(list(FACTION_NEUTRAL, FACTION_STATION)))
 		return FALSE
@@ -318,3 +383,9 @@
 
 /datum/amas_task/cull_wildlife/describe()
 	return "putting down [target] in [get_area_name(target, TRUE)]"
+
+/// Tiny pests that can barely scratch anyone, like mice and cockroaches. Bees are tiny too, but their sting carries venom.
+/proc/amas_is_vermin(mob/living/creature)
+	if(creature.mob_size != MOB_SIZE_TINY || creature.melee_damage_upper > 2 || istype(creature, /mob/living/basic/bee))
+		return FALSE
+	return !creature.client && !creature.mind

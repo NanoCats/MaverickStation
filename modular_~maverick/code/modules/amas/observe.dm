@@ -7,8 +7,8 @@
 	return ..()
 
 /**
- * Every AMAS unit and automaton gets its own AMAS tab in the observe menu, with its job and what it is doing, so
- * ghosts can watch the system at work. They are taken out of the other tabs so nobody shows twice.
+ * Every AMAS unit and automaton gets its own AMAS tab in the observe menu, so ghosts can watch the system at work.
+ * Hovering one shows its Last Known Data like any crewmember: name, job and health, then its charge and what it is doing. They are taken out of the other tabs so nobody shows twice.
  */
 /datum/orbit_menu/ui_static_data(mob/user)
 	. = ..()
@@ -27,7 +27,7 @@
 			serialized["orbiters"] = orbiter_count
 		serialized += get_living_data(body)
 		add_amas_job_data(serialized, brain.job)
-		serialized["extra"] = "[brain.name]: [brain.brief_status()]"
+		serialized["amas_stats"] = brain.orbit_stats()
 		amas += list(serialized)
 		unit_refs[REF(body)] = TRUE
 	for(var/tab in list("alive", "dead", "npcs", "deadchat_controlled"))
@@ -51,3 +51,11 @@
 	// Cyborgs show the job's ID icon too, not the blank cyborg square
 	serialized["icon"] = trim::sechud_icon
 	serialized["icon_state"] = trim::sechud_icon_state
+
+/// The lines an AMAS body adds under its health in the observe menu's hover card: its charge, if it runs on a cell, and its task
+/datum/amas_brain/proc/orbit_stats()
+	var/list/stats = list()
+	if(iscyborg(body))
+		stats += list(list("Charge", "[get_charge_percent()]%"))
+	stats += list(list("Task", brief_status()))
+	return stats
