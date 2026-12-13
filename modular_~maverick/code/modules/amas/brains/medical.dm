@@ -6,6 +6,7 @@
 /datum/amas_brain/medical
 	name = "Medical automaton"
 	department = DEPARTMENT_MEDICAL
+	work_site_roots = list(/area/station/medical/medbay, /area/station/medical/treatment_center, /area/station/medical/exam_room, /area/station/medical/surgery)
 	task_types = list(
 		/datum/amas_task/treat_patient,
 		/datum/amas_task/patrol,
@@ -32,6 +33,7 @@
 	name = "Paramedic automaton"
 	department = DEPARTMENT_MEDICAL
 	task_types = list(
+		/datum/amas_task/recover_body/rescue,
 		/datum/amas_task/recover_body,
 		/datum/amas_task/recore_protean,
 		/datum/amas_task/treat_patient,
@@ -87,6 +89,11 @@
 	var/obj/item/clothing/under/uniform = person.w_uniform
 	return istype(uniform) && uniform.has_sensor > NO_SENSORS && uniform.sensor_mode >= SENSOR_COORDS
 
+
+/// The name a crew monitor shows for someone: the name on the ID they wear, or Unknown. A stolen ID fools it.
+/proc/amas_sensor_name(mob/living/carbon/human/person)
+	var/obj/item/card/id/card = person.wear_id?.GetID()
+	return card?.registered_name || "Unknown"
 
 /// Whether this body is a machine: synths, androids and automatons. Machines go to Robotics, not medbay.
 /proc/amas_is_robotic(mob/living/body)
@@ -181,8 +188,23 @@
 	var/result = body.can_defib()
 	return result == DEFIB_POSSIBLE || result == DEFIB_FAIL_TISSUE_DAMAGE
 
+/// Whether something is in the Robotics workshop. The mech bay only counts on maps with no other Robotics room.
 /proc/amas_in_robotics(atom/thing)
-	return istype(get_area(thing), /area/station/science/robotics)
+	var/area/place = get_area(thing)
+	if(!istype(place, /area/station/science/robotics))
+		return FALSE
+	return !istype(place, /area/station/science/robotics/mechbay) || !amas_station_has_robotics_workshop()
+
+/// Whether the station has a Robotics room besides the mech bay. Worked out once.
+/proc/amas_station_has_robotics_workshop()
+	var/static/has_workshop
+	if(isnull(has_workshop))
+		has_workshop = FALSE
+		for(var/area_type in GLOB.the_station_areas)
+			if(ispath(area_type, /area/station/science/robotics) && !ispath(area_type, /area/station/science/robotics/mechbay))
+				has_workshop = TRUE
+				break
+	return has_workshop
 
 /proc/amas_in_medbay(atom/thing)
 	var/area/place = get_area(thing)
@@ -466,6 +488,8 @@
 	if(best)
 		return best
 	for(var/area/station/science/robotics/robotics in GLOB.areas)
+		if(!amas_in_robotics(robotics))
+			continue
 		for(var/turf/open/floor/spot in robotics.get_turfs_from_all_zlevels())
 			if(spot.z != worker.z || spot.is_blocked_turf() || amas_spot_taken(spot, worker, patient) || !brain.is_reachable(spot))
 				continue
@@ -494,6 +518,89 @@
 /datum/amas_task/recover_body/on_end(mob/living/worker)
 	if(worker?.pulling == patient)
 		worker.stop_pulling()
+
+/**
+ * Whether someone down in critical condition needs carrying to a bed: alive, in crit, and not already laid out
+ * on a bed in medbay or the brig infirmary.
+ */
+/proc/amas_needs_rescue(mob/living/carbon/human/person)
+	if(!istype(person) || person.stat == DEAD || person.stat < SOFT_CRIT || isnull(person.mind) || amas_is_robotic(person) || !isturf(person.loc))
+		return FALSE
+	if(amas_on_treatment_spot(person) && (amas_in_medbay(person) || amas_in_brig_infirmary(person)))
+		return FALSE
+	return TRUE
+
+/// Every crew member on the station down in crit and waiting for someone to carry them to a bed
+/proc/amas_crit_crew()
+	var/list/people = list()
+	for(var/mob/living/carbon/human/person as anything in GLOB.human_list)
+		if(is_station_level(person.z) && amas_needs_rescue(person))
+			people += person
+	return people
+
+/**
+ * Carries someone down in crit to a bed in medbay, or the brig infirmary for anyone security wants,
+ * and keeps patching them up there until they are out of crit. With no free bed, it patches them up where they lie.
+ */
+/datum/amas_task/recover_body/rescue
+	name = "Rescuing a patient"
+
+/datum/amas_task/recover_body/rescue/get_candidates()
+	return brain.filter_locatable(amas_crit_crew())
+
+/datum/amas_task/recover_body/rescue/needs_job(mob/living/carbon/human/person)
+	if(!amas_needs_rescue(person) || leaves_for_brig_physician(person))
+		return FALSE
+	return isnull(person.pulledby) || person.pulledby == brain.body
+
+/datum/amas_task/recover_body/rescue/still_needed()
+	if(QDELETED(patient) || patient.stat == DEAD || !isturf(patient.loc))
+		return FALSE
+	switch(stage)
+		if(RECOVERY_FETCH)
+			return amas_needs_rescue(patient)
+		if(RECOVERY_CARRY)
+			return !QDELETED(target)
+	return patient.stat >= SOFT_CRIT || amas_needs_treatment(patient)
+
+/datum/amas_task/recover_body/rescue/describe()
+	switch(stage)
+		if(RECOVERY_CARRY)
+			return "carrying [patient] to [destination ? get_area_name(destination, TRUE) : "medbay"]"
+		if(RECOVERY_REVIVE)
+			return "treating [patient] in [get_area_name(patient, TRUE)]"
+	return "rescuing [patient] from [get_area_name(patient, TRUE)]"
+
+/datum/amas_task/recover_body/rescue/start_job(mob/living/worker)
+	if(stage == RECOVERY_REVIVE)
+		worker.visible_message(span_notice("[worker] [iscyborg(worker) ? "rolls up to" : "kneels by"] [patient] and starts patching [patient.p_them()] up."))
+
+/datum/amas_task/recover_body/rescue/pick_up(mob/living/worker)
+	var/to_brig = takes_to_brig(patient)
+	if(amas_on_treatment_spot(patient) && (to_brig ? amas_in_brig_infirmary(patient) : amas_in_medbay(patient)))
+		start_revive()
+		return
+	destination = to_brig ? (find_bed(worker, in_brig = TRUE) || find_bed(worker)) : find_bed(worker)
+	if(isnull(destination))
+		brain.log_activity("No free bed for [patient], treating [patient.p_them()] where [patient.p_they()] [patient.p_are()].")
+		start_revive()
+		return
+	worker.start_pulling(patient)
+	if(worker.pulling != patient)
+		brain.log_activity("Could not get a grip on [patient], treating [patient.p_them()] here.")
+		start_revive()
+		return
+	stage = RECOVERY_CARRY
+	target = destination
+	brain.log_activity("Picked up [patient], taking [patient.p_them()] to [get_area_name(destination, TRUE)].")
+	brain.set_doing("[capitalize(describe())] ([brain.get_reason()])")
+
+/// On the bed, or where they lie: patch them up until they are out of crit and need no more treatment
+/datum/amas_task/recover_body/rescue/revive(mob/living/worker)
+	amas_patch_up(worker, patient)
+	if(patient.stat < SOFT_CRIT && !amas_needs_treatment(patient))
+		brain.log_activity("[patient] is stable.")
+		target = null
 
 #undef RECOVERY_FETCH
 #undef RECOVERY_CARRY

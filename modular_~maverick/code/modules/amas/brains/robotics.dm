@@ -14,13 +14,13 @@
 		/datum/amas_task/patrol,
 	)
 
-/// Roboticists stay close to Robotics so they are there when a machine is brought in
+/// Roboticists stay in the Robotics workshop so they are there when a machine is brought in
 /datum/amas_brain/robotics/get_patrol_area_types()
 	var/list/patrol_area_types = list()
 	for(var/area_type in GLOB.the_station_areas)
-		if(ispath(area_type, /area/station/science/robotics) || ispath(area_type, /area/station/hallway))
+		if(ispath(area_type, /area/station/science/robotics) && amas_in_robotics(GLOB.areas_by_type[area_type]))
 			patrol_area_types += area_type
-	return patrol_area_types
+	return length(patrol_area_types) ? patrol_area_types : ..()
 
 /// Brute and burn on a machine's frame, the damage a roboticist can fix
 /proc/amas_frame_damage(mob/living/machine)

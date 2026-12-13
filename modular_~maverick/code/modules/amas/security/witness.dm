@@ -2,7 +2,8 @@
  * A witness radioing in a crime, Watch Dogs style.
  *
  * An AMAS body that sees a crime grabs its radio. A triangle appears over its head, and its edge fills in red
- * over a few seconds. When it is full the call goes out on the security channel and the charge lands in the records.
+ * over a few seconds. When it is full the call goes out on the radio, the common channel for crew and the security
+ * channel for officers, and the charge lands in the records.
  * Hurting, stunning or grabbing the witness stops the call, and so does a radio jammer. Running off does not:
  * once the call starts, security hears about it unless someone stops it.
  */
@@ -115,11 +116,13 @@
 	entry.last_seen_at = world.time
 	entry.add_charge(crime, crime_stars, "[body.real_name] by radio")
 	var/suspect = offender_name == "Unknown" ? "someone in [offender_description]" : offender_name
+	// Officers call it in on their own channel. Everyone else calls for security on the common channel, as crew do.
+	var/channel = istype(brain, /datum/amas_brain/security) ? RADIO_CHANNEL_SECURITY : null
 	if(callout)
-		SSamas.security_radio(body, "[callout] in [get_area_name(crime_turf, TRUE)]!")
+		SSamas.dispatch_radio(body, "[callout] in [get_area_name(crime_turf, TRUE)]!", channel)
 		SSamas.threat_called_in(callout, crime_turf)
 	else
-		SSamas.security_radio(body, "[crime] at [get_area_name(crime_turf, TRUE)]. Suspect: [suspect].")
+		SSamas.dispatch_radio(body, "[channel ? "" : "Security! "][crime] at [get_area_name(crime_turf, TRUE)]. Suspect: [suspect].", channel)
 	brain.log_activity("Reported [offender_name] for [LOWER_TEXT(crime)].")
 	qdel(src)
 

@@ -61,6 +61,16 @@
 	TEST_ASSERT(task.done, "Putting the magazine away did not finish the job.")
 	qdel(task)
 
+	// What the map put on a shelf stays put, even on a shelf of another kind
+	GLOB.amas_armory_mapped_items[WEAKREF(odd_one)] = mixed_shelf
+	TEST_ASSERT(!warden.out_of_place(odd_one), "The warden moved a gun the map put on the armor table.")
+	GLOB.amas_armory_mapped_items -= WEAKREF(odd_one)
+
+	// Copies of one gun on a rack stack on a diagonal, like a mapped rack
+	amas_arrange_shelf(gun_shelf)
+	var/list/laid_out = list("[gun_one.pixel_x],[gun_one.pixel_y]", "[gun_two.pixel_x],[gun_two.pixel_y]")
+	TEST_ASSERT(("0,0" in laid_out) && ("4,4" in laid_out), "Two lasers on a rack were laid out at [laid_out.Join(" and ")].")
+
 	// The stray gun goes to the gun rack, and the rack is laid out in a neat row
 	task = new(warden)
 	task.target = odd_one

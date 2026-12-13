@@ -30,6 +30,7 @@ export type Observable = {
   ref: string;
   // Optionals
 } & Partial<{
+  amas_stats: [string, string][]; // MAVERICK EDIT - AMAS unit stats for the tooltip
   client: BooleanLike;
   extra: string;
   health: number;

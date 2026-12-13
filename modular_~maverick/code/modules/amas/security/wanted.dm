@@ -318,7 +318,8 @@
 	// Never part of what you click on: the stars sit over the person, and must not catch a click meant for them
 	marker.mouse_opacity = MOUSE_OPACITY_TRANSPARENT
 	SET_PLANE_EXPLICIT(marker, ABOVE_GAME_PLANE, person)
-	person.add_alt_appearance(/datum/atom_hud/alternate_appearance/basic/observers, AMAS_OBSERVER_MARKER_KEY, marker)
+	// NONE, so the wanted person does not see the stars over their own head. They have their own on the screen.
+	person.add_alt_appearance(/datum/atom_hud/alternate_appearance/basic/observers, AMAS_OBSERVER_MARKER_KEY, marker, NONE)
 	observer_marked_ref = WEAKREF(person)
 	observer_marker_image = marker
 
