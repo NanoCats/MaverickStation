@@ -50,9 +50,10 @@
 		stand_next_to(engineer, setup.target)
 		setup.start_job(engineer)
 		setup.do_job(engineer)
+		SSair.process_rebuilds()
 	TEST_ASSERT(!setup.still_needed(), "The engine setup never finished. Last step: [setup.step].")
 	TEST_ASSERT(steps_seen["canister"], "No nitrogen canister was connected.")
-	TEST_ASSERT(steps_seen["pump"], "No pump was switched on.")
+	TEST_ASSERT(steps_seen["swap"], "No loop pump was swapped for a valve.")
 	TEST_ASSERT(steps_seen["weld"], "No emitter was welded down.")
 	TEST_ASSERT(!length(amas_chamber_air_to_set(get_area(crystal))), "The chamber vents and scrubbers were not set up the way engineers run them.")
 	var/area/chamber = get_area(crystal)
@@ -63,17 +64,27 @@
 		if(amas_in_engine(loop_filter))
 			TEST_ASSERT(loop_filter.on && loop_filter.transfer_rate >= MAX_TRANSFER_RATE, "[loop_filter] is not on at full rate.")
 
-	var/list/pumps = list()
-	for(var/obj/machinery/atmospherics/components/binary/pump/pump in range(AMAS_ENGINE_RANGE, crystal))
-		pumps[pump.name] = pump.on
-	if("Gas to Chamber" in pumps)
-		TEST_ASSERT(pumps["Gas to Chamber"], "Gas to Chamber was left off.")
-	if("Chamber to Cooling" in pumps)
-		TEST_ASSERT(pumps["Chamber to Cooling"], "Chamber to Cooling was left off.")
-	if("Atmos to Loop" in pumps)
-		TEST_ASSERT(!pumps["Atmos to Loop"], "Station air was pumped into the engine loop.")
-	if("Cooling Bypass" in pumps)
-		TEST_ASSERT(!pumps["Cooling Bypass"], "The cooling bypass was switched on.")
+	// Loop pumps became open digital valves, feed pumps volume pumps at full rate, and station air stays out
+	var/list/devices = list()
+	for(var/obj/machinery/atmospherics/components/binary/device in range(AMAS_ENGINE_RANGE, crystal))
+		if(amas_in_engine(device))
+			devices[device.name] = device
+	for(var/loop_name in list("Gas to Chamber", "Chamber to Cooling", "Gas to Cooling", "Cooling to Filters"))
+		var/obj/machinery/atmospherics/components/binary/device = devices[loop_name]
+		if(isnull(device))
+			continue
+		TEST_ASSERT(istype(device, /obj/machinery/atmospherics/components/binary/valve/digital), "[loop_name] is still \a [device.type], not a digital valve.")
+		TEST_ASSERT(device.on, "[loop_name] was swapped for a valve that is closed.")
+	for(var/station_name in list("Atmos to Loop", "Port Mix to Engine"))
+		var/obj/machinery/atmospherics/components/binary/pump/station_air = devices[station_name]
+		if(istype(station_air))
+			TEST_ASSERT(!station_air.on, "Station air was pumped into the engine loop through [station_name].")
+		else if(!isnull(station_air))
+			TEST_FAIL("[station_name] was swapped out, letting station air into the engine loop.")
+	for(var/obj/machinery/atmospherics/components/binary/volume_pump/feed in range(AMAS_ENGINE_RANGE, crystal))
+		if(amas_in_engine(feed) && feed.on)
+			TEST_ASSERT(feed.transfer_rate >= MAX_TRANSFER_RATE, "[feed] runs below full rate.")
+	TEST_ASSERT(length(devices), "The engine has no pumps or valves at all.")
 
 	var/list/spots = amas_engine_firing_spots(crystal)
 	var/obj/machinery/power/emitter/emitter

@@ -15,7 +15,7 @@
 		/datum/amas_task/patrol,
 	)
 
-/// The engineering automaton: the same work on foot, with a light replacer, some glass, a coil of cable and rods for catwalks in its bag
+/// The engineering automaton: the same work on foot, with a light replacer, some glass, a coil of cable, rods for catwalks and a pipe dispenser in its bag
 /datum/amas_brain/engineering/automaton
 	name = "Engineering automaton"
 	task_types = list(
@@ -38,7 +38,8 @@
 	var/obj/item/stack/sheet/glass/glass = new(automaton, 10)
 	var/obj/item/stack/cable_coil/coil = new(automaton, MAXCOIL)
 	var/obj/item/stack/rods/rods = new(automaton, 20)
-	for(var/obj/item/item as anything in list(replacer, glass, coil, rods))
+	var/obj/item/pipe_dispenser/rpd = new(automaton)
+	for(var/obj/item/item as anything in list(replacer, glass, coil, rods, rpd))
 		if(!automaton.equip_to_storage(item, ITEM_SLOT_BACK, indirect_action = TRUE) && !automaton.put_in_hands(item))
 			item.forceMove(automaton.drop_location())
 
