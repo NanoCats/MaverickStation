@@ -197,3 +197,19 @@
 	automaton.equip_to_slot_or_del(jumpsuit, ITEM_SLOT_ICLOTHING)
 	TEST_ASSERT(accessory.is_hidden(automaton), "A jumpsuit did not hide the breasts.")
 	REMOVE_TRAIT(automaton, TRAIT_NO_UNDERWEAR, TRAIT_SOURCE_UNIT_TESTS)
+
+/// The AMAS Unit head and torso match the advanced robotic limbs, glow included
+/datum/unit_test/amas_advanced_frame
+
+/datum/unit_test/amas_advanced_frame/Run()
+	var/datum/job/job = SSjob.get_job_type(/datum/job/assistant)
+	var/mob/living/carbon/human/automaton = create_amas_automaton(run_loc_floor_bottom_left, job)
+	allocated += automaton
+	for(var/zone in list(BODY_ZONE_HEAD, BODY_ZONE_CHEST))
+		var/obj/item/bodypart/part = automaton.get_bodypart(zone)
+		TEST_ASSERT_NOTNULL(part, "An AMAS Unit has no [zone].")
+		TEST_ASSERT(part.is_emissive, "The AMAS Unit [zone] does not glow like the advanced limbs.")
+		var/state = "[part.limb_id]_[zone]"
+		TEST_ASSERT(icon_exists(part.icon_static, state), "The AMAS Unit [zone] has no [state] sprite.")
+		TEST_ASSERT(icon_exists(part.icon_static, "[state]_e"), "The AMAS Unit [zone] has no glow sprite.")
+		TEST_ASSERT(icon_exists(part.icon, part.icon_state), "The loose AMAS Unit [zone] has no item sprite.")
