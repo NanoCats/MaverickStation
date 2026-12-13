@@ -10949,6 +10949,7 @@
 #include "modular_~maverick\code\modules\lewd_chems\succubus_overdose_burst.dm"
 #include "modular_~maverick\code\modules\lewd_chems\succubus_overdose_shrink.dm"
 #include "modular_~maverick\code\modules\loadout\captain_security_gear.dm"
+#include "modular_~maverick\code\modules\loadout\declutter_quirk_items.dm"
 #include "modular_~maverick\code\modules\loadout\job_gear_case.dm"
 #include "modular_~maverick\code\modules\loadout\loadout_additions.dm"
 #include "modular_~maverick\code\modules\loadout\loadout_gates.dm"

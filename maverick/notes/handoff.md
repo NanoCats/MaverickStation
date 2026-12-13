@@ -68,6 +68,12 @@ Checked: unit test copy_status_text covers link labels and same_line joins. CI i
 Not checked: the window in game.
 Decisions: a verb in the OOC tab instead of a button inside the stat panel, which would need statbrowser JS edits to an upstream file.
 Waiting on: leadership playtest.
+## 2026-12-13 declutter-spawn "Move job and quirk items to case"
+Done: new loadout placement choice that works like "Move job to case" and also puts the items quirks hand out at spawn (surgical mask, pill bottles, pins, dog tags and so on) into the same job gear case. Prescription glasses and anything with a pet inside stay where the quirk puts them. Stacks on #117 (job-gear-case).
+Checked: unit test declutter_quirk_items. CI is the compile check.
+Not checked: a real roundstart and latejoin spawn with the choice picked.
+Decisions: an extra choice in the existing dropdown rather than a separate toggle, so it needs no new preferences UI. Glasses for Nearsighted stay on the face.
+Waiting on: #117 merging first, then leadership playtest.
 Next: none.
 
 ## 2026-12-09 szot-gunsets (#80) Carwo and Szot gun catalogue
