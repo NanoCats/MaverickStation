@@ -387,6 +387,7 @@
 #include "~maverick\overlay_lighting_cells.dm"
 #include "~maverick\personal_effects.dm"
 #include "~maverick\sign_indestructible_walls.dm"
+#include "~maverick\storyteller_untether.dm"
 #include "~maverick\succubus_burst.dm"
 // MAVERICK EDIT END
 // SKYRAT EDIT START
