@@ -287,3 +287,66 @@
 	officer.stow(laser)
 	TEST_ASSERT_EQUAL(officer.get_gun(TRUE), laser, "The officer did not reach for its armory gun for lethal force.")
 	TEST_ASSERT(officer.get_gun(FALSE) != laser, "The officer used its armory gun for a less-lethal shot.")
+
+/// A body with nothing real to do and nobody around stands by, and anything that needs it wakes it
+/datum/unit_test/amas_standby
+
+/datum/unit_test/amas_standby/Run()
+	var/turf/start = run_loc_floor_bottom_left
+	var/datum/amas_brain/generic/idler = amas_test_responder(start, /datum/job/assistant, /datum/amas_brain/generic)
+	allocated += idler.body
+	idler.next_order_check = world.time + 1 HOURS
+	TEST_ASSERT(!idler.check_doze(), "A body stood by the moment it found itself alone.")
+	TEST_ASSERT(idler.alone_since, "Being alone was not noted.")
+	idler.alone_since = world.time - AMAS_DOZE_AFTER - 1
+	TEST_ASSERT(idler.check_doze(), "A body alone with nothing to do did not stand by.")
+	TEST_ASSERT(idler.dozing, "The body is not marked as on standby.")
+	TEST_ASSERT(isnull(idler.current_task), "The body kept patrolling on standby.")
+
+	var/mob/living/carbon/human/viewer = allocate(/mob/living/carbon/human/consistent, locate(start.x + 1, start.y, start.z))
+	idler.body.examine(viewer)
+	TEST_ASSERT(!idler.dozing, "Being examined did not wake the body.")
+
+	idler.alone_since = world.time - AMAS_DOZE_AFTER - 1
+	idler.check_doze()
+	TEST_ASSERT(idler.dozing, "The body did not go back on standby.")
+	idler.give_task(new /datum/amas_task/patrol(idler))
+	TEST_ASSERT(!idler.dozing, "An order did not wake the body.")
+	TEST_ASSERT(!idler.check_doze(), "A body with an order stood by.")
+
+	var/datum/amas_brain/security/warden/warden = amas_test_responder(locate(start.x + 2, start.y, start.z), /datum/job/warden, /datum/amas_brain/security/warden)
+	allocated += warden.body
+	warden.alone_since = world.time - AMAS_DOZE_AFTER - 1
+	TEST_ASSERT(!warden.check_doze(), "The warden stood by. Dispatch never sleeps.")
+
+/// Measures what standby saves: a dozen idle bodies thinking awake, then on standby
+/datum/unit_test/amas_standby_cost
+
+/datum/unit_test/amas_standby_cost/Run()
+	var/turf/start = run_loc_floor_bottom_left
+	var/list/datum/amas_brain/brains = list()
+	for(var/i in 1 to 12)
+		var/datum/amas_brain/generic/idler = amas_test_responder(locate(start.x + (i % 4), start.y + round(i / 4), start.z), /datum/job/assistant, /datum/amas_brain/generic)
+		allocated += idler.body
+		idler.next_order_check = world.time + 1 HOURS
+		brains += idler
+	for(var/datum/amas_brain/brain as anything in brains)
+		brain.can_doze = FALSE
+	var/started_at = TICK_USAGE_REAL
+	for(var/tick in 1 to 20)
+		for(var/datum/amas_brain/brain as anything in brains)
+			brain.process(1)
+	var/awake_ms = TICK_USAGE_TO_MS(started_at)
+	for(var/datum/amas_brain/brain as anything in brains)
+		brain.can_doze = TRUE
+		brain.alone_since = world.time - AMAS_DOZE_AFTER - 1
+		brain.check_doze()
+		TEST_ASSERT(brain.dozing, "An idle body did not stand by.")
+	started_at = TICK_USAGE_REAL
+	for(var/tick in 1 to 20)
+		for(var/datum/amas_brain/brain as anything in brains)
+			brain.process(1)
+	var/dozing_ms = TICK_USAGE_TO_MS(started_at)
+	TEST_NOTICE(src, "AMAS standby cost: 12 idle bodies x 20 ticks took [round(awake_ms, 0.01)] ms awake and [round(dozing_ms, 0.01)] ms on standby.")
+	for(var/datum/amas_brain/brain as anything in brains)
+		brain.stop_moving()

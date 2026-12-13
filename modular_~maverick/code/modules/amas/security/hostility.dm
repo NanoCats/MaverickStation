@@ -37,6 +37,7 @@
 
 /datum/amas_brain/proc/on_body_attacked(datum/source, atom/attacker, attack_flags)
 	SIGNAL_HANDLER
+	wake_up()
 	last_hit_at = world.time
 	if(!isliving(attacker) || attacker == body)
 		return
@@ -45,6 +46,7 @@
 /// Automatons and cyborgs have no blood, but a bullet through one still throws oil about
 /datum/amas_brain/proc/on_body_shot(datum/source, obj/projectile/hitting_projectile, def_zone, piercing_hit, blocked)
 	SIGNAL_HANDLER
+	wake_up()
 	if(hitting_projectile.damage_type != BRUTE || hitting_projectile.damage <= 0 || blocked >= 100)
 		return
 	var/turf/spot = get_turf(body)
@@ -61,6 +63,7 @@
  */
 /datum/amas_brain/proc/on_body_stripped(datum/source, mob/living/stripper, obj/item/item)
 	SIGNAL_HANDLER
+	wake_up()
 	if(!isliving(stripper) || stripper == body || SSamas.brain_of(stripper) || emag_master_ref?.resolve() == stripper)
 		return NONE
 	if(body.stat != STABLE || body.incapacitated || HAS_TRAIT(body, TRAIT_RESTRAINED) || body.IsStun() || body.IsParalyzed() || body.IsKnockdown())

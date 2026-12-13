@@ -377,3 +377,12 @@
 #define AMAS_CLOWN_PRANK_MAX (6 MINUTES)
 /// How long a clown automaton's lube stays on the floor
 #define AMAS_CLOWN_LUBE_TIME (30 SECONDS)
+
+/// How close a player or ghost has to be to keep an AMAS unit awake
+#define AMAS_DOZE_RANGE 10
+/// How long a unit with no real work has to be alone before it settles into standby
+#define AMAS_DOZE_AFTER (30 SECONDS)
+/// How often a unit on standby looks for real work, by default
+#define AMAS_DOZE_SEARCH_TIME (15 SECONDS)
+/// How often security and medical units on standby look for work, since their calls cannot wait as long
+#define AMAS_DOZE_SEARCH_TIME_FAST (5 SECONDS)

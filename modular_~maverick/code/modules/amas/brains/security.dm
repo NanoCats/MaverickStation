@@ -206,10 +206,21 @@
 		var/obj/item/gun/real_gun = ready_armory_gun()
 		if(real_gun)
 			return real_gun
-	var/obj/item/gun/energy/gun = locate() in body.held_items
+	// The armory gun is for lethal force only. Anything less goes back in the holster for the service gun.
+	var/obj/item/gun/drawn = armory_gun()
+	if(drawn && (drawn in body.held_items))
+		stow(drawn)
+	var/obj/item/gun/energy/gun
+	for(var/obj/item/gun/energy/held in body.held_items)
+		if(held != drawn)
+			gun = held
+			break
 	if(isnull(gun))
-		gun = locate() in body.get_all_contents()
-		if(isnull(gun) || istype(gun.loc, /obj/machinery/recharger) || !free_a_hand() || !body.put_in_hands(gun))
+		for(var/obj/item/gun/energy/carried in body.get_all_contents())
+			if(carried != drawn && !istype(carried.loc, /obj/machinery/recharger))
+				gun = carried
+				break
+		if(isnull(gun) || !free_a_hand() || !body.put_in_hands(gun))
 			return null
 	amas_set_gun_mode(gun, lethal)
 	return gun

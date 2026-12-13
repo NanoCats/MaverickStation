@@ -18,6 +18,14 @@ SUBSYSTEM_DEF(amas)
 	var/list/mob/living/silicon/robot/units = list()
 	/// Set by an admin to stop every AMAS body and all new dispatches
 	var/paused = FALSE
+	/// Server time all brains spent thinking since the last fire, in milliseconds
+	var/think_ms = 0
+	/// Brain ticks spent on standby since the last fire
+	var/dozing_ticks = 0
+	/// Milliseconds of brain thinking per second, averaged over the last fire, for the MC tab and the panel
+	var/think_ms_per_second = 0
+	/// How many bodies were on standby at the last fire
+	var/dozing_count = 0
 	/// Department names an admin paused. Bodies of that department stop, and its watchdogs send nobody.
 	var/list/paused_departments = list()
 	/// Job types an admin set a headcount for, and how many automatons AMAS keeps in that job
@@ -56,9 +64,10 @@ SUBSYSTEM_DEF(amas)
 	keep_headcounts()
 	check_lock_ons()
 	prune_hit_ledger()
+	sum_brain_load()
 
 /datum/controller/subsystem/amas/stat_entry(msg)
-	msg = "W:[length(watchdogs)]|A:[length(automatons)]|U:[length(units)][paused ? "|PAUSED" : ""]"
+	msg = "W:[length(watchdogs)]|A:[length(automatons)]|U:[length(units)]|Standby:[dozing_count]|Think:[round(think_ms_per_second, 0.01)]ms/s[paused ? "|PAUSED" : ""]"
 	return ..()
 
 /// Whether AMAS may send anyone for this department right now
