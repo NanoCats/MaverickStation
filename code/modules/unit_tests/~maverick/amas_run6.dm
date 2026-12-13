@@ -132,3 +132,11 @@
 	SSamas.public_areas[get_area(freed)] = TRUE
 	TEST_ASSERT(!amas_has_release_pass(freed), "The pass outlasted reaching a public area.")
 	SSamas.public_areas = old_public
+
+/// The character editor reads a species description as a list of paragraphs, and crashes on a plain string
+/datum/unit_test/amas_species_description
+
+/datum/unit_test/amas_species_description/Run()
+	var/datum/species/android/amas_automaton/frame = new
+	TEST_ASSERT(islist(frame.get_species_description()), "The AMAS Unit description is not a list, so the character editor crashes on it.")
+	qdel(frame)
