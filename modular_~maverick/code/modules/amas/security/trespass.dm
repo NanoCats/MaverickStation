@@ -14,6 +14,8 @@
 	var/list/area_entry_cache = list()
 	/// Areas someone with no access could walk into from the hallways, found once a round. Null until the walk is done.
 	var/list/public_areas
+	/// For each public area, where the walk first got in, for an admin asking why a room counts as public
+	var/list/public_area_ways_in
 	/// Whether the walk that finds the public areas has started
 	var/public_walk_started = FALSE
 	/// When someone was last told to leave a restricted room, by weakref. Coming back soon after means a fine on sight.
@@ -111,6 +113,7 @@
 			reached[spot] = TRUE
 			queue += spot
 	var/list/found = list()
+	var/list/ways_in = list()
 	var/index = 1
 	while(index <= length(queue))
 		var/turf/spot = queue[index]
@@ -124,9 +127,12 @@
 				continue
 			reached[next] = TRUE
 			queue += next
+			if(next.loc != spot.loc && isnull(ways_in[next.loc]))
+				ways_in[next.loc] = "from [get_area_name(spot, TRUE)] at [spot.x],[spot.y] going [dir2text(dir)]"
 		if(index % 500 == 0)
 			CHECK_TICK
 	public_areas = found
+	public_area_ways_in = ways_in
 	area_entry_cache = list()
 
 /**
