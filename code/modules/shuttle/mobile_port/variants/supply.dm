@@ -168,12 +168,13 @@ GLOBAL_LIST_INIT(blacklisted_cargo_types, typecacheof(list(
 			if(shuttle_turf.is_blocked_turf())
 				continue
 			empty_turfs += shuttle_turf
+	var/list/marked_bays = find_marked_bay_turfs(empty_turfs, TRUE) // MAVERICK EDIT - marked cargo bays
 
 	//quickly and greedily handle chef's grocery runs first, there are a few reasons why this isn't attached to the rest of cargo...
 	//but the biggest reason is that the chef requires produce to cook and do their job, and if they are using this system they
 	//already got let down by the botanists. So to open a new chance for cargo to also screw them over any more than is necessary is bad.
 	if(SSshuttle.chef_groceries.len)
-		var/obj/structure/closet/crate/freezer/grocery_crate = new(pick_n_take(empty_turfs))
+		var/obj/structure/closet/crate/freezer/grocery_crate = new(take_cargo_turf(empty_turfs, marked_bays)) // MAVERICK EDIT - marked cargo bays
 		grocery_crate.name = "kitchen produce freezer"
 		grocery_crate.desc = "Produce order for the Kitchen, deliver to the chef ASAP."
 		investigate_log("Chef's [SSshuttle.chef_groceries.len] sized produce order arrived. Cost was deducted from orderer, not cargo.", INVESTIGATE_CARGO)
@@ -256,7 +257,7 @@ GLOBAL_LIST_INIT(blacklisted_cargo_types, typecacheof(list(
 		value += pack_cost
 
 		if(!(spawning_order.pack.order_flags & ORDER_GOODY)) //we handle goody crates below
-			var/obj/structure/closet/crate = spawning_order.generate(pick_n_take(empty_turfs))
+			var/obj/structure/closet/crate = spawning_order.generate(take_cargo_turf(empty_turfs, marked_bays)) // MAVERICK EDIT - marked cargo bays
 			crate.name += " - #[spawning_order.id]"
 
 		SSblackbox.record_feedback("nested tally", "cargo_imports", 1, list("[spawning_order.pack.get_cost()]", "[spawning_order.pack.name]"))
@@ -282,13 +283,13 @@ GLOBAL_LIST_INIT(blacklisted_cargo_types, typecacheof(list(
 		if(buying_account_orders.len > GOODY_FREE_SHIPPING_MAX) // no free shipping, send a crate
 			// BUBBER EDIT BEGIN - ORIGINAL: new /obj/structure/closet/crate/secure(...)
 			var/goody_crate_type = get_account_crate_type(buying_account)
-			var/obj/structure/closet/crate/secure/our_crate = new goody_crate_type(pick_n_take(empty_turfs))
+			var/obj/structure/closet/crate/secure/our_crate = new goody_crate_type(take_cargo_turf(empty_turfs, marked_bays)) // MAVERICK EDIT - marked cargo bays
 			// BUBBER EDIT END
 			our_crate.AddComponent(/datum/component/locked_to_account, buying_account)
 			our_crate.name = "goody crate - purchased by [buyer]"
 			miscboxes[buyer] = our_crate
 		else //free shipping in a case
-			miscboxes[buyer] = new /obj/item/storage/lockbox/order(pick_n_take(empty_turfs), buying_account) // BUBBER EDIT - add init arg
+			miscboxes[buyer] = new /obj/item/storage/lockbox/order(take_cargo_turf(empty_turfs, marked_bays), buying_account) // BUBBER EDIT - add init arg, MAVERICK EDIT - marked cargo bays
 			var/obj/item/storage/lockbox/order/our_case = miscboxes[buyer]
 			our_case.buyer_account = buying_account
 			/// SKYRAT EDIT ADDITION START - FIXES COMMAND BUDGET CASES BEING UNOPENABLE
@@ -371,7 +372,10 @@ GLOBAL_LIST_INIT(blacklisted_cargo_types, typecacheof(list(
 				continue
 			empty_turfs += shuttle_floor
 
-	new /obj/structure/closet/crate/mail/economy(pick(empty_turfs))
+	// MAVERICK EDIT BEGIN - marked cargo bays
+	var/list/marked_bays = find_marked_bay_turfs(empty_turfs)
+	new /obj/structure/closet/crate/mail/economy(take_cargo_turf(empty_turfs, marked_bays))
+	// MAVERICK EDIT END
 
 /// Takes a supply pack, returns the amount we currently have on order (or OVER_ORDER_LIMIT if we are over the hardcap on orders of this type)
 /obj/docking_port/mobile/supply/proc/get_order_count(datum/supply_pack/ordering)
