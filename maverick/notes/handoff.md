@@ -14,6 +14,13 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-13 bimbo-extras (#129) Armor vests turn into the fashion vest
+Done: `bimbo_fashion_vest_swap()` in bimbo_body.dm. When bimbofication reaches the suit slot, or the wearer presses Makeover, a worn armor vest becomes the fashion armor vest with the old vest's armor values and suit storage list; the suit storage item is put back and anything inside the old vest drops. The fashion vest is on the bimbo-coded list, so later wardrobe passes keep it. Branch now includes fashion-armor-vest (#138).
+Checked: unit test bimbo_fashion_vest_swap (swap happens, armor matches, old vest gone, suit storage item stays, no second swap). Enforcement checks pass. CI is the compile check.
+Not checked: in game.
+Decisions: any armor vest subtype counts, including security's alt vests; NODROP and indestructible vests are left alone.
+Waiting on: leadership playtest.
+Next: none.
 ## 2026-12-13 bimbo-extras (#129) Makeover schemes, announcement speech, attraction
 Done: Makeover asks for a color scheme first (Barbie, LustWish, LustWish blue, Pink and Black, Pastel). Bimbo speech moved from COMSIG_MOB_SAY to COMSIG_LIVING_TREAT_MESSAGE, so console and request announcements come out bimbo, like slurring. The walk-toward compulsion skips monkeys and follows the holder's attraction pref against the target's shown gender (display_gender pref, else body gender).
 Checked: unit tests bimbo_makeover_schemes, bimbo_attraction and bimbo_announcement_speech. No local compiler, so CI is the compile check.
@@ -27,7 +34,7 @@ Checked: unit test fashion_vest (armor matches, two colours on both configs, can
 Not checked: in game look, digitigrade and taur bodies.
 Decisions: default colours are LustWish pink on charcoal.
 Waiting on: leadership playtest.
-Next: once the bimbo PRs merge, add it to the bimbo-coded outfit list.
+Next: none. The bimbo PR (#129) adds it to the bimbo-coded list and does the swap.
 
 ## 2026-12-09 szot-gunsets (#80) Carwo and Szot gun catalogue
 Done: every Carwo and Szot gun ships in a gunset. Single guns are private Goodies "Single-Packs" listed to weapon permit holders. Bulk and heavy guns are locked crates in maker livery. All of it is set in `modular_~maverick/code/modules/szot_gunsets/gunset_catalog.dm` and nowhere else. A loadout custom name and description go on the gun, not the case. The Ystervark is recolourable without its orange bleeding into recolours.

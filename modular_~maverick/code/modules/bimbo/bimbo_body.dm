@@ -135,7 +135,7 @@
 		lines += span_notice("This wears off with pentacamphor, but your clothes and your job are staying exactly how reality left them.")
 	to_chat(holder, boxed_message(jointext(lines, "<br>")))
 
-/// Swaps each worn piece for its slutty version. Mask and suit just go.
+/// Swaps each worn piece for its slutty version. Mask and suit just go, except an armor vest, which becomes a fashion armor vest.
 /datum/component/bimbo/proc/overwrite_wardrobe()
 	var/mob/living/carbon/human/holder = parent
 	var/static/list/replacements = list(
@@ -158,6 +158,9 @@
 	for(var/slot in list(ITEM_SLOT_MASK, ITEM_SLOT_OCLOTHING))
 		var/obj/item/old_item = holder.get_item_by_slot(slot)
 		if(!old_item || !can_transform(old_item) || is_thematic_piece(old_item))
+			continue
+		// An armor vest stays armor, just cuter
+		if(slot == ITEM_SLOT_OCLOTHING && bimbo_fashion_vest_swap(holder))
 			continue
 		if(holder.temporarilyRemoveItemFromInventory(old_item, force = TRUE, idrop = FALSE))
 			spill_contents(old_item)
@@ -364,3 +367,35 @@
 	for(var/i in 1 to 3)
 		new /obj/effect/temp_visual/heart(where)
 	playsound(where, 'sound/effects/magic/charge.ogg', 40, TRUE, frequency = 1.5)
+
+/**
+ * Turns the armor vest [holder] is wearing into a fashion armor vest with the same protection and suit storage.
+ * This is the only way to get one. Returns the new vest, or null if there was nothing to swap.
+ */
+/proc/bimbo_fashion_vest_swap(mob/living/carbon/human/holder)
+	var/obj/item/clothing/suit/armor/vest/old_vest = holder.wear_suit
+	if(!istype(old_vest) || istype(old_vest, /obj/item/clothing/suit/armor/vest/fashion) || is_thematic_piece(old_vest))
+		return null
+	if(HAS_TRAIT(old_vest, TRAIT_NODROP) || (old_vest.resistance_flags & INDESTRUCTIBLE))
+		return null
+	var/obj/item/clothing/suit/armor/vest/fashion/new_vest = new(holder.drop_location())
+	new_vest.set_armor(old_vest.get_armor())
+	new_vest.allowed = old_vest.allowed?.Copy()
+	var/obj/item/stored = holder.s_store
+	if(!holder.temporarilyRemoveItemFromInventory(old_vest, force = TRUE, idrop = FALSE))
+		qdel(new_vest)
+		return null
+	if(!holder.equip_to_slot_if_possible(new_vest, ITEM_SLOT_OCLOTHING, disable_warning = TRUE, bypass_equip_delay_self = TRUE))
+		holder.equip_to_slot_if_possible(old_vest, ITEM_SLOT_OCLOTHING, disable_warning = TRUE, bypass_equip_delay_self = TRUE)
+		qdel(new_vest)
+		return null
+	// Taking the old vest off dropped whatever hung on it
+	if(stored && !QDELETED(stored) && stored.loc != holder)
+		holder.equip_to_slot_if_possible(stored, ITEM_SLOT_SUITSTORE, disable_warning = TRUE, bypass_equip_delay_self = TRUE)
+	var/atom/drop_spot = holder.drop_location()
+	if(old_vest.atom_storage)
+		old_vest.atom_storage.remove_all(drop_spot)
+	for(var/obj/item/inside in old_vest)
+		inside.forceMove(drop_spot)
+	qdel(old_vest)
+	return new_vest

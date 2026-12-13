@@ -2,6 +2,7 @@
  * Makeover: one press gives everything you carry a cute new look, no spray can and no color menu.
  *
  * You pick a color scheme, then every GAGS item on you gets it: worn, held, in your pockets and inside your bags.
+ * A worn armor vest turns into a fashion armor vest first, so it takes the colors too.
  * A GAGS MODsuit gets painted too. Anything without greyscale colors just won't take the color.
  * The overwrite outfit's own "makeover" lives in bimbo_makeover.dm; this is the one you do yourself.
  */
@@ -29,7 +30,8 @@ GLOBAL_LIST_INIT(bimbo_makeover_schemes, list(
 	var/scheme = tgui_input_list(stylist, "Which look are we going for?", "Makeover", GLOB.bimbo_makeover_schemes)
 	if(!scheme || QDELETED(src) || owner != stylist || !IsAvailable())
 		return FALSE
-	var/restyled = bimbo_makeover_inventory(stylist, GLOB.bimbo_makeover_schemes[scheme])
+	var/restyled = bimbo_fashion_vest_swap(stylist) ? 1 : 0
+	restyled += bimbo_makeover_inventory(stylist, GLOB.bimbo_makeover_schemes[scheme])
 	if(!restyled)
 		stylist.balloon_alert(stylist, "nothing takes the color!")
 		to_chat(stylist, span_purple("You try really hard to make your stuff cuter, but none of it, like, wants to change color. Rude."))

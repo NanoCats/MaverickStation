@@ -19,6 +19,7 @@ GLOBAL_LIST_INIT(bimbo_coded_outfits, typecacheof(list(
 	/obj/item/clothing/under/misc/latex_catsuit,
 	/obj/item/clothing/under/misc/latex_halfcatsuit,
 	// Over-clothing. Bunny suit tailcoats come first.
+	/obj/item/clothing/suit/armor/vest/fashion, // a bimbo's armor vest turns into this, see bimbo_fashion_vest_swap()
 	/obj/item/clothing/suit/jacket/tailcoat,
 	/obj/item/clothing/suit/jacket/det_suit/tailcoat,
 	/obj/item/clothing/suit/armor/hop_tailcoat,

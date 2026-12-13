@@ -99,3 +99,24 @@
 			changed = TRUE
 			break
 	TEST_ASSERT(changed, "treat_message never ran the bimbo accent, so announcements would skip it")
+
+/// A worn armor vest turns into a fashion armor vest with the same protection, and the suit storage item stays put
+/datum/unit_test/bimbo_fashion_vest_swap
+
+/datum/unit_test/bimbo_fashion_vest_swap/Run()
+	var/mob/living/carbon/human/consistent/wearer = allocate(/mob/living/carbon/human/consistent)
+	var/obj/item/clothing/suit/armor/vest/old_vest = allocate(/obj/item/clothing/suit/armor/vest)
+	var/old_bullet = old_vest.get_armor_rating(BULLET)
+	TEST_ASSERT(wearer.equip_to_slot_if_possible(old_vest, ITEM_SLOT_OCLOTHING, disable_warning = TRUE, bypass_equip_delay_self = TRUE), "Could not put the stock vest on")
+	var/obj/item/flashlight/seclite/light = allocate(/obj/item/flashlight/seclite)
+	wearer.equip_to_slot_if_possible(light, ITEM_SLOT_SUITSTORE, disable_warning = TRUE, bypass_equip_delay_self = TRUE)
+	var/had_light = wearer.s_store == light
+
+	var/obj/item/clothing/suit/armor/vest/fashion/new_vest = bimbo_fashion_vest_swap(wearer)
+	TEST_ASSERT_NOTNULL(new_vest, "The swap did nothing")
+	TEST_ASSERT_EQUAL(wearer.wear_suit, new_vest, "The fashion vest is not being worn")
+	TEST_ASSERT_EQUAL(new_vest.get_armor_rating(BULLET), old_bullet, "The fashion vest lost the old vest's protection")
+	TEST_ASSERT(QDELETED(old_vest), "The old vest was left behind")
+	if(had_light)
+		TEST_ASSERT_EQUAL(wearer.s_store, light, "The suit storage item fell off")
+	TEST_ASSERT_NULL(bimbo_fashion_vest_swap(wearer), "A fashion vest got swapped again")
