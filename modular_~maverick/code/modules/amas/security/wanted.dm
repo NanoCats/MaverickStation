@@ -251,6 +251,7 @@
 		update_matching_security_huds(name)
 	release_belongings()
 	jailed = FALSE
+	SSamas.grant_release(get_person())
 	clear("[name] served their sentence")
 
 /**
@@ -303,6 +304,11 @@
 	STOP_PROCESSING(SSprocessing, src)
 	hide_stars()
 	update_observer_marker(null)
+	// The warrant goes with the charges, or the record would put them straight back on the wanted list
+	var/datum/record/crew/record = get_record()
+	if(record && (record.wanted_status == WANTED_ARREST || record.wanted_status == WANTED_SUSPECT))
+		record.wanted_status = WANTED_NONE
+		update_matching_security_huds(name)
 	if(reason)
 		log_game("AMAS: [name] cleared ([reason]).")
 	if(locked_on)
@@ -363,10 +369,13 @@
 	var/image/marker = image(loc = person)
 	for(var/position in 1 to stars)
 		var/mutable_appearance/star = mutable_appearance('modular_~maverick/icons/hud/amas_wanted.dmi', "star_small_[state]")
-		star.pixel_w = (position - 1) * 12 - (stars - 1) * 6
+		// Half size, in a tight row, so they read as a tag over the name and not a crown on the head
+		star.transform = matrix(0.5, 0, 0, 0, 0.5, 0)
+		star.pixel_w = (position - 1) * 8 - (stars - 1) * 4
 		star.mouse_opacity = MOUSE_OPACITY_TRANSPARENT
 		marker.add_overlay(star)
-	marker.pixel_z = 22
+	// High enough to clear the head, just under where speech floats
+	marker.pixel_z = 38
 	marker.appearance_flags = RESET_COLOR | RESET_ALPHA | RESET_TRANSFORM | KEEP_APART
 	// Never part of what you click on: the stars sit over the person, and must not catch a click meant for them
 	marker.mouse_opacity = MOUSE_OPACITY_TRANSPARENT

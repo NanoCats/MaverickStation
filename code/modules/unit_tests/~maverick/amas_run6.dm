@@ -71,3 +71,64 @@
 	TEST_ASSERT(length(record.crimes), "The charge did not go on the new record.")
 	qdel(record)
 	amas_test_reset_wanted()
+
+/// A grievance weighs the damage a hit did, and how believably it was meant for someone else
+/datum/unit_test/amas_grievance_damage
+
+/datum/unit_test/amas_grievance_damage/Run()
+	amas_test_reset_wanted()
+	var/datum/job/job = SSjob.get_job_type(/datum/job/assistant)
+	var/mob/living/carbon/human/automaton = create_amas_automaton(run_loc_floor_bottom_left, job)
+	allocated += automaton
+	var/datum/amas_brain/generic/brain = new(automaton, run_loc_floor_bottom_left, null, job)
+	brain.paused = TRUE
+	var/turf/far = locate(run_loc_floor_bottom_left.x + 3, run_loc_floor_bottom_left.y, run_loc_floor_bottom_left.z)
+
+	var/mob/living/carbon/human/light = allocate(/mob/living/carbon/human/consistent, far)
+	brain.add_grievance(light, ATTACKER_DAMAGING_ATTACK, 8)
+	TEST_ASSERT(brain.grievance_against(light) < 1, "A light hit from across the room counted as a full hit: [brain.grievance_against(light)].")
+	TEST_ASSERT(!brain.is_hostile_to(light), "A light hit turned the unit hostile.")
+	qdel(light)
+
+	var/mob/living/carbon/human/heavy = allocate(/mob/living/carbon/human/consistent, far)
+	brain.add_grievance(heavy, ATTACKER_DAMAGING_ATTACK, 60)
+	TEST_ASSERT(brain.is_hostile_to(heavy), "One hit for 60 damage did not turn the unit hostile.")
+	qdel(heavy)
+
+	var/mob/living/carbon/human/close = allocate(/mob/living/carbon/human/consistent, get_step(run_loc_floor_bottom_left, EAST))
+	brain.add_grievance(close, ATTACKER_DAMAGING_ATTACK, 15)
+	TEST_ASSERT(brain.grievance_against(close) > 1.4, "A hit at point blank did not count for more: [brain.grievance_against(close)].")
+	qdel(close)
+
+	var/mob/living/basic/carp/carp = allocate(/mob/living/basic/carp, get_step(run_loc_floor_bottom_left, NORTH))
+	var/mob/living/carbon/human/aimer = allocate(/mob/living/carbon/human/consistent, far)
+	brain.add_grievance(aimer, ATTACKER_DAMAGING_ATTACK, 15)
+	TEST_ASSERT(brain.grievance_against(aimer) < 0.6, "A shot with a carp right by the unit was not forgiven as aimed at the carp: [brain.grievance_against(aimer)].")
+	qdel(carp)
+
+/// Someone who served their sentence gets a pass out of the brig, and security comes to walk them out
+/datum/unit_test/amas_release_escort
+
+/datum/unit_test/amas_release_escort/Run()
+	amas_test_reset_wanted()
+	var/list/old_public = SSamas.public_areas
+	SSamas.public_areas = list()
+	var/datum/job/job = SSjob.get_job_type(/datum/job/security_officer)
+	var/mob/living/carbon/human/officer_body = create_amas_automaton(run_loc_floor_bottom_left, job)
+	allocated += officer_body
+	var/datum/amas_brain/security/officer = new(officer_body, run_loc_floor_bottom_left, null, job)
+	officer.paused = TRUE
+	var/mob/living/carbon/human/freed = allocate(/mob/living/carbon/human/consistent, locate(run_loc_floor_bottom_left.x + 2, run_loc_floor_bottom_left.y, run_loc_floor_bottom_left.z))
+
+	SSamas.grant_release(freed)
+	TEST_ASSERT(amas_has_release_pass(freed), "Serving a sentence gave no pass out of the brig.")
+	var/datum/amas_task/release_escort/escort = new(officer)
+	TEST_ASSERT(escort.needs_job(freed), "Security did not want to walk the freed prisoner out.")
+	TEST_ASSERT(escort.pick_target(), "Security found nobody to walk out.")
+	TEST_ASSERT_EQUAL(escort.prisoner, freed, "Security went to walk out the wrong person.")
+	qdel(escort)
+
+	// Reaching a public area spends the pass
+	SSamas.public_areas[get_area(freed)] = TRUE
+	TEST_ASSERT(!amas_has_release_pass(freed), "The pass outlasted reaching a public area.")
+	SSamas.public_areas = old_public

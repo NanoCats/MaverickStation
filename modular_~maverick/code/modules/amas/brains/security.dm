@@ -24,6 +24,7 @@
 		/datum/amas_task/report_for_repairs,
 		/datum/amas_task/draw_armory_gun,
 		/datum/amas_task/return_armory_gun,
+		/datum/amas_task/release_escort,
 		/datum/amas_task/weapon_check,
 		/datum/amas_task/trespass_check,
 		/datum/amas_task/seize_contraband,

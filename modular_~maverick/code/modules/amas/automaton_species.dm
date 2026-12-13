@@ -80,3 +80,9 @@
 		return FALSE
 	var/mob/living/carbon/human/human_target = target
 	return istype(human_target.dna?.species, /datum/species/android/amas_automaton)
+
+/// A shut down unit never had a soul to lose: it reads as a machine that has stopped, waiting on Robotics
+/mob/living/carbon/human/generate_death_examine_text()
+	if(!is_amas_automaton(src) || key)
+		return ..()
+	return span_deadsay("[p_They()] [p_have()] shut down; no lights, no movement. Robotics might be able to get [p_them()] running again.")

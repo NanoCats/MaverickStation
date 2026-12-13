@@ -145,6 +145,12 @@
 #define AMAS_GRIEVANCE_FIRM 1.5
 /// Grievance points at which a unit turns hostile
 #define AMAS_GRIEVANCE_HOSTILE 3
+/// Damage in one hit that counts as one grievance point
+#define AMAS_GRIEVANCE_DAMAGE_PER_POINT 15
+/// How much more a hit counts when the attacker was right next to us and plainly meant it
+#define AMAS_GRIEVANCE_POINT_BLANK 1.5
+/// Damage taken this long before a hit is reported counts as that hit's damage
+#define AMAS_HIT_DAMAGE_WINDOW (0.5 SECONDS)
 /// How long it takes one grievance point to fade during peace
 #define AMAS_GRIEVANCE_DECAY (45 SECONDS)
 /// How long a unit stays hostile after the last hit

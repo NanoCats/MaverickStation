@@ -11,6 +11,8 @@
 /datum/amas_brain
 	/// When anything last hit us
 	var/last_hit_at = 0
+	/// Damage taken lately, as world.time to amount, so a grievance weighs what a hit did and not only that it landed
+	var/list/recent_damage = list()
 	/// Grievance points per attacker, keyed by weakref, as they stood when last updated
 	var/list/grievances = list()
 	/// When each grievance was last updated, so it can fade
@@ -31,6 +33,7 @@
 	RegisterSignal(body, COMSIG_LIVING_DEATH, PROC_REF(on_body_died))
 	RegisterSignal(body, COMSIG_BEING_STRIPPED, PROC_REF(on_body_stripped))
 	RegisterSignal(body, COMSIG_ATOM_BULLET_ACT, PROC_REF(on_body_shot))
+	RegisterSignal(body, COMSIG_MOB_AFTER_APPLY_DAMAGE, PROC_REF(on_body_damaged))
 	watch_drops()
 	if(iscyborg(body))
 		RegisterSignal(body, COMSIG_AMAS_UNIT_EMAGGED, PROC_REF(on_emagged))
@@ -42,6 +45,22 @@
 	if(!isliving(attacker) || attacker == body)
 		return
 	INVOKE_ASYNC(src, PROC_REF(handle_attack), attacker, attack_flags)
+
+/datum/amas_brain/proc/on_body_damaged(datum/source, damage, damagetype)
+	SIGNAL_HANDLER
+	if(damage <= 0 || damagetype == STAMINA || damagetype == OXY)
+		return
+	var/now = "[world.time]"
+	recent_damage[now] += damage
+
+/// The damage we took in the last moment, which is what the hit that just landed did
+/datum/amas_brain/proc/take_recent_damage()
+	var/total = 0
+	for(var/stamp in recent_damage)
+		if(world.time - text2num(stamp) <= AMAS_HIT_DAMAGE_WINDOW)
+			total += recent_damage[stamp]
+	recent_damage.Cut()
+	return total
 
 /// Automatons and cyborgs have no blood, but a bullet through one still throws oil about
 /datum/amas_brain/proc/on_body_shot(datum/source, obj/projectile/hitting_projectile, def_zone, piercing_hit, blocked)
@@ -94,6 +113,10 @@
 		return
 	if(emag_master_ref?.resolve() == offender)
 		return
+	// Let the hit land first, so its damage is on the books
+	sleep(1)
+	if(QDELETED(offender) || QDELETED(body))
+		return
 	SSamas.note_hit(offender, body)
 	add_grievance(offender, attack_flags)
 	if(attack_flags & ATTACKER_SHOVING)
@@ -142,13 +165,33 @@
 			return TRUE
 	return FALSE
 
-/datum/amas_brain/proc/add_grievance(mob/living/offender, attack_flags)
+/**
+ * How much a hit counts toward turning hostile. It goes by the damage it did: a .22 graze is not a grenade.
+ * A hit that did no damage we could measure counts as one ordinary hit.
+ */
+/datum/amas_brain/proc/hit_points(damage)
+	if(damage <= 0)
+		return 1
+	return clamp(damage / AMAS_GRIEVANCE_DAMAGE_PER_POINT, 0.25, AMAS_GRIEVANCE_HOSTILE)
+
+/**
+ * The friendly fire allowance. Someone shooting into a fight with something dangerous near us could believably have
+ * been aiming at it, so the hit counts for less. Someone who walked up and hit us meant it, so it counts for more.
+ */
+/datum/amas_brain/proc/aim_factor(mob/living/offender)
+	if(body.Adjacent(offender))
+		return AMAS_GRIEVANCE_POINT_BLANK
+	if(had_other_target(offender))
+		return 0.5
+	return 1
+
+/datum/amas_brain/proc/add_grievance(mob/living/offender, attack_flags, damage = take_recent_damage())
 	var/shove = attack_flags & ATTACKER_SHOVING
-	var/points = shove ? shove_points() : 1
+	var/points = shove ? shove_points() : hit_points(damage)
 	if(amas_is_severe_hit(offender, attack_flags))
 		points = AMAS_GRIEVANCE_HOSTILE
-	else if(had_other_target(offender))
-		points *= 0.5
+	else if(!shove)
+		points *= aim_factor(offender)
 	var/datum/weakref/offender_ref = WEAKREF(offender)
 	var/total = grievance_against(offender) + points
 	grievances[offender_ref] = total

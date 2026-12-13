@@ -202,6 +202,9 @@
 	var/datum/record/crew/record = find_record(person.real_name)
 	if(record && record.wanted_status != WANTED_NONE)
 		return FALSE
+	// Just served their sentence and on the way out
+	if(amas_has_release_pass(person))
+		return FALSE
 	var/obj/item/card/id/card = person.get_idcard(hand_first = TRUE)
 	var/list/access = card?.GetAccess()
 	for(var/datum/weakref/door_ref as anything in entries)
