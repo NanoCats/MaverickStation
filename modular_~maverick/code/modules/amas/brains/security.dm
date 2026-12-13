@@ -115,7 +115,7 @@
 	cull.set_creature(creature)
 	give_task(cull)
 	log_activity("Going after [creature].")
-	body.say(iscyborg(body) ? pick("Hostile lifeform detected. Engaging.", "Biological threat. Neutralizing.") : pick("Something's loose! I'm on it!", "Get back, I've got it!", "Hostile critter! Taking it down!"), forced = "AMAS security")
+	body.say(amas_line("critter"), forced = "AMAS security")
 
 /// How badly we want someone: their stars, or three for someone who attacked us
 /datum/amas_brain/security/proc/priority_of(mob/living/person)
@@ -284,19 +284,37 @@
 /// What we shout on spotting a suspect. The higher their stars, the less patient it sounds.
 /datum/amas_brain/security/proc/halt_line(mob/living/suspect)
 	if(kill_on_sight(suspect))
-		return iscyborg(body) ? "Lethal force authorized." : pick("Target sighted. Open fire!", "There they are! Take them down!")
+		return amas_line("halt_kill")
 	var/stars = SSamas.stars_on(suspect)
 	if(stars >= AMAS_STARS_LETHAL)
-		if(iscyborg(body))
-			return pick("Armed suspect. Lethal force authorized on resistance.", "Final warning. Surrender or be neutralized.")
-		return pick("Drop the weapon or we drop you!", "On the ground or you're dead!", "Last chance. Hands up, now!", "Give me a reason. Go on.")
+		return amas_line("halt_lethal")
 	if(stars >= 2)
-		if(iscyborg(body))
-			return pick("Wanted suspect identified. Surrender immediately.", "Resistance will be met with force.")
-		return pick("Security! Drop it and get down!", "Don't even think about running!", "You're under arrest. Don't make this harder.", "Face down on the floor, now!")
-	if(iscyborg(body))
-		return pick("Halt! Security!", "Stop right there, criminal scum!", "Do not resist. You are under arrest.")
-	return pick("Freeze! Security!", "Stop right there!", "Hands where I can see them!", "On the ground, now!")
+		return amas_line("halt_wanted")
+	return amas_line("halt")
+
+/// Pushing an officer around is not a joke: three shoves in a row and it is assault on an officer
+/datum/amas_brain/security/shove_points()
+	return 1
+
+/**
+ * A player officer who gets shoved shoves back, then grabs whatever fell. An officer does the same once its reflexes
+ * catch up. A suspect or someone it is already fighting gets the arrest instead, which is running anyway.
+ */
+/datum/amas_brain/security/answer_shove(mob/living/offender)
+	if(!ishuman(body) || emag_master_ref || body.stat != STABLE || HAS_TRAIT(body, TRAIT_RESTRAINED))
+		return
+	if(is_hostile_to(offender) || SSamas.stars_on(offender) >= 2)
+		return
+	attack_when_ready(offender, CALLBACK(src, PROC_REF(shove_back), WEAKREF(offender)))
+
+/datum/amas_brain/security/proc/shove_back(datum/weakref/offender_ref)
+	var/mob/living/offender = offender_ref.resolve()
+	if(QDELETED(offender) || !body.Adjacent(offender) || body.incapacitated)
+		return FALSE
+	body.face_atom(offender)
+	body.disarm(offender)
+	log_combat(body, offender, "shoved back", null, "(AMAS security)")
+	return TRUE
 
 /// No "easy there" for a known criminal: a wanted suspect who hits us gets the hostile line
 /datum/amas_brain/security/friendly_fire_line(mob/living/offender)
@@ -509,7 +527,7 @@
 	stage = ARREST_ESCORT
 	target = cell_turf
 	worker.start_pulling(suspect)
-	worker.say(pick("You're coming with me.", "You have the right to remain silent.", "Let's go. Nice and easy."), forced = "AMAS security")
+	worker.say(officer.amas_line("arrest"), forced = "AMAS security")
 	officer.set_doing("Taking [suspect] to [timer ? timer.name : "the permanent brig"] ([officer.get_reason()])")
 
 /datum/amas_task/arrest/proc/jail(mob/living/worker)
@@ -520,6 +538,9 @@
 	var/obj/machinery/status_display/door_timer/timer = cell_timer_ref?.resolve()
 	// Booking: contraband to evidence, the rest of their things to a brig locker
 	var/booked = amas_book_prisoner(prisoner, timer, cell_turf, entry)
+	entry?.identify(prisoner)
+	// Whatever they still wear after booking was seen and dealt with, so it does not set off another sighting
+	SSamas.pardon_threats(prisoner)
 	prisoner.forceMove(cell_turf)
 	prisoner.uncuff()
 	var/sentence
@@ -540,7 +561,7 @@
 	if(record)
 		record.wanted_status = WANTED_PRISONER
 		update_matching_security_huds(record.name)
-	worker.say(pick("Think about what you did.", "Enjoy your stay.", "Next time, follow the rules."), forced = "AMAS security")
+	worker.say(officer.amas_line("jailed"), forced = "AMAS security")
 	SSamas.security_radio(worker, "[entry ? entry.name : prisoner.name] booked: [sentence][booked ? ", [booked]" : ""].")
 	officer.log_activity("Jailed [prisoner]: [sentence].")
 	log_game("AMAS: [worker.real_name] jailed [key_name(prisoner)]: [sentence].")
@@ -676,7 +697,7 @@
 	if(citation)
 		officer.body.say("Thank you. That's a [AMAS_PERMIT_FINE] credit fine for carrying without a permit, payable at Security.", forced = "AMAS security")
 	else
-		officer.body.say(pick("Thank you, citizen.", "Much better. Carry on.", "Good. Keep it that way."), forced = "AMAS security")
+		officer.body.say(officer.amas_line("permit_thanks"), forced = "AMAS security")
 	officer.log_activity("[person] put the weapon away[citation ? ", fined [AMAS_PERMIT_FINE] credits" : ""].")
 
 /datum/amas_task/weapon_check/proc/refuse(mob/living/person, obj/item/weapon)

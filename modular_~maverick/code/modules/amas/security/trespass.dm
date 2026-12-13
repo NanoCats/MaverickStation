@@ -283,11 +283,7 @@
 		return
 	told_at = world.time
 	SSamas.trespass_warned[WEAKREF(person)] = world.time
-	worker.say(pick(
-		"You're not cleared for [restricted_area.name]. Please leave.",
-		"This is a restricted area. Your ID doesn't open these doors. Out you go, please.",
-		"Excuse me, you don't have access here. Please step out.",
-	), forced = "AMAS security")
+	worker.say(brain.amas_line("trespass_ask", list("%AREA%" = restricted_area.name)), forced = "AMAS security")
 	brain.log_activity("Asked [person] to leave [restricted_area.name].")
 
 /// A fine and a star, and one last chance to leave
@@ -312,7 +308,7 @@
 	var/datum/amas_wanted/entry = SSamas.find_wanted(person)
 	if(entry && entry.stars <= 1)
 		entry.clear("[entry.name] left [restricted_area.name] when told")
-	officer.body.say(pick("Thank you.", "Appreciated. Stay out, please.", "Thanks. Have a good shift."), forced = "AMAS security")
+	officer.body.say(officer.amas_line("trespass_thanks"), forced = "AMAS security")
 	officer.log_activity("[person] left [restricted_area.name].")
 
 /datum/amas_task/trespass_check/proc/refuse(mob/living/person)

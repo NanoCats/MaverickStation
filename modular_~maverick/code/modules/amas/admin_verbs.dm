@@ -118,6 +118,7 @@ ADMIN_VERB(amas_security_banner, R_ADMIN, "AMAS Security Banner", "Force the ban
 		"Automatic" = null,
 		"Security assault (yellow)" = AMAS_BANNER_ASSAULT,
 		"Locked on (red)" = AMAS_BANNER_LOCKED_ON,
+		"Target lost (yellow)" = AMAS_BANNER_TARGET_LOST,
 		"All clear (green)" = AMAS_BANNER_ALL_CLEAR,
 	)
 	var/picked = tgui_input_list(user, "Which banner?", "AMAS Security Banner", choices)

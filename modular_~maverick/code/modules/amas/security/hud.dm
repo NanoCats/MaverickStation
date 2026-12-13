@@ -83,13 +83,24 @@
 	var/new_state = banner_override
 	var/datum/amas_wanted/locked
 	if(isnull(new_state))
+		// The freshest chase decides: someone being chased right now beats a trail that went cold
+		var/lost = FALSE
 		for(var/datum/amas_wanted/entry as anything in wanted)
+			if(!entry.locked_on && !(entry.active && entry.stars >= AMAS_STARS_LETHAL))
+				continue
+			var/unseen_for = world.time - entry.last_seen_at
+			if(unseen_for >= AMAS_BANNER_GONE_AFTER)
+				continue
+			if(unseen_for >= AMAS_BANNER_LOST_AFTER)
+				lost = TRUE
+				continue
 			if(entry.locked_on)
 				locked = entry
 				new_state = AMAS_BANNER_LOCKED_ON
 				break
-			if(entry.active && entry.stars >= AMAS_STARS_LETHAL)
-				new_state = AMAS_BANNER_ASSAULT
+			new_state = AMAS_BANNER_ASSAULT
+		if(isnull(new_state) && lost)
+			new_state = AMAS_BANNER_TARGET_LOST
 		if(isnull(new_state) && world.time < all_clear_until)
 			new_state = AMAS_BANNER_ALL_CLEAR
 	if(new_state == banner_state && (new_state != AMAS_BANNER_LOCKED_ON || banner_text?.maptext))
@@ -115,6 +126,10 @@
 			text = "WARNING /// [locked_name] LOCKED ON /// PLEASE REMAIN CLEAR /// "
 			colour = "#ffd8d8"
 			banner.icon_state = "banner_thin_red"
+		if(AMAS_BANNER_TARGET_LOST)
+			text = "TARGET LOST /// SEARCHING LAST KNOWN POSITION /// "
+			colour = "#201a00"
+			banner.icon_state = "banner_thin_yellow"
 		if(AMAS_BANNER_ASSAULT)
 			text = "SECURITY ASSAULT IN PROGRESS /// "
 			colour = "#201a00"

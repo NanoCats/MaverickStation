@@ -43,13 +43,25 @@
 		drop_zone = amas_arrivals_turf() || lead
 	return drop_team(entry, count, drop_zone, /datum/amas_brain/security/enforcer)
 
-/// A clear spot in arrivals, where outside help lands so it has to cross the station like anyone else
+/**
+ * A clear spot in the station's own arrivals, where outside help lands so it has to cross the station like anyone else.
+ *
+ * Only station levels count. The Interlink uses the same arrivals area type, but it is not part of the station.
+ */
 /proc/amas_arrivals_turf()
-	var/turf/spot = get_safe_random_station_turf(list(/area/station/hallway/secondary/entry))
-	if(spot)
-		return spot
-	if(length(SSjob.latejoin_trackers))
-		return get_turf(pick(SSjob.latejoin_trackers))
+	var/list/candidates = list()
+	for(var/area/arrivals in GLOB.areas)
+		if(!istype(arrivals, /area/station/hallway/secondary/entry))
+			continue
+		for(var/turf/open/floor/spot in arrivals.get_turfs_from_all_zlevels())
+			if(is_station_level(spot.z) && !spot.is_blocked_turf(exclude_mobs = FALSE))
+				candidates += spot
+	if(length(candidates))
+		return pick(candidates)
+	for(var/atom/tracker as anything in shuffle(SSjob.latejoin_trackers))
+		var/turf/seat = get_turf(tracker)
+		if(seat && is_station_level(seat.z))
+			return seat
 	return null
 
 /// Ends a lock-on: the team goes home, and if the target is dead the station hears ALL CLEAR
@@ -183,6 +195,11 @@
 		if(team_on_level)
 			continue
 		log_game("AMAS: no enforcers left near [entry.name]. Sending another team.")
+		// Whoever is still chasing on another level goes home, so teams never pile up
+		for(var/datum/amas_brain/brain as anything in all_brains())
+			var/datum/amas_brain/security/enforcer/enforcer = brain
+			if(istype(enforcer) && !enforcer.leaving && enforcer.target_entry_ref?.resolve() == entry)
+				enforcer.stand_down(enforcer.amas_line("stand_down_offlevel"), "the target left their level")
 		if(entry.locked_on)
 			request_alert(SEC_LEVEL_RED, "a Justice Enforcer Team was lost hunting [entry.name]")
 			drop_squad(entry, AMAS_ENFORCER_TEAM_SIZE)

@@ -31,6 +31,7 @@
 	RegisterSignal(body, COMSIG_LIVING_DEATH, PROC_REF(on_body_died))
 	RegisterSignal(body, COMSIG_BEING_STRIPPED, PROC_REF(on_body_stripped))
 	RegisterSignal(body, COMSIG_ATOM_BULLET_ACT, PROC_REF(on_body_shot))
+	watch_drops()
 	if(iscyborg(body))
 		RegisterSignal(body, COMSIG_AMAS_UNIT_EMAGGED, PROC_REF(on_emagged))
 
@@ -80,9 +81,7 @@
 
 /// What a body says when someone tries to take its things
 /datum/amas_brain/proc/strip_line()
-	if(iscyborg(body))
-		return pick("Unauthorized access to unit hardware.", "Hands off this unit.", "Tampering detected. Cease.")
-	return pick("Hey! Hands off!", "What do you think you're doing?", "Get your hands off my stuff!", "Back off!")
+	return amas_line("strip")
 
 /// Works out what an attack on us means, outside the signal handler since it can speak and radio
 /datum/amas_brain/proc/handle_attack(mob/living/offender, attack_flags)
@@ -94,6 +93,16 @@
 		return
 	SSamas.note_hit(offender, body)
 	add_grievance(offender, attack_flags)
+	if(attack_flags & ATTACKER_SHOVING)
+		answer_shove(offender)
+
+/// What a body does about being shoved, beyond telling them off. Security overrides this.
+/datum/amas_brain/proc/answer_shove(mob/living/offender)
+	return
+
+/// How much a shove counts toward turning hostile. Pushing an officer around counts for more.
+/datum/amas_brain/proc/shove_points()
+	return 0.5
 
 /// A body destroyed with someone hitting it lately is a crime, if anyone saw
 /datum/amas_brain/proc/on_body_died(datum/source, gibbed)
@@ -131,7 +140,8 @@
 	return FALSE
 
 /datum/amas_brain/proc/add_grievance(mob/living/offender, attack_flags)
-	var/points = (attack_flags & ATTACKER_SHOVING) ? 0.5 : 1
+	var/shove = attack_flags & ATTACKER_SHOVING
+	var/points = shove ? shove_points() : 1
 	if(amas_is_severe_hit(offender, attack_flags))
 		points = AMAS_GRIEVANCE_HOSTILE
 	else if(had_other_target(offender))
@@ -151,16 +161,21 @@
 	if(total >= AMAS_GRIEVANCE_HOSTILE)
 		turn_hostile(offender)
 	else if(total >= AMAS_GRIEVANCE_FIRM)
-		warn_attacker(offender, firm = TRUE)
+		warn_attacker(offender, firm = TRUE, shove = shove)
 	else
-		warn_attacker(offender, firm = FALSE)
+		warn_attacker(offender, firm = FALSE, shove = shove)
 
-/datum/amas_brain/proc/warn_attacker(mob/living/offender, firm)
+/datum/amas_brain/proc/warn_attacker(mob/living/offender, firm, shove = FALSE)
 	if(world.time < next_warning_at || body.stat != STABLE)
 		return
 	next_warning_at = world.time + 4 SECONDS
 	body.face_atom(offender)
-	body.say(firm ? firm_warning_line(offender) : friendly_fire_line(offender), forced = "AMAS friendly fire")
+	var/line
+	if(shove)
+		line = shove_line(offender, firm)
+	else
+		line = firm ? firm_warning_line(offender) : friendly_fire_line(offender)
+	body.say(line, forced = "AMAS friendly fire")
 	log_activity("[firm ? "Warned" : "Forgave"] [offender] for hitting [iscyborg(body) ? "this unit" : "me"].")
 
 /// Enough is enough: report the attack and treat the attacker as hostile for a while
@@ -234,34 +249,19 @@
 
 /// What a body says when it is hit once
 /datum/amas_brain/proc/friendly_fire_line(mob/living/offender)
-	if(iscyborg(body))
-		return pick("Caution: friendly fire detected.", "Please watch your fire.", "Impact registered. Check your target.")
-	if(department == DEPARTMENT_SCIENCE)
-		return pick("Ow! Careful with that!", "Watch where you're pointing that thing!", "Was that really necessary?")
-	return pick("Hey, watch it!", "Ow! Watch your fire!", "Careful!", "Easy there!")
+	return amas_line("friendly_fire")
 
 /// What a body says when it is hit again soon after
 /datum/amas_brain/proc/firm_warning_line(mob/living/offender)
-	if(iscyborg(body))
-		return pick("Repeated impacts logged. Cease immediately.", "Final warning. Cease hostile action.")
-	if(department == DEPARTMENT_SCIENCE)
-		return pick("Stop that! I mean it!", "One more time and I'm calling security!")
-	return pick("I said knock it off!", "Do that again and you'll regret it.", "Last warning!")
+	return amas_line("firm_warning")
 
 /// What a body screams when an obvious threat, like a nuclear operative, opens fire on it
 /datum/amas_brain/proc/threat_attack_line(datum/amas_threat/threat)
-	var/place = uppertext(get_area_name(body, TRUE))
-	if(iscyborg(body))
-		return pick("Under fire from [LOWER_TEXT(threat.callout)]. [capitalize(LOWER_TEXT(place))].", "Hostile [LOWER_TEXT(threat.callout)] engaging this unit in [get_area_name(body, TRUE)].")
-	return pick("OH GOD, [threat.callout]! [place]!", "[threat.callout] IN [place]! HELP!", "[threat.callout]! [threat.callout] IN [place]!")
+	return amas_line("threat_attack", amas_callout_fill(threat.callout, get_area_name(body, TRUE)))
 
 /// What a body says when it has had enough
 /datum/amas_brain/proc/hostile_line(mob/living/offender)
-	if(iscyborg(body))
-		return pick("Hostile action confirmed. Responding.", "Threat identified.")
-	if(department == DEPARTMENT_SCIENCE)
-		return pick("My God, what are you doing?!", "Get away from me!", "Somebody help! Security!")
-	return pick("That's it!", "Get away from me!", "You asked for it!")
+	return amas_line("hostile")
 
 /**
  * Gets a body out of a hostile person's way: to a spot further from them, out of reach.
@@ -389,3 +389,76 @@
 	if(creature.mob_size != MOB_SIZE_TINY || creature.melee_damage_upper > 2 || istype(creature, /mob/living/basic/bee))
 		return FALSE
 	return !creature.client && !creature.mind
+
+/// What a body says when someone shoves it
+/datum/amas_brain/proc/shove_line(mob/living/offender, firm)
+	return amas_line(firm ? "shove_firm" : "shove")
+
+/**
+ * Anything an AMAS body had knocked out of its hands, it goes back for, the way a player grabs their gun off the floor
+ * after a shove. Only drops that happen right as the body is hit count, so a unit putting something down on purpose
+ * never chases it.
+ */
+/datum/amas_brain
+	/// Items knocked out of our hands, keyed by weakref, with the world.time we stop caring about them
+	var/list/knocked_loose = list()
+
+/datum/amas_brain/proc/watch_drops()
+	RegisterSignal(body, COMSIG_MOB_UNEQUIPPED_ITEM, PROC_REF(on_body_dropped))
+
+/datum/amas_brain/proc/on_body_dropped(datum/source, obj/item/item, force, atom/newloc)
+	SIGNAL_HANDLER
+	if(world.time - last_hit_at > 1 SECONDS || !isturf(newloc) || iscyborg(body))
+		return
+	knocked_loose[WEAKREF(item)] = world.time + AMAS_KNOCKED_LOOSE_MEMORY
+	log_activity("Had [item] knocked out of my hands.")
+
+/// The closest thing knocked out of our hands that is still on the floor near us, or null
+/datum/amas_brain/proc/knocked_loose_item()
+	var/obj/item/closest
+	for(var/datum/weakref/item_ref as anything in knocked_loose)
+		var/obj/item/item = item_ref.resolve()
+		if(QDELETED(item) || world.time > knocked_loose[item_ref] || !isturf(item.loc) || item.z != body.z || get_dist(body, item) > AMAS_KNOCKED_LOOSE_RANGE)
+			knocked_loose -= item_ref
+			continue
+		if(isnull(closest) || get_dist(body, item) < get_dist(body, closest))
+			closest = item
+	return closest
+
+/// Goes back for anything knocked out of our hands before doing anything else. Returns TRUE if we are on it.
+/datum/amas_brain/proc/check_knocked_loose()
+	if(istype(current_task, /datum/amas_task/retrieve_item) || current_task?.ordered || !length(knocked_loose))
+		return istype(current_task, /datum/amas_task/retrieve_item)
+	var/obj/item/item = knocked_loose_item()
+	if(isnull(item))
+		return FALSE
+	var/datum/amas_task/retrieve_item/retrieve = new(src)
+	retrieve.target = item
+	if(!is_reachable(get_turf(item)))
+		knocked_loose -= WEAKREF(item)
+		qdel(retrieve)
+		return FALSE
+	give_task(retrieve)
+	return TRUE
+
+/// Picks something we dropped back up off the floor
+/datum/amas_task/retrieve_item
+	name = "Picking up a dropped item"
+
+/datum/amas_task/retrieve_item/pick_target()
+	return FALSE
+
+/datum/amas_task/retrieve_item/still_needed()
+	var/obj/item/item = target
+	return !QDELETED(item) && isturf(item.loc) && get_dist(brain.body, item) <= AMAS_KNOCKED_LOOSE_RANGE + 2
+
+/datum/amas_task/retrieve_item/do_job(mob/living/worker)
+	var/obj/item/item = target
+	brain.knocked_loose -= WEAKREF(item)
+	if(!brain.free_a_hand())
+		return
+	worker.put_in_hands(item)
+	brain.log_activity("Picked [item] back up.")
+
+/datum/amas_task/retrieve_item/describe()
+	return "grabbing [target] off the floor"

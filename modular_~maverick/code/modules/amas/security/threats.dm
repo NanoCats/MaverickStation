@@ -156,6 +156,8 @@ GLOBAL_LIST_INIT(amas_threats, init_amas_threats())
 	var/next_threat_scan = 0
 	/// "person ref|threat name" with the world.time that person may be called in for that threat again
 	var/list/threat_callouts = list()
+	/// "person ref|threat name" for threats a person was already booked for, so a disarmed prisoner is not called in again
+	var/list/threat_pardons = list()
 
 /**
  * Looks for anyone in plain sight of an AMAS body who is obviously a threat. Cheap when nobody is: it only checks
@@ -171,7 +173,7 @@ GLOBAL_LIST_INIT(amas_threats, init_amas_threats())
 		if(world.time >= threat_callouts[key])
 			threat_callouts -= key
 	for(var/mob/living/carbon/human/person as anything in GLOB.human_list)
-		if(person.stat == DEAD || brain_of(person) || !amas_is_lawful_subject(person))
+		if(person.stat == DEAD || brain_of(person) || !amas_is_lawful_subject(person) || HAS_TRAIT(person, TRAIT_RESTRAINED))
 			continue
 		var/datum/amas_threat/threat = amas_threat_on(person)
 		if(threat)
@@ -180,7 +182,7 @@ GLOBAL_LIST_INIT(amas_threats, init_amas_threats())
 /// Someone in threat gear might have been seen. Raises their stars to the threat's level, with a callout, if a body saw it.
 /datum/controller/subsystem/amas/proc/threat_seen(mob/living/carbon/human/person, datum/amas_threat/threat)
 	var/key = "[REF(person)]|[threat.name]"
-	if(world.time < threat_callouts[key])
+	if(world.time < threat_callouts[key] || threat_pardons[key])
 		return FALSE
 	var/datum/amas_wanted/entry = find_wanted(person)
 	if(entry && (entry.jailed || (entry.active && entry.stars >= threat.stars)))
@@ -189,6 +191,19 @@ GLOBAL_LIST_INIT(amas_threats, init_amas_threats())
 		return FALSE
 	threat_callouts[key] = world.time + AMAS_THREAT_CALLOUT_COOLDOWN
 	return TRUE
+
+/// Whatever threat someone still shows after booking was dealt with, until they commit a new crime
+/datum/controller/subsystem/amas/proc/pardon_threats(mob/living/carbon/human/person)
+	for(var/datum/amas_threat/threat as anything in GLOB.amas_threats)
+		if(istype(person) && threat.spot(person))
+			threat_pardons["[REF(person)]|[threat.name]"] = TRUE
+
+/// A new crime by someone ends any pardon on what they wear
+/datum/controller/subsystem/amas/proc/end_threat_pardons(mob/living/person)
+	var/prefix = "[REF(person)]|"
+	for(var/key in threat_pardons.Copy())
+		if(findtext(key, prefix) == 1)
+			threat_pardons -= key
 
 /**
  * A threat callout just went out on the security channel. When the threat calls for a higher alert, the AMAS core raises

@@ -5,6 +5,9 @@
 
 /// Breast sizes female automatons can roll, by weight. 1 is an A cup, 5 an E cup. Nothing bigger.
 GLOBAL_LIST_INIT(amas_breast_sizes, list("1" = 2, "2" = 4, "3" = 4, "4" = 3, "5" = 2))
+/// The plating colours of an automaton frame: the grey of its chest, then the gunmetal of its limbs for the shading and detail
+#define AMAS_FRAME_COLOURS list("#707078", "#484751", "#2F2E3B")
+
 /// Butt sizes any automaton can roll, by weight. 1 is average, 4 is hefty. Nothing bigger.
 GLOBAL_LIST_INIT(amas_butt_sizes, list("1" = 4, "2" = 4, "3" = 2, "4" = 1))
 
@@ -35,19 +38,22 @@ GLOBAL_LIST_INIT(amas_automaton_erp_prefs, typecacheof(list(
 	var/datum/dna/dna = automaton.dna
 	if(automaton.gender == FEMALE)
 		dna.features["breasts_size"] = text2num(pick_weight(GLOB.amas_breast_sizes))
-		dna.features["breasts_uses_skincolor"] = TRUE
+		// Plated to match the frame, not skin toned: the limbs are metal
+		dna.features["breasts_uses_skincolor"] = FALSE
 		dna.features["breasts_lactation"] = FALSE
-		amas_grow_part(automaton, ORGAN_SLOT_BREASTS, /obj/item/organ/genital/breasts)
+		amas_grow_part(automaton, ORGAN_SLOT_BREASTS, /obj/item/organ/genital/breasts, "Pair (Alt)")
 	dna.features["butt_size"] = text2num(pick_weight(GLOB.amas_butt_sizes))
-	dna.features["butt_uses_skincolor"] = TRUE
+	dna.features["butt_uses_skincolor"] = FALSE
 	amas_grow_part(automaton, ORGAN_SLOT_BUTT, /obj/item/organ/genital/butt)
 
-/proc/amas_grow_part(mob/living/carbon/human/automaton, slot, part_type)
+/proc/amas_grow_part(mob/living/carbon/human/automaton, slot, part_type, sprite_name = "Pair")
 	var/obj/item/organ/genital/old_part = automaton.get_organ_slot(slot)
 	if(old_part)
 		qdel(old_part)
-	automaton.dna.mutant_bodyparts[slot] = list(MUTANT_INDEX_NAME = "Pair", MUTANT_INDEX_COLOR_LIST = list(automaton.dna.features["mcolor"] || "#FFEEBB"))
+	automaton.dna.mutant_bodyparts[slot] = list(MUTANT_INDEX_NAME = sprite_name, MUTANT_INDEX_COLOR_LIST = AMAS_FRAME_COLOURS)
 	var/obj/item/organ/genital/part = new part_type
 	part.build_from_dna(automaton.dna, slot)
 	part.Insert(automaton, FALSE, FALSE)
 	return part
+
+#undef AMAS_FRAME_COLOURS

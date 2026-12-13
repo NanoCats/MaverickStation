@@ -83,7 +83,7 @@
 	handing_off = TRUE
 	off_duty_reason = reason
 	end_task()
-	body.say(pick("Security's covered. Turning in my gear.", "Handing over. Signing my kit back in.", "Off duty. Dropping my gear at the armory."), forced = "AMAS security")
+	body.say(amas_line("off_duty"), forced = "AMAS security")
 	log_activity("Going off duty: [reason].")
 
 /// Runs the turn-in steps one after another, then leaves. Returns TRUE once we are on our way out.

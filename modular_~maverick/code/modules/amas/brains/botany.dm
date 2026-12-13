@@ -89,11 +89,12 @@
 	if(!bag.atom_storage.attempt_insert(copy, body, override = TRUE, messages = FALSE))
 		qdel(copy)
 
-/// How many of each crop the kitchen wants on hand: the staples while a cook is aboard, plus anything asked for
+/// How many of each crop the kitchen wants on hand: the staples (half as many with no cook aboard), plus anything asked for
 /datum/amas_brain/botany/proc/get_crop_targets()
-	var/list/targets = list()
-	if(amas_station_has_cook())
-		targets = GLOB.amas_kitchen_staples.Copy()
+	var/list/targets = GLOB.amas_kitchen_staples.Copy()
+	if(!amas_station_has_cook())
+		for(var/crop in targets)
+			targets[crop] = CEILING(targets[crop] / 2, 1)
 	for(var/crop in requests.Copy())
 		if(requests[crop] < world.time)
 			requests -= crop
@@ -181,7 +182,7 @@
 	if(length(names))
 		INVOKE_ASYNC(body, TYPE_PROC_REF(/atom/movable, say), "Fresh [english_list(names)] in [fridge] in [get_area_name(fridge, TRUE)].")
 
-/// Crops a kitchen goes through, and how many of each a botanist automaton keeps in stock while there is a cook aboard
+/// Crops a kitchen goes through, and how many of each a botanist automaton keeps in stock (half as many with no cook aboard)
 GLOBAL_LIST_INIT(amas_kitchen_staples, list(
 	/obj/item/seeds/wheat = 6,
 	/obj/item/seeds/tomato = 4,
@@ -326,14 +327,27 @@ GLOBAL_LIST_INIT(amas_crop_words, list(
 
 /// Ripe and safe to pick. Replica pods hold people, so those are left for the crew.
 /proc/amas_tray_harvestable(obj/machinery/hydroponics/tray)
-	return !isnull(tray.myseed) && tray.plant_status == HYDROTRAY_PLANT_HARVESTABLE && !istype(tray.myseed, /obj/item/seeds/replicapod)
+	return !isnull(tray.myseed) && tray.plant_status == HYDROTRAY_PLANT_HARVESTABLE && !istype(tray.myseed, /obj/item/seeds/replicapod) && !tray.myseed.amas_weed
+
+/// Weeds that took over an empty tray by themselves. Nobody planted them, so they get pulled, not picked.
+/proc/amas_tray_weedy(obj/machinery/hydroponics/tray)
+	return !isnull(tray.myseed) && tray.myseed.amas_weed
+
+/obj/item/seeds
+	/// Set when this seed grew from weeds taking over an empty tray, not from anyone planting it
+	var/amas_weed = FALSE
+
+/obj/machinery/hydroponics/weedinvasion()
+	. = ..()
+	if(myseed)
+		myseed.amas_weed = TRUE
 
 /proc/amas_tray_dead(obj/machinery/hydroponics/tray)
 	return !isnull(tray.myseed) && tray.plant_status == HYDROTRAY_PLANT_DEAD
 
 /// A live plant that is thirsty, hungry, weedy or full of pests. Trays on autogrow look after themselves.
 /proc/amas_tray_needs_tending(obj/machinery/hydroponics/tray)
-	if(isnull(tray.myseed) || tray.plant_status == HYDROTRAY_PLANT_DEAD || tray.self_sustaining)
+	if(isnull(tray.myseed) || tray.myseed.amas_weed || tray.plant_status == HYDROTRAY_PLANT_DEAD || tray.self_sustaining)
 		return FALSE
 	if(tray.waterlevel < tray.maxwater * AMAS_BOTANY_WATER_SHARE || tray.reagents.total_volume < tray.maxnutri * AMAS_BOTANY_NUTRIENT_SHARE)
 		return TRUE
@@ -444,18 +458,28 @@ GLOBAL_LIST_INIT(amas_crop_words, list(
 	return amas_farm_trays(brain.body.z)
 
 /datum/amas_task/clear_dead_tray/needs_job(obj/machinery/hydroponics/tray)
-	return amas_tray_dead(tray)
+	return amas_tray_dead(tray) || amas_tray_weedy(tray)
 
 /datum/amas_task/clear_dead_tray/describe()
+	var/obj/machinery/hydroponics/tray = target
+	if(istype(tray) && amas_tray_weedy(tray))
+		return "pulling weeds in [get_area_name(target, TRUE)]"
 	return "clearing a dead plant in [get_area_name(target, TRUE)]"
 
 /datum/amas_task/clear_dead_tray/do_job(mob/living/worker)
 	var/obj/machinery/hydroponics/tray = target
-	if(!istype(tray) || !amas_tray_dead(tray))
+	if(!istype(tray) || !needs_job(tray))
 		return
+	var/weedy = amas_tray_weedy(tray)
+	var/plant_name = tray.myseed.plantname
 	tray.set_seed(null)
+	tray.set_weedlevel(0, update_icon = FALSE)
 	tray.update_appearance()
-	worker.visible_message(span_notice("[worker] pulls the dead plant out of [tray]."))
+	if(weedy)
+		worker.visible_message(span_notice("[worker] rips the [plant_name] out of [tray]."))
+		brain.log_activity("Pulled weeds ([plant_name]) out of a tray in [get_area_name(tray, TRUE)].")
+	else
+		worker.visible_message(span_notice("[worker] pulls the dead plant out of [tray]."))
 
 /**
  * Waters, feeds and weeds a tray, and sprays its pests.

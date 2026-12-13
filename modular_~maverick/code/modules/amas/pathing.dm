@@ -18,3 +18,82 @@
 	if(density && welded)
 		return FALSE
 	return ..()
+
+/**
+ * Getting past each other.
+ *
+ * The pathfinder ignores mobs, and the usual swap on bump fails often enough between units: one is pulling something,
+ * one is mid job, or both step at once. A unit that has not moved for a few seconds while walking looks at the next
+ * tile on its route. Another AMAS body there trades places with it, the way two crewmen squeeze past in a corridor.
+ * A crewmember there gets a polite word and a moment to move. Nothing there means the route itself is bad, so the
+ * unit drops the path and plans a new one, and counts it as a failed try at that target.
+ */
+/datum/amas_brain
+	/// The turf we were on when we last checked for being stuck
+	var/turf/stuck_turf
+	/// When we got to that turf
+	var/stuck_since = 0
+	/// How many times in a row we found ourselves stuck on the same turf
+	var/stuck_count = 0
+	/// When we may next ask a crewmember to let us past
+	var/next_excuse_me_at = 0
+
+/// Called every tick we are walking somewhere. Returns TRUE if it did something about being stuck.
+/datum/amas_brain/proc/check_stuck(atom/target)
+	var/turf/here = get_turf(body)
+	if(here != stuck_turf)
+		stuck_turf = here
+		stuck_since = world.time
+		stuck_count = 0
+		return FALSE
+	if(world.time - stuck_since < AMAS_STUCK_TIME || body.pulledby || body.buckled)
+		return FALSE
+	stuck_since = world.time
+	stuck_count++
+	var/turf/next = next_step_towards(target)
+	if(isnull(next))
+		return FALSE
+	var/mob/living/blocker = locate(/mob/living) in next
+	if(blocker && blocker != body)
+		return get_past(blocker, next)
+	// Nothing in the way, so the route is wrong: plan another, and count it against the target
+	if(stuck_count >= 2)
+		stop_moving()
+		give_up(target)
+		return TRUE
+	return FALSE
+
+/// The next turf on our route, or the turf towards the target if we have no route yet
+/datum/amas_brain/proc/next_step_towards(atom/target)
+	var/turf/here = get_turf(body)
+	for(var/turf/step as anything in move_loop?.movement_path)
+		if(step != here)
+			return step
+	if(isnull(target) || get_turf(target) == here)
+		return null
+	return get_step_towards(body, target)
+
+/// Gets past someone standing in our way. Returns TRUE if we moved or asked.
+/datum/amas_brain/proc/get_past(mob/living/blocker, turf/next)
+	var/turf/here = get_turf(body)
+	if(!here.Adjacent(next))
+		return FALSE
+	var/datum/amas_brain/other = SSamas.brain_of(blocker)
+	if(other && !blocker.buckled && !blocker.has_buckled_mobs() && !blocker.pulledby && blocker.stat != DEAD)
+		// Two units squeeze past each other. Whatever either was pulling comes along.
+		var/atom/movable/our_load = body.pulling
+		var/atom/movable/their_load = blocker.pulling
+		blocker.forceMove(here)
+		body.forceMove(next)
+		if(our_load)
+			body.start_pulling(our_load)
+		if(their_load)
+			blocker.start_pulling(their_load)
+		log_activity("Squeezed past [blocker].")
+		return TRUE
+	if(blocker.stat != STABLE || world.time < next_excuse_me_at)
+		return FALSE
+	next_excuse_me_at = world.time + 8 SECONDS
+	body.face_atom(blocker)
+	body.say(amas_line("excuse_me"), forced = "AMAS stuck")
+	return TRUE
