@@ -245,13 +245,21 @@ SUBSYSTEM_DEF(age_gate)
 	if(islist(policy_versions))
 		file_policy_versions = policy_versions
 
+/// Sorts an assoc list (ckey -> value) into a new list in ckey order, so it writes out alphabetically.
+/datum/controller/subsystem/age_gate/proc/sort_by_ckey(list/assoc)
+	. = list()
+	for(var/sorted_ckey in sort_list(assoc_to_keys(assoc)))
+		.[sorted_ckey] = assoc[sorted_ckey]
+
+/// Written sorted and pretty-printed, one ckey per line, so finding and deleting a single name
+/// out of a long list by hand is just scrolling to it rather than hunting through one giant line.
 /datum/controller/subsystem/age_gate/proc/save_data_file()
 	var/list/contents = list(
-		"passed" = assoc_to_keys(file_passed_ckeys),
-		"policy" = file_policy_versions,
-		"underage" = assoc_to_keys(file_underage_ckeys),
+		"passed" = sort_list(assoc_to_keys(file_passed_ckeys)),
+		"policy" = sort_by_ckey(file_policy_versions),
+		"underage" = sort_list(assoc_to_keys(file_underage_ckeys)),
 	)
-	rustg_file_write(json_encode(contents), AGE_GATE_DATA_FILE)
+	rustg_file_write(json_encode(contents, JSON_PRETTY_PRINT), AGE_GATE_DATA_FILE)
 
 /// Safety net for lobby paths we do not gate directly. Nobody spawns at roundstart without finishing the welcome window.
 /datum/controller/subsystem/age_gate/proc/unready_unchecked_players(datum/source)
@@ -263,6 +271,37 @@ SUBSYSTEM_DEF(age_gate)
 			continue
 		player.ready = PLAYER_NOT_READY
 		to_chat(player, span_warning("You need to finish the welcome window before you can join a round."))
+
+/// Clears a ckey's stored age gate pass and privacy policy agreement, from the cache, the file and the database,
+/// so they are asked again on their next connect. Does not touch the vetted list, that is a separate system.
+/datum/controller/subsystem/age_gate/proc/reset_ckey(ckey)
+	ckey = ckey(ckey)
+	passed_ckeys -= ckey
+	policy_ckeys -= ckey
+	test_pass_ckeys -= ckey
+	load_data_file()
+	file_passed_ckeys -= ckey
+	file_policy_versions -= ckey
+	save_data_file()
+	if(SSdbcore.IsConnected())
+		var/datum/db_query/query = SSdbcore.NewQuery(
+			"DELETE FROM [format_table_name("privacy_policy_acceptances")] WHERE ckey = :ckey",
+			list("ckey" = ckey),
+		)
+		query.warn_execute()
+		qdel(query)
+	var/client/player = GLOB.directory[ckey]
+	if(player)
+		player.is_vetted = null // re-derive on next check, in case it was ever set from this pass
+
+ADMIN_VERB(reset_age_gate, R_ADMIN, "Reset Age Gate (one ckey)", "Clears the stored age gate pass and privacy policy agreement for ONE ckey you name, so just that player goes through the welcome window again next connect. Everyone else's records are untouched. Does not touch the vetted list.", ADMIN_CATEGORY_DEBUG)
+	var/target_ckey = tgui_input_text(usr, "ckey to reset (this player only, nobody else is affected)", "Reset Age Gate")
+	if(!length(target_ckey))
+		return
+	target_ckey = ckey(target_ckey)
+	SSage_gate.reset_ckey(target_ckey)
+	message_admins("[usr] reset the age gate pass for ckey [target_ckey] only.")
+	log_admin("[key_name(usr)] reset the age gate pass for ckey [target_ckey] only.")
 
 #undef AGE_GATE_POLICY_KEY
 #undef AGE_GATE_PRIVACY_KEY_PREFIX
