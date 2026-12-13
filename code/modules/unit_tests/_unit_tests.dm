@@ -379,7 +379,6 @@
 // MAVERICK EDIT BEGIN - Maverick unit tests
 #include "~maverick\elephant_probes.dm"
 #include "~maverick\gunset_catalog.dm"
-#include "~maverick\marked_cargo_bays.dm"
 #include "~maverick\maxtac.dm"
 #include "~maverick\mod_gags.dm"
 #include "~maverick\mod_overslot.dm"
