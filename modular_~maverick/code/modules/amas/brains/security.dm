@@ -71,10 +71,14 @@
 		return
 	var/obj/item/gear = new gear_type(body.drop_location())
 	var/mob/living/carbon/human/officer = body
-	// A gun goes in the holster, where people can see it, not the bag
-	if(istype(gear, /obj/item/gun) && officer.equip_to_slot_if_possible(gear, ITEM_SLOT_SUITSTORE, disable_warning = TRUE))
-		return
 	var/obj/item/pack = officer.back
+	// A gun goes in the holster, where people can see it, not the bag. The flashlight the outfit put there moves to the bag.
+	if(istype(gear, /obj/item/gun))
+		var/obj/item/holstered = officer.s_store
+		if(holstered && !istype(holstered, /obj/item/gun) && pack?.atom_storage?.attempt_insert(holstered, body, messages = FALSE))
+			holstered = null
+		if(!holstered && officer.equip_to_slot_if_possible(gear, ITEM_SLOT_SUITSTORE, disable_warning = TRUE))
+			return
 	if(pack?.atom_storage?.attempt_insert(gear, body, messages = FALSE))
 		return
 	if(!body.put_in_hands(gear))
