@@ -120,3 +120,20 @@
 	if(had_light)
 		TEST_ASSERT_EQUAL(wearer.s_store, light, "The suit storage item fell off")
 	TEST_ASSERT_NULL(bimbo_fashion_vest_swap(wearer), "A fashion vest got swapped again")
+
+/// A LustWish collar and LustWish gloves stay on through the reality overwrite
+/datum/unit_test/bimbo_keeps_lustwish_wear
+
+/datum/unit_test/bimbo_keeps_lustwish_wear/Run()
+	for(var/path in list(/obj/item/clothing/neck/kink_collar, /obj/item/clothing/neck/human_petcollar/choker, /obj/item/clothing/gloves/ball_mittens, /obj/item/clothing/neck/flower_collar))
+		var/obj/item/piece = allocate(path)
+		TEST_ASSERT(is_thematic_piece(piece), "[path] from the LustWish is not kept by the Bimbo overwrite")
+	var/mob/living/carbon/human/consistent/target = allocate(/mob/living/carbon/human/consistent)
+	var/obj/item/clothing/neck/kink_collar/collar = new(target)
+	TEST_ASSERT(target.equip_to_slot_if_possible(collar, ITEM_SLOT_NECK, disable_warning = TRUE), "Could not put on the kink collar")
+	var/obj/item/clothing/gloves/ball_mittens/mittens = new(target)
+	TEST_ASSERT(target.equip_to_slot_if_possible(mittens, ITEM_SLOT_GLOVES, disable_warning = TRUE), "Could not put on the mittens")
+	var/datum/component/bimbo/bimbo = target.AddComponent(/datum/component/bimbo)
+	bimbo.reality_overwrite()
+	TEST_ASSERT_EQUAL(target.wear_neck, collar, "The LustWish collar was replaced")
+	TEST_ASSERT_EQUAL(target.gloves, mittens, "The LustWish mittens were replaced")
