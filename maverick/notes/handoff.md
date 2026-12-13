@@ -21,6 +21,13 @@ Not checked: none of it seen in game yet.
 Decisions: attraction mapping: Straight = other binary gender, Gay = same, Lesbian = women and nonbinary, Skoliosexual = nonbinary only, Asexual/Aromantic/Aro-Ace = mirrors only, the rest = anyone. LustWish blue, Pink and Black and Pastel palettes are my picks.
 Waiting on: leadership playtest.
 Next: none.
+## 2026-12-13 fashion-armor-vest Recolourable armor vest
+Done: `/obj/item/clothing/suit/armor/vest/fashion`, the stock slim vest rebuilt as GAGS: colour 1 plates, colour 2 straps and seams, black outline fixed. Same armor as the stock vest. Not in the loadout: leadership wants it to come only from a bimbo's worn armor vest (bimbofication or Makeover), which the bimbo PR handles. Layers come from `tools/maverick_icons/fashion_vest.py`; the map preview sheet is rendered at the default colours and the type sets NO_NEW_GAGS_PREVIEW_1, so no map icon regeneration is needed.
+Checked: unit test fashion_vest (armor matches, two colours on both configs, can be worn). Rendered the layers in three palettes and looked at them.
+Not checked: in game look, digitigrade and taur bodies.
+Decisions: default colours are LustWish pink on charcoal.
+Waiting on: leadership playtest.
+Next: once the bimbo PRs merge, add it to the bimbo-coded outfit list.
 
 ## 2026-12-09 szot-gunsets (#80) Carwo and Szot gun catalogue
 Done: every Carwo and Szot gun ships in a gunset. Single guns are private Goodies "Single-Packs" listed to weapon permit holders. Bulk and heavy guns are locked crates in maker livery. All of it is set in `modular_~maverick/code/modules/szot_gunsets/gunset_catalog.dm` and nowhere else. A loadout custom name and description go on the gun, not the case. The Ystervark is recolourable without its orange bleeding into recolours.
