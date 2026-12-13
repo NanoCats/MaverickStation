@@ -79,7 +79,7 @@
 	var/datum/weather/storm = amas_storm_on_level(outpost.z)
 	var/datum/weather/made_storm
 	if(isnull(storm))
-		made_storm = SSweather.run_weather(/datum/weather/ash_storm, outpost.z)
+		made_storm = SSweather.run_weather(/datum/weather/particle/ash_storm, outpost.z)
 		storm = made_storm
 	var/datum/amas_task/mining_trip/task = new(brain)
 	TEST_ASSERT(task.pick_target(), "A miner on lavaland in a storm found nothing to do.")
