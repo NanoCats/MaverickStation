@@ -207,6 +207,8 @@
 		return TRUE
 	if(is_type_in_typecache(worn, GLOB.bimbo_coded_outfits))
 		return TRUE
+	if(is_type_in_typecache(worn, GLOB.bimbo_lustwish_stock))
+		return TRUE
 	var/worn_name = LOWER_TEXT(worn.name)
 	if(istype(worn, /obj/item/clothing/under) && findtext(worn_name, "bunny"))
 		return TRUE
