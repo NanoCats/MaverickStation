@@ -14,6 +14,14 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-13 gunset-lock-protean-hud (#128) and bimbo-extras (#129) run-1 playtest fixes outside AMAS
+Done: #128: emags break the lock on every locking gun case, and wear plus a broken lock now show on examine from the shared guncase lock (the signature case copy of those lines is gone). The protean suit core reports a real cell state so the finer charge bar draws. #129, on top of #89: Makeover action (GAGS menu on any recolourable item in reach), pink onset glow, own confusion icon, Bimbo PDA theme with a heart background.
+Checked: unit tests `guncase_lock` and `bimbo_extras` written; tgui built locally and the theme compiles. DM compile and tests left to CI (no BYOND in the container).
+Not checked: nothing seen in game. The protean bar and the glow need eyes.
+Decisions: emag works on signature cases too. The Bimbo theme is open to everyone like Bird and is applied automatically on the reality overwrite. Makeover starts from the item's current colours. Confusion sprite is a placeholder (generator in `tools/maverick_icons/bimbo_confused.py`).
+Waiting on: leadership playtest in the next batch; #129 merges after #89.
+Next: none planned.
+
 ## 2026-12-09 szot-gunsets (#80) Carwo and Szot gun catalogue
 Done: every Carwo and Szot gun ships in a gunset. Single guns are private Goodies "Single-Packs" listed to weapon permit holders. Bulk and heavy guns are locked crates in maker livery. All of it is set in `modular_~maverick/code/modules/szot_gunsets/gunset_catalog.dm` and nowhere else. A loadout custom name and description go on the gun, not the case. The Ystervark is recolourable without its orange bleeding into recolours.
 Checked: unit test `gunset_catalog` enforces the catalogue rules. Full local suite clean apart from known issues. Ystervark default compared pixel by pixel with the original art.
