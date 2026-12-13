@@ -381,7 +381,11 @@
 	janitor.check_repairs()
 	TEST_ASSERT(!istype(janitor.current_task, /datum/amas_task/seek_repair), "A unit left a fight for repairs while it could still fight.")
 	janitor.end_task()
-	janitor.body.adjust_brute_loss(janitor.body.maxHealth * 0.2)
+	// Robotic limbs cap how much one hit spreads, so wear it down a bit at a time
+	for(var/i in 1 to 20)
+		if(janitor.body.health < janitor.body.maxHealth * (AMAS_RETREAT_HEALTH - 0.05))
+			break
+		janitor.body.adjust_fire_loss(5)
 	TEST_ASSERT(janitor.body.health < janitor.body.maxHealth * AMAS_RETREAT_HEALTH, "The unit is not hurt enough for the test. Health [janitor.body.health].")
 	janitor.next_repair_check = 0
 	janitor.check_repairs()
