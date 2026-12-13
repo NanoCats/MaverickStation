@@ -371,3 +371,9 @@
 #define AMAS_HOLSTER_CALM_TIME (15 SECONDS)
 /// How far a body looks for somewhere to run from a threat
 #define AMAS_FLEE_RANGE 9
+
+/// Shortest and longest wait between a clown automaton's pranks
+#define AMAS_CLOWN_PRANK_MIN (3 MINUTES)
+#define AMAS_CLOWN_PRANK_MAX (6 MINUTES)
+/// How long a clown automaton's lube stays on the floor
+#define AMAS_CLOWN_LUBE_TIME (30 SECONDS)

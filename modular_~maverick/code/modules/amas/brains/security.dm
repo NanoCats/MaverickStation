@@ -145,7 +145,7 @@
 	var/mob/living/best
 	var/best_priority = 0
 	for(var/mob/living/person in view(AMAS_WITNESS_RANGE, body))
-		if(person == body || amas_is_neutralized(person) || !amas_is_lawful_subject(person) || SSamas.brain_of(person))
+		if(person == body || amas_is_neutralized(person) || !amas_is_lawful_subject(person) || amas_above_the_law(person))
 			continue
 		var/datum/amas_wanted/entry = SSamas.find_wanted(person)
 		if(entry && !entry.jailed && entry.stars)

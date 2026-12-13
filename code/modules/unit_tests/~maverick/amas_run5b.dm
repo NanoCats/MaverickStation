@@ -180,3 +180,41 @@
 	var/list/minds = get_crewmember_minds()
 	TEST_ASSERT(!(null in minds), "The crew mind list picked up a null from an automaton's record.")
 	GLOB.manifest.remove(janitor.body.real_name)
+
+/// The clown automaton pulls pranks, answers to security for them, and nobody is charged for roughing it up
+/datum/unit_test/amas_clown
+
+/datum/unit_test/amas_clown/Run()
+	amas_test_reset_wanted()
+	TEST_ASSERT_EQUAL(GLOB.amas_job_brains[/datum/job/clown], /datum/amas_brain/clown, "Clowns do not get the clown brain.")
+	var/turf/start = run_loc_floor_bottom_left
+	var/datum/amas_brain/clown/clown = amas_test_responder(start, /datum/job/clown, /datum/amas_brain/clown)
+	var/datum/amas_brain/janitor/janitor = amas_test_responder(run_loc_floor_top_right, /datum/job/janitor, /datum/amas_brain/janitor)
+	allocated += list(clown.body, janitor.body)
+	clown.paused = TRUE
+	janitor.paused = TRUE
+	TEST_ASSERT(!amas_above_the_law(clown.body), "Security would leave the clown alone.")
+	TEST_ASSERT(amas_above_the_law(janitor.body), "Security would go after a janitor automaton.")
+
+	for(var/prank in list("graffiti", "peel", "lube"))
+		var/datum/amas_task/prank/task = new(clown)
+		task.prank = prank
+		task.target = get_turf(clown.body)
+		task.do_job(clown.body)
+		TEST_ASSERT(clown.next_prank_at > world.time, "The clown can pull another prank ([prank]) right away.")
+		qdel(task)
+	TEST_ASSERT_NOTNULL(locate(/obj/effect/decal/cleanable/crayon) in start, "The clown's graffiti is not on the floor.")
+	var/turf/open/floor/beside = locate(start.x + 1, start.y, start.z)
+	TEST_ASSERT(beside.GetComponent(/datum/component/wet_floor), "The clown's lube did not wet the floor next to it.")
+
+	var/mob/living/carbon/human/bully = amas_test_person(locate(start.x + 1, start.y + 1, start.z), "Clown Bully")
+	allocated += bully
+	clown.turn_hostile(bully)
+	TEST_ASSERT_EQUAL(SSamas.stars_on(bully), 0, "Roughing up the clown got someone charged.")
+	for(var/obj/effect/decal/cleanable/crayon/drawing in start)
+		qdel(drawing)
+	for(var/obj/item/grown/bananapeel/peel in range(1, start))
+		qdel(peel)
+	for(var/turf/open/floor/wet in range(1, start))
+		wet.ClearWet()
+	amas_test_reset_wanted()
