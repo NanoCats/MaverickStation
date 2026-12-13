@@ -454,3 +454,41 @@
 	qdel(run)
 	TEST_ASSERT(isnull(SSamas.strike_shuttle), "The strike shuttle was not cleared.")
 	amas_test_reset_wanted()
+
+/// The macro recorder writes walks, clicks, UI changes and notes as JSON lines.
+/datum/unit_test/amas_macro_recorder
+
+/datum/unit_test/amas_macro_recorder/Run()
+	var/turf/start = run_loc_floor_bottom_left
+	var/mob/living/carbon/human/recorder = allocate(/mob/living/carbon/human/consistent, start)
+	var/obj/structure/closet/box = allocate(/obj/structure/closet, locate(start.x + 4, start.y, start.z))
+	var/datum/amas_macro/macro = new(null, "Test: open a closet", recorder)
+	for(var/i in 1 to 3)
+		recorder.Move(get_step(recorder, EAST), EAST)
+	TEST_ASSERT_EQUAL(recorder.x, start.x + 3, "The test body did not walk.")
+	macro.note_click(box, "left=1;shift=1")
+	var/list/before = macro.flatten(list("mode" = "scrubbing", "vents" = list(list("name" = "Vent", "on" = 1, "pressure" = 101.3))))
+	var/list/after = macro.flatten(list("mode" = "siphon", "vents" = list(list("name" = "Vent", "on" = 0, "pressure" = 101.3))))
+	macro.note_ui(box, "mode", list("mode" = "siphon"), before, after)
+	macro.add_note("Set the scrubbers to siphon.")
+	macro.stop(offer_download = FALSE)
+	TEST_ASSERT(macro.stopped, "The recording did not stop.")
+	TEST_ASSERT(fexists(macro.file_path), "No log file was written.")
+
+	var/list/kinds = list()
+	var/list/by_kind = list()
+	for(var/line in macro.events)
+		var/list/event = json_decode(line)
+		kinds += event["ev"]
+		by_kind[event["ev"]] = event
+	TEST_ASSERT_EQUAL(jointext(kinds, ","), "start,move,click,ui,note,stop", "The events came out in the wrong order.")
+	TEST_ASSERT_EQUAL(by_kind["move"]["steps"], 3, "The walk was not three steps.")
+	TEST_ASSERT_EQUAL(length(by_kind["move"]["path"]), 4, "The walk path is missing tiles.")
+	TEST_ASSERT(SHIFT_CLICK in by_kind["click"]["mods"], "The shift modifier was not noted.")
+	TEST_ASSERT_EQUAL(by_kind["click"]["target"]["type"], "[/obj/structure/closet]", "The click target is wrong.")
+	TEST_ASSERT_EQUAL(by_kind["click"]["target"]["dist"], 1, "The distance to the target is wrong.")
+	var/list/changed = by_kind["ui"]["changed"]
+	TEST_ASSERT(changed["mode"], "The UI mode change was not noted.")
+	TEST_ASSERT(changed["vents.1.on"], "The nested vent change was not noted.")
+	TEST_ASSERT(!changed["vents.1.pressure"], "An unchanged value was noted as changed.")
+	TEST_ASSERT_EQUAL(by_kind["stop"]["events"]["click"], 1, "The stop summary miscounted clicks.")
