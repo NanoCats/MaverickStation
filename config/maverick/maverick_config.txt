@@ -100,3 +100,6 @@ MAVERICK_AMAS_WANTED_MUSIC_TRIM_LOW 0
 MAVERICK_AMAS_WANTED_MUSIC_TRIM_MID 0
 MAVERICK_AMAS_WANTED_MUSIC_TRIM_HIGH 0
 MAVERICK_AMAS_WANTED_MUSIC_TRIM_LOCKON 0
+
+## Everyone's starting ID card spawns inside their PDA, and the PDA spawns in the ID slot. Comment out for the upstream kit.
+MAVERICK_ID_IN_PDA

@@ -10938,6 +10938,7 @@
 #include "modular_~maverick\code\modules\holodeck\holodeck_power_list.dm"
 #include "modular_~maverick\code\modules\jobs\blacksmith_job.dm"
 #include "modular_~maverick\code\modules\jobs\open_jobs.dm"
+#include "modular_~maverick\code\modules\jobs\starting_id_in_pda.dm"
 #include "modular_~maverick\code\modules\lewd_chems\succubus_overdose_burst.dm"
 #include "modular_~maverick\code\modules\lewd_chems\succubus_overdose_shrink.dm"
 #include "modular_~maverick\code\modules\loadout\captain_security_gear.dm"
