@@ -104,7 +104,7 @@
 	else
 		if(part_datum.overslotting)
 			var/obj/item/overslot = part_datum.overslotting
-			if(!wearer.equip_to_slot_if_possible(overslot, overslot.slot_flags, qdel_on_fail = FALSE, disable_warning = TRUE))
+			if(!wearer.equip_to_slot_if_possible(overslot, part.slot_flags, qdel_on_fail = FALSE, disable_warning = TRUE)) // MAVERICK EDIT - Put it back in the slot it came from. Items that fit several slots (headphones) failed here and dropped
 				wearer.dropItemToGround(overslot, force = TRUE, silent = TRUE)
 		if(!user)
 			return FALSE
@@ -158,7 +158,7 @@
 	transfer_part_to_loc(part, src, force = TRUE, preserve_suit_storage = preserve_suit_storage)
 	if(part_datum.overslotting)
 		var/obj/item/overslot = part_datum.overslotting
-		if(!QDELING(wearer) && !wearer.equip_to_slot_if_possible(overslot, overslot.slot_flags, qdel_on_fail = FALSE, disable_warning = TRUE))
+		if(!QDELING(wearer) && !wearer.equip_to_slot_if_possible(overslot, part.slot_flags, qdel_on_fail = FALSE, disable_warning = TRUE)) // MAVERICK EDIT - Put it back in the slot it came from. Items that fit several slots (headphones) failed here and dropped
 			wearer.dropItemToGround(overslot, force = TRUE, silent = TRUE)
 	wearer.update_clothing(slot_flags|part.slot_flags)
 	if(!user)
