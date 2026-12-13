@@ -211,10 +211,14 @@
 #define AMAS_MUSIC_MID "mid"
 #define AMAS_MUSIC_HIGH "high"
 #define AMAS_MUSIC_LOCKON "lockon"
-/// A server's own wanted music goes here, named for its tier (low.ogg, mid.ogg and so on), in place of the shipped loops
+/// A server's own wanted music goes here, named for its tier (low.ogg, mid_2.ogg, a high/ folder and so on), in place of the shipped loops
 #define AMAS_WANTED_MUSIC_FOLDER "config/maverick/wanted_music/"
 /// How loud the wanted music plays, in percent, before the player's ambience volume setting
 #define AMAS_WANTED_MUSIC_VOLUME 60
+/// How long the old tier's music takes to fade out when the tier changes
+#define AMAS_MUSIC_FADE_TIME (0.5 SECONDS)
+/// How many volume steps that fade takes
+#define AMAS_MUSIC_FADE_STEPS 5
 
 /// How often AMAS bodies look around for obvious threats, like a nuclear operative in full gear
 #define AMAS_THREAT_SCAN_INTERVAL (3 SECONDS)

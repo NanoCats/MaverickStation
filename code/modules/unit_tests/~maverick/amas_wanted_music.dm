@@ -6,6 +6,18 @@
 	for(var/tier in list(AMAS_MUSIC_LOW, AMAS_MUSIC_MID, AMAS_MUSIC_HIGH, AMAS_MUSIC_LOCKON))
 		TEST_ASSERT_NOTNULL(GLOB.amas_wanted_music_shipped[tier], "No loop ships for the [tier] tier.")
 		TEST_ASSERT(isfile(SSamas.wanted_music_file(tier)), "The [tier] tier has no music to play.")
+		if(!SSamas.wanted_music_custom[tier])
+			TEST_ASSERT(SSamas.wanted_music_bar(tier) > 0, "The shipped [tier] loop has no bar length to time a change by.")
+	TEST_ASSERT(isfile(SSamas.wanted_music_stinger), "There is no stinger for a change up a tier.")
+
+	// Drop-in names: the tier, then a separator and anything
+	TEST_ASSERT(amas_music_file_for("low.ogg", AMAS_MUSIC_LOW), "low.ogg did not count as low tier music.")
+	TEST_ASSERT(amas_music_file_for("low_rooftops.ogg", AMAS_MUSIC_LOW), "low_rooftops.ogg did not count as low tier music.")
+	TEST_ASSERT(amas_music_file_for("Mid - Night Drive.MP3", AMAS_MUSIC_MID), "A capitalised mp3 with a dash did not count.")
+	TEST_ASSERT(!amas_music_file_for("lockon.ogg", AMAS_MUSIC_LOW), "lockon.ogg counted as low tier music.")
+	TEST_ASSERT(!amas_music_file_for("lowkey.ogg", AMAS_MUSIC_LOW), "lowkey.ogg counted as low tier music.")
+	TEST_ASSERT(!amas_music_file_for("low.txt", AMAS_MUSIC_LOW), "A text file counted as music.")
+	TEST_ASSERT(amas_music_rank(AMAS_MUSIC_LOCKON) > amas_music_rank(AMAS_MUSIC_HIGH), "Lock on does not rank above high.")
 
 	var/mob/living/carbon/human/suspect = amas_test_person(run_loc_floor_bottom_left, "Music Test")
 	allocated += suspect
