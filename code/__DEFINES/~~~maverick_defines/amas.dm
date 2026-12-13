@@ -345,3 +345,8 @@
 #define AMAS_ENGINE_RESTART_DELAY (10 MINUTES)
 /// After shutting the engine off this many times in a round, AMAS leaves it to people
 #define AMAS_ENGINE_MAX_TRIPS 2
+
+/// How long since anything hit a security body before it puts its weapons away
+#define AMAS_HOLSTER_CALM_TIME (15 SECONDS)
+/// How far a body looks for somewhere to run from a threat
+#define AMAS_FLEE_RANGE 9

@@ -161,20 +161,21 @@ SUBSYSTEM_DEF(amas)
 /**
  * A powered factory on a station level, or null.
  *
- * Factories in the main station come first. The AI satellite is often cut off from the rest of the station
- * by space or a transit tube, and a unit built there could never walk to its work.
+ * The AI satellite's factory comes first, the way cyborgs have always come from the satellite. Units ride the transit
+ * tube or walk from there to their work. A factory in the main station, like one in the mech bay, is only a fallback
+ * for maps with no working factory on the satellite.
  */
 /datum/controller/subsystem/amas/proc/pick_factory()
 	var/list/working = list()
-	var/list/main_station = list()
+	var/list/satellite = list()
 	for(var/obj/machinery/cyborg_factory/factory as anything in GLOB.cyborg_factories)
 		if(!is_station_level(factory.z) || (factory.machine_stat & NOPOWER))
 			continue
 		working += factory
-		if(!istype(get_area(factory), /area/station/ai))
-			main_station += factory
-	if(length(main_station))
-		return pick(main_station)
+		if(istype(get_area(factory), /area/station/ai))
+			satellite += factory
+	if(length(satellite))
+		return pick(satellite)
 	if(length(working))
 		return pick(working)
 	return null

@@ -16,7 +16,76 @@
 		/datum/amas_task/patrol,
 	)
 
-/// The brig physician stays around security and the halls next to it
+/// The brig physician carries a disabler as a sidearm, holstered until it needs it
+/datum/amas_brain/paramedic/brig_physician/setup_body()
+	. = ..()
+	var/mob/living/carbon/human/automaton = body
+	if(!istype(automaton) || (locate(/obj/item/gun/energy) in automaton.get_all_contents()))
+		return
+	var/obj/item/gun/energy/disabler/sidearm = new(automaton)
+	if(!automaton.equip_to_slot_if_possible(sidearm, ITEM_SLOT_SUITSTORE, disable_warning = TRUE) && !automaton.equip_to_storage(sidearm, ITEM_SLOT_BACK, indirect_action = TRUE) && !automaton.put_in_hands(sidearm))
+		sidearm.forceMove(automaton.drop_location())
+
+/**
+ * Security's medic does not run from a fight. Someone who attacked it gets the disabler until they are down. Officers make the arrest. With no charge left it backs off like anyone else.
+ */
+/datum/amas_brain/paramedic/brig_physician/check_danger()
+	if(emag_master_ref || istype(current_task, /datum/amas_task/defend_self) || current_task?.ordered)
+		return ..()
+	var/mob/living/threat = closest_hostile()
+	if(isnull(threat) || amas_is_subdued(threat) || isnull(sidearm()))
+		return ..()
+	var/datum/amas_task/defend_self/defend = new(src)
+	defend.target = threat
+	give_task(defend)
+	body.say(pick("Stand down!", "Drop it! Now!", "Not in my infirmary!", "Hands where I can see them!"), forced = "AMAS brig physician")
+	log_activity("Drawing on [threat].")
+
+/// The disabler, with charge in it, or null
+/datum/amas_brain/paramedic/brig_physician/proc/sidearm()
+	var/obj/item/gun/energy/gun = locate() in body.get_all_contents()
+	if(isnull(gun) || istype(gun.loc, /obj/machinery/recharger) || !gun.can_shoot())
+		return null
+	return gun
+
+/// Puts the disabler away once the fight is over
+/datum/amas_brain/paramedic/brig_physician/check_urgent()
+	. = ..()
+	if(istype(current_task, /datum/amas_task/defend_self) || world.time - last_hit_at < AMAS_HOLSTER_CALM_TIME)
+		return
+	var/mob/living/carbon/human/automaton = body
+	if(!istype(automaton))
+		return
+	for(var/obj/item/gun/gun in automaton.held_items)
+		if(!automaton.equip_to_slot_if_possible(gun, ITEM_SLOT_SUITSTORE, disable_warning = TRUE))
+			automaton.equip_to_storage(gun, ITEM_SLOT_BACK, indirect_action = TRUE)
+
+/// Shoots someone with the sidearm until they go down or out of sight. Does not chase.
+/datum/amas_task/defend_self
+	name = "Defending itself"
+	continuous = TRUE
+
+/datum/amas_task/defend_self/still_needed()
+	var/mob/living/threat = target
+	if(QDELETED(threat) || amas_is_neutralized(threat) || amas_is_subdued(threat))
+		return FALSE
+	var/datum/amas_brain/paramedic/brig_physician/physician = brain
+	return istype(physician) && physician.is_hostile_to(threat) && !isnull(physician.sidearm()) && (threat in view(AMAS_WITNESS_RANGE, brain.body))
+
+/datum/amas_task/defend_self/describe()
+	return "holding [target] off with a disabler"
+
+/datum/amas_task/defend_self/act_from_range(mob/living/worker)
+	var/datum/amas_brain/paramedic/brig_physician/physician = brain
+	var/obj/item/gun/energy/gun = physician.sidearm()
+	if(isnull(gun))
+		return TRUE
+	if(!(gun in worker.held_items))
+		if(!physician.free_a_hand() || !worker.put_in_hands(gun))
+			return TRUE
+	physician.shoot_with(gun, target, "(AMAS brig physician, self-defence)")
+	return TRUE
+
 /datum/amas_brain/paramedic/brig_physician/get_patrol_area_types()
 	var/list/patrol_area_types = list()
 	for(var/area_type in GLOB.the_station_areas)

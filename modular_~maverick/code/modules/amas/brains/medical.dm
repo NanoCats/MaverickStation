@@ -88,6 +88,11 @@
 	return istype(uniform) && uniform.has_sensor > NO_SENSORS && uniform.sensor_mode >= SENSOR_COORDS
 
 
+/// The name a crew monitor shows for someone: the name on the ID they wear, or Unknown. A stolen ID fools it.
+/proc/amas_sensor_name(mob/living/carbon/human/person)
+	var/obj/item/card/id/card = person.wear_id?.GetID()
+	return card?.registered_name || "Unknown"
+
 /// Whether this body is a machine: synths, androids and automatons. Machines go to Robotics, not medbay.
 /proc/amas_is_robotic(mob/living/body)
 	return !!(body.mob_biotypes & MOB_ROBOTIC)

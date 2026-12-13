@@ -5,27 +5,27 @@
 	task_types = list(
 		/datum/amas_task/recharge,
 		/datum/amas_task/fix_apc,
-		/datum/amas_task/fix_cable,
 		/datum/amas_task/wire_solars,
 		/datum/amas_task/solar_tracking,
 		/datum/amas_task/smes_setup,
 		/datum/amas_task/choose_engine,
 		/datum/amas_task/start_engine,
+		/datum/amas_task/fix_cable,
 		/datum/amas_task/replace_light,
 		/datum/amas_task/patrol,
 	)
 
-/// The engineering automaton: the same work on foot, with a light replacer, some glass and a coil of cable in its bag
+/// The engineering automaton: the same work on foot, with a light replacer, some glass, a coil of cable and rods for catwalks in its bag
 /datum/amas_brain/engineering/automaton
 	name = "Engineering automaton"
 	task_types = list(
 		/datum/amas_task/fix_apc,
-		/datum/amas_task/fix_cable,
 		/datum/amas_task/wire_solars,
 		/datum/amas_task/solar_tracking,
 		/datum/amas_task/smes_setup,
 		/datum/amas_task/choose_engine,
 		/datum/amas_task/start_engine,
+		/datum/amas_task/fix_cable,
 		/datum/amas_task/replace_light,
 		/datum/amas_task/patrol,
 	)
@@ -37,11 +37,12 @@
 	var/obj/item/lightreplacer/replacer = new(automaton)
 	var/obj/item/stack/sheet/glass/glass = new(automaton, 10)
 	var/obj/item/stack/cable_coil/coil = new(automaton, MAXCOIL)
-	for(var/obj/item/item as anything in list(replacer, glass, coil))
+	var/obj/item/stack/rods/rods = new(automaton, 20)
+	for(var/obj/item/item as anything in list(replacer, glass, coil, rods))
 		if(!automaton.equip_to_storage(item, ITEM_SLOT_BACK, indirect_action = TRUE) && !automaton.put_in_hands(item))
 			item.forceMove(automaton.drop_location())
 
-/// Turns on sun tracking at a solar control console that has panels to steer. A console with no array wired to it is the wiring task's job.
+/// Scans a solar control console for new hardware and turns on sun tracking once it has panels to steer. A console with no array wired to it is the wiring task's job.
 /datum/amas_task/solar_tracking
 	name = "Turning on solar tracking"
 
@@ -49,10 +50,25 @@
 	return SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/solar_control)
 
 /datum/amas_task/solar_tracking/needs_job(obj/machinery/power/solar_control/console)
-	if(console.track != SOLAR_TRACK_OFF || (console.machine_stat & (BROKEN|NOPOWER)))
+	if(console.machine_stat & (BROKEN|NOPOWER))
 		return FALSE
+	if(console.track != SOLAR_TRACK_OFF)
+		return has_unlinked_parts(console)
 	console.search_for_connected()
 	return length(console.connected_panels) > 0
+
+/// Whether a tracking console has panels or a tracker on its wiring that it has not picked up yet, as after new cable goes in
+/datum/amas_task/solar_tracking/proc/has_unlinked_parts(obj/machinery/power/solar_control/console)
+	if(isnull(console.powernet))
+		return FALSE
+	for(var/obj/machinery/power/part in console.powernet.nodes)
+		var/obj/machinery/power/solar/panel = part
+		if(istype(panel) && isnull(panel.control) && !(panel.machine_stat & BROKEN))
+			return TRUE
+		var/obj/machinery/power/tracker/tracker = part
+		if(istype(tracker) && isnull(console.connected_tracker) && isnull(tracker.control))
+			return TRUE
+	return FALSE
 
 /datum/amas_task/solar_tracking/do_job(mob/living/worker)
 	var/obj/machinery/power/solar_control/console = target
@@ -63,7 +79,7 @@
 	else
 		console.track = SOLAR_TRACK_TIMED
 	console.update_appearance()
-	worker.visible_message(span_notice("[worker] sets [console] to track the sun."))
+	worker.visible_message(span_notice("[worker] scans [console] for new hardware and sets it to track the sun."))
 	playsound(console, 'sound/machines/terminal/terminal_button07.ogg', 45, TRUE)
 	brain.log_activity("Set [length(console.connected_panels)] solar panels at [get_area_name(console, TRUE)] to [console.connected_tracker ? "follow the sun tracker" : "turn on a timer"].")
 	log_game("AMAS: [worker.real_name] turned on solar tracking at [AREACOORD(console)].")
@@ -116,6 +132,7 @@ GLOBAL_LIST_INIT(amas_standalone_smes_areas, typecacheof(list(/area/station/engi
 /datum/amas_task/replace_light
 	name = "Replacing a light"
 	work_time = 1.5 SECONDS
+	tool_type = /obj/item/lightreplacer
 
 /datum/amas_task/replace_light/pick_target()
 	if(isnull(get_replacer()))

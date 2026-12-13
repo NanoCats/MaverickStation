@@ -36,6 +36,8 @@
 	var/list/weapon_checked = list()
 	/// A gun we had to leave in a recharger, so we come back for it
 	var/datum/weakref/gun_left_charging
+	/// world.time we next check whether to put our weapons away
+	var/next_holster_check = 0
 
 /// The security cyborg runs on its cell, so it recharges itself rather than its gun
 /datum/amas_brain/security/unit
@@ -240,19 +242,44 @@
 		return null
 	return cuffs
 
-/// Makes sure an automaton has a hand free, putting what it holds away in its bag. Only drops something if it has nowhere to put it.
-/datum/amas_brain/security/proc/free_a_hand()
-	if(length(body.get_empty_held_indexes()))
+/// Officers put their weapons away once things are calm, the way a person holsters after a fight
+/datum/amas_brain/security/check_urgent()
+	. = ..()
+	if(world.time < next_holster_check)
+		return
+	next_holster_check = world.time + 3 SECONDS
+	if(is_calm())
+		holster_weapons()
+
+/// Nothing going on: walking a beat or minding the desk, with nobody hitting us lately
+/datum/amas_brain/security/proc/is_calm()
+	if(world.time - last_hit_at < AMAS_HOLSTER_CALM_TIME)
+		return FALSE
+	if(isnull(current_task))
 		return TRUE
+	return istype(current_task, /datum/amas_task/patrol) || istype(current_task, /datum/amas_task/man_post) || istype(current_task, /datum/amas_task/recharge) || istype(current_task, /datum/amas_task/report_for_repairs)
+
+/// Puts away any gun or baton in our hands: a cyborg folds the module away, an automaton holsters it
+/datum/amas_brain/security/proc/holster_weapons()
+	if(iscyborg(body))
+		var/mob/living/silicon/robot/unit = body
+		for(var/obj/item/held in unit.held_items)
+			if(amas_is_sidearm(held))
+				unit.deactivate_module(held)
+		return
 	var/mob/living/carbon/human/officer = body
-	var/obj/item/pack = officer.back
 	for(var/obj/item/held in body.held_items)
-		if(pack?.atom_storage?.attempt_insert(held, body, messages = FALSE))
-			return TRUE
-	for(var/obj/item/held in body.held_items)
-		if(body.dropItemToGround(held))
-			return TRUE
-	return FALSE
+		if(!amas_is_sidearm(held))
+			continue
+		if(istype(held, /obj/item/gun) && officer.equip_to_slot_if_possible(held, ITEM_SLOT_SUITSTORE, disable_warning = TRUE))
+			continue
+		if(officer.belt?.atom_storage?.attempt_insert(held, body, messages = FALSE))
+			continue
+		officer.back?.atom_storage?.attempt_insert(held, body, messages = FALSE)
+
+/// A weapon an officer carries on duty and puts away when it is done with it
+/proc/amas_is_sidearm(obj/item/item)
+	return istype(item, /obj/item/gun) || istype(item, /obj/item/melee/baton)
 
 /// What we shout on spotting a suspect. The higher their stars, the less patient it sounds.
 /datum/amas_brain/security/proc/halt_line(mob/living/suspect)

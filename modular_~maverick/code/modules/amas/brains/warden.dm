@@ -107,8 +107,8 @@
 		return
 	var/turf/location = get_turf(person)
 	var/dead = state == AMAS_SENSOR_DEAD
-	SSamas.security_radio(body, "Possible assault: [person.real_name]'s sensors show [dead ? "them dead" : "them critical"] with [amas_injury_kind(person)] injuries in [get_area_name(location, TRUE)].")
-	log_activity("Sensors: possible assault on [person.real_name] in [get_area_name(location, TRUE)].")
+	SSamas.security_radio(body, "Possible assault: [amas_sensor_name(person)]'s sensors show [dead ? "them dead" : "them critical"] with [amas_injury_kind(person)] injuries in [get_area_name(location, TRUE)].")
+	log_activity("Sensors: possible assault on [amas_sensor_name(person)] in [get_area_name(location, TRUE)].")
 	add_incident(AMAS_INCIDENT_VIOLENCE, location, person)
 
 /datum/amas_brain/security/warden/proc/add_incident(kind, turf/location, mob/living/person)
@@ -151,6 +151,9 @@
 		var/mob/living/carbon/human/suspect = entry.get_person()
 		if(!istype(suspect) || suspect.stat == DEAD || !amas_sensors_show_location(suspect, body))
 			continue
+		// The monitor lists people by the ID they wear. Someone wearing another person's ID is not on it under their own name.
+		if(entry.name == "Unknown" || amas_sensor_name(suspect) != entry.name)
+			continue
 		var/turf/lead = get_turf(suspect)
 		if(entry.last_seen_turf && entry.last_seen_turf.z == lead.z && get_dist(entry.last_seen_turf, lead) <= AMAS_RESPOND_LOOK_RANGE)
 			continue
@@ -166,12 +169,14 @@
 /datum/amas_brain/security/warden/proc/on_hear(datum/source, list/hearing_args)
 	SIGNAL_HANDLER
 	var/atom/movable/speaker = hearing_args[HEARING_SPEAKER]
+	// The name we hear them by: over the radio, the name on their ID, not who they really are
+	var/heard_name = speaker.name
 	if(istype(speaker, /atom/movable/virtualspeaker))
 		var/atom/movable/virtualspeaker/virtual = speaker
 		speaker = virtual.source
 	if(!isliving(speaker) || speaker == body || SSamas.brain_of(speaker) || !can_work() || is_paused())
 		return
-	INVOKE_ASYNC(src, PROC_REF(take_call), speaker, hearing_args[HEARING_RAW_MESSAGE], hearing_args[HEARING_RADIO_FREQ])
+	INVOKE_ASYNC(src, PROC_REF(take_call), speaker, hearing_args[HEARING_RAW_MESSAGE], hearing_args[HEARING_RADIO_FREQ], heard_name)
 
 /**
  * A crew member asking for security. Over the security channel any word about trouble counts. Out loud or on the
@@ -179,7 +184,7 @@
  * medic is the medics' to answer.
  * The room they name comes first, then where their sensors put them, then where they stand if they said it to our face.
  */
-/datum/amas_brain/security/warden/proc/take_call(mob/living/speaker, message, frequency)
+/datum/amas_brain/security/warden/proc/take_call(mob/living/speaker, message, frequency, heard_name)
 	if(frequency && frequency != FREQ_SECURITY && frequency != FREQ_COMMON)
 		return FALSE
 	var/list/words = amas_message_words(message)
@@ -196,7 +201,7 @@
 		return FALSE
 	caller_cooldowns[key] = world.time + AMAS_WARDEN_CALLER_COOLDOWN
 	var/reply_channel = frequency == FREQ_SECURITY ? RADIO_CHANNEL_SECURITY : null
-	var/speaker_name = first_name(speaker.real_name)
+	var/speaker_name = first_name(heard_name || speaker.name)
 	var/turf/location = amas_call_location(speaker, message, frequency, body, at_post() || has_crew_monitor())
 	if(isnull(location))
 		reply(reply_channel, "[speaker_name], copy. What's your location?")

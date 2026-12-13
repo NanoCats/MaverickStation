@@ -100,6 +100,7 @@
 /datum/amas_task/fix_cable
 	name = "Splicing cable"
 	work_time = 2 SECONDS
+	tool_type = /obj/item/stack/cable_coil
 
 /datum/amas_task/fix_cable/pick_target()
 	if(isnull(amas_carried_coil(brain.body)))
