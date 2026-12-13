@@ -40,8 +40,9 @@ GLOBAL_VAR_INIT(running_create_and_destroy, FALSE)
 	var/end_index = (what_map_index_are_we == runner_count) ? total_amount_to_check : start_index + split_up_amount
 #endif
 
-	// +1 because byond's list.Copy() implementation is weird
-	type_paths_to_check = type_paths_to_check.Copy(start_index, end_index + 1)
+	// MAVERICK EDIT BEGIN - Copy() takes a one-based start and an exclusive end. Starting at start_index made every runner after the first repeat its neighbour's last type.
+	type_paths_to_check = type_paths_to_check.Copy(start_index + 1, end_index + 1)
+	// MAVERICK EDIT END
 
 	log_world("Running create and destroy on [length(type_paths_to_check)] atoms out of the [total_amount_to_check] total")
 	log_world("([start_index + 1] [type_paths_to_check[1]]) - ([end_index] [type_paths_to_check[length(type_paths_to_check)]])")

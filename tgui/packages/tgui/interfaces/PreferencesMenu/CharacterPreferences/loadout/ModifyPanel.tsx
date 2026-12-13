@@ -43,7 +43,9 @@ function LoadoutModifyButton(props: ButtonProps) {
   const { button, modifyItemDimmer } = props;
 
   const buttonIsActive =
-    button.active_key && loadout_list[modifyItemDimmer.path][button.active_key];
+    button.active_key &&
+    // MAVERICK EDIT - Switching character slot with this panel open left it pointing at an item the new slot does not have, and the read crashed the whole menu
+    loadout_list?.[modifyItemDimmer.path]?.[button.active_key];
 
   if (button.active_text && button.inactive_text) {
     return (

@@ -120,5 +120,6 @@ GLOBAL_LIST_INIT(oddity_loot, list(//oddity: strange or crazy items
 	/obj/item/seeds/firelemon = 1,
 	/obj/item/clothing/head/helmet/abductor = 20,
 	/obj/item/disk/surgery/advanced_plastic_surgery = 10,
+	/obj/item/storage/toolbox/guncase/signature = 5, // MAVERICK EDIT - surplus signature weapon case, a global list literal cannot be reopened so this has to be edited in place
 
 ))
