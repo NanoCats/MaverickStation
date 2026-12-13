@@ -9,3 +9,7 @@
 
 /datum/loadout_item/accessory/pride
 	reskin_datum = /datum/atom_skin/pride
+
+// Same name as the base game flag, so a saved "Gay Pride" pick still finds it.
+/datum/atom_skin/pride/mlm
+	preview_name = "Gay Pride"
