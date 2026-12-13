@@ -10940,6 +10940,7 @@
 #include "modular_~maverick\code\modules\clothing\suits\fashion_vest.dm"
 #include "modular_~maverick\code\modules\colortron\colortron.dm"
 #include "modular_~maverick\code\modules\customization\custom_shading.dm"
+#include "modular_~maverick\code\modules\customization\genital_visibility.dm"
 #include "modular_~maverick\code\modules\customization\pointer_color.dm"
 #include "modular_~maverick\code\modules\customization\augments\paid_augments.dm"
 #include "modular_~maverick\code\modules\customization\species\proteans\protean_modsuit_pins.dm"
