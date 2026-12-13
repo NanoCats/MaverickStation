@@ -34,11 +34,8 @@ MAVERICK_LOCAL_DEBUG
 
 ## Species roster. These adjust which species can be picked in character setup, on top of the
 ## upstream ROUNDSTART_RACES list. Use species IDs, one per line. Disabled wins over enabled.
-MAVERICK_SPECIES_DISABLED vox
-MAVERICK_SPECIES_DISABLED vox_primalis
-MAVERICK_SPECIES_DISABLED teshari
-MAVERICK_SPECIES_DISABLED cursekin
-MAVERICK_SPECIES_DISABLED lycan
+## Teshari, Vox, Vox Primalis, Cursekin, lycans and Shadekin are cut from the build entirely by
+## Operation Angle Grinder (maverick/angle_grinder.txt), so they need no line here.
 MAVERICK_SPECIES_DISABLED xeno
 MAVERICK_SPECIES_DISABLED zombie
 MAVERICK_SPECIES_ENABLED primitive_felinid
