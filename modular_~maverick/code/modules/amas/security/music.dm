@@ -60,16 +60,35 @@
 	var/dot = findlasttext(name, ".")
 	return dot && (LOWER_TEXT(copytext(name, dot + 1)) in AMAS_WANTED_MUSIC_EXTENSIONS)
 
-/// Whether a file name is a music file named for a tier: low.ogg, low_2.ogg, low-rooftops.mp3
+/// The other names a host might give a tier's files or folder, since "medium" for "mid" is an easy slip
+/proc/amas_music_names_for(tier)
+	switch(tier)
+		if(AMAS_MUSIC_MID)
+			return list(AMAS_MUSIC_MID, "medium", "med")
+		if(AMAS_MUSIC_LOCKON)
+			return list(AMAS_MUSIC_LOCKON, "lock_on", "lock-on", "lock on")
+	return list(tier)
+
+/**
+ * Whether a file name is a music file named for a tier: low.ogg, low_2.ogg, low-rooftops.mp3, Medium.ogg.
+ * Case does not matter, and neither does a doubled extension like low.ogg.ogg from a system that hides extensions.
+ */
 /proc/amas_music_file_for(name, prefix)
 	if(!amas_is_music_file(name))
 		return FALSE
 	var/dot = findlasttext(name, ".")
 	var/stem = LOWER_TEXT(copytext(name, 1, dot))
-	if(stem == prefix)
-		return TRUE
-	var/separator = copytext(stem, length(prefix) + 1, length(prefix) + 2)
-	return findtext(stem, prefix) == 1 && (separator == "_" || separator == "-" || separator == " ")
+	for(var/alias in amas_music_names_for(prefix))
+		if(stem == alias)
+			return TRUE
+		var/separator = copytext(stem, length(alias) + 1, length(alias) + 2)
+		if(findtext(stem, alias) == 1 && (separator in list("_", "-", " ", ".")))
+			return TRUE
+	return FALSE
+
+/// Whether a folder entry is the folder for a tier, like low/ or Medium/
+/proc/amas_music_folder_for(name, tier)
+	return copytext(name, -1) == "/" && (LOWER_TEXT(copytext(name, 1, -1)) in amas_music_names_for(tier))
 
 /// Reads the drop-in folder: every file named for a tier, and the files in a folder named for it
 /datum/controller/subsystem/amas/proc/load_wanted_music()
@@ -83,7 +102,7 @@
 	for(var/tier in AMAS_WANTED_MUSIC_TIERS)
 		var/list/found = list()
 		for(var/name in entries)
-			if(name == "[tier]/")
+			if(amas_music_folder_for(name, tier))
 				for(var/inner in flist("[AMAS_WANTED_MUSIC_FOLDER][name]"))
 					if(amas_is_music_file(inner))
 						found += file("[AMAS_WANTED_MUSIC_FOLDER][name][inner]")
@@ -94,6 +113,7 @@
 			log_game("AMAS: [length(found)] custom wanted music [length(found) == 1 ? "track" : "tracks"] for the [tier] tier.")
 		else
 			found += amas_wanted_music_shipped(tier)
+			log_game("AMAS: no custom wanted music for the [tier] tier, playing the stock loop.")
 		wanted_music_files[tier] = found
 
 /// The music for a tier: one of the server's own files if any were dropped in, the shipped loop otherwise

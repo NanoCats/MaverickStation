@@ -53,13 +53,16 @@
 	update_stars()
 	return TRUE
 
-/// Drops a MaxTac squad at arrivals, or where the target was last seen if they are off the station
+/// Sends a MaxTac squad: by strike shuttle to the station, or by pod where the target was last seen if they are off it
 /datum/controller/subsystem/amas/proc/drop_squad(datum/amas_wanted/entry, count)
 	var/turf/lead = entry.last_seen_turf || get_turf(entry.get_person())
 	var/turf/drop_zone = lead
 	if(isnull(lead) || is_station_level(lead.z))
+		entry.next_team_at = world.time + 2 MINUTES
+		if(fly_team_in(entry, count, /datum/amas_brain/security/enforcer, AMAS_MAXTAC_SQUAD_ROLES))
+			return
 		drop_zone = amas_arrivals_turf() || lead
-	return drop_team(entry, count, drop_zone, /datum/amas_brain/security/enforcer)
+	drop_team(entry, count, drop_zone, /datum/amas_brain/security/enforcer)
 
 /**
  * A clear spot in the station's own arrivals, where outside help lands so it has to cross the station like anyone else.
@@ -104,9 +107,16 @@
 	var/turf/near = entry.last_seen_turf || get_turf(person)
 	if(isnull(near))
 		return
+	var/datum/callback/radio_in = CALLBACK(src, PROC_REF(announce_reinforcements), entry)
+	if(is_station_level(near.z) && fly_team_in(entry, AMAS_REINFORCEMENT_COUNT, /datum/amas_brain/security/reinforcement, AMAS_MAXTAC_SQUAD_ROLES, radio_in))
+		log_game("AMAS: five stars on [entry.name]. Sending [AMAS_REINFORCEMENT_COUNT] officers by strike shuttle.")
+		return
 	log_game("AMAS: five stars on [entry.name]. Sending [AMAS_REINFORCEMENT_COUNT] officers by pod.")
-	var/list/team = drop_team(entry, AMAS_REINFORCEMENT_COUNT, near, /datum/amas_brain/security/reinforcement)
-	if(length(team))
+	radio_in.Invoke(drop_team(entry, AMAS_REINFORCEMENT_COUNT, near, /datum/amas_brain/security/reinforcement))
+
+/// The first of a reinforcement team radios that they are coming
+/datum/controller/subsystem/amas/proc/announce_reinforcements(datum/amas_wanted/entry, list/team)
+	if(length(team) && !QDELETED(entry))
 		security_radio(team[1], "Reinforcements inbound for [entry.name].")
 
 /// Someone with four stars or more sat still off the station for too long. Two enforcers come for them.

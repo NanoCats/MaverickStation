@@ -350,3 +350,107 @@
 	TEST_NOTICE(src, "AMAS standby cost: 12 idle bodies x 20 ticks took [round(awake_ms, 0.01)] ms awake and [round(dozing_ms, 0.01)] ms on standby.")
 	for(var/datum/amas_brain/brain as anything in brains)
 		brain.stop_moving()
+
+/// Automatons catch fire like any synth. The android frame they are built on does not.
+/datum/unit_test/amas_automaton_burns
+
+/datum/unit_test/amas_automaton_burns/Run()
+	var/datum/amas_brain/janitor/janitor = amas_test_responder(run_loc_floor_bottom_left, /datum/job/janitor, /datum/amas_brain/janitor)
+	allocated += janitor.body
+	var/mob/living/carbon/human/body = janitor.body
+	TEST_ASSERT(!HAS_TRAIT(body, TRAIT_NOFIRE), "Automatons are fireproof.")
+	TEST_ASSERT(!HAS_TRAIT(body, TRAIT_RESISTHEAT), "Automatons ignore heat.")
+	body.adjust_fire_stacks(5)
+	body.ignite_mob()
+	TEST_ASSERT(body.on_fire, "An automaton soaked in fuel did not catch fire.")
+	body.extinguish_mob()
+
+/// Badly hurt but still in the fight, a unit holds on. Nearly broken, it pulls out.
+/datum/unit_test/amas_retreat_when_broken
+
+/datum/unit_test/amas_retreat_when_broken/Run()
+	var/turf/start = run_loc_floor_bottom_left
+	var/datum/amas_brain/janitor/janitor = amas_test_responder(start, /datum/job/janitor, /datum/amas_brain/janitor)
+	allocated += janitor.body
+	var/mob/living/carbon/human/bully = amas_test_person(locate(start.x + 1, start.y, start.z), "Retreat Bully")
+	allocated += bully
+	janitor.turn_hostile(bully)
+	janitor.end_task()
+	janitor.body.adjust_brute_loss(janitor.body.maxHealth * 0.55)
+	janitor.next_repair_check = 0
+	janitor.check_repairs()
+	TEST_ASSERT(!istype(janitor.current_task, /datum/amas_task/seek_repair), "A unit left a fight for repairs while it could still fight.")
+	janitor.end_task()
+	// Robotic limbs cap how much one hit spreads, so wear it down a bit at a time
+	for(var/i in 1 to 20)
+		if(janitor.body.health < janitor.body.maxHealth * (AMAS_RETREAT_HEALTH - 0.05))
+			break
+		janitor.body.adjust_fire_loss(5)
+	TEST_ASSERT(janitor.body.health < janitor.body.maxHealth * AMAS_RETREAT_HEALTH, "The unit is not hurt enough for the test. Health [janitor.body.health].")
+	janitor.next_repair_check = 0
+	janitor.check_repairs()
+	TEST_ASSERT(istype(janitor.current_task, /datum/amas_task/seek_repair) || istype(janitor.current_task, /datum/amas_task/flee), "A nearly broken unit did not pull out of the fight. Task: [janitor.current_task?.type || "none"].")
+	janitor.end_task()
+
+	var/datum/amas_brain/security/enforcer/enforcer = amas_test_responder(locate(start.x + 2, start.y, start.z), /datum/job/security_officer, /datum/amas_brain/security/enforcer)
+	allocated += enforcer.body
+	TEST_ASSERT(enforcer.fights_to_the_end(), "Strike teams pull out of fights.")
+
+/// Interaction telemetry writes what units decide and what players do, without errors
+/datum/unit_test/amas_interaction_telemetry
+
+/datum/unit_test/amas_interaction_telemetry/Run()
+	var/was_on = SSamas.interaction_log_path
+	SSamas.start_interaction_log()
+	TEST_ASSERT(SSamas.interaction_log_path, "Interaction telemetry did not start.")
+	var/datum/amas_brain/janitor/janitor = amas_test_responder(run_loc_floor_bottom_left, /datum/job/janitor, /datum/amas_brain/janitor)
+	allocated += janitor.body
+	janitor.log_activity("Telemetry test line.")
+	SSamas.note_snapshot()
+	TEST_ASSERT(findtext(amas_note_who(janitor.body), "Janitor"), "Units are not named with their job in the log.")
+	if(!was_on)
+		SSamas.stop_interaction_log()
+		TEST_ASSERT(isnull(SSamas.interaction_log_path), "Interaction telemetry did not stop.")
+
+/// A strike shuttle is a fresh ferry copy that fits the ferry's dock, takes a team aboard, and puts riders off
+/datum/unit_test/amas_strike_shuttle
+
+/datum/unit_test/amas_strike_shuttle/Run()
+	var/obj/docking_port/stationary/dock = SSshuttle.getDock(AMAS_STRIKE_SHUTTLE_DOCK)
+	if(isnull(dock))
+		TEST_NOTICE(src, "This map has no [AMAS_STRIKE_SHUTTLE_DOCK] dock. Strike teams pod in here.")
+		return
+	var/obj/docking_port/mobile/real_ferry = SSshuttle.getShuttle("ferry")
+	var/datum/amas_strike_shuttle/run = SSamas.build_strike_shuttle()
+	if(dock.get_docked())
+		TEST_ASSERT(isnull(run), "A strike shuttle was built while the ferry dock was taken.")
+		return
+	TEST_ASSERT(run, "No ferry template fits the ferry dock.")
+	TEST_ASSERT(run.shuttle != real_ferry, "The strike shuttle is the real ferry.")
+	TEST_ASSERT_EQUAL(run.shuttle.canDock(dock), SHUTTLE_CAN_DOCK, "The strike shuttle does not fit the ferry dock.")
+	for(var/turf/spot as anything in run.shuttle_turfs())
+		TEST_ASSERT(!(locate(/obj/machinery/computer/shuttle) in spot), "The strike shuttle kept a flight console anyone could use.")
+
+	var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(amas_test_person(run_loc_floor_bottom_left, "Shuttle Target"))
+	run.board_team(entry, 2, /datum/amas_brain/security/reinforcement, AMAS_MAXTAC_SQUAD_ROLES)
+	var/list/crew = run.crew_bodies()
+	TEST_ASSERT_EQUAL(length(crew), 2, "The team did not board.")
+	for(var/mob/living/member as anything in crew)
+		allocated += member
+		TEST_ASSERT(run.is_aboard(member), "A team member is not aboard.")
+		var/datum/amas_brain/brain = SSamas.brain_of(member)
+		TEST_ASSERT(brain.check_doze(), "A team member did not sit tight on the way in.")
+
+	var/list/floors = run.free_floors()
+	var/mob/living/carbon/human/stowaway = allocate(/mob/living/carbon/human/consistent, pick(floors))
+	run.keep_riders_off(TRUE)
+	TEST_ASSERT(!run.is_aboard(stowaway), "A rider stayed aboard the strike shuttle.")
+
+	run.state = AMAS_STRIKE_DOCKED
+	for(var/mob/living/member as anything in crew)
+		var/datum/amas_brain/security/reinforcement/brain = SSamas.brain_of(member)
+		brain.leaving = TRUE
+	TEST_ASSERT(run.ready_to_leave(), "The shuttle would not leave with its whole team aboard.")
+	qdel(run)
+	TEST_ASSERT(isnull(SSamas.strike_shuttle), "The strike shuttle was not cleared.")
+	amas_test_reset_wanted()
