@@ -91,6 +91,25 @@
 /obj/machinery/door/proc/requires_access()
 	return length(req_access) || length(req_one_access)
 
+/// Whether someone with no access could be standing on a hallway or maintenance tile at all: not inside a locked
+/// airlock, and not on the plastic flaps of a MULEbot route, which lead into rooms no person walks through
+/proc/amas_can_stand_on(turf/spot)
+	for(var/obj/thing in spot)
+		if(istype(thing, /obj/structure/plasticflaps))
+			return FALSE
+		if(istype(thing, /obj/machinery/door/poddoor))
+			if(thing.density)
+				return FALSE
+			continue
+		if(istype(thing, /obj/machinery/door))
+			var/obj/machinery/door/door = thing
+			if(!istype(door, /obj/machinery/door/window) && !istype(door, /obj/machinery/door/firedoor) && door.requires_access())
+				return FALSE
+			continue
+		if(thing.density && !(thing.flags_1 & ON_BORDER_1))
+			return FALSE
+	return TRUE
+
 /// Walks out from the hallways and maintenance through every way that wants no access, and marks each area it reaches public
 /datum/controller/subsystem/amas/proc/find_public_areas()
 	public_walk_started = TRUE
@@ -102,13 +121,7 @@
 		for(var/turf/spot as anything in place.get_turfs_from_all_zlevels())
 			if(isclosedturf(spot) || !is_station_level(spot.z) || reached[spot])
 				continue
-			// A locked airlock mapped into the hallway is not somewhere anyone can stand
-			var/locked_door = FALSE
-			for(var/obj/machinery/door/door in spot)
-				if(!istype(door, /obj/machinery/door/window) && !istype(door, /obj/machinery/door/firedoor) && door.requires_access())
-					locked_door = TRUE
-					break
-			if(locked_door)
+			if(!amas_can_stand_on(spot))
 				continue
 			reached[spot] = TRUE
 			queue += spot
