@@ -261,6 +261,12 @@
 #define AMAS_UNATTENDED_RANGE 2
 /// The fine an AMAS officer writes for carrying a weapon without a permit, once it is put away
 #define AMAS_PERMIT_FINE 100
+/// How long someone told to leave a restricted room has to walk out, before a fine and then an arrest
+#define AMAS_TRESPASS_LEAVE_TIME (20 SECONDS)
+/// How long officers remember asking someone to leave. Coming back within it means a fine on sight.
+#define AMAS_TRESPASS_MEMORY (10 MINUTES)
+/// The fine for staying in, or coming back to, a room someone has no access to
+#define AMAS_TRESPASS_FINE 50
 
 // Combat skill. Each unit rolls how good a fighter it is, from a sluggish newbie up to a very robust human player.
 /// A target we have not gone for in this long is noticed afresh, and we have to react to it again

@@ -22,6 +22,7 @@
 	task_types = list(
 		/datum/amas_task/recharge_gun,
 		/datum/amas_task/weapon_check,
+		/datum/amas_task/trespass_check,
 		/datum/amas_task/seize_contraband,
 		/datum/amas_task/search,
 		/datum/amas_task/patrol,
@@ -41,6 +42,7 @@
 	task_types = list(
 		/datum/amas_task/recharge,
 		/datum/amas_task/weapon_check,
+		/datum/amas_task/trespass_check,
 		/datum/amas_task/search,
 		/datum/amas_task/patrol,
 	)
