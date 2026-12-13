@@ -46,3 +46,6 @@ MAVERICK_AUTOMAPPER_DISABLED metastation_blacksmith
 
 ## Minutes an unpaid citation has before it becomes a Fine Evasion crime and sets arrest status. 0 turns fine evasion off.
 MAVERICK_FINE_EVASION_MINUTES 10
+
+## Crates from the supply shuttle land on tiles marked with a delivery, bot or box decal first. Set to 0 to go back to random free tiles.
+MAVERICK_CARGO_MARKED_BAYS 1
