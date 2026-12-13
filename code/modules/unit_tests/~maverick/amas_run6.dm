@@ -139,3 +139,25 @@
 	var/datum/species/android/amas_automaton/frame = new
 	TEST_ASSERT(islist(frame.get_species_description()), "The AMAS Unit description is not a list, so the character editor crashes on it.")
 	qdel(frame)
+
+/// A crewmember in the way gets walked around first. Only with no way around does the unit ask them to move.
+/datum/unit_test/amas_path_around
+
+/datum/unit_test/amas_path_around/Run()
+	var/datum/job/job = SSjob.get_job_type(/datum/job/assistant)
+	var/mob/living/carbon/human/automaton = create_amas_automaton(run_loc_floor_bottom_left, job)
+	allocated += automaton
+	var/datum/amas_brain/generic/brain = new(automaton, run_loc_floor_bottom_left, null, job)
+	brain.paused = TRUE
+	var/turf/next = get_step(run_loc_floor_bottom_left, EAST)
+	var/mob/living/carbon/human/blocker = allocate(/mob/living/carbon/human/consistent, next)
+
+	TEST_ASSERT(brain.get_past(blocker, next), "The unit did nothing about someone in its way.")
+	TEST_ASSERT_EQUAL(brain.current_avoid_turf(), next, "The unit did not plan its route around the person in its way.")
+	TEST_ASSERT_EQUAL(brain.next_excuse_me_at, 0, "The unit asked them to move before trying to go around.")
+
+	// No route around: the detour fails, and next time the unit asks instead
+	brain.detour_failed()
+	TEST_ASSERT_NULL(brain.current_avoid_turf(), "The unit kept steering around a tile it could not get around.")
+	TEST_ASSERT(brain.get_past(blocker, next), "The unit did nothing once it could not go around.")
+	TEST_ASSERT(brain.next_excuse_me_at > world.time, "The unit did not ask to get past when there was no way around.")

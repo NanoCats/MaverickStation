@@ -145,6 +145,8 @@
 #define AMAS_GRIEVANCE_FIRM 1.5
 /// Grievance points at which a unit turns hostile
 #define AMAS_GRIEVANCE_HOSTILE 3
+/// How long a unit's route steers around a tile someone was blocking
+#define AMAS_AVOID_TIME (8 SECONDS)
 /// Damage in one hit that counts as one grievance point
 #define AMAS_GRIEVANCE_DAMAGE_PER_POINT 15
 /// How much more a hit counts when the attacker was right next to us and plainly meant it

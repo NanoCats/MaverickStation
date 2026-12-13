@@ -25,8 +25,9 @@
  * The pathfinder ignores mobs, and the usual swap on bump fails often enough between units: one is pulling something,
  * one is mid job, or both step at once. A unit that has not moved for a few seconds while walking looks at the next
  * tile on its route. Another AMAS body there trades places with it, the way two crewmen squeeze past in a corridor.
- * A crewmember there gets a polite word and a moment to move. Nothing there means the route itself is bad, so the
- * unit drops the path and plans a new one, and counts it as a failed try at that target.
+ * Anyone else there, or a body, gets walked around: the unit plans a route that skips that tile. Only when there is
+ * no other way does a crewmember get a polite word and a moment to move. Nothing there means the route itself is
+ * bad, so the unit drops the path and plans a new one, and counts it as a failed try at that target.
  */
 /datum/amas_brain
 	/// The turf we were on when we last checked for being stuck
@@ -37,6 +38,12 @@
 	var/stuck_count = 0
 	/// When we may next ask a crewmember to let us past
 	var/next_excuse_me_at = 0
+	/// A tile someone is standing on, that our route goes around for a while
+	var/turf/avoid_turf
+	/// When we stop going around it
+	var/avoid_until = 0
+	/// A tile we found no way around, so whoever stands there gets asked to move instead
+	var/turf/no_detour_turf
 
 /// Called every tick we are walking somewhere. Returns TRUE if it did something about being stuck.
 /datum/amas_brain/proc/check_stuck(atom/target)
@@ -45,6 +52,7 @@
 		stuck_turf = here
 		stuck_since = world.time
 		stuck_count = 0
+		no_detour_turf = null
 		return FALSE
 	if(world.time - stuck_since < AMAS_STUCK_TIME || body.pulledby || body.buckled)
 		return FALSE
@@ -91,9 +99,35 @@
 			blocker.start_pulling(their_load)
 		log_activity("Squeezed past [blocker].")
 		return TRUE
+	// Find a way around them first, the way anyone would before asking
+	if(next != no_detour_turf && (avoid_turf != next || world.time >= avoid_until))
+		avoid_turf = next
+		avoid_until = world.time + AMAS_AVOID_TIME
+		stop_moving()
+		log_activity("Going around [blocker].")
+		return TRUE
 	if(blocker.stat != STABLE || world.time < next_excuse_me_at)
 		return FALSE
 	next_excuse_me_at = world.time + 8 SECONDS
 	body.face_atom(blocker)
 	body.say(amas_line("excuse_me"), forced = "AMAS stuck")
+	return TRUE
+
+/// The tile our route steers around right now, or null
+/datum/amas_brain/proc/current_avoid_turf()
+	if(avoid_turf && world.time < avoid_until)
+		return avoid_turf
+	avoid_turf = null
+	return null
+
+/**
+ * A route that steers around someone found no way through. Forget the detour and take the usual route,
+ * so the next time we are stuck behind them we ask them to move.
+ */
+/datum/amas_brain/proc/detour_failed()
+	if(isnull(current_avoid_turf()))
+		return FALSE
+	no_detour_turf = avoid_turf
+	avoid_turf = null
+	stop_moving()
 	return TRUE
