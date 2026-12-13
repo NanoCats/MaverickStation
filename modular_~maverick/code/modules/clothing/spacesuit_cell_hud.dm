@@ -101,6 +101,29 @@
 		return null // Charging, or not draining
 	return charge / (drained / (elapsed / (1 SECONDS)))
 
+/**
+ * The protean core reports a bare "0" state upstream, which is not one of the cell states the finer bar
+ * understands, so the HUD showed the percentage with nothing behind it. Report a real state from the
+ * stomach's metal instead, the same way the standard core does from its cell.
+ */
+/obj/item/mod/core/protean/get_charge_icon_state()
+	if(isnull(charge_source()))
+		return SPACESUIT_CELL_MISSING
+	var/charge = charge_amount()
+	if(isnull(charge) || charge <= 0)
+		return SPACESUIT_CELL_EMPTY
+	switch(round(charge / max_charge_amount(), 0.01))
+		if(0.75 to INFINITY)
+			return SPACESUIT_CELL_HIGH
+		if(0.5 to 0.75)
+			return SPACESUIT_CELL_MID
+		if(0.25 to 0.5)
+			return SPACESUIT_CELL_LOW
+		if(0.02 to 0.25)
+			return SPACESUIT_CELL_VERY_LOW
+	return SPACESUIT_CELL_EMPTY
+
+
 #undef MOD_RUNTIME_WINDOW
 #undef MOD_RUNTIME_MIN_WINDOW
 #undef SPACESUIT_CELL_BAR_ROWS
