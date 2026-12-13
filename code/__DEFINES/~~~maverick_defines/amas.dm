@@ -145,6 +145,14 @@
 #define AMAS_GRIEVANCE_FIRM 1.5
 /// Grievance points at which a unit turns hostile
 #define AMAS_GRIEVANCE_HOSTILE 3
+/// How long a unit's route steers around a tile someone was blocking
+#define AMAS_AVOID_TIME (8 SECONDS)
+/// Damage in one hit that counts as one grievance point
+#define AMAS_GRIEVANCE_DAMAGE_PER_POINT 15
+/// How much more a hit counts when the attacker was right next to us and plainly meant it
+#define AMAS_GRIEVANCE_POINT_BLANK 1.5
+/// Damage taken this long before a hit is reported counts as that hit's damage
+#define AMAS_HIT_DAMAGE_WINDOW (0.5 SECONDS)
 /// How long it takes one grievance point to fade during peace
 #define AMAS_GRIEVANCE_DECAY (45 SECONDS)
 /// How long a unit stays hostile after the last hit
@@ -157,6 +165,12 @@
 #define AMAS_REPAIR_CHECK_TIME (10 SECONDS)
 /// Below this share of its health, a unit pulls out of a fight to get fixed
 #define AMAS_RETREAT_HEALTH 0.3
+/// A unit that is not security stands its ground against someone hitting it up close while above this share of its health
+#define AMAS_FIGHT_BACK_HEALTH 0.5
+/// How recently someone must have hit a unit for it to fight back instead of getting away
+#define AMAS_FIGHT_BACK_WINDOW (6 SECONDS)
+/// The least force an item needs for a unit to grab it as a weapon
+#define AMAS_FIGHT_BACK_MIN_FORCE 5
 /// How long a unit waits in Robotics for a repair that never comes
 #define AMAS_REPAIR_WAIT_LIMIT (5 MINUTES)
 /// How long a walking body stays on one turf before it works out what is in its way

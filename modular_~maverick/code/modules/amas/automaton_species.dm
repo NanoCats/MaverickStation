@@ -23,9 +23,10 @@
 // The synth brain does not carry the traits a normal brain gives, so the frame provides them. Without these an automaton cannot pull a trigger or read.
 // The android frame it is built on is also fireproof and heatproof. Automatons are not: they catch fire and burn like a synth does.
 // They stay vacuum and cold rated, since the frontier frames are built for hull work.
+// They run on oil like synths do: they bleed it, and a medic can top it up. With no heart to stop, it needs no pump.
 /datum/species/android/amas_automaton/New()
 	. = ..()
-	inherent_traits = inherent_traits + list(TRAIT_ADVANCEDTOOLUSER, TRAIT_LITERATE, TRAIT_CAN_STRIP) - list(TRAIT_LIVERLESS_METABOLISM, TRAIT_NOFIRE, TRAIT_RESISTHEAT)
+	inherent_traits = inherent_traits + list(TRAIT_ADVANCEDTOOLUSER, TRAIT_LITERATE, TRAIT_CAN_STRIP) - list(TRAIT_LIVERLESS_METABOLISM, TRAIT_NOFIRE, TRAIT_RESISTHEAT, TRAIT_NOBLOOD)
 
 /obj/item/bodypart/head/robot/android/amas_automaton
 	bodytype = BODYTYPE_ROBOTIC | BODYTYPE_SYNTHETIC
@@ -81,3 +82,9 @@
 		return FALSE
 	var/mob/living/carbon/human/human_target = target
 	return istype(human_target.dna?.species, /datum/species/android/amas_automaton)
+
+/// A shut down unit never had a soul to lose: it reads as a machine that has stopped, waiting on Robotics
+/mob/living/carbon/human/generate_death_examine_text()
+	if(!is_amas_automaton(src) || key)
+		return ..()
+	return span_deadsay("[p_They()] [p_have()] shut down; no lights, no movement. Robotics might be able to get [p_them()] running again.")

@@ -521,6 +521,7 @@
 		minimum_distance = 1,
 		access = get_path_access(),
 		simulated_only = TRUE,
+		avoid = current_avoid_turf(),
 		subsystem = SSai_movement,
 		diagonal_handling = DIAGONAL_REMOVE_CLUNKY,
 	)
@@ -534,6 +535,9 @@
 	SIGNAL_HANDLER
 	var/atom/target = source.target
 	if(!length(path))
+		if(current_avoid_turf())
+			INVOKE_ASYNC(src, PROC_REF(detour_failed))
+			return
 		INVOKE_ASYNC(src, PROC_REF(path_failed), target)
 		return
 	// The pathfinder walks straight over lava and chasms, so a path through one is no path at all

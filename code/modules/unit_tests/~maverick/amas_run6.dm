@@ -1,0 +1,163 @@
+/// A unit someone is hitting up close hits back with the best thing it has, while it is in good shape and the hits are fresh
+/datum/unit_test/amas_fight_back
+
+/datum/unit_test/amas_fight_back/Run()
+	amas_test_reset_wanted()
+	var/datum/job/job = SSjob.get_job_type(/datum/job/janitor)
+	var/mob/living/carbon/human/janitor_body = create_amas_automaton(run_loc_floor_bottom_left, job)
+	allocated += janitor_body
+	var/brain_type = GLOB.amas_job_brains[job.type] || /datum/amas_brain
+	var/datum/amas_brain/janitor = new brain_type(janitor_body, run_loc_floor_bottom_left, null, job)
+	janitor.paused = TRUE
+	var/mob/living/carbon/human/attacker = allocate(/mob/living/carbon/human/consistent, get_step(run_loc_floor_bottom_left, EAST))
+
+	var/obj/item/storage/toolbox/toolbox = allocate(/obj/item/storage/toolbox, run_loc_floor_bottom_left)
+	janitor_body.put_in_hands(toolbox)
+	TEST_ASSERT_EQUAL(janitor.fight_back_weapon(take = FALSE), toolbox, "The unit did not pick the toolbox in its hand to fight with.")
+
+	janitor.hostile_until[WEAKREF(attacker)] = world.time + 1 MINUTES
+	janitor.last_hit_at = world.time
+	TEST_ASSERT(janitor.should_fight_back(attacker), "A healthy unit hit just now by someone next to it did not want to fight back.")
+	janitor.check_danger()
+	TEST_ASSERT(istype(janitor.current_task, /datum/amas_task/defend), "The unit did not fight back, it was [janitor.current_task ? janitor.current_task.describe() : "idle"].")
+	TEST_ASSERT_EQUAL(janitor.current_task.target, attacker, "The unit fought back at the wrong person.")
+	TEST_ASSERT(janitor.current_task.still_needed(), "The unit gave up fighting back straight away.")
+
+	// Hits that are old news, or someone who moved off, end it
+	janitor.last_hit_at = world.time - AMAS_FIGHT_BACK_WINDOW - 1
+	TEST_ASSERT(!janitor.should_fight_back(attacker), "The unit wanted to fight back long after the last hit.")
+	TEST_ASSERT(!janitor.current_task.still_needed(), "The unit kept fighting long after the last hit.")
+	janitor.end_task()
+
+/// AI monkeys count as animals: an angry one gets put down by security, never booked or arrested
+/datum/unit_test/amas_angry_monkey
+
+/datum/unit_test/amas_angry_monkey/Run()
+	amas_test_reset_wanted()
+	var/datum/job/job = SSjob.get_job_type(/datum/job/security_officer)
+	var/mob/living/carbon/human/officer_body = create_amas_automaton(run_loc_floor_bottom_left, job)
+	allocated += officer_body
+	var/datum/amas_brain/security/officer = new(officer_body, run_loc_floor_bottom_left, null, job)
+	officer.paused = TRUE
+
+	var/turf/near = locate(run_loc_floor_bottom_left.x + 3, run_loc_floor_bottom_left.y, run_loc_floor_bottom_left.z)
+	var/mob/living/carbon/human/species/monkey/calm = allocate(/mob/living/carbon/human/species/monkey, get_step(near, NORTH))
+	TEST_ASSERT(amas_is_wildlife(calm), "An AI monkey did not count as an animal.")
+	TEST_ASSERT(!amas_is_dangerous_wildlife(calm), "A calm monkey counted as dangerous.")
+	TEST_ASSERT(!amas_is_lawful_subject(calm), "A monkey counted as someone to arrest.")
+
+	var/mob/living/carbon/human/species/monkey/angry/mauler = allocate(/mob/living/carbon/human/species/monkey/angry, near)
+	TEST_ASSERT(amas_is_dangerous_wildlife(mauler), "An angry monkey did not count as dangerous.")
+	TEST_ASSERT(!SSamas.crime_seen(mauler, "Assault", 3, officer_body), "A monkey's attack went on the record as a crime.")
+	TEST_ASSERT_NULL(SSamas.find_wanted(mauler), "A monkey got a wanted entry.")
+	officer.check_danger()
+	TEST_ASSERT(istype(officer.current_task, /datum/amas_task/cull_wildlife), "Security did not go after the angry monkey, it was [officer.current_task ? officer.current_task.describe() : "idle"].")
+	TEST_ASSERT_EQUAL(officer.current_task.target, mauler, "Security went after the wrong monkey.")
+	officer.end_task()
+
+/// Charging a named suspect with no records entry writes one up, so the charges show on the security records
+/datum/unit_test/amas_new_record
+
+/datum/unit_test/amas_new_record/Run()
+	amas_test_reset_wanted()
+	var/mob/living/carbon/human/stranger = allocate(/mob/living/carbon/human/consistent)
+	stranger.fully_replace_character_name(stranger.real_name, "Testy Stranger [rand(1000, 9999)]")
+	var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(stranger)
+	TEST_ASSERT_NULL(find_record(entry.name), "The stranger already had a record, so this test proves nothing.")
+	entry.add_charge("Test trespass", 2, "test")
+	var/datum/record/crew/record = find_record(entry.name)
+	TEST_ASSERT_NOTNULL(record, "No record was written up for a suspect who had none.")
+	TEST_ASSERT_EQUAL(record.wanted_status, WANTED_ARREST, "The new record is not marked for arrest.")
+	TEST_ASSERT(length(record.crimes), "The charge did not go on the new record.")
+	qdel(record)
+	amas_test_reset_wanted()
+
+/// A grievance weighs the damage a hit did, and how believably it was meant for someone else
+/datum/unit_test/amas_grievance_damage
+
+/datum/unit_test/amas_grievance_damage/Run()
+	amas_test_reset_wanted()
+	var/datum/job/job = SSjob.get_job_type(/datum/job/assistant)
+	var/mob/living/carbon/human/automaton = create_amas_automaton(run_loc_floor_bottom_left, job)
+	allocated += automaton
+	var/datum/amas_brain/generic/brain = new(automaton, run_loc_floor_bottom_left, null, job)
+	brain.paused = TRUE
+	var/turf/far = locate(run_loc_floor_bottom_left.x + 3, run_loc_floor_bottom_left.y, run_loc_floor_bottom_left.z)
+
+	var/mob/living/carbon/human/light = allocate(/mob/living/carbon/human/consistent, far)
+	brain.add_grievance(light, ATTACKER_DAMAGING_ATTACK, 8)
+	TEST_ASSERT(brain.grievance_against(light) < 1, "A light hit from across the room counted as a full hit: [brain.grievance_against(light)].")
+	TEST_ASSERT(!brain.is_hostile_to(light), "A light hit turned the unit hostile.")
+	qdel(light)
+
+	var/mob/living/carbon/human/heavy = allocate(/mob/living/carbon/human/consistent, far)
+	brain.add_grievance(heavy, ATTACKER_DAMAGING_ATTACK, 60)
+	TEST_ASSERT(brain.is_hostile_to(heavy), "One hit for 60 damage did not turn the unit hostile.")
+	qdel(heavy)
+
+	var/mob/living/carbon/human/close = allocate(/mob/living/carbon/human/consistent, get_step(run_loc_floor_bottom_left, EAST))
+	brain.add_grievance(close, ATTACKER_DAMAGING_ATTACK, 15)
+	TEST_ASSERT(brain.grievance_against(close) > 1.4, "A hit at point blank did not count for more: [brain.grievance_against(close)].")
+	qdel(close)
+
+	var/mob/living/basic/carp/carp = allocate(/mob/living/basic/carp, get_step(run_loc_floor_bottom_left, NORTH))
+	var/mob/living/carbon/human/aimer = allocate(/mob/living/carbon/human/consistent, far)
+	brain.add_grievance(aimer, ATTACKER_DAMAGING_ATTACK, 15)
+	TEST_ASSERT(brain.grievance_against(aimer) < 0.6, "A shot with a carp right by the unit was not forgiven as aimed at the carp: [brain.grievance_against(aimer)].")
+	qdel(carp)
+
+/// Someone who served their sentence gets a pass out of the brig, and security comes to walk them out
+/datum/unit_test/amas_release_escort
+
+/datum/unit_test/amas_release_escort/Run()
+	amas_test_reset_wanted()
+	var/list/old_public = SSamas.public_areas
+	SSamas.public_areas = list()
+	var/datum/job/job = SSjob.get_job_type(/datum/job/security_officer)
+	var/mob/living/carbon/human/officer_body = create_amas_automaton(run_loc_floor_bottom_left, job)
+	allocated += officer_body
+	var/datum/amas_brain/security/officer = new(officer_body, run_loc_floor_bottom_left, null, job)
+	officer.paused = TRUE
+	var/mob/living/carbon/human/freed = allocate(/mob/living/carbon/human/consistent, locate(run_loc_floor_bottom_left.x + 2, run_loc_floor_bottom_left.y, run_loc_floor_bottom_left.z))
+
+	SSamas.grant_release(freed)
+	TEST_ASSERT(amas_has_release_pass(freed), "Serving a sentence gave no pass out of the brig.")
+	var/datum/amas_task/release_escort/escort = new(officer)
+	TEST_ASSERT(escort.needs_job(freed), "Security did not want to walk the freed prisoner out.")
+	TEST_ASSERT(freed in escort.get_candidates(), "Security had nobody on its list to walk out.")
+	qdel(escort)
+
+	// Reaching a public area spends the pass
+	SSamas.public_areas[get_area(freed)] = TRUE
+	TEST_ASSERT(!amas_has_release_pass(freed), "The pass outlasted reaching a public area.")
+	SSamas.public_areas = old_public
+
+/// The character editor reads a species description as a list of paragraphs, and crashes on a plain string
+/datum/unit_test/amas_species_description
+
+/datum/unit_test/amas_species_description/Run()
+	var/datum/species/android/amas_automaton/frame = new
+	TEST_ASSERT(islist(frame.get_species_description()), "The AMAS Unit description is not a list, so the character editor crashes on it.")
+	qdel(frame)
+
+/// A crewmember in the way gets walked around first. Only with no way around does the unit ask them to move.
+/datum/unit_test/amas_path_around
+
+/datum/unit_test/amas_path_around/Run()
+	var/datum/job/job = SSjob.get_job_type(/datum/job/assistant)
+	var/mob/living/carbon/human/automaton = create_amas_automaton(run_loc_floor_bottom_left, job)
+	allocated += automaton
+	var/datum/amas_brain/generic/brain = new(automaton, run_loc_floor_bottom_left, null, job)
+	brain.paused = TRUE
+	var/turf/next = get_step(run_loc_floor_bottom_left, EAST)
+	var/mob/living/carbon/human/blocker = allocate(/mob/living/carbon/human/consistent, next)
+
+	TEST_ASSERT(brain.get_past(blocker, next), "The unit did nothing about someone in its way.")
+	TEST_ASSERT_EQUAL(brain.current_avoid_turf(), next, "The unit did not plan its route around the person in its way.")
+	TEST_ASSERT_EQUAL(brain.next_excuse_me_at, 0, "The unit asked them to move before trying to go around.")
+
+	// No route around: the detour fails, and next time the unit asks instead
+	brain.detour_failed()
+	TEST_ASSERT_NULL(brain.current_avoid_turf(), "The unit kept steering around a tile it could not get around.")
+	TEST_ASSERT(brain.get_past(blocker, next), "The unit did nothing once it could not go around.")
+	TEST_ASSERT(brain.next_excuse_me_at > world.time, "The unit did not ask to get past when there was no way around.")

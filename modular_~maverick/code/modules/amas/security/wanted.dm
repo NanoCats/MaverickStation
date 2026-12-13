@@ -78,6 +78,34 @@
 	return find_record(name)
 
 /**
+ * Writes up a new security record for a named suspect who has none, the way an officer files one for a stranger:
+ * what they look like, their name, and what can be read off them. Unknowns get none, since there is no name to file under.
+ */
+/datum/amas_wanted/proc/open_record()
+	var/mob/living/person = get_person()
+	if(name == "Unknown" || !ishuman(person) || QDELETED(person))
+		return null
+	var/mob/living/carbon/human/suspect = person
+	var/obj/item/card/id/id_card = suspect.get_idcard(hand_first = FALSE)
+	var/rank = id_card?.get_job_title() || "Unknown"
+	var/datum/record/crew/record = new /datum/record/crew(
+		age = suspect.age,
+		chrono_age = suspect.chrono_age,
+		character_appearance = new /mutable_appearance(suspect.appearance),
+		dna_string = suspect.dna?.unique_enzymes || "Unknown",
+		fingerprint = suspect.dna ? md5(suspect.dna.unique_identity) : "?????",
+		gender = suspect.gender == MALE ? "Male" : (suspect.gender == FEMALE ? "Female" : "Other"),
+		name = name,
+		rank = rank,
+		initial_rank = rank,
+		species = suspect.dna?.species?.name || "Unknown",
+		trim = rank,
+		security_note = "Filed by AMAS: no record on file when first charged.",
+	)
+	log_game("AMAS: opened a security record for [key_name(person)] as [name].")
+	return record
+
+/**
  * Lays a charge. Stars go up to the crime's level, and violence on top of violence climbs from there:
  * any new violent crime by someone already at three stars or more adds a star.
  */
@@ -89,7 +117,7 @@
 		stars = min(stars + 1, AMAS_STARS_MAX)
 	stars = clamp(max(stars, crime_stars), 0, AMAS_STARS_MAX)
 	charges += "[round_timestamp()] [crime] ([reported_by])"
-	var/datum/record/crew/record = get_record()
+	var/datum/record/crew/record = get_record() || open_record()
 	if(record)
 		record.crimes += new /datum/crime(name = crime, details = "Reported by [reported_by].", author = "AMAS")
 		if(stars >= 2)
@@ -223,6 +251,7 @@
 		update_matching_security_huds(name)
 	release_belongings()
 	jailed = FALSE
+	SSamas.grant_release(get_person())
 	clear("[name] served their sentence")
 
 /**
@@ -275,6 +304,11 @@
 	STOP_PROCESSING(SSprocessing, src)
 	hide_stars()
 	update_observer_marker(null)
+	// The warrant goes with the charges, or the record would put them straight back on the wanted list
+	var/datum/record/crew/record = get_record()
+	if(record && (record.wanted_status == WANTED_ARREST || record.wanted_status == WANTED_SUSPECT))
+		record.wanted_status = WANTED_NONE
+		update_matching_security_huds(name)
 	if(reason)
 		log_game("AMAS: [name] cleared ([reason]).")
 	if(locked_on)
@@ -335,10 +369,13 @@
 	var/image/marker = image(loc = person)
 	for(var/position in 1 to stars)
 		var/mutable_appearance/star = mutable_appearance('modular_~maverick/icons/hud/amas_wanted.dmi', "star_small_[state]")
-		star.pixel_w = (position - 1) * 12 - (stars - 1) * 6
+		// Half size, in a tight row, so they read as a tag over the name and not a crown on the head
+		star.transform = matrix(0.5, 0, 0, 0, 0.5, 0)
+		star.pixel_w = (position - 1) * 8 - (stars - 1) * 4
 		star.mouse_opacity = MOUSE_OPACITY_TRANSPARENT
 		marker.add_overlay(star)
-	marker.pixel_z = 22
+	// High enough to clear the head, just under where speech floats
+	marker.pixel_z = 38
 	marker.appearance_flags = RESET_COLOR | RESET_ALPHA | RESET_TRANSFORM | KEEP_APART
 	// Never part of what you click on: the stars sit over the person, and must not catch a click meant for them
 	marker.mouse_opacity = MOUSE_OPACITY_TRANSPARENT

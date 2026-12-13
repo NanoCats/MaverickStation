@@ -354,6 +354,10 @@
 	if(iscarbon(machine))
 		var/mob/living/carbon/carbon_machine = machine
 		carbon_machine.set_heartattack(FALSE)
+		// A frame that bled out its oil gets topped up before the reboot, or it shuts down again at once
+		if(CAN_HAVE_BLOOD(carbon_machine) && carbon_machine.blood_volume < BLOOD_VOLUME_SAFE)
+			carbon_machine.blood_volume = BLOOD_VOLUME_SAFE
+			worker.visible_message(span_notice("[worker] tops up [machine]'s oil."))
 	if(!machine.revive())
 		failed_reboots++
 		return

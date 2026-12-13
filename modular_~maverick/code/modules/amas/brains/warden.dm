@@ -16,6 +16,7 @@
 	name = "Warden automaton"
 	task_types = list(
 		/datum/amas_task/recharge_gun,
+		/datum/amas_task/release_escort,
 		/datum/amas_task/man_post,
 		/datum/amas_task/patrol,
 	)

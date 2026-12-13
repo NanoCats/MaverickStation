@@ -10881,6 +10881,7 @@
 #include "modular_~maverick\code\modules\amas\security\irredeemable.dm"
 #include "modular_~maverick\code\modules\amas\security\music.dm"
 #include "modular_~maverick\code\modules\amas\security\off_duty.dm"
+#include "modular_~maverick\code\modules\amas\security\release.dm"
 #include "modular_~maverick\code\modules\amas\security\response.dm"
 #include "modular_~maverick\code\modules\amas\security\six_stars.dm"
 #include "modular_~maverick\code\modules\amas\security\strike_shuttle.dm"
