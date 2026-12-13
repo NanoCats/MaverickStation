@@ -73,3 +73,46 @@
 	atom_storage.max_slots = max(atom_storage.max_slots, length(contents) + 1)
 	atom_storage.max_total_storage = max(atom_storage.max_total_storage, total_weight)
 	atom_storage.max_specific_storage = max(atom_storage.max_specific_storage, item.w_class)
+
+// With either case choice, what the job puts in your hands and the weapons it hangs on you go in the case too,
+// so you start with your hands free and nothing drawn. Items in your bag stay where they are.
+/datum/job/after_spawn(mob/living/spawned, client/player_client)
+	. = ..()
+	var/mob/living/carbon/human/person = spawned
+	if(!istype(person))
+		return
+	if(LOADOUT_USES_JOB_CASE(player_client?.prefs?.read_preference(/datum/preference/choiced/loadout_override_preference)))
+		person.case_held_items_and_weapons()
+
+/// Moves held items and worn weapons (belt, suit storage, pockets) into our job gear case. Returns how many moved.
+/mob/living/carbon/human/proc/case_held_items_and_weapons()
+	var/list/to_case = list()
+	for(var/obj/item/held in held_items)
+		if(job_case_can_take(held))
+			to_case += held
+	for(var/obj/item/worn in list(belt, s_store, l_store, r_store))
+		if(is_job_case_weapon(worn) && job_case_can_take(worn))
+			to_case += worn
+	var/moved = 0
+	for(var/obj/item/item as anything in to_case)
+		if(!temporarilyRemoveItemFromInventory(item, force = TRUE, idrop = FALSE))
+			continue
+		var/obj/item/storage/briefcase/empty/job_gear/case = get_job_gear_case()
+		case.grow_to_fit(item)
+		item.forceMove(case)
+		moved++
+	return moved
+
+/// Weapons that go in the case: guns, batons and other melee weapons.
+/proc/is_job_case_weapon(obj/item/item)
+	return istype(item, /obj/item/gun) || istype(item, /obj/item/melee)
+
+/// Items that may leave our hands or slots for the case. Never the case itself, stuck items, air tanks or a pet.
+/mob/living/carbon/human/proc/job_case_can_take(obj/item/item)
+	if(isnull(item) || istype(item, /obj/item/storage/briefcase/empty/job_gear) || istype(item, /obj/item/tank))
+		return FALSE
+	if(HAS_TRAIT(item, TRAIT_NODROP))
+		return FALSE
+	if(locate(/mob/living) in item.get_all_contents())
+		return FALSE
+	return TRUE
