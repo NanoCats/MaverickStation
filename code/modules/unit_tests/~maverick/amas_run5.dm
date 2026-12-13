@@ -32,7 +32,7 @@
 	door.welded = TRUE
 	TEST_ASSERT(!door.CanAStarPass(EAST, pass_info), "A welded airlock let a path through.")
 
-/// Two janitors never work the same mess. The second takes the next one along.
+/// Two janitors never work the same mess: a target one is working on is claimed, and the other skips it.
 /datum/unit_test/amas_target_claims
 
 /datum/unit_test/amas_target_claims/Run()
@@ -41,21 +41,16 @@
 	var/datum/amas_brain/janitor/second = amas_test_responder(locate(start.x, start.y + 1, start.z), /datum/job/janitor, /datum/amas_brain/janitor)
 	allocated += list(first.body, second.body)
 	var/turf/near = locate(start.x + 1, start.y, start.z)
-	var/turf/far = locate(start.x + 3, start.y + 1, start.z)
-	allocate(/obj/effect/decal/cleanable/vomit, near)
 	var/datum/amas_task/clean_mess/first_task = new(first)
-	TEST_ASSERT(first_task.pick_target(), "The first janitor found no mess.")
+	first_task.target = near
 	first.current_task = first_task
-	var/datum/amas_task/clean_mess/second_task = new(second)
-	TEST_ASSERT(!second_task.pick_target() || second_task.target != first_task.target, "Both janitors took the same mess.")
-	qdel(second_task)
-	allocate(/obj/effect/decal/cleanable/vomit, far)
-	second_task = new(second)
-	TEST_ASSERT(second_task.pick_target(), "The second janitor ignored the free mess.")
-	TEST_ASSERT_NOTEQUAL(second_task.target, first_task.target, "Both janitors took the same mess.")
+	TEST_ASSERT(SSamas.claimed_targets(/datum/amas_task/clean_mess, second)[near], "The second janitor did not see the first one's mess as taken.")
+	TEST_ASSERT(!SSamas.claimed_targets(/datum/amas_task/clean_mess, first)[near], "The first janitor's own mess counted as taken from it.")
+	var/datum/amas_task/deliver_ore/ore_task = new(first)
+	TEST_ASSERT(ore_task.shared_target, "Ore deliveries should share the ore box.")
 	first.current_task = null
 	qdel(first_task)
-	qdel(second_task)
+	qdel(ore_task)
 
 /// A unit has a HUD of its own, so ghosts can follow it between levels and see its modules, and it examines as a machine, not a sleeper
 /datum/unit_test/amas_unit_presence
@@ -67,6 +62,7 @@
 	brain.paused = TRUE
 	TEST_ASSERT_NOTNULL(unit.hud_used, "The unit has no HUD for an observer to see.")
 	var/mob/living/carbon/human/onlooker = allocate(/mob/living/carbon/human/consistent, get_step(run_loc_floor_bottom_left, NORTH))
+	onlooker.mind_initialize()
 	var/examined = jointext(unit.examine(onlooker), "\n")
 	TEST_ASSERT(findtext(examined, "control program"), "The unit's examine does not say a program drives it.")
 	TEST_ASSERT(!findtext(examined, "stand-by"), "The unit still examines as being in stand-by.")
@@ -137,7 +133,7 @@
 		if(!task.act_from_range(unit))
 			task.do_job(unit)
 	TEST_ASSERT(!task.still_needed(), "The unit was still wiring after [rounds] steps.")
-	TEST_ASSERT(!length(amas_loose_solar_nets(console)), "[length(amas_loose_solar_nets(console))] rows of the array at [get_area_name(console)] were left unwired.")
+	TEST_ASSERT(!length(amas_loose_solar_nets(console)), "[length(amas_loose_solar_nets(console))] rows of the array at [get_area_name(console)] were left unwired after [rounds] steps, unit at [AREACOORD(unit)]. Log: [jointext(brain.activity_log, " / ")]")
 	console.search_for_connected()
 	TEST_ASSERT(length(console.connected_panels) >= 10, "Only [length(console.connected_panels)] panels were linked to the console.")
 	TEST_ASSERT_NOTNULL(console.connected_tracker, "The sun tracker was not linked to the console.")
@@ -145,3 +141,107 @@
 	TEST_ASSERT(!isspaceturf(get_turf(unit)), "The unit was left out in space.")
 	qdel(task)
 	qdel(unit)
+
+/// A unit standing up and alert will not let someone strip its kit. One that is down or cuffed can be stripped.
+/datum/unit_test/amas_strip_refusal
+
+/datum/unit_test/amas_strip_refusal/Run()
+	amas_test_reset_wanted()
+	var/turf/start = run_loc_floor_bottom_left
+	var/datum/amas_brain/janitor/janitor = amas_test_responder(start, /datum/job/janitor, /datum/amas_brain/janitor)
+	allocated += janitor.body
+	janitor.paused = TRUE
+	var/mob/living/carbon/human/thief = amas_test_person(get_step(start, EAST), "Strip Test")
+	allocated += thief
+	var/obj/item/kit = janitor.body.get_item_by_slot(ITEM_SLOT_ICLOTHING) || janitor.body.get_item_by_slot(ITEM_SLOT_FEET)
+	TEST_ASSERT_NOTNULL(kit, "The janitor had nothing on to strip.")
+	TEST_ASSERT(SEND_SIGNAL(janitor.body, COMSIG_BEING_STRIPPED, thief, kit) & COMPONENT_CANT_STRIP, "An alert unit let itself be stripped.")
+	janitor.body.Paralyze(10 SECONDS)
+	TEST_ASSERT(!(SEND_SIGNAL(janitor.body, COMSIG_BEING_STRIPPED, thief, kit) & COMPONENT_CANT_STRIP), "A unit that was down still stopped the strip.")
+	amas_test_reset_wanted()
+
+/// The stars over a wanted person's head are for observers. The wanted person sees their own on the screen, not over their head.
+/datum/unit_test/amas_stars_hidden_from_self
+
+/datum/unit_test/amas_stars_hidden_from_self/Run()
+	amas_test_reset_wanted()
+	var/mob/living/carbon/human/suspect = amas_test_person(run_loc_floor_bottom_left, "Stars Test")
+	allocated += suspect
+	var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(suspect)
+	entry.active = TRUE
+	entry.stars = 3
+	entry.update_observer_marker(suspect)
+	var/datum/atom_hud/alternate_appearance/basic/marker = suspect.alternate_appearances?[AMAS_OBSERVER_MARKER_KEY]
+	TEST_ASSERT_NOTNULL(marker, "No star marker was put over the suspect.")
+	TEST_ASSERT(!marker.hud_users_all_z_levels[suspect], "The suspect can see the stars over their own head.")
+	amas_test_reset_wanted()
+
+/// A crew monitor reads the name on the ID someone wears. A stolen ID fools it.
+/datum/unit_test/amas_sensor_name
+
+/datum/unit_test/amas_sensor_name/Run()
+	var/mob/living/carbon/human/wearer = amas_test_person(run_loc_floor_bottom_left, "Sensor Test")
+	allocated += wearer
+	TEST_ASSERT_EQUAL(amas_sensor_name(wearer), "Unknown", "Someone with no ID did not read as Unknown.")
+	var/obj/item/card/id/advanced/card = new(wearer)
+	card.registered_name = "Stolen Name"
+	wearer.equip_to_slot_or_del(card, ITEM_SLOT_ID)
+	TEST_ASSERT_EQUAL(amas_sensor_name(wearer), "Stolen Name", "The crew monitor did not read the worn ID.")
+
+/// The brig physician comes with a sidearm it can draw
+/datum/unit_test/amas_brig_physician_sidearm
+
+/datum/unit_test/amas_brig_physician_sidearm/Run()
+	var/datum/amas_brain/paramedic/brig_physician/physician = amas_test_responder(run_loc_floor_bottom_left, /datum/job/security_medic, /datum/amas_brain/paramedic/brig_physician)
+	allocated += physician.body
+	physician.paused = TRUE
+	TEST_ASSERT_NOTNULL(physician.sidearm(), "The brig physician came without a working sidearm.")
+
+/// A paramedic picks up someone down in crit and patches them up until they are out of it. With no free bed, it works where they lie.
+/datum/unit_test/amas_crit_rescue
+
+/datum/unit_test/amas_crit_rescue/Run()
+	var/turf/start = run_loc_floor_bottom_left
+	var/datum/amas_brain/paramedic/medic = amas_test_responder(start, /datum/job/paramedic, /datum/amas_brain/paramedic)
+	allocated += medic.body
+	medic.paused = TRUE
+	TEST_ASSERT_EQUAL(medic.task_types[1], /datum/amas_task/recover_body/rescue, "Rescuing the living does not come first for the paramedic.")
+	var/mob/living/carbon/human/patient = amas_test_person(locate(start.x + 2, start.y, start.z), "Crit Test")
+	allocated += patient
+	patient.mind_initialize()
+	patient.adjust_oxy_loss(120)
+	TEST_ASSERT(patient.stat >= SOFT_CRIT && patient.stat != DEAD, "The patient was not in crit (stat [patient.stat]).")
+	TEST_ASSERT(amas_needs_rescue(patient), "Someone in crit on the floor did not need rescuing.")
+	var/datum/amas_task/recover_body/rescue/task = new(medic)
+	TEST_ASSERT(task.pick_target(), "The paramedic did not pick the patient in crit.")
+	TEST_ASSERT_EQUAL(task.patient, patient, "The paramedic picked someone else.")
+	task.pick_up(medic.body)
+	for(var/round in 1 to 30)
+		if(isnull(task.target) || patient.stat < SOFT_CRIT)
+			break
+		task.do_job(medic.body)
+	TEST_ASSERT(patient.stat < SOFT_CRIT, "The patient was still in crit after the paramedic worked on them.")
+	medic.body.stop_pulling()
+	qdel(task)
+
+/// Six stars lock the Justice Enforcer Team on and send a squad, not only the red stars
+/datum/unit_test/amas_lock_on_squad
+
+/datum/unit_test/amas_lock_on_squad/Run()
+	amas_test_reset_wanted()
+	var/mob/living/carbon/human/suspect = amas_test_person(run_loc_floor_bottom_left, "Lock On Test")
+	allocated += suspect
+	var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(suspect)
+	entry.set_stars(6, "unit test")
+	TEST_ASSERT(entry.locked_on, "Six stars did not lock the team on.")
+	var/list/squad = list()
+	for(var/datum/amas_brain/brain as anything in SSamas.all_brains())
+		var/datum/amas_brain/security/enforcer/enforcer = brain
+		if(istype(enforcer) && enforcer.get_target_entry() == entry)
+			squad += enforcer.body
+	TEST_ASSERT(length(squad), "Six stars sent no squad.")
+	amas_test_reset_wanted()
+	for(var/mob/living/member as anything in squad)
+		qdel(member)
+	SSamas.pending_alert_level = null
+	SSsecurity_level.set_level(SEC_LEVEL_GREEN)

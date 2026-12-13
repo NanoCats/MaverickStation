@@ -18,7 +18,7 @@
 	status_text = patients ? "[patients] crew [patients == 1 ? "needs" : "need"] treatment" : "Nobody needs treatment"
 	return patients ? 0 : 1
 
-/// Watches for dead crew lying out on the station, and sends a paramedic to fetch them. Stands down while a player paramedic is aboard.
+/// Watches for dead crew, and crew down in crit, lying out on the station, and sends a paramedic to fetch them. Stands down while a player paramedic is aboard.
 /datum/amas_watchdog/body_recovery
 	name = "Body recovery"
 	dispatch_job = /datum/job/paramedic
@@ -31,9 +31,10 @@
 	if(SSamas.job_has_players(list(/datum/job/paramedic)))
 		status_text = "A paramedic is on duty"
 		return 1
-	var/bodies = length(amas_dead_crew())
+	// Crew down in crit and waiting for a bed count too
+	var/bodies = length(amas_dead_crew()) + length(amas_crit_crew())
 	for(var/obj/item/mod/control/suit as anything in amas_downed_protean_suits())
 		if(!amas_in_robotics(suit))
 			bodies++
-	status_text = bodies ? "[bodies] [bodies == 1 ? "body" : "bodies"] to recover" : "No bodies lying out"
+	status_text = bodies ? "[bodies] [bodies == 1 ? "person" : "people"] to recover" : "Nobody lying out"
 	return bodies ? 0 : 1

@@ -98,6 +98,7 @@ SUBSYSTEM_DEF(amas)
 	if(roundstart_staffing_done)
 		return
 	roundstart_staffing_done = TRUE
+	amas_note_armory_layout()
 	for(var/watchdog_type in watchdogs)
 		var/datum/amas_watchdog/watchdog = watchdogs[watchdog_type]
 		if(!watchdog.roundstart_staffing)

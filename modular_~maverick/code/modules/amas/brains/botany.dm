@@ -35,13 +35,15 @@
 /datum/amas_brain/botany/setup_body()
 	get_bag()
 
-/// Botanists keep to hydroponics, the kitchen and the halls between them
+/// Botanists keep to hydroponics and the kitchen they supply. The public garden is not theirs.
 /datum/amas_brain/botany/get_patrol_area_types()
 	var/list/patrol_area_types = list()
 	for(var/area_type in GLOB.the_station_areas)
-		if(ispath(area_type, /area/station/service/hydroponics) || ispath(area_type, /area/station/service/kitchen) || ispath(area_type, /area/station/hallway))
+		if(ispath(area_type, /area/station/service/hydroponics/garden))
+			continue
+		if(ispath(area_type, /area/station/service/hydroponics) || ispath(area_type, /area/station/service/kitchen))
 			patrol_area_types += area_type
-	return patrol_area_types
+	return length(patrol_area_types) ? patrol_area_types : ..()
 
 /// The plant bag the body carries its harvest and seeds in. A body that lost its bag gets a new one.
 /datum/amas_brain/botany/proc/get_bag()

@@ -5,8 +5,10 @@
  * crates that cargo delivers to Security, and racks what off-duty officers leave on the armory desk. And when it is not busy, it walks the armory and puts things where they belong:
  * weapons with weapons, ammo with ammo, armor with armor, tactical gear with tactical gear. Each rack or table holds one
  * kind of thing. A shelf keeps the kind most of its items already are, so a mapped armory keeps its layout, and an empty
- * shelf takes whatever kind needs room, preferring a spot next to shelves of the same kind. Items on a shelf it touched
- * are laid out in a neat staggered row, a few pixels apart, the way racked guns are mapped.
+ * shelf takes whatever kind needs room, preferring a rack for guns and armor and a table for ammo and small gear, next to
+ * shelves of the same kind. Whatever the map put on a shelf stays where the map put it, so mixed racks keep their look.
+ * Items on a shelf it touched are laid out the way mapped armories are: copies of one thing stacked a few pixels apart
+ * on a diagonal, different things on a rack spread side by side, and small gear on a table in a neat grid.
  *
  * It moves one item at a time, by hand, and only items lying loose: nothing out of lockers, nothing from someone's hands.
  */
@@ -43,9 +45,35 @@
 			items += item
 	return items
 
+/// Whether a kind of armory gear belongs on a rack rather than a table
+/proc/amas_armory_kind_wants_rack(kind)
+	return kind == AMAS_ARMORY_WEAPONS || kind == AMAS_ARMORY_ARMOR
+
 /**
- * Lays a shelf's items out in a neat row, sorted so the same things sit together. Weapons and armor go in a diagonal
- * stagger like mapped gun racks. Ammo and tactical gear go in a small grid.
+ * Every armory item the map put on a shelf, keyed by its weakref, with the turf it sat on. Taken once at roundstart,
+ * so the warden leaves the mapped layout alone and only sorts what was moved or brought in.
+ */
+GLOBAL_LIST_EMPTY(amas_armory_mapped_items)
+
+/// Notes where the map put the armory's gear
+/proc/amas_note_armory_layout()
+	GLOB.amas_armory_mapped_items.Cut()
+	for(var/area/station/security/armory/armory in GLOB.areas)
+		for(var/turf/spot as anything in armory.get_turfs_from_all_zlevels())
+			if(!amas_shelf_on(spot))
+				continue
+			for(var/obj/item/item as anything in amas_armory_items_on(spot))
+				GLOB.amas_armory_mapped_items[WEAKREF(item)] = spot
+
+/// Whether an item still sits on the shelf the map put it on
+/proc/amas_armory_where_mapped(obj/item/item)
+	return GLOB.amas_armory_mapped_items[WEAKREF(item)] == item.loc
+
+/**
+ * Lays out the items on a shelf the way mapped armories are, with copies of one thing together. On a rack, copies stack
+ * on a diagonal 4 pixels apart, like a row of racked disablers. Armor and helmets share the diagonal, like a mapped armor
+ * rack. Different weapons on one rack spread side by side, like a mapped shotgun rack. On a table, each kind of thing
+ * gets its own spot in a small grid, with copies piled a little apart.
  */
 /proc/amas_arrange_shelf(turf/spot)
 	var/list/items = amas_armory_items_on(spot)
@@ -53,19 +81,30 @@
 		return
 	items = sortTim(items, GLOBAL_PROC_REF(cmp_amas_shelf_item))
 	var/category = amas_armory_category(items[1])
-	var/count = length(items)
-	for(var/index in 1 to count)
-		var/obj/item/item = items[index]
-		item.setDir(SOUTH)
-		if(category == AMAS_ARMORY_WEAPONS || category == AMAS_ARMORY_ARMOR)
-			var/offset = round((index - 1) * 3 - (count - 1) * 1.5)
-			item.pixel_x = offset
-			item.pixel_y = offset
-		else
-			var/column = (index - 1) % 3
-			var/row = round((index - 1) / 3)
-			item.pixel_x = -8 + column * 8
-			item.pixel_y = 4 - row * 8
+	var/on_rack = !isnull(locate(/obj/structure/rack) in spot)
+	var/list/groups = list()
+	for(var/obj/item/item as anything in items)
+		LAZYADD(groups[item.type], item)
+	var/group_count = length(groups)
+	var/group_index = 0
+	for(var/item_type in groups)
+		group_index++
+		var/list/copies = groups[item_type]
+		for(var/copy_index in 1 to length(copies))
+			var/obj/item/item = copies[copy_index]
+			var/step = min(copy_index - 1, 3)
+			item.setDir(SOUTH)
+			if(on_rack && (group_count == 1 || category == AMAS_ARMORY_ARMOR))
+				item.pixel_x = step * 4
+				item.pixel_y = step * 4
+			else if(on_rack)
+				item.pixel_x = round((group_index - 1) * 16 / (group_count - 1)) - 8 + step * 2
+				item.pixel_y = step * 2
+			else
+				var/column = (group_index - 1) % 3
+				var/row = round((group_index - 1) / 3)
+				item.pixel_x = -8 + column * 8 + step * 2
+				item.pixel_y = 4 - row * 8 - step * 2
 
 /proc/cmp_amas_shelf_item(obj/item/a, obj/item/b)
 	return sorttext("[b.type]", "[a.type]")
@@ -121,6 +160,8 @@
 		return FALSE
 	if(!amas_shelf_on(spot))
 		return TRUE
+	if(amas_armory_where_mapped(item))
+		return FALSE
 	var/shelf_kind = read_shelf(spot)
 	return shelf_kind && shelf_kind != kind
 
@@ -141,6 +182,9 @@
 				if(get_dist(neighbour, spot) == 1 && read_shelf(neighbour) == kind)
 					score = 50
 					break
+			// Guns and armor go on racks, ammo and small gear on tables, when there is a choice
+			if(amas_armory_kind_wants_rack(kind) != !isnull(locate(/obj/structure/rack) in spot))
+				score += 30
 		else
 			continue
 		score += get_dist(body, spot) / 100

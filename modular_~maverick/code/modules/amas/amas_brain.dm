@@ -40,6 +40,8 @@
 	var/abandoned_tasks = 0
 	/// The department this body works for, by name. Used for department pauses and the panel filter.
 	var/department = DEPARTMENT_UNASSIGNED
+	/// Area types this body keeps to between jobs, like a doctor staying in medbay. Null roams the halls and its department.
+	var/list/work_site_roots
 	/// Set by an admin to stop this one body
 	var/paused = FALSE
 	/// Whether the body was paused on the last tick, so a pause is logged once

@@ -318,7 +318,7 @@
 		if(!door.density)
 			continue
 		if(!door.allowed(worker) || door.welded || door.locked)
-			give_up(worker)
+			give_up(worker, "no way through [door] at [AREACOORD(door)]")
 			return FALSE
 		if(!door.operating)
 			door.bumpopen(worker)
@@ -328,7 +328,9 @@
 	return TRUE
 
 /// Drops what is left of the array and heads back inside
-/datum/amas_task/wire_solars/proc/give_up(mob/living/worker)
+/datum/amas_task/wire_solars/proc/give_up(mob/living/worker, reason)
+	if(reason)
+		brain.log_activity("Stopped wiring the solar array: [reason].")
 	route = list()
 	gap = list()
 	done = TRUE
@@ -375,6 +377,8 @@
 				route = path + next_gap
 				target = route[1]
 				return
+			give_up(worker, "no way over the lattice from [AREACOORD(here)] to [AREACOORD(next_gap[1])]")
+			return
 	give_up(worker)
 
 /datum/amas_task/wire_solars/start_job(mob/living/worker)
@@ -391,7 +395,7 @@
 		var/obj/item/stack/rods/rods = get_rods()
 		var/obj/structure/lattice/lattice = locate(/obj/structure/lattice) in spot
 		if(isnull(rods) || isnull(lattice) || !rods.use(1))
-			give_up(worker)
+			give_up(worker, isnull(rods) ? "out of rods" : "no lattice to build on at [AREACOORD(spot)]")
 			return
 		lattice.replace_with_catwalk()
 		playsound(spot, 'sound/items/weapons/genhit.ogg', 50, TRUE)

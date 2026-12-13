@@ -86,12 +86,12 @@
 	physician.shoot_with(gun, target, "(AMAS brig physician, self-defence)")
 	return TRUE
 
+/// The brig physician keeps to the brig infirmary, or the brig on maps without one
 /datum/amas_brain/paramedic/brig_physician/get_patrol_area_types()
-	var/list/patrol_area_types = list()
-	for(var/area_type in GLOB.the_station_areas)
-		if(ispath(area_type, /area/station/security) || ispath(area_type, /area/station/hallway))
-			patrol_area_types += area_type
-	return patrol_area_types
+	var/list/patrol_area_types = amas_station_areas_under(list(/area/station/security/medical))
+	if(!length(patrol_area_types))
+		patrol_area_types = amas_station_areas_under(list(/area/station/security/brig))
+	return length(patrol_area_types) ? patrol_area_types : amas_station_areas_under(list(/area/station/security))
 
 /// Whether something is in the brig infirmary. Maps without one use the brig itself.
 /proc/amas_in_brig_infirmary(atom/thing)
