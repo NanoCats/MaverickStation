@@ -19,6 +19,9 @@
 	smes_task.do_job(unit)
 	TEST_ASSERT(smes.input_attempt && smes.output_attempt, "The SMES job did not turn input and output on.")
 	TEST_ASSERT_EQUAL(smes.input_level, smes.input_level_max, "The SMES job did not set full input.")
+	TEST_ASSERT(smes.output_level < smes.output_level_max, "The SMES job set full output with nothing drawing on it.")
+	TEST_ASSERT(smes.output_level >= initial(smes.output_level), "The SMES job turned the output below its factory setting.")
+	TEST_ASSERT(!smes_task.needs_job(smes), "A set up SMES still needed setting up.")
 	qdel(smes_task)
 
 	var/obj/machinery/power/solar_control/console = allocate(/obj/machinery/power/solar_control, run_loc_floor_top_right)

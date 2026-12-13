@@ -60,28 +60,44 @@
 	brain.log_activity("Set [length(console.connected_panels)] solar panels at [get_area_name(console, TRUE)] to [console.connected_tracker ? "follow the sun tracker" : "turn on a timer"].")
 	log_game("AMAS: [worker.real_name] turned on solar tracking at [AREACOORD(console)].")
 
-/// Sets an SMES to charge and output at full rate
+/**
+ * Sets a grid SMES the way an engineer would: charging on auto at full rate, and putting out enough for what the
+ * station draws with some to spare, not everything at once. Standalone backup SMES, like the gravity generator's, are left alone.
+ */
 /datum/amas_task/smes_setup
-	name = "Setting an SMES to full charge"
+	name = "Setting up an SMES"
 
 /datum/amas_task/smes_setup/get_candidates()
 	return SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/smes)
 
 /datum/amas_task/smes_setup/needs_job(obj/machinery/power/smes/smes)
-	if(isnull(smes.terminal) || (smes.machine_stat & BROKEN) || smes.panel_open)
+	if(isnull(smes.terminal) || (smes.machine_stat & BROKEN) || smes.panel_open || !amas_smes_feeds_grid(smes))
 		return FALSE
-	return !smes.input_attempt || !smes.output_attempt || smes.input_level < smes.input_level_max || smes.output_level < smes.output_level_max
+	return !smes.input_attempt || !smes.output_attempt || smes.input_level < smes.input_level_max || smes.output_level <= 0
 
 /datum/amas_task/smes_setup/do_job(mob/living/worker)
 	var/obj/machinery/power/smes/smes = target
 	smes.input_attempt = TRUE
 	smes.input_level = smes.input_level_max
 	smes.output_attempt = TRUE
-	smes.output_level = smes.output_level_max
+	smes.output_level = amas_smes_output_for(smes)
 	smes.update_appearance(UPDATE_OVERLAYS)
-	worker.visible_message(span_notice("[worker] sets [smes] to full input and output."))
+	worker.visible_message(span_notice("[worker] sets [smes] to charge on auto and output [display_power(smes.output_level)]."))
 	playsound(smes, 'sound/machines/terminal/terminal_button07.ogg', 45, TRUE)
-	log_game("AMAS: [worker.real_name] set [smes] to full input and output at [AREACOORD(smes)].")
+	log_game("AMAS: [worker.real_name] set [smes] to charge on auto and output [display_power(smes.output_level)] at [AREACOORD(smes)].")
+
+/// What an SMES should put out: what its grid drew last, plus a quarter for headroom, never below its factory setting
+/proc/amas_smes_output_for(obj/machinery/power/smes/smes)
+	var/demand = smes.powernet ? smes.powernet.load * 1.25 : 0
+	return clamp(round(demand, 1 KILO WATTS), initial(smes.output_level), smes.output_level_max)
+
+/// Areas whose SMES run one machine off the grid. They come charged and set up, and turning them up does nothing for the station.
+GLOBAL_LIST_INIT(amas_standalone_smes_areas, typecacheof(list(/area/station/engineering/gravity_generator, /area/station/engineering/atmos, /area/station/tcommsat, /area/station/ai, /area/station/maintenance/disposal/incinerator)))
+
+/// Whether this SMES feeds the station grid, as opposed to a standalone backup for one machine
+/proc/amas_smes_feeds_grid(obj/machinery/power/smes/smes)
+	var/area/smes_area = get_area(smes)
+	return !is_type_in_typecache(smes_area, GLOB.amas_standalone_smes_areas)
 
 /**
  * Puts a new tube in a light that broke, burned out or lost its tube during the round.
