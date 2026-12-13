@@ -109,3 +109,46 @@
 	SSamas.ai_core = old_core
 	old_core = null
 	return ..()
+
+/// The AMAS core answers explosions and alarms: a radio call, officers sent to look, and a higher alert for blasts
+/datum/unit_test/amas_station_alarms
+	var/obj/machinery/amas_ai_core/old_core
+
+/datum/unit_test/amas_station_alarms/Run()
+	amas_test_reset_wanted()
+	old_core = SSamas.ai_core
+	var/obj/machinery/amas_ai_core/core = allocate(/obj/machinery/amas_ai_core, run_loc_floor_top_right)
+	SSamas.ai_core = core
+	SSsecurity_level.set_level(SEC_LEVEL_GREEN, FALSE)
+	SSamas.manual_alert_at = null
+	SSamas.alarm_cooldowns = list()
+	SSamas.last_station_explosion = 0
+	TEST_ASSERT(SSamas.runs_the_station(), "AMAS does not run the station with its core up and nobody in command.")
+
+	var/turf/start = run_loc_floor_bottom_left
+	var/turf/blast = locate(start.x + 4, start.y + 2, start.z)
+	var/datum/amas_brain/security/officer = amas_test_responder(start, /datum/job/security_officer, /datum/amas_brain/security)
+	allocated += officer.body
+
+	SSamas.answer_explosion(blast)
+	TEST_ASSERT_EQUAL(SSsecurity_level.get_current_level_as_number(), SEC_LEVEL_BLUE, "One explosion did not raise the alert to blue.")
+	TEST_ASSERT(istype(officer.current_task, /datum/amas_task/respond), "No officer was sent to the explosion.")
+	TEST_ASSERT_EQUAL(officer.current_task.target, blast, "The officer was sent somewhere other than the blast.")
+
+	SSamas.answer_explosion(blast)
+	TEST_ASSERT_EQUAL(SSsecurity_level.get_current_level_as_number(), SEC_LEVEL_AMBER, "A second explosion soon after did not raise the alert to amber.")
+
+	// The same alarm in the same room is answered once per cooldown
+	TEST_ASSERT(SSamas.alarm_off_cooldown(start, ALARM_MOTION), "A fresh motion alarm was on cooldown.")
+	TEST_ASSERT(!SSamas.alarm_off_cooldown(start, ALARM_MOTION), "A repeat motion alarm was not on cooldown.")
+
+	TEST_ASSERT(amas_is_secure_area(GLOB.areas_by_type[/area/station/command/bridge]), "The bridge does not count as a secure room.")
+
+/datum/unit_test/amas_station_alarms/Destroy()
+	SSsecurity_level.set_level(SEC_LEVEL_GREEN, FALSE)
+	SSamas.manual_alert_at = null
+	SSamas.alarm_cooldowns = list()
+	SSamas.last_station_explosion = 0
+	SSamas.ai_core = old_core
+	old_core = null
+	return ..()

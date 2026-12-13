@@ -299,3 +299,8 @@
 #define AMAS_TELEMETRY_MAX_REACTION (10 SECONDS)
 /// How often a patrolling AMAS body looks for real work to drop the patrol for
 #define AMAS_BETTER_TASK_CHECK_TIME (3 SECONDS)
+
+/// How long the AMAS core waits before answering the same kind of alarm in the same room again
+#define AMAS_ALARM_COOLDOWN (2 MINUTES)
+/// A second explosion on the station within this long of the last one raises the alert to amber
+#define AMAS_EXPLOSION_WINDOW (5 MINUTES)
