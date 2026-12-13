@@ -43,7 +43,7 @@
 
 /datum/component/bimbo/RegisterWithParent()
 	ADD_TRAIT(parent, TRAIT_BIMBO, BIMBO_TRAIT_SOURCE)
-	RegisterSignal(parent, COMSIG_MOB_SAY, PROC_REF(handle_speech))
+	RegisterSignal(parent, COMSIG_LIVING_TREAT_MESSAGE, PROC_REF(handle_speech))
 	RegisterSignal(parent, COMSIG_ATOM_EXAMINE, PROC_REF(on_examine))
 	RegisterSignal(parent, COMSIG_CARBON_HELP_ACT, PROC_REF(on_helped))
 	RegisterSignal(parent, COMSIG_LIVING_LIFE, PROC_REF(on_life))
@@ -58,7 +58,7 @@
 
 /datum/component/bimbo/UnregisterFromParent()
 	var/mob/living/carbon/human/holder = parent
-	UnregisterSignal(holder, list(COMSIG_MOB_SAY, COMSIG_ATOM_EXAMINE, COMSIG_CARBON_HELP_ACT, COMSIG_LIVING_LIFE, COMSIG_MOB_EXAMINATE, COMSIG_CARBON_GAIN_TRAUMA, COMSIG_HUMAN_LEWD_INTERACTION_RECEIVED, COMSIG_TRY_USE_MACHINE, COMSIG_MOB_AFTER_APPLY_DAMAGE))
+	UnregisterSignal(holder, list(COMSIG_LIVING_TREAT_MESSAGE, COMSIG_ATOM_EXAMINE, COMSIG_CARBON_HELP_ACT, COMSIG_LIVING_LIFE, COMSIG_MOB_EXAMINATE, COMSIG_CARBON_GAIN_TRAUMA, COMSIG_HUMAN_LEWD_INTERACTION_RECEIVED, COMSIG_TRY_USE_MACHINE, COMSIG_MOB_AFTER_APPLY_DAMAGE))
 	REMOVE_TRAIT(holder, TRAIT_BIMBO, BIMBO_TRAIT_SOURCE)
 	holder.remove_actionspeed_modifier(/datum/actionspeed_modifier/bimbo)
 	holder.clear_mood_event("bimbo_fashion")

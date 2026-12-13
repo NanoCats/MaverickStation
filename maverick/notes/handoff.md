@@ -57,6 +57,11 @@ Done: with ALLOW_RESPAWN 2, an admin who picks a character they already played t
 Checked: ticked file enforcement. Compile in CI.
 Not checked: no unit test (the prompt is a tgui alert). Not seen in game.
 Decisions: R_ADMIN is the right needed, matching the respawn wait bypass.
+## 2026-12-13 bimbo-extras (#129) Makeover schemes, announcement speech, attraction
+Done: Makeover asks for a color scheme first (Barbie, LustWish, LustWish blue, Pink and Black, Pastel). Bimbo speech moved from COMSIG_MOB_SAY to COMSIG_LIVING_TREAT_MESSAGE, so console and request announcements come out bimbo, like slurring. The walk-toward compulsion skips monkeys and follows the holder's attraction pref against the target's shown gender (display_gender pref, else body gender).
+Checked: unit tests bimbo_makeover_schemes, bimbo_attraction and bimbo_announcement_speech. No local compiler, so CI is the compile check.
+Not checked: none of it seen in game yet.
+Decisions: attraction mapping: Straight = other binary gender, Gay = same, Lesbian = women and nonbinary, Skoliosexual = nonbinary only, Asexual/Aromantic/Aro-Ace = mirrors only, the rest = anyone. LustWish blue, Pink and Black and Pastel palettes are my picks.
 Waiting on: leadership playtest.
 Next: none.
 

@@ -191,3 +191,8 @@
 /// Bimbo PDA theme. The value must match the tgui theme class (tgui/packages/tgui/styles/themes/ntos_bimbo.scss).
 #define PDA_THEME_BIMBO "ntos_bimbo"
 #define PDA_THEME_BIMBO_NAME "Bimbo"
+
+/// Shown gender classes the bimbo compulsion sorts people into, checked against the attraction pref
+#define BIMBO_GENDER_MAN "man"
+#define BIMBO_GENDER_WOMAN "woman"
+#define BIMBO_GENDER_NONBINARY "nonbinary"

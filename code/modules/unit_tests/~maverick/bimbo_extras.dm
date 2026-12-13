@@ -53,3 +53,49 @@
 	var/list/palette = BIMBO_MAKEOVER_PALETTE
 	TEST_ASSERT_EQUAL(copytext(jumpsuit.greyscale_colors, 1, 8), palette[1], "The worn jumpsuit did not get the makeover colors")
 	TEST_ASSERT_EQUAL(copytext(pda.greyscale_colors, 1, 8), palette[1], "The PDA in the pocket did not get the makeover colors")
+
+/// Every Makeover scheme is a list of valid colors, so no pick can break an item's greyscale
+/datum/unit_test/bimbo_makeover_schemes
+
+/datum/unit_test/bimbo_makeover_schemes/Run()
+	TEST_ASSERT(length(GLOB.bimbo_makeover_schemes) >= 3, "The Makeover menu has too few schemes")
+	var/static/regex/hex_color = new(@"^#[0-9a-fA-F]{6}$")
+	for(var/scheme in GLOB.bimbo_makeover_schemes)
+		var/list/palette = GLOB.bimbo_makeover_schemes[scheme]
+		TEST_ASSERT(islist(palette) && length(palette), "The [scheme] scheme has no colors")
+		for(var/color in palette)
+			TEST_ASSERT(hex_color.Find(color), "The [scheme] scheme has a bad color: [color]")
+
+/// The compulsion follows the attraction pref and never walks a bimbo toward a monkey
+/datum/unit_test/bimbo_attraction
+
+/datum/unit_test/bimbo_attraction/Run()
+	TEST_ASSERT(bimbo_attracted_to("Straight", BIMBO_GENDER_WOMAN, BIMBO_GENDER_MAN), "Straight woman not drawn to a man")
+	TEST_ASSERT(!bimbo_attracted_to("Straight", BIMBO_GENDER_WOMAN, BIMBO_GENDER_WOMAN), "Straight woman drawn to a woman")
+	TEST_ASSERT(bimbo_attracted_to("Gay", BIMBO_GENDER_MAN, BIMBO_GENDER_MAN), "Gay man not drawn to a man")
+	TEST_ASSERT(!bimbo_attracted_to("Gay", BIMBO_GENDER_MAN, BIMBO_GENDER_WOMAN), "Gay man drawn to a woman")
+	TEST_ASSERT(bimbo_attracted_to("Lesbian", BIMBO_GENDER_WOMAN, BIMBO_GENDER_WOMAN), "Lesbian not drawn to a woman")
+	TEST_ASSERT(!bimbo_attracted_to("Lesbian", BIMBO_GENDER_WOMAN, BIMBO_GENDER_MAN), "Lesbian drawn to a man")
+	TEST_ASSERT(!bimbo_attracted_to("Asexual", BIMBO_GENDER_WOMAN, BIMBO_GENDER_MAN), "Asexual drawn to anyone")
+	TEST_ASSERT(bimbo_attracted_to("Unset", BIMBO_GENDER_WOMAN, BIMBO_GENDER_NONBINARY), "Unset pref ruled someone out")
+
+	var/mob/living/carbon/human/consistent/target = allocate(/mob/living/carbon/human/consistent)
+	var/mob/living/carbon/human/consistent/monkey = allocate(/mob/living/carbon/human/consistent)
+	monkey.set_species(/datum/species/monkey)
+	var/datum/component/bimbo/bimbo = target.AddComponent(/datum/component/bimbo, 50)
+	for(var/i in 1 to 10)
+		TEST_ASSERT_NULL(bimbo.find_lure(), "The compulsion picked a monkey")
+
+/// Bimbo speech goes through treat_message, so announcements come out bimbo too, like slurring
+/datum/unit_test/bimbo_announcement_speech
+
+/datum/unit_test/bimbo_announcement_speech/Run()
+	var/mob/living/carbon/human/consistent/speaker = allocate(/mob/living/carbon/human/consistent)
+	speaker.AddComponent(/datum/component/bimbo, BIMBO_MAX_INTENSITY)
+	var/original = "Yes yes yes yes yes yes yes yes yes yes yes yes."
+	var/changed = FALSE
+	for(var/i in 1 to 10)
+		if(speaker.treat_message(original)["message"] != original)
+			changed = TRUE
+			break
+	TEST_ASSERT(changed, "treat_message never ran the bimbo accent, so announcements would skip it")

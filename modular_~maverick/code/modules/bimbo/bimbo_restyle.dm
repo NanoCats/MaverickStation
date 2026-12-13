@@ -1,23 +1,35 @@
 /**
  * Makeover: one press gives everything you carry a cute new look, no spray can and no color menu.
  *
- * Every GAGS item on you gets the bimbo palette: worn, held, in your pockets and inside your bags.
+ * You pick a color scheme, then every GAGS item on you gets it: worn, held, in your pockets and inside your bags.
  * A GAGS MODsuit gets painted too. Anything without greyscale colors just won't take the color.
  * The overwrite outfit's own "makeover" lives in bimbo_makeover.dm; this is the one you do yourself.
  */
 /datum/action/cooldown/bimbo_restyle
 	name = "Makeover"
-	desc = "Give everything you're carrying a cute new look."
+	desc = "Pick a color scheme and give everything you're carrying a cute new look."
 	button_icon = 'icons/obj/cosmetic.dmi'
 	button_icon_state = "dyespray"
 	check_flags = AB_CHECK_CONSCIOUS | AB_CHECK_INCAPACITATED | AB_CHECK_HANDS_BLOCKED
 	cooldown_time = 5 SECONDS
 
+/// The Makeover color schemes, by the name shown in the menu. Each palette cycles over an item's colors.
+GLOBAL_LIST_INIT(bimbo_makeover_schemes, list(
+	"Barbie" = BIMBO_MAKEOVER_PALETTE,
+	"LustWish" = BIMBO_LUSTWISH_SUIT_PALETTE,
+	"LustWish (blue)" = list("#2C2B32", "#3E6FC2", "#8FB8F0", "#353D46", "#5A8FD8", "#1C1B20"),
+	"Pink and Black" = list("#1C1B20", "#ff1493", "#ff69b4", "#2C2B32", "#ffb6d9"),
+	"Pastel" = list("#ffc8e4", "#c9e7ff", "#ffffff", "#e6d3ff", "#fff3b8"),
+))
+
 /datum/action/cooldown/bimbo_restyle/Activate(atom/target)
 	var/mob/living/carbon/human/stylist = owner
 	if(!istype(stylist))
 		return FALSE
-	var/restyled = bimbo_makeover_inventory(stylist, BIMBO_MAKEOVER_PALETTE)
+	var/scheme = tgui_input_list(stylist, "Which look are we going for?", "Makeover", GLOB.bimbo_makeover_schemes)
+	if(!scheme || QDELETED(src) || owner != stylist || !IsAvailable())
+		return FALSE
+	var/restyled = bimbo_makeover_inventory(stylist, GLOB.bimbo_makeover_schemes[scheme])
 	if(!restyled)
 		stylist.balloon_alert(stylist, "nothing takes the color!")
 		to_chat(stylist, span_purple("You try really hard to make your stuff cuter, but none of it, like, wants to change color. Rude."))

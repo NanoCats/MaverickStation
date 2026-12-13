@@ -7,13 +7,14 @@ GLOBAL_LIST_INIT(bimbo_kept_words, list(
 	"syndicate", "changeling", "traitor", "cultist", "fire", "plasma", "bleeding", "breach",
 ))
 
-/datum/component/bimbo/proc/handle_speech(datum/source, list/speech_args)
+/// Hooked on treat_message, like slurring, so spoken lines and console announcements both come out bimbo.
+/datum/component/bimbo/proc/handle_speech(datum/source, list/message_args)
 	SIGNAL_HANDLER
-	var/message = speech_args[SPEECH_MESSAGE]
+	var/message = message_args[TREAT_MESSAGE_ARG]
 	var/intensity = is_brainmelted() ? BIMBO_MAX_INTENSITY : get_effective_intensity()
 	if(!message || intensity <= 0)
 		return
-	speech_args[SPEECH_MESSAGE] = bimbofy_message(message, intensity)
+	message_args[TREAT_MESSAGE_ARG] = bimbofy_message(message, intensity)
 
 /// The bimbo accent: everyday words swapped for ditzier ones. Applied per word, more often at higher intensity.
 GLOBAL_LIST_INIT(bimbo_accent, list(
