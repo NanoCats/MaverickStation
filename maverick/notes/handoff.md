@@ -62,6 +62,11 @@ Done: Makeover asks for a color scheme first (Barbie, LustWish, LustWish blue, P
 Checked: unit tests bimbo_makeover_schemes, bimbo_attraction and bimbo_announcement_speech. No local compiler, so CI is the compile check.
 Not checked: none of it seen in game yet.
 Decisions: attraction mapping: Straight = other binary gender, Gay = same, Lesbian = women and nonbinary, Skoliosexual = nonbinary only, Asexual/Aromantic/Aro-Ace = mirrors only, the rest = anyone. LustWish blue, Pink and Black and Pastel palettes are my picks.
+## 2026-12-13 copy-status-panel Copy Status verb
+Done: OOC verb "Copy Status" opens a window with the Status tab as plain text in a read-only box, so it can be selected and copied without the panel's refresh clearing the selection.
+Checked: unit test copy_status_text covers link labels and same_line joins. CI is the compile check.
+Not checked: the window in game.
+Decisions: a verb in the OOC tab instead of a button inside the stat panel, which would need statbrowser JS edits to an upstream file.
 Waiting on: leadership playtest.
 Next: none.
 

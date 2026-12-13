@@ -399,6 +399,7 @@
 #include "~maverick\bimbo_extras.dm"
 #include "~maverick\bimbo_makeover.dm"
 #include "~maverick\bimbo_speech.dm"
+#include "~maverick\copy_status.dm"
 #include "~maverick\elephant_probes.dm"
 #include "~maverick\guncase_lock.dm"
 #include "~maverick\gunset_catalog.dm"
