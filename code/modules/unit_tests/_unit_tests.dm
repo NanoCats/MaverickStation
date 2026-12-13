@@ -381,8 +381,12 @@
 #include "~maverick\gunset_catalog.dm"
 #include "~maverick\maxtac.dm"
 #include "~maverick\mod_gags.dm"
+#include "~maverick\mod_overslot.dm"
 #include "~maverick\multilayer_cable_mapload.dm"
 #include "~maverick\overlay_lighting_cells.dm"
+#include "~maverick\personal_effects.dm"
+#include "~maverick\sign_indestructible_walls.dm"
+#include "~maverick\succubus_burst.dm"
 // MAVERICK EDIT END
 // SKYRAT EDIT START
 #include "~skyrat\automapper.dm"
