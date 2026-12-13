@@ -10864,6 +10864,7 @@
 #include "modular_~maverick\code\modules\projectiles\ammo_box_belt_sprite.dm"
 #include "modular_~maverick\code\modules\projectiles\boxes_magazines\ammo_boxes.dm"
 #include "modular_~maverick\code\modules\research\research_on_deconstruct.dm"
+#include "modular_~maverick\code\modules\respawn\respawn_timer.dm"
 #include "modular_~maverick\code\modules\robotics_surgery_tray\robotics_surgery_tray.dm"
 #include "modular_~maverick\code\modules\security\armory_shotguns.dm"
 #include "modular_~maverick\code\modules\security\fine_evasion.dm"
