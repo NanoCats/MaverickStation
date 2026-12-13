@@ -1,4 +1,5 @@
 // A recolourable armor vest, so dressing for a fight doesn't mean dressing in black.
+// Not in the loadout or any vendor: a bimbo's worn armor vest turns into one (see the bimbo module).
 
 #define FASHION_VEST_DEFAULT_COLORS "#E590B9#2C2B32"
 
@@ -19,10 +20,5 @@
 /obj/item/clothing/suit/armor/vest/fashion/Initialize(mapload)
 	. = ..()
 	AddElement(/datum/element/gags_recolorable)
-
-/datum/loadout_item/suit/fashion_vest
-	name = "Fashion Armor Vest"
-	item_path = /obj/item/clothing/suit/armor/vest/fashion
-	restricted_roles = list(ALL_JOBS_SEC)
 
 #undef FASHION_VEST_DEFAULT_COLORS
