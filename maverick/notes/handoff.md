@@ -14,6 +14,13 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-13 bimbo-extras (#129) Overwrite keeps worn LustWish wear
+Done: GLOB.bimbo_lustwish_stock lists everything wearable the LustWish sells (subtypes count). is_thematic_piece keeps those on, so a LustWish collar, gloves, mittens and the rest survive the reality overwrite. The old icon path check missed them because collars and mittens use TG or GAGS icons.
+Checked: unit test bimbo_keeps_lustwish_wear (kink collar, choker, mittens, flower collar kept; worn collar and mittens survive reality_overwrite). Enforcement checks pass.
+Not checked: in game.
+Decisions: the list is hand copied from the LustWish stock lists; new stock upstream needs adding by hand.
+Waiting on: leadership playtest.
+Next: none.
 ## 2026-12-13 bimbo-extras (#129) Armor vests turn into the fashion vest
 Done: `bimbo_fashion_vest_swap()` in bimbo_body.dm. When bimbofication reaches the suit slot, or the wearer presses Makeover, a worn armor vest becomes the fashion armor vest with the old vest's armor values and suit storage list; the suit storage item is put back and anything inside the old vest drops. The fashion vest is on the bimbo-coded list, so later wardrobe passes keep it. Branch now includes fashion-armor-vest (#138).
 Checked: unit test bimbo_fashion_vest_swap (swap happens, armor matches, old vest gone, suit storage item stays, no second swap). Enforcement checks pass. CI is the compile check.
