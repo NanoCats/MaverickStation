@@ -37,4 +37,4 @@ MaverickStation is the personal SS13 fork of commander Aeri. Upstream chain: /tg
 ## Testing
 
 - CI compiles the game and runs the unit tests on every PR. A green check does not mean a feature plays right.
-- Label PRs with visual or gameplay changes `needs-playtest`. Leadership tests those on her local server before hitting GO on merge. 
+- Label PRs with visual or gameplay changes `Needs Playtest`. Leadership tests those on her local server before hitting GO on merge. 
