@@ -1,78 +1,83 @@
 /**
- * Makeover: every bimbo can recolor any GAGS item, no spray can needed.
+ * Makeover: one press gives everything you carry a cute new look, no spray can and no color menu.
  *
- * Press the button, then click an item: in your hands, on your body through the inventory, or next to you.
- * Anything with greyscale colors opens the color menu. Anything else just won't take the color.
+ * Every GAGS item on you gets the bimbo palette: worn, held, in your pockets and inside your bags.
+ * A GAGS MODsuit gets painted too. Anything without greyscale colors just won't take the color.
  * The overwrite outfit's own "makeover" lives in bimbo_makeover.dm; this is the one you do yourself.
  */
 /datum/action/cooldown/bimbo_restyle
 	name = "Makeover"
-	desc = "Give something a cute new look. Click this, then click an item to change its colors."
+	desc = "Give everything you're carrying a cute new look."
 	button_icon = 'icons/obj/cosmetic.dmi'
 	button_icon_state = "dyespray"
 	check_flags = AB_CHECK_CONSCIOUS | AB_CHECK_INCAPACITATED | AB_CHECK_HANDS_BLOCKED
-	click_to_activate = TRUE
-	cooldown_time = 1 SECONDS
-
-/datum/action/cooldown/bimbo_restyle/set_click_ability(mob/on_who)
-	. = ..()
-	if(.)
-		on_who.balloon_alert(on_who, "pick something to make over")
+	cooldown_time = 5 SECONDS
 
 /datum/action/cooldown/bimbo_restyle/Activate(atom/target)
 	var/mob/living/carbon/human/stylist = owner
-	if(!isitem(target))
-		stylist.balloon_alert(stylist, "pick an item!")
+	if(!istype(stylist))
 		return FALSE
-	var/obj/item/item = target
-	if(!stylist.can_perform_action(item, NEED_DEXTERITY|NEED_HANDS|FORBID_TELEKINESIS_REACH))
+	var/restyled = bimbo_makeover_inventory(stylist, BIMBO_MAKEOVER_PALETTE)
+	if(!restyled)
+		stylist.balloon_alert(stylist, "nothing takes the color!")
+		to_chat(stylist, span_purple("You try really hard to make your stuff cuter, but none of it, like, wants to change color. Rude."))
 		return FALSE
-	if(!initial(item.greyscale_config) || !item.greyscale_colors)
-		stylist.balloon_alert(stylist, "it won't take the color!")
-		to_chat(stylist, span_purple("You try really hard to make [item] cuter, but it, like, just won't change color. Rude."))
-		return FALSE
-	INVOKE_ASYNC(src, PROC_REF(open_menu), item)
+	playsound(stylist, 'sound/effects/spray.ogg', 15, TRUE, -4)
+	stylist.visible_message(
+		span_notice("[stylist] gives [stylist.p_their()] things a quick makeover."),
+		span_purple(pick("So much cuter!", "Perfect. You're, like, a genius at this.", "Ooh, it's totally you now.")),
+	)
 	StartCooldown()
 	return TRUE
 
-/datum/action/cooldown/bimbo_restyle/proc/open_menu(obj/item/item)
-	var/list/allowed_configs = list("[initial(item.greyscale_config)]")
-	if(initial(item.greyscale_config_worn))
-		allowed_configs += "[initial(item.greyscale_config_worn)]"
-	if(initial(item.greyscale_config_inhand_left))
-		allowed_configs += "[initial(item.greyscale_config_inhand_left)]"
-	if(initial(item.greyscale_config_inhand_right))
-		allowed_configs += "[initial(item.greyscale_config_inhand_right)]"
-	var/datum/greyscale_modify_menu/bimbo_restyle/menu = new(
-		item,
-		owner,
-		allowed_configs,
-		CALLBACK(src, PROC_REF(apply_restyle), item),
-		starting_icon_state = item::post_init_icon_state || item::icon_state,
-		starting_config = initial(item.greyscale_config),
-		starting_colors = item.greyscale_colors,
-	)
-	menu.ui_interact(owner)
+/**
+ * Recolors every GAGS item [holder] carries with [palette], cycling through it for items with more colors.
+ * Body parts, organs, implants and anything carried by another mob (like a pet in a holder) are left alone.
+ * Returns how many things changed.
+ */
+/proc/bimbo_makeover_inventory(mob/living/carbon/human/holder, list/palette)
+	. = 0
+	var/list/carried = holder.get_all_contents()
+	// MODsuit parts follow their suit's paint, so they are only painted through the suit
+	var/list/suit_parts = list()
+	var/obj/item/mod/control/suit = holder.back
+	if(istype(suit) && suit.bimbo_paint(palette))
+		.++
+	for(var/obj/item/mod/control/carried_suit in carried)
+		suit_parts |= carried_suit.get_parts(all = TRUE)
+	for(var/obj/item/item in carried)
+		if(item.item_flags & ABSTRACT)
+			continue
+		if(isbodypart(item) || isorgan(item) || istype(item, /obj/item/implant) || istype(item, /obj/item/mod) || (item in suit_parts))
+			continue
+		if(get(item.loc, /mob) != holder)
+			continue
+		if(!item.greyscale_config || !item.greyscale_colors)
+			continue
+		var/color_count = length(SSgreyscale.ParseColorString(item.greyscale_colors))
+		if(!color_count)
+			continue
+		var/colors = ""
+		for(var/i in 1 to color_count)
+			colors += palette[(i - 1) % length(palette) + 1]
+		if(colors == item.greyscale_colors)
+			continue
+		item.set_greyscale(colors)
+		item.update_slot_icon()
+		.++
 
-/datum/action/cooldown/bimbo_restyle/proc/apply_restyle(obj/item/item, datum/greyscale_modify_menu/menu)
-	var/mob/living/carbon/human/stylist = owner
-	if(QDELETED(item) || isnull(stylist) || !stylist.can_perform_action(item, NEED_DEXTERITY|NEED_HANDS|FORBID_TELEKINESIS_REACH))
-		menu.ui_close()
-		return
-	item.set_greyscale(menu.split_colors)
-	item.update_slot_icon()
-	playsound(item, 'sound/effects/spray.ogg', 15, TRUE, -4)
-	stylist.visible_message(
-		span_notice("[stylist] gives [item] a quick makeover."),
-		span_purple(pick("So much cuter!", "Perfect. You're, like, a genius at this.", "Ooh, it's totally you now.")),
-	)
-
-/// The color menu, kept open only while the bimbo stays next to the item and can still use her hands
-/datum/greyscale_modify_menu/bimbo_restyle
-
-/datum/greyscale_modify_menu/bimbo_restyle/ui_status(mob/user, datum/ui_state/state)
-	return min(
-		ui_status_only_living(user, target),
-		ui_status_user_is_abled(user, target),
-		ui_status_user_strictly_adjacent(user, target),
-	)
+/// Paints a GAGS MODsuit with [palette]. Returns TRUE if the suit takes GAGS paint.
+/obj/item/mod/control/proc/bimbo_paint(list/palette)
+	var/datum/mod_gags_skin/entry = get_gags_skin()
+	if(!entry)
+		return FALSE
+	var/config_type = entry.config_for(get_source_icon())
+	var/datum/greyscale_config/config = SSgreyscale.configurations["[config_type]"]
+	if(!config)
+		return FALSE
+	var/colors = ""
+	for(var/i in 1 to config.expected_colors)
+		colors += palette[(i - 1) % length(palette) + 1]
+	if(colors != greyscale_colors)
+		set_gags_colors(colors)
+	return TRUE
