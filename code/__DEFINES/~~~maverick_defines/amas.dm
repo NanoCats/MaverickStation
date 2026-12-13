@@ -152,6 +152,20 @@
 /// Officers sent as outside help at five stars
 #define AMAS_REINFORCEMENT_COUNT 2
 
+/// MaxTac squad roles for AMAS enforcers. Each picks its kit and how it fights, and starts its name: "Mantis Ramirez".
+#define AMAS_MAXTAC_COMMANDER "Commander"
+#define AMAS_MAXTAC_MANTIS "Mantis"
+#define AMAS_MAXTAC_HEAVY "Heavy"
+#define AMAS_MAXTAC_MEDIC "Medic"
+#define AMAS_MAXTAC_SNIPER "Sniper"
+#define AMAS_MAXTAC_ASSAULT "Assault"
+/// The roles of a six star squad, handed out in order and repeated if the squad is bigger
+#define AMAS_MAXTAC_SQUAD_ROLES list(AMAS_MAXTAC_COMMANDER, AMAS_MAXTAC_MANTIS, AMAS_MAXTAC_HEAVY, AMAS_MAXTAC_MEDIC, AMAS_MAXTAC_SNIPER, AMAS_MAXTAC_ASSAULT)
+/// How hurt a squadmate has to be, as a share of their health, before the medic patches them up
+#define AMAS_MAXTAC_HEAL_BELOW 0.6
+/// How long a dismissed squad waits for its extraction pod before slipping away when nobody is looking
+#define AMAS_EXTRACTION_TIMEOUT (1 MINUTES)
+
 /// Public safety banners
 #define AMAS_BANNER_NONE null
 #define AMAS_BANNER_ASSAULT "assault"

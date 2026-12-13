@@ -10877,6 +10877,7 @@
 #include "modular_~maverick\code\modules\amas\security\contraband.dm"
 #include "modular_~maverick\code\modules\amas\security\crimes.dm"
 #include "modular_~maverick\code\modules\amas\security\emag.dm"
+#include "modular_~maverick\code\modules\amas\security\enforcer.dm"
 #include "modular_~maverick\code\modules\amas\security\hostility.dm"
 #include "modular_~maverick\code\modules\amas\security\hud.dm"
 #include "modular_~maverick\code\modules\amas\security\music.dm"

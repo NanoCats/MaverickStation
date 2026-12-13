@@ -158,9 +158,14 @@
 
 /datum/amas_wanted/process(seconds_per_tick)
 	var/mob/living/person = get_person()
-	if((locked_on || hunted) && person?.stat == DEAD)
-		clear("[name] is dead")
-		return
+	if(locked_on || hunted)
+		// A target that died, was deleted or a protean beaten back into its suit ends the hunt, so the team goes home
+		if(person_ref && QDELETED(person))
+			clear("[name] is gone")
+			return
+		if(person && amas_is_neutralized(person))
+			clear("[name] was taken down")
+			return
 	if(jailed)
 		check_sentence()
 		return
@@ -361,3 +366,13 @@
 	else if(entry.stars >= AMAS_STARS_REINFORCEMENTS && !entry.reinforcements_sent)
 		send_reinforcements(entry)
 	update_banner()
+
+/// Whether someone is out of the fight for good: dead, or a protean whose mass is spent and who is stuck in its suit
+/proc/amas_is_neutralized(mob/living/person)
+	if(QDELETED(person) || person.stat == DEAD)
+		return TRUE
+	if(!iscarbon(person))
+		return FALSE
+	var/mob/living/carbon/carbon_person = person
+	var/obj/item/organ/brain/protean/core = carbon_person.get_organ_slot(ORGAN_SLOT_BRAIN)
+	return istype(core) && core.dead
