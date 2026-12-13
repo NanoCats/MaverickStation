@@ -175,7 +175,7 @@
 	animate(transform = initial(new_shape.transform), time = 0.1 SECONDS)
 	tf_heart_burst(get_turf(new_shape))
 	new_shape.visible_message(span_userlove("[victim] is now [new_shape]!"))
-	to_chat(victim, span_userlove("You are [new_shape] now. You can still talk. The OOC Safe Word verb lets you out at any time."))
+	to_chat(victim, span_userlove("You are [new_shape] now."))
 	log_combat(user, victim, "turned into [new_shape] ([new_shape.type])", src)
 
 /obj/item/tf_toolgun/proc/try_restore(atom/target, mob/user)
