@@ -29,11 +29,22 @@
 	. = ..()
 	inherent_traits = inherent_traits + list(TRAIT_ADVANCEDTOOLUSER, TRAIT_LITERATE, TRAIT_CAN_STRIP) - list(TRAIT_LIVERLESS_METABOLISM, TRAIT_NOFIRE, TRAIT_RESISTHEAT, TRAIT_NOBLOOD, TRAIT_NO_UNDERWEAR)
 
+// The head and torso match the advanced robotic limbs: dark plating with cyan lights that glow in the dark.
 /obj/item/bodypart/head/robot/android/amas_automaton
+	name = "advanced cyborg head"
+	desc = "A dark plated cyborg head built by Micron Control Systems, made to match its advanced robotic limbs."
+	icon_static = 'modular_~maverick/icons/mob/augmentation/amas_frame.dmi'
+	icon = 'modular_~maverick/icons/mob/augmentation/amas_frame.dmi'
 	bodytype = BODYTYPE_ROBOTIC | BODYTYPE_SYNTHETIC
+	is_emissive = TRUE
 
 /obj/item/bodypart/chest/robot/android/amas_automaton
+	name = "advanced cyborg torso"
+	desc = "A dark plated cyborg torso built by Micron Control Systems, made to match its advanced robotic limbs. It has space for a standard power cell."
+	icon_static = 'modular_~maverick/icons/mob/augmentation/amas_frame.dmi'
+	icon = 'modular_~maverick/icons/mob/augmentation/amas_frame.dmi'
 	bodytype = BODYTYPE_ROBOTIC | BODYTYPE_SYNTHETIC
+	is_emissive = TRUE
 
 // Robotic limbs normally survive a species change. Species limbs must not, or the old limbs stay stuck on the mob.
 /obj/item/bodypart/arm/left/robot/advanced/amas_automaton
