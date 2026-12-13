@@ -137,7 +137,7 @@
 	janitor.check_repairs()
 	TEST_ASSERT(!istype(janitor.current_task, /datum/amas_task/seek_repair), "A healthy unit went for repairs.")
 	janitor.next_repair_check = 0
-	janitor.body.adjustBruteLoss(janitor.body.maxHealth * 0.6)
+	janitor.body.adjust_brute_loss(janitor.body.maxHealth * 0.6)
 	janitor.check_repairs()
 	if(istype(janitor.current_task, /datum/amas_task/seek_repair))
 		TEST_ASSERT_NOTNULL(janitor.current_task.target, "A damaged unit went for repairs with nowhere to go.")
