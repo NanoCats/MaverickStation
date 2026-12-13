@@ -35,6 +35,12 @@
 	var/obj/item/mod/control/pre_equipped/nuclear/modsuit = allocate(/obj/item/mod/control/pre_equipped/nuclear)
 	person.equip_to_slot_if_possible(modsuit, ITEM_SLOT_BACK)
 	TEST_ASSERT_NULL(amas_threat_on(person), "A folded up MODsuit on the back counted as a nuclear operative.")
+	// Switched off, but with its chestplate out, it still shows. A protean wears theirs like this.
+	var/obj/item/chestplate = modsuit.get_part_from_slot(ITEM_SLOT_OCLOTHING)
+	TEST_ASSERT(modsuit.deploy(null, chestplate, instant = TRUE), "The test could not put the MODsuit's chestplate on.")
+	TEST_ASSERT(istype(amas_threat_on(person), /datum/amas_threat/nuclear_operative), "A switched off syndicate MODsuit with its chestplate out did not count as a nuclear operative.")
+	modsuit.retract(null, chestplate, instant = TRUE)
+	TEST_ASSERT_NULL(amas_threat_on(person), "A folded up MODsuit counted as a nuclear operative after its chestplate went back.")
 	modsuit.active = TRUE
 	TEST_ASSERT(istype(amas_threat_on(person), /datum/amas_threat/nuclear_operative), "A deployed syndicate MODsuit did not count as a nuclear operative.")
 

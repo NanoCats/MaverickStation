@@ -42,9 +42,21 @@
 		if(is_type_in_typecache(item, carried) && !is_type_in_typecache(item, not_these) && looks_dangerous(item))
 			return item
 		var/obj/item/mod/control/suit = item
-		if(istype(suit) && suit.active && is_type_in_list(suit.theme, mod_themes))
+		if(istype(suit) && is_type_in_list(suit.theme, mod_themes) && amas_mod_on_show(suit, person))
 			return suit
 	return null
+
+/**
+ * Whether a MODsuit shows on its wearer: switched on, or with any piece out. A protean wears their suit as part of
+ * their body and often never switches it on, but the syndicate plates still show.
+ */
+/proc/amas_mod_on_show(obj/item/mod/control/suit, mob/living/carbon/human/person)
+	if(suit.active)
+		return TRUE
+	for(var/obj/item/part as anything in suit.get_parts())
+		if(part.loc == person)
+			return TRUE
+	return FALSE
 
 /// Whether a carried item is out and dangerous: a switched off energy sword looks like a pen-light
 /datum/amas_threat/proc/looks_dangerous(obj/item/item)
@@ -179,12 +191,13 @@ GLOBAL_LIST_INIT(amas_threats, init_amas_threats())
 	return TRUE
 
 /**
- * A threat callout just went out on the security channel. When the threat calls for a higher alert, the AMAS core asks
- * for it: see request_alert() for when it raises the alert itself.
+ * A threat callout just went out on the security channel. When the threat calls for a higher alert, the AMAS core raises
+ * it at once, unless someone changed the alert by hand a moment ago: see request_alert().
  */
 /datum/controller/subsystem/amas/proc/threat_called_in(callout, atom/where)
 	for(var/datum/amas_threat/threat as anything in GLOB.amas_threats)
 		if(threat.callout != callout || isnull(threat.raises_alert))
 			continue
-		return request_alert(threat.raises_alert, "[LOWER_TEXT(threat.name)] sighted at [AREACOORD(where)]")
+		// A sighting is the whole station's problem: the AMAS core raises it now instead of waiting on the heads
+		return request_alert(threat.raises_alert, "[LOWER_TEXT(threat.name)] sighted at [AREACOORD(where)]", at_once = TRUE)
 	return FALSE

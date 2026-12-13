@@ -98,6 +98,11 @@
 	if(is_hostile_to(offender))
 		hostile_until[offender_ref] = world.time + AMAS_HOSTILE_TIME
 		return
+	// No "watch your fire" for a nuclear operative or a known criminal: they meant it
+	var/datum/amas_threat/threat = amas_threat_on(offender)
+	if(threat || SSamas.stars_on(offender) >= 2)
+		turn_hostile(offender, threat)
+		return
 	if(total >= AMAS_GRIEVANCE_HOSTILE)
 		turn_hostile(offender)
 	else if(total >= AMAS_GRIEVANCE_FIRM)
@@ -114,13 +119,15 @@
 	log_activity("[firm ? "Warned" : "Forgave"] [offender] for hitting [iscyborg(body) ? "this unit" : "me"].")
 
 /// Enough is enough: report the attack and treat the attacker as hostile for a while
-/datum/amas_brain/proc/turn_hostile(mob/living/offender)
+/datum/amas_brain/proc/turn_hostile(mob/living/offender, datum/amas_threat/threat)
 	hostile_until[WEAKREF(offender)] = world.time + AMAS_HOSTILE_TIME
 	if(body.stat == STABLE)
-		body.say(hostile_line(offender), forced = "AMAS hostile")
+		body.say(threat ? threat_attack_line(threat) : hostile_line(offender), forced = "AMAS hostile")
 	log_activity("Hostile to [offender] after repeated attacks.")
 	log_game("AMAS: [body.real_name] turned hostile to [key_name(offender)] at [AREACOORD(body)].")
 	report_attack_on_self(offender)
+	if(threat && ishuman(offender))
+		SSamas.threat_seen(offender, threat)
 	end_task()
 
 /// The attack on us is a crime. Anyone else who saw it reports it. If nobody did, we report it ourselves.
@@ -192,6 +199,13 @@
 	if(department == DEPARTMENT_SCIENCE)
 		return pick("Stop that! I mean it!", "One more time and I'm calling security!")
 	return pick("I said knock it off!", "Do that again and you'll regret it.", "Last warning!")
+
+/// What a body screams when an obvious threat, like a nuclear operative, opens fire on it
+/datum/amas_brain/proc/threat_attack_line(datum/amas_threat/threat)
+	var/place = uppertext(get_area_name(body, TRUE))
+	if(iscyborg(body))
+		return pick("Under fire from [LOWER_TEXT(threat.callout)]. [capitalize(LOWER_TEXT(place))].", "Hostile [LOWER_TEXT(threat.callout)] engaging this unit in [get_area_name(body, TRUE)].")
+	return pick("OH GOD, [threat.callout]! [place]!", "[threat.callout] IN [place]! HELP!", "[threat.callout]! [threat.callout] IN [place]!")
 
 /// What a body says when it has had enough
 /datum/amas_brain/proc/hostile_line(mob/living/offender)
