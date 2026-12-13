@@ -498,7 +498,10 @@
 
 /datum/unit_test/amas_roboticist_hired/Run()
 	var/datum/job/janitor = SSjob.get_job_type(/datum/job/janitor)
-	var/mob/living/carbon/human/broken = create_amas_automaton(run_loc_floor_bottom_left, janitor)
+	// On the station, so the watchdogs count it
+	var/turf/station_spot = get_safe_random_station_turf_equal_weight()
+	TEST_ASSERT(station_spot, "No station floor to test on.")
+	var/mob/living/carbon/human/broken = create_amas_automaton(station_spot, janitor)
 	allocated += broken
 	var/datum/amas_brain/janitor_brain = new /datum/amas_brain/janitor(broken, run_loc_floor_bottom_left, null, janitor)
 	janitor_brain.paused = TRUE
@@ -567,11 +570,14 @@
 	var/datum/amas_brain/robotics/fixer_brain = new(fixer, run_loc_floor_bottom_left, null, roboticist)
 	fixer_brain.paused = TRUE
 
-	var/mob/living/carbon/human/broken = create_amas_automaton(run_loc_floor_top_right, paramedic)
+	// On the station, so the watchdogs count them
+	var/turf/station_spot = get_safe_random_station_turf_equal_weight()
+	TEST_ASSERT(station_spot, "No station floor to test on.")
+	var/mob/living/carbon/human/broken = create_amas_automaton(station_spot, paramedic)
 	allocated += broken
 	broken.mind_initialize()
 	broken.death()
-	var/mob/living/carbon/human/dead = allocate(/mob/living/carbon/human/consistent, get_step(run_loc_floor_top_right, WEST))
+	var/mob/living/carbon/human/dead = allocate(/mob/living/carbon/human/consistent, station_spot)
 	dead.mind_initialize()
 	dead.death()
 
