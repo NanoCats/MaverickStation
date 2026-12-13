@@ -158,10 +158,13 @@
 
 /**
  * Whether a dead body needs fetching: lying out somewhere, not already in a morgue tray or a bag.
- * Dead crew count, and so do dead automatons, which go to Robotics for repair.
+ * Dead crew count, and so do dead or broken down automatons and synths, which go to Robotics for repair.
  */
 /proc/amas_needs_recovery(mob/living/carbon/human/body)
-	if(!istype(body) || body.stat != DEAD || !isturf(body.loc))
+	if(!istype(body) || !isturf(body.loc))
+		return FALSE
+	// A synthetic body knocked out of action is carried to Robotics too. It will not get up on its own.
+	if(body.stat != DEAD && !(body.stat >= HARD_CRIT && amas_is_robotic(body)))
 		return FALSE
 	var/automaton = (body in SSamas.automatons)
 	if(isnull(body.mind) && !automaton)
@@ -256,8 +259,19 @@
 	// A prisoner laid out in the brig infirmary is the brig physician's to revive
 	if(leaves_for_brig_physician(body))
 		return FALSE
+	// A machine goes to Robotics. Without the access to get in, leave it for the roboticist instead of grabbing it,
+	// walking into a locked door and letting go again.
+	if(amas_is_robotic(body) && !can_enter_robotics())
+		return FALSE
 	// Someone else is already dragging this one
 	return isnull(body.pulledby) || body.pulledby == brain.body
+
+/// Whether our body can get into Robotics to drop off a machine
+/datum/amas_task/recover_body/proc/can_enter_robotics()
+	if(iscyborg(brain.body))
+		return TRUE
+	var/obj/item/card/id/id_card = brain.body.get_idcard()
+	return !isnull(id_card) && (ACCESS_ROBOTICS in id_card.GetAccess())
 
 /datum/amas_task/recover_body/pick_target()
 	. = ..()
@@ -265,7 +279,10 @@
 		patient = target
 
 /datum/amas_task/recover_body/still_needed()
-	if(QDELETED(patient) || patient.stat != DEAD)
+	if(QDELETED(patient))
+		return FALSE
+	// Dead, or a machine knocked out of action on its way to Robotics
+	if(patient.stat != DEAD && !(patient.stat >= HARD_CRIT && amas_is_robotic(patient)))
 		return FALSE
 	if(stage == RECOVERY_MORGUE)
 		return !QDELETED(destination) && isturf(patient.loc)
@@ -476,15 +493,20 @@
 /datum/amas_task/recover_body/proc/find_robotics_spot(mob/living/worker)
 	var/atom/best
 	var/best_distance = INFINITY
-	for(var/obj/candidate in world)
-		if(!istype(candidate, /obj/structure/table/optable) && !istype(candidate, /obj/structure/bed))
+	// Look through the Robotics rooms only. Searching every object in the world stalls the server.
+	for(var/area/station/science/robotics/robotics in GLOB.areas)
+		if(!amas_in_robotics(robotics))
 			continue
-		if(candidate.z != worker.z || !amas_in_robotics(candidate) || !brain.is_reachable(candidate) || amas_spot_taken(candidate, worker, patient))
-			continue
-		var/distance = get_dist(worker, candidate)
-		if(distance < best_distance)
-			best_distance = distance
-			best = candidate
+		for(var/turf/open/floor/spot in robotics.get_turfs_by_zlevel(worker.z))
+			for(var/obj/candidate in spot)
+				if(!istype(candidate, /obj/structure/table/optable) && !istype(candidate, /obj/structure/bed))
+					continue
+				if(!brain.is_reachable(candidate) || amas_spot_taken(candidate, worker, patient))
+					continue
+				var/distance = get_dist(worker, candidate)
+				if(distance < best_distance)
+					best_distance = distance
+					best = candidate
 	if(best)
 		return best
 	for(var/area/station/science/robotics/robotics in GLOB.areas)

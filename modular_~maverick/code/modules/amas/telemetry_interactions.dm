@@ -78,7 +78,7 @@
 /datum/amas_brain/on_body_examined(datum/source, mob/user, list/examine_list)
 	. = ..()
 	if(SSamas.interaction_log_path && user?.client)
-		amas_note("EXAMINED [amas_note_who(body)] by [user.real_name], doing: [doing_text]")
+		amas_note("EXAMINED [amas_note_who(body)] by [user.real_name], doing: [doing_now()]")
 
 /datum/controller/subsystem/amas/crime_seen(mob/living/offender, crime, crime_stars, atom/victim, callout)
 	. = ..()
@@ -102,7 +102,7 @@
 		for(var/datum/amas_brain/brain as anything in all_brains())
 			if(QDELETED(brain.body) || brain.body.z != player.z || get_dist(brain.body, player) > AMAS_DOZE_RANGE)
 				continue
-			amas_note("    [amas_note_who(brain.body)] [get_dist(brain.body, player)] tiles away, [round(brain.body.health / max(brain.body.maxHealth, 1) * 100)]%: [brain.doing_text]")
+			amas_note("    [amas_note_who(brain.body)] [get_dist(brain.body, player)] tiles away, [round(brain.body.health / max(brain.body.maxHealth, 1) * 100)]%: [brain.doing_now()]")
 
 ADMIN_VERB(amas_interaction_telemetry, R_ADMIN, "AMAS Interaction Telemetry", "Record what players do to AMAS units and what the units decide, to amas_interactions.log in the round's log folder.", ADMIN_CATEGORY_DEBUG)
 	var/on = !!SSamas.interaction_log_path

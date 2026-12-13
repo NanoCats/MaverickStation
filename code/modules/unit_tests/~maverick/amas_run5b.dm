@@ -454,3 +454,146 @@
 	qdel(run)
 	TEST_ASSERT(isnull(SSamas.strike_shuttle), "The strike shuttle was not cleared.")
 	amas_test_reset_wanted()
+
+/// The macro recorder writes walks, clicks, UI changes and notes as JSON lines.
+/datum/unit_test/amas_macro_recorder
+
+/datum/unit_test/amas_macro_recorder/Run()
+	var/turf/start = run_loc_floor_bottom_left
+	var/mob/living/carbon/human/recorder = allocate(/mob/living/carbon/human/consistent, start)
+	var/obj/structure/closet/box = allocate(/obj/structure/closet, locate(start.x + 4, start.y, start.z))
+	var/datum/amas_macro/macro = new(null, "Test: open a closet", recorder)
+	for(var/i in 1 to 3)
+		recorder.Move(get_step(recorder, EAST), EAST)
+	TEST_ASSERT_EQUAL(recorder.x, start.x + 3, "The test body did not walk.")
+	macro.note_click(box, "left=1;shift=1")
+	var/list/before = macro.flatten(list("mode" = "scrubbing", "vents" = list(list("name" = "Vent", "on" = 1, "pressure" = 101.3))))
+	var/list/after = macro.flatten(list("mode" = "siphon", "vents" = list(list("name" = "Vent", "on" = 0, "pressure" = 101.3))))
+	macro.note_ui(box, "mode", list("mode" = "siphon"), before, after)
+	macro.add_note("Set the scrubbers to siphon.")
+	macro.stop(offer_download = FALSE)
+	TEST_ASSERT(macro.stopped, "The recording did not stop.")
+	TEST_ASSERT(fexists(macro.file_path), "No log file was written.")
+
+	var/list/kinds = list()
+	var/list/by_kind = list()
+	for(var/line in macro.events)
+		var/list/event = json_decode(line)
+		kinds += event["ev"]
+		by_kind[event["ev"]] = event
+	TEST_ASSERT_EQUAL(jointext(kinds, ","), "start,move,click,ui,note,stop", "The events came out in the wrong order.")
+	TEST_ASSERT_EQUAL(by_kind["move"]["steps"], 3, "The walk was not three steps.")
+	TEST_ASSERT_EQUAL(length(by_kind["move"]["path"]), 4, "The walk path is missing tiles.")
+	TEST_ASSERT(SHIFT_CLICK in by_kind["click"]["mods"], "The shift modifier was not noted.")
+	TEST_ASSERT_EQUAL(by_kind["click"]["target"]["type"], "[/obj/structure/closet]", "The click target is wrong.")
+	TEST_ASSERT_EQUAL(by_kind["click"]["target"]["dist"], 1, "The distance to the target is wrong.")
+	var/list/changed = by_kind["ui"]["changed"]
+	TEST_ASSERT(changed["mode"], "The UI mode change was not noted.")
+	TEST_ASSERT(changed["vents.1.on"], "The nested vent change was not noted.")
+	TEST_ASSERT(!changed["vents.1.pressure"], "An unchanged value was noted as changed.")
+	TEST_ASSERT_EQUAL(by_kind["stop"]["events"]["click"], 1, "The stop summary miscounted clicks.")
+
+/// A broken down automaton in a hall gets carried to Robotics and gets a roboticist hired, and a dead cyborg is fixed where it lies.
+/datum/unit_test/amas_roboticist_hired
+
+/datum/unit_test/amas_roboticist_hired/Run()
+	var/datum/job/janitor = SSjob.get_job_type(/datum/job/janitor)
+	// On the station, so the watchdogs count it
+	var/turf/station_spot = get_safe_random_station_turf_equal_weight()
+	TEST_ASSERT(station_spot, "No station floor to test on.")
+	var/mob/living/carbon/human/broken = create_amas_automaton(station_spot, janitor)
+	allocated += broken
+	var/datum/amas_brain/janitor_brain = new /datum/amas_brain/janitor(broken, run_loc_floor_bottom_left, null, janitor)
+	janitor_brain.paused = TRUE
+	TEST_ASSERT(!amas_needs_recovery(broken), "A working automaton needed recovery.")
+	broken.set_stat(HARD_CRIT)
+	TEST_ASSERT(amas_needs_recovery(broken), "An automaton out of action in a hall was left for nobody.")
+
+	var/datum/amas_watchdog/robotics/watchdog = new
+	TEST_ASSERT_EQUAL(watchdog.measure(), 0, "The robotics watchdog did not count a broken down automaton: [watchdog.status_text]")
+	TEST_ASSERT(findtext(watchdog.status_text, "broken down"), "The status does not say a machine is broken down out on the station: [watchdog.status_text]")
+	broken.set_stat(STABLE)
+	qdel(watchdog)
+
+	var/mob/living/silicon/robot/model/janitor/borg = allocate(/mob/living/silicon/robot/model/janitor, run_loc_floor_top_right)
+	borg.death()
+	TEST_ASSERT(!amas_in_robotics(borg), "The test cyborg is in Robotics.")
+	TEST_ASSERT(amas_needs_repair(borg), "A dead cyborg outside Robotics was not on the roboticist's list.")
+
+/// A unit walking to work in another room says it is on the way, and a diagnostic HUD shows what it is doing.
+/datum/unit_test/amas_on_the_way
+
+/datum/unit_test/amas_on_the_way/Run()
+	var/turf/start = run_loc_floor_bottom_left
+	var/datum/amas_brain/generic/walker = amas_test_responder(start, /datum/job/assistant, /datum/amas_brain/generic)
+	allocated += walker.body
+	var/datum/amas_task/patrol/task = new(walker)
+	walker.current_task = task
+	task.target = locate(start.x + 3, start.y, start.z)
+	walker.set_doing("Patrolling (test)")
+	TEST_ASSERT(!walker.travelling(), "A unit in the same room as its work counted as on the way.")
+	TEST_ASSERT_EQUAL(walker.doing_now(), "Patrolling (test)", "The activity text changed while not travelling.")
+	var/area/elsewhere = GLOB.areas_by_type[/area/station/hallway/primary/central] || GLOB.areas_by_type[/area/station/commons/dorms]
+	TEST_ASSERT(elsewhere, "No other area to test with.")
+	var/turf/far = locate(start.x + 3, start.y + 3, start.z)
+	var/area/old_area = far.loc
+	far.change_area(old_area, elsewhere)
+	task.target = far
+	TEST_ASSERT(walker.travelling(), "A unit walking to another room did not count as on the way.")
+	TEST_ASSERT(findtext(walker.doing_now(), "On the way to"), "The activity text did not say the unit is on the way: [walker.doing_now()]")
+	TEST_ASSERT(findtext(walker.brief_status(), "On the way"), "The brief status did not say the unit is on the way: [walker.brief_status()]")
+	far.change_area(elsewhere, old_area)
+
+	var/mob/living/carbon/human/looker = allocate(/mob/living/carbon/human/consistent, locate(start.x + 1, start.y, start.z))
+	var/list/plain = list()
+	walker.on_body_examined(walker.body, looker, plain)
+	TEST_ASSERT(!findtext(jointext(plain, " "), "Diagnostic readout"), "Someone without a diagnostic HUD read the unit's program.")
+	ADD_TRAIT(looker, TRAIT_DIAGNOSTIC_HUD, TRAIT_GENERIC)
+	var/list/with_hud = list()
+	walker.on_body_examined(walker.body, looker, with_hud)
+	TEST_ASSERT(findtext(jointext(with_hud, " "), "Diagnostic readout"), "A diagnostic HUD did not show what the unit is doing.")
+	walker.current_task = null
+	qdel(task)
+
+/// A paramedic without Robotics access leaves broken machines alone, and the roboticist fetches them instead.
+/datum/unit_test/amas_roboticist_fetches
+
+/datum/unit_test/amas_roboticist_fetches/Run()
+	var/datum/job/paramedic = SSjob.get_job_type(/datum/job/paramedic)
+	var/datum/job/roboticist = SSjob.get_job_type(/datum/job/roboticist)
+	var/mob/living/carbon/human/medic = create_amas_automaton(run_loc_floor_bottom_left, paramedic)
+	allocated += medic
+	var/datum/amas_brain/paramedic/medic_brain = new(medic, run_loc_floor_bottom_left, null, paramedic)
+	medic_brain.paused = TRUE
+	var/mob/living/carbon/human/fixer = create_amas_automaton(get_step(run_loc_floor_bottom_left, NORTH), roboticist)
+	allocated += fixer
+	var/datum/amas_brain/robotics/fixer_brain = new(fixer, run_loc_floor_bottom_left, null, roboticist)
+	fixer_brain.paused = TRUE
+
+	// On the station, so the watchdogs count them
+	var/turf/station_spot = get_safe_random_station_turf_equal_weight()
+	TEST_ASSERT(station_spot, "No station floor to test on.")
+	var/mob/living/carbon/human/broken = create_amas_automaton(station_spot, paramedic)
+	allocated += broken
+	broken.mind_initialize()
+	broken.death()
+	var/mob/living/carbon/human/dead = allocate(/mob/living/carbon/human/consistent, station_spot)
+	dead.mind_initialize()
+	dead.death()
+
+	var/datum/amas_task/recover_body/medic_task = new(medic_brain)
+	TEST_ASSERT(!medic_task.can_enter_robotics(), "A paramedic has Robotics access, so this test proves nothing.")
+	TEST_ASSERT(!medic_task.needs_job(broken), "A paramedic who cannot get into Robotics went for a broken machine.")
+	TEST_ASSERT(medic_task.needs_job(dead), "The paramedic left a dead crew member lying out.")
+	qdel(medic_task)
+
+	var/datum/amas_task/recover_body/machine/fixer_task = new(fixer_brain)
+	TEST_ASSERT(fixer_task.can_enter_robotics(), "A roboticist has no Robotics access.")
+	TEST_ASSERT(fixer_task.needs_job(broken), "The roboticist did not go for a broken machine.")
+	TEST_ASSERT(!fixer_task.needs_job(dead), "The roboticist went to fetch an organic body.")
+	qdel(fixer_task)
+
+	var/datum/amas_watchdog/body_recovery/recovery = new
+	recovery.measure()
+	TEST_ASSERT(findtext(recovery.status_text, "1 person"), "Body recovery counted the broken machine as well: [recovery.status_text]")
+	qdel(recovery)

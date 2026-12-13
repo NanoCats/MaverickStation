@@ -166,6 +166,12 @@
 	if(body.stat == DEAD || body.client)
 		return
 	examine_list += span_notice(examine_line())
+	if(reads_diagnostics(user))
+		examine_list += span_notice("<b>Diagnostic readout:</b> [doing_now()].")
+
+/// Whether someone examining the body can read what its program is doing: a diagnostic HUD, a silicon, or an observer
+/datum/amas_brain/proc/reads_diagnostics(mob/user)
+	return HAS_TRAIT(user, TRAIT_DIAGNOSTIC_HUD) || issilicon(user) || isobserver(user)
 
 /// The line examine shows in place of "catatonic" or "stand-by mode"
 /datum/amas_brain/proc/examine_line()
@@ -178,9 +184,25 @@
 	if(body.stat == DEAD)
 		return "Destroyed"
 	if(current_task)
-		return current_task.brief()
+		return travelling() ? "On the way: [current_task.brief()]" : current_task.brief()
 	var/reason_at = findtext(doing_text, " (")
 	return reason_at ? copytext(doing_text, 1, reason_at) : doing_text
+
+/// Whether the body is still walking to its task's target in another room
+/datum/amas_brain/proc/travelling()
+	var/atom/target = current_task?.target
+	if(!isatom(target) || QDELETED(body) || body.stat == DEAD)
+		return FALSE
+	var/turf/there = get_turf(target)
+	if(!there || get_dist(body, there) <= 1)
+		return FALSE
+	return get_area(body) != get_area(there)
+
+/// What the body is doing right now, for panels and logs. Says so when it is still on its way to the work.
+/datum/amas_brain/proc/doing_now()
+	if(!travelling())
+		return doing_text
+	return "On the way to [get_area_name(current_task.target, TRUE)], now in [get_area_name(body, TRUE)]: [doing_text]"
 
 /// Adds a line to the activity log
 /datum/amas_brain/proc/log_activity(text)
