@@ -334,6 +334,7 @@
 		// Plain tablet config: head and captain configs want more colors and crash the renderer with two
 		pda.set_greyscale(BIMBO_PDA_COLORS, /datum/greyscale_config/tablet)
 		pda.imprint_id(holder.real_name, BIMBO_ID_ASSIGNMENT)
+		pda.device_theme = PDA_THEME_BIMBO
 
 /**
  * Plain cards turn LustWish black. Gold cards stay gold, as proof of how you got there.

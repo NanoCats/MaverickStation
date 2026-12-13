@@ -1,0 +1,20 @@
+/**
+ * Bimbo PDA theme. Bright pink, with a big heart where the Bird theme has its crow.
+ * Built on the same few variables as the Bird theme, so it covers every NtOS program.
+ */
+
+.theme-ntos_bimbo:root {
+  // Base
+  --color-base: hsl(327, 90%, 45%);
+  --color-primary: hsl(327, 100%, 58%);
+  --color-action: hsl(320, 100%, 84%);
+  --base-gradient-spread: 6;
+
+  // Components
+  --button-color-transparent: var(--color-action);
+  --tooltip-background-lightness: 33;
+
+  .Layout__content {
+    background-image: url('../../assets/bg-heart.svg');
+  }
+}

@@ -6,6 +6,7 @@
  * The body changes happen on the matching line, and the people nearby see them happen, clothes or no clothes.
  * Twelve stages, then the reality overwrite. From a hardcore quirk spawn, the blackout lands at one minute.
  *
+ * A pink glow builds on the holder the whole way through (bimbo_onset_glow.dm).
  * The lewd lines only go to the holder. Hardcore needs the bimbo quirk (an ERP quirk) or the bimbofication pref.
  */
 /datum/component/bimbo
@@ -18,7 +19,12 @@
 	var/mob/living/carbon/human/holder = parent
 	if(holder.stat == DEAD)
 		transforming = FALSE
+		stop_onset_glow()
 		return
+	if(stage < 12)
+		update_onset_glow(stage)
+	else
+		flare_onset_glow()
 	var/obj/item/clothing/under/uniform = holder.w_uniform
 	switch(stage)
 		if(1)
@@ -186,6 +192,7 @@
 
 /datum/component/bimbo/proc/finish_hardcore_onset()
 	transforming = FALSE
+	stop_onset_glow()
 	var/mob/living/carbon/human/holder = parent
 	if(holder.stat == DEAD)
 		return

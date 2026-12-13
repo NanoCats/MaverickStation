@@ -142,7 +142,7 @@
 	name = "Confused (Bimbo)"
 	desc = "How am I supposed to use this stupid thing?"
 	icon = 'modular_~maverick/icons/hud/bimbo_alert.dmi'
-	icon_state = "bimbo_heat"
+	icon_state = "bimbo_confused"
 
 /// Taking real damage snaps you out of it for a while, so you are never completely defenseless
 /datum/component/bimbo

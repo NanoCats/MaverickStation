@@ -185,3 +185,7 @@
 #define BIMBO_UI_STYLE 'modular_~maverick/icons/hud/screen_bimbo.dmi'
 /// Arousal added by the lewd stages of the hardcore onset
 #define BIMBO_ONSET_AROUSAL 25
+
+/// Bimbo PDA theme. The value must match the tgui theme class (tgui/packages/tgui/styles/themes/ntos_bimbo.scss).
+#define PDA_THEME_BIMBO "ntos_bimbo"
+#define PDA_THEME_BIMBO_NAME "Bimbo"
