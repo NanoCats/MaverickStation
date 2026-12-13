@@ -68,8 +68,8 @@
 
 	// Copies of one gun on a rack stack on a diagonal, like a mapped rack
 	amas_arrange_shelf(gun_shelf)
-	var/list/offsets = list("[gun_one.pixel_x],[gun_one.pixel_y]", "[gun_two.pixel_x],[gun_two.pixel_y]")
-	TEST_ASSERT(("0,0" in offsets) && ("4,4" in offsets), "Two lasers on a rack were laid out at [offsets.Join(" and ")].")
+	var/list/laid_out = list("[gun_one.pixel_x],[gun_one.pixel_y]", "[gun_two.pixel_x],[gun_two.pixel_y]")
+	TEST_ASSERT(("0,0" in laid_out) && ("4,4" in laid_out), "Two lasers on a rack were laid out at [laid_out.Join(" and ")].")
 
 	// The stray gun goes to the gun rack, and the rack is laid out in a neat row
 	task = new(warden)
