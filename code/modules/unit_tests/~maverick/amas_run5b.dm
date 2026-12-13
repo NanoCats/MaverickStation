@@ -168,3 +168,15 @@
 	var/obj/item/seeds/nettle/planted = new(tray)
 	tray.set_seed(planted)
 	TEST_ASSERT(!amas_tray_weedy(tray), "A nettle someone planted counted as weeds.")
+
+/// An automaton on the manifest has no mind, and upstream code that lists crew minds must not trip over its record
+/datum/unit_test/amas_records_no_mind
+
+/datum/unit_test/amas_records_no_mind/Run()
+	var/datum/amas_brain/janitor/janitor = amas_test_responder(run_loc_floor_bottom_left, /datum/job/janitor, /datum/amas_brain/janitor)
+	allocated += janitor.body
+	janitor.paused = TRUE
+	amas_add_records(janitor.body)
+	var/list/minds = get_crewmember_minds()
+	TEST_ASSERT(!(null in minds), "The crew mind list picked up a null from an automaton's record.")
+	GLOB.manifest.remove(janitor.body.real_name)
