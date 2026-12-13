@@ -82,6 +82,7 @@
 		return
 	var/mob/living/suspect = find_suspect()
 	if(isnull(suspect))
+		check_wildlife()
 		return
 	var/datum/amas_task/arrest/arrest = current_task
 	if(istype(arrest))
@@ -96,6 +97,21 @@
 	arrest.set_suspect(suspect)
 	give_task(arrest)
 	body.say(halt_line(suspect), forced = "AMAS security")
+
+/// With no suspect in sight, goes after any dangerous creature we can see
+/datum/amas_brain/security/proc/check_wildlife()
+	if(istype(current_task, /datum/amas_task/arrest) || istype(current_task, /datum/amas_task/cull_wildlife))
+		return
+	if(istype(current_task, /datum/amas_task/recharge) && get_charge_percent() < AMAS_RECHARGE_URGENT)
+		return
+	var/mob/living/creature = closest_dangerous_wildlife()
+	if(isnull(creature))
+		return
+	var/datum/amas_task/cull_wildlife/cull = new(src)
+	cull.set_creature(creature)
+	give_task(cull)
+	log_activity("Going after [creature].")
+	body.say(iscyborg(body) ? pick("Hostile lifeform detected. Engaging.", "Biological threat. Neutralizing.") : pick("Something's loose! I'm on it!", "Get back, I've got it!", "Hostile critter! Taking it down!"), forced = "AMAS security")
 
 /// How badly we want someone: their stars, or three for someone who attacked us
 /datum/amas_brain/security/proc/priority_of(mob/living/person)
@@ -236,12 +252,33 @@
 			return TRUE
 	return FALSE
 
+/// What we shout on spotting a suspect. The higher their stars, the less patient it sounds.
 /datum/amas_brain/security/proc/halt_line(mob/living/suspect)
 	if(kill_on_sight(suspect))
 		return iscyborg(body) ? "Lethal force authorized." : pick("Target sighted. Open fire!", "There they are! Take them down!")
+	var/stars = SSamas.stars_on(suspect)
+	if(stars >= AMAS_STARS_LETHAL)
+		if(iscyborg(body))
+			return pick("Armed suspect. Lethal force authorized on resistance.", "Final warning. Surrender or be neutralized.")
+		return pick("Drop the weapon or we drop you!", "On the ground or you're dead!", "Last chance. Hands up, now!", "Give me a reason. Go on.")
+	if(stars >= 2)
+		if(iscyborg(body))
+			return pick("Wanted suspect identified. Surrender immediately.", "Resistance will be met with force.")
+		return pick("Security! Drop it and get down!", "Don't even think about running!", "You're under arrest. Don't make this harder.", "Face down on the floor, now!")
 	if(iscyborg(body))
 		return pick("Halt! Security!", "Stop right there, criminal scum!", "Do not resist. You are under arrest.")
 	return pick("Freeze! Security!", "Stop right there!", "Hands where I can see them!", "On the ground, now!")
+
+/// No "easy there" for a known criminal: a wanted suspect who hits us gets the hostile line
+/datum/amas_brain/security/friendly_fire_line(mob/living/offender)
+	if(SSamas.stars_on(offender) >= 2)
+		return hostile_line(offender)
+	return ..()
+
+/datum/amas_brain/security/firm_warning_line(mob/living/offender)
+	if(SSamas.stars_on(offender) >= 2)
+		return hostile_line(offender)
+	return ..()
 
 /datum/amas_brain/security/witness_line(mob/living/offender, crime)
 	return iscyborg(body) ? "Infraction recorded." : "I saw that!"
