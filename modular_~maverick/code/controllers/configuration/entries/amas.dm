@@ -38,3 +38,8 @@
 	integer = FALSE
 	min_val = -30
 	max_val = 12
+
+/// How many murder charges mark someone irredeemable: left dead by AMAS medics for the rest of the round. 0 means murders alone never do.
+/datum/config_entry/number/maverick_amas_irredeemable_kills
+	default = 3
+	min_val = 0

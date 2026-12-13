@@ -5,21 +5,27 @@
 	TEST_ASSERT_EQUAL(GLOB.amas_job_brains[/datum/job/security_medic], /datum/amas_brain/paramedic/brig_physician, "Brig physicians do not get the brig physician brain.")
 	TEST_ASSERT_NOTNULL(SSamas.watchdogs[/datum/amas_watchdog/brig_medical], "There is no brig medical watchdog.")
 
-	// Three murders, or six stars, and nobody brings you back
+	// Enough murders make you irredeemable for the round, and nobody brings you back
+	var/kills = amas_irredeemable_kills()
+	TEST_ASSERT(kills > 0, "The irredeemable murder count is off, so this test cannot run.")
 	var/mob/living/carbon/human/consistent/killer = allocate(/mob/living/carbon/human/consistent)
 	var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(killer)
 	entry.stars = 4
 	TEST_ASSERT(amas_is_criminal(killer), "A four star suspect did not count as a criminal.")
 	TEST_ASSERT(!amas_leave_dead(killer), "Someone with no murders was left dead.")
-	for(var/i in 1 to AMAS_LEAVE_DEAD_KILLS - 1)
+	for(var/i in 1 to kills - 1)
 		entry.charges += "[round_timestamp()] Murder (test)"
 	entry.charges += "[round_timestamp()] Assault (test)"
-	TEST_ASSERT_EQUAL(amas_murder_count(killer), AMAS_LEAVE_DEAD_KILLS - 1, "Murder charges were miscounted.")
+	TEST_ASSERT_EQUAL(amas_murder_count(killer), kills - 1, "Murder charges were miscounted.")
 	TEST_ASSERT(!amas_leave_dead(killer), "Someone below the murder limit was left dead.")
-	entry.charges += "[round_timestamp()] Murder of an officer (test)"
-	TEST_ASSERT(amas_leave_dead(killer), "Someone with [AMAS_LEAVE_DEAD_KILLS] murders was not left dead.")
-	SSamas.wanted -= entry
-	qdel(entry)
+	entry.add_charge("Murder of an officer", 3, "test")
+	TEST_ASSERT(amas_is_irredeemable(killer), "Someone with [kills] murders was not marked irredeemable.")
+	TEST_ASSERT(amas_leave_dead(killer), "An irredeemable killer was not left dead.")
+	// It is for good: clearing their stars and charges changes nothing
+	entry.clear("test")
+	TEST_ASSERT(!(entry in SSamas.wanted), "The cleared wanted entry is still on the wanted list.")
+	TEST_ASSERT(amas_leave_dead(killer), "Clearing an irredeemable killer's record brought them back into the fold.")
+	SSamas.irredeemable_names -= killer.real_name
 
 	var/area/infirmary = GLOB.areas_by_type[/area/station/security/medical]
 	if(isnull(infirmary))

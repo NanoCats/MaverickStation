@@ -5,7 +5,7 @@
  * instead of in medbay. It patches up anyone in a bad way inside security, and treats hurt officers who come to the
  * brig infirmary, welding up the frames of security automatons and cyborgs.
  *
- * Someone with enough blood on their hands is left dead: see amas_leave_dead().
+ * Someone irredeemable is left dead: see security/irredeemable.dm.
  */
 /datum/amas_brain/paramedic/brig_physician
 	name = "Brig physician automaton"
@@ -37,29 +37,16 @@
 
 /// How many people AMAS has charged this person with killing
 /proc/amas_murder_count(mob/living/person)
-	var/datum/amas_wanted/entry = SSamas.find_wanted(person)
-	if(isnull(entry))
-		return 0
-	. = 0
-	for(var/charge in entry.charges)
-		// Charges read "hh:mm:ss Crime (reporter)"
-		var/crime_start = findtext(charge, " ") + 1
-		if(findtext(charge, "Murder", crime_start, crime_start + length("Murder")))
-			.++
+	return amas_count_murders(SSamas.find_wanted(person))
 
-/// Whether this person is left dead: the Justice Enforcer Team was sent for them, or they killed enough people
+/// Whether this person is left dead: they are irredeemable. See security/irredeemable.dm.
 /proc/amas_leave_dead(mob/living/person)
-	var/datum/amas_wanted/entry = SSamas.find_wanted(person)
-	if(isnull(entry))
-		return FALSE
-	return entry.locked_on || amas_murder_count(person) >= AMAS_LEAVE_DEAD_KILLS
+	SSamas.check_irredeemable(SSamas.find_wanted(person))
+	return amas_is_irredeemable(person)
 
 /// Why someone is left dead, for the activity log
 /proc/amas_leave_dead_reason(mob/living/person)
-	var/datum/amas_wanted/entry = SSamas.find_wanted(person)
-	if(entry?.locked_on)
-		return "six stars"
-	return "charged with [amas_murder_count(person)] murders"
+	return "irredeemable, [amas_irredeemable_reason(person) || "for reasons unknown"]"
 
 /// Whether a brig physician is on duty aboard the station: a player, or one of our automatons. The asker does not count.
 /proc/amas_brig_physician_on_duty(mob/living/asker)

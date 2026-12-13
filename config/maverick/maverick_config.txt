@@ -54,6 +54,10 @@ MAVERICK_FINE_EVASION_MINUTES 10
 ## make no new ones, then turn in their gear and leave.
 MAVERICK_AMAS_SECURITY_HANDOFF_SECONDS 60
 
+## How many murder charges make someone irredeemable. They stay that way for the rest of the round, whatever happens to
+## their stars or record, and AMAS medics leave them dead. Six stars does it too. 0 means murders alone never do.
+MAVERICK_AMAS_IRREDEEMABLE_KILLS 3
+
 ## Uncomment to record how players and AMAS units fight (reaction time, hit rate, pace, time to down, damage taken)
 ## to amas_combat.log in the round's log folder. Used to tune the AMAS skill range. Costs some CPU, so test builds only.
 ## Admins can also switch it on mid round with "AMAS Combat Telemetry".

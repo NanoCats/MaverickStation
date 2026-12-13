@@ -68,8 +68,6 @@
 #define AMAS_RECORE_TIME (10 SECONDS)
 /// How long AMAS waits before looking for a refactory again after finding none
 #define AMAS_RECORE_RETRY_TIME (2 MINUTES)
-/// Someone charged with this many murders is left dead instead of revived for the brig
-#define AMAS_LEAVE_DEAD_KILLS 3
 /// A security body below this share of its health goes to the brig infirmary while a brig physician is on duty
 #define AMAS_SEC_REPORT_HEALTH 0.6
 /// A security body waiting in the brig infirmary goes back to work once it is back to this share of its health

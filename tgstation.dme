@@ -10885,6 +10885,7 @@
 #include "modular_~maverick\code\modules\amas\security\enforcer.dm"
 #include "modular_~maverick\code\modules\amas\security\hostility.dm"
 #include "modular_~maverick\code\modules\amas\security\hud.dm"
+#include "modular_~maverick\code\modules\amas\security\irredeemable.dm"
 #include "modular_~maverick\code\modules\amas\security\music.dm"
 #include "modular_~maverick\code\modules\amas\security\off_duty.dm"
 #include "modular_~maverick\code\modules\amas\security\response.dm"
