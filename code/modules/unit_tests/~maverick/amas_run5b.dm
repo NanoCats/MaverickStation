@@ -492,3 +492,27 @@
 	TEST_ASSERT(changed["vents.1.on"], "The nested vent change was not noted.")
 	TEST_ASSERT(!changed["vents.1.pressure"], "An unchanged value was noted as changed.")
 	TEST_ASSERT_EQUAL(by_kind["stop"]["events"]["click"], 1, "The stop summary miscounted clicks.")
+
+/// A broken down automaton in a hall gets carried to Robotics and gets a roboticist hired, and a dead cyborg is fixed where it lies.
+/datum/unit_test/amas_roboticist_hired
+
+/datum/unit_test/amas_roboticist_hired/Run()
+	var/datum/job/janitor = SSjob.get_job_type(/datum/job/janitor)
+	var/mob/living/carbon/human/broken = create_amas_automaton(run_loc_floor_bottom_left, janitor)
+	allocated += broken
+	var/datum/amas_brain/janitor_brain = new /datum/amas_brain/janitor(broken, run_loc_floor_bottom_left, null, janitor)
+	janitor_brain.paused = TRUE
+	TEST_ASSERT(!amas_needs_recovery(broken), "A working automaton needed recovery.")
+	broken.set_stat(HARD_CRIT)
+	TEST_ASSERT(amas_needs_recovery(broken), "An automaton out of action in a hall was left for nobody.")
+
+	var/datum/amas_watchdog/robotics/watchdog = new
+	TEST_ASSERT_EQUAL(watchdog.measure(), 0, "The robotics watchdog did not count a broken down automaton: [watchdog.status_text]")
+	TEST_ASSERT(findtext(watchdog.status_text, "broken down"), "The status does not say a machine is broken down out on the station: [watchdog.status_text]")
+	broken.set_stat(STABLE)
+	qdel(watchdog)
+
+	var/mob/living/silicon/robot/model/janitor/borg = allocate(/mob/living/silicon/robot/model/janitor, run_loc_floor_top_right)
+	borg.death()
+	TEST_ASSERT(!amas_in_robotics(borg), "The test cyborg is in Robotics.")
+	TEST_ASSERT(amas_needs_repair(borg), "A dead cyborg outside Robotics was not on the roboticist's list.")

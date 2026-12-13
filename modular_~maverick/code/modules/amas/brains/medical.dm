@@ -158,10 +158,13 @@
 
 /**
  * Whether a dead body needs fetching: lying out somewhere, not already in a morgue tray or a bag.
- * Dead crew count, and so do dead automatons, which go to Robotics for repair.
+ * Dead crew count, and so do dead or broken down automatons and synths, which go to Robotics for repair.
  */
 /proc/amas_needs_recovery(mob/living/carbon/human/body)
-	if(!istype(body) || body.stat != DEAD || !isturf(body.loc))
+	if(!istype(body) || !isturf(body.loc))
+		return FALSE
+	// A synthetic body knocked out of action is carried to Robotics too. It will not get up on its own.
+	if(body.stat != DEAD && !(body.stat >= HARD_CRIT && amas_is_robotic(body)))
 		return FALSE
 	var/automaton = (body in SSamas.automatons)
 	if(isnull(body.mind) && !automaton)

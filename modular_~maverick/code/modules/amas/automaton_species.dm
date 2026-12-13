@@ -1,6 +1,6 @@
 /// The body AMAS automatons are built on. A human frame with full cybernetics, head and torso included.
 /datum/species/android/amas_automaton
-	name = "Automaton"
+	name = "AMAS Unit"
 	id = SPECIES_AMAS_AUTOMATON
 	changesource_flags = MIRROR_BADMIN
 	// Always show the real species name and lore in the examine panel. Automatons have no character prefs to fill them in.
@@ -49,6 +49,11 @@
 /obj/item/bodypart/leg/right/robot/advanced/amas_automaton
 	bodytype = BODYTYPE_ROBOTIC | BODYTYPE_SYNTHETIC
 	change_exempt_flags = NONE
+
+// Players can pick the frame in the character editor, to make a test character that looks and examines like an AMAS unit.
+// The body alone does not make them one: AMAS only counts and commands units it built a brain for.
+/datum/species/android/amas_automaton/check_roundstart_eligible()
+	return TRUE
 
 /datum/species/android/amas_automaton/get_species_description()
 	return "Synthetic staff built by Micron Control Systems to fill crew shortages on the frontier."

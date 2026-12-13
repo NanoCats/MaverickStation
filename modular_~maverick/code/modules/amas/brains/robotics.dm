@@ -41,13 +41,15 @@
 
 /// Whether this machine in Robotics needs the roboticist: a dented frame, or a dead machine it could reboot
 /proc/amas_needs_repair(mob/living/machine)
-	if(!istype(machine) || !isturf(machine.loc) || !amas_in_robotics(machine) || !is_station_level(machine.z))
+	if(!istype(machine) || !isturf(machine.loc) || !is_station_level(machine.z))
 		return FALSE
+	// A cyborg is too heavy to haul across the station, so the roboticist fixes it where it lies, the way players do.
 	if(iscyborg(machine))
 		if(machine.stat == DEAD)
 			return amas_can_reboot(machine)
 		return amas_frame_damage(machine) >= AMAS_REPAIR_DAMAGE
-	if(!ishuman(machine) || !amas_is_robotic(machine))
+	// A synthetic body is brought to Robotics for the reboot surgery and repairs.
+	if(!ishuman(machine) || !amas_is_robotic(machine) || !amas_in_robotics(machine))
 		return FALSE
 	// Crew, and our own automatons. Not random NPC bodies.
 	if(isnull(machine.mind) && !(machine in SSamas.automatons))
