@@ -84,12 +84,14 @@
 		return TRUE
 
 /datum/preference_middleware/limbs_and_markings/set_limb_aug(list/params, mob/user)
-	var/list/old_augments = preferences.augments.Copy()
+	var/list/current_augments = preferences.augments
+	var/list/old_augments = current_augments.Copy()
 	. = ..()
 	maverick_check_augment_budget(old_augments, user)
 
 /datum/preference_middleware/limbs_and_markings/set_organ_aug(list/params, mob/user)
-	var/list/old_augments = preferences.augments.Copy()
+	var/list/current_augments = preferences.augments
+	var/list/old_augments = current_augments.Copy()
 	. = ..()
 	maverick_check_augment_budget(old_augments, user)
 
