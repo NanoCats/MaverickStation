@@ -252,3 +252,5 @@
 #define AMAS_TELEMETRY_SUMMARY_TIME (5 MINUTES)
 /// Combat telemetry ignores a "reaction" longer than this. Past it, the person chose to wait.
 #define AMAS_TELEMETRY_MAX_REACTION (10 SECONDS)
+/// How often a patrolling AMAS body looks for real work to drop the patrol for
+#define AMAS_BETTER_TASK_CHECK_TIME (3 SECONDS)

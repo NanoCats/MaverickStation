@@ -1,4 +1,8 @@
-/// Watches whether the station's power is set up: solars tracking the sun and SMES units charging at full rate
+/**
+ * Watches whether the station really has power: solar arrays wired up and making power, SMES units being fed,
+ * and APCs running off the grid. It checks results, not switches, so a console set to track with no panels
+ * wired to it does not count.
+ */
 /datum/amas_watchdog/power
 	name = "Power"
 	dispatch_job = /datum/job/station_engineer
@@ -10,27 +14,43 @@
 	roundstart_staffing = TRUE
 
 /datum/amas_watchdog/power/measure()
-	var/total = 0
-	var/done = 0
-	var/consoles_tracking = 0
-	var/consoles_total = 0
+	var/arrays_total = 0
+	var/arrays_working = 0
+	var/solar_output = 0
 	for(var/obj/machinery/power/solar_control/console as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/solar_control))
-		if(!is_station_level(console.z) || (console.machine_stat & (BROKEN|NOPOWER)))
+		if(!is_station_level(console.z) || (console.machine_stat & BROKEN))
 			continue
-		consoles_total++
-		if(console.track != SOLAR_TRACK_OFF)
-			consoles_tracking++
-	var/smes_ready = 0
+		arrays_total++
+		if(length(console.connected_panels) && console.track != SOLAR_TRACK_OFF && console.lastgen > 0)
+			arrays_working++
+			solar_output += console.lastgen
 	var/smes_total = 0
+	var/smes_fed = 0
 	for(var/obj/machinery/power/smes/smes as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/smes))
 		if(!is_station_level(smes.z) || isnull(smes.terminal) || (smes.machine_stat & BROKEN))
 			continue
 		smes_total++
-		if(smes.input_attempt && smes.output_attempt && smes.input_level >= smes.input_level_max / 2)
-			smes_ready++
-	total = consoles_total + smes_total
-	done = consoles_tracking + smes_ready
-	status_text = "[consoles_tracking] of [consoles_total] solar arrays tracking, [smes_ready] of [smes_total] SMES charging"
-	if(!total)
+		if(smes.input_attempt && smes.output_attempt && smes.terminal.powernet?.avail > 0)
+			smes_fed++
+	var/apcs_total = 0
+	var/apcs_powered = 0
+	for(var/obj/machinery/power/apc/apc as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/apc))
+		if(!is_station_level(apc.z) || (apc.machine_stat & BROKEN))
+			continue
+		apcs_total++
+		if(apc.main_status == APC_HAS_POWER)
+			apcs_powered++
+	status_text = "[arrays_working] of [arrays_total] solar arrays making power ([display_power(solar_output)]), [smes_fed] of [smes_total] SMES getting power in, [apcs_powered] of [apcs_total] APCs on mains"
+	var/list/scores = list()
+	if(arrays_total)
+		scores += arrays_working / arrays_total
+	if(smes_total)
+		scores += smes_fed / smes_total
+	if(apcs_total)
+		scores += apcs_powered / apcs_total
+	if(!length(scores))
 		return 1
-	return done / total
+	var/sum = 0
+	for(var/score in scores)
+		sum += score
+	return sum / length(scores)
