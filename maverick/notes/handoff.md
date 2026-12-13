@@ -14,6 +14,13 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-13 declutter-spawn (#137) Case choices also case held items and weapons
+Done: with "Move job to case" or "Move job and quirk items to case", after the job spawns, whatever the job put in your hands and any gun or melee weapon on your belt slot, suit storage or pockets go in the job gear case. Bag contents stay. Air tanks, stuck items, the case itself and anything holding a pet stay put.
+Checked: unit test job_case_held_and_weapons. Enforcement checks pass.
+Not checked: in game, including how security feels starting with the sidearm cased.
+Decisions: weapons inside a belt (a sec belt's baton) stay in the belt; only weapons worn directly in a slot move.
+Waiting on: leadership playtest.
+Next: none.
 ## 2026-12-13 declutter-spawn "Move job and quirk items to case"
 Done: new loadout placement choice that works like "Move job to case" and also puts the items quirks hand out at spawn (surgical mask, pill bottles, pins, dog tags and so on) into the same job gear case. Prescription glasses and anything with a pet inside stay where the quirk puts them. Stacks on #117 (job-gear-case).
 Checked: unit test declutter_quirk_items. CI is the compile check.
