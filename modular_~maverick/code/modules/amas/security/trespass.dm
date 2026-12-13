@@ -1,9 +1,9 @@
 /**
  * Trespass: someone in a room their ID could not have opened the doors to.
  *
- * Officers work out which rooms are restricted the way a person would: by the doors into them. A room is restricted
- * when every way in is a door that wants access. Someone whose ID opens none of those doors is trespassing. Maintenance,
- * hallways and rooms with any open way in never count, and nobody is checked at red alert and up.
+ * Officers work out which rooms are restricted the way a person would: by walking. Once a round, everywhere a person
+ * with no access at all could walk to from the hallways and maintenance is marked public. Any other room is restricted,
+ * and someone whose ID opens none of the locked doors on its edges is trespassing. Nobody is checked at red alert and up.
  *
  * It escalates slowly. First an officer asks them to leave. Staying past that, or coming back soon after, earns a fine,
  * one star and a last chance. Staying past the last chance is refusing to leave, two stars, and the arrest starts.
@@ -12,6 +12,10 @@
 /datum/controller/subsystem/amas
 	/// Each area's ways in, worked out the first time someone is checked there: TRUE for a public room, else a list of door weakrefs
 	var/list/area_entry_cache = list()
+	/// Areas someone with no access could walk into from the hallways, found once a round. Null until the walk is done.
+	var/list/public_areas
+	/// Whether the walk that finds the public areas has started
+	var/public_walk_started = FALSE
 	/// When someone was last told to leave a restricted room, by weakref. Coming back soon after means a fine on sight.
 	var/list/trespass_warned = list()
 	/// Areas where nobody is ever checked for access, however their doors look. Not a global: the test build sits at the engine's limit on those.
@@ -30,79 +34,124 @@
 		))
 	return is_type_in_typecache(place, never_restricted_areas)
 
-/// Every door on these two neighbouring tiles that stands between them, the second one dir from the first
-/proc/amas_doors_between(turf/from_turf, turf/to_turf, dir)
-	. = list()
-	for(var/obj/machinery/door/door in from_turf)
-		if(istype(door, /obj/machinery/door/airlock) || (istype(door, /obj/machinery/door/window) && door.dir == dir))
-			. += door
-	for(var/obj/machinery/door/door in to_turf)
-		if(istype(door, /obj/machinery/door/airlock) || (istype(door, /obj/machinery/door/window) && door.dir == REVERSE_DIR(dir)))
-			. += door
+/// Whether a directional blocker on this tile closes the edge facing dir: a window, a railing, a closed window door
+/proc/amas_edge_closed_on(turf/spot, edge)
+	for(var/obj/thing in spot)
+		if(istype(thing, /obj/structure/window))
+			var/obj/structure/window/pane = thing
+			if(pane.fulltile || pane.dir == edge)
+				return TRUE
+		else if(istype(thing, /obj/structure/railing))
+			if(thing.density && thing.dir == edge)
+				return TRUE
+	return FALSE
 
-/// Whether a counter stands between two neighbouring tiles: a table on either one. A window door in a counter is for passing things, not a way in.
-/proc/amas_counter_between(turf/from_turf, turf/to_turf)
-	return (locate(/obj/structure/table) in from_turf) || (locate(/obj/structure/table) in to_turf)
-
-/// Whether something other than a door keeps people from walking between two neighbouring tiles
-/proc/amas_border_blocked(turf/from_turf, turf/to_turf, dir)
+/**
+ * How someone with no access fares crossing from one tile to its neighbour, dir away.
+ * Null when nobody walks across: a wall, a counter, a window or a closed shutter. TRUE when anyone can.
+ * Otherwise the list of doors in the way that want access.
+ */
+/proc/amas_edge(turf/from_turf, turf/to_turf, dir)
+	if(isnull(to_turf) || isclosedturf(to_turf) || isspaceturf(to_turf))
+		return null
+	// A table is a counter: a window door in it is for passing things across, not a way in
+	if((locate(/obj/structure/table) in from_turf) || (locate(/obj/structure/table) in to_turf))
+		return null
+	var/list/doors = list()
 	for(var/turf/spot as anything in list(from_turf, to_turf))
 		var/edge = spot == from_turf ? dir : REVERSE_DIR(dir)
 		for(var/obj/thing in spot)
 			if(istype(thing, /obj/machinery/door/firedoor))
 				continue
-			if(istype(thing, /obj/structure/plasticflaps) || istype(thing, /obj/machinery/door/poddoor))
-				return TRUE
-			if(istype(thing, /obj/structure/window))
-				var/obj/structure/window/pane = thing
-				if(pane.fulltile || pane.dir == edge)
-					return TRUE
+			if(istype(thing, /obj/machinery/door/poddoor))
+				if(thing.density)
+					return null
 				continue
-			if(thing.density && !istype(thing, /obj/machinery/door))
-				return TRUE
-	return FALSE
+			if(istype(thing, /obj/machinery/door/window))
+				if(thing.dir == edge)
+					doors += thing
+				continue
+			if(istype(thing, /obj/machinery/door))
+				doors += thing
+				continue
+			if(istype(thing, /obj/structure/plasticflaps))
+				return null
+			if(istype(thing, /obj/structure/window) || istype(thing, /obj/structure/railing))
+				continue
+			if(thing.density && spot == to_turf && !(thing.flags_1 & ON_BORDER_1))
+				return null
+	if(amas_edge_closed_on(from_turf, dir) || amas_edge_closed_on(to_turf, REVERSE_DIR(dir)))
+		return null
+	var/list/locked = list()
+	for(var/obj/machinery/door/door as anything in doors)
+		if(!length(door.req_access) && !length(door.req_one_access))
+			continue
+		if(door.unres_sides & dir)
+			continue
+		locked += door
+	return length(locked) ? locked : TRUE
+
+/// Walks out from the hallways and maintenance through every way that wants no access, and marks each area it reaches public
+/datum/controller/subsystem/amas/proc/find_public_areas()
+	public_walk_started = TRUE
+	var/list/reached = list()
+	var/list/queue = list()
+	for(var/area/place in GLOB.areas)
+		if(!istype(place, /area/station/maintenance) && !istype(place, /area/station/hallway) && !istype(place, /area/station/commons))
+			continue
+		for(var/turf/spot as anything in place.get_turfs_from_all_zlevels())
+			if(!isclosedturf(spot) && is_station_level(spot.z) && !reached[spot])
+				reached[spot] = TRUE
+				queue += spot
+	var/list/found = list()
+	var/index = 1
+	while(index <= length(queue))
+		var/turf/spot = queue[index]
+		index++
+		found[spot.loc] = TRUE
+		for(var/dir in GLOB.cardinals)
+			var/turf/next = get_step(spot, dir)
+			if(isnull(next) || reached[next])
+				continue
+			if(amas_edge(spot, next, dir) != TRUE)
+				continue
+			reached[next] = TRUE
+			queue += next
+		if(index % 500 == 0)
+			CHECK_TICK
+	public_areas = found
+	area_entry_cache = list()
 
 /**
- * The ways into an area: TRUE when anyone can walk in, otherwise every door into it that wants access.
- * An empty list means no way in was found at all, which never counts as restricted.
+ * The ways into an area: TRUE when anyone could walk in, otherwise every door on its edges that wants access.
+ * An empty list means no locked door was found, which never counts as restricted. Until the round's walk is done,
+ * every area reads as public.
  */
 /proc/amas_area_entries(area/place)
+	if(isnull(SSamas.public_areas))
+		if(!SSamas.public_walk_started)
+			INVOKE_ASYNC(SSamas, TYPE_PROC_REF(/datum/controller/subsystem/amas, find_public_areas))
+		return TRUE
+	if(SSamas.public_areas[place])
+		return TRUE
 	var/cached = SSamas.area_entry_cache[place]
 	if(!isnull(cached))
 		return cached
 	var/list/doors = list()
-	. = doors
 	for(var/turf/inside as anything in place.get_turfs_from_all_zlevels())
 		if(isclosedturf(inside))
 			continue
 		for(var/dir in GLOB.cardinals)
 			var/turf/outside = get_step(inside, dir)
-			if(isnull(outside) || isclosedturf(outside) || outside.loc == place)
+			if(isnull(outside) || outside.loc == place)
 				continue
-			if(amas_counter_between(inside, outside))
+			var/edge = amas_edge(inside, outside, dir)
+			if(!islist(edge))
 				continue
-			var/list/between = amas_doors_between(inside, outside, dir)
-			if(!length(between))
-				if(amas_border_blocked(inside, outside, dir))
-					continue
-				. = TRUE
-				break
-			// One locked door in the way is enough to keep people out, wherever the others stand
-			var/list/locked = list()
-			for(var/obj/machinery/door/door as anything in between)
-				if(!length(door.req_access) && !length(door.req_one_access))
-					continue
-				if(door.unres_sides & dir)
-					continue
-				locked += door
-			if(!length(locked))
-				. = TRUE
-				break
-			for(var/obj/machinery/door/door as anything in locked)
+			for(var/obj/machinery/door/door as anything in edge)
 				doors |= WEAKREF(door)
-		if(. == TRUE)
-			break
-	SSamas.area_entry_cache[place] = .
+	SSamas.area_entry_cache[place] = doors
+	return doors
 
 /// Whether someone stands in a room their ID could not have let them into
 /proc/amas_is_trespassing(mob/living/person)
