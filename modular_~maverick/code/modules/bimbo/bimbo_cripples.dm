@@ -99,11 +99,51 @@
 /datum/component/bimbo/proc/find_lure()
 	for(var/obj/structure/mirror/mirror in view(BIMBO_COMPULSION_RANGE, parent))
 		return mirror
+	var/mob/living/carbon/human/holder = parent
+	var/attraction = holder.client?.prefs?.read_preference(/datum/preference/choiced/attraction) || "Unset"
+	var/own_class = bimbo_gender_class(holder)
 	var/list/candidates = list()
 	for(var/mob/living/carbon/human/other in view(BIMBO_COMPULSION_RANGE, parent))
-		if(other != parent && !other.stat)
-			candidates += other
+		if(other == parent || other.stat || ismonkey(other))
+			continue
+		if(!bimbo_attracted_to(attraction, own_class, bimbo_gender_class(other)))
+			continue
+		candidates += other
 	return length(candidates) ? pick(candidates) : null
+
+/// Sorts someone into man, woman or nonbinary for the compulsion. Their shown gender pref wins, else the body's.
+/proc/bimbo_gender_class(mob/living/carbon/human/person)
+	var/shown = person.client?.prefs?.read_preference(/datum/preference/choiced/display_gender)
+	switch(shown)
+		if("Male", "Transmasc", "Andromorph")
+			return BIMBO_GENDER_MAN
+		if("Female", "Transfem", "Gynomorph")
+			return BIMBO_GENDER_WOMAN
+		if("Nonbinary", "Genderfluid", "Agender", "Plural", "Omnigender")
+			return BIMBO_GENDER_NONBINARY
+	switch(person.gender)
+		if(MALE)
+			return BIMBO_GENDER_MAN
+		if(FEMALE)
+			return BIMBO_GENDER_WOMAN
+	return BIMBO_GENDER_NONBINARY
+
+/// Whether the attraction pref lets someone of own_class be drawn to someone of their_class.
+/proc/bimbo_attracted_to(attraction, own_class, their_class)
+	switch(attraction)
+		if("Asexual", "Aromantic", "Aro/Ace")
+			return FALSE
+		if("Straight")
+			if(own_class == BIMBO_GENDER_NONBINARY)
+				return their_class != BIMBO_GENDER_NONBINARY
+			return their_class != own_class && their_class != BIMBO_GENDER_NONBINARY
+		if("Gay")
+			return their_class == own_class
+		if("Lesbian")
+			return their_class != BIMBO_GENDER_MAN
+		if("Skoliosexual")
+			return their_class == BIMBO_GENDER_NONBINARY
+	return TRUE
 
 /// Bimbo tier and up: consoles and computers sometimes have way too many buttons.
 /datum/component/bimbo/proc/on_try_use_machine(datum/source, obj/machinery/machine)
