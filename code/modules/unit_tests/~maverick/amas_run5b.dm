@@ -196,25 +196,28 @@
 	TEST_ASSERT(!amas_above_the_law(clown.body), "Security would leave the clown alone.")
 	TEST_ASSERT(amas_above_the_law(janitor.body), "Security would go after a janitor automaton.")
 
+	var/turf/spot = get_turf(clown.body)
+	TEST_ASSERT(isfloorturf(spot), "The clown is not standing on a floor but on [spot.type].")
 	for(var/prank in list("graffiti", "peel", "lube"))
+		clown.next_prank_at = 0
 		var/datum/amas_task/prank/task = new(clown)
 		task.prank = prank
-		task.target = get_turf(clown.body)
+		task.target = spot
 		task.do_job(clown.body)
 		TEST_ASSERT(clown.next_prank_at > world.time, "The clown can pull another prank ([prank]) right away.")
 		qdel(task)
-	TEST_ASSERT_NOTNULL(locate(/obj/effect/decal/cleanable/crayon) in start, "The clown's graffiti is not on the floor.")
-	var/turf/open/floor/beside = locate(start.x + 1, start.y, start.z)
+	TEST_ASSERT_NOTNULL(locate(/obj/effect/decal/cleanable/crayon) in spot, "The clown's graffiti is not on the floor.")
+	var/turf/open/floor/beside = locate(spot.x + 1, spot.y, spot.z)
 	TEST_ASSERT(beside.GetComponent(/datum/component/wet_floor), "The clown's lube did not wet the floor next to it.")
 
 	var/mob/living/carbon/human/bully = amas_test_person(locate(start.x + 1, start.y + 1, start.z), "Clown Bully")
 	allocated += bully
 	clown.turn_hostile(bully)
 	TEST_ASSERT_EQUAL(SSamas.stars_on(bully), 0, "Roughing up the clown got someone charged.")
-	for(var/obj/effect/decal/cleanable/crayon/drawing in start)
+	for(var/obj/effect/decal/cleanable/crayon/drawing in spot)
 		qdel(drawing)
-	for(var/obj/item/grown/bananapeel/peel in range(1, start))
+	for(var/obj/item/grown/bananapeel/peel in range(1, spot))
 		qdel(peel)
-	for(var/turf/open/floor/wet in range(1, start))
+	for(var/turf/open/floor/wet in range(1, spot))
 		wet.ClearWet()
 	amas_test_reset_wanted()
