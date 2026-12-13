@@ -98,9 +98,18 @@
 		if(!istype(place, /area/station/maintenance) && !istype(place, /area/station/hallway) && !istype(place, /area/station/commons))
 			continue
 		for(var/turf/spot as anything in place.get_turfs_from_all_zlevels())
-			if(!isclosedturf(spot) && is_station_level(spot.z) && !reached[spot])
-				reached[spot] = TRUE
-				queue += spot
+			if(isclosedturf(spot) || !is_station_level(spot.z) || reached[spot])
+				continue
+			// A locked airlock mapped into the hallway is not somewhere anyone can stand
+			var/locked_door = FALSE
+			for(var/obj/machinery/door/door in spot)
+				if(!istype(door, /obj/machinery/door/window) && !istype(door, /obj/machinery/door/firedoor) && door.requires_access())
+					locked_door = TRUE
+					break
+			if(locked_door)
+				continue
+			reached[spot] = TRUE
+			queue += spot
 	var/list/found = list()
 	var/index = 1
 	while(index <= length(queue))
