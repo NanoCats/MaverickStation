@@ -230,10 +230,16 @@
 	if(emag_master_ref)
 		check_emag()
 		return
-	if(istype(current_task, /datum/amas_task/flee) || current_task?.ordered)
+	if(current_task?.ordered || istype(current_task, /datum/amas_task/defend))
 		return
 	var/mob/living/threat = closest_hostile() || closest_dangerous_wildlife(5)
 	if(isnull(threat))
+		return
+	// Someone hitting us up close gets hit back while we are in good shape, the way a person would
+	if(should_fight_back(threat))
+		start_fighting_back(threat)
+		return
+	if(istype(current_task, /datum/amas_task/flee))
 		return
 	// Someone with a gun out is a danger from across the room, not only up close
 	if(get_dist(body, threat) > 5 && !amas_has_gun_out(threat))
@@ -242,9 +248,103 @@
 	flee.threat_ref = WEAKREF(threat)
 	if(!flee.pick_target())
 		qdel(flee)
+		// Nowhere to run: cornered, so fight with what we have
+		if(body.Adjacent(threat) && fight_back_weapon(take = FALSE) != FALSE)
+			start_fighting_back(threat)
 		return
 	log_activity("Getting away from [threat].")
 	give_task(flee)
+
+/// Whether we hit back at someone instead of getting away: they are right on us, hit us just now, and we can take it
+/datum/amas_brain/proc/should_fight_back(mob/living/threat)
+	if(!body.Adjacent(threat) || world.time - last_hit_at > AMAS_FIGHT_BACK_WINDOW)
+		return FALSE
+	if(threat.stat != STABLE || body.health / max(body.maxHealth, 1) < AMAS_FIGHT_BACK_HEALTH)
+		return FALSE
+	// A cyborg with nothing to swing gets away instead
+	return fight_back_weapon(take = FALSE) != FALSE
+
+/datum/amas_brain/proc/start_fighting_back(mob/living/threat)
+	var/datum/amas_task/defend/defend = new(src)
+	defend.target = threat
+	log_activity("Fighting back against [threat].")
+	give_task(defend)
+
+/**
+ * The best thing we have to hit with: the hardest hitting item held or carried, or a cyborg module. Guns are left
+ * alone, since only security draws those. With take set, puts it in our hand.
+ * Returns the item, null to fight with bare hands, or FALSE when we have nothing to fight with at all.
+ */
+/datum/amas_brain/proc/fight_back_weapon(take = TRUE)
+	var/obj/item/best
+	if(iscyborg(body))
+		var/mob/living/silicon/robot/unit = body
+		for(var/obj/item/module in unit.model?.modules)
+			if(module.force >= AMAS_FIGHT_BACK_MIN_FORCE && !isgun(module) && (isnull(best) || module.force > best.force))
+				best = module
+		if(isnull(best))
+			return FALSE
+		if(take && !amas_hold_module(unit, best))
+			return FALSE
+		return best
+	for(var/obj/item/thing in body.get_all_contents())
+		if(thing.force < AMAS_FIGHT_BACK_MIN_FORCE || isgun(thing) || (thing.item_flags & ABSTRACT) || HAS_TRAIT(thing, TRAIT_NODROP) && !(thing in body.held_items))
+			continue
+		if(isnull(best) || thing.force > best.force)
+			best = thing
+	if(isnull(best) || !take || (best in body.held_items))
+		return best
+	if(!free_a_hand() || !body.put_in_hands(best))
+		return null
+	return best
+
+/// One swing at whoever we are fighting off, with a weapon or bare hands, timed by our reflexes
+/datum/amas_brain/proc/fight_back_at(mob/living/threat)
+	var/obj/item/weapon = fight_back_weapon()
+	if(weapon == FALSE)
+		return FALSE
+	if(weapon)
+		return hit_with(weapon, threat, "(AMAS self-defence)")
+	return attack_when_ready(threat, CALLBACK(src, PROC_REF(punch_now), WEAKREF(threat)))
+
+/datum/amas_brain/proc/punch_now(datum/weakref/target_ref)
+	var/mob/living/target = target_ref.resolve()
+	if(QDELETED(target) || !body.Adjacent(target))
+		return FALSE
+	body.face_atom(target)
+	body.set_combat_mode(TRUE)
+	body.UnarmedAttack(target, TRUE, list())
+	log_combat(body, target, "punched", null, "(AMAS self-defence)")
+	return TRUE
+
+/**
+ * Fighting back against someone hitting us up close. It lasts while they stay on us and we are in good shape,
+ * then we get away from them like anyone else would.
+ */
+/datum/amas_task/defend
+	name = "Fighting back"
+	continuous = TRUE
+
+/datum/amas_task/defend/pick_target()
+	return FALSE
+
+/datum/amas_task/defend/still_needed()
+	var/mob/living/threat = target
+	if(QDELETED(threat) || threat.stat != STABLE || threat.z != brain.body.z || get_dist(brain.body, threat) > 2)
+		return FALSE
+	if(brain.body.health / max(brain.body.maxHealth, 1) < AMAS_FIGHT_BACK_HEALTH)
+		return FALSE
+	return world.time - brain.last_hit_at <= AMAS_FIGHT_BACK_WINDOW
+
+/datum/amas_task/defend/do_job(mob/living/worker)
+	brain.fight_back_at(target)
+
+/datum/amas_task/defend/on_end(mob/living/worker)
+	if(!iscyborg(worker))
+		worker.set_combat_mode(FALSE)
+
+/datum/amas_task/defend/describe()
+	return "fighting off [target] in [get_area_name(brain.body, TRUE)]"
 
 /// Called when a crime this body saw went straight on the record. Security overrides this.
 /datum/amas_brain/proc/on_crime_witnessed(mob/living/offender, crime)
@@ -329,12 +429,27 @@
 /proc/amas_is_dangerous_wildlife(mob/living/creature)
 	if(QDELETED(creature) || creature.stat == DEAD || !amas_is_wildlife(creature) || amas_is_vermin(creature))
 		return FALSE
+	// Every monkey is born neutral, so its mood decides it, not its faction
+	if(ismonkey(creature))
+		return amas_monkey_is_dangerous(creature)
 	if(creature.has_faction(list(FACTION_NEUTRAL, FACTION_STATION)))
 		return FALSE
 	var/mob/living/prey = creature.ai_controller?.blackboard[BB_CURRENT_TARGET]
 	if(!isliving(prey) || prey.stat == DEAD)
 		return FALSE
 	return !amas_is_wildlife(prey)
+
+/// A monkey is dangerous once it is out for blood: always angry, or holding a grudge against someone who is not an animal
+/proc/amas_monkey_is_dangerous(mob/living/carbon/monkey)
+	var/datum/ai_controller/brain = monkey.ai_controller
+	if(isnull(brain) || brain.blackboard[BB_MONKEY_TAMED])
+		return FALSE
+	if(brain.blackboard[BB_MONKEY_AGGRESSIVE])
+		return TRUE
+	for(var/mob/living/enemy in brain.blackboard[BB_MONKEY_ENEMIES])
+		if(enemy.stat != DEAD && !amas_is_wildlife(enemy))
+			return TRUE
+	return FALSE
 
 /// The closest dangerous creature we can see within range, or null
 /datum/amas_brain/proc/closest_dangerous_wildlife(range = AMAS_WITNESS_RANGE)

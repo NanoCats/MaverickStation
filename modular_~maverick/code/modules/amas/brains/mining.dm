@@ -68,6 +68,9 @@
 /proc/amas_is_wildlife(mob/living/creature)
 	if(creature.client || creature.mind)
 		return FALSE
+	// A monkey run by its own AI is an animal, not a suspect. It gets put down if it turns on people, not booked.
+	if(ismonkey(creature) && creature.ai_controller)
+		return TRUE
 	return isbasicmob(creature) || isanimal(creature)
 
 /// Whether this wildlife means us harm: it hit us lately, or it has picked us as its target

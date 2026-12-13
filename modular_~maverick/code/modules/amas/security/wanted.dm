@@ -78,6 +78,34 @@
 	return find_record(name)
 
 /**
+ * Writes up a new security record for a named suspect who has none, the way an officer files one for a stranger:
+ * what they look like, their name, and what can be read off them. Unknowns get none, since there is no name to file under.
+ */
+/datum/amas_wanted/proc/open_record()
+	var/mob/living/person = get_person()
+	if(name == "Unknown" || !ishuman(person) || QDELETED(person))
+		return null
+	var/mob/living/carbon/human/suspect = person
+	var/obj/item/card/id/id_card = suspect.get_idcard(hand_first = FALSE)
+	var/rank = id_card?.get_job_title() || "Unknown"
+	var/datum/record/crew/record = new /datum/record/crew(
+		age = suspect.age,
+		chrono_age = suspect.chrono_age,
+		character_appearance = new /mutable_appearance(suspect.appearance),
+		dna_string = suspect.dna?.unique_enzymes || "Unknown",
+		fingerprint = suspect.dna ? md5(suspect.dna.unique_identity) : "?????",
+		gender = suspect.gender == MALE ? "Male" : (suspect.gender == FEMALE ? "Female" : "Other"),
+		name = name,
+		rank = rank,
+		initial_rank = rank,
+		species = suspect.dna?.species?.name || "Unknown",
+		trim = rank,
+		security_note = "Filed by AMAS: no record on file when first charged.",
+	)
+	log_game("AMAS: opened a security record for [key_name(person)] as [name].")
+	return record
+
+/**
  * Lays a charge. Stars go up to the crime's level, and violence on top of violence climbs from there:
  * any new violent crime by someone already at three stars or more adds a star.
  */
@@ -89,7 +117,7 @@
 		stars = min(stars + 1, AMAS_STARS_MAX)
 	stars = clamp(max(stars, crime_stars), 0, AMAS_STARS_MAX)
 	charges += "[round_timestamp()] [crime] ([reported_by])"
-	var/datum/record/crew/record = get_record()
+	var/datum/record/crew/record = get_record() || open_record()
 	if(record)
 		record.crimes += new /datum/crime(name = crime, details = "Reported by [reported_by].", author = "AMAS")
 		if(stars >= 2)
