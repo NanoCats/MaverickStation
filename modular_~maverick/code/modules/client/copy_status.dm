@@ -2,11 +2,7 @@
  * Copy Status: the Status tab redraws every couple of seconds and drops any text you had selected.
  * This verb opens a still copy of it in a window, where it can be selected and copied at leisure.
  */
-/client/verb/copy_status()
-	set name = "Copy Status"
-	set category = "OOC"
-	set desc = "Open a copy of the Status tab that you can select and copy."
-
+GAME_VERB_DESC(/client, copy_status, "Copy Status", "Open a copy of the Status tab that you can select and copy.", "OOC")
 	var/text = maverick_status_text(src)
 	if(!text)
 		to_chat(src, span_warning("The Status tab has not loaded yet. Try again in a moment."))
