@@ -1,5 +1,6 @@
 /**
- * The roboticist automaton: repairs and reboots machines brought to Robotics.
+ * The roboticist automaton: repairs and reboots machines in Robotics, fixes cyborgs where they lie, and fetches broken
+ * down synths and automatons from around the station.
  *
  * Synths, androids, automatons and cyborgs lying or standing in Robotics get their frames patched
  * a pass at a time, like a welder and cable coil would. A dead one gets rebooted once its frame is
@@ -11,8 +12,15 @@
 	task_types = list(
 		/datum/amas_task/recore_protean,
 		/datum/amas_task/repair_machine,
+		/datum/amas_task/recover_body/machine,
 		/datum/amas_task/patrol,
 	)
+
+/// A roboticist fetches broken down synths and automatons to Robotics, since a paramedic often has no access there.
+/datum/amas_task/recover_body/machine
+
+/datum/amas_task/recover_body/machine/needs_job(mob/living/carbon/human/body)
+	return amas_is_robotic(body) && ..()
 
 /// Roboticists stay in the Robotics workshop so they are there when a machine is brought in
 /datum/amas_brain/robotics/get_patrol_area_types()

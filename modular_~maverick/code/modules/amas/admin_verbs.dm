@@ -11,12 +11,12 @@ ADMIN_VERB(amas_status, R_DEBUG, "AMAS Status", "Show what each AMAS watchdog me
 	lines += "<b>Units: [length(SSamas.units)]</b>"
 	for(var/mob/living/silicon/robot/unit as anything in SSamas.units)
 		var/datum/amas_brain/brain = SSamas.units[unit]
-		lines += "[unit.real_name]: [brain ? brain.doing_text : "no brain"], cell [unit.cell ? round(unit.cell.percent()) : 0]% at [AREACOORD(unit)]"
+		lines += "[unit.real_name]: [brain ? brain.doing_now() : "no brain"], cell [unit.cell ? round(unit.cell.percent()) : 0]% at [AREACOORD(unit)]"
 
 	lines += "<b>Automatons: [length(SSamas.automatons)]</b>"
 	for(var/mob/living/carbon/human/automaton as anything in SSamas.automatons)
 		var/datum/amas_brain/brain = SSamas.automatons[automaton]
-		lines += "[automaton.real_name] ([automaton.job]): [brain ? brain.doing_text : "no brain"] at [AREACOORD(automaton)]"
+		lines += "[automaton.real_name] ([automaton.job]): [brain ? brain.doing_now() : "no brain"] at [AREACOORD(automaton)]"
 
 	to_chat(user, boxed_message(jointext(lines, "\n")))
 	BLACKBOX_LOG_ADMIN_VERB("AMAS Status")

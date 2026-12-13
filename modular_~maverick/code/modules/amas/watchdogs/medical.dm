@@ -32,7 +32,11 @@
 		status_text = "A paramedic is on duty"
 		return 1
 	// Crew down in crit and waiting for a bed count too
-	var/bodies = length(amas_dead_crew()) + length(amas_crit_crew())
+	// Broken down machines are the roboticist's to fetch, so the Robotics watchdog counts those
+	var/bodies = length(amas_crit_crew())
+	for(var/mob/living/carbon/human/body as anything in amas_dead_crew())
+		if(!amas_is_robotic(body))
+			bodies++
 	for(var/obj/item/mod/control/suit as anything in amas_downed_protean_suits())
 		if(!amas_in_robotics(suit))
 			bodies++

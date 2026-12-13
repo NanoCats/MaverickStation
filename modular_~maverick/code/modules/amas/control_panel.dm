@@ -100,7 +100,7 @@ ADMIN_VERB(amas_control_panel, R_DEBUG, "AMAS Control Panel", "See every AMAS bo
 		"coords" = body_turf ? "[body_turf.x], [body_turf.y], [body_turf.z]" : "",
 		"health" = round(body.health / max(body.maxHealth, 1) * 100),
 		"dead" = body.stat == DEAD,
-		"doing" = brain.doing_text,
+		"doing" = brain.doing_now(),
 		"reason" = brain.get_reason(),
 		"paused" = brain.is_paused(),
 		"self_paused" = brain.paused,
