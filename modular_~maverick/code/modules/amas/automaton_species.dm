@@ -55,8 +55,9 @@
 /datum/species/android/amas_automaton/check_roundstart_eligible()
 	return TRUE
 
+// The character editor here reads the description as a list of paragraphs. A plain string crashes it.
 /datum/species/android/amas_automaton/get_species_description()
-	return "Synthetic staff built by Micron Control Systems to fill crew shortages on the frontier."
+	return list("Synthetic staff built by Micron Control Systems to fill crew shortages on the frontier.")
 
 /datum/species/android/amas_automaton/get_species_lore()
 	return list(AMAS_AUTOMATON_FLAVOR_TEXT)
