@@ -24,3 +24,26 @@
 	eyes.quirk_holder = null
 	qdel(eyes)
 	QDEL_NULL(case)
+
+/// With a case choice, held job items and worn weapons go in the job gear case; tanks and bag contents stay
+/datum/unit_test/job_case_held_and_weapons
+
+/datum/unit_test/job_case_held_and_weapons/Run()
+	var/mob/living/carbon/human/consistent/person = allocate(/mob/living/carbon/human/consistent)
+	var/obj/item/clipboard/board = allocate(/obj/item/clipboard)
+	person.put_in_hands(board)
+	var/obj/item/storage/belt/utility/belt_holder = allocate(/obj/item/storage/belt/utility)
+	person.equip_to_slot_if_possible(belt_holder, ITEM_SLOT_BELT, disable_warning = TRUE)
+	var/obj/item/tank/internals/emergency_oxygen/tank = allocate(/obj/item/tank/internals/emergency_oxygen)
+	person.put_in_hands(tank)
+	var/obj/item/melee/baton/telescopic/baton = allocate(/obj/item/melee/baton/telescopic)
+	person.equip_to_slot_if_possible(baton, ITEM_SLOT_LPOCKET, disable_warning = TRUE)
+	var/baton_pocketed = person.l_store == baton
+
+	person.case_held_items_and_weapons()
+	var/obj/item/storage/briefcase/empty/job_gear/case = person.get_job_gear_case()
+	TEST_ASSERT_EQUAL(board.loc, case, "The held clipboard did not go in the case")
+	TEST_ASSERT_EQUAL(person.belt, belt_holder, "A belt that is not a weapon was taken off")
+	TEST_ASSERT(tank in person.held_items, "The air tank left our hands")
+	if(baton_pocketed)
+		TEST_ASSERT_EQUAL(baton.loc, case, "The pocketed baton did not go in the case")
