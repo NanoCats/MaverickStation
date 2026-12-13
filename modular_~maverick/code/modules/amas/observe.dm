@@ -26,10 +26,8 @@
 		if(orbiter_count)
 			serialized["orbiters"] = orbiter_count
 		serialized += get_living_data(body)
-		if(body.stat == DEAD)
-			serialized["extra"] = "[brain.name]: destroyed"
-		else
-			serialized["extra"] = "[brain.name]: [brain.current_task ? brain.current_task.describe() : "idle"]"
+		add_amas_job_data(serialized, brain.job)
+		serialized["extra"] = "[brain.name]: [brain.brief_status()]"
 		amas += list(serialized)
 		unit_refs[REF(body)] = TRUE
 	for(var/tab in list("alive", "dead", "npcs", "deadchat_controlled"))
@@ -38,3 +36,18 @@
 			if(unit_refs[entry["ref"]])
 				entries -= list(entry)
 	.["amas"] = amas
+
+/// Gives an AMAS body the job, job icon and department color of the crew job it stands in for, like a crewmember with that ID
+/datum/orbit_menu/proc/add_amas_job_data(list/serialized, datum/job/job)
+	if(isnull(job))
+		return
+	serialized["job"] = job.title
+	serialized["mind_job"] = job.title
+	serialized["mind_job_icon"] = job.tgui_icon || FA_ICON_QUESTION
+	var/datum/outfit/outfit = job.get_outfit()
+	var/datum/id_trim/trim = outfit?.id_trim
+	if(isnull(trim))
+		return
+	// Cyborgs show the job's ID icon too, not the blank cyborg square
+	serialized["icon"] = trim::sechud_icon
+	serialized["icon_state"] = trim::sechud_icon_state

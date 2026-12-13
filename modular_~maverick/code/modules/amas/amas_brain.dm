@@ -48,6 +48,8 @@
 	var/list/activity_log = list()
 	/// What the body is doing right now, in plain words, for the panel and for ghosts who examine it
 	var/doing_text = "Starting up"
+	/// The crew job this body stands in for, if any. Shown to ghosts, and sets its department.
+	var/datum/job/job
 	/// world.time we next look for real work while on patrol
 	var/next_better_task_check = 0
 
@@ -55,7 +57,7 @@
 	body = new_body
 	home = new_home
 	assignment = new_assignment
-	var/datum/job/job = new_job || SSjob.get_job_type(assignment?.dispatch_job)
+	job = new_job || SSjob.get_job_type(assignment?.dispatch_job)
 	if(job)
 		department = amas_job_department(job)
 	register_body()
@@ -97,7 +99,20 @@
 	SIGNAL_HANDLER
 	if(!isobserver(user) && !check_rights_for(user.client, R_ADMIN))
 		return
-	examine_list += span_notice("AMAS: [doing_text].")
+	var/list/stats = list("Health [round(body.health / body.maxHealth * 100)]%")
+	if(iscyborg(body))
+		stats += "Charge [get_charge_percent()]%"
+	stats += brief_status()
+	examine_list += span_notice("AMAS: [stats.Join(" | ")]")
+
+/// What the body is doing in a few words, like "Patrolling (Bar)", for examine and the observe menu
+/datum/amas_brain/proc/brief_status()
+	if(body.stat == DEAD)
+		return "Destroyed"
+	if(current_task)
+		return current_task.brief()
+	var/reason_at = findtext(doing_text, " (")
+	return reason_at ? copytext(doing_text, 1, reason_at) : doing_text
 
 /// Adds a line to the activity log
 /datum/amas_brain/proc/log_activity(text)
@@ -238,6 +253,10 @@
 		return FALSE
 	// A department kept at a set headcount keeps its people
 	if(SSamas.headcount_targets[assignment.dispatch_job])
+		return FALSE
+	// With no player in its department, the body keeps the department going so the station feels crewed
+	if(job && !SSamas.department_has_players(job.departments_bitflags))
+		assignment_healthy_since = null
 		return FALSE
 	if(assignment.health < assignment.shortfall_threshold)
 		assignment_healthy_since = null
@@ -435,9 +454,9 @@
 		abandoned_tasks = 0
 	if(QDELETED(home) || get_turf(body) == get_turf(home))
 		stop_moving()
-		set_doing("On standby, nothing needs doing")
+		set_doing("On standby")
 		return
-	set_doing("Heading back to standby, nothing needs doing")
+	set_doing("Returning to standby")
 	if(get_dist(body, home) <= 1)
 		stop_moving()
 		body.Move(get_turf(home), get_dir(body, home))
@@ -495,6 +514,10 @@
 /// What the body is doing, as a lower case phrase: "mopping a mess in the Bar"
 /datum/amas_task/proc/describe()
 	return "[LOWER_TEXT(name)] at [target ? get_area_name(target, TRUE) : "nowhere"]"
+
+/// What the body is doing in a few words for examine and the observe menu: "Patrolling (Bar)"
+/datum/amas_task/proc/brief()
+	return capitalize(describe())
 
 /// Called when a timed job starts, for the flavour message. The worker is standing next to the target.
 /datum/amas_task/proc/start_job(mob/living/worker)

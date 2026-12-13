@@ -59,6 +59,9 @@
 /datum/amas_task/patrol/describe()
 	return "walking a patrol through [get_area_name(target, TRUE)]"
 
+/datum/amas_task/patrol/brief()
+	return "Patrolling ([get_area_name(target, TRUE)])"
+
 /// The station area types this body walks through when it has nothing to do: halls, common rooms and its own department
 /datum/amas_brain/proc/get_patrol_area_types()
 	var/list/roots = list(/area/station/hallway, /area/station/commons) + amas_department_area_roots(department)
@@ -92,6 +95,9 @@
 
 /datum/amas_task/move_to/describe()
 	return "[arrived ? "holding position" : "walking"] at [get_area_name(target, TRUE)]"
+
+/datum/amas_task/move_to/brief()
+	return "[arrived ? "Holding position" : "Moving"] ([get_area_name(target, TRUE)])"
 
 /**
  * Sends a cyborg to sit in a recharging station until its cell is nearly full.
@@ -139,6 +145,9 @@
 
 /datum/amas_task/recharge/describe()
 	return "recharging at [get_area_name(target, TRUE)]"
+
+/datum/amas_task/recharge/brief()
+	return "Recharging ([get_area_name(target, TRUE)])"
 
 /// Cyborgs drop what they are doing to recharge once their cell is nearly flat. Every body also keeps an eye out for obvious threats.
 /datum/amas_brain/check_urgent()

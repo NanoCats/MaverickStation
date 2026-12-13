@@ -56,6 +56,9 @@
 /datum/amas_task/patrol/sweep/describe()
 	return "doing the rounds in [get_area_name(target, TRUE)]"
 
+/datum/amas_task/patrol/sweep/brief()
+	return "Cleaning rounds ([get_area_name(target, TRUE)])"
+
 /**
  * Mops up a messy tile.
  *

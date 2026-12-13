@@ -54,13 +54,25 @@ GLOBAL_LIST_EMPTY(cyborg_factories)
  */
 /obj/machinery/cyborg_factory/proc/build_amas_unit(model_type, datum/amas_brain/brain_type, datum/amas_watchdog/assignment)
 	var/mob/living/silicon/robot/unit = new model_type(loc, null, null, FALSE, FALSE)
-	var/prefix = uppertext(copytext(unit.model.name, 1, 4))
-	unit.fully_replace_character_name(unit.real_name, "AMAS [prefix]-[rand(100, 999)]")
+	unit.fully_replace_character_name(unit.real_name, "AMAS [amas_unit_tag(unit.model)]-[rand(100, 999)]")
 	unit.custom_name = unit.real_name
 	new brain_type(unit, src, assignment)
 	show_assembly(unit)
 	log_game("AMAS: built [unit.real_name] at [AREACOORD(src)].")
 	return unit
+
+/// The short tag in an AMAS unit's name, like ENG or MINE. Models not listed take the first three letters of their name.
+/proc/amas_unit_tag(obj/item/robot_model/model)
+	var/static/list/tags = list(
+		/obj/item/robot_model/miner = "MINE",
+		/obj/item/robot_model/janitor = "JANI",
+		/obj/item/robot_model/service = "SERV",
+		/obj/item/robot_model/peacekeeper = "PEACE",
+	)
+	for(var/model_type in tags)
+		if(istype(model, model_type))
+			return tags[model_type]
+	return uppertext(copytext(model.name, 1, 4))
 
 /// The factory in this area, if one was placed there
 /proc/amas_factory_in_area(area/check_area)
