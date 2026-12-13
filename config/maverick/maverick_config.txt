@@ -63,6 +63,10 @@ MAVERICK_AMAS_IRREDEEMABLE_KILLS 3
 ## Admins can also switch it on mid round with "AMAS Combat Telemetry".
 #MAVERICK_AMAS_COMBAT_TELEMETRY
 
+## Records what players do to AMAS units, and every decision the units make, to amas_interactions.log in the round's log folder.
+## Handy for sharing a test round. Also switchable in round with the "AMAS Interaction Telemetry" admin verb.
+#MAVERICK_AMAS_INTERACTION_TELEMETRY
+
 ## Wanted music volume trims, in decibels, one per tier. Use them to level your own tracks in config/maverick/wanted_music/
 ## when they were mastered at different loudness: a negative number turns a tier down, a positive one turns it up.
 ## Most players will not hear a change under 2 decibels. The shipped loops are already levelled and need no trim.

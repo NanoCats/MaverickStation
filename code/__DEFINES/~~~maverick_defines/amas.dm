@@ -155,6 +155,8 @@
 #define AMAS_REPAIRED_HEALTH 0.95
 /// How often a unit looks at its own damage
 #define AMAS_REPAIR_CHECK_TIME (10 SECONDS)
+/// Below this share of its health, a unit pulls out of a fight to get fixed
+#define AMAS_RETREAT_HEALTH 0.3
 /// How long a unit waits in Robotics for a repair that never comes
 #define AMAS_REPAIR_WAIT_LIMIT (5 MINUTES)
 /// How long a walking body stays on one turf before it works out what is in its way

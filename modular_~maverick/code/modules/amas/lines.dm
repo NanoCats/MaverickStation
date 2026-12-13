@@ -204,6 +204,17 @@ GLOBAL_LIST_INIT(amas_lines, list(
 		"Structural integrity compromised. Proceeding to Robotics.", "Damage exceeds tolerance. Seeking maintenance.",
 		"This unit requires repairs.", "Diagnostics critical. Rerouting to Robotics.",
 	),
+	// Nearly broken, pulling out of a fight to get fixed
+	"retreat" = list(
+		"I can't take much more of this. Falling back!", "I'm done, I'm done! Pulling out!", "Too hot, I need repairs!",
+		"Okay, you win this one. I'm out.", "I'm barely holding together. Backing off!", "Retreating! Somebody cover me!",
+	),
+	"retreat_borg" = list(
+		"Critical damage. Withdrawing.", "Unit integrity failing. Disengaging.", "Retreating for emergency repairs.",
+	),
+	"retreat_security" = list(
+		"Officer down, nearly. Falling back!", "I'm hit bad. Pulling back, keep them pinned!", "Can't hold, retreating to get patched!",
+	),
 	// Someone is in our way
 	"excuse_me" = list(
 		"Excuse me!", "Coming through!", "Pardon me, can I squeeze past?", "Mind letting me by?",

@@ -21,9 +21,11 @@
 	)
 
 // The synth brain does not carry the traits a normal brain gives, so the frame provides them. Without these an automaton cannot pull a trigger or read.
+// The android frame it is built on is also fireproof and heatproof. Automatons are not: they catch fire and burn like a synth does.
+// They stay vacuum and cold rated, since the frontier frames are built for hull work.
 /datum/species/android/amas_automaton/New()
 	. = ..()
-	inherent_traits = inherent_traits + list(TRAIT_ADVANCEDTOOLUSER, TRAIT_LITERATE, TRAIT_CAN_STRIP) - TRAIT_LIVERLESS_METABOLISM
+	inherent_traits = inherent_traits + list(TRAIT_ADVANCEDTOOLUSER, TRAIT_LITERATE, TRAIT_CAN_STRIP) - list(TRAIT_LIVERLESS_METABOLISM, TRAIT_NOFIRE, TRAIT_RESISTHEAT)
 
 /obj/item/bodypart/head/robot/android/amas_automaton
 	bodytype = BODYTYPE_ROBOTIC | BODYTYPE_SYNTHETIC

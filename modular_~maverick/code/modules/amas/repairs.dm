@@ -10,26 +10,68 @@
 	/// world.time we stop waiting for repairs that never came, so we do not walk straight back
 	var/repairs_skipped_until = 0
 
-/// Sends us to Robotics when we are badly damaged and not in the middle of a fight
+/**
+ * Sends us to Robotics when we are badly damaged and not in the middle of a fight.
+ * Close to breaking, a fight does not hold us either: we pull back and get fixed, like a crewmember would.
+ * Only strike teams and units under an emag's control fight on to the end.
+ */
 /datum/amas_brain/proc/check_repairs()
-	if(world.time < next_repair_check || world.time < repairs_skipped_until || leaving)
+	var/health_left = body.health / body.maxHealth
+	var/retreating = health_left < AMAS_RETREAT_HEALTH && fights_to_the_end() == FALSE
+	if(world.time < next_repair_check || leaving)
+		return
+	if(world.time < repairs_skipped_until && !retreating)
 		return
 	next_repair_check = world.time + AMAS_REPAIR_CHECK_TIME
-	if(body.health >= body.maxHealth * AMAS_SEEK_REPAIR_HEALTH || istype(src, /datum/amas_brain/robotics))
+	if(health_left >= AMAS_SEEK_REPAIR_HEALTH || istype(src, /datum/amas_brain/robotics))
 		return
 	if(current_task?.ordered || istype(current_task, /datum/amas_task/seek_repair) || istype(current_task, /datum/amas_task/report_for_repairs) || istype(current_task, /datum/amas_task/recharge))
 		return
-	if(istype(current_task, /datum/amas_task/arrest) || istype(current_task, /datum/amas_task/cull_wildlife) || istype(current_task, /datum/amas_task/defend_self) || istype(current_task, /datum/amas_task/flee) || closest_hostile())
+	if(!retreating && (istype(current_task, /datum/amas_task/arrest) || istype(current_task, /datum/amas_task/cull_wildlife) || istype(current_task, /datum/amas_task/defend_self) || istype(current_task, /datum/amas_task/flee) || closest_hostile()))
 		return
+	var/datum/amas_task/repair
+	// Security goes to the brig physician while one is on duty
 	if(istype(src, /datum/amas_brain/security) && amas_brig_physician_on_duty(body))
+		repair = new /datum/amas_task/report_for_repairs(src)
+		if(!repair.pick_target())
+			QDEL_NULL(repair)
+	if(isnull(repair))
+		repair = new /datum/amas_task/seek_repair(src)
+		if(!repair.pick_target())
+			QDEL_NULL(repair)
+	if(isnull(repair))
+		if(retreating)
+			pull_back()
 		return
-	var/datum/amas_task/seek_repair/repair = new(src)
-	if(!repair.pick_target())
-		qdel(repair)
-		return
-	body.say(amas_line("repairs"), forced = "AMAS repairs")
-	log_activity("Badly damaged ([round(body.health / body.maxHealth * 100)]%). Going to Robotics.")
+	body.say(amas_line(retreating ? "retreat" : "repairs"), forced = "AMAS repairs")
+	log_activity("[retreating ? "Nearly broken" : "Badly damaged"] ([round(health_left * 100)]%). [repair.describe()].")
 	give_task(repair)
+
+/// Strike teams and units an emag turned fight on however hurt they are
+/datum/amas_brain/proc/fights_to_the_end()
+	return !isnull(emag_master_ref)
+
+/datum/amas_brain/security/enforcer/fights_to_the_end()
+	return TRUE
+
+/datum/amas_brain/security/reinforcement/fights_to_the_end()
+	return TRUE
+
+/// Nearly broken with nowhere to get fixed: at least get away from whoever is hurting us
+/datum/amas_brain/proc/pull_back()
+	if(istype(current_task, /datum/amas_task/flee))
+		return
+	var/mob/living/threat = closest_hostile()
+	if(isnull(threat))
+		return
+	var/datum/amas_task/flee/flee = new(src)
+	flee.threat_ref = WEAKREF(threat)
+	if(!flee.pick_target())
+		qdel(flee)
+		return
+	body.say(amas_line("retreat"), forced = "AMAS repairs")
+	log_activity("Nearly broken, pulling back from [threat].")
+	give_task(flee)
 
 /// Walks to Robotics and waits on a table or bed for the roboticist
 /datum/amas_task/seek_repair

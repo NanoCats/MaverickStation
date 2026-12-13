@@ -350,3 +350,60 @@
 	TEST_NOTICE(src, "AMAS standby cost: 12 idle bodies x 20 ticks took [round(awake_ms, 0.01)] ms awake and [round(dozing_ms, 0.01)] ms on standby.")
 	for(var/datum/amas_brain/brain as anything in brains)
 		brain.stop_moving()
+
+/// Automatons catch fire like any synth. The android frame they are built on does not.
+/datum/unit_test/amas_automaton_burns
+
+/datum/unit_test/amas_automaton_burns/Run()
+	var/datum/amas_brain/janitor/janitor = amas_test_responder(run_loc_floor_bottom_left, /datum/job/janitor, /datum/amas_brain/janitor)
+	allocated += janitor.body
+	var/mob/living/carbon/human/body = janitor.body
+	TEST_ASSERT(!HAS_TRAIT(body, TRAIT_NOFIRE), "Automatons are fireproof.")
+	TEST_ASSERT(!HAS_TRAIT(body, TRAIT_RESISTHEAT), "Automatons ignore heat.")
+	body.adjust_fire_stacks(5)
+	body.ignite_mob()
+	TEST_ASSERT(body.on_fire, "An automaton soaked in fuel did not catch fire.")
+	body.extinguish_mob()
+
+/// Badly hurt but still in the fight, a unit holds on. Nearly broken, it pulls out.
+/datum/unit_test/amas_retreat_when_broken
+
+/datum/unit_test/amas_retreat_when_broken/Run()
+	var/turf/start = run_loc_floor_bottom_left
+	var/datum/amas_brain/janitor/janitor = amas_test_responder(start, /datum/job/janitor, /datum/amas_brain/janitor)
+	allocated += janitor.body
+	var/mob/living/carbon/human/bully = amas_test_person(locate(start.x + 1, start.y, start.z), "Retreat Bully")
+	allocated += bully
+	janitor.turn_hostile(bully)
+	janitor.end_task()
+	janitor.body.adjust_brute_loss(janitor.body.maxHealth * 0.55)
+	janitor.next_repair_check = 0
+	janitor.check_repairs()
+	TEST_ASSERT(!istype(janitor.current_task, /datum/amas_task/seek_repair), "A unit left a fight for repairs while it could still fight.")
+	janitor.end_task()
+	janitor.body.adjust_brute_loss(janitor.body.maxHealth * 0.2)
+	TEST_ASSERT(janitor.body.health < janitor.body.maxHealth * AMAS_RETREAT_HEALTH, "The unit is not hurt enough for the test. Health [janitor.body.health].")
+	janitor.next_repair_check = 0
+	janitor.check_repairs()
+	TEST_ASSERT(istype(janitor.current_task, /datum/amas_task/seek_repair) || istype(janitor.current_task, /datum/amas_task/flee), "A nearly broken unit did not pull out of the fight. Task: [janitor.current_task?.type || "none"].")
+	janitor.end_task()
+
+	var/datum/amas_brain/security/enforcer/enforcer = amas_test_responder(locate(start.x + 2, start.y, start.z), /datum/job/security_officer, /datum/amas_brain/security/enforcer)
+	allocated += enforcer.body
+	TEST_ASSERT(enforcer.fights_to_the_end(), "Strike teams pull out of fights.")
+
+/// Interaction telemetry writes what units decide and what players do, without errors
+/datum/unit_test/amas_interaction_telemetry
+
+/datum/unit_test/amas_interaction_telemetry/Run()
+	var/was_on = SSamas.interaction_log_path
+	SSamas.start_interaction_log()
+	TEST_ASSERT(SSamas.interaction_log_path, "Interaction telemetry did not start.")
+	var/datum/amas_brain/janitor/janitor = amas_test_responder(run_loc_floor_bottom_left, /datum/job/janitor, /datum/amas_brain/janitor)
+	allocated += janitor.body
+	janitor.log_activity("Telemetry test line.")
+	SSamas.note_snapshot()
+	TEST_ASSERT(findtext(amas_note_who(janitor.body), "Janitor"), "Units are not named with their job in the log.")
+	if(!was_on)
+		SSamas.stop_interaction_log()
+		TEST_ASSERT(isnull(SSamas.interaction_log_path), "Interaction telemetry did not stop.")
