@@ -212,4 +212,4 @@
 		var/state = "[part.limb_id]_[zone]"
 		TEST_ASSERT(icon_exists(part.icon_static, state), "The AMAS Unit [zone] has no [state] sprite.")
 		TEST_ASSERT(icon_exists(part.icon_static, "[state]_e"), "The AMAS Unit [zone] has no glow sprite.")
-		TEST_ASSERT(icon_exists(part.icon, part.icon_state), "The loose AMAS Unit [zone] has no item sprite.")
+		TEST_ASSERT(icon_exists(part.icon, initial(part.icon_state)), "The loose AMAS Unit [zone] has no item sprite.")
