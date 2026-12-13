@@ -25,5 +25,20 @@
 	for(var/datum/amas_wanted/entry as anything in SSamas.wanted)
 		if(entry.active && entry.stars >= 2)
 			wanted++
-	status_text = wanted ? "No security on duty, [wanted] wanted [wanted == 1 ? "person" : "people"] at large" : "No security on duty"
+	var/wanted_text = wanted ? ", [wanted] wanted [wanted == 1 ? "person" : "people"] at large" : ""
+	var/officers = amas_officers_on_duty()
+	if(officers)
+		status_text = "[officers] AMAS [officers == 1 ? "officer" : "officers"] on duty[wanted_text]"
+		return 1
+	status_text = "No security on duty[wanted_text]"
 	return 0
+
+/// AMAS security bodies keeping the peace right now: alive, not leaving, not emagged, and not a MaxTac squad passing through
+/proc/amas_officers_on_duty()
+	. = 0
+	for(var/datum/amas_brain/brain as anything in SSamas.all_brains())
+		if(!istype(brain, /datum/amas_brain/security) || istype(brain, /datum/amas_brain/security/enforcer))
+			continue
+		if(QDELETED(brain.body) || brain.body.stat == DEAD || brain.leaving || brain.emag_master_ref)
+			continue
+		.++

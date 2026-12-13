@@ -260,3 +260,29 @@
 	entry.release_belongings()
 	TEST_ASSERT(!locker.locked, "The brig locker stayed locked after release.")
 	amas_test_reset_wanted()
+
+/// A security unit that gets shot at goes after the shooter, rather than taking the stars and standing there
+/datum/unit_test/amas_secborg_shot_back
+
+/datum/unit_test/amas_secborg_shot_back/Run()
+	amas_test_reset_wanted()
+	var/obj/machinery/cyborg_factory/factory = allocate(/obj/machinery/cyborg_factory, run_loc_floor_bottom_left)
+	var/mob/living/silicon/robot/unit = factory.build_amas_unit(/mob/living/silicon/robot, /datum/amas_brain/security/unit)
+	allocated += unit
+	unit.model.transform_to(/obj/item/robot_model/security, forced = TRUE, transform = FALSE)
+	var/datum/amas_brain/security/unit/brain = SSamas.units[unit]
+	STOP_PROCESSING(SSprocessing, brain)
+	unit.forceMove(locate(run_loc_floor_bottom_left.x + 1, run_loc_floor_bottom_left.y, run_loc_floor_bottom_left.z))
+	var/mob/living/carbon/human/shooter = amas_test_person(locate(run_loc_floor_bottom_left.x + 4, run_loc_floor_bottom_left.y, run_loc_floor_bottom_left.z), "Shooter Test")
+	allocated += shooter
+
+	for(var/shot in 1 to 3)
+		brain.handle_attack(shooter, ATTACKER_DAMAGING_ATTACK)
+	TEST_ASSERT(brain.is_hostile_to(shooter), "Three shots did not turn the security unit hostile.")
+	TEST_ASSERT(SSamas.stars_on(shooter) >= 3, "Shooting a security unit did not bring three stars.")
+	brain.check_danger()
+	var/datum/amas_task/arrest/arrest = brain.current_task
+	TEST_ASSERT(istype(arrest), "The security unit did not go after the person who shot it, it was [brain.current_task ? brain.current_task.describe() : "idle"].")
+	TEST_ASSERT_EQUAL(arrest.get_suspect(), shooter, "The security unit went after someone other than the shooter.")
+	TEST_ASSERT(arrest.still_needed(), "The security unit dropped the arrest straight away.")
+	amas_test_reset_wanted()
