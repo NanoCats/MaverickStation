@@ -29,6 +29,9 @@ GLOBAL_LIST_INIT(amas_wanted_music_bar_length, list(
 	AMAS_MUSIC_LOCKON = (240 / 174) SECONDS,
 ))
 
+/// The tiers, quietest first
+GLOBAL_LIST_INIT(amas_wanted_music_order, list(AMAS_MUSIC_LOW, AMAS_MUSIC_MID, AMAS_MUSIC_HIGH, AMAS_MUSIC_LOCKON))
+
 /// File types a server's own wanted music may use
 #define AMAS_WANTED_MUSIC_EXTENSIONS list("ogg", "mp3", "wav")
 
@@ -191,8 +194,7 @@ GLOBAL_LIST_INIT(amas_wanted_music_bar_length, list(
 
 /// Where a tier sits, quietest first, to tell a change up from a change down
 /proc/amas_music_rank(tier)
-	var/static/list/order = list(AMAS_MUSIC_LOW, AMAS_MUSIC_MID, AMAS_MUSIC_HIGH, AMAS_MUSIC_LOCKON)
-	return order.Find(tier)
+	return GLOB.amas_wanted_music_order.Find(tier)
 
 /// Plays the right music for this person's stars. A change of tier waits for the next bar line of the loop playing.
 /datum/amas_wanted/proc/update_music(client/viewer)
