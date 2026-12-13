@@ -8,6 +8,7 @@
 	icon = 'modular_~maverick/icons/obj/storage/personal_effects.dmi'
 	icon_state = "personal_effects"
 	illustration = null
+	w_class = WEIGHT_CLASS_SMALL
 
 /**
  * Takes the small loadout items out of this outfit's backpack list and returns their paths.
@@ -26,7 +27,7 @@
 
 /**
  * Puts the given item paths in a personal effects box and puts the box in our bag.
- * The box grows to fit everything. If the bag is full too, the box goes in our hands, or at our feet.
+ * The box grows to fit everything. It always goes in the bag, even a full one. Hands and the floor are only for people with no bag.
  */
 /mob/living/carbon/human/proc/pack_personal_effects(list/item_paths)
 	if(!length(item_paths))
@@ -40,6 +41,11 @@
 	for(var/item_type in item_paths)
 		new item_type(box)
 	if(equip_to_storage(box, ITEM_SLOT_BACK, indirect_action = TRUE))
+		return
+	// A full bag still takes the box. A tight bag beats a box in your hand.
+	var/obj/item/bag = get_item_by_slot(ITEM_SLOT_BACK)
+	if(bag?.atom_storage)
+		box.forceMove(bag)
 		return
 	if(put_in_hands(box))
 		return
