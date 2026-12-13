@@ -33,6 +33,7 @@
 	department = DEPARTMENT_MEDICAL
 	task_types = list(
 		/datum/amas_task/recover_body,
+		/datum/amas_task/recore_protean,
 		/datum/amas_task/treat_patient,
 		/datum/amas_task/patrol,
 	)
@@ -160,8 +161,8 @@
 		return FALSE
 	if(amas_is_robotic(body))
 		return !amas_in_robotics(body)
-	// Already on a bed in medbay and past saving: leave it for the crew
-	if(amas_in_medbay(body) && !amas_can_revive(body) && amas_on_treatment_spot(body))
+	// Already on a bed in medbay or the brig infirmary and past saving, or not to be saved: leave it for the crew
+	if((amas_in_medbay(body) || amas_in_brig_infirmary(body)) && amas_on_treatment_spot(body) && (amas_leave_dead(body) || !amas_can_revive(body)))
 		return FALSE
 	return TRUE
 
@@ -230,6 +231,9 @@
 /datum/amas_task/recover_body/needs_job(mob/living/carbon/human/body)
 	if(!amas_needs_recovery(body))
 		return FALSE
+	// A prisoner laid out in the brig infirmary is the brig physician's to revive
+	if(leaves_for_brig_physician(body))
+		return FALSE
 	// Someone else is already dragging this one
 	return isnull(body.pulledby) || body.pulledby == brain.body
 
@@ -278,17 +282,31 @@
 		if(RECOVERY_MORGUE)
 			store(worker)
 
+/// Whether a revived body goes to the brig infirmary instead of medbay: anyone security wants
+/datum/amas_task/recover_body/proc/takes_to_brig(mob/living/carbon/human/body)
+	return amas_is_criminal(body)
+
+/// Whether we leave this body for the brig physician: laid out on a bed in the brig infirmary, with a brig physician on duty
+/datum/amas_task/recover_body/proc/leaves_for_brig_physician(mob/living/carbon/human/body)
+	return amas_in_brig_infirmary(body) && amas_on_treatment_spot(body) && amas_brig_physician_on_duty(brain.body)
+
 /// We are next to the body: start dragging it, or work on it here if it is already on a bed in medbay
 /datum/amas_task/recover_body/proc/pick_up(mob/living/worker)
 	var/robotic = amas_is_robotic(patient)
-	var/revivable = amas_can_revive(patient)
-	if(revivable && amas_in_medbay(patient) && amas_on_treatment_spot(patient))
+	var/leave_dead = amas_leave_dead(patient)
+	var/revivable = !leave_dead && amas_can_revive(patient)
+	var/to_brig = revivable && takes_to_brig(patient)
+	if(revivable && amas_on_treatment_spot(patient) && (to_brig ? amas_in_brig_infirmary(patient) : amas_in_medbay(patient)))
 		start_revive()
 		return
 	if(robotic)
 		destination = find_robotics_spot(worker)
+	else if(revivable)
+		destination = to_brig ? (find_bed(worker, in_brig = TRUE) || find_bed(worker)) : find_bed(worker)
 	else
-		destination = revivable ? find_bed(worker) : find_morgue(worker)
+		destination = find_morgue(worker)
+	if(leave_dead && !robotic)
+		brain.log_activity("Not reviving [patient]: [amas_leave_dead_reason(patient)].")
 	if(isnull(destination))
 		brain.log_activity("Nowhere to take [patient]: no [robotic ? "free spot in Robotics" : (revivable ? "free bed in medbay" : "free morgue tray")].")
 		brain.skip_until[REF(patient)] = world.time + AMAS_CANCEL_SKIP_TIME
@@ -335,6 +353,11 @@
 		log_game("AMAS: [worker.real_name] brought the body of [key_name(patient)] to Robotics at [AREACOORD(patient)].")
 		target = null
 		return
+	if(leaves_for_brig_physician(patient))
+		brain.log_activity("Left [patient] in the brig infirmary for the brig physician.")
+		log_game("AMAS: [worker.real_name] brought the body of [key_name(patient)] to the brig infirmary at [AREACOORD(patient)].")
+		target = null
+		return
 	start_revive()
 
 /datum/amas_task/recover_body/proc/start_revive()
@@ -352,6 +375,10 @@
 		return
 	if(result != DEFIB_POSSIBLE)
 		brain.log_activity("[patient] can no longer be revived.")
+		target = null
+		return
+	if(amas_leave_dead(patient))
+		brain.log_activity("Not reviving [patient]: [amas_leave_dead_reason(patient)].")
 		target = null
 		return
 	var/obj/item/defibrillator/defib = locate() in worker.get_all_contents()
@@ -388,6 +415,8 @@
 	worker.visible_message(span_notice("[worker] shocks [patient] back to life."))
 	log_combat(worker, patient, "revived (AMAS)")
 	brain.log_activity("Revived [patient].")
+	if(amas_is_criminal(patient) && amas_in_brig_infirmary(patient))
+		worker.say(pick("Prisoner's breathing again. Stay on that bed.", "You're alive, and you're in custody. Don't move.", "Back with us. Security will be with you shortly."))
 
 /// Puts the body in the morgue tray we opened when we started
 /datum/amas_task/recover_body/proc/store(mob/living/worker)
@@ -403,14 +432,14 @@
 		brain.log_activity("Could not fit [patient] in the morgue.")
 	target = null
 
-/// The closest free bed, stasis bed or operating table in medbay we can reach
-/datum/amas_task/recover_body/proc/find_bed(mob/living/worker)
+/// The closest free bed, stasis bed or operating table in medbay, or in the brig infirmary, that we can reach
+/datum/amas_task/recover_body/proc/find_bed(mob/living/worker, in_brig = FALSE)
 	var/atom/best
 	var/best_distance = INFINITY
 	for(var/obj/candidate in world)
 		if(!istype(candidate, /obj/machinery/stasis) && !istype(candidate, /obj/structure/bed) && !istype(candidate, /obj/structure/table/optable))
 			continue
-		if(candidate.z != worker.z || !amas_in_medbay(candidate) || !brain.is_reachable(candidate) || amas_spot_taken(candidate, worker, patient))
+		if(candidate.z != worker.z || !(in_brig ? amas_in_brig_infirmary(candidate) : amas_in_medbay(candidate)) || !brain.is_reachable(candidate) || amas_spot_taken(candidate, worker, patient))
 			continue
 		var/distance = get_dist(worker, candidate)
 		// Stasis beds first: they stop the body rotting while we work

@@ -9,6 +9,7 @@
 	name = "Roboticist automaton"
 	department = DEPARTMENT_SCIENCE
 	task_types = list(
+		/datum/amas_task/recore_protean,
 		/datum/amas_task/repair_machine,
 		/datum/amas_task/patrol,
 	)

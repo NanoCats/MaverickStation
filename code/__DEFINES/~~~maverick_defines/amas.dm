@@ -64,6 +64,16 @@
 #define AMAS_MINER_GRUDGE_TIME (30 SECONDS)
 /// A mining unit heads home once its health drops below this share of its maximum
 #define AMAS_MINER_RETURN_HEALTH 0.7
+/// How long fitting a new refactory into a downed protean's suit takes
+#define AMAS_RECORE_TIME (10 SECONDS)
+/// How long AMAS waits before looking for a refactory again after finding none
+#define AMAS_RECORE_RETRY_TIME (2 MINUTES)
+/// Someone charged with this many murders is left dead instead of revived for the brig
+#define AMAS_LEAVE_DEAD_KILLS 3
+/// A security body below this share of its health goes to the brig infirmary while a brig physician is on duty
+#define AMAS_SEC_REPORT_HEALTH 0.6
+/// A security body waiting in the brig infirmary goes back to work once it is back to this share of its health
+#define AMAS_SEC_REPAIRED_HEALTH 0.95
 /// How far the paramedic automaton can spot someone without its crew monitor
 #define AMAS_PARAMEDIC_SIGHT_RANGE 7
 /// Percent chance a paramedic automaton's patrol goes anywhere on the station instead of the halls and medbay

@@ -21,6 +21,7 @@
 	department = DEPARTMENT_SECURITY
 	task_types = list(
 		/datum/amas_task/recharge_gun,
+		/datum/amas_task/report_for_repairs,
 		/datum/amas_task/weapon_check,
 		/datum/amas_task/trespass_check,
 		/datum/amas_task/seize_contraband,
@@ -41,6 +42,7 @@
 	name = "Security unit"
 	task_types = list(
 		/datum/amas_task/recharge,
+		/datum/amas_task/report_for_repairs,
 		/datum/amas_task/weapon_check,
 		/datum/amas_task/trespass_check,
 		/datum/amas_task/search,

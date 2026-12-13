@@ -32,5 +32,8 @@
 		status_text = "A paramedic is on duty"
 		return 1
 	var/bodies = length(amas_dead_crew())
+	for(var/obj/item/mod/control/suit as anything in amas_downed_protean_suits())
+		if(!amas_in_robotics(suit))
+			bodies++
 	status_text = bodies ? "[bodies] [bodies == 1 ? "body" : "bodies"] to recover" : "No bodies lying out"
 	return bodies ? 0 : 1
