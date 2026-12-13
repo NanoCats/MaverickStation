@@ -180,7 +180,8 @@
 	if(jailed)
 		check_sentence()
 		return
-	// The banner turns to TARGET LOST, then goes away, as the trail goes cold
+	// The banner turns to TARGET LOST, then goes away, as the trail goes cold. A lock-on ends with it.
+	escape_lock_on()
 	SSamas.update_banner()
 	check_record()
 	if(QDELETED(src) || !stars)

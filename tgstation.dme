@@ -10884,6 +10884,7 @@
 #include "modular_~maverick\code\modules\amas\brains\warden_cameras.dm"
 #include "modular_~maverick\code\modules\amas\brains\warden_requests.dm"
 #include "modular_~maverick\code\modules\amas\security\alarms.dm"
+#include "modular_~maverick\code\modules\amas\security\armory_guns.dm"
 #include "modular_~maverick\code\modules\amas\security\brig.dm"
 #include "modular_~maverick\code\modules\amas\security\contraband.dm"
 #include "modular_~maverick\code\modules\amas\security\crimes.dm"

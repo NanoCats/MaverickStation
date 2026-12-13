@@ -22,6 +22,8 @@
 	task_types = list(
 		/datum/amas_task/recharge_gun,
 		/datum/amas_task/report_for_repairs,
+		/datum/amas_task/draw_armory_gun,
+		/datum/amas_task/return_armory_gun,
 		/datum/amas_task/weapon_check,
 		/datum/amas_task/trespass_check,
 		/datum/amas_task/seize_contraband,
@@ -67,8 +69,11 @@
 /datum/amas_brain/security/proc/give_gear(gear_type)
 	if(locate(gear_type) in body.get_all_contents())
 		return
-	var/obj/item/gear = new gear_type(body)
+	var/obj/item/gear = new gear_type(body.drop_location())
 	var/mob/living/carbon/human/officer = body
+	// A gun goes in the holster, where people can see it, not the bag
+	if(istype(gear, /obj/item/gun) && officer.equip_to_slot_if_possible(gear, ITEM_SLOT_SUITSTORE, disable_warning = TRUE))
+		return
 	var/obj/item/pack = officer.back
 	if(pack?.atom_storage?.attempt_insert(gear, body, messages = FALSE))
 		return
@@ -193,6 +198,10 @@
 		gun ||= locate(/obj/item/gun/energy/disabler/cyborg) in unit.model?.modules
 		gun ||= locate(/obj/item/gun/energy) in unit.model?.modules
 		return amas_hold_module(unit, gun) ? gun : null
+	if(lethal && draws_from_armory())
+		var/obj/item/gun/real_gun = ready_armory_gun()
+		if(real_gun)
+			return real_gun
 	var/obj/item/gun/energy/gun = locate() in body.held_items
 	if(isnull(gun))
 		gun = locate() in body.get_all_contents()
@@ -840,3 +849,41 @@
 #undef ARREST_SUBDUE
 #undef ARREST_CUFF
 #undef ARREST_ESCORT
+
+/**
+ * An officer's sidearm is not up for grabs. Taking it out of their hands, off their belt, or off the floor after
+ * knocking it loose is a crime, as serious as hitting an officer. Fellow officers and other units may pick it up.
+ */
+/datum/amas_brain/security/on_item_left(obj/item/item, atom/newloc)
+	if(!amas_is_sidearm(item) || iscyborg(body))
+		return
+	if(isliving(newloc))
+		INVOKE_ASYNC(src, PROC_REF(sidearm_taken), item, newloc)
+		return
+	if(!isturf(newloc))
+		return
+	RegisterSignal(item, COMSIG_ITEM_PICKUP, PROC_REF(on_sidearm_picked_up), override = TRUE)
+	addtimer(CALLBACK(src, PROC_REF(stop_guarding_sidearm), WEAKREF(item)), AMAS_KNOCKED_LOOSE_MEMORY, TIMER_UNIQUE | TIMER_OVERRIDE)
+
+/datum/amas_brain/security/proc/stop_guarding_sidearm(datum/weakref/item_ref)
+	var/obj/item/item = item_ref?.resolve()
+	if(item)
+		UnregisterSignal(item, COMSIG_ITEM_PICKUP)
+
+/datum/amas_brain/security/proc/on_sidearm_picked_up(obj/item/item, mob/living/taker)
+	SIGNAL_HANDLER
+	UnregisterSignal(item, COMSIG_ITEM_PICKUP)
+	INVOKE_ASYNC(src, PROC_REF(sidearm_taken), item, taker)
+
+/// Someone took our sidearm. Anyone who saw calls it in, and we saw it ourselves if we are up.
+/datum/amas_brain/security/proc/sidearm_taken(obj/item/item, mob/living/taker)
+	if(QDELETED(body) || !isliving(taker) || taker == body || SSamas.brain_of(taker) || amas_is_officer(taker) || !amas_is_lawful_subject(taker))
+		return
+	var/crime = "Stealing an officer's weapon"
+	log_activity("[taker] took my [item.name].")
+	if(SSamas.crime_seen(taker, crime, 3, body) || emag_master_ref || body.stat != STABLE)
+		return
+	var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(taker)
+	entry.add_charge(crime, 3, body.real_name)
+	entry.seen(taker)
+	SSamas.security_radio(body, "[entry.name] took my [item.name]!")

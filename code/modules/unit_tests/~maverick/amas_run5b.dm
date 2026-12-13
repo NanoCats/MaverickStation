@@ -197,7 +197,7 @@
 	TEST_ASSERT(amas_above_the_law(janitor.body), "Security would go after a janitor automaton.")
 
 	var/turf/spot = get_turf(clown.body)
-	TEST_ASSERT(isfloorturf(spot), "The clown is not standing on a floor but on [spot.type].")
+	TEST_ASSERT(isopenturf(spot), "The clown is not standing on open ground but on [spot.type].")
 	for(var/prank in list("graffiti", "peel", "lube"))
 		clown.next_prank_at = 0
 		var/datum/amas_task/prank/task = new(clown)
@@ -207,7 +207,7 @@
 		TEST_ASSERT(clown.next_prank_at > world.time, "The clown can pull another prank ([prank]) right away.")
 		qdel(task)
 	TEST_ASSERT_NOTNULL(locate(/obj/effect/decal/cleanable/crayon) in spot, "The clown's graffiti is not on the floor.")
-	var/turf/open/floor/beside = locate(spot.x + 1, spot.y, spot.z)
+	var/turf/open/beside = locate(spot.x + 1, spot.y, spot.z)
 	TEST_ASSERT(beside.GetComponent(/datum/component/wet_floor), "The clown's lube did not wet the floor next to it.")
 
 	var/mob/living/carbon/human/bully = amas_test_person(locate(start.x + 1, start.y + 1, start.z), "Clown Bully")
@@ -218,6 +218,72 @@
 		qdel(drawing)
 	for(var/obj/item/grown/bananapeel/peel in range(1, spot))
 		qdel(peel)
-	for(var/turf/open/floor/wet in range(1, spot))
+	for(var/turf/open/wet in range(1, spot))
 		wet.ClearWet()
 	amas_test_reset_wanted()
+
+/// Staying out of sight long enough ends a lock-on, but the charges stand at five stars for the next officer who sees you
+/datum/unit_test/amas_escape_lock_on
+
+/datum/unit_test/amas_escape_lock_on/Run()
+	amas_test_reset_wanted()
+	var/mob/living/carbon/human/runner = amas_test_person(run_loc_floor_bottom_left, "Escape Test")
+	allocated += runner
+	var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(runner)
+	entry.stars = AMAS_STARS_MAX
+	entry.active = TRUE
+	entry.locked_on = TRUE
+	entry.reinforcements_sent = TRUE
+	entry.last_seen_at = world.time
+	TEST_ASSERT(!entry.escape_lock_on(), "A lock-on ended while the target was still in sight.")
+	entry.last_seen_at = world.time - AMAS_BANNER_GONE_AFTER - 1
+	TEST_ASSERT(entry.escape_lock_on(), "A lock-on did not end once the target got away.")
+	TEST_ASSERT(!entry.locked_on, "The entry is still locked on.")
+	TEST_ASSERT_EQUAL(entry.stars, AMAS_STARS_REINFORCEMENTS, "Getting away did not leave the target at five stars.")
+	TEST_ASSERT_EQUAL(SSamas.find_wanted(runner), entry, "Getting away dropped the charges.")
+	amas_test_reset_wanted()
+
+/// Taking an officer's sidearm, from its hands or off the floor after knocking it loose, is a crime
+/datum/unit_test/amas_sidearm_theft
+
+/datum/unit_test/amas_sidearm_theft/Run()
+	amas_test_reset_wanted()
+	var/turf/start = run_loc_floor_bottom_left
+	var/datum/amas_brain/security/officer = amas_test_responder(start, /datum/job/security_officer, /datum/amas_brain/security)
+	allocated += officer.body
+	officer.paused = TRUE
+	var/mob/living/carbon/human/thief = amas_test_person(locate(start.x + 1, start.y, start.z), "Sidearm Thief")
+	allocated += thief
+	var/obj/item/melee/baton/security/loaded/baton = allocate(/obj/item/melee/baton/security/loaded, start)
+	officer.body.drop_all_held_items()
+	TEST_ASSERT(officer.body.put_in_hands(baton), "The officer could not hold a baton.")
+	officer.body.dropItemToGround(baton)
+	baton.pickup(thief)
+	TEST_ASSERT_EQUAL(SSamas.stars_on(thief), 3, "Picking up an officer's dropped baton was not charged as theft.")
+	amas_test_reset_wanted()
+
+/// Officers know a real gun from a toy or a disabler, and fire the armory gun they drew when lethal force is called for
+/datum/unit_test/amas_armory_guns
+
+/datum/unit_test/amas_armory_guns/Run()
+	var/turf/start = run_loc_floor_bottom_left
+	var/obj/item/gun/energy/disabler/disabler = allocate(/obj/item/gun/energy/disabler, start)
+	var/obj/item/gun/energy/ionrifle/ion = allocate(/obj/item/gun/energy/ionrifle, start)
+	var/obj/item/gun/energy/laser/laser = allocate(/obj/item/gun/energy/laser, start)
+	var/obj/item/gun/ballistic/automatic/pistol/pistol = allocate(/obj/item/gun/ballistic/automatic/pistol, start)
+	TEST_ASSERT(!amas_is_real_gun(disabler), "A disabler counted as a real gun.")
+	TEST_ASSERT(!amas_is_real_gun(ion), "An ion rifle counted as a real gun.")
+	TEST_ASSERT(amas_is_real_gun(laser), "A laser gun did not count as a real gun.")
+	TEST_ASSERT(amas_is_real_gun(pistol), "A pistol did not count as a real gun.")
+
+	var/datum/amas_brain/security/officer = amas_test_responder(start, /datum/job/security_officer, /datum/amas_brain/security)
+	allocated += officer.body
+	officer.paused = TRUE
+	var/mob/living/carbon/human/person = officer.body
+	TEST_ASSERT(istype(person.s_store, /obj/item/gun), "The officer's gun is not holstered where people can see it.")
+	officer.body.drop_all_held_items()
+	TEST_ASSERT(officer.body.put_in_hands(laser), "The officer could not take the laser gun.")
+	officer.armory_gun_ref = WEAKREF(laser)
+	officer.stow(laser)
+	TEST_ASSERT_EQUAL(officer.get_gun(TRUE), laser, "The officer did not reach for its armory gun for lethal force.")
+	TEST_ASSERT(officer.get_gun(FALSE) != laser, "The officer used its armory gun for a less-lethal shot.")

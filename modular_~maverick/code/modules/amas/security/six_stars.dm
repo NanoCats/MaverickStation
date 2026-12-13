@@ -4,8 +4,9 @@
  * Five stars: two more officer automatons drop in by pod near where the suspect was last seen.
  * Six stars: the stars turn red, the station hears that the Justice Enforcer Team is locked on, the alert goes to red,
  * and a MaxTac squad drops in at arrivals. They hunt by leads like anyone else: where officers, cameras and witnesses
- * last saw the target. They do not take prisoners. The target's death, deletion, or an admin ends it. When it ends the
- * banner reads ALL CLEAR and the squad walks back to arrivals and leaves by pod.
+ * last saw the target. They do not take prisoners. The target's death, deletion, or an admin ends it, and so does the
+ * target staying out of sight long enough: then the stars drop to five, so anyone who spots them again still goes for
+ * the arrest. When it ends the banner reads ALL CLEAR and the squad walks back to arrivals and leaves by pod.
  *
  * Someone with four stars or more who leaves the station is on the run. Keep moving and nothing happens. Sit still on
  * another level long enough and two enforcers come for you there.
@@ -34,6 +35,23 @@
 	drop_squad(entry, AMAS_ENFORCER_TEAM_SIZE)
 	entry.update_stars()
 	update_banner()
+
+/// A locked-on target nobody has seen for long enough got away. The team goes home, but the charges stand at five stars.
+/datum/amas_wanted/proc/escape_lock_on()
+	if(!locked_on || world.time - last_seen_at < AMAS_BANNER_GONE_AFTER)
+		return FALSE
+	var/old_stars = stars
+	locked_on = FALSE
+	stars = min(stars, AMAS_STARS_REINFORCEMENTS)
+	log_game("AMAS: [name] got away from the Justice Enforcer Team. Down to [stars] stars.")
+	for(var/datum/amas_brain/security/enforcer/enforcer in SSamas.all_brains())
+		if(enforcer.target_entry_ref?.resolve() == src && enforcer.body.stat == STABLE)
+			SSamas.security_radio(enforcer.body, "Lost [name]. Enforcer team standing down. Suspect still wanted, arrest on sight.")
+			break
+	SSamas.end_lock_on(src, "[name] got away")
+	SSamas.on_stars_changed(src, old_stars)
+	update_stars()
+	return TRUE
 
 /// Drops a MaxTac squad at arrivals, or where the target was last seen if they are off the station
 /datum/controller/subsystem/amas/proc/drop_squad(datum/amas_wanted/entry, count)

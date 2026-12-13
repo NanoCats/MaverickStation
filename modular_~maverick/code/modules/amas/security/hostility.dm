@@ -408,10 +408,15 @@
 
 /datum/amas_brain/proc/on_body_dropped(datum/source, obj/item/item, force, atom/newloc)
 	SIGNAL_HANDLER
+	on_item_left(item, newloc)
 	if(world.time - last_hit_at > 1 SECONDS || !isturf(newloc) || iscyborg(body))
 		return
 	knocked_loose[WEAKREF(item)] = world.time + AMAS_KNOCKED_LOOSE_MEMORY
 	log_activity("Had [item] knocked out of my hands.")
+
+/// Something left our body, by any means: dropped, knocked loose, stripped or put away
+/datum/amas_brain/proc/on_item_left(obj/item/item, atom/newloc)
+	return
 
 /// The closest thing knocked out of our hands that is still on the floor near us, or null
 /datum/amas_brain/proc/knocked_loose_item()

@@ -104,21 +104,21 @@
 	if(!istype(clown) || world.time < clown.next_prank_at || SSamas.wanted_frozen)
 		return FALSE
 	var/list/area_types = clown.get_patrol_area_types()
-	var/turf/open/floor/spot
+	var/turf/open/spot
 	// Somewhere it is now, if it is out in the halls already, else somewhere nearby
 	var/turf/here = get_turf(clown.body)
 	if(isfloorturf(here) && (here.loc.type in area_types))
 		spot = here
 	else if(length(area_types))
 		spot = get_safe_random_station_turf(area_types)
-	if(!isfloorturf(spot) || spot.z != clown.body.z || !clown.is_reachable(spot))
+	if(!isopenturf(spot) || spot.z != clown.body.z || !clown.is_reachable(spot))
 		return FALSE
 	target = spot
 	prank = pick("lube", "peel", "graffiti")
 	return TRUE
 
 /datum/amas_task/prank/still_needed()
-	return isfloorturf(target)
+	return isopenturf(target)
 
 /datum/amas_task/prank/describe()
 	switch(prank)
@@ -133,13 +133,13 @@
 
 /datum/amas_task/prank/do_job(mob/living/worker)
 	var/datum/amas_brain/clown/clown = brain
-	var/turf/open/floor/spot = get_turf(worker)
-	if(!istype(clown) || !isfloorturf(spot))
+	var/turf/open/spot = get_turf(worker)
+	if(!istype(clown) || !isopenturf(spot))
 		return
 	var/crime
 	switch(prank)
 		if("lube")
-			for(var/turf/open/floor/wet in range(1, spot))
+			for(var/turf/open/wet in range(1, spot))
 				if(wet != spot)
 					wet.MakeSlippery(TURF_WET_LUBE, min_wet_time = AMAS_CLOWN_LUBE_TIME, wet_time_to_add = AMAS_CLOWN_LUBE_TIME)
 			worker.visible_message(span_warning("[worker] squirts lube all over the floor!"))
