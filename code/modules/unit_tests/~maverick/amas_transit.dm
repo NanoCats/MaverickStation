@@ -5,7 +5,7 @@
 	var/obj/structure/transit_tube/station/board
 	var/obj/structure/transit_tube/station/exit
 	for(var/obj/structure/transit_tube/station/station as anything in GLOB.amas_tube_stations)
-		if(!is_station_level(station.z) || istype(station, /obj/structure/transit_tube/station/dispenser))
+		if(!is_station_level(station.z))
 			continue
 		var/list/linked = station.amas_linked_stations()
 		if(length(linked))
@@ -36,14 +36,16 @@
 	TEST_ASSERT_EQUAL(brain.unreachable[REF(exit_spot)], null, "The target counted as unreachable while a tube trip was planned.")
 
 	// Ride it, one brain tick a second
+	var/rode = FALSE
 	for(var/i in 1 to 90)
-		if(get_turf(brain.body) == exit_spot && isnull(brain.tube_trip))
-			break
-		if(!brain.ride_tube())
-			if(isnull(brain.tube_trip))
-				break
+		if(brain.ride_tube())
+			rode = TRUE
+		else if(brain.tube_trip)
 			brain.work_tube_trip()
+		else
+			break
 		sleep(1 SECONDS)
-	TEST_ASSERT_EQUAL(get_turf(brain.body), exit_spot, "The unit did not get off at the far station.")
+	TEST_ASSERT(rode, "The unit never got in a pod.")
+	TEST_ASSERT(get_dist(brain.body, exit) <= 1, "The unit did not get off at the far station. It is at [AREACOORD(brain.body)], the far station at [AREACOORD(exit)].")
 	TEST_ASSERT_NULL(brain.tube_trip, "The tube trip was not cleared after getting off.")
 	TEST_ASSERT(!istype(brain.body.loc, /obj/structure/transit_tube_pod), "The unit is still in the pod.")

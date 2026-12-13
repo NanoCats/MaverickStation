@@ -128,7 +128,8 @@ GLOBAL_LIST_EMPTY(amas_tube_stations)
 /// Walks to the station, gets in a pod, or waits for one. Called in place of the walk while a trip is planned.
 /datum/amas_brain/proc/work_tube_trip()
 	var/obj/structure/transit_tube/station/board = tube_trip.board_ref.resolve()
-	if(QDELETED(board))
+	// A dispenser's pod opens on arrival and drops us off, so having boarded means the ride is over
+	if(QDELETED(board) || tube_trip.boarded_at)
 		QDEL_NULL(tube_trip)
 		return
 	var/turf/spot = board.amas_board_spot()
