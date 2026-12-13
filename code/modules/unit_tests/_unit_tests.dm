@@ -399,6 +399,7 @@
 #include "~maverick\elephant_probes.dm"
 #include "~maverick\guncase_lock.dm"
 #include "~maverick\gunset_catalog.dm"
+#include "~maverick\lazy_template_atmos.dm"
 #include "~maverick\loadout_icons.dm"
 #include "~maverick\marked_cargo_bays.dm"
 #include "~maverick\maxtac.dm"
@@ -408,6 +409,7 @@
 #include "~maverick\object_tf.dm"
 #include "~maverick\overlay_lighting_cells.dm"
 #include "~maverick\personal_effects.dm"
+#include "~maverick\protean_nukie_suit.dm"
 #include "~maverick\sign_indestructible_walls.dm"
 #include "~maverick\succubus_burst.dm"
 // MAVERICK EDIT END
