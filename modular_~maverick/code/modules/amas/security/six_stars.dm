@@ -22,6 +22,7 @@
 	if(entry.locked_on)
 		return
 	entry.locked_on = TRUE
+	check_irredeemable(entry)
 	entry.active = TRUE
 	entry.reinforcements_sent = TRUE
 	START_PROCESSING(SSprocessing, entry)

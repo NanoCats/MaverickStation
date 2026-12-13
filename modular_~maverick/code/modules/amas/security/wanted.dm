@@ -98,6 +98,7 @@
 			record.wanted_status = WANTED_SUSPECT
 		update_matching_security_huds(name)
 	log_game("AMAS: [name] charged with [crime] by [reported_by], [old_stars] to [stars] stars.")
+	SSamas.check_irredeemable(src)
 	activate()
 	SSamas.on_stars_changed(src, old_stars)
 

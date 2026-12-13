@@ -180,4 +180,4 @@
 /// Security and medical, for the warden's dispatch calls
 /obj/item/encryptionkey/amas_dispatch
 	name = "AMAS dispatch encryption key"
-	channels = list(RADIO_CHANNEL_SECURITY = 1, RADIO_CHANNEL_MEDICAL = 1)
+	channels = list(RADIO_CHANNEL_SECURITY = 1, RADIO_CHANNEL_MEDICAL = 1, RADIO_CHANNEL_ENGINEERING = 1)

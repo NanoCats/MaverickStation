@@ -49,6 +49,7 @@ SUBSYSTEM_DEF(amas)
 	track_security_response()
 	check_pending_alert()
 	trace_power_breaks()
+	watch_engine()
 	for(var/watchdog_type in watchdogs)
 		var/datum/amas_watchdog/watchdog = watchdogs[watchdog_type]
 		watchdog.evaluate()

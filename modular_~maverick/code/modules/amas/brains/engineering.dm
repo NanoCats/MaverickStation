@@ -9,6 +9,8 @@
 		/datum/amas_task/wire_solars,
 		/datum/amas_task/solar_tracking,
 		/datum/amas_task/smes_setup,
+		/datum/amas_task/choose_engine,
+		/datum/amas_task/start_engine,
 		/datum/amas_task/replace_light,
 		/datum/amas_task/patrol,
 	)
@@ -22,6 +24,8 @@
 		/datum/amas_task/wire_solars,
 		/datum/amas_task/solar_tracking,
 		/datum/amas_task/smes_setup,
+		/datum/amas_task/choose_engine,
+		/datum/amas_task/start_engine,
 		/datum/amas_task/replace_light,
 		/datum/amas_task/patrol,
 	)
