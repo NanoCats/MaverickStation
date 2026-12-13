@@ -382,23 +382,41 @@
 	var/name = lowertext(replacetext(replacetext(title, regex(@"[^A-Za-z0-9 _-]", "g"), ""), " ", "_"))
 	return copytext(name, 1, 40) || "amas_macro"
 
+/**
+ * The blinking REC light while a macro records. It sits in the top right corner, clear of the action buttons that fill
+ * the top left, and drops below the wanted stars and the security banner while those are on the recorder's screen.
+ */
 /atom/movable/screen/amas_rec
 	name = "Stop recording"
 	desc = "Click to stop the AMAS macro recording."
-	screen_loc = "WEST:6,NORTH:-6"
+	screen_loc = AMAS_REC_SCREEN_LOC
 	plane = ABOVE_HUD_PLANE
-	maptext_width = 200
+	maptext_width = 64
 	maptext_height = 16
 	mouse_opacity = MOUSE_OPACITY_OPAQUE
 	var/datum/amas_macro/macro
+	/// Checks every second whether the stars or the banner are up, to stay out from under them
+	var/move_timer
 
 /atom/movable/screen/amas_rec/Initialize(mapload, datum/hud/hud_owner)
 	. = ..()
-	maptext = MAPTEXT("<span style='color:#ff3030;font-weight:bold'>&#9679; REC</span>")
+	maptext = MAPTEXT("<div align='right'><span style='color:#ff3030;font-weight:bold'>&#9679; REC</span></div>")
 	animate(src, alpha = 90, time = 0.8 SECONDS, loop = -1)
 	animate(alpha = 255, time = 0.8 SECONDS)
+	move_timer = addtimer(CALLBACK(src, PROC_REF(make_room)), 1 SECONDS, TIMER_STOPPABLE | TIMER_LOOP | TIMER_DELETE_ME)
+
+/// Moves the light down a row while the recorder's screen shows wanted stars or the security banner, and back up after
+/atom/movable/screen/amas_rec/proc/make_room()
+	var/client/viewer = macro?.owner
+	if(isnull(viewer))
+		return
+	var/crowded = (locate(/atom/movable/screen/amas_wanted_star) in viewer.screen) || (SSamas.banner && (SSamas.banner in viewer.screen))
+	var/wanted_loc = crowded ? AMAS_REC_SCREEN_LOC_LOW : AMAS_REC_SCREEN_LOC
+	if(screen_loc != wanted_loc)
+		screen_loc = wanted_loc
 
 /atom/movable/screen/amas_rec/Destroy()
+	deltimer(move_timer)
 	macro = null
 	return ..()
 
@@ -446,7 +464,7 @@ ADMIN_VERB(amas_record_macro, R_ADMIN, "AMAS Record Macro", "Record what you do 
 	if(!title || user.amas_macro)
 		return
 	new /datum/amas_macro(user, title)
-	to_chat(user, span_notice("AMAS is recording. Do the job, then click REC at the top left, or use AMAS Record Macro again, to stop and export it."))
+	to_chat(user, span_notice("AMAS is recording. Do the job, then click REC at the top right, or use AMAS Record Macro again, to stop and export it."))
 	log_admin("[key_name(user)] started an AMAS macro recording: [title]")
 	BLACKBOX_LOG_ADMIN_VERB("AMAS Record Macro")
 

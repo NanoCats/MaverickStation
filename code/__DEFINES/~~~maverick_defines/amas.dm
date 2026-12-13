@@ -415,3 +415,8 @@
 #define AMAS_STRIKE_INBOUND "inbound"
 #define AMAS_STRIKE_DOCKED "docked"
 #define AMAS_STRIKE_OUTBOUND "outbound"
+
+/// Where the macro REC light sits: the top right corner, clear of the action buttons
+#define AMAS_REC_SCREEN_LOC "EAST-1:-4,NORTH:-6"
+/// Where it moves while wanted stars or the security banner fill the top right corner
+#define AMAS_REC_SCREEN_LOC_LOW "EAST-1:-4,NORTH-1:-6"
