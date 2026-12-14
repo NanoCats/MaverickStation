@@ -87,7 +87,7 @@
 
 /**
  * Sets a grid SMES the way an engineer would: charging on auto at full rate, and putting out enough for what the
- * station draws with some to spare, not everything at once. Standalone backup SMES, like the gravity generator's, are left alone.
+ * station draws with some to spare, not everything at once. A solar array's SMES puts out all it can. Standalone backup SMES, like the gravity generator's, are left alone.
  */
 /datum/amas_task/smes_setup
 	name = "Setting up an SMES"
@@ -98,7 +98,9 @@
 /datum/amas_task/smes_setup/needs_job(obj/machinery/power/smes/smes)
 	if(isnull(smes.terminal) || (smes.machine_stat & BROKEN) || smes.panel_open || !amas_smes_feeds_grid(smes))
 		return FALSE
-	return !smes.input_attempt || !smes.output_attempt || smes.input_level < smes.input_level_max || smes.output_level <= 0
+	if(!smes.input_attempt || !smes.output_attempt || smes.input_level < smes.input_level_max || smes.output_level <= 0)
+		return TRUE
+	return amas_solar_smes(smes) && smes.output_level < smes.output_level_max
 
 /datum/amas_task/smes_setup/do_job(mob/living/worker)
 	var/obj/machinery/power/smes/smes = target
@@ -111,10 +113,17 @@
 	playsound(smes, 'sound/machines/terminal/terminal_button07.ogg', 45, TRUE)
 	log_game("AMAS: [worker.real_name] set [smes] to charge on auto and output [display_power(smes.output_level)] at [AREACOORD(smes)].")
 
-/// What an SMES should put out: what its grid drew last, plus a quarter for headroom, never below its factory setting
+/// What an SMES should put out: everything for a solar array's SMES, which only passes the sun's power on to the grid,
+/// otherwise what its grid drew last, plus a quarter for headroom, never below its factory setting
 /proc/amas_smes_output_for(obj/machinery/power/smes/smes)
+	if(amas_solar_smes(smes))
+		return smes.output_level_max
 	var/demand = smes.powernet ? smes.powernet.load * 1.25 : 0
 	return clamp(round(demand, 1 KILO WATTS), initial(smes.output_level), smes.output_level_max)
+
+/// Whether an SMES sits in a solar array's maintenance room
+/proc/amas_solar_smes(obj/machinery/power/smes/smes)
+	return istype(get_area(smes), /area/station/maintenance/solars)
 
 /// Areas whose SMES run one machine off the grid. They come charged and set up, and turning them up does nothing for the station.
 GLOBAL_LIST_INIT(amas_standalone_smes_areas, typecacheof(list(/area/station/engineering/gravity_generator, /area/station/engineering/atmos, /area/station/tcommsat, /area/station/ai, /area/station/maintenance/disposal/incinerator)))

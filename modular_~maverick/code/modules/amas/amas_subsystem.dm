@@ -165,7 +165,11 @@ SUBSYSTEM_DEF(amas)
 		log_game("AMAS: shortfall in [watchdog.name], but there is no working AMAS factory.")
 		return null
 	var/mob/living/silicon/robot/unit = factory.build_amas_unit(watchdog.dispatch_unit_model, watchdog.dispatch_brain, watchdog)
-	minor_announce("Station [LOWER_TEXT(watchdog.name)] below operating threshold. Automated unit [unit.real_name] assembled at [get_area_name(factory, TRUE)] and assigned to restore it.", "Automated Management And Staffing:")
+	// Only a measured shortfall is announced as one. Roundstart staffing and admin orders say why the unit really came.
+	if(!isnull(watchdog.shortfall_started) && watchdog.health < watchdog.shortfall_threshold)
+		minor_announce("Station [LOWER_TEXT(watchdog.name)] below operating threshold. Automated unit [unit.real_name] assembled at [get_area_name(factory, TRUE)] and assigned to restore it.", "Automated Management And Staffing:")
+	else
+		minor_announce("Automated unit [unit.real_name] assembled at [get_area_name(factory, TRUE)] and assigned to [LOWER_TEXT(watchdog.name)] duty.", "Automated Management And Staffing:")
 	return unit
 
 /**

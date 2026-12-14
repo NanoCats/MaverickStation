@@ -384,6 +384,9 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 		return set_step(ENGINE_STEP_WELD, placed)
 	if(placed.active || !amas_engine_safe_to_start(crystal))
 		return null
+	// Solars first, so power keeps coming in if the engine has to be shut down
+	if(amas_solars_waiting(crystal.z))
+		return null
 	return set_step(ENGINE_STEP_START, placed)
 
 /// The closest emitter in the engine that is not bolted down and not already firing at the crystal
@@ -624,7 +627,8 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 /// Whether a pipeline can be part of the engine loop: all in the engine rooms, no vents outside the chamber, no canister ports
 /proc/amas_engine_loop_line_ok(datum/pipeline/line, area/chamber)
 	for(var/obj/machinery/atmospherics/pipe/pipe as anything in line.members)
-		if(!amas_in_engine(pipe))
+		// The cooling loop runs out through radiators in space. Station air never uses heat exchange pipe.
+		if(!amas_in_engine(pipe) && !istype(pipe, /obj/machinery/atmospherics/pipe/heat_exchanging))
 			return FALSE
 	for(var/obj/machinery/atmospherics/components/machine as anything in line.other_atmos_machines)
 		if(!amas_in_engine(machine) || istype(machine, /obj/machinery/atmospherics/components/unary/portables_connector))

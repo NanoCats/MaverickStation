@@ -1,7 +1,10 @@
+/// The share of APCs on mains, with every grid SMES fed, at which the station counts as powered
+#define AMAS_POWER_APCS_FINE 0.95
+
 /**
  * Watches whether the station really has power: solar arrays wired up and making power, SMES units being fed,
  * and APCs running off the grid. It checks results, not switches, so a console set to track with no panels
- * wired to it does not count.
+ * wired to it does not count. A station running fine on any engine counts as powered, unwired solars or not.
  */
 /datum/amas_watchdog/power
 	name = "Power"
@@ -41,6 +44,10 @@
 		if(apc.main_status == APC_HAS_POWER)
 			apcs_powered++
 	status_text = "[arrays_working] of [arrays_total] solar arrays making power ([display_power(solar_output)]), [smes_fed] of [smes_total] SMES getting power in, [apcs_powered] of [apcs_total] APCs on mains"
+	// A station with every grid SMES fed and its APCs on mains has power, whatever runs it. Unwired solars alone are
+	// no shortfall: engineers on duty still wire them, but AMAS does not announce a power failure that is not there.
+	if(apcs_total && apcs_powered >= apcs_total * AMAS_POWER_APCS_FINE && smes_fed >= smes_total)
+		return 1
 	var/list/scores = list()
 	if(arrays_total)
 		scores += arrays_working / arrays_total
@@ -54,3 +61,5 @@
 	for(var/score in scores)
 		sum += score
 	return sum / length(scores)
+
+#undef AMAS_POWER_APCS_FINE
