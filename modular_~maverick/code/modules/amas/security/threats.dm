@@ -158,6 +158,12 @@ GLOBAL_LIST_INIT(amas_threats, init_amas_threats())
 	var/list/threat_callouts = list()
 	/// "person ref|threat name" for threats a person was already booked for, so a disarmed prisoner is not called in again
 	var/list/threat_pardons = list()
+	/// "person ref|threat name" with the world.time someone watching will have taken the threat in
+	var/list/threat_noticing = list()
+	/// "person ref|threat name" with the world.time it was last looked at, to forget sightings nobody is still looking at
+	var/list/threat_noticing_checked = list()
+	/// Admin switch for combat tests: sightings register at once and outside help comes without mustering first
+	var/instant_response = FALSE
 
 /**
  * Looks for anyone in plain sight of an AMAS body who is obviously a threat. Cheap when nobody is: it only checks
@@ -172,12 +178,18 @@ GLOBAL_LIST_INIT(amas_threats, init_amas_threats())
 	for(var/key in threat_callouts)
 		if(world.time >= threat_callouts[key])
 			threat_callouts -= key
+	var/scan_started = world.time
 	for(var/mob/living/carbon/human/person as anything in GLOB.human_list)
 		if(person.stat == DEAD || brain_of(person) || !amas_is_lawful_subject(person) || HAS_TRAIT(person, TRAIT_RESTRAINED))
 			continue
 		var/datum/amas_threat/threat = amas_threat_on(person)
 		if(threat)
 			threat_seen(person, threat)
+	// A sighting that did not come up this time round was lost from view or the gear came off: it starts over
+	for(var/key in threat_noticing_checked)
+		if(threat_noticing_checked[key] < scan_started)
+			threat_noticing -= key
+			threat_noticing_checked -= key
 
 /// Someone in threat gear might have been seen. Raises their stars to the threat's level, with a callout, if a body saw it.
 /datum/controller/subsystem/amas/proc/threat_seen(mob/living/carbon/human/person, datum/amas_threat/threat)
@@ -187,10 +199,53 @@ GLOBAL_LIST_INIT(amas_threats, init_amas_threats())
 	var/datum/amas_wanted/entry = find_wanted(person)
 	if(entry && (entry.jailed || (entry.active && entry.stars >= threat.stars)))
 		return FALSE
+	if(!noticed_long_enough(person, key))
+		return FALSE
 	if(!crime_seen(person, "[threat.name] sighted", threat.stars, null, threat.callout))
 		return FALSE
 	threat_callouts[key] = world.time + AMAS_THREAT_CALLOUT_COOLDOWN
 	return TRUE
+
+/**
+ * Whether someone watching has had a threat in view long enough to take it in. Nobody calls in a nukie the instant a red
+ * suit crosses the edge of their sight. The quickest watcher needs its reaction time and a double take, and a warden
+ * watching a small camera feed takes longer. Losing sight of them starts it over.
+ */
+/datum/controller/subsystem/amas/proc/noticed_long_enough(mob/living/person, key)
+	var/notice_time = time_to_notice(person)
+	if(isnull(notice_time))
+		threat_noticing -= key
+		threat_noticing_checked -= key
+		return FALSE
+	if(instant_response)
+		threat_noticing -= key
+		threat_noticing_checked -= key
+		return TRUE
+	threat_noticing_checked[key] = world.time
+	if(isnull(threat_noticing[key]))
+		threat_noticing[key] = world.time + notice_time
+		return FALSE
+	if(world.time < threat_noticing[key])
+		return FALSE
+	threat_noticing -= key
+	threat_noticing_checked -= key
+	return TRUE
+
+/// How long the quickest AMAS body watching someone, in person or on camera, needs to take in what it sees, or null if nobody is watching
+/datum/controller/subsystem/amas/proc/time_to_notice(mob/living/person)
+	var/quickest
+	for(var/datum/amas_brain/brain as anything in witnesses_of(person))
+		if(brain.emag_master_ref)
+			continue
+		var/needed = brain.reaction_time() + AMAS_THREAT_DOUBLE_TAKE
+		if(isnull(quickest) || needed < quickest)
+			quickest = needed
+	var/datum/amas_brain/security/warden/watcher = camera_watcher_of(person)
+	if(watcher)
+		var/needed = (watcher.reaction_time() + AMAS_THREAT_DOUBLE_TAKE) * AMAS_CAMERA_NOTICE_FACTOR
+		if(isnull(quickest) || needed < quickest)
+			quickest = needed
+	return quickest
 
 /// Whatever threat someone still shows after booking was dealt with, until they commit a new crime
 /datum/controller/subsystem/amas/proc/pardon_threats(mob/living/carbon/human/person)

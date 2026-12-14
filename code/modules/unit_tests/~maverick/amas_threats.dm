@@ -55,6 +55,10 @@
 	allocated += officer_body
 	var/datum/amas_brain/security/officer = new(officer_body, run_loc_floor_bottom_left, null, job)
 	STOP_PROCESSING(SSprocessing, officer)
+	var/notice_key = "[REF(person)]|[nukie.name]"
+	TEST_ASSERT(!SSamas.threat_seen(person, nukie), "An officer called in a nuclear operative the instant it came into view.")
+	TEST_ASSERT(SSamas.threat_noticing[notice_key] > world.time, "An officer looking at a nuclear operative did not start taking it in.")
+	SSamas.threat_noticing[notice_key] = world.time
 	TEST_ASSERT(SSamas.threat_seen(person, nukie), "An officer looking right at a nuclear operative did not call it in.")
 	var/datum/amas_wanted/entry = SSamas.find_wanted(person)
 	TEST_ASSERT_NOTNULL(entry, "A sighted nuclear operative is not wanted.")
@@ -72,6 +76,8 @@
 	allocated += witness_body
 	var/datum/amas_brain/generic/witness = new(witness_body, run_loc_floor_bottom_left, null, assistant)
 	STOP_PROCESSING(SSprocessing, witness)
+	TEST_ASSERT(!SSamas.threat_seen(person, nukie), "A crew automaton called in a nuclear operative the instant it came into view.")
+	SSamas.threat_noticing[notice_key] = world.time
 	TEST_ASSERT(SSamas.threat_seen(person, nukie), "A crew automaton looking at a nuclear operative did not call it in.")
 	TEST_ASSERT_NOTNULL(witness.calling_in, "The witness did not start a call.")
 	TEST_ASSERT_EQUAL(witness.calling_in.callout, "NUKIE", "The witness call has the wrong callout.")
@@ -81,6 +87,8 @@
 	TEST_ASSERT_EQUAL(entry.stars, nukie.stars, "A radioed sighting gave the wrong number of stars.")
 	amas_test_reset_wanted()
 	SSamas.threat_callouts.Cut()
+	SSamas.threat_noticing.Cut()
+	SSamas.threat_noticing_checked.Cut()
 
 /// A nukie callout makes the AMAS core call red alert, but only while AMAS runs the station
 /datum/unit_test/amas_nukie_alert

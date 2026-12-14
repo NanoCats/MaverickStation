@@ -33,7 +33,7 @@ ADMIN_VERB(amas_control_panel, R_DEBUG, "AMAS Control Panel", "See every AMAS bo
 	var/list/data = list()
 	data["paused"] = SSamas.paused
 	data["round_time"] = round_timestamp()
-	data["ladder"] = "Second wave: [SSamas.second_wave_choice]. Deathsquads: [SSamas.deathsquads_sent] sent, limit [SSamas.deathsquad_limit < 0 ? "none" : SSamas.deathsquad_limit]."
+	data["ladder"] = "Second wave: [SSamas.second_wave_choice]. Deathsquads: [SSamas.deathsquads_sent] sent, limit [SSamas.deathsquad_limit < 0 ? "none" : SSamas.deathsquad_limit]. Response timing: [SSamas.instant_response ? "instant, for combat tests" : "human, units take a moment to notice and outside help musters first"]."
 
 	var/list/departments = list()
 	var/list/units = list()
@@ -179,7 +179,10 @@ ADMIN_VERB(amas_control_panel, R_DEBUG, "AMAS Control Panel", "See every AMAS bo
 			var/limit = tgui_input_number(user, "How many Deathsquads may this round see? -1 for no limit, 0 for never. [SSamas.deathsquads_sent] sent so far.", "AMAS Escalation Ladder", SSamas.deathsquad_limit, max_value = 20, min_value = -1)
 			if(!isnull(limit))
 				SSamas.deathsquad_limit = limit
-			admin_log(user, "set the AMAS escalation ladder: second wave [SSamas.second_wave_choice], Deathsquad limit [SSamas.deathsquad_limit]")
+			var/timing = tgui_alert(user, "Response timing. Human: units take a moment to notice a threat, and outside help takes a minute or two to gear up. Instant: sightings land at once and help sets off right away, for combat tests.", "AMAS Escalation Ladder", list("Human", "Instant"))
+			if(timing)
+				SSamas.instant_response = (timing == "Instant")
+			admin_log(user, "set the AMAS escalation ladder: second wave [SSamas.second_wave_choice], Deathsquad limit [SSamas.deathsquad_limit], [SSamas.instant_response ? "instant" : "human"] response timing")
 			return TRUE
 		if("pause_all")
 			SSamas.paused = !SSamas.paused

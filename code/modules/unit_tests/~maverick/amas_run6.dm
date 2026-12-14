@@ -390,3 +390,28 @@
 	TEST_ASSERT_EQUAL(by_kind["msg_repeat"]["times"], 2, "The repeated message was miscounted.")
 	TEST_ASSERT_EQUAL(by_kind["timed"]["outcome"], "completed", "The progress bar's outcome is wrong.")
 	TEST_ASSERT_EQUAL(by_kind["timed"]["target"]["type"], "[/obj/structure/closet]", "The progress bar's target is wrong.")
+
+/// Outside help gears up before it sets off, so a lock-on does not put a squad on the suspect the same moment
+/datum/unit_test/amas_response_muster
+
+/datum/unit_test/amas_response_muster/Run()
+	amas_test_reset_wanted()
+	SSamas.instant_response = FALSE
+	var/mob/living/carbon/human/suspect = amas_test_person(run_loc_floor_bottom_left, "Muster Test")
+	allocated += suspect
+	var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(suspect)
+	entry.set_stars(6, "unit test")
+	TEST_ASSERT(entry.locked_on, "Six stars did not lock the team on.")
+	TEST_ASSERT(entry.muster_until > world.time, "The Justice Enforcer Team set off without mustering.")
+	TEST_ASSERT(entry.next_team_at >= entry.muster_until + 2 MINUTES, "The next rung could come before the mustering team arrived.")
+	for(var/datum/amas_brain/brain as anything in SSamas.all_brains())
+		var/datum/amas_brain/security/enforcer/enforcer = brain
+		TEST_ASSERT(!istype(enforcer) || enforcer.get_target_entry() != entry, "An enforcer was already sent while the team was mustering.")
+	// Cleared while mustering: nobody comes
+	amas_test_reset_wanted()
+	SSamas.muster_done(entry, CALLBACK(src, PROC_REF(fail_sent)))
+	SSamas.pending_alert_level = null
+	SSsecurity_level.set_level(SEC_LEVEL_GREEN)
+
+/datum/unit_test/amas_response_muster/proc/fail_sent()
+	TEST_FAIL("A team set off for someone whose stars were cleared while it mustered.")

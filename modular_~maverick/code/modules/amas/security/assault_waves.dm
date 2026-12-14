@@ -75,7 +75,7 @@ GLOBAL_LIST_INIT(amas_wave_kits, list(
 			else
 				priority_announce("All contact has been lost with the Justice Enforcer Team pursuing [announced_name]. The suspect is EXTREMELY DANGEROUS. A second team is inbound. Crew are ordered to stay clear.", "Automated Management And Staffing", ANNOUNCER_INTERCEPT, has_important_message = TRUE)
 				request_alert(SEC_LEVEL_RED, "a Justice Enforcer Team was lost hunting [entry.name]")
-				drop_squad(entry, AMAS_ENFORCER_TEAM_SIZE)
+				after_muster(entry, AMAS_MUSTER_ENFORCERS_MIN, AMAS_MUSTER_ENFORCERS_MAX, CALLBACK(src, PROC_REF(drop_squad_if_locked), entry, AMAS_ENFORCER_TEAM_SIZE))
 
 /// Starts a new wave: the old team stops counting
 /datum/controller/subsystem/amas/proc/start_wave(datum/amas_wanted/entry, wave)
@@ -110,6 +110,10 @@ GLOBAL_LIST_INIT(amas_wave_kits, list(
 
 /// Sends a wave team the way outside help comes: by strike shuttle to the station, or by pod where the target was last seen if they are off it
 /datum/controller/subsystem/amas/proc/send_wave_team(datum/amas_wanted/entry, count, list/roles)
+	after_muster(entry, AMAS_MUSTER_ENFORCERS_MIN, AMAS_MUSTER_ENFORCERS_MAX, CALLBACK(src, PROC_REF(dispatch_wave_team), entry, count, roles))
+
+/// A wave team that finished mustering sets off
+/datum/controller/subsystem/amas/proc/dispatch_wave_team(datum/amas_wanted/entry, count, list/roles)
 	var/turf/near = entry.last_seen_turf || get_turf(entry.get_person())
 	if((isnull(near) || is_station_level(near.z)) && fly_team_in(entry, count, /datum/amas_brain/security/enforcer/wave, roles))
 		return
