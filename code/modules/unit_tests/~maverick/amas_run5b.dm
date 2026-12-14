@@ -471,6 +471,10 @@
 	var/list/after = macro.flatten(list("mode" = "siphon", "vents" = list(list("name" = "Vent", "on" = 0, "pressure" = 101.3))))
 	macro.note_ui(box, "mode", list("mode" = "siphon"), before, after)
 	macro.add_note("Set the scrubbers to siphon.")
+	var/list/speech = new /list(SPEECH_MODS)
+	speech[SPEECH_MESSAGE] = "Scrubbers are on siphon."
+	speech[SPEECH_MODS] = list()
+	SEND_SIGNAL(recorder, COMSIG_MOB_SAY, speech)
 	macro.stop(offer_download = FALSE)
 	TEST_ASSERT(macro.stopped, "The recording did not stop.")
 	TEST_ASSERT(fexists(macro.file_path), "No log file was written.")
@@ -481,7 +485,7 @@
 		var/list/event = json_decode(line)
 		kinds += event["ev"]
 		by_kind[event["ev"]] = event
-	TEST_ASSERT_EQUAL(jointext(kinds, ","), "start,move,click,ui,note,stop", "The events came out in the wrong order.")
+	TEST_ASSERT_EQUAL(jointext(kinds, ","), "start,move,click,ui,note,say,stop", "The events came out in the wrong order.")
 	TEST_ASSERT_EQUAL(by_kind["move"]["steps"], 3, "The walk was not three steps.")
 	TEST_ASSERT_EQUAL(length(by_kind["move"]["path"]), 4, "The walk path is missing tiles.")
 	TEST_ASSERT(SHIFT_CLICK in by_kind["click"]["mods"], "The shift modifier was not noted.")
@@ -492,6 +496,7 @@
 	TEST_ASSERT(changed["vents.1.on"], "The nested vent change was not noted.")
 	TEST_ASSERT(!changed["vents.1.pressure"], "An unchanged value was noted as changed.")
 	TEST_ASSERT_EQUAL(by_kind["stop"]["events"]["click"], 1, "The stop summary miscounted clicks.")
+	TEST_ASSERT_EQUAL(by_kind["say"]["text"], "Scrubbers are on siphon.", "What the person said was not written down.")
 
 /// A broken down automaton in a hall gets carried to Robotics and gets a roboticist hired.
 /datum/unit_test/amas_roboticist_hired
@@ -500,7 +505,9 @@
 	var/datum/job/janitor = SSjob.get_job_type(/datum/job/janitor)
 	// On the station, so the watchdogs count it
 	var/turf/station_spot = get_safe_random_station_turf_equal_weight()
-	TEST_ASSERT(station_spot, "No station floor to test on.")
+	if(isnull(station_spot))
+		TEST_NOTICE(src, "Skipped: this map has no safe station floor.")
+		return
 	var/mob/living/carbon/human/broken = create_amas_automaton(station_spot, janitor)
 	allocated += broken
 	var/datum/amas_brain/janitor_brain = new /datum/amas_brain/janitor(broken, run_loc_floor_bottom_left, null, janitor)
@@ -530,7 +537,9 @@
 	TEST_ASSERT(!walker.travelling(), "A unit in the same room as its work counted as on the way.")
 	TEST_ASSERT_EQUAL(walker.doing_now(), "Patrolling (test)", "The activity text changed while not travelling.")
 	var/area/elsewhere = GLOB.areas_by_type[/area/station/hallway/primary/central] || GLOB.areas_by_type[/area/station/commons/dorms]
-	TEST_ASSERT(elsewhere, "No other area to test with.")
+	if(isnull(elsewhere))
+		TEST_NOTICE(src, "Skipped the travel half: this map has no central hall or dorms.")
+		return
 	var/turf/far = locate(start.x + 3, start.y + 3, start.z)
 	var/area/old_area = far.loc
 	far.change_area(old_area, elsewhere)
@@ -568,7 +577,9 @@
 
 	// On the station, so the watchdogs count them
 	var/turf/station_spot = get_safe_random_station_turf_equal_weight()
-	TEST_ASSERT(station_spot, "No station floor to test on.")
+	if(isnull(station_spot))
+		TEST_NOTICE(src, "Skipped: this map has no safe station floor.")
+		return
 	var/mob/living/carbon/human/broken = create_amas_automaton(station_spot, paramedic)
 	allocated += broken
 	broken.mind_initialize()

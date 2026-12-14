@@ -127,12 +127,13 @@
 	while(task.still_needed() && rounds++ < 1500)
 		var/turf/next = length(task.route) ? task.target : (length(task.walk_back) ? task.walk_back[length(task.walk_back)] : null)
 		var/obj/machinery/door/door = next && (locate(/obj/machinery/door) in next)
-		if(door?.density)
+		// The unit lifts bolts itself. An unbolted door is opened for it, since the test drives the steps by hand.
+		if(door?.density && !door.locked)
 			door.open()
 			continue
 		if(!task.act_from_range(unit))
 			task.do_job(unit)
-	TEST_ASSERT(!task.still_needed(), "The unit was still wiring after [rounds] steps.")
+	TEST_ASSERT(!task.still_needed(), "The unit was still wiring after [rounds] steps, at [AREACOORD(unit)], target [task.target] at [AREACOORD(task.target)], [length(task.route)] to go, [length(task.walk_back)] back. Log: [jointext(brain.activity_log, " / ")]")
 	TEST_ASSERT(!length(amas_loose_solar_nets(console)), "[length(amas_loose_solar_nets(console))] rows of the array at [get_area_name(console)] were left unwired after [rounds] steps, unit at [AREACOORD(unit)]. Log: [jointext(brain.activity_log, " / ")]")
 	console.search_for_connected()
 	TEST_ASSERT(length(console.connected_panels) >= 10, "Only [length(console.connected_panels)] panels were linked to the console.")

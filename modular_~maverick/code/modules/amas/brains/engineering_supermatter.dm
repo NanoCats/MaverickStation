@@ -2,8 +2,9 @@
  * The supermatter, run by AMAS when there is no one in engineering to run it.
  *
  * An engineering unit orders the crystal at the engine choice beacon, then sets the engine up the way a careful engineer
- * would for a low power nitrogen start: nitrogen canisters on the ports, the pumps that feed and drain the chamber on, the
- * loop filters and freezers on, the chamber scrubbers cleaning out everything that is not nitrogen. It drags one emitter to
+ * would for a low power nitrogen start: nitrogen canisters on the ports, the feed pumps swapped for volume pumps at full rate,
+ * every pump in the loop swapped for an open digital valve so the whole loop is one body of gas that the vents, scrubbers,
+ * filters and freezers all work on at once, and the chamber air alarm set to push everything in and siphon everything out. It drags one emitter to
  * a clear line on the crystal, wires it in and welds it down. The emitter only goes on once the chamber is mostly nitrogen
  * and the crystal is cold and whole.
  *
@@ -19,6 +20,7 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 
 // Steps of setting up the engine, in the order they are done
 #define ENGINE_STEP_CANISTER "canister"
+#define ENGINE_STEP_SWAP "swap"
 #define ENGINE_STEP_CHAMBER_AIR "chamber air"
 #define ENGINE_STEP_PUMP "pump"
 #define ENGINE_STEP_FILTER "filter"
@@ -219,6 +221,8 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 	var/obj/machinery/atmospherics/components/unary/portables_connector/port_for_canister
 	/// The engine's atmos machines, gathered once
 	var/list/engine_atmos
+	/// For a swap step: what the pump we work on gets replaced with
+	var/swap_to
 
 /datum/amas_task/start_engine/Destroy()
 	crystal = null
@@ -311,11 +315,21 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 				chamber_vent_lines |= machine.parents
 	if(loose_canister)
 		return set_step(ENGINE_STEP_CANISTER, loose_canister, free_port)
+	var/list/loop_lines = amas_engine_loop_lines(get_engine_atmos(), chamber, chamber_vent_lines | chamber_scrub_lines | freezer_lines, feed_lines)
+	for(var/obj/machinery/atmospherics/components/binary/pump in get_engine_atmos())
+		if(QDELETED(pump) || !(istype(pump, /obj/machinery/atmospherics/components/binary/pump) || istype(pump, /obj/machinery/atmospherics/components/binary/volume_pump)))
+			continue
+		if(istype(pump, /obj/machinery/atmospherics/components/binary/pump) && (pump.parents[1] in feed_lines))
+			swap_to = /obj/machinery/atmospherics/components/binary/volume_pump
+			return set_step(ENGINE_STEP_SWAP, pump)
+		if((pump.parents[1] in loop_lines) && (pump.parents[2] in loop_lines))
+			swap_to = /obj/machinery/atmospherics/components/binary/valve/digital/on
+			return set_step(ENGINE_STEP_SWAP, pump)
 	var/list/chamber_air = amas_chamber_air_to_set(chamber)
 	if(length(chamber_air))
 		return set_step(ENGINE_STEP_CHAMBER_AIR, amas_chamber_air_alarm(chamber, crystal) || chamber_air[1])
 	for(var/obj/machinery/atmospherics/components/binary/pump in get_engine_atmos())
-		if(!(istype(pump, /obj/machinery/atmospherics/components/binary/pump) || istype(pump, /obj/machinery/atmospherics/components/binary/volume_pump)))
+		if(QDELETED(pump) || !(istype(pump, /obj/machinery/atmospherics/components/binary/pump) || istype(pump, /obj/machinery/atmospherics/components/binary/volume_pump)))
 			continue
 		if(pump.on && amas_pump_at_max(pump))
 			continue
@@ -370,6 +384,9 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 		return set_step(ENGINE_STEP_WELD, placed)
 	if(placed.active || !amas_engine_safe_to_start(crystal))
 		return null
+	// Solars first, so power keeps coming in if the engine has to be shut down
+	if(amas_solars_waiting(crystal.z))
+		return null
 	return set_step(ENGINE_STEP_START, placed)
 
 /// The closest emitter in the engine that is not bolted down and not already firing at the crystal
@@ -388,6 +405,17 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 	target = new_target
 	port_for_canister = second
 	work_time = new_step == ENGINE_STEP_WIRE ? AMAS_ENGINE_WIRE_TIME : AMAS_ENGINE_STEP_TIME
+	switch(new_step)
+		if(ENGINE_STEP_CANISTER, ENGINE_STEP_FETCH_EMITTER, ENGINE_STEP_PLACE_EMITTER)
+			tool_type = /obj/item/wrench
+		if(ENGINE_STEP_SWAP)
+			tool_type = /obj/item/pipe_dispenser
+		if(ENGINE_STEP_WIRE)
+			tool_type = /obj/item/stack/cable_coil
+		if(ENGINE_STEP_WELD)
+			tool_type = /obj/item/weldingtool
+		else
+			tool_type = null
 	return step
 
 /datum/amas_task/start_engine/start_job(mob/living/worker)
@@ -396,9 +424,14 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 			playsound(target, 'sound/items/tools/ratchet.ogg', 50, TRUE)
 			worker.visible_message(span_notice("[worker] starts wrenching [target] onto [port_for_canister]."))
 			target.balloon_alert_to_viewers("connecting...")
+		if(ENGINE_STEP_SWAP)
+			playsound(target, 'sound/items/tools/ratchet.ogg', 50, TRUE)
+			var/obj/machinery/atmospherics/new_kind = swap_to
+			worker.visible_message(span_notice("[worker] starts unwrenching [target] to put in \a [initial(new_kind.name)]."))
+			target.balloon_alert_to_viewers("swapping out...")
 		if(ENGINE_STEP_CHAMBER_AIR)
 			playsound(target, 'sound/machines/terminal/terminal_button07.ogg', 45, TRUE)
-			worker.visible_message(span_notice("[worker] taps through [target]'s vent and scrubber settings."))
+			worker.visible_message(span_notice("[worker] configures the Supermatter air alarm."))
 		if(ENGINE_STEP_PUMP, ENGINE_STEP_FILTER)
 			playsound(target, 'sound/machines/click.ogg', 50, TRUE)
 			worker.visible_message(span_notice("[worker] checks the gauges on [target] and turns it up all the way."))
@@ -431,11 +464,28 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 			if(port_for_canister && !port_for_canister.connected_device && canister.connect(port_for_canister))
 				worker.visible_message(span_notice("[worker] wrenches [canister] onto [port_for_canister]."))
 				brain.log_activity("Connected a nitrogen canister in [get_area_name(canister, TRUE)].")
+		if(ENGINE_STEP_SWAP)
+			var/obj/machinery/atmospherics/components/binary/old = target
+			if(QDELETED(old) || isnull(swap_to))
+				return
+			var/old_name = old.name
+			var/list/atmos = get_engine_atmos()
+			atmos -= old
+			var/obj/machinery/atmospherics/components/binary/fresh = amas_swap_atmos_device(old, swap_to)
+			if(isnull(fresh))
+				return
+			atmos += fresh
+			if(istype(fresh, /obj/machinery/atmospherics/components/binary/volume_pump))
+				amas_set_to_max(fresh)
+				fresh.set_on(TRUE)
+			playsound(fresh, 'sound/items/tools/ratchet.ogg', 50, TRUE)
+			worker.visible_message(span_notice("[worker] fastens [fresh] where [old_name] was."))
+			brain.log_activity("Swapped [old_name] for [fresh] in [get_area_name(fresh, TRUE)].")
+			fresh.investigate_log("replaced [old_name] by AMAS ([worker.real_name])", INVESTIGATE_ATMOS)
 		if(ENGINE_STEP_CHAMBER_AIR)
 			var/area/chamber = get_area(crystal)
 			for(var/obj/machinery/atmospherics/components/unary/device as anything in amas_chamber_air_to_set(chamber))
 				amas_set_chamber_air(device)
-			worker.visible_message(span_notice("[worker] sets the chamber vents to push everything in and the scrubbers to siphon it all out."))
 			brain.log_activity("Set the supermatter chamber's vents and scrubbers.")
 		if(ENGINE_STEP_PUMP, ENGINE_STEP_FILTER)
 			var/obj/machinery/atmospherics/components/machine = target
@@ -536,6 +586,81 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 		if(alarm.my_area == chamber && alarm.z == crystal.z && get_dist(alarm, crystal) <= AMAS_ENGINE_RANGE && !(alarm.machine_stat & (BROKEN|NOPOWER)))
 			return alarm
 
+/**
+ * The pipelines of the engine's gas loop: the chamber's vent and scrubber lines and the freezer lines, and every line
+ * joined to them through a pump, an open digital valve or a filter. A line only counts if it stays in the engine rooms,
+ * ends in no vent outside the chamber and has no canister port: that keeps out the nitrogen feed, the waste line to space
+ * and any line from station atmos. Maps differ on which filter port is waste, so the vents decide, not the port.
+ */
+/proc/amas_engine_loop_lines(list/engine_atmos, area/chamber, list/start_lines, list/feed_lines)
+	var/list/loop = start_lines.Copy()
+	var/list/checked = list()
+	var/grew = TRUE
+	while(grew)
+		grew = FALSE
+		for(var/obj/machinery/atmospherics/components/machine as anything in engine_atmos)
+			if(QDELETED(machine))
+				continue
+			var/list/pairs
+			if(istype(machine, /obj/machinery/atmospherics/components/trinary/filter))
+				// A filter joins its input to both of its outputs
+				pairs = list(list(machine.parents[1], machine.parents[2]), list(machine.parents[1], machine.parents[3]))
+			else if(istype(machine, /obj/machinery/atmospherics/components/binary/pump) || istype(machine, /obj/machinery/atmospherics/components/binary/volume_pump) || (istype(machine, /obj/machinery/atmospherics/components/binary/valve/digital) && machine.on))
+				pairs = list(list(machine.parents[1], machine.parents[2]))
+			else
+				continue
+			for(var/list/pair as anything in pairs)
+				var/datum/pipeline/side_a = pair[1]
+				var/datum/pipeline/side_b = pair[2]
+				if(isnull(side_a) || isnull(side_b) || ((side_a in loop) == (side_b in loop)))
+					continue
+				var/datum/pipeline/other = (side_a in loop) ? side_b : side_a
+				if(checked[other] || (other in feed_lines))
+					continue
+				checked[other] = TRUE
+				if(!amas_engine_loop_line_ok(other, chamber))
+					continue
+				loop += other
+				grew = TRUE
+	return loop
+
+/// Whether a pipeline can be part of the engine loop: all in the engine rooms, no vents outside the chamber, no canister ports
+/proc/amas_engine_loop_line_ok(datum/pipeline/line, area/chamber)
+	for(var/obj/machinery/atmospherics/pipe/pipe as anything in line.members)
+		// The cooling loop runs out through radiators in space. Station air never uses heat exchange pipe.
+		if(!amas_in_engine(pipe) && !istype(pipe, /obj/machinery/atmospherics/pipe/heat_exchanging))
+			return FALSE
+	for(var/obj/machinery/atmospherics/components/machine as anything in line.other_atmos_machines)
+		if(!amas_in_engine(machine) || istype(machine, /obj/machinery/atmospherics/components/unary/portables_connector))
+			return FALSE
+		if(get_area(machine) == chamber)
+			continue
+		if(istype(machine, /obj/machinery/atmospherics/components/unary/vent_pump) || istype(machine, /obj/machinery/atmospherics/components/unary/vent_scrubber) || istype(machine, /obj/machinery/atmospherics/components/unary/outlet_injector) || istype(machine, /obj/machinery/atmospherics/components/unary/passive_vent))
+			return FALSE
+	return TRUE
+
+/**
+ * Takes a binary atmos device out of the pipe and fastens a new one of another kind in its place, on the same layer,
+ * facing the same way, in the same pipe colour, keeping a name the map gave it. Returns the new device.
+ */
+/proc/amas_swap_atmos_device(obj/machinery/atmospherics/components/binary/old, new_type)
+	var/turf/spot = old.loc
+	if(!isturf(spot))
+		return null
+	var/facing = old.dir
+	var/layer = old.piping_layer
+	var/colour = old.pipe_color
+	var/mapped_name = old.override_naming ? old.name : null
+	old.relocate_airs()
+	qdel(old)
+	var/obj/machinery/atmospherics/components/binary/fresh = new new_type(spot, null, facing)
+	fresh.on_construction(null, colour, layer)
+	if(mapped_name)
+		fresh.name = mapped_name
+		fresh.override_naming = TRUE
+	fresh.update_appearance()
+	return fresh
+
 /// Whether a pump is turned all the way up, as engineers run the engine's pumps
 /proc/amas_pump_at_max(obj/machinery/atmospherics/components/binary/pump)
 	if(istype(pump, /obj/machinery/atmospherics/components/binary/pump))
@@ -630,6 +755,7 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 
 #undef AMAS_ENGINE_CHOICE_SUPERMATTER
 #undef ENGINE_STEP_CANISTER
+#undef ENGINE_STEP_SWAP
 #undef ENGINE_STEP_CHAMBER_AIR
 #undef ENGINE_STEP_PUMP
 #undef ENGINE_STEP_FILTER

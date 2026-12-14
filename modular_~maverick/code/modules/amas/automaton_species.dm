@@ -65,8 +65,10 @@
 
 // Players can pick the frame in the character editor, to make a test character that looks and examines like an AMAS unit.
 // The body alone does not make them one: AMAS only counts and commands units it built a brain for.
+// Only when the server config lists roundstart species at all. With no list, humans are the only pick, and the frame
+// must not push them out (the preference default would fall back to it).
 /datum/species/android/amas_automaton/check_roundstart_eligible()
-	return TRUE
+	return length(CONFIG_GET(keyed_list/roundstart_races)) > 0
 
 // The character editor here reads the description as a list of paragraphs. A plain string crashes it.
 /datum/species/android/amas_automaton/get_species_description()

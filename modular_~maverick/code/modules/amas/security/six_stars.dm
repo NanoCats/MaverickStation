@@ -256,7 +256,7 @@
 		set_doing("Waiting for extraction until nobody is looking")
 		return
 	log_game("AMAS: [body.real_name] was extracted from [AREACOORD(body)].")
-	qdel(body)
+	amas_remove_body(body)
 
 /**
  * Officers sent by pod at five stars. They work like station officers and go home once the heat on the person
@@ -289,4 +289,4 @@
 		set_doing("Waiting to leave until nobody is looking")
 		return
 	log_game("AMAS: [body.real_name] left from [AREACOORD(body)].")
-	qdel(body)
+	amas_remove_body(body)

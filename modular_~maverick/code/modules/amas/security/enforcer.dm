@@ -39,7 +39,7 @@
 	// Picked up by the pod home
 	if(leaving && pod_called_at && istype(body.loc, /obj/structure/closet/supplypod))
 		log_game("AMAS: [body.real_name] was extracted by pod.")
-		qdel(body)
+		amas_remove_body(body)
 		return
 	// Still in the pod on the way in
 	if(!isturf(body.loc))
@@ -84,7 +84,7 @@
 		return
 	if(world.time - pod_called_at > AMAS_EXTRACTION_TIMEOUT && !amas_is_observed(body))
 		log_game("AMAS: [body.real_name] slipped away from [AREACOORD(body)] after the extraction pod did not come.")
-		qdel(body)
+		amas_remove_body(body)
 
 /// Our gun for the fight. Mantis operatives close in with their blades instead.
 /datum/amas_brain/security/enforcer/get_gun(lethal)

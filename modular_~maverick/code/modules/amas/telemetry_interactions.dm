@@ -55,8 +55,11 @@
 
 /datum/amas_brain/log_activity(text)
 	. = ..()
-	if(SSamas.interaction_log_path)
-		amas_note("UNIT [amas_note_who(body)] at [amas_note_where(body)], [round(body.health / max(body.maxHealth, 1) * 100)]% health: [text]")
+	if(!. || !SSamas.interaction_log_path)
+		return
+	// A repeated line is written once, then again at 10, 100 and 1000 repeats with its count
+	var/count_note = . == TRUE ? "" : " (repeated [.] times)"
+	amas_note("UNIT [amas_note_who(body)] at [amas_note_where(body)], [round(body.health / max(body.maxHealth, 1) * 100)]% health: [text][count_note]")
 
 /datum/amas_brain/on_body_attacked(datum/source, atom/attacker, attack_flags)
 	. = ..()

@@ -48,6 +48,22 @@
 	var/was_paused = FALSE
 	/// Recent decisions, newest last, for the control panel
 	var/list/activity_log = list()
+	/// The last line logged, when, and how many times in a row, so repeats collapse into one line
+	var/last_activity_text
+	var/last_activity_at = 0
+	var/activity_repeats = 0
+	/// How many times each target was given up on, by ref. Each give up waits twice as long before trying again.
+	var/list/give_ups = list()
+	/// Give ups in a row with no finished task between them
+	var/give_ups_in_a_row = 0
+	/// The last job finished, as task type and target, when, and how many times in a row
+	var/last_finished_key
+	var/last_finished_at = 0
+	var/last_finished_count = 0
+	/// world.time until which a unit that could reach nothing waits where it is instead of trying paths
+	var/stranded_until = 0
+	/// How many times in a row the unit has been stranded
+	var/times_stranded = 0
 	/// What the body is doing right now, in plain words, for the panel and for ghosts who examine it
 	var/doing_text = "Starting up"
 	/// The crew job this body stands in for, if any. Shown to ghosts, and sets its department.
@@ -204,11 +220,25 @@
 		return doing_text
 	return "On the way to [get_area_name(current_task.target, TRUE)], now in [get_area_name(body, TRUE)]: [doing_text]"
 
-/// Adds a line to the activity log
+/**
+ * Adds a line to the activity log. The same line again within a minute is counted on the last line, "(x5)", instead of
+ * written again. Returns TRUE for a new line, and the count at 10, 100 and 1000 repeats so the telemetry can note them.
+ */
 /datum/amas_brain/proc/log_activity(text)
+	if(text == last_activity_text && world.time < last_activity_at + AMAS_LOG_REPEAT_WINDOW && length(activity_log))
+		last_activity_at = world.time
+		activity_repeats++
+		activity_log[length(activity_log)] = "[round_timestamp()] [text] (x[activity_repeats])"
+		if(activity_repeats == 10 || activity_repeats == 100 || activity_repeats == 1000)
+			return activity_repeats
+		return FALSE
+	last_activity_text = text
+	last_activity_at = world.time
+	activity_repeats = 1
 	activity_log += "[round_timestamp()] [text]"
 	if(length(activity_log) > AMAS_ACTIVITY_LOG_LENGTH)
 		activity_log.Cut(1, length(activity_log) - AMAS_ACTIVITY_LOG_LENGTH + 1)
+	return TRUE
 
 /// Sets what the body is doing, and logs it when it changes
 /datum/amas_brain/proc/set_doing(text)
@@ -286,6 +316,14 @@
 
 	if(check_doze())
 		return
+
+	// Cut off: still fight back, but try no paths until the wait is over
+	if(world.time < stranded_until)
+		if(!check_knocked_loose())
+			check_danger()
+		if(isnull(current_task))
+			return
+		stranded_until = 0 // A fight came to us
 
 	// Grabbing a gun that was knocked out of our hands comes before anything else
 	if(!check_knocked_loose())
@@ -412,7 +450,7 @@
 	// Off the manifest, like crew who go to cryo
 	if(ishuman(body))
 		GLOB.manifest.remove(body.real_name)
-	qdel(body)
+	amas_remove_body(body)
 
 /// Asks each task type, in priority order, for a job. Returns a new task or null.
 /// With stop_at_type, only the task types listed before that one are asked.
@@ -428,7 +466,8 @@
 		if(stop_at_type && ispath(task_type, stop_at_type))
 			return null
 		var/datum/amas_task/task = new task_type(src)
-		if(task.pick_target())
+		// A task that picked a target we gave up on lately waits its turn, so a retry loop cannot spin every second
+		if(task.pick_target() && (isnull(task.target) || is_reachable(task.target)))
 			return task
 		qdel(task)
 	return null
@@ -476,6 +515,10 @@
 	working = FALSE
 	unreachable.Cut()
 	skip_until.Cut()
+	give_ups.Cut()
+	give_ups_in_a_row = 0
+	times_stranded = 0
+	stranded_until = 0
 	tube_trips_tried.Cut()
 	QDEL_NULL(tube_trip)
 	abandoned_tasks = 0
@@ -487,7 +530,32 @@
 /datum/amas_brain/proc/finish_task()
 	if(current_task)
 		log_activity("Done: [current_task.describe()].")
+		give_ups_in_a_row = 0
+		times_stranded = 0
+		note_finished(current_task)
 	end_task()
+
+/**
+ * A job finished on the same target again and again in a short time did nothing: a patient the medic's tools cannot
+ * heal, a mess the mop does not lift. Leave that target alone for a while, longer each time, instead of looping on it.
+ */
+/datum/amas_brain/proc/note_finished(datum/amas_task/task)
+	if(isnull(task.target) || task.continuous || istype(task, /datum/amas_task/patrol))
+		return
+	var/key = "[task.type]:[REF(task.target)]"
+	if(key != last_finished_key || world.time > last_finished_at + AMAS_REPEAT_JOB_WINDOW)
+		last_finished_key = key
+		last_finished_count = 0
+	last_finished_at = world.time
+	last_finished_count++
+	if(last_finished_count < AMAS_REPEAT_JOB_LIMIT)
+		return
+	var/target_key = REF(task.target)
+	give_ups[target_key] += 1
+	var/wait = min(AMAS_GIVE_UP_BACKOFF * (2 ** (give_ups[target_key] - 1)), AMAS_GIVE_UP_BACKOFF_MAX)
+	skip_until[target_key] = max(skip_until[target_key], world.time + wait)
+	last_finished_count = 0
+	log_activity("[capitalize(task.describe())] keeps needing the same job: leaving it for [DisplayTimeText(wait)].")
 
 /// Stops and deletes the current task without logging it as done
 /datum/amas_brain/proc/end_task()
@@ -561,11 +629,35 @@
 		unreachable[REF(target)] += 1
 	if(unreachable[REF(target)] < AMAS_MAX_PATH_FAILURES)
 		return
-	log_game("AMAS: [body.real_name] could not reach [target] at [AREACOORD(target)] and gave up on it.")
-	log_activity("Gave up: could not reach [target] at [get_area_name(target, TRUE)].")
+	// Leave it alone for a while, twice as long each time, then try again from scratch, transit tube and all
+	var/key = REF(target)
+	give_ups[key] += 1
+	var/wait = min(AMAS_GIVE_UP_BACKOFF * (2 ** (give_ups[key] - 1)), AMAS_GIVE_UP_BACKOFF_MAX)
+	skip_until[key] = max(skip_until[key], world.time + wait)
+	unreachable -= key
+	tube_trips_tried -= key
+	log_game("AMAS: [body.real_name] could not reach [target] at [AREACOORD(target)] and gave up on it for [DisplayTimeText(wait)].")
+	log_activity("Gave up: could not reach [target] at [get_area_name(target, TRUE)]. Trying again in [DisplayTimeText(wait)].")
 	if(current_task?.target == target)
 		abandoned_tasks++
 		end_task()
+	give_ups_in_a_row++
+	if(give_ups_in_a_row >= AMAS_STRANDED_GIVE_UPS)
+		become_stranded()
+
+/**
+ * Too many targets in a row could not be reached: the unit is cut off, as a miner far out in the wastes or a cyborg
+ * behind a bolted door. It stays put and waits instead of trying a path every second, longer each time it happens.
+ */
+/datum/amas_brain/proc/become_stranded()
+	give_ups_in_a_row = 0
+	times_stranded++
+	var/wait = min(AMAS_GIVE_UP_BACKOFF * (2 ** (times_stranded - 1)), AMAS_GIVE_UP_BACKOFF_MAX)
+	stranded_until = world.time + wait
+	end_task()
+	stop_moving()
+	set_doing("Cut off at [get_area_name(body, TRUE)]: nothing in reach. Waiting [DisplayTimeText(wait)] before trying again")
+	log_game("AMAS: [body.real_name] is cut off at [AREACOORD(body)] and waits [DisplayTimeText(wait)].")
 
 /datum/amas_brain/proc/is_reachable(atom/target)
 	if(unreachable[REF(target)] >= AMAS_MAX_PATH_FAILURES)
@@ -577,6 +669,14 @@
 	if(move_loop)
 		qdel(move_loop)
 	move_loop = null
+
+/// Takes a unit's body out of the round. Someone playing it, like an admin who took it over, goes to ghost first instead of being deleted along with it.
+/proc/amas_remove_body(mob/living/body)
+	if(QDELETED(body))
+		return
+	if(body.key)
+		body.ghostize(FALSE)
+	qdel(body)
 
 /// Walks back home and parks there
 /datum/amas_brain/proc/go_home()
@@ -590,6 +690,11 @@
 	if(QDELETED(home) || get_turf(body) == get_turf(home))
 		stop_moving()
 		set_doing("On standby")
+		return
+	// Home is out of reach for now: stand by where we are and try the way back later
+	if(!is_reachable(home))
+		stop_moving()
+		set_doing("On standby at [get_area_name(body, TRUE)], no way back to [get_area_name(home, TRUE)] for now")
 		return
 	set_doing("Returning to standby")
 	if(get_dist(body, home) <= 1)

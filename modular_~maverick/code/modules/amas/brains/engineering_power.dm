@@ -2,6 +2,8 @@
 #define AMAS_CABLE_GAP_MAX 40
 /// How far from its control console a solar array can be and still count as that console's array
 #define AMAS_SOLAR_ARRAY_RANGE 50
+/// How long into the round the engine waits on unwired solars before it starts anyway
+#define AMAS_SOLAR_WAIT_MAX (15 MINUTES)
 
 /**
  * Finds the shortest run of tiles that would join a powernet to any of a list of other powernets with cable.
@@ -9,7 +11,7 @@
  * Works on the default cable layer, the one a plain cable coil lays. Walls are never crossed, and the run never touches a
  * third powernet, so a unit cannot short something unrelated into the array. Open space is crossed only on a catwalk,
  * or, with eva set, on any lattice that a rod would turn into a catwalk, and then only over tiles a unit can stand on,
- * because it walks the run as it lays it.
+ * because it walks the run as it lays it. With eva set the run stays out in space: no cable across plating or floor.
  * Returns the tiles to lay cable on, in order from the first net outwards, or null.
  */
 /proc/amas_find_cable_gap(datum/powernet/from_net, list/datum/powernet/to_nets, max_length = AMAS_CABLE_GAP_MAX, eva = FALSE)
@@ -48,7 +50,8 @@
 			if(depth[current] >= max_length || isclosedturf(next))
 				continue
 			if(eva)
-				if(!amas_cable_spot(next) || !amas_eva_walkable(next) || amas_touches_other_net(next, from_net, to_nets))
+				// Out at an array, cable goes along the catwalks over open space, never across plating
+				if(!isspaceturf(next) || !amas_cable_spot(next) || !amas_eva_walkable(next) || amas_touches_other_net(next, from_net, to_nets))
 					continue
 			else if(!next.can_have_cabling())
 				continue
@@ -79,19 +82,25 @@
 /// Whether a tile needs a rod laid to make a catwalk before cable can go on it
 /proc/amas_needs_catwalk(turf/spot)
 	return isspaceturf(spot) && isnull(locate(/obj/structure/lattice/catwalk) in spot)
-/// Whether a unit can stand on a tile out on a job in space: floor, a door it can open, or open space with lattice to hold on to. With build, open space counts too, since the unit can lay lattice there first.
-/// Whether a unit can stand on a tile out on a job in space: floor, a door it can open, or open space with lattice to hold on to
-/proc/amas_eva_walkable(turf/spot, build = FALSE)
+/// Whether a unit can stand on a tile out on a job in space: floor, a door it can open, or open space with lattice to hold on to.
+/// With build, open space counts too, since the unit can lay lattice there first. With unbolt, a bolted airlock counts
+/// when a cyborg could lift its bolts.
+/proc/amas_eva_walkable(turf/spot, build = FALSE, unbolt = FALSE)
 	if(isnull(spot) || !isopenturf(spot))
 		return FALSE
 	if(!build && isspaceturf(spot) && isnull(locate(/obj/structure/lattice) in spot))
 		return FALSE
 	var/list/doors = list()
 	for(var/obj/machinery/door/door in spot)
-		if(door.welded || door.locked)
+		if(door.welded || (door.locked && !(unbolt && amas_can_unbolt(door))))
 			return FALSE
 		doors += door
 	return !spot.is_blocked_turf(exclude_mobs = TRUE, ignore_atoms = doors)
+
+/// Whether a cyborg can lift a door's bolts from a distance: a powered airlock with its bolt wire intact
+/proc/amas_can_unbolt(obj/machinery/door/door)
+	var/obj/machinery/door/airlock/airlock = door
+	return istype(airlock) && !airlock.welded && airlock.hasPower() && !airlock.wires.is_cut(WIRE_BOLTS)
 
 /// Whether cable laid on a tile would join up with a powernet that is neither where it comes from nor where it goes
 /proc/amas_touches_other_net(turf/spot, datum/powernet/from_net, list/datum/powernet/to_nets)
@@ -136,7 +145,7 @@
  * Walks back from the gap over lattice, floor and doors until it reaches a floor tile with no door on it.
  * Returns the tiles to walk, starting on that floor tile and ending next to the gap, or null if there is no way.
  */
-/proc/amas_catwalk_approach(turf/gap_start, max_length = AMAS_CABLE_GAP_MAX)
+/proc/amas_catwalk_approach(turf/gap_start, max_length = AMAS_CABLE_GAP_MAX, unbolt = FALSE)
 	if(!isspaceturf(gap_start))
 		return list()
 	var/list/came_from = list()
@@ -149,7 +158,7 @@
 		var/turf/current = queue[index++]
 		for(var/direction in GLOB.cardinals)
 			var/turf/next = get_step(current, direction)
-			if(isnull(next) || came_from[next] || !amas_eva_walkable(next))
+			if(isnull(next) || came_from[next] || !amas_eva_walkable(next, unbolt = unbolt))
 				continue
 			came_from[next] = current
 			depth[next] = depth[current] + 1
@@ -168,7 +177,7 @@
  * The tiles to walk from one tile to the one next to another, out in space or in, without the station's pathfinding.
  * Returns them in order, not counting either end, or null if there is no way within reach.
  */
-/proc/amas_eva_path(turf/from, turf/destination, max_length = AMAS_CABLE_GAP_MAX * 2, build = FALSE)
+/proc/amas_eva_path(turf/from, turf/destination, max_length = AMAS_CABLE_GAP_MAX * 2, build = FALSE, unbolt = FALSE)
 	if(isnull(from) || isnull(destination))
 		return null
 	if(get_dist(from, destination) <= 1)
@@ -183,7 +192,7 @@
 		var/turf/current = queue[index++]
 		for(var/direction in GLOB.cardinals)
 			var/turf/next = get_step(current, direction)
-			if(isnull(next) || came_from[next] || next == destination || !amas_eva_walkable(next, build))
+			if(isnull(next) || came_from[next] || next == destination || !amas_eva_walkable(next, build, unbolt))
 				continue
 			came_from[next] = current
 			depth[next] = depth[current] + 1
@@ -239,7 +248,7 @@
 		var/list/turf/found_gap = find_gap(console)
 		if(!length(found_gap))
 			continue
-		var/list/turf/approach = amas_catwalk_approach(found_gap[1])
+		var/list/turf/approach = amas_catwalk_approach(found_gap[1], unbolt = issilicon(brain.body))
 		if(isnull(approach))
 			continue
 		var/list/turf/found_route = approach + found_gap
@@ -278,7 +287,7 @@
 /datum/amas_task/wire_solars/proc/set_job(obj/machinery/power/solar_control/console, list/turf/found_gap)
 	console_ref = WEAKREF(console)
 	gap = found_gap.Copy()
-	route = (amas_catwalk_approach(found_gap[1]) || list()) + found_gap
+	route = (amas_catwalk_approach(found_gap[1], unbolt = issilicon(brain.body)) || list()) + found_gap
 	target = route[1]
 
 /datum/amas_task/wire_solars/still_needed()
@@ -321,6 +330,12 @@
 	for(var/obj/machinery/door/door in spot)
 		if(!door.density)
 			continue
+		var/obj/machinery/door/airlock/airlock = door
+		// A cyborg lifts the bolts of a powered airlock from where it stands, the way a borg player ctrl-clicks it
+		if(istype(airlock) && airlock.locked && issilicon(worker) && amas_can_unbolt(airlock))
+			airlock.unbolt()
+			brain.log_activity("Lifted the bolts on [airlock] at [get_area_name(airlock, TRUE)].")
+			return FALSE
 		if(!door.allowed(worker) || door.welded || door.locked)
 			give_up(worker, "no way through [door] at [AREACOORD(door)]")
 			return FALSE
@@ -329,7 +344,23 @@
 		return FALSE
 	if(!worker.Move(spot, get_dir(worker, spot)) && get_turf(worker) != spot)
 		worker.forceMove(spot)
+	take_loose_coil(worker, spot)
 	return TRUE
+
+/// Picks up a coil of cable left lying out at the array, as the maps leave one there for whoever wires it
+/datum/amas_task/wire_solars/proc/take_loose_coil(mob/living/worker, turf/spot)
+	if(issilicon(worker)) // A cyborg's cable comes from its own synthesizer
+		return
+	for(var/obj/item/stack/cable_coil/loose in spot)
+		if(loose.anchored || QDELETED(loose))
+			continue
+		var/obj/item/stack/cable_coil/carried = get_coil()
+		if(carried && loose.can_merge(carried))
+			loose.merge(carried)
+		else if(!worker.put_in_hands(loose))
+			continue
+		worker.visible_message(span_notice("[worker] picks up [loose]."))
+		return
 
 /// Drops what is left of the array and heads back inside
 /datum/amas_task/wire_solars/proc/give_up(mob/living/worker, reason)
@@ -338,7 +369,7 @@
 	route = list()
 	gap = list()
 	done = TRUE
-	walk_back = amas_catwalk_approach(get_turf(worker)) || list()
+	walk_back = amas_catwalk_approach(get_turf(worker), unbolt = issilicon(worker)) || list()
 
 /**
  * Moves along the route a tile at a time once we stand next to it: out over the lattice, then onto each new piece of
@@ -378,10 +409,10 @@
 	if(!QDELETED(console) && !done)
 		var/list/turf/next_gap = find_gap(console)
 		if(length(next_gap))
-			var/list/turf/path = amas_eva_path(here, next_gap[1])
+			var/list/turf/path = amas_eva_path(here, next_gap[1], unbolt = issilicon(worker))
 			// A row cut off by open space: lay lattice out to it, the way anyone with rods would
 			if(isnull(path) && get_rods())
-				path = amas_eva_path(here, next_gap[1], build = TRUE)
+				path = amas_eva_path(here, next_gap[1], build = TRUE, unbolt = issilicon(worker))
 			if(!isnull(path))
 				gap = next_gap
 				route = path + next_gap
@@ -451,5 +482,33 @@
 	brain.log_activity("Wired [length(console.connected_panels)] solar panels to the console at [get_area_name(console, TRUE)].")
 	log_game("AMAS: [worker.real_name] wired the solar array to [console] at [AREACOORD(console)].")
 
+/// Whether the engine waits for the solars. Tests that only check the engine turn it off.
+GLOBAL_VAR_INIT(amas_engine_waits_for_solars, TRUE)
+
+/**
+ * Whether a solar array on this level still has a run of cable an engineer could lay. Engineers wire the solars before
+ * the emitters go on, so the station has power coming in if the engine goes wrong. Only early in the round: an array
+ * nobody can finish never holds the engine back for good. Checked at most every few seconds.
+ */
+/proc/amas_solars_waiting(z)
+	var/static/list/last_answer = list()
+	var/static/list/checked_at = list()
+	if(!GLOB.amas_engine_waits_for_solars || STATION_TIME_PASSED() > AMAS_SOLAR_WAIT_MAX)
+		return FALSE
+	var/key = "[z]"
+	if(world.time < (checked_at[key] || -INFINITY) + 5 SECONDS)
+		return last_answer[key]
+	checked_at[key] = world.time
+	last_answer[key] = FALSE
+	for(var/obj/machinery/power/solar_control/console as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/solar_control))
+		if(console.z != z || !is_station_level(console.z) || (console.machine_stat & BROKEN) || isnull(console.powernet))
+			continue
+		var/list/loose = amas_loose_solar_nets(console)
+		if(length(loose) && length(amas_find_cable_gap(console.powernet, loose, eva = TRUE)))
+			last_answer[key] = TRUE
+			break
+	return last_answer[key]
+
 #undef AMAS_CABLE_GAP_MAX
 #undef AMAS_SOLAR_ARRAY_RANGE
+#undef AMAS_SOLAR_WAIT_MAX
