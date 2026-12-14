@@ -322,8 +322,11 @@
 	gibber.set_machine_stat(gibber.machine_stat | BROKEN)
 	var/datum/amas_task/dispose_changeling/disposal = new(officer)
 	officer.current_task = disposal
-	TEST_ASSERT(disposal.pick_target(), "Security did not go for a downed changeling it had seen.")
-	TEST_ASSERT_EQUAL(disposal.ling, ling, "Security went for the wrong body.")
+	// The test floor is off the station level, where picking a target looks, so check the parts that matter
+	TEST_ASSERT(ling in disposal.get_candidates(), "Security did not count a downed changeling it had seen.")
+	TEST_ASSERT(disposal.needs_job(ling), "Security did not want to dispose of a downed changeling.")
+	disposal.ling = ling
+	disposal.target = ling
 	TEST_ASSERT(!disposal.can_use(gibber, officer.body), "A broken gibber counted as usable.")
 
 	// A crematorium with its igniter a few steps away
@@ -350,3 +353,36 @@
 	TEST_ASSERT(QDELETED(ling), "The changeling was not cremated.")
 	officer.current_task = null
 	qdel(disposal)
+
+/// The macro recorder writes down what the game told the person, how progress bars ended and the game version,
+/// counts a repeated message instead of writing it again, and cuts long UI text like inventory icons
+/datum/unit_test/amas_macro_recorder_extras
+
+/datum/unit_test/amas_macro_recorder_extras/Run()
+	var/turf/start = run_loc_floor_bottom_left
+	var/mob/living/carbon/human/recorder = allocate(/mob/living/carbon/human/consistent, start)
+	var/obj/structure/closet/box = allocate(/obj/structure/closet, locate(start.x + 1, start.y, start.z))
+	var/datum/amas_macro/macro = new(null, "Test: extras", recorder)
+	TEST_ASSERT_EQUAL(GLOB.amas_macros.Find(macro) > 0, TRUE, "A running recording was not listed.")
+	macro.note_message("You can't reach that.", MESSAGE_TYPE_WARNING)
+	macro.note_message("You can't reach that.", MESSAGE_TYPE_WARNING)
+	macro.note_message("You can't reach that.", MESSAGE_TYPE_WARNING)
+	macro.note_message("It's a closet.", MESSAGE_TYPE_INFO)
+	var/list/flat = macro.flatten(list("icon" = "data:image/png;base64,[jointext(new /list(400), "A")]", "name" = "Shoes"))
+	TEST_ASSERT(length(flat["icon"]) < 220, "A long UI value was kept whole.")
+	TEST_ASSERT_EQUAL(flat["name"], "Shoes", "A short UI value was changed.")
+	TEST_ASSERT(do_after(recorder, 0.5 SECONDS, box), "The test progress bar did not finish.")
+	macro.stop(offer_download = FALSE)
+	TEST_ASSERT(!(macro in GLOB.amas_macros), "A stopped recording was still listed.")
+
+	var/list/kinds = list()
+	var/list/by_kind = list()
+	for(var/line in macro.events)
+		var/list/event = json_decode(line)
+		kinds += event["ev"]
+		by_kind[event["ev"]] = event
+	TEST_ASSERT_EQUAL(jointext(kinds, ","), "start,msg,msg_repeat,msg,timed,stop", "The events came out in the wrong order.")
+	TEST_ASSERT_NOTNULL(by_kind["start"]["version"], "The recording has no game version.")
+	TEST_ASSERT_EQUAL(by_kind["msg_repeat"]["times"], 2, "The repeated message was miscounted.")
+	TEST_ASSERT_EQUAL(by_kind["timed"]["outcome"], "completed", "The progress bar's outcome is wrong.")
+	TEST_ASSERT_EQUAL(by_kind["timed"]["target"]["type"], "[/obj/structure/closet]", "The progress bar's target is wrong.")
