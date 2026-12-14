@@ -566,7 +566,7 @@ GLOBAL_LIST_INIT(amas_crop_words, list(
 /datum/amas_task/plant_tray/describe()
 	if(stage == BOTANY_FETCH_SEED)
 		return "getting [amas_crop_name(crop)] seeds from [target || "a seed vendor"]"
-	return "planting [amas_crop_name(crop)] in [get_area_name(target, TRUE)]"
+	return "planting [amas_crop_name(crop)] in [get_area_name(tray || target, TRUE) || "a tray"]"
 
 /datum/amas_task/plant_tray/do_job(mob/living/worker)
 	if(stage == BOTANY_FETCH_SEED)

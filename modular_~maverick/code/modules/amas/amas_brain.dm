@@ -56,6 +56,8 @@
 	var/list/give_ups = list()
 	/// Give ups in a row with no finished task between them
 	var/give_ups_in_a_row = 0
+	/// When we last gave up on something, newest last, for spotting a unit stuck in a loop
+	var/list/give_up_times = list()
 	/// The last job finished, as task type and target, when, and how many times in a row
 	var/last_finished_key
 	var/last_finished_at = 0
@@ -638,12 +640,22 @@
 	tube_trips_tried -= key
 	log_game("AMAS: [body.real_name] could not reach [target] at [AREACOORD(target)] and gave up on it for [DisplayTimeText(wait)].")
 	log_activity("Gave up: could not reach [target] at [get_area_name(target, TRUE)]. Trying again in [DisplayTimeText(wait)].")
+	give_up_times += world.time
+	if(length(give_up_times) > 20)
+		give_up_times.Cut(1, 2)
 	if(current_task?.target == target)
 		abandoned_tasks++
 		end_task()
 	give_ups_in_a_row++
 	if(give_ups_in_a_row >= AMAS_STRANDED_GIVE_UPS)
 		become_stranded()
+
+/// How many times we gave up on something in the last 30 seconds
+/datum/amas_brain/proc/recent_give_ups()
+	. = 0
+	for(var/when in give_up_times)
+		if(world.time - when <= 30 SECONDS)
+			.++
 
 /**
  * Too many targets in a row could not be reached: the unit is cut off, as a miner far out in the wastes or a cyborg

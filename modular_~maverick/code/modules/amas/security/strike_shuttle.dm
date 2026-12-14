@@ -271,6 +271,11 @@
 		if(brain?.riding_shuttle == src)
 			brain.wake_up()
 			brain.log_activity("Off the strike shuttle.")
+			// The search clock starts once the team is on the ground
+			var/datum/amas_brain/security/enforcer/enforcer = brain
+			var/datum/amas_wanted/entry = istype(enforcer) ? enforcer.get_target_entry() : null
+			if(entry)
+				entry.team_since = world.time
 
 /// Whether the shuttle may go: everyone who can walk is aboard, or stragglers had their chance
 /datum/amas_strike_shuttle/proc/ready_to_leave()
@@ -278,7 +283,8 @@
 	var/out = 0
 	for(var/mob/living/member in crew_bodies())
 		var/datum/amas_brain/brain = SSamas.brain_of(member)
-		if(member.stat == DEAD || isnull(brain))
+		// Anyone down cannot walk back aboard, so the shuttle does not wait on them
+		if(member.stat != STABLE || isnull(brain))
 			continue
 		if(!brain.leaving)
 			return FALSE
