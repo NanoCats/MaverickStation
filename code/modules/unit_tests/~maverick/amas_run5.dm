@@ -235,7 +235,9 @@
 	var/mob/living/carbon/human/suspect = amas_test_person(run_loc_floor_bottom_left, "Lock On Test")
 	allocated += suspect
 	var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(suspect)
+	SSamas.instant_response = TRUE
 	entry.set_stars(6, "unit test")
+	SSamas.instant_response = FALSE
 	TEST_ASSERT(entry.locked_on, "Six stars did not lock the team on.")
 	var/list/squad = list()
 	for(var/datum/amas_brain/brain as anything in SSamas.all_brains())

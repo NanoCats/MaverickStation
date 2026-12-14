@@ -321,6 +321,16 @@
 #define AMAS_THREAT_SCAN_INTERVAL (3 SECONDS)
 /// How long before the same person is called in again for the same kind of threat
 #define AMAS_THREAT_CALLOUT_COOLDOWN (2 MINUTES)
+/// The double take on top of a unit's reaction time before an obvious threat in view sinks in
+#define AMAS_THREAT_DOUBLE_TAKE (2 SECONDS)
+/// How many times longer it takes to take in a threat on a camera feed than in person
+#define AMAS_CAMERA_NOTICE_FACTOR 2
+/// Shortest and longest time outside help takes to gear up and set off after it is called, five star officers
+#define AMAS_MUSTER_REINFORCEMENTS_MIN (40 SECONDS)
+#define AMAS_MUSTER_REINFORCEMENTS_MAX (80 SECONDS)
+/// The same for a six star Justice Enforcer Team
+#define AMAS_MUSTER_ENFORCERS_MIN (60 SECONDS)
+#define AMAS_MUSTER_ENFORCERS_MAX (2 MINUTES)
 
 /// Armory shelf categories the warden sorts into
 #define AMAS_ARMORY_WEAPONS "weapons"

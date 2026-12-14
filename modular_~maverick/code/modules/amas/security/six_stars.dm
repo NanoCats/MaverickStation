@@ -16,6 +16,8 @@
 	var/next_team_at = 0
 	/// When the newest enforcer team was sent. The trail only goes cold once a team that can still fight has searched a while.
 	var/team_since = 0
+	/// world.time the team called for this person sets off, while it is still gearing up, or 0
+	var/muster_until = 0
 
 /datum/controller/subsystem/amas
 	/// Set while a locked-on target was taken down, until this world.time: the ALL CLEAR banner shows
@@ -34,7 +36,7 @@
 	log_game("AMAS: six stars on [entry.name]. Justice Enforcer Team locked on.")
 	message_admins("AMAS: six stars on [entry.name]. The Justice Enforcer Team is locked on. Clear their stars from the AMAS panel to call it off.")
 	request_alert(SEC_LEVEL_RED, "the Justice Enforcer Team locked on to [entry.name]")
-	drop_squad(entry, AMAS_ENFORCER_TEAM_SIZE)
+	after_muster(entry, AMAS_MUSTER_ENFORCERS_MIN, AMAS_MUSTER_ENFORCERS_MAX, CALLBACK(src, PROC_REF(drop_squad_if_locked), entry, AMAS_ENFORCER_TEAM_SIZE))
 	entry.update_stars()
 	update_banner()
 
@@ -130,6 +132,12 @@
 	if(entry.reinforcements_sent)
 		return
 	entry.reinforcements_sent = TRUE
+	var/announced_name = entry.name == "Unknown" ? "an unidentified suspect" : entry.name
+	priority_announce("Station security has called for backup in the pursuit of [announced_name]. Additional officers are being dispatched.", "Central Command Security Directive", has_important_message = TRUE)
+	after_muster(entry, AMAS_MUSTER_REINFORCEMENTS_MIN, AMAS_MUSTER_REINFORCEMENTS_MAX, CALLBACK(src, PROC_REF(dispatch_reinforcements), entry))
+
+/// The five star officers have geared up and set off
+/datum/controller/subsystem/amas/proc/dispatch_reinforcements(datum/amas_wanted/entry)
 	var/mob/living/person = entry.get_person()
 	var/turf/near = entry.last_seen_turf || get_turf(person)
 	if(isnull(near))
@@ -141,6 +149,37 @@
 		return
 	log_game("AMAS: five stars on [entry.name]. Sending [AMAS_REINFORCEMENT_COUNT] officers by pod.")
 	radio_in.Invoke(drop_team(entry, AMAS_REINFORCEMENT_COUNT, near, /datum/amas_brain/security/reinforcement))
+
+/**
+ * Outside help takes time to gear up and set off, the way a real response team would, so a sighting does not bring
+ * a squad down on someone seconds later. Runs send after a random muster time, if the person is still wanted by then.
+ * The next rung of the ladder waits for this team to arrive and have a go first.
+ */
+/datum/controller/subsystem/amas/proc/after_muster(datum/amas_wanted/entry, min_time, max_time, datum/callback/send)
+	var/wait = instant_response ? 0 : rand(min_time, max_time)
+	entry.next_team_at = max(entry.next_team_at, world.time + wait + 2 MINUTES)
+	if(!wait)
+		send.Invoke()
+		return
+	entry.muster_until = world.time + wait
+	note_squad(entry, "mustering, sets off in [DisplayTimeText(wait)]")
+	addtimer(CALLBACK(src, PROC_REF(muster_done), entry, send), wait)
+
+/datum/controller/subsystem/amas/proc/muster_done(datum/amas_wanted/entry, datum/callback/send)
+	if(QDELETED(entry))
+		return
+	entry.muster_until = 0
+	if(!entry.active || entry.jailed || !entry.stars)
+		return
+	var/mob/living/person = entry.get_person()
+	if(person && amas_is_neutralized(person))
+		return
+	send.Invoke()
+
+/// A Justice Enforcer Team that finished mustering drops in, unless the lock-on ended while it geared up
+/datum/controller/subsystem/amas/proc/drop_squad_if_locked(datum/amas_wanted/entry, count)
+	if(entry.locked_on)
+		drop_squad(entry, count)
 
 /// The first of a reinforcement team radios that they are coming
 /datum/controller/subsystem/amas/proc/announce_reinforcements(datum/amas_wanted/entry, list/team)
