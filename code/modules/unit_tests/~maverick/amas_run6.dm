@@ -558,3 +558,92 @@
 	TEST_ASSERT(amas_beam_reaches(emitter, target), "A reflector box set north did not send the beam north.")
 	box.set_angle(180)
 	TEST_ASSERT(!amas_beam_reaches(emitter, target), "A reflector box set south counted as sending the beam north.")
+
+/// After an explosion, engineers put the hull back the way the blueprints have it, floor and walls first, paid for out of the ore silo
+/datum/unit_test/amas_hull_repair
+	priority = TEST_LONGER
+
+/datum/unit_test/amas_hull_repair/Run()
+	TEST_ASSERT(length(SSamas.blueprint_walls), "AMAS noted no station walls at roundstart.")
+	var/obj/machinery/ore_silo/silo = GLOB.ore_silo_default
+	if(isnull(silo))
+		TEST_NOTICE(src, "This map has no ore silo to pay for hull repairs.")
+		return
+	silo.materials.insert_amount_mat(SHEET_MATERIAL_AMOUNT * 50, SSmaterials.get_material(/datum/material/iron))
+	silo.materials.insert_amount_mat(SHEET_MATERIAL_AMOUNT * 50, SSmaterials.get_material(/datum/material/glass))
+
+	// A plain station wall with clear station floor next to it
+	var/turf/closed/wall/wall_spot
+	var/turf/open/floor/floor_spot
+	for(var/turf/closed/wall/candidate as anything in SSamas.blueprint_walls)
+		if(SSamas.blueprint_walls[candidate] != /turf/closed/wall || candidate.type != /turf/closed/wall || !istype(candidate.loc, /area/station/hallway))
+			continue
+		for(var/turf/open/floor/next in get_adjacent_open_turfs(candidate))
+			if(istype(next.loc, /area/station/hallway) && !next.is_blocked_turf())
+				floor_spot = next
+				break
+		if(floor_spot)
+			wall_spot = candidate
+			break
+	if(isnull(wall_spot))
+		TEST_NOTICE(src, "No plain hallway wall with clear floor beside it on this map.")
+		return
+	var/floor_type = floor_spot.type
+	var/turf/wall_place = wall_spot
+
+	// The blast: the floor goes out to space and the wall is left as bare plating
+	floor_spot.ChangeTurf(/turf/open/space)
+	wall_spot.ChangeTurf(/turf/open/floor/plating)
+	var/turf/floor_place = floor_spot
+	TEST_ASSERT_EQUAL(amas_hull_fault(floor_place), AMAS_HULL_FLOOR, "A station floor blown out to space did not count as a hole in the hull.")
+	TEST_ASSERT_EQUAL(amas_hull_fault(wall_place), AMAS_HULL_WALL, "A station wall blown down to plating did not count as a missing wall.")
+	SSamas.note_blast_zone(floor_place, 0, 1, 2)
+
+	// An engineer standing nearby
+	var/turf/open/floor/start_spot
+	for(var/turf/open/floor/spot in RANGE_TURFS(3, floor_place))
+		if(spot != wall_place && !spot.is_blocked_turf() && istype(spot.loc, /area/station))
+			start_spot = spot
+			break
+	TEST_ASSERT_NOTNULL(start_spot, "No floor to stand an engineer on near the blast.")
+	var/datum/job/engineer_job = SSjob.get_job_type(/datum/job/station_engineer)
+	var/mob/living/carbon/human/engineer = create_amas_automaton(start_spot, engineer_job)
+	allocated += engineer
+	var/datum/amas_brain/engineering/automaton/brain = new(engineer, start_spot, null, engineer_job)
+	brain.paused = TRUE
+
+	var/iron_before = silo.materials.get_material_amount(SSmaterials.get_material(/datum/material/iron))
+	var/datum/amas_task/seal_hull/repair = new(brain)
+	var/list/order = list()
+	for(var/i in 1 to 6)
+		repair.target = null
+		if(!repair.pick_target())
+			break
+		order += repair.fault
+		engineer.forceMove(start_spot)
+		repair.start_job(engineer)
+		repair.do_job(engineer)
+	qdel(repair)
+
+	TEST_ASSERT(!isspaceturf(floor_place), "The engineer left the hole in the floor open to space.")
+	TEST_ASSERT(iswallturf(wall_place), "The engineer did not put the wall back.")
+	TEST_ASSERT_EQUAL(order[1], AMAS_HULL_FLOOR, "The engineer did not start on the hole to space, the way the floor and walls come first.")
+	TEST_ASSERT(silo.materials.get_material_amount(SSmaterials.get_material(/datum/material/iron)) < iron_before, "The repairs took nothing from the ore silo.")
+	TEST_ASSERT(!length(SSamas.hull_faults()), "Hull damage was left in the blast zone.")
+
+	// Leave the station as we found it
+	wall_place.ChangeTurf(/turf/closed/wall)
+	floor_place.ChangeTurf(floor_type)
+	SSamas.blast_zones.Cut()
+
+/// An engineer who splices a chewed cable bins the dead mouse lying by it
+/datum/unit_test/amas_cable_pests
+
+/datum/unit_test/amas_cable_pests/Run()
+	var/mob/living/carbon/human/worker = allocate(/mob/living/carbon/human/consistent, run_loc_floor_bottom_left)
+	var/turf/next = locate(run_loc_floor_bottom_left.x + 1, run_loc_floor_bottom_left.y, run_loc_floor_bottom_left.z)
+	var/obj/item/food/deadmouse/remains = new(next)
+	var/obj/item/food/deadmouse/far_away = allocate(/obj/item/food/deadmouse, locate(next.x + 3, next.y, next.z))
+	TEST_ASSERT_EQUAL(amas_bin_dead_pests(worker, next), 1, "The dead mouse by the break was not binned.")
+	TEST_ASSERT(QDELETED(remains), "The dead mouse by the break is still there.")
+	TEST_ASSERT(!QDELETED(far_away), "A dead mouse well away from the break was binned too.")

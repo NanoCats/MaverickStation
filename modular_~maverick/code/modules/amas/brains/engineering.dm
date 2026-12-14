@@ -4,6 +4,7 @@
 	department = DEPARTMENT_ENGINEERING
 	task_types = list(
 		/datum/amas_task/recharge,
+		/datum/amas_task/seal_hull,
 		/datum/amas_task/fix_apc,
 		/datum/amas_task/wire_solars,
 		/datum/amas_task/solar_tracking,
@@ -19,6 +20,7 @@
 /datum/amas_brain/engineering/automaton
 	name = "Engineering automaton"
 	task_types = list(
+		/datum/amas_task/seal_hull,
 		/datum/amas_task/fix_apc,
 		/datum/amas_task/wire_solars,
 		/datum/amas_task/solar_tracking,
