@@ -90,11 +90,10 @@
 			TEST_ASSERT(feed.transfer_rate >= MAX_TRANSFER_RATE, "[feed] runs below full rate.")
 	TEST_ASSERT(length(devices), "The engine has no pumps or valves at all.")
 
-	var/list/spots = amas_engine_firing_spots(crystal)
 	var/obj/machinery/power/emitter/emitter
-	for(var/turf/spot as anything in spots)
-		emitter = amas_emitter_on_spot(spot, spots[spot])
-		if(emitter)
+	for(var/obj/machinery/power/emitter/aimed as anything in amas_aimed_emitters(crystal))
+		if(aimed.welded)
+			emitter = aimed
 			break
 	TEST_ASSERT_NOTNULL(emitter, "No emitter was set up aimed at the crystal.")
 	TEST_ASSERT(emitter.welded, "The emitter on the crystal was not welded down.")
@@ -124,6 +123,7 @@
 	setup.do_job(engineer)
 	TEST_ASSERT(emitter.active, "The engineer did not turn the emitter on.")
 	TEST_ASSERT_EQUAL(SSamas.engine_ref?.resolve(), crystal, "AMAS is not watching the crystal it started.")
+	TEST_ASSERT(!setup.may_add_emitter(1), "AMAS would add a second emitter straight after the first, before the engine settled.")
 	qdel(setup)
 
 	// It runs hot, and AMAS shuts it off and raises a power alarm
@@ -138,6 +138,7 @@
 	SSamas.engine_trips = 0
 	SSamas.engine_tripped_at = 0
 	SSamas.engine_ref = null
+	SSamas.engine_ramped_at = 0
 	QDEL_NULL(SSamas.engine_alarm)
 	emitter.active = FALSE
 	qdel(crystal)

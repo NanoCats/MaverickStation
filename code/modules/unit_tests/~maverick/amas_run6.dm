@@ -520,3 +520,41 @@
 	for(var/verb_type in on_panel)
 		TEST_ASSERT(verb_type in shown, "[verb_type] may be run from the panel but has no button.")
 	qdel(panel)
+
+/// AMAS follows an emitter beam off reflectors the way a laser really turns, so it can use every emitter that reaches the crystal
+/datum/unit_test/amas_beam_tracing
+
+/datum/unit_test/amas_beam_tracing/Run()
+	var/turf/corner = run_loc_floor_bottom_left
+	var/turf/bend = locate(corner.x + 2, corner.y, corner.z)
+	var/turf/goal = locate(corner.x + 2, corner.y + 2, corner.z)
+	var/obj/machinery/power/emitter/emitter = allocate(/obj/machinery/power/emitter, corner)
+	emitter.setDir(EAST)
+	// Anything standing on the goal tile does for the crystal: the trace only looks where the beam ends up
+	var/obj/structure/table/target = allocate(/obj/structure/table, goal)
+	TEST_ASSERT(!amas_beam_reaches(emitter, target), "A straight beam east counted as reaching a tile to the north.")
+
+	var/obj/structure/reflector/frame = allocate(/obj/structure/reflector, bend)
+	frame.set_angle(135)
+	TEST_ASSERT(!amas_beam_reaches(emitter, target), "A bare reflector frame counted as turning the beam.")
+	qdel(frame)
+
+	var/obj/structure/reflector/double/double = allocate(/obj/structure/reflector/double, bend)
+	double.set_angle(135)
+	TEST_ASSERT(amas_beam_reaches(emitter, target), "A double reflector at 135 degrees did not turn an east beam north.")
+	qdel(double)
+
+	var/obj/structure/reflector/single/single = allocate(/obj/structure/reflector/single, bend)
+	single.finished = TRUE
+	single.set_angle(315)
+	TEST_ASSERT(amas_beam_reaches(emitter, target), "A single reflector facing the beam did not turn it north.")
+	single.set_angle(135)
+	TEST_ASSERT(!amas_beam_reaches(emitter, target), "A beam hitting the back of a single reflector counted as reflected.")
+	qdel(single)
+
+	var/obj/structure/reflector/box/box = allocate(/obj/structure/reflector/box, bend)
+	box.finished = TRUE
+	box.set_angle(0)
+	TEST_ASSERT(amas_beam_reaches(emitter, target), "A reflector box set north did not send the beam north.")
+	box.set_angle(180)
+	TEST_ASSERT(!amas_beam_reaches(emitter, target), "A reflector box set south counted as sending the beam north.")
