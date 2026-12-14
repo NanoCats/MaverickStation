@@ -498,3 +498,13 @@
 #define AMAS_HULL_MAX_REACH 12
 /// The air pressure a room needs before a unit clears its fire alarm
 #define AMAS_HULL_SAFE_PRESSURE (ONE_ATMOSPHERE * 0.8)
+/// Hull fault: plating where the blueprints had a tiled floor. Refit work, done once the room holds air.
+#define AMAS_HULL_TILE "tile"
+/// Station rooms with an air or fire alarm at once that count as severe damage, worth an Orange alert
+#define AMAS_DAMAGE_ALARM_AREAS 5
+/// A blast with at least this heavy impact range counts as severe damage on its own
+#define AMAS_DAMAGE_BIG_BLAST_HEAVY 3
+/// Rooms with an air or fire alarm still going that count as calm again
+#define AMAS_DAMAGE_CALM_AREAS 1
+/// How long the station has to stay calm before AMAS drops the damage alert
+#define AMAS_DAMAGE_CALM_TIME (2 MINUTES)

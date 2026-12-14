@@ -7,14 +7,6 @@
 	/// world.time of the next trace from dark APCs back to the grid
 	var/next_power_trace = 0
 
-/// Rats that chew through cable leave a break that AMAS engineers come and splice
-/mob/living/basic/mouse/try_bite_cable(obj/structure/cable/cable)
-	var/turf/spot = get_turf(cable)
-	var/layer = cable.cable_layer
-	. = ..()
-	if(spot && is_station_level(spot.z) && QDELETED(cable))
-		SSamas.note_cable_break(spot, layer)
-
 /// Marks a tile as missing cable on a layer. Cable layers are flags, so several layers on one tile add up.
 /datum/controller/subsystem/amas/proc/note_cable_break(turf/spot, layer = CABLE_LAYER_2)
 	cable_breaks[spot] |= layer
@@ -22,6 +14,8 @@
 /**
  * Finds APCs that get no power from the grid because a run of cable between them and a powered net is gone,
  * and marks those tiles for the engineers. Only runs while an engineer is on duty, and not too often.
+ * Engineers only go after a dark APC once it shows up as a power alarm on the Canary, the way a player finds it:
+ * nobody knows the moment a rat bites through a cable.
  */
 /datum/controller/subsystem/amas/proc/trace_power_breaks()
 	if(world.time < next_power_trace)
@@ -38,6 +32,8 @@
 	var/list/datum/powernet/traced = list()
 	for(var/obj/machinery/power/apc/apc as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/apc))
 		if(!is_station_level(apc.z) || (apc.machine_stat & BROKEN) || apc.main_status != APC_NO_POWER)
+			continue
+		if(!canary_shows(ALARM_POWER, apc.area))
 			continue
 		var/datum/powernet/dark_net = apc.terminal?.powernet
 		if(isnull(dark_net) || traced[dark_net])

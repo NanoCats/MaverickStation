@@ -13,6 +13,7 @@
 		/datum/amas_task/start_engine,
 		/datum/amas_task/fix_cable,
 		/datum/amas_task/replace_light,
+		/datum/amas_task/refit_hull,
 		/datum/amas_task/patrol,
 	)
 
@@ -29,6 +30,7 @@
 		/datum/amas_task/start_engine,
 		/datum/amas_task/fix_cable,
 		/datum/amas_task/replace_light,
+		/datum/amas_task/refit_hull,
 		/datum/amas_task/patrol,
 	)
 

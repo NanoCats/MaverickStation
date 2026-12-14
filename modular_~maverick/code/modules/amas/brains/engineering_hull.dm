@@ -14,18 +14,10 @@
 	var/list/turf/blueprint_windows = list()
 	/// Places an explosion hit that units still have to check over: epicenter turf to how far it reached
 	var/list/turf/blast_zones = list()
+	/// The station as built: turf to floor type, for every tiled floor in a station area (plating is left out)
+	var/list/turf/blueprint_floors = list()
 	/// Whether the blueprints have been taken yet. AMAS starts before the map loads, so this waits for the round to start.
 	var/blueprints_noted = FALSE
-
-/datum/controller/subsystem/amas/Initialize()
-	. = ..()
-	if(. == SS_INIT_NO_NEED)
-		return
-	RegisterSignal(SSdcs, COMSIG_TICKER_ROUND_STARTING, PROC_REF(on_round_starting_blueprints))
-
-/datum/controller/subsystem/amas/proc/on_round_starting_blueprints(datum/source)
-	SIGNAL_HANDLER
-	INVOKE_ASYNC(src, PROC_REF(note_blueprints))
 
 /// Notes where the station's walls and full tile windows stand, so units can put them back after an explosion.
 /// Runs once, at round start, or on first need if the round started without it.
@@ -40,6 +32,8 @@
 			if(iswallturf(spot))
 				blueprint_walls[spot] = spot.type
 				continue
+			if(isfloorturf(spot) && !isplatingturf(spot))
+				blueprint_floors[spot] = spot.type
 			if(!(locate(/obj/structure/grille) in spot))
 				continue
 			for(var/obj/structure/window/window in spot)
@@ -54,27 +48,40 @@
 	if(reach <= 0)
 		return
 	note_blueprints()
+	if(heavy_impact_range >= AMAS_DAMAGE_BIG_BLAST_HEAVY)
+		big_blast_at = world.time
 	blast_zones[epicenter] = max(blast_zones[epicenter], min(reach, AMAS_HULL_MAX_REACH))
 
-/// Every tile in a blast zone that still needs hull work, to what it needs. A zone with nothing left is dropped.
-/datum/controller/subsystem/amas/proc/hull_faults()
+/**
+ * Every tile that still needs hull work, to what it needs: in the blast zones, and in rooms the Canary shows
+ * losing air. With refit, plating that had tiles on the blueprints counts too. A blast zone with nothing left is dropped.
+ */
+/datum/controller/subsystem/amas/proc/hull_faults(refit = FALSE)
 	var/list/faults = list()
 	for(var/turf/epicenter as anything in blast_zones)
 		var/found = FALSE
 		for(var/turf/spot as anything in RANGE_TURFS(blast_zones[epicenter], epicenter))
-			var/fault = amas_hull_fault(spot)
-			if(fault)
+			// A zone stays on the list until its tiles are back too
+			var/fault = amas_hull_fault(spot, refit = TRUE)
+			if(!fault)
+				continue
+			found = TRUE
+			if(refit || fault != AMAS_HULL_TILE)
 				faults[spot] = fault
-				found = TRUE
 		if(!found && !length(amas_blast_alarms(epicenter, blast_zones[epicenter])))
 			blast_zones -= epicenter
+	for(var/area/station/room as anything in leaking_rooms())
+		for(var/turf/spot as anything in room.get_turfs_from_all_zlevels())
+			var/fault = amas_hull_fault(spot, refit)
+			if(fault)
+				faults[spot] = fault
 	return faults
 
 /**
  * What a tile needs to be whole again, or null: plating where the floor was blown out to space,
  * the wall that stood there, or the window that stood there over its grille.
  */
-/proc/amas_hull_fault(turf/spot)
+/proc/amas_hull_fault(turf/spot, refit = FALSE)
 	if(!istype(spot?.loc, /area/station))
 		return null
 	if(isspaceturf(spot) || istype(spot, /turf/open/misc/asteroid/airless))
@@ -86,6 +93,8 @@
 	var/window_type = SSamas.blueprint_windows[spot]
 	if(window_type && !(locate(/obj/structure/window) in spot))
 		return AMAS_HULL_WINDOW
+	if(refit && isplatingturf(spot) && SSamas.blueprint_floors[spot])
+		return AMAS_HULL_TILE
 	return null
 
 /// What a hull job costs, as a list of material type to amount
@@ -100,6 +109,9 @@
 				return list(/datum/material/iron = SHEET_MATERIAL_AMOUNT * 2, /datum/material/alloy/plasteel = SHEET_MATERIAL_AMOUNT * 2)
 			// A girder and two sheets of plating
 			return list(/datum/material/iron = SHEET_MATERIAL_AMOUNT * 4)
+		if(AMAS_HULL_TILE)
+			// One floor tile is a quarter of a sheet
+			return list(/datum/material/iron = SHEET_MATERIAL_AMOUNT * 0.25)
 		if(AMAS_HULL_WINDOW)
 			// A grille from rods, and two sheets of glass, reinforced with rods for a reinforced window
 			var/window_type = SSamas.blueprint_windows[spot]
@@ -119,7 +131,7 @@
 	return TRUE
 
 /// Takes materials out of the station's ore silo for AMAS work, with a line in the silo log. Returns TRUE if it could pay.
-/proc/amas_silo_pay(list/mats, noun)
+/proc/amas_silo_pay(list/mats, noun, mob/living/worker)
 	if(!amas_silo_has(mats))
 		return FALSE
 	var/obj/machinery/ore_silo/silo = GLOB.ore_silo_default
@@ -128,7 +140,8 @@
 		var/datum/material/mat = SSmaterials.get_material(mat_type)
 		silo.materials.use_amount_mat(mats[mat_type], mat)
 		paid[mat] = -mats[mat_type]
-	silo.silo_log(silo, "used", 1, noun, paid)
+	var/alist/user_data = worker ? ID_DATA(worker) : alist("name" = "AMAS")
+	silo.silo_log(silo, "used", 1, noun, paid, user_data)
 	return TRUE
 
 /// The fire alarms going off in the rooms a blast hit, that a unit can reset because the room holds air again
@@ -148,7 +161,10 @@
 
 /// Whether a room is safe enough to clear its fire alarm: no hull work left in it, and the air by the alarm is fit to breathe
 /proc/amas_room_holds_air(obj/machinery/firealarm/alarm)
-	var/turf/open/spot = get_turf(alarm)
+	return amas_spot_holds_air(get_turf(alarm))
+
+/// Whether the air on a tile is fit to breathe and at a safe pressure
+/proc/amas_spot_holds_air(turf/open/spot)
 	if(!istype(spot))
 		return FALSE
 	var/datum/gas_mixture/air = spot.return_air()
@@ -170,7 +186,7 @@
 	var/fault
 
 /datum/amas_task/seal_hull/get_candidates()
-	if(!length(SSamas.blast_zones))
+	if(!length(SSamas.blast_zones) && !length(SSamas.leaking_rooms()))
 		return list()
 	var/list/faults = SSamas.hull_faults()
 	// Walls and floor first. That makes everything after so much easier.
@@ -250,7 +266,7 @@
 	if(what != fault || !amas_hull_spot_clear(spot, what))
 		return
 	var/list/cost = amas_hull_cost(what, spot)
-	if(!amas_silo_pay(cost, "hull repair"))
+	if(!amas_silo_pay(cost, "hull repair", worker))
 		return
 	var/area_name = get_area_name(spot, TRUE)
 	switch(what)
@@ -306,3 +322,48 @@
 			qdel(thing)
 		else if(istype(thing, /obj/item) && aside)
 			thing.forceMove(aside)
+
+/**
+ * After the hull holds air and the alarms are quiet, the engineers keep going: tiles go back on the plating where the
+ * blueprints had a tiled floor. This sits low on the job list, so a fresh emergency comes first.
+ */
+/datum/amas_task/refit_hull
+	name = "Refitting after a hull breach"
+	work_time = 1 SECONDS
+
+/datum/amas_task/refit_hull/get_candidates()
+	if(!length(SSamas.blast_zones) && !length(SSamas.leaking_rooms()))
+		return list()
+	var/list/faults = SSamas.hull_faults(refit = TRUE)
+	// Only tiles in rooms that hold air again (needs_job checks the air): the breach itself is seal_hull's job
+	. = list()
+	for(var/turf/spot as anything in faults)
+		if(faults[spot] == AMAS_HULL_TILE)
+			. += spot
+
+/datum/amas_task/refit_hull/needs_job(turf/spot)
+	if(amas_hull_fault(spot, refit = TRUE) != AMAS_HULL_TILE || !amas_spot_holds_air(spot))
+		return FALSE
+	for(var/mob/living/someone in spot)
+		return FALSE
+	return amas_silo_has(amas_hull_cost(AMAS_HULL_TILE, spot))
+
+/datum/amas_task/refit_hull/describe()
+	return "putting floor tiles back in [get_area_name(target, TRUE)]"
+
+/datum/amas_task/refit_hull/brief()
+	return "Refitting floor ([get_area_name(target, TRUE)])"
+
+/datum/amas_task/refit_hull/start_job(mob/living/worker)
+	worker.visible_message(span_notice("[worker] lines up a floor tile over the bare plating."))
+
+/datum/amas_task/refit_hull/do_job(mob/living/worker)
+	var/turf/spot = target
+	if(!needs_job(spot))
+		return
+	if(!amas_silo_pay(amas_hull_cost(AMAS_HULL_TILE, spot), "floor tiles", worker))
+		return
+	var/floor_type = SSamas.blueprint_floors[spot]
+	spot.place_on_top(floor_type, flags = CHANGETURF_INHERIT_AIR)
+	playsound(spot, 'sound/items/weapons/genhit.ogg', 30, TRUE)
+	brain.log_activity("Put a floor tile back in [get_area_name(spot, TRUE)].")

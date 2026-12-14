@@ -648,3 +648,141 @@
 	TEST_ASSERT_EQUAL(amas_bin_dead_pests(worker, next), 1, "The dead mouse by the break was not binned.")
 	TEST_ASSERT(QDELETED(remains), "The dead mouse by the break is still there.")
 	TEST_ASSERT(!QDELETED(far_away), "A dead mouse well away from the break was binned too.")
+
+/// Puts an alarm on the AMAS Canary for a room, the way the station alarm system would
+/proc/amas_test_canary_alarm(alarm_type, area/room)
+	SSamas.start_canary()
+	var/list/of_type = SSamas.canary.alarms[alarm_type]
+	if(!of_type)
+		SSamas.canary.alarms[alarm_type] = of_type = list()
+	of_type[room.name] = list(room, list(), list())
+
+/// A room the Canary shows losing air gets looked over for a breach, with no explosion needed
+/datum/unit_test/amas_canary_leak
+
+/datum/unit_test/amas_canary_leak/Run()
+	SSamas.note_blueprints()
+	var/turf/open/floor/hole
+	for(var/turf/open/floor/candidate as anything in SSamas.blueprint_floors)
+		if(istype(candidate.loc, /area/station/hallway) && !candidate.is_blocked_turf())
+			hole = candidate
+			break
+	TEST_ASSERT_NOTNULL(hole, "No hallway floor on the blueprints.")
+	var/floor_type = hole.type
+	var/area/room = hole.loc
+	hole.ChangeTurf(/turf/open/space)
+	var/turf/hole_place = hole
+	SSamas.blast_zones.Cut()
+	TEST_ASSERT(!SSamas.hull_faults()[hole_place], "A hole showed up as hull work before any alarm said so.")
+	amas_test_canary_alarm(ALARM_ATMOS, room)
+	TEST_ASSERT_EQUAL(SSamas.hull_faults()[hole_place], AMAS_HULL_FLOOR, "A hole to space in a room with an air alarm was not found.")
+	SSamas.canary.alarms[ALARM_ATMOS] -= room.name
+	hole_place.ChangeTurf(floor_type)
+
+/// Once the hull holds air, engineers put the floor tiles back where the blueprints have them
+/datum/unit_test/amas_hull_refit
+	priority = TEST_LONGER
+
+/datum/unit_test/amas_hull_refit/Run()
+	SSamas.note_blueprints()
+	var/obj/machinery/ore_silo/silo = GLOB.ore_silo_default
+	if(isnull(silo))
+		TEST_NOTICE(src, "This map has no ore silo to pay for floor tiles.")
+		return
+	silo.materials.insert_amount_mat(SHEET_MATERIAL_AMOUNT * 10, SSmaterials.get_material(/datum/material/iron))
+	var/turf/open/floor/spot
+	for(var/turf/open/floor/candidate as anything in SSamas.blueprint_floors)
+		if(istype(candidate.loc, /area/station/hallway) && !candidate.is_blocked_turf() && amas_spot_holds_air(candidate))
+			spot = candidate
+			break
+	TEST_ASSERT_NOTNULL(spot, "No hallway floor with air on the blueprints.")
+	var/floor_type = spot.type
+	spot.ChangeTurf(/turf/open/floor/plating, flags = CHANGETURF_INHERIT_AIR)
+	var/turf/place = spot
+	SSamas.note_blast_zone(place, 0, 1, 1)
+	TEST_ASSERT(!SSamas.hull_faults()[place], "Bare plating counted as a breach to seal.")
+	TEST_ASSERT_EQUAL(SSamas.hull_faults(refit = TRUE)[place], AMAS_HULL_TILE, "Bare plating where the blueprints have tiles was not marked for refit.")
+
+	var/turf/open/floor/start_spot
+	for(var/turf/open/floor/next in RANGE_TURFS(2, place))
+		if(next != place && !next.is_blocked_turf() && istype(next.loc, /area/station))
+			start_spot = next
+			break
+	var/datum/job/engineer_job = SSjob.get_job_type(/datum/job/station_engineer)
+	var/mob/living/carbon/human/engineer = create_amas_automaton(start_spot, engineer_job)
+	allocated += engineer
+	var/datum/amas_brain/engineering/automaton/brain = new(engineer, start_spot, null, engineer_job)
+	brain.paused = TRUE
+	var/datum/amas_task/refit_hull/refit = new(brain)
+	refit.target = place
+	TEST_ASSERT(refit.needs_job(place), "The engineer would not put the tile back.")
+	refit.do_job(engineer)
+	qdel(refit)
+	TEST_ASSERT_EQUAL(place.type, floor_type, "The floor tile did not go back the way the blueprints have it.")
+	SSamas.blast_zones.Cut()
+
+/// Severe damage gets an Orange alert, which the AMAS core drops again once things are calm, but never over a hand change
+/datum/unit_test/amas_damage_alert
+	var/obj/machinery/amas_ai_core/old_core
+	var/list/rooms = list()
+
+/datum/unit_test/amas_damage_alert/Run()
+	old_core = SSamas.ai_core
+	SSamas.ai_core = allocate(/obj/machinery/amas_ai_core, run_loc_floor_top_right)
+	SSsecurity_level.set_level(SEC_LEVEL_GREEN, FALSE)
+	SSamas.manual_alert_at = null
+	SSamas.clear_pending_alert()
+	SSamas.blast_zones.Cut()
+	SSamas.big_blast_at = 0
+
+	for(var/area/station/room in GLOB.areas)
+		if(length(rooms) >= AMAS_DAMAGE_ALARM_AREAS)
+			break
+		if(room.z && is_station_level(room.z))
+			rooms += room
+	TEST_ASSERT_EQUAL(length(rooms), AMAS_DAMAGE_ALARM_AREAS, "Not enough station rooms to test with.")
+	for(var/area/room as anything in rooms)
+		amas_test_canary_alarm(ALARM_FIRE, room)
+	SSamas.check_station_damage()
+	TEST_ASSERT(SSamas.damage_alert_active, "Fire alarms in [AMAS_DAMAGE_ALARM_AREAS] rooms did not count as severe damage.")
+	// No heads aboard to call it, so the core raises it
+	if(SSamas.runs_the_station())
+		TEST_ASSERT_EQUAL(SSsecurity_level.get_current_level_as_number(), SEC_LEVEL_ORANGE, "Severe damage did not raise an Orange alert.")
+	else
+		SSamas.raise_alert(SEC_LEVEL_ORANGE, "test damage")
+
+	// The alarms clear and the station stays calm
+	for(var/area/room as anything in rooms)
+		SSamas.canary.alarms[ALARM_FIRE] -= room.name
+	SSamas.check_station_damage()
+	TEST_ASSERT(SSamas.damage_alert_active, "The damage alert ended the moment the alarms cleared.")
+	SSamas.damage_calm_since = world.time - AMAS_DAMAGE_CALM_TIME
+	SSamas.check_station_damage()
+	TEST_ASSERT(!SSamas.damage_alert_active, "The damage alert did not end after the station stayed calm.")
+	TEST_ASSERT_EQUAL(SSsecurity_level.get_current_level_as_number(), SEC_LEVEL_GREEN, "The Orange alert did not go back to green.")
+
+	// Someone sets Orange by hand during the damage: the core leaves it alone
+	for(var/area/room as anything in rooms)
+		amas_test_canary_alarm(ALARM_FIRE, room)
+	SSamas.check_station_damage()
+	SSsecurity_level.set_level(SEC_LEVEL_BLUE, FALSE)
+	SSsecurity_level.set_level(SEC_LEVEL_ORANGE, FALSE)
+	for(var/area/room as anything in rooms)
+		SSamas.canary.alarms[ALARM_FIRE] -= room.name
+	SSamas.damage_calm_since = world.time - AMAS_DAMAGE_CALM_TIME
+	SSamas.check_station_damage()
+	TEST_ASSERT_EQUAL(SSsecurity_level.get_current_level_as_number(), SEC_LEVEL_ORANGE, "The core lowered an Orange alert someone set by hand.")
+
+/datum/unit_test/amas_damage_alert/Destroy()
+	if(SSamas.canary)
+		for(var/area/room as anything in rooms)
+			SSamas.canary.alarms[ALARM_FIRE] -= room.name
+	rooms = null
+	SSamas.damage_alert_active = FALSE
+	SSamas.damage_calm_since = null
+	SSamas.clear_pending_alert()
+	SSsecurity_level.set_level(SEC_LEVEL_GREEN, FALSE)
+	SSamas.manual_alert_at = null
+	SSamas.ai_core = old_core
+	old_core = null
+	return ..()
