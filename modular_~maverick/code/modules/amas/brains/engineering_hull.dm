@@ -14,15 +14,25 @@
 	var/list/turf/blueprint_windows = list()
 	/// Places an explosion hit that units still have to check over: epicenter turf to how far it reached
 	var/list/turf/blast_zones = list()
+	/// Whether the blueprints have been taken yet. AMAS starts before the map loads, so this waits for the round to start.
+	var/blueprints_noted = FALSE
 
 /datum/controller/subsystem/amas/Initialize()
 	. = ..()
 	if(. == SS_INIT_NO_NEED)
 		return
-	note_blueprints()
+	RegisterSignal(SSdcs, COMSIG_TICKER_ROUND_STARTING, PROC_REF(on_round_starting_blueprints))
 
-/// Notes where the station's walls and full tile windows stand, so units can put them back after an explosion
+/datum/controller/subsystem/amas/proc/on_round_starting_blueprints(datum/source)
+	SIGNAL_HANDLER
+	INVOKE_ASYNC(src, PROC_REF(note_blueprints))
+
+/// Notes where the station's walls and full tile windows stand, so units can put them back after an explosion.
+/// Runs once, at round start, or on first need if the round started without it.
 /datum/controller/subsystem/amas/proc/note_blueprints()
+	if(blueprints_noted)
+		return
+	blueprints_noted = TRUE
 	for(var/z_level in SSmapping.levels_by_trait(ZTRAIT_STATION))
 		for(var/turf/spot as anything in Z_TURFS(z_level))
 			if(!istype(spot.loc, /area/station))
@@ -43,6 +53,7 @@
 	var/reach = max(devastation_range, heavy_impact_range, light_impact_range)
 	if(reach <= 0)
 		return
+	note_blueprints()
 	blast_zones[epicenter] = max(blast_zones[epicenter], min(reach, AMAS_HULL_MAX_REACH))
 
 /// Every tile in a blast zone that still needs hull work, to what it needs. A zone with nothing left is dropped.

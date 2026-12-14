@@ -564,7 +564,8 @@
 	priority = TEST_LONGER
 
 /datum/unit_test/amas_hull_repair/Run()
-	TEST_ASSERT(length(SSamas.blueprint_walls), "AMAS noted no station walls at roundstart.")
+	SSamas.note_blueprints()
+	TEST_ASSERT(length(SSamas.blueprint_walls), "AMAS noted no station walls on the blueprints.")
 	var/obj/machinery/ore_silo/silo = GLOB.ore_silo_default
 	if(isnull(silo))
 		TEST_NOTICE(src, "This map has no ore silo to pay for hull repairs.")
