@@ -22,6 +22,7 @@
 	task_types = list(
 		/datum/amas_task/recharge_gun,
 		/datum/amas_task/report_for_repairs,
+		/datum/amas_task/dispose_changeling,
 		/datum/amas_task/draw_armory_gun,
 		/datum/amas_task/return_armory_gun,
 		/datum/amas_task/release_escort,
@@ -56,6 +57,7 @@
 	task_types = list(
 		/datum/amas_task/recharge,
 		/datum/amas_task/report_for_repairs,
+		/datum/amas_task/dispose_changeling,
 		/datum/amas_task/weapon_check,
 		/datum/amas_task/trespass_check,
 		/datum/amas_task/search,
@@ -105,6 +107,10 @@
 	var/mob/living/suspect = find_suspect()
 	if(isnull(suspect))
 		check_wildlife()
+		return
+	// A downed changeling on its way to the crematorium stays on its way there
+	var/datum/amas_task/dispose_changeling/disposal = current_task
+	if(istype(disposal) && (disposal.ling == suspect || amas_is_subdued(suspect)))
 		return
 	var/datum/amas_task/arrest/arrest = current_task
 	if(istype(arrest))
@@ -562,6 +568,9 @@
 	var/mob/living/suspect = get_suspect()
 	switch(stage)
 		if(ARREST_SUBDUE)
+			// A changeling gets back up from anything short of the crematorium
+			if(officer.start_disposal(suspect))
+				return
 			if(officer.kill_on_sight(suspect))
 				if(!officer.shoot_at(suspect, TRUE))
 					officer.strike(suspect)

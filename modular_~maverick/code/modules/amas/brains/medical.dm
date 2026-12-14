@@ -256,6 +256,9 @@
 /datum/amas_task/recover_body/needs_job(mob/living/carbon/human/body)
 	if(!amas_needs_recovery(body))
 		return FALSE
+	// A known changeling is security's to burn, not ours to revive
+	if(SSamas.is_known_changeling(body))
+		return FALSE
 	// A prisoner laid out in the brig infirmary is the brig physician's to revive
 	if(leaves_for_brig_physician(body))
 		return FALSE

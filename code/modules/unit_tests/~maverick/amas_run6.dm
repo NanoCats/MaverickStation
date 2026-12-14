@@ -301,3 +301,52 @@
 	TEST_ASSERT(istype(officer.wear_suit, /obj/item/clothing/suit/armor/swat), "The reinforcement officer had no SWAT armor.")
 	TEST_ASSERT_NOTNULL(locate(/obj/item/gun/energy) in officer.get_all_contents(), "The reinforcement officer lost its gun to the armor swap.")
 	amas_test_reset_wanted()
+
+/// A downed changeling security has seen gets dragged to the crematorium and burned. A broken gibber is passed over.
+/datum/unit_test/amas_changeling_disposal
+
+/datum/unit_test/amas_changeling_disposal/Run()
+	amas_test_reset_wanted()
+	var/turf/start = run_loc_floor_bottom_left
+	var/datum/amas_brain/security/officer = amas_test_responder(start, /datum/job/security_officer, /datum/amas_brain/security)
+	allocated += officer.body
+	officer.paused = TRUE
+	var/mob/living/carbon/human/ling = amas_test_person(locate(start.x + 1, start.y, start.z), "Ling Test")
+	allocated += ling
+	ling.death()
+	officer.known_changelings[WEAKREF(ling)] = TRUE
+	TEST_ASSERT(SSamas.is_known_changeling(ling), "Security's word that someone is a changeling did not count.")
+
+	// A broken gibber right next to the body is no use
+	var/obj/machinery/gibber/gibber = allocate(/obj/machinery/gibber, locate(start.x + 2, start.y, start.z))
+	gibber.set_machine_stat(gibber.machine_stat | BROKEN)
+	var/datum/amas_task/dispose_changeling/disposal = new(officer)
+	officer.current_task = disposal
+	TEST_ASSERT(disposal.pick_target(), "Security did not go for a downed changeling it had seen.")
+	TEST_ASSERT_EQUAL(disposal.ling, ling, "Security went for the wrong body.")
+	TEST_ASSERT(!disposal.can_use(gibber, officer.body), "A broken gibber counted as usable.")
+
+	// A crematorium with its igniter a few steps away
+	var/obj/structure/bodycontainer/crematorium/oven = allocate(/obj/structure/bodycontainer/crematorium, locate(start.x + 3, start.y + 2, start.z))
+	oven.id = "amas_disposal_test"
+	oven.setDir(SOUTH)
+	var/obj/machinery/button/crematorium/igniter = allocate(/obj/machinery/button/crematorium, locate(start.x + 4, start.y + 2, start.z))
+	igniter.id = oven.id
+	if(!igniter.initialized_button)
+		igniter.setup_device()
+	var/obj/item/assembly/control/controller = igniter.device
+	controller?.id = oven.id
+	igniter.set_machine_stat(igniter.machine_stat & ~NOPOWER)
+
+	disposal.do_job(officer.body)
+	TEST_ASSERT_EQUAL(disposal.method, oven, "Security did not pick the working crematorium.")
+	TEST_ASSERT_EQUAL(officer.body.pulling, ling, "Security did not drag the changeling.")
+	disposal.do_job(officer.body)
+	TEST_ASSERT(oven.connected.loc != oven, "Security did not open the crematorium.")
+	disposal.do_job(officer.body)
+	TEST_ASSERT_EQUAL(ling.loc, oven, "The changeling did not end up in the crematorium.")
+	TEST_ASSERT_EQUAL(disposal.target, igniter, "Security did not head for the igniter.")
+	disposal.do_job(officer.body)
+	TEST_ASSERT(QDELETED(ling), "The changeling was not cremated.")
+	officer.current_task = null
+	qdel(disposal)
