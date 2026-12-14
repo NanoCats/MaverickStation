@@ -422,6 +422,14 @@
 #define AMAS_ENGINE_RANGE 14
 /// How far out from the crystal an emitter's firing spot is looked for
 #define AMAS_ENGINE_FIRING_RANGE 8
+/// How many tiles AMAS follows an emitter beam, reflectors and all, looking for the crystal
+#define AMAS_ENGINE_BEAM_REACH 30
+/// How long the engine settles after one emitter goes on before AMAS adds another
+#define AMAS_ENGINE_RAMP_DELAY (1 MINUTES)
+/// AMAS adds emitters only while the crystal's power is under this share of where power starts doing harm
+#define AMAS_ENGINE_RAMP_POWER_SHARE 0.5
+/// AMAS adds emitters only while the chamber gas is at least this many kelvin under where the crystal takes damage
+#define AMAS_ENGINE_RAMP_HEAT_MARGIN 60
 /// How many tiles of cable AMAS lays at most to wire an emitter in
 #define AMAS_ENGINE_CABLE_REACH 16
 /// The chamber needs at least this much gas on the crystal's tile before the emitter goes on

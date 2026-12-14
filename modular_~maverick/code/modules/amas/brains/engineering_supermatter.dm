@@ -64,6 +64,74 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 		return FALSE
 	return TRUE
 
+/// Which way a reflector turns a laser coming in at this angle, the way the reflector's own code does it. Null if it stops the beam.
+/proc/amas_reflected_angle(obj/structure/reflector/reflector, beam_angle)
+	if(istype(reflector, /obj/structure/reflector/box))
+		return reflector.rotation_angle
+	var/incidence = GET_ANGLE_OF_INCIDENCE(reflector.rotation_angle, (beam_angle + 180))
+	if(istype(reflector, /obj/structure/reflector/single) && abs(incidence) > 90 && abs(incidence) < 270)
+		return null
+	return SIMPLIFY_DEGREES(reflector.rotation_angle + incidence)
+
+/**
+ * Follows an emitter's beam tile by tile: straight on through windows and grilles, and turned by any finished
+ * reflector the way a laser really turns. Returns TRUE if the beam reaches the crystal.
+ */
+/proc/amas_beam_reaches(obj/machinery/power/emitter/emitter, obj/machinery/power/supermatter_crystal/crystal)
+	var/turf/crystal_turf = get_turf(crystal)
+	var/turf/current = get_turf(emitter)
+	var/direction = emitter.dir
+	if(isnull(crystal_turf) || !(direction in GLOB.cardinals))
+		return FALSE
+	for(var/i in 1 to AMAS_ENGINE_BEAM_REACH)
+		current = get_step(current, direction)
+		if(isnull(current))
+			return FALSE
+		if(current == crystal_turf)
+			return TRUE
+		var/obj/structure/reflector/reflector = locate() in current
+		if(reflector?.finished && reflector.allowed_projectile_typecache[emitter.projectile_type])
+			var/new_angle = amas_reflected_angle(reflector, dir2angle(direction))
+			// Reflectors only pass on a beam going straight along the grid
+			if(isnull(new_angle) || round(new_angle) != new_angle || new_angle % 90)
+				return FALSE
+			direction = angle2dir(new_angle)
+			continue
+		if(!amas_beam_passes(current))
+			return FALSE
+	return FALSE
+
+/// Every emitter in the engine whose beam reaches the crystal, straight or off reflectors, closest first
+/proc/amas_aimed_emitters(obj/machinery/power/supermatter_crystal/crystal)
+	. = list()
+	for(var/obj/machinery/power/emitter/emitter as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/emitter))
+		if(emitter.z != crystal.z || get_dist(emitter, crystal) > AMAS_ENGINE_RANGE || !amas_in_engine(emitter))
+			continue
+		if(amas_beam_reaches(emitter, crystal))
+			. += emitter
+	sortTim(., GLOBAL_PROC_REF(cmp_amas_closest_to_crystal))
+
+/proc/cmp_amas_closest_to_crystal(obj/machinery/power/emitter/a, obj/machinery/power/emitter/b)
+	var/obj/machinery/power/supermatter_crystal/crystal = GLOB.main_supermatter_engine
+	if(isnull(crystal))
+		return 0
+	return get_dist(a, crystal) - get_dist(b, crystal)
+
+/**
+ * Whether a running engine can take one more emitter: no damage, running normally, power well under where it
+ * starts doing harm, and the chamber gas well under the temperature where the crystal starts taking damage.
+ */
+/proc/amas_engine_can_take_more(obj/machinery/power/supermatter_crystal/crystal)
+	if(crystal.damage > 0 || crystal.get_status() > SUPERMATTER_NORMAL)
+		return FALSE
+	if(crystal.internal_energy > POWER_PENALTY_THRESHOLD * AMAS_ENGINE_RAMP_POWER_SHARE)
+		return FALSE
+	var/turf/crystal_turf = get_turf(crystal)
+	var/datum/gas_mixture/air = crystal_turf?.return_air()
+	if(isnull(air))
+		return FALSE
+	return air.temperature < crystal.temp_limit - AMAS_ENGINE_RAMP_HEAT_MARGIN
+
 /// Whether an emitter can stand on this tile: open floor, nothing solid on it but maybe an emitter
 /proc/amas_emitter_spot_clear(turf/spot)
 	if(!isfloorturf(spot) || spot.density)
@@ -351,55 +419,77 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 			return set_step(ENGINE_STEP_FREEZER, freezer)
 	return plan_emitter_step()
 
-/// The emitter part of the setup: get one onto a firing spot, wire it, weld it, and turn it on once the chamber is safe
+/**
+ * The emitter part of the setup. Every emitter whose beam reaches the crystal, straight or off reflectors, gets wired
+ * and welded. The first goes on once the chamber is safe, then one more at a time while the engine has room for it.
+ * With no emitter aimed, or all of them firing and room for more, a loose one gets hauled to a free firing spot.
+ */
 /datum/amas_task/start_engine/proc/plan_emitter_step()
-	var/list/spots = amas_engine_firing_spots(crystal)
-	// An emitter already set up on a firing spot is the one we use
-	var/obj/machinery/power/emitter/placed
-	for(var/turf/spot as anything in spots)
-		placed = amas_emitter_on_spot(spot, spots[spot])
-		if(placed)
-			firing_spot = spot
-			firing_dir = spots[spot]
-			break
-	if(isnull(placed))
-		if(isnull(firing_spot) || !(firing_spot in spots) || isnull(amas_cable_run_to(firing_spot)))
-			firing_spot = null
-			for(var/turf/spot as anything in spots)
-				if(!isnull(amas_cable_run_to(spot)))
-					firing_spot = spot
-					firing_dir = spots[spot]
-					break
-		if(isnull(firing_spot))
-			return null
-		if(QDELETED(hauled) || hauled.welded || !amas_in_engine(hauled))
-			hauled = find_loose_emitter()
-		if(isnull(hauled))
-			return null
-		if(brain.body.pulling == hauled)
-			return set_step(ENGINE_STEP_PLACE_EMITTER, firing_spot)
-		return set_step(ENGINE_STEP_FETCH_EMITTER, hauled)
-	if(!placed.anchored || !placed.welded)
-		var/list/run = amas_cable_run_to(firing_spot)
+	var/list/aimed = amas_aimed_emitters(crystal)
+	var/list/ready = list()
+	var/firing = 0
+	for(var/obj/machinery/power/emitter/emitter as anything in aimed)
+		if(emitter.anchored && emitter.welded)
+			ready += emitter
+			if(emitter.active)
+				firing++
+			continue
+		var/list/run = amas_cable_run_to(get_turf(emitter))
+		if(isnull(run))
+			continue
 		if(length(run))
 			if(isnull(amas_carried_coil(brain.body)))
-				return null
+				continue
 			return set_step(ENGINE_STEP_WIRE, run[length(run)])
-		if(isnull(run))
-			return null
-		return set_step(ENGINE_STEP_WELD, placed)
-	if(placed.active || !amas_engine_safe_to_start(crystal))
-		return null
+		return set_step(ENGINE_STEP_WELD, emitter)
+	if(!length(ready))
+		return plan_haul_step(aimed)
 	// Solars first, so power keeps coming in if the engine has to be shut down
 	if(amas_solars_waiting(crystal.z))
 		return null
-	return set_step(ENGINE_STEP_START, placed)
+	if(!may_add_emitter(firing))
+		return null
+	for(var/obj/machinery/power/emitter/emitter as anything in ready)
+		if(!emitter.active)
+			return set_step(ENGINE_STEP_START, emitter)
+	return plan_haul_step(aimed)
+
+/// Whether another emitter may go on now: the first once the chamber is safe, more once the engine has room and has settled
+/datum/amas_task/start_engine/proc/may_add_emitter(firing)
+	if(!firing)
+		return amas_engine_safe_to_start(crystal)
+	if(world.time < SSamas.engine_ramped_at + AMAS_ENGINE_RAMP_DELAY)
+		return FALSE
+	return amas_engine_can_take_more(crystal)
+
+/// Brings a loose emitter in the engine to a free firing spot, if there is one and it can be wired in
+/datum/amas_task/start_engine/proc/plan_haul_step(list/aimed)
+	var/list/spots = amas_engine_firing_spots(crystal)
+	for(var/turf/spot as anything in spots)
+		if(locate(/obj/machinery/power/emitter) in spot)
+			spots -= spot
+	if(isnull(firing_spot) || !(firing_spot in spots) || isnull(amas_cable_run_to(firing_spot)))
+		firing_spot = null
+		for(var/turf/spot as anything in spots)
+			if(!isnull(amas_cable_run_to(spot)))
+				firing_spot = spot
+				firing_dir = spots[spot]
+				break
+	if(isnull(firing_spot))
+		return null
+	if(QDELETED(hauled) || hauled.welded || !amas_in_engine(hauled) || (hauled in aimed))
+		hauled = find_loose_emitter(aimed)
+	if(isnull(hauled))
+		return null
+	if(brain.body.pulling == hauled)
+		return set_step(ENGINE_STEP_PLACE_EMITTER, firing_spot)
+	return set_step(ENGINE_STEP_FETCH_EMITTER, hauled)
 
 /// The closest emitter in the engine that is not bolted down and not already firing at the crystal
-/datum/amas_task/start_engine/proc/find_loose_emitter()
+/datum/amas_task/start_engine/proc/find_loose_emitter(list/aimed)
 	var/obj/machinery/power/emitter/best
 	for(var/obj/machinery/power/emitter/emitter as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/emitter))
-		if(emitter.welded || emitter.z != crystal.z || get_dist(emitter, crystal) > AMAS_ENGINE_RANGE || !amas_in_engine(emitter))
+		if(emitter.welded || (emitter in aimed) || emitter.z != crystal.z || get_dist(emitter, crystal) > AMAS_ENGINE_RANGE || !amas_in_engine(emitter))
 			continue
 		if(isnull(best) || get_dist(brain.body, emitter) < get_dist(brain.body, best))
 			best = emitter
@@ -538,12 +628,23 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 			worker.visible_message(span_notice("[worker] welds [emitter] to the floor."))
 		if(ENGINE_STEP_START)
 			var/obj/machinery/power/emitter/emitter = target
-			if(emitter.active || !amas_engine_safe_to_start(crystal))
+			if(emitter.active)
+				return
+			var/firing = 0
+			for(var/obj/machinery/power/emitter/other as anything in amas_aimed_emitters(crystal))
+				if(other.active)
+					firing++
+			if(!may_add_emitter(firing))
 				return
 			if(emitter.interact(worker) == FALSE)
 				return
-			SSamas.engine_started(crystal, worker)
-			brain.log_activity("Started the supermatter: the chamber is [round(amas_chamber_nitrogen(crystal) * 100)]% nitrogen.")
+			SSamas.engine_ramped_at = world.time
+			if(!firing)
+				SSamas.engine_started(crystal, worker)
+				brain.log_activity("Started the supermatter: the chamber is [round(amas_chamber_nitrogen(crystal) * 100)]% nitrogen.")
+				return
+			emitter.investigate_log("turned on by AMAS ([worker.real_name]) as emitter [firing + 1] on the supermatter", INVESTIGATE_ENGINE)
+			brain.log_activity("Brought another emitter onto the supermatter: [firing + 1] firing.")
 
 /// Whether a canister holds nitrogen to cool the engine with
 /proc/amas_is_nitrogen_canister(obj/machinery/portable_atmospherics/canister/canister)
@@ -703,6 +804,8 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 	var/datum/weakref/engine_ref
 	/// When AMAS last shut the engine off, by world.time
 	var/engine_tripped_at = 0
+	/// When AMAS last turned an emitter on at the crystal, so the next one waits for the engine to settle
+	var/engine_ramped_at = 0
 	/// How many times AMAS shut the engine off this round
 	var/engine_trips = 0
 	/// Raises the power alarm when AMAS shuts the engine off
