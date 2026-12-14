@@ -534,10 +534,13 @@
 	var/obj/structure/table/target = allocate(/obj/structure/table, goal)
 	TEST_ASSERT(!amas_beam_reaches(emitter, target), "A straight beam east counted as reaching a tile to the north.")
 
+	var/obj/structure/reflector/frame = allocate(/obj/structure/reflector, bend)
+	frame.set_angle(135)
+	TEST_ASSERT(!amas_beam_reaches(emitter, target), "A bare reflector frame counted as turning the beam.")
+	qdel(frame)
+
 	var/obj/structure/reflector/double/double = allocate(/obj/structure/reflector/double, bend)
 	double.set_angle(135)
-	TEST_ASSERT(!amas_beam_reaches(emitter, target), "An unfinished reflector counted as turning the beam.")
-	double.finished = TRUE
 	TEST_ASSERT(amas_beam_reaches(emitter, target), "A double reflector at 135 degrees did not turn an east beam north.")
 	qdel(double)
 
