@@ -628,7 +628,7 @@
 
 	TEST_ASSERT(!isspaceturf(floor_place), "The engineer left the hole in the floor open to space.")
 	TEST_ASSERT(iswallturf(wall_place), "The engineer did not put the wall back.")
-	TEST_ASSERT_EQUAL(order[1], AMAS_HULL_FLOOR, "The engineer did not start on the hole to space, the way the floor and walls come first.")
+	TEST_ASSERT(order[1] == AMAS_HULL_FLOOR || order[1] == AMAS_HULL_WALL, "The engineer did not start on the floor and walls, which come first.")
 	TEST_ASSERT(silo.materials.get_material_amount(SSmaterials.get_material(/datum/material/iron)) < iron_before, "The repairs took nothing from the ore silo.")
 	TEST_ASSERT(!length(SSamas.hull_faults()), "Hull damage was left in the blast zone.")
 

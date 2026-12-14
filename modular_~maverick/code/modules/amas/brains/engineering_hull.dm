@@ -16,6 +16,10 @@
 	var/list/turf/blast_zones = list()
 	/// The station as built: turf to floor type, for every tiled floor in a station area (plating is left out)
 	var/list/turf/blueprint_floors = list()
+	/// The last hull scan, shared by every unit that asks within the same tick
+	var/list/hull_fault_cache = list()
+	/// world.time of the shared hull scan
+	var/hull_fault_cache_at = -1
 	/// Whether the blueprints have been taken yet. AMAS starts before the map loads, so this waits for the round to start.
 	var/blueprints_noted = FALSE
 
@@ -48,6 +52,7 @@
 	if(reach <= 0)
 		return
 	note_blueprints()
+	hull_fault_cache.Cut()
 	if(heavy_impact_range >= AMAS_DAMAGE_BIG_BLAST_HEAVY)
 		big_blast_at = world.time
 	blast_zones[epicenter] = max(blast_zones[epicenter], min(reach, AMAS_HULL_MAX_REACH))
@@ -57,6 +62,15 @@
  * losing air. With refit, plating that had tiles on the blueprints counts too. A blast zone with nothing left is dropped.
  */
 /datum/controller/subsystem/amas/proc/hull_faults(refit = FALSE)
+	// Every engineer asks on every think, so the scan is shared for a moment
+	var/list/leaking = leaking_rooms()
+	var/cache_key = "[refit]|[length(blast_zones)]|[length(leaking)]"
+	if(hull_fault_cache_at == world.time && hull_fault_cache[cache_key])
+		var/list/cached = hull_fault_cache[cache_key]
+		return cached.Copy()
+	if(hull_fault_cache_at != world.time)
+		hull_fault_cache.Cut()
+		hull_fault_cache_at = world.time
 	var/list/faults = list()
 	for(var/turf/epicenter as anything in blast_zones)
 		var/found = FALSE
@@ -70,12 +84,13 @@
 				faults[spot] = fault
 		if(!found && !length(amas_blast_alarms(epicenter, blast_zones[epicenter])))
 			blast_zones -= epicenter
-	for(var/area/station/room as anything in leaking_rooms())
+	for(var/area/station/room as anything in leaking)
 		for(var/turf/spot as anything in room.get_turfs_from_all_zlevels())
 			var/fault = amas_hull_fault(spot, refit)
 			if(fault)
 				faults[spot] = fault
-	return faults
+	hull_fault_cache[cache_key] = faults
+	return faults.Copy()
 
 /**
  * What a tile needs to be whole again, or null: plating where the floor was blown out to space,
@@ -268,6 +283,7 @@
 	var/list/cost = amas_hull_cost(what, spot)
 	if(!amas_silo_pay(cost, "hull repair", worker))
 		return
+	SSamas.hull_fault_cache.Cut()
 	var/area_name = get_area_name(spot, TRUE)
 	switch(what)
 		if(AMAS_HULL_FLOOR)
@@ -363,6 +379,7 @@
 		return
 	if(!amas_silo_pay(amas_hull_cost(AMAS_HULL_TILE, spot), "floor tiles", worker))
 		return
+	SSamas.hull_fault_cache.Cut()
 	var/floor_type = SSamas.blueprint_floors[spot]
 	spot.place_on_top(floor_type, flags = CHANGETURF_INHERIT_AIR)
 	playsound(spot, 'sound/items/weapons/genhit.ogg', 30, TRUE)
