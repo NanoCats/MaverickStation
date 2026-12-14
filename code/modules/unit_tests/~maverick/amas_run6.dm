@@ -501,3 +501,22 @@
 	TEST_ASSERT_EQUAL(first.called_out[first.called_out[1]], first_until, "The same job was called out twice in a row.")
 	qdel(second_try)
 	first.end_task()
+
+/// Every AMAS admin verb can be reached from the control panel's Tools tab, so a new verb cannot be left out
+/datum/unit_test/amas_panel_has_every_verb
+
+/datum/unit_test/amas_panel_has_every_verb/Run()
+	var/datum/amas_panel/panel = new
+	var/list/on_panel = panel.panel_verbs()
+	for(var/datum/admin_verb/verb_type as anything in subtypesof(/datum/admin_verb))
+		var/verb_name = initial(verb_type.name)
+		if(!findtext(verb_name, "AMAS") || verb_type == /datum/admin_verb/amas_control_panel)
+			continue
+		TEST_ASSERT(verb_type in on_panel, "[verb_name] is not on the AMAS control panel's Tools tab.")
+	var/list/shown = list()
+	for(var/list/group as anything in panel.tool_data(allocate(/mob/living/carbon/human/consistent)))
+		for(var/list/tool as anything in group["tools"])
+			shown += text2path(tool["verb"])
+	for(var/verb_type in on_panel)
+		TEST_ASSERT(verb_type in shown, "[verb_type] may be run from the panel but has no button.")
+	qdel(panel)

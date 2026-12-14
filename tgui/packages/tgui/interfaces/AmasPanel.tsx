@@ -83,6 +83,19 @@ type Department = {
   paused: boolean;
 };
 
+type Tool = {
+  verb: string;
+  name: string;
+  desc: string;
+  state: string | null;
+  disabled: boolean;
+};
+
+type ToolGroup = {
+  name: string;
+  tools: Tool[];
+};
+
 type Data = {
   paused: boolean;
   round_time: string;
@@ -91,6 +104,7 @@ type Data = {
   watchdogs: Watchdog[];
   jobs: Job[];
   departments: Department[];
+  tools: ToolGroup[];
   selected: Details | null;
 };
 
@@ -150,6 +164,12 @@ export const AmasPanel = (props) => {
                 >
                   Station functions
                 </Tabs.Tab>
+                <Tabs.Tab
+                  selected={tab === 'tools'}
+                  onClick={() => setTab('tools')}
+                >
+                  Tools
+                </Tabs.Tab>
               </Tabs>
             </Section>
           </Stack.Item>
@@ -157,6 +177,7 @@ export const AmasPanel = (props) => {
             {tab === 'roster' && <Roster />}
             {tab === 'staffing' && <Staffing />}
             {tab === 'functions' && <Functions />}
+            {tab === 'tools' && <Tools />}
           </Stack.Item>
         </Stack>
       </Window.Content>
@@ -544,5 +565,37 @@ const Functions = (props) => {
         ))}
       </Table>
     </Section>
+  );
+};
+
+const Tools = (props) => {
+  const { act, data } = useBackend<Data>();
+
+  return (
+    <>
+      {data.tools.map((group) => (
+        <Section key={group.name} title={group.name}>
+          <Table>
+            {group.tools.map((tool) => (
+              <Table.Row key={tool.verb} className="candystripe">
+                <Table.Cell collapsing>
+                  <Button
+                    fluid
+                    disabled={tool.disabled}
+                    tooltip={tool.desc}
+                    onClick={() => act('verb', { verb: tool.verb })}
+                  >
+                    {tool.name}
+                  </Button>
+                </Table.Cell>
+                <Table.Cell>
+                  <Box color="label">{tool.state}</Box>
+                </Table.Cell>
+              </Table.Row>
+            ))}
+          </Table>
+        </Section>
+      ))}
+    </>
   );
 };
