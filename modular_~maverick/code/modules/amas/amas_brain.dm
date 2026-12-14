@@ -579,6 +579,9 @@
 
 /// Starts walking to the target, or counts a failure if we are stuck
 /datum/amas_brain/proc/path_to(atom/target)
+	// Stepped aside to let another unit by
+	if(world.time < hold_until)
+		return
 	if(move_loop && move_loop.target == target)
 		check_stuck(target)
 		return

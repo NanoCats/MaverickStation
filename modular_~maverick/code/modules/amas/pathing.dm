@@ -22,11 +22,12 @@
 /**
  * Getting past each other.
  *
- * The pathfinder ignores mobs, and the usual swap on bump fails often enough between units: one is pulling something,
- * one is mid job, or both step at once. A unit that has not moved for a few seconds while walking looks at the next
- * tile on its route. Another AMAS body there trades places with it, the way two crewmen squeeze past in a corridor.
- * Anyone else there, or a body, gets walked around: the unit plans a route that skips that tile. Only when there is
- * no other way does a crewmember get a polite word and a moment to move. Nothing there means the route itself is
+ * The pathfinder ignores mobs. Units never trade places on a bump, because two robots teleporting through each other
+ * all day looks broken. When a unit walks into another one, one of them steps aside: the one in the way moves off our
+ * route if it can, otherwise we step off theirs and wait a moment while they pass. A unit standing still at work gets
+ * walked around first. Only in a one tile wide spot with no room for either does a unit squeeze past.
+ * Anyone else in the way, or a body, gets walked around: the unit plans a route that skips that tile. Only when there
+ * is no other way does a crewmember get a polite word and a moment to move. Nothing there means the route itself is
  * bad, so the unit drops the path and plans a new one, and counts it as a failed try at that target.
  */
 /datum/amas_brain
@@ -44,6 +45,14 @@
 	var/avoid_until = 0
 	/// A tile we found no way around, so whoever stands there gets asked to move instead
 	var/turf/no_detour_turf
+	/// We stepped aside for another unit, and stand still until then so it can pass
+	var/hold_until = 0
+	/// When we may next react to walking into another unit
+	var/next_bump_react_at = 0
+	/// How many times we squeezed past another unit, for the snapshot and telemetry
+	var/squeezes = 0
+	/// How many times we made way for each other without squeezing
+	var/sidesteps = 0
 
 /// Called every tick we are walking somewhere. Returns TRUE if it did something about being stuck.
 /datum/amas_brain/proc/check_stuck(atom/target)
@@ -88,17 +97,14 @@
 		return FALSE
 	var/datum/amas_brain/other = SSamas.brain_of(blocker)
 	if(other && !blocker.buckled && !blocker.has_buckled_mobs() && !blocker.pulledby && blocker.stat != DEAD)
-		// Two units squeeze past each other. Whatever either was pulling comes along.
-		var/atom/movable/our_load = body.pulling
-		var/atom/movable/their_load = blocker.pulling
-		blocker.forceMove(here)
-		body.forceMove(next)
-		if(our_load)
-			body.start_pulling(our_load)
-		if(their_load)
-			blocker.start_pulling(their_load)
-		log_activity("Squeezed past [blocker].")
-		return TRUE
+		// A unit busy in one spot gets walked around, the same as a crewman would be
+		if(isnull(other.move_loop) && next != no_detour_turf && (avoid_turf != next || world.time >= avoid_until))
+			avoid_turf = next
+			avoid_until = world.time + AMAS_AVOID_TIME
+			stop_moving()
+			log_activity("Going around [blocker].")
+			return TRUE
+		return make_way_with(other, blocker, next)
 	// Find a way around them first, the way anyone would before asking
 	if(next != no_detour_turf && (avoid_turf != next || world.time >= avoid_until))
 		avoid_turf = next
@@ -112,6 +118,99 @@
 	body.face_atom(blocker)
 	body.say(amas_line("excuse_me"), forced = "AMAS stuck")
 	return TRUE
+
+/**
+ * Two units in each other's way. The one in the way steps off our route, or we step off theirs and wait for them.
+ * Only when neither has room do they squeeze past each other.
+ */
+/datum/amas_brain/proc/make_way_with(datum/amas_brain/other, mob/living/blocker, turf/next)
+	var/turf/here = get_turf(body)
+	var/turf/beyond = step_after(next)
+	// They move off our route
+	if(other.step_aside(list(here, next, beyond)))
+		other.hold_until = world.time + 1 SECONDS
+		other.sidesteps++
+		log_activity("[blocker] stepped aside for us.")
+		body.Move(next, get_dir(here, next))
+		return TRUE
+	// We move off theirs and let them by
+	var/turf/their_next = other.move_loop ? other.next_step_towards(other.move_loop.target) : null
+	if(step_aside(list(here, next, their_next, other.step_after(their_next))))
+		hold_until = world.time + 1.5 SECONDS
+		sidesteps++
+		log_activity("Stepped aside for [blocker].")
+		return TRUE
+	// One tile wide with no room for either: squeeze past. Whatever either was pulling comes along.
+	var/atom/movable/our_load = body.pulling
+	var/atom/movable/their_load = blocker.pulling
+	blocker.forceMove(here)
+	body.forceMove(next)
+	if(our_load)
+		body.start_pulling(our_load)
+	if(their_load)
+		blocker.start_pulling(their_load)
+	squeezes++
+	log_activity("No room to pass [blocker]. Squeezed past.")
+	return TRUE
+
+/// The turf after the given one on our route, or null
+/datum/amas_brain/proc/step_after(turf/step)
+	if(isnull(step) || isnull(move_loop))
+		return null
+	var/list/path = move_loop.movement_path
+	var/index = path.Find(step)
+	if(!index || index >= length(path))
+		return null
+	return path[index + 1]
+
+/**
+ * Steps onto a free floor tile next to us that is not in the list, sideways first. Returns TRUE if we moved.
+ * Never into space, a doorway, a hazard or onto someone else.
+ */
+/datum/amas_brain/proc/step_aside(list/keep_clear)
+	if(body.buckled || body.pulledby || body.stat != STABLE || body.has_buckled_mobs())
+		return FALSE
+	var/turf/here = get_turf(body)
+	var/list/dirs = list()
+	var/facing = body.dir
+	dirs += turn(facing, 90)
+	dirs += turn(facing, -90)
+	dirs += turn(facing, 180)
+	dirs += facing
+	for(var/dir in dirs)
+		var/turf/spot = get_step(here, dir)
+		if(isnull(spot) || (spot in keep_clear) || spot.density || isspaceturf(spot) || isopenspaceturf(spot) || isgroundlessturf(spot))
+			continue
+		if(locate(/mob/living) in spot)
+			continue
+		if(locate(/obj/machinery/door) in spot)
+			continue
+		if(!amas_turf_is_safe(spot, body))
+			continue
+		stop_moving()
+		if(body.Move(spot, dir) && get_turf(body) == spot)
+			return TRUE
+	return FALSE
+
+/// Walked into another unit: deal with it now, rather than after standing there for the stuck time
+/datum/amas_brain/proc/bumped_unit(mob/living/other_body)
+	if(world.time < next_bump_react_at || isnull(move_loop) || world.time < hold_until)
+		return
+	next_bump_react_at = world.time + 1 SECONDS
+	INVOKE_ASYNC(src, PROC_REF(get_past), other_body, get_turf(other_body))
+
+/// Units never swap or shove each other on a bump. The one walking deals with it in get_past.
+/mob/living/MobBump(mob/bumped)
+	if(isliving(bumped) && SSamas?.brain_of(src) && SSamas.brain_of(bumped))
+		var/datum/amas_brain/brain = SSamas.brain_of(src)
+		brain.bumped_unit(bumped)
+		return TRUE
+	return ..()
+
+/mob/living/can_mobswap_with(mob/other)
+	if(SSamas?.brain_of(src) && SSamas.brain_of(other))
+		return FALSE
+	return ..()
 
 /// The tile our route steers around right now, or null
 /datum/amas_brain/proc/current_avoid_turf()

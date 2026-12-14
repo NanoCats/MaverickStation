@@ -45,7 +45,7 @@
 /datum/amas_wanted/proc/escape_lock_on()
 	if(!locked_on || world.time - max(last_seen_at, team_since) < AMAS_BANNER_GONE_AFTER)
 		return FALSE
-	if(!length(SSamas.enforcers_in_the_fight(src)))
+	if(team_since && !length(SSamas.enforcers_in_the_fight(src)))
 		return FALSE
 	var/old_stars = stars
 	locked_on = FALSE

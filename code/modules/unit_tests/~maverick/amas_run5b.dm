@@ -112,20 +112,47 @@
 			TEST_ASSERT_NOTNULL(SSshuttle.supply_packs[pack_type], "[department]'s order wishlist holds [pack_type], which cargo does not sell.")
 	TEST_ASSERT_NULL(amas_order_program(null), "No console still gave an order program.")
 
-/// Two units stuck nose to nose squeeze past each other instead of standing there forever
+/// Units never swap places on a bump. One steps aside for the other, and they squeeze past only with no room at all.
 /datum/unit_test/amas_squeeze_past
 
 /datum/unit_test/amas_squeeze_past/Run()
 	var/turf/start = run_loc_floor_bottom_left
-	var/turf/next = locate(start.x + 1, start.y, start.z)
-	var/datum/amas_brain/janitor/first = amas_test_responder(start, /datum/job/janitor, /datum/amas_brain/janitor)
+	var/turf/next = locate(start.x + 1, start.y + 1, start.z)
+	var/turf/side = locate(start.x + 1, start.y, start.z)
+	var/datum/amas_brain/janitor/first = amas_test_responder(side, /datum/job/janitor, /datum/amas_brain/janitor)
 	var/datum/amas_brain/janitor/second = amas_test_responder(next, /datum/job/janitor, /datum/amas_brain/janitor)
 	allocated += list(first.body, second.body)
 	first.paused = TRUE
 	second.paused = TRUE
+
+	// Walking into another unit does not swap or shove it
+	first.body.Move(next, NORTH)
+	TEST_ASSERT_EQUAL(get_turf(first.body), side, "A unit walked through another one on a bump.")
+	TEST_ASSERT_EQUAL(get_turf(second.body), next, "A unit got shoved or swapped by another one walking into it.")
+
+	// A unit standing at work gets walked around
+	TEST_ASSERT(first.get_past(second.body, next), "The unit did nothing about the one in its way.")
+	TEST_ASSERT_EQUAL(first.current_avoid_turf(), next, "The unit did not route around a unit standing still.")
+	TEST_ASSERT_EQUAL(get_turf(second.body), next, "The unit standing still was moved instead of walked around.")
+
+	// No way around: the one in the way steps aside, and nobody swaps
+	first.no_detour_turf = next
+	first.avoid_turf = null
 	TEST_ASSERT(first.get_past(second.body, next), "The unit did not get past the one in its way.")
-	TEST_ASSERT_EQUAL(get_turf(first.body), next, "The unit did not move into the blocked spot.")
-	TEST_ASSERT_EQUAL(get_turf(second.body), start, "The unit in the way did not swap places.")
+	TEST_ASSERT_EQUAL(get_turf(first.body), next, "The unit did not move into the spot that was made for it.")
+	TEST_ASSERT(get_turf(second.body) != side && get_turf(second.body) != next, "The units swapped places instead of one stepping aside.")
+	TEST_ASSERT_EQUAL(first.squeezes, 0, "The units squeezed past each other with room to step aside.")
+
+	// Boxed in with no room for either, they squeeze past as a last resort
+	second.body.forceMove(side)
+	first.body.forceMove(next)
+	for(var/turf/around in (orange(1, side) | orange(1, next)))
+		if(around == side || around == next || around.density)
+			continue
+		allocate(/obj/structure/barricade/wooden, around)
+	TEST_ASSERT(first.get_past(second.body, side), "Boxed in units did nothing.")
+	TEST_ASSERT_EQUAL(get_turf(first.body), side, "Boxed in units did not squeeze past as a last resort.")
+	TEST_ASSERT_EQUAL(first.squeezes, 1, "The squeeze was not counted.")
 
 /// A healthy unit does not go for repairs, and a damaged one with no Robotics to go to keeps working
 /datum/unit_test/amas_seek_repairs
