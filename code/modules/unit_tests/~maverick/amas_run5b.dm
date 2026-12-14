@@ -145,6 +145,7 @@
 
 	// Boxed in with no room for either, they squeeze past as a last resort
 	second.body.forceMove(side)
+	first.no_detour_turf = side
 	first.body.forceMove(next)
 	for(var/turf/around in (orange(1, side) | orange(1, next)))
 		if(around == side || around == next || around.density)

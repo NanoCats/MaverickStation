@@ -43,7 +43,9 @@
  * A team that is down was not looking, so the clock only runs while enforcers who can still fight are out searching.
  */
 /datum/amas_wanted/proc/escape_lock_on()
-	if(!locked_on || world.time - max(last_seen_at, team_since) < AMAS_BANNER_GONE_AFTER)
+	// Early in a round world.time can be smaller than the search time, so an unset team_since must not count
+	var/search_from = team_since ? max(last_seen_at, team_since) : last_seen_at
+	if(!locked_on || world.time - search_from < AMAS_BANNER_GONE_AFTER)
 		return FALSE
 	if(team_since && !length(SSamas.enforcers_in_the_fight(src)))
 		return FALSE
@@ -55,7 +57,7 @@
 	if(length(searchers))
 		var/datum/amas_brain/security/enforcer/speaker = searchers[1]
 		SSamas.security_radio(speaker.body, "Lost [name]. Enforcer team standing down. Suspect still wanted, arrest on sight.")
-	SSamas.note_squad(src, "target lost after [DisplayTimeText(world.time - max(last_seen_at, team_since))] of searching")
+	SSamas.note_squad(src, "target lost after [DisplayTimeText(world.time - search_from)] of searching")
 	SSamas.end_lock_on(src, "[name] got away")
 	SSamas.on_stars_changed(src, old_stars)
 	update_stars()

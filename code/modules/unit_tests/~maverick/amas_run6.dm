@@ -253,7 +253,8 @@
 /datum/unit_test/amas_secborg_egun
 
 /datum/unit_test/amas_secborg_egun/Run()
-	var/mob/living/silicon/robot/model/security/borg = allocate(/mob/living/silicon/robot/model/security)
+	var/mob/living/silicon/robot/borg = allocate(/mob/living/silicon/robot)
+	borg.model.transform_to(/obj/item/robot_model/security, forced = TRUE, transform = FALSE)
 	var/obj/item/gun/energy/gun = amas_cyborg_gun(borg, TRUE)
 	TEST_ASSERT_NOTNULL(gun, "The security cyborg has no gun.")
 	TEST_ASSERT(amas_gun_has_mode(gun, TRUE), "The security cyborg's gun has no kill mode.")
