@@ -428,7 +428,7 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 			target.balloon_alert_to_viewers("swapping out...")
 		if(ENGINE_STEP_CHAMBER_AIR)
 			playsound(target, 'sound/machines/terminal/terminal_button07.ogg', 45, TRUE)
-			worker.visible_message(span_notice("[worker] taps through [target]'s vent and scrubber settings."))
+			worker.visible_message(span_notice("[worker] configures the Supermatter air alarm."))
 		if(ENGINE_STEP_PUMP, ENGINE_STEP_FILTER)
 			playsound(target, 'sound/machines/click.ogg', 50, TRUE)
 			worker.visible_message(span_notice("[worker] checks the gauges on [target] and turns it up all the way."))
@@ -483,7 +483,6 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 			var/area/chamber = get_area(crystal)
 			for(var/obj/machinery/atmospherics/components/unary/device as anything in amas_chamber_air_to_set(chamber))
 				amas_set_chamber_air(device)
-			worker.visible_message(span_notice("[worker] sets the chamber vents to push everything in and the scrubbers to siphon it all out."))
 			brain.log_activity("Set the supermatter chamber's vents and scrubbers.")
 		if(ENGINE_STEP_PUMP, ENGINE_STEP_FILTER)
 			var/obj/machinery/atmospherics/components/machine = target
@@ -586,16 +585,12 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 
 /**
  * The pipelines of the engine's gas loop: the chamber's vent and scrubber lines and the freezer lines, and every line
- * joined to them through a pump, an open digital valve or a filter's main path. A line only counts if it stays in the
- * engine rooms, ends in no vent outside the chamber and has no canister port: that keeps out the nitrogen feed, the waste
- * line to space and any line from station atmos.
+ * joined to them through a pump, an open digital valve or a filter. A line only counts if it stays in the engine rooms,
+ * ends in no vent outside the chamber and has no canister port: that keeps out the nitrogen feed, the waste line to space
+ * and any line from station atmos. Maps differ on which filter port is waste, so the vents decide, not the port.
  */
 /proc/amas_engine_loop_lines(list/engine_atmos, area/chamber, list/start_lines, list/feed_lines)
 	var/list/loop = start_lines.Copy()
-	var/list/waste = list()
-	for(var/obj/machinery/atmospherics/components/trinary/filter/loop_filter in engine_atmos)
-		if(!QDELETED(loop_filter) && loop_filter.parents[2])
-			waste |= loop_filter.parents[2]
 	var/list/checked = list()
 	var/grew = TRUE
 	while(grew)
@@ -603,26 +598,27 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 		for(var/obj/machinery/atmospherics/components/machine as anything in engine_atmos)
 			if(QDELETED(machine))
 				continue
-			var/datum/pipeline/side_a
-			var/datum/pipeline/side_b
+			var/list/pairs
 			if(istype(machine, /obj/machinery/atmospherics/components/trinary/filter))
-				side_a = machine.parents[1]
-				side_b = machine.parents[3]
+				// A filter joins its input to both of its outputs
+				pairs = list(list(machine.parents[1], machine.parents[2]), list(machine.parents[1], machine.parents[3]))
 			else if(istype(machine, /obj/machinery/atmospherics/components/binary/pump) || istype(machine, /obj/machinery/atmospherics/components/binary/volume_pump) || (istype(machine, /obj/machinery/atmospherics/components/binary/valve/digital) && machine.on))
-				side_a = machine.parents[1]
-				side_b = machine.parents[2]
+				pairs = list(list(machine.parents[1], machine.parents[2]))
 			else
 				continue
-			if(isnull(side_a) || isnull(side_b) || ((side_a in loop) == (side_b in loop)))
-				continue
-			var/datum/pipeline/other = (side_a in loop) ? side_b : side_a
-			if(checked[other] || (other in feed_lines) || (other in waste))
-				continue
-			checked[other] = TRUE
-			if(!amas_engine_loop_line_ok(other, chamber))
-				continue
-			loop += other
-			grew = TRUE
+			for(var/list/pair as anything in pairs)
+				var/datum/pipeline/side_a = pair[1]
+				var/datum/pipeline/side_b = pair[2]
+				if(isnull(side_a) || isnull(side_b) || ((side_a in loop) == (side_b in loop)))
+					continue
+				var/datum/pipeline/other = (side_a in loop) ? side_b : side_a
+				if(checked[other] || (other in feed_lines))
+					continue
+				checked[other] = TRUE
+				if(!amas_engine_loop_line_ok(other, chamber))
+					continue
+				loop += other
+				grew = TRUE
 	return loop
 
 /// Whether a pipeline can be part of the engine loop: all in the engine rooms, no vents outside the chamber, no canister ports

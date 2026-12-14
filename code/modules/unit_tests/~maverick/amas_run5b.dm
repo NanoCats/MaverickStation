@@ -471,6 +471,10 @@
 	var/list/after = macro.flatten(list("mode" = "siphon", "vents" = list(list("name" = "Vent", "on" = 0, "pressure" = 101.3))))
 	macro.note_ui(box, "mode", list("mode" = "siphon"), before, after)
 	macro.add_note("Set the scrubbers to siphon.")
+	var/list/speech = new /list(SPEECH_MODS)
+	speech[SPEECH_MESSAGE] = "Scrubbers are on siphon."
+	speech[SPEECH_MODS] = list()
+	SEND_SIGNAL(recorder, COMSIG_MOB_SAY, speech)
 	macro.stop(offer_download = FALSE)
 	TEST_ASSERT(macro.stopped, "The recording did not stop.")
 	TEST_ASSERT(fexists(macro.file_path), "No log file was written.")
@@ -481,7 +485,7 @@
 		var/list/event = json_decode(line)
 		kinds += event["ev"]
 		by_kind[event["ev"]] = event
-	TEST_ASSERT_EQUAL(jointext(kinds, ","), "start,move,click,ui,note,stop", "The events came out in the wrong order.")
+	TEST_ASSERT_EQUAL(jointext(kinds, ","), "start,move,click,ui,note,say,stop", "The events came out in the wrong order.")
 	TEST_ASSERT_EQUAL(by_kind["move"]["steps"], 3, "The walk was not three steps.")
 	TEST_ASSERT_EQUAL(length(by_kind["move"]["path"]), 4, "The walk path is missing tiles.")
 	TEST_ASSERT(SHIFT_CLICK in by_kind["click"]["mods"], "The shift modifier was not noted.")
@@ -492,6 +496,7 @@
 	TEST_ASSERT(changed["vents.1.on"], "The nested vent change was not noted.")
 	TEST_ASSERT(!changed["vents.1.pressure"], "An unchanged value was noted as changed.")
 	TEST_ASSERT_EQUAL(by_kind["stop"]["events"]["click"], 1, "The stop summary miscounted clicks.")
+	TEST_ASSERT_EQUAL(by_kind["say"]["text"], "Scrubbers are on siphon.", "What the person said was not written down.")
 
 /// A broken down automaton in a hall gets carried to Robotics and gets a roboticist hired.
 /datum/unit_test/amas_roboticist_hired

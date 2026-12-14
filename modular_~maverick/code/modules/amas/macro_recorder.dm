@@ -1,6 +1,7 @@
-// AMAS macro recorder. An admin does a job by hand (setting up solars as an engineering
-// cyborg, setting up the engine) and this writes down exactly what they did, one JSON
+// AMAS macro recorder. Someone does a job by hand (setting up solars as an engineering
+// cyborg, setting up the engine) and this writes down exactly what they did and said, one JSON
 // object per line, as a reference for teaching AMAS units the method. It is not replayed.
+// An admin can record themselves or another player; the admin gets the log either way.
 
 /// Most entries kept from one level of a UI data list when diffing before and after.
 #define AMAS_MACRO_UI_LIST_CAP 60
@@ -14,10 +15,14 @@
 #define AMAS_MACRO_RESULT_DELAY (0.3 SECONDS)
 
 /client/var/datum/amas_macro/amas_macro
+/// The recording an admin started of another player, which they can stop
+/client/var/datum/amas_macro/amas_macro_watching
 
 /datum/amas_macro
-	/// Who is recording. Null in unit tests.
+	/// Who is being recorded. Null in unit tests.
 	var/client/owner
+	/// The admin who started the recording and gets the log. Same as owner when recording themselves.
+	var/client/requester
 	/// The mob being watched, usually owner.mob.
 	var/mob/watched
 	/// What they said they are about to do.
@@ -36,8 +41,9 @@
 	var/stopped = FALSE
 	var/static/count = 0
 
-/datum/amas_macro/New(client/owner, title, mob/watched)
+/datum/amas_macro/New(client/owner, title, mob/watched, client/requester)
 	src.owner = owner
+	src.requester = requester || owner
 	src.title = title || "untitled"
 	src.watched = watched || owner?.mob
 	started_at = world.time
@@ -48,6 +54,8 @@
 		rec = new
 		rec.macro = src
 		owner.screen += rec
+	if(requester && requester != owner)
+		requester.amas_macro_watching = src
 	watch(src.watched)
 	write(list(
 		"ev" = "start",
@@ -57,24 +65,29 @@
 		"real_time" = time2text(world.realtime, "YYYY-MM-DD hh:mm:ss"),
 		"round_minutes" = round(world.time / (1 MINUTES), 0.1),
 		"me" = describe_me(),
-		"notes" = "Clicks are written before they happen. A result event follows when the target, what I hold or where I stand changed. ui events carry the tgui action, its params and the UI data that changed.",
+		"recorded_by" = (requester && requester != owner) ? requester.key : null,
+		"notes" = "Clicks are written before they happen. say and emote events carry what the person said in character. A result event follows when the target, what I hold or where I stand changed. ui events carry the tgui action, its params and the UI data that changed.",
 	))
 
 /datum/amas_macro/Destroy(force)
-	if(!stopped)
-		stop(offer_download = FALSE)
+	finish()
+	owner = null
+	requester = null
+	watched = null
 	return ..()
 
 /// Starts watching a mob's moves and keys.
 /datum/amas_macro/proc/watch(mob/target)
 	if(watched && watched != target)
-		UnregisterSignal(watched, list(COMSIG_MOVABLE_MOVED, COMSIG_MOB_KEYDOWN, COMSIG_MOB_LOGOUT))
+		UnregisterSignal(watched, list(COMSIG_MOVABLE_MOVED, COMSIG_MOB_KEYDOWN, COMSIG_MOB_LOGOUT, COMSIG_MOB_SAY, COMSIG_MOB_EMOTE))
 	watched = target
 	if(!target)
 		return
 	RegisterSignal(target, COMSIG_MOVABLE_MOVED, PROC_REF(on_moved))
 	RegisterSignal(target, COMSIG_MOB_KEYDOWN, PROC_REF(on_key))
 	RegisterSignal(target, COMSIG_MOB_LOGOUT, PROC_REF(on_logout))
+	RegisterSignal(target, COMSIG_MOB_SAY, PROC_REF(on_say))
+	RegisterSignal(target, COMSIG_MOB_EMOTE, PROC_REF(on_emote))
 
 /datum/amas_macro/proc/stamp()
 	return round((world.time - started_at) / 10, 0.1)
@@ -348,12 +361,37 @@
 	watch(owner.mob)
 	write(list("ev" = "mob", "me" = describe_me()))
 
+/// Writes down what the person says in character, so AMAS can learn the callouts that go with the job
+/datum/amas_macro/proc/on_say(mob/source, list/speech_args)
+	SIGNAL_HANDLER
+	var/message = speech_args[SPEECH_MESSAGE]
+	if(!message)
+		return
+	flush_path()
+	var/list/mods = speech_args[SPEECH_MODS]
+	write(list("ev" = "say", "text" = message, "radio" = mods?[RADIO_EXTENSION], "whisper" = mods?[WHISPER_MODE] ? TRUE : null, "language" = "[speech_args[SPEECH_LANGUAGE]]"))
+
+/datum/amas_macro/proc/on_emote(mob/source, datum/emote/emote, act, type_override, message, intentional)
+	SIGNAL_HANDLER
+	if(!intentional)
+		return
+	flush_path()
+	write(list("ev" = "emote", "key" = emote?.key, "text" = message))
+
 /datum/amas_macro/proc/add_note(text)
 	flush_path()
 	write(list("ev" = "note", "text" = text, "me" = describe_me()))
 
-/// Stops recording and offers the owner a copy of the log.
+/// Stops recording and offers whoever started it a copy of the log.
 /datum/amas_macro/proc/stop(offer_download = TRUE)
+	if(stopped)
+		return
+	finish()
+	if(offer_download && requester)
+		INVOKE_ASYNC(src, PROC_REF(offer_export), requester)
+
+/// Writes the closing line and takes the REC light down. Never sleeps, so Destroy can call it.
+/datum/amas_macro/proc/finish()
 	if(stopped)
 		return
 	flush_path()
@@ -364,16 +402,24 @@
 	write(list("ev" = "stop", "events" = counts, "me" = describe_me()))
 	stopped = TRUE
 	if(watched)
-		UnregisterSignal(watched, list(COMSIG_MOVABLE_MOVED, COMSIG_MOB_KEYDOWN, COMSIG_MOB_LOGOUT))
-	var/client/user = owner
-	if(user)
-		user.screen -= rec
-		if(user.amas_macro == src)
-			user.amas_macro = null
+		UnregisterSignal(watched, list(COMSIG_MOVABLE_MOVED, COMSIG_MOB_KEYDOWN, COMSIG_MOB_LOGOUT, COMSIG_MOB_SAY, COMSIG_MOB_EMOTE))
+	for(var/client/viewer as anything in list(owner, requester))
+		if(isnull(viewer))
+			continue
+		viewer.screen -= rec
+		if(viewer.amas_macro == src)
+			viewer.amas_macro = null
+		if(viewer.amas_macro_watching == src)
+			viewer.amas_macro_watching = null
+	if(owner && requester && owner != requester)
+		to_chat(owner, span_notice("[requester.key] stopped recording you for AMAS."))
 	QDEL_NULL(rec)
-	if(!user || !offer_download)
-		return
+
+/// Asks the admin who started the recording whether to save it to their computer
+/datum/amas_macro/proc/offer_export(client/user)
 	var/picked = tgui_alert(user, "Recording stopped. Export it to your computer? You pick the folder and the file name.", "AMAS Record Macro", list("Export to...", "Not now"))
+	if(!user)
+		return
 	if(picked == "Export to...")
 		user << ftp(file(file_path), "[suggested_name()].jsonl")
 	to_chat(user, span_notice("AMAS macro stopped. A copy also stays in the round's log folder as [file_path]."))
@@ -450,31 +496,50 @@
 	macro.note_ui(source, act_type, payload, before, after)
 
 ADMIN_VERB(amas_record_macro, R_ADMIN, "AMAS Record Macro", "Record what you do by hand, to show AMAS how a job is done. Click REC or use this again to stop.", ADMIN_CATEGORY_DEBUG)
-	if(user.amas_macro)
-		var/picked = tgui_alert(user, "Recording \"[user.amas_macro.title]\".", "AMAS Record Macro", list("Stop and save", "Add a note", "Keep recording"))
+	var/datum/amas_macro/running = user.amas_macro || user.amas_macro_watching
+	if(running)
+		var/picked = tgui_alert(user, "Recording \"[running.title]\".", "AMAS Record Macro", list("Stop and save", "Add a note", "Keep recording"))
 		switch(picked)
 			if("Stop and save")
-				user.amas_macro.stop()
+				running.stop()
 			if("Add a note")
 				var/text = tgui_input_text(user, "Note for the log", "AMAS Record Macro", max_length = MAX_MESSAGE_LEN)
-				if(text && user.amas_macro)
-					user.amas_macro.add_note(text)
+				if(text && !QDELETED(running) && !running.stopped)
+					running.add_note(text)
 		return
-	var/title = tgui_input_text(user, "What are you about to do? This goes at the top of the log.", "AMAS Record Macro", "Set up solars as an engineering cyborg", max_length = MAX_NAME_LEN * 2)
-	if(!title || user.amas_macro)
+	var/client/subject = user
+	if(tgui_alert(user, "Who do you want to record?", "AMAS Record Macro", list("Me", "Someone else")) == "Someone else")
+		var/list/choices = list()
+		for(var/client/player as anything in GLOB.clients)
+			if(player != user && player.mob && !player.amas_macro)
+				choices["[player.key] ([player.mob.real_name || player.mob.name])"] = player
+		if(!length(choices))
+			to_chat(user, span_warning("There is nobody else to record."))
+			return
+		var/picked = tgui_input_list(user, "Who should AMAS learn from?", "AMAS Record Macro", sort_list(choices))
+		subject = choices[picked]
+		if(!subject)
+			return
+	var/title = tgui_input_text(user, "What are they about to do? This goes at the top of the log.", "AMAS Record Macro", "Set up solars as an engineering cyborg", max_length = MAX_NAME_LEN * 2)
+	if(!title || user.amas_macro || user.amas_macro_watching || !subject || subject.amas_macro)
 		return
-	new /datum/amas_macro(user, title)
-	to_chat(user, span_notice("AMAS is recording. Do the job, then click REC at the top right, or use AMAS Record Macro again, to stop and export it."))
-	log_admin("[key_name(user)] started an AMAS macro recording: [title]")
+	new /datum/amas_macro(subject, title, null, user)
+	if(subject == user)
+		to_chat(user, span_notice("AMAS is recording. Do the job, then click REC at the top right, or use AMAS Record Macro again, to stop and export it."))
+	else
+		to_chat(subject, span_notice("[user.key] is recording what you do for AMAS to learn from: [title]. Do the job as you normally would, then click REC at the top right when you're done."))
+		to_chat(user, span_notice("AMAS is recording [subject.key]. Use AMAS Record Macro again to stop and export it."))
+	log_admin("[key_name(user)] started an AMAS macro recording of [key_name(subject)]: [title]")
 	BLACKBOX_LOG_ADMIN_VERB("AMAS Record Macro")
 
 ADMIN_VERB(amas_macro_note, R_ADMIN, "AMAS Macro Note", "Add a note to the AMAS macro you are recording.", ADMIN_CATEGORY_DEBUG)
-	if(!user.amas_macro)
+	var/datum/amas_macro/running = user.amas_macro || user.amas_macro_watching
+	if(!running)
 		to_chat(user, span_warning("You are not recording an AMAS macro."))
 		return
 	var/text = tgui_input_text(user, "Note for the log", "AMAS Macro Note", max_length = MAX_MESSAGE_LEN)
-	if(text && user.amas_macro)
-		user.amas_macro.add_note(text)
+	if(text && !QDELETED(running) && !running.stopped)
+		running.add_note(text)
 
 #undef AMAS_MACRO_UI_LIST_CAP
 #undef AMAS_MACRO_UI_VALUE_CAP
