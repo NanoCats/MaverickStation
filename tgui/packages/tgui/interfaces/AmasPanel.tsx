@@ -86,6 +86,7 @@ type Department = {
 type Data = {
   paused: boolean;
   round_time: string;
+  ladder: string;
   units: Unit[];
   watchdogs: Watchdog[];
   jobs: Job[];
@@ -107,13 +108,22 @@ export const AmasPanel = (props) => {
             <Section
               title={`AMAS, round time ${data.round_time}`}
               buttons={
-                <Button
-                  icon={data.paused ? 'play' : 'pause'}
-                  color={data.paused ? 'bad' : 'default'}
-                  onClick={() => act('pause_all')}
-                >
-                  {data.paused ? 'Unpause all of AMAS' : 'Pause all of AMAS'}
-                </Button>
+                <>
+                  <Button
+                    icon="layer-group"
+                    tooltip={data.ladder}
+                    onClick={() => act('ladder')}
+                  >
+                    Escalation ladder
+                  </Button>
+                  <Button
+                    icon={data.paused ? 'play' : 'pause'}
+                    color={data.paused ? 'bad' : 'default'}
+                    onClick={() => act('pause_all')}
+                  >
+                    {data.paused ? 'Unpause all of AMAS' : 'Pause all of AMAS'}
+                  </Button>
+                </>
               }
             >
               {data.paused && (

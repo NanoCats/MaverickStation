@@ -33,6 +33,7 @@ ADMIN_VERB(amas_control_panel, R_DEBUG, "AMAS Control Panel", "See every AMAS bo
 	var/list/data = list()
 	data["paused"] = SSamas.paused
 	data["round_time"] = round_timestamp()
+	data["ladder"] = "Second wave: [SSamas.second_wave_choice]. Deathsquads: [SSamas.deathsquads_sent] sent, limit [SSamas.deathsquad_limit < 0 ? "none" : SSamas.deathsquad_limit]."
 
 	var/list/departments = list()
 	var/list/units = list()
@@ -167,6 +168,18 @@ ADMIN_VERB(amas_control_panel, R_DEBUG, "AMAS Control Panel", "See every AMAS bo
 	switch(action)
 		if("select")
 			selected_ref = params["ref"]
+			return TRUE
+		if("ladder")
+			if(!check_rights_for(user.client, R_SPAWN))
+				to_chat(user, span_warning("The escalation ladder needs spawn rights."))
+				return FALSE
+			var/choice = tgui_input_list(user, "Who comes once the five star officers are down?", "AMAS Escalation Ladder", list(AMAS_SECOND_WAVE_RANDOM, AMAS_SECOND_WAVE_ERT, AMAS_SECOND_WAVE_SOLGOV), SSamas.second_wave_choice)
+			if(choice)
+				SSamas.second_wave_choice = choice
+			var/limit = tgui_input_number(user, "How many Deathsquads may this round see? -1 for no limit, 0 for never. [SSamas.deathsquads_sent] sent so far.", "AMAS Escalation Ladder", SSamas.deathsquad_limit, max_value = 20, min_value = -1)
+			if(!isnull(limit))
+				SSamas.deathsquad_limit = limit
+			admin_log(user, "set the AMAS escalation ladder: second wave [SSamas.second_wave_choice], Deathsquad limit [SSamas.deathsquad_limit]")
 			return TRUE
 		if("pause_all")
 			SSamas.paused = !SSamas.paused

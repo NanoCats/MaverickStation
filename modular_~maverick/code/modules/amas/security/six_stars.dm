@@ -63,6 +63,7 @@
 
 /// Sends a MaxTac squad: by strike shuttle to the station, or by pod where the target was last seen if they are off it
 /datum/controller/subsystem/amas/proc/drop_squad(datum/amas_wanted/entry, count)
+	start_wave(entry, AMAS_WAVE_MAXTAC)
 	var/turf/lead = entry.last_seen_turf || get_turf(entry.get_person())
 	var/turf/drop_zone = lead
 	if(isnull(lead) || is_station_level(lead.z))
@@ -131,6 +132,7 @@
 	var/turf/near = entry.last_seen_turf || get_turf(person)
 	if(isnull(near))
 		return
+	start_wave(entry, AMAS_WAVE_OFFICERS)
 	var/datum/callback/radio_in = CALLBACK(src, PROC_REF(announce_reinforcements), entry)
 	if(is_station_level(near.z) && fly_team_in(entry, AMAS_REINFORCEMENT_COUNT, /datum/amas_brain/security/reinforcement, AMAS_MAXTAC_SQUAD_ROLES, radio_in))
 		log_game("AMAS: five stars on [entry.name]. Sending [AMAS_REINFORCEMENT_COUNT] officers by strike shuttle.")
@@ -175,24 +177,36 @@
 		))
 	return team
 
-/// One automaton for a pod team. Enforcers get the MaxTac kit for their role and an ERT style name: "Mantis Ramirez".
+/**
+ * One automaton for an outside team. Enforcers get the kit for their role and an ERT style name: "Mantis Ramirez".
+ * Assault wave roles, like an ERT officer or a Commando, get their own kit and a mindshield for their pulse guns.
+ * Reinforcement officers come in SWAT gear. Everyone counts towards the wave sent for this person.
+ */
 /datum/controller/subsystem/amas/proc/make_team_member(turf/spot, datum/amas_wanted/entry, brain_type, role = AMAS_MAXTAC_ASSAULT)
 	var/datum/job/job = SSjob.get_job_type(/datum/job/security_officer)
 	var/mob/living/carbon/human/member = create_amas_automaton(spot, job)
 	var/enforcer = ispath(brain_type, /datum/amas_brain/security/enforcer)
+	var/list/kit = GLOB.amas_wave_kits[role]
 	if(enforcer)
-		member.fully_replace_character_name(member.real_name, "[role] [pick(GLOB.last_names)]")
+		member.fully_replace_character_name(member.real_name, "[kit ? kit[2] : role] [pick(GLOB.last_names)]")
 		member.delete_equipment()
-		member.equipOutfit(amas_maxtac_outfit(role))
+		member.equipOutfit(kit ? kit[1] : amas_maxtac_outfit(role))
 		amas_name_id(member)
+		if(kit)
+			var/obj/item/implant/mindshield/shield = new
+			shield.implant(member, null, silent = TRUE)
 		var/obj/item/mod/control/suit = member.back
 		if(istype(suit))
 			suit.quick_activation()
+	else if(ispath(brain_type, /datum/amas_brain/security/reinforcement))
+		amas_swap_gear(member, /obj/item/clothing/head/helmet/swat/nanotrasen, ITEM_SLOT_HEAD)
+		amas_swap_gear(member, /obj/item/clothing/suit/armor/swat, ITEM_SLOT_OCLOTHING)
 	var/datum/amas_brain/security/brain = new brain_type(member, spot, null, job)
 	brain.set_target_entry(entry)
 	if(enforcer)
 		var/datum/amas_brain/security/enforcer/enforcer_brain = brain
 		enforcer_brain.role = role
+	entry?.wave_team += WEAKREF(member)
 	return member
 
 /// The MaxTac outfit for a squad role
@@ -242,6 +256,9 @@
 			continue
 		// A team that is down does not count: it is not looking for anyone
 		if(length(enforcers_in_the_fight(entry, person.z)))
+			continue
+		// A whole wave down is for the escalation ladder, not a fresh team of the same kind
+		if(entry.locked_on && entry.wave && !length(enforcers_in_the_fight(entry)))
 			continue
 		log_game("AMAS: no enforcers left near [entry.name]. Sending another team.")
 		note_squad(entry, "no enforcers left in the fight near the target, sending another team")

@@ -46,11 +46,15 @@
 		return
 	if(!leaving)
 		var/datum/amas_wanted/entry = target_entry_ref?.resolve()
-		if(QDELETED(entry) || (!entry.locked_on && !entry.hunted))
+		if(QDELETED(entry) || !still_wanted(entry))
 			dismiss("the target was cleared")
 	return ..()
 
 /datum/amas_brain/security/enforcer/wants_entry(datum/amas_wanted/entry)
+	return still_wanted(entry)
+
+/// Whether the person we came for is still ours to hunt: locked on, or hunted off the station
+/datum/amas_brain/security/enforcer/proc/still_wanted(datum/amas_wanted/entry)
 	return entry.locked_on || entry.hunted
 
 /datum/amas_brain/security/enforcer/halt_line(mob/living/suspect)
@@ -262,7 +266,7 @@
 /datum/amas_task/hunt/still_needed()
 	var/datum/amas_brain/security/enforcer/enforcer = brain
 	var/datum/amas_wanted/entry = enforcer.get_target_entry()
-	return !brain.leaving && entry && (entry.locked_on || entry.hunted) && !QDELETED(target)
+	return !brain.leaving && entry && enforcer.still_wanted(entry) && !QDELETED(target)
 
 /// A fresher report sends us straight there
 /datum/amas_task/hunt/act_from_range(mob/living/worker)

@@ -228,6 +228,31 @@
 #define AMAS_MAXTAC_ASSAULT "Assault"
 /// The roles of a six star squad, handed out in order and repeated if the squad is bigger
 #define AMAS_MAXTAC_SQUAD_ROLES list(AMAS_MAXTAC_COMMANDER, AMAS_MAXTAC_MANTIS, AMAS_MAXTAC_HEAVY, AMAS_MAXTAC_MEDIC, AMAS_MAXTAC_SNIPER, AMAS_MAXTAC_ASSAULT)
+
+/// Assault waves: which rung of the escalation ladder a wanted person has reached
+#define AMAS_WAVE_NONE 0
+/// Two station officer automatons in SWAT gear, at five stars
+#define AMAS_WAVE_OFFICERS 1
+/// A Central Command Emergency Response Team or SolGov Marshals and SWAT, once the officers are down
+#define AMAS_WAVE_RESPONSE 2
+/// The Justice Enforcer Team, MaxTac, at six stars
+#define AMAS_WAVE_MAXTAC 3
+/// The Deathsquad, once a MaxTac team is down, if the round still allows one
+#define AMAS_WAVE_DEATHSQUAD 4
+
+/// Who the second rung sends
+#define AMAS_SECOND_WAVE_ERT "ERT"
+#define AMAS_SECOND_WAVE_SOLGOV "SolGov"
+#define AMAS_SECOND_WAVE_RANDOM "Random"
+
+/// Roles in the assault waves. Each has a kit in GLOB.amas_wave_kits.
+#define AMAS_WAVE_ERT_LEAD "ERT Commander"
+#define AMAS_WAVE_ERT_OFFICER "ERT Officer"
+#define AMAS_WAVE_MARSHAL "Marshal"
+#define AMAS_WAVE_SWAT "SWAT"
+#define AMAS_WAVE_COMMANDO "Commando"
+/// How many come in a response team or a Deathsquad
+#define AMAS_WAVE_TEAM_SIZE 4
 /// How hurt a squadmate has to be, as a share of their health, before the medic patches them up
 #define AMAS_MAXTAC_HEAL_BELOW 0.6
 /// How long a dismissed squad waits for its extraction pod before slipping away when nobody is looking

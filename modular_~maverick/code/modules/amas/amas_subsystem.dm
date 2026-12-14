@@ -69,6 +69,7 @@ SUBSYSTEM_DEF(amas)
 		watchdog.evaluate()
 	keep_headcounts()
 	check_lock_ons()
+	check_waves()
 	prune_hit_ledger()
 	sum_brain_load()
 

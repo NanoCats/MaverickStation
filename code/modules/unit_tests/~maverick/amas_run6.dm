@@ -261,3 +261,42 @@
 	amas_set_gun_mode(gun, TRUE)
 	var/obj/item/ammo_casing/energy/shot = gun.ammo_type[gun.select]
 	TEST_ASSERT(shot.harmful, "Setting the security cyborg's gun to kill left it on disable.")
+
+/// Assault wave members wear their own kit with what they cannot use left out, and count as down once they are down
+/datum/unit_test/amas_assault_waves
+
+/datum/unit_test/amas_assault_waves/Run()
+	amas_test_reset_wanted()
+	var/mob/living/carbon/human/suspect = amas_test_person(run_loc_floor_top_right, "Wave Test")
+	allocated += suspect
+	var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(suspect)
+	entry.stars = AMAS_STARS_REINFORCEMENTS
+	entry.active = TRUE
+	SSamas.start_wave(entry, AMAS_WAVE_RESPONSE)
+
+	var/mob/living/carbon/human/swat = SSamas.make_team_member(run_loc_floor_bottom_left, entry, /datum/amas_brain/security/enforcer/wave, AMAS_WAVE_SWAT)
+	allocated += swat
+	var/datum/amas_brain/security/enforcer/wave/brain = SSamas.brain_of(swat)
+	brain.paused = TRUE
+	TEST_ASSERT(findtext(swat.real_name, "SWAT ") == 1, "The SWAT officer was named [swat.real_name].")
+	TEST_ASSERT_NULL(locate(/obj/item/terragov_reporter) in swat.get_all_contents(), "The SWAT officer brought a treason reporter it cannot use.")
+	TEST_ASSERT_NULL(locate(/obj/item/beamout_tool) in swat.get_all_contents(), "The SWAT officer brought a beamout tool it cannot use.")
+	TEST_ASSERT_NOTNULL(locate(/obj/item/gun/ballistic/automatic/sol_rifle) in swat.get_all_contents(), "The SWAT officer came without a rifle.")
+	TEST_ASSERT(HAS_TRAIT(swat, TRAIT_MINDSHIELD), "The wave member had no mindshield for its loyalty pinned guns.")
+	TEST_ASSERT(brain.still_wanted(entry), "A response team did not want a five star suspect.")
+	TEST_ASSERT(SSamas.wave_standing(entry), "A wave with a member on their feet counted as down.")
+
+	swat.death()
+	TEST_ASSERT(!SSamas.wave_standing(entry), "A wave with everyone dead still counted as standing.")
+	entry.jailed = TRUE
+	TEST_ASSERT(!brain.still_wanted(entry), "A response team still wanted a jailed suspect.")
+
+	// Five star officers come in SWAT gear, and keep their gun
+	var/mob/living/carbon/human/officer = SSamas.make_team_member(run_loc_floor_bottom_left, entry, /datum/amas_brain/security/reinforcement)
+	allocated += officer
+	var/datum/amas_brain/officer_brain = SSamas.brain_of(officer)
+	officer_brain.paused = TRUE
+	TEST_ASSERT(istype(officer.head, /obj/item/clothing/head/helmet/swat), "The reinforcement officer had no SWAT helmet.")
+	TEST_ASSERT(istype(officer.wear_suit, /obj/item/clothing/suit/armor/swat), "The reinforcement officer had no SWAT armor.")
+	TEST_ASSERT_NOTNULL(locate(/obj/item/gun/energy) in officer.get_all_contents(), "The reinforcement officer lost its gun to the armor swap.")
+	amas_test_reset_wanted()
