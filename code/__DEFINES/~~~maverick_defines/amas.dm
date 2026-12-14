@@ -190,6 +190,8 @@
 #define AMAS_REPAIR_WAIT_LIMIT (5 MINUTES)
 /// How long a walking body stays on one turf before it works out what is in its way
 #define AMAS_STUCK_TIME (3 SECONDS)
+/// How long an AMAS factory takes between one automatic build and the next, so units roll out one at a time
+#define AMAS_FACTORY_BUILD_GAP (30 SECONDS)
 /// How often a body looks at its department's order console
 #define AMAS_ORDER_CHECK_TIME (1 MINUTES)
 /// How long a body remembers something knocked out of its hands, to go back for it
