@@ -415,3 +415,48 @@
 
 /datum/unit_test/amas_response_muster/proc/fail_sent()
 	TEST_FAIL("A team set off for someone whose stars were cleared while it mustered.")
+
+/// The reviver implant keeps its owner down until they are back to half health and nothing is killing them, and a bigger save costs a longer recharge
+/datum/unit_test/amas_reviver_rework
+
+/datum/unit_test/amas_reviver_rework/Run()
+	var/mob/living/carbon/human/person = allocate(/mob/living/carbon/human/consistent, run_loc_floor_bottom_left)
+	var/obj/item/organ/cyberimp/chest/reviver/implant = new
+	implant.Insert(person, special = TRUE)
+	person.adjust_brute_loss(130)
+	person.adjust_fire_stacks(5)
+	person.ignite_mob()
+	var/datum/wound/slash/flesh/severe/cut = new
+	cut.apply_wound(person.get_bodypart(BODY_ZONE_CHEST))
+	person.set_blood_volume(300)
+	TEST_ASSERT(person.stat >= SOFT_CRIT, "The test person is not in crit.")
+
+	implant.try_heal()
+	TEST_ASSERT(implant.reviving, "The reviver did not kick in for someone in crit.")
+	var/passes = 0
+	while(implant.reviving && passes < 200)
+		passes++
+		implant.next_patch = 0
+		implant.try_heal()
+		if(implant.reviving && person.health > HEALTH_THRESHOLD_CRIT)
+			TEST_ASSERT(HAS_TRAIT(person, TRAIT_KNOCKEDOUT), "The reviver let its owner wake up out of crit before it was done.")
+	TEST_ASSERT(!implant.reviving, "The reviver never finished.")
+	TEST_ASSERT(person.health >= person.maxHealth * 0.5, "The reviver stopped at [person.health] health, short of half.")
+	TEST_ASSERT(!length(implant.lethal_problems()), "The reviver left something lethal: [jointext(implant.lethal_problems(), ", ")].")
+	TEST_ASSERT(!(cut in person.all_wounds), "The reviver left the wound open.")
+	TEST_ASSERT(person.get_blood_volume() >= BLOOD_VOLUME_SAFE, "The reviver did not top up blood.")
+	var/recharge = implant.reviver_cooldown - world.time
+	TEST_ASSERT(recharge > 2 MINUTES, "A big save recharged in only [DisplayTimeText(recharge)].")
+	TEST_ASSERT(recharge <= 15 MINUTES, "The recharge ran past its cap at [DisplayTimeText(recharge)].")
+
+	// A small save costs the floor
+	person.fully_heal()
+	implant.reviver_cooldown = 0
+	person.adjust_oxy_loss(110)
+	implant.try_heal()
+	while(implant.reviving && passes < 400)
+		passes++
+		implant.next_patch = 0
+		implant.try_heal()
+	TEST_ASSERT(!implant.reviving, "The small save never finished.")
+	TEST_ASSERT_EQUAL(implant.reviver_cooldown - world.time, 2 MINUTES, "A small save did not cost the two minute floor.")
