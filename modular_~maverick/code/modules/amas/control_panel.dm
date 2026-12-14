@@ -94,7 +94,7 @@ ADMIN_VERB(amas_control_panel, R_DEBUG, "AMAS Control Panel", "See every AMAS bo
  * so the verbs keep working on their own and the panel never drifts from them. The state line shows what the verb would change.
  */
 /datum/amas_panel/proc/tool_data(mob/user)
-	var/datum/amas_macro/recording = user.client?.amas_macro || user.client?.amas_macro_watching
+	var/datum/amas_macro/recording = user?.client?.amas_macro || user?.client?.amas_macro_watching
 	var/wanted_count = 0
 	for(var/datum/amas_wanted/entry as anything in SSamas.wanted)
 		if(entry.stars > 0)
