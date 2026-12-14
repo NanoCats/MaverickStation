@@ -460,3 +460,44 @@
 		implant.try_heal()
 	TEST_ASSERT(!implant.reviving, "The small save never finished.")
 	TEST_ASSERT_EQUAL(implant.reviver_cooldown - world.time, 2 MINUTES, "A small save did not cost the two minute floor.")
+
+/// A unit leaves a job another unit has taken, even when that job has walked on to other targets, and calls its own big jobs out on the radio once
+/datum/unit_test/amas_job_claims
+
+/datum/unit_test/amas_job_claims/Run()
+	var/turf/start = run_loc_floor_bottom_left
+	var/datum/amas_brain/engineering/automaton/first = amas_test_responder(start, /datum/job/station_engineer, /datum/amas_brain/engineering/automaton)
+	var/datum/amas_brain/engineering/automaton/second = amas_test_responder(locate(start.x + 2, start.y, start.z), /datum/job/station_engineer, /datum/amas_brain/engineering/automaton)
+	allocated += list(first.body, second.body)
+
+	// The engine startup is about one crystal, though each step walks to a pump or an emitter
+	var/obj/item/crystal_stand_in = allocate(/obj/item/toy/plush/carpplushie, start)
+	var/obj/item/step_stand_in = allocate(/obj/item/wrench, start)
+	var/datum/amas_task/start_engine/setup = new(first)
+	setup.crystal = crystal_stand_in
+	setup.target = step_stand_in
+	first.current_task = setup
+	var/list/claimed = SSamas.claimed_targets(/datum/amas_task/start_engine, second)
+	TEST_ASSERT(claimed[crystal_stand_in], "A second engineer would start the same engine while the first was on a pump.")
+	TEST_ASSERT(!claimed[step_stand_in], "The claim followed the step instead of the crystal.")
+	TEST_ASSERT(!length(SSamas.claimed_targets(/datum/amas_task/start_engine, first)), "A unit counted its own job as taken.")
+
+	// Solar wiring is about one console's array
+	var/obj/machinery/power/solar_control/console = allocate(/obj/machinery/power/solar_control, locate(start.x + 1, start.y + 1, start.z))
+	var/datum/amas_task/wire_solars/wiring = new(first)
+	wiring.console_ref = WEAKREF(console)
+	wiring.target = step_stand_in
+	var/datum/amas_task/wire_solars/second_try = new(second)
+	TEST_ASSERT(!second_try.console_claimed(console), "A console counted as taken with nobody wiring it.")
+	first.end_task()
+	first.current_task = wiring
+	TEST_ASSERT(second_try.console_claimed(console), "A second engineer would wire the same array.")
+
+	// The callout goes out once, not every time the job is picked back up
+	first.took_task(wiring)
+	TEST_ASSERT_EQUAL(length(first.called_out), 1, "Taking the solar job was not called out.")
+	var/first_until = first.called_out[first.called_out[1]]
+	first.took_task(wiring)
+	TEST_ASSERT_EQUAL(first.called_out[first.called_out[1]], first_until, "The same job was called out twice in a row.")
+	qdel(second_try)
+	first.end_task()

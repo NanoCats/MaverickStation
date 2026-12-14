@@ -248,6 +248,12 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 	if(.)
 		plan_step()
 
+/datum/amas_task/start_engine/claim_key()
+	return crystal
+
+/datum/amas_task/start_engine/callout_line()
+	return "On the supermatter startup."
+
 /datum/amas_task/start_engine/still_needed()
 	if(QDELETED(crystal) || !amas_may_run_engine() || !SSamas.engine_may_start(crystal))
 		return FALSE

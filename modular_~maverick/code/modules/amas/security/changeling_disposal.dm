@@ -49,6 +49,10 @@
 		return FALSE
 	return isnull(body.pulledby) || body.pulledby == brain.body
 
+/// The job is about the changeling, wherever we carry it
+/datum/amas_task/dispose_changeling/claim_key()
+	return ling
+
 /datum/amas_task/dispose_changeling/pick_target()
 	. = ..()
 	if(.)
