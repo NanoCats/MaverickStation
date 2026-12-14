@@ -566,7 +566,7 @@
 
 /// Whether a creature lies stunned: knocked over or paralyzed, but awake and alive
 /proc/amas_wildlife_stunned(mob/living/creature)
-	return creature.stat == CONSCIOUS && (HAS_TRAIT(creature, TRAIT_INCAPACITATED) || creature.IsKnockdown() || creature.IsParalyzed())
+	return creature.stat == STABLE && (HAS_TRAIT(creature, TRAIT_INCAPACITATED) || creature.IsKnockdown() || creature.IsParalyzed())
 
 /// Whether we carry anything that can kill. A security cyborg without a laser module only has its disabler.
 /datum/amas_brain/proc/can_kill_creatures()
