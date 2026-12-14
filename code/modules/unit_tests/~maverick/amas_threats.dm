@@ -142,7 +142,9 @@
 	TEST_ASSERT(SSamas.alarm_off_cooldown(start, ALARM_MOTION), "A fresh motion alarm was on cooldown.")
 	TEST_ASSERT(!SSamas.alarm_off_cooldown(start, ALARM_MOTION), "A repeat motion alarm was not on cooldown.")
 
-	TEST_ASSERT(amas_is_secure_area(GLOB.areas_by_type[/area/station/command/bridge]), "The bridge does not count as a secure room.")
+	var/area/bridge = GLOB.areas_by_type[/area/station/command/bridge]
+	if(bridge) // Small test maps have no bridge
+		TEST_ASSERT(amas_is_secure_area(bridge), "The bridge does not count as a secure room.")
 
 /datum/unit_test/amas_station_alarms/Destroy()
 	SSsecurity_level.set_level(SEC_LEVEL_GREEN, FALSE)

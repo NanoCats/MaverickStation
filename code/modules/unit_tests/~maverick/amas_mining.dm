@@ -68,8 +68,8 @@
 
 /datum/unit_test/amas_miner_storm_shelter/Run()
 	var/obj/docking_port/stationary/outpost = amas_find_dock("mining_away")
-	if(isnull(outpost))
-		return // This map has no lavaland outpost
+	if(isnull(outpost) || !is_mining_level(outpost.z) || isnull(amas_mining_shuttle()) || isnull(amas_find_dock("mining_home")))
+		return // This map has no working lavaland run
 	var/datum/job/miner_job = SSjob.get_job_type(/datum/job/shaft_miner)
 	var/turf/start = get_turf(outpost)
 	var/mob/living/carbon/human/automaton = create_amas_automaton(start, miner_job)

@@ -69,6 +69,20 @@
 	for(var/obj/machinery/atmospherics/components/binary/device in range(AMAS_ENGINE_RANGE, crystal))
 		if(amas_in_engine(device))
 			devices[device.name] = device
+	// DEBUGSWAP BEGIN
+	var/obj/machinery/atmospherics/components/binary/dbg_dev = devices["Gas to Cooling"]
+	if(dbg_dev)
+		for(var/i in 1 to 2)
+			var/datum/pipeline/dbg_line = dbg_dev.parents[i]
+			var/why = "ok"
+			for(var/obj/machinery/atmospherics/pipe/dbg_pipe as anything in dbg_line.members)
+				if(!amas_in_engine(dbg_pipe))
+					why = "pipe [dbg_pipe.type] in [get_area(dbg_pipe)] at [dbg_pipe.x],[dbg_pipe.y]"
+					break
+			for(var/obj/machinery/atmospherics/components/dbg_m as anything in dbg_line.other_atmos_machines)
+				why += " | [dbg_m.name] [dbg_m.type] in [get_area(dbg_m)] at [dbg_m.x],[dbg_m.y]"
+			log_world("DEBUGSWAP side [i]: [why]")
+	// DEBUGSWAP END
 	for(var/loop_name in list("Gas to Chamber", "Chamber to Cooling", "Gas to Cooling", "Cooling to Filters"))
 		var/obj/machinery/atmospherics/components/binary/device = devices[loop_name]
 		if(isnull(device))

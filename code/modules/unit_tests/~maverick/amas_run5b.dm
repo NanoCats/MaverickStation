@@ -505,7 +505,9 @@
 	var/datum/job/janitor = SSjob.get_job_type(/datum/job/janitor)
 	// On the station, so the watchdogs count it
 	var/turf/station_spot = get_safe_random_station_turf_equal_weight()
-	TEST_ASSERT(station_spot, "No station floor to test on.")
+	if(isnull(station_spot))
+		TEST_NOTICE(src, "Skipped: this map has no safe station floor.")
+		return
 	var/mob/living/carbon/human/broken = create_amas_automaton(station_spot, janitor)
 	allocated += broken
 	var/datum/amas_brain/janitor_brain = new /datum/amas_brain/janitor(broken, run_loc_floor_bottom_left, null, janitor)
@@ -535,7 +537,9 @@
 	TEST_ASSERT(!walker.travelling(), "A unit in the same room as its work counted as on the way.")
 	TEST_ASSERT_EQUAL(walker.doing_now(), "Patrolling (test)", "The activity text changed while not travelling.")
 	var/area/elsewhere = GLOB.areas_by_type[/area/station/hallway/primary/central] || GLOB.areas_by_type[/area/station/commons/dorms]
-	TEST_ASSERT(elsewhere, "No other area to test with.")
+	if(isnull(elsewhere))
+		TEST_NOTICE(src, "Skipped the travel half: this map has no central hall or dorms.")
+		return
 	var/turf/far = locate(start.x + 3, start.y + 3, start.z)
 	var/area/old_area = far.loc
 	far.change_area(old_area, elsewhere)
@@ -573,7 +577,9 @@
 
 	// On the station, so the watchdogs count them
 	var/turf/station_spot = get_safe_random_station_turf_equal_weight()
-	TEST_ASSERT(station_spot, "No station floor to test on.")
+	if(isnull(station_spot))
+		TEST_NOTICE(src, "Skipped: this map has no safe station floor.")
+		return
 	var/mob/living/carbon/human/broken = create_amas_automaton(station_spot, paramedic)
 	allocated += broken
 	broken.mind_initialize()

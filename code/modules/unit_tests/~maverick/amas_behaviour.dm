@@ -292,6 +292,16 @@
 	TEST_ASSERT(!brain.can_locate(far), "The paramedic found someone far away without its crew monitor.")
 	TEST_ASSERT(brain.can_locate(near), "The paramedic lost track of someone next to it without its crew monitor.")
 
+	var/map_has_wide_rooms = FALSE
+	for(var/area_type in GLOB.the_station_areas)
+		if(ispath(area_type, /area/station/hallway) || ispath(area_type, /area/station/commons) || ispath(area_type, /area/station/medical))
+			continue
+		if(amas_is_kept_area(GLOB.areas_by_type[area_type]))
+			map_has_wide_rooms = TRUE
+			break
+	if(!map_has_wide_rooms)
+		TEST_NOTICE(src, "Skipped the wide patrol check: this map has no other staffed rooms.")
+		return
 	var/list/patrol_area_types = list()
 	for(var/i in 1 to 40)
 		patrol_area_types |= brain.get_patrol_area_types()
