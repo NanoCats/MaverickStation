@@ -30,6 +30,8 @@
 
 /datum/unit_test/job_case_held_and_weapons/Run()
 	var/mob/living/carbon/human/consistent/person = allocate(/mob/living/carbon/human/consistent)
+	// The belt and pocket slots need a jumpsuit
+	person.equip_to_slot_if_possible(allocate(/obj/item/clothing/under/color/grey), ITEM_SLOT_ICLOTHING, disable_warning = TRUE)
 	var/obj/item/clipboard/board = allocate(/obj/item/clipboard)
 	person.put_in_hands(board)
 	var/obj/item/storage/belt/utility/belt_holder = allocate(/obj/item/storage/belt/utility)
@@ -39,6 +41,7 @@
 	var/obj/item/melee/baton/telescopic/baton = allocate(/obj/item/melee/baton/telescopic)
 	person.equip_to_slot_if_possible(baton, ITEM_SLOT_LPOCKET, disable_warning = TRUE)
 	var/baton_pocketed = person.l_store == baton
+	TEST_ASSERT_EQUAL(person.belt, belt_holder, "Setup failed: the toolbelt did not go on")
 
 	person.case_held_items_and_weapons()
 	var/obj/item/storage/briefcase/empty/job_gear/case = person.get_job_gear_case()
