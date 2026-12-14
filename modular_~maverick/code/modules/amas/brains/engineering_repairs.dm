@@ -7,14 +7,6 @@
 	/// world.time of the next trace from dark APCs back to the grid
 	var/next_power_trace = 0
 
-/// Rats that chew through cable leave a break that AMAS engineers come and splice
-/mob/living/basic/mouse/try_bite_cable(obj/structure/cable/cable)
-	var/turf/spot = get_turf(cable)
-	var/layer = cable.cable_layer
-	. = ..()
-	if(spot && is_station_level(spot.z) && QDELETED(cable))
-		SSamas.note_cable_break(spot, layer)
-
 /// Marks a tile as missing cable on a layer. Cable layers are flags, so several layers on one tile add up.
 /datum/controller/subsystem/amas/proc/note_cable_break(turf/spot, layer = CABLE_LAYER_2)
 	cable_breaks[spot] |= layer
@@ -22,6 +14,8 @@
 /**
  * Finds APCs that get no power from the grid because a run of cable between them and a powered net is gone,
  * and marks those tiles for the engineers. Only runs while an engineer is on duty, and not too often.
+ * Engineers only go after a dark APC once it shows up as a power alarm on the Canary, the way a player finds it:
+ * nobody knows the moment a rat bites through a cable.
  */
 /datum/controller/subsystem/amas/proc/trace_power_breaks()
 	if(world.time < next_power_trace)
@@ -38,6 +32,8 @@
 	var/list/datum/powernet/traced = list()
 	for(var/obj/machinery/power/apc/apc as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/apc))
 		if(!is_station_level(apc.z) || (apc.machine_stat & BROKEN) || apc.main_status != APC_NO_POWER)
+			continue
+		if(!canary_shows(ALARM_POWER, apc.area))
 			continue
 		var/datum/powernet/dark_net = apc.terminal?.powernet
 		if(isnull(dark_net) || traced[dark_net])
@@ -129,6 +125,10 @@
 	return "Splicing cable ([get_area_name(target, TRUE)])"
 
 /datum/amas_task/fix_cable/start_job(mob/living/worker)
+	var/turf/spot = target
+	if(spot.underfloor_accessibility < UNDERFLOOR_INTERACTABLE)
+		worker.visible_message(span_notice("[worker] pries up the floor tile and starts splicing a length of cable into the break."))
+		return
 	worker.visible_message(span_notice("[worker] starts splicing a length of cable into the break."))
 
 /datum/amas_task/fix_cable/do_job(mob/living/worker)
@@ -144,9 +144,28 @@
 			continue
 		amas_lay_cable(spot, layer, coil)
 	playsound(spot, 'sound/items/deconstruct.ogg', 25, TRUE)
-	worker.visible_message(span_notice("[worker] splices new cable into the break."))
+	if(spot.underfloor_accessibility < UNDERFLOOR_INTERACTABLE)
+		worker.visible_message(span_notice("[worker] splices new cable into the break and sets the floor tile back."))
+	else
+		worker.visible_message(span_notice("[worker] splices new cable into the break."))
+	amas_bin_dead_pests(worker, spot)
 	brain.log_activity("Spliced cable in [get_area_name(spot, TRUE)].")
 	log_game("AMAS: [worker.real_name] spliced cable at [AREACOORD(spot)].")
+
+/// Whatever chewed the cable usually lies dead next to it. Pests get binned: it's polite to clean up the dead mouse.
+/proc/amas_bin_dead_pests(mob/living/worker, turf/spot)
+	var/binned = 0
+	for(var/turf/nearby as anything in RANGE_TURFS(1, spot))
+		for(var/obj/item/food/deadmouse/remains in nearby)
+			qdel(remains)
+			binned++
+		for(var/mob/living/basic/mouse/mouse in nearby)
+			if(mouse.stat == DEAD)
+				qdel(mouse)
+				binned++
+	if(binned)
+		worker.visible_message(span_notice("[worker] scoops up the dead [binned == 1 ? "mouse" : "mice"] by the break to bin later."))
+	return binned
 
 /**
  * Answers a power alarm at an APC: flips the breaker back on and puts switched off channels back on auto.

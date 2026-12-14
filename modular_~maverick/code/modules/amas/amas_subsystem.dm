@@ -52,16 +52,19 @@ SUBSYSTEM_DEF(amas)
 	RegisterSignal(SSdcs, COMSIG_GLOB_MOB_LOGGED_IN, PROC_REF(on_mob_logged_in))
 	RegisterSignal(SSsecurity_level, COMSIG_SECURITY_LEVEL_CHANGED, PROC_REF(on_alert_changed))
 	watch_station_alarms()
+	start_canary()
 	return SS_INIT_SUCCESS
 
 /datum/controller/subsystem/amas/proc/on_round_starting()
 	SIGNAL_HANDLER
 	install_ai_core()
+	INVOKE_ASYNC(src, PROC_REF(note_blueprints))
 	addtimer(CALLBACK(src, PROC_REF(roundstart_staffing)), AMAS_ROUNDSTART_STAFFING_DELAY)
 
 /datum/controller/subsystem/amas/fire(resumed)
 	track_security_response()
 	check_pending_alert()
+	check_station_damage()
 	trace_power_breaks()
 	watch_engine()
 	for(var/watchdog_type in watchdogs)

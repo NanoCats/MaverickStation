@@ -4,6 +4,7 @@
 	department = DEPARTMENT_ENGINEERING
 	task_types = list(
 		/datum/amas_task/recharge,
+		/datum/amas_task/seal_hull,
 		/datum/amas_task/fix_apc,
 		/datum/amas_task/wire_solars,
 		/datum/amas_task/solar_tracking,
@@ -12,6 +13,7 @@
 		/datum/amas_task/start_engine,
 		/datum/amas_task/fix_cable,
 		/datum/amas_task/replace_light,
+		/datum/amas_task/refit_hull,
 		/datum/amas_task/patrol,
 	)
 
@@ -19,6 +21,7 @@
 /datum/amas_brain/engineering/automaton
 	name = "Engineering automaton"
 	task_types = list(
+		/datum/amas_task/seal_hull,
 		/datum/amas_task/fix_apc,
 		/datum/amas_task/wire_solars,
 		/datum/amas_task/solar_tracking,
@@ -27,6 +30,7 @@
 		/datum/amas_task/start_engine,
 		/datum/amas_task/fix_cable,
 		/datum/amas_task/replace_light,
+		/datum/amas_task/refit_hull,
 		/datum/amas_task/patrol,
 	)
 

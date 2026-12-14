@@ -485,3 +485,26 @@
 
 /// How long a security unit may lose sight of someone and still know them through a change of face or clothes
 #define AMAS_EYES_ON_GAP (4 SECONDS)
+
+/// Hull repair: a tile blown out to space that needs plating
+#define AMAS_HULL_FLOOR "floor"
+/// Hull repair: a tile where a wall stood
+#define AMAS_HULL_WALL "wall"
+/// Hull repair: a tile where a window stood over its grille
+#define AMAS_HULL_WINDOW "window"
+/// Hull repair: a fire alarm to reset once its room holds air again
+#define AMAS_HULL_ALARM "alarm"
+/// How far from an explosion units look for hull damage, at most
+#define AMAS_HULL_MAX_REACH 12
+/// The air pressure a room needs before a unit clears its fire alarm
+#define AMAS_HULL_SAFE_PRESSURE (ONE_ATMOSPHERE * 0.8)
+/// Hull fault: plating where the blueprints had a tiled floor. Refit work, done once the room holds air.
+#define AMAS_HULL_TILE "tile"
+/// Station rooms with an air or fire alarm at once that count as severe damage, worth an Orange alert
+#define AMAS_DAMAGE_ALARM_AREAS 5
+/// A blast with at least this heavy impact range counts as severe damage on its own
+#define AMAS_DAMAGE_BIG_BLAST_HEAVY 3
+/// Rooms with an air or fire alarm still going that count as calm again
+#define AMAS_DAMAGE_CALM_AREAS 1
+/// How long the station has to stay calm before AMAS drops the damage alert
+#define AMAS_DAMAGE_CALM_TIME (2 MINUTES)

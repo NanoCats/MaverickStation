@@ -22,6 +22,7 @@
 	SIGNAL_HANDLER
 	if(isnull(epicenter) || !is_station_level(epicenter.z))
 		return
+	note_blast_zone(epicenter, devastation_range, heavy_impact_range, light_impact_range)
 	INVOKE_ASYNC(src, PROC_REF(answer_explosion), epicenter)
 
 /datum/controller/subsystem/amas/proc/on_station_alarm(datum/source, datum/alarm_handler/handler, alarm_type, area/where, z_level, obj/machinery/camera/camera)
