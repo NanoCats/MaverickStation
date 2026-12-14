@@ -347,6 +347,10 @@
 	disposal.do_job(officer.body)
 	TEST_ASSERT(oven.connected.loc != oven, "Security did not open the crematorium.")
 	disposal.do_job(officer.body)
+	TEST_ASSERT_EQUAL(get_turf(ling), get_turf(oven.connected), "Security did not lay the changeling on the tray.")
+	// The tray slides back in once it has finished sliding out
+	sleep(0.6 SECONDS)
+	disposal.do_job(officer.body)
 	TEST_ASSERT_EQUAL(ling.loc, oven, "The changeling did not end up in the crematorium.")
 	TEST_ASSERT_EQUAL(disposal.target, igniter, "Security did not head for the igniter.")
 	disposal.do_job(officer.body)

@@ -151,12 +151,17 @@
 /// We are by the open tray: lay the body on it and slide it in
 /datum/amas_task/dispose_changeling/proc/load_crematorium(mob/living/worker)
 	var/obj/structure/bodycontainer/crematorium/oven = method
-	if(worker.pulling != ling)
-		stage = DISPOSAL_FETCH
-		target = ling
+	var/turf/tray_spot = get_turf(oven.connected)
+	if(get_turf(ling) != tray_spot)
+		if(worker.pulling != ling)
+			stage = DISPOSAL_FETCH
+			target = ling
+			return
+		worker.stop_pulling()
+		ling.forceMove(tray_spot)
+	// The tray was only just pulled out. It slides back in a moment later.
+	if(!COOLDOWN_FINISHED(oven, open_close_cd))
 		return
-	worker.stop_pulling()
-	ling.forceMove(get_turf(oven.connected))
 	if(iscyborg(worker))
 		oven.connected.attack_robot(worker)
 	else
