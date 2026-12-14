@@ -9,7 +9,7 @@
 	pump.parents[1] = null
 	var/datum/gas_mixture/inside = pump.airs[1]
 	inside.assert_gas(/datum/gas/nitrogen)
-	inside.gases[/datum/gas/nitrogen][MOLES] = 50
+	inside.moles[/datum/gas/nitrogen] = 50
 	var/turf/open/floor = get_turf(pump)
 	var/moles_before = floor.air.total_moles()
 	pump.relocate_airs()
