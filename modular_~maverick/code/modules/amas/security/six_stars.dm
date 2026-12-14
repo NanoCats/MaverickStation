@@ -14,6 +14,8 @@
 /datum/amas_wanted
 	/// When the next enforcer team may be sent for this person, so a target who keeps changing levels is not flooded with pods
 	var/next_team_at = 0
+	/// When the newest enforcer team was sent. The trail only goes cold once a team that can still fight has searched a while.
+	var/team_since = 0
 
 /datum/controller/subsystem/amas
 	/// Set while a locked-on target was taken down, until this world.time: the ALL CLEAR banner shows
@@ -36,18 +38,26 @@
 	entry.update_stars()
 	update_banner()
 
-/// A locked-on target nobody has seen for long enough got away. The team goes home, but the charges stand at five stars.
+/**
+ * A locked-on target nobody has seen for long enough got away. The team goes home, but the charges stand at five stars.
+ * A team that is down was not looking, so the clock only runs while enforcers who can still fight are out searching.
+ */
 /datum/amas_wanted/proc/escape_lock_on()
-	if(!locked_on || world.time - last_seen_at < AMAS_BANNER_GONE_AFTER)
+	// Early in a round world.time can be smaller than the search time, so an unset team_since must not count
+	var/search_from = team_since ? max(last_seen_at, team_since) : last_seen_at
+	if(!locked_on || world.time - search_from < AMAS_BANNER_GONE_AFTER)
+		return FALSE
+	if(team_since && !length(SSamas.enforcers_in_the_fight(src)))
 		return FALSE
 	var/old_stars = stars
 	locked_on = FALSE
 	stars = min(stars, AMAS_STARS_REINFORCEMENTS)
 	log_game("AMAS: [name] got away from the Justice Enforcer Team. Down to [stars] stars.")
-	for(var/datum/amas_brain/security/enforcer/enforcer in SSamas.all_brains())
-		if(enforcer.target_entry_ref?.resolve() == src && enforcer.body.stat == STABLE)
-			SSamas.security_radio(enforcer.body, "Lost [name]. Enforcer team standing down. Suspect still wanted, arrest on sight.")
-			break
+	var/list/searchers = SSamas.enforcers_in_the_fight(src)
+	if(length(searchers))
+		var/datum/amas_brain/security/enforcer/speaker = searchers[1]
+		SSamas.security_radio(speaker.body, "Lost [name]. Enforcer team standing down. Suspect still wanted, arrest on sight.")
+	SSamas.note_squad(src, "target lost after [DisplayTimeText(world.time - search_from)] of searching")
 	SSamas.end_lock_on(src, "[name] got away")
 	SSamas.on_stars_changed(src, old_stars)
 	update_stars()
@@ -55,14 +65,31 @@
 
 /// Sends a MaxTac squad: by strike shuttle to the station, or by pod where the target was last seen if they are off it
 /datum/controller/subsystem/amas/proc/drop_squad(datum/amas_wanted/entry, count)
+	start_wave(entry, AMAS_WAVE_MAXTAC)
 	var/turf/lead = entry.last_seen_turf || get_turf(entry.get_person())
 	var/turf/drop_zone = lead
 	if(isnull(lead) || is_station_level(lead.z))
 		entry.next_team_at = world.time + 2 MINUTES
+		entry.team_since = world.time
 		if(fly_team_in(entry, count, /datum/amas_brain/security/enforcer, AMAS_MAXTAC_SQUAD_ROLES))
+			note_squad(entry, "[count] enforcers sent by strike shuttle")
 			return
 		drop_zone = amas_arrivals_turf() || lead
 	drop_team(entry, count, drop_zone, /datum/amas_brain/security/enforcer)
+
+/// Enforcers sent for this person who are up and not on their way home, on one level or any
+/datum/controller/subsystem/amas/proc/enforcers_in_the_fight(datum/amas_wanted/entry, z_level)
+	var/list/fighting = list()
+	for(var/datum/amas_brain/brain as anything in all_brains())
+		var/datum/amas_brain/security/enforcer/enforcer = brain
+		if(!istype(enforcer) || enforcer.leaving || enforcer.target_entry_ref?.resolve() != entry)
+			continue
+		if(QDELETED(enforcer.body) || enforcer.body.stat != STABLE)
+			continue
+		if(z_level && enforcer.body.z != z_level)
+			continue
+		fighting += enforcer
+	return fighting
 
 /**
  * A clear spot in the station's own arrivals, where outside help lands so it has to cross the station like anyone else.
@@ -107,6 +134,7 @@
 	var/turf/near = entry.last_seen_turf || get_turf(person)
 	if(isnull(near))
 		return
+	start_wave(entry, AMAS_WAVE_OFFICERS)
 	var/datum/callback/radio_in = CALLBACK(src, PROC_REF(announce_reinforcements), entry)
 	if(is_station_level(near.z) && fly_team_in(entry, AMAS_REINFORCEMENT_COUNT, /datum/amas_brain/security/reinforcement, AMAS_MAXTAC_SQUAD_ROLES, radio_in))
 		log_game("AMAS: five stars on [entry.name]. Sending [AMAS_REINFORCEMENT_COUNT] officers by strike shuttle.")
@@ -135,6 +163,8 @@
 	if(isnull(near))
 		return list()
 	entry.next_team_at = world.time + 2 MINUTES
+	entry.team_since = world.time
+	note_squad(entry, "[count] [ispath(brain_type, /datum/amas_brain/security/enforcer) ? "enforcers" : "officers"] dropping by pod at [get_area_name(near, TRUE)]")
 	var/list/spots = amas_landing_spots(near, count)
 	var/list/team = list()
 	var/enforcer = ispath(brain_type, /datum/amas_brain/security/enforcer)
@@ -149,24 +179,36 @@
 		))
 	return team
 
-/// One automaton for a pod team. Enforcers get the MaxTac kit for their role and an ERT style name: "Mantis Ramirez".
+/**
+ * One automaton for an outside team. Enforcers get the kit for their role and an ERT style name: "Mantis Ramirez".
+ * Assault wave roles, like an ERT officer or a Commando, get their own kit and a mindshield for their pulse guns.
+ * Reinforcement officers come in SWAT gear. Everyone counts towards the wave sent for this person.
+ */
 /datum/controller/subsystem/amas/proc/make_team_member(turf/spot, datum/amas_wanted/entry, brain_type, role = AMAS_MAXTAC_ASSAULT)
 	var/datum/job/job = SSjob.get_job_type(/datum/job/security_officer)
 	var/mob/living/carbon/human/member = create_amas_automaton(spot, job)
 	var/enforcer = ispath(brain_type, /datum/amas_brain/security/enforcer)
+	var/list/kit = GLOB.amas_wave_kits[role]
 	if(enforcer)
-		member.fully_replace_character_name(member.real_name, "[role] [pick(GLOB.last_names)]")
+		member.fully_replace_character_name(member.real_name, "[kit ? kit[2] : role] [pick(GLOB.last_names)]")
 		member.delete_equipment()
-		member.equipOutfit(amas_maxtac_outfit(role))
+		member.equipOutfit(kit ? kit[1] : amas_maxtac_outfit(role))
 		amas_name_id(member)
+		if(kit)
+			var/obj/item/implant/mindshield/shield = new
+			shield.implant(member, null, silent = TRUE)
 		var/obj/item/mod/control/suit = member.back
 		if(istype(suit))
 			suit.quick_activation()
+	else if(ispath(brain_type, /datum/amas_brain/security/reinforcement))
+		amas_swap_gear(member, /obj/item/clothing/head/helmet/swat/nanotrasen, ITEM_SLOT_HEAD)
+		amas_swap_gear(member, /obj/item/clothing/suit/armor/swat, ITEM_SLOT_OCLOTHING)
 	var/datum/amas_brain/security/brain = new brain_type(member, spot, null, job)
 	brain.set_target_entry(entry)
 	if(enforcer)
 		var/datum/amas_brain/security/enforcer/enforcer_brain = brain
 		enforcer_brain.role = role
+	entry?.wave_team += WEAKREF(member)
 	return member
 
 /// The MaxTac outfit for a squad role
@@ -214,20 +256,17 @@
 		var/mob/living/person = entry.get_person()
 		if(isnull(person) || amas_is_neutralized(person) || world.time < entry.next_team_at)
 			continue
-		var/team_on_level = FALSE
-		for(var/datum/amas_brain/brain as anything in all_brains())
-			var/datum/amas_brain/security/enforcer/enforcer = brain
-			if(istype(enforcer) && !enforcer.leaving && enforcer.body.stat != DEAD && enforcer.target_entry_ref?.resolve() == entry && enforcer.body.z == person.z)
-				team_on_level = TRUE
-				break
-		if(team_on_level)
+		// A team that is down does not count: it is not looking for anyone
+		if(length(enforcers_in_the_fight(entry, person.z)))
+			continue
+		// A whole wave down is for the escalation ladder, not a fresh team of the same kind
+		if(entry.locked_on && entry.wave && !length(enforcers_in_the_fight(entry)))
 			continue
 		log_game("AMAS: no enforcers left near [entry.name]. Sending another team.")
+		note_squad(entry, "no enforcers left in the fight near the target, sending another team")
 		// Whoever is still chasing on another level goes home, so teams never pile up
-		for(var/datum/amas_brain/brain as anything in all_brains())
-			var/datum/amas_brain/security/enforcer/enforcer = brain
-			if(istype(enforcer) && !enforcer.leaving && enforcer.target_entry_ref?.resolve() == entry)
-				enforcer.stand_down(enforcer.amas_line("stand_down_offlevel"), "the target left their level")
+		for(var/datum/amas_brain/security/enforcer/enforcer as anything in enforcers_in_the_fight(entry))
+			enforcer.stand_down(enforcer.amas_line("stand_down_offlevel"), "the target left their level")
 		if(entry.locked_on)
 			request_alert(SEC_LEVEL_RED, "a Justice Enforcer Team was lost hunting [entry.name]")
 			drop_squad(entry, AMAS_ENFORCER_TEAM_SIZE)

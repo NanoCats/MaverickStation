@@ -46,11 +46,15 @@
 		return
 	if(!leaving)
 		var/datum/amas_wanted/entry = target_entry_ref?.resolve()
-		if(QDELETED(entry) || (!entry.locked_on && !entry.hunted))
+		if(QDELETED(entry) || !still_wanted(entry))
 			dismiss("the target was cleared")
 	return ..()
 
 /datum/amas_brain/security/enforcer/wants_entry(datum/amas_wanted/entry)
+	return still_wanted(entry)
+
+/// Whether the person we came for is still ours to hunt: locked on, or hunted off the station
+/datum/amas_brain/security/enforcer/proc/still_wanted(datum/amas_wanted/entry)
 	return entry.locked_on || entry.hunted
 
 /datum/amas_brain/security/enforcer/halt_line(mob/living/suspect)
@@ -187,9 +191,17 @@
 	continuous = TRUE
 	/// The report we are following
 	var/turf/lead
+	/// The closest spot we can reach to a report we cannot get to, and the report it stands in for
+	var/turf/near_lead
+	var/turf/near_lead_for
+	/// Where we are sweeping when there is no report on our level
+	var/turf/sweep_spot
 
 /datum/amas_task/hunt/Destroy()
 	lead = null
+	near_lead = null
+	near_lead_for = null
+	sweep_spot = null
 	return ..()
 
 /datum/amas_task/hunt/pick_target()
@@ -200,19 +212,61 @@
 	target = fresh_lead
 	return TRUE
 
-/// Where the target was last reported, if it is somewhere we can go
+/**
+ * Where to look next: where the target was last reported. If we cannot get there, the nearest spot we can reach
+ * around it. With no report on our level at all, we sweep the station's halls rather than stand at the drop point.
+ */
 /datum/amas_task/hunt/proc/get_lead()
 	var/datum/amas_brain/security/enforcer/enforcer = brain
 	var/datum/amas_wanted/entry = enforcer.get_target_entry()
-	var/turf/reported = entry?.last_seen_turf
-	if(isnull(reported) || reported.z != brain.body.z || !brain.is_reachable(reported))
+	if(isnull(entry))
 		return null
-	return reported
+	var/turf/reported = entry.last_seen_turf
+	if(reported && reported.z == brain.body.z)
+		if(brain.is_reachable(reported))
+			return reported
+		if(near_lead && near_lead_for == reported && brain.is_reachable(near_lead))
+			return near_lead
+		near_lead_for = reported
+		near_lead = amas_reachable_spot_near(brain, reported, 8)
+		if(near_lead)
+			return near_lead
+	if(sweep_spot && brain.is_reachable(sweep_spot) && get_dist(brain.body, sweep_spot) > 2)
+		return sweep_spot
+	sweep_spot = amas_sweep_spot(brain)
+	if(sweep_spot)
+		brain.log_activity("No lead on [entry.name] here. Sweeping [get_area_name(sweep_spot, TRUE)].")
+	return sweep_spot
+
+/// The closest floor around a spot that we have not already failed to reach, or null
+/proc/amas_reachable_spot_near(datum/amas_brain/brain, turf/center, radius)
+	var/turf/best
+	for(var/turf/open/floor/spot in RANGE_TURFS(radius, center))
+		if(spot.is_blocked_turf() || !brain.is_reachable(spot))
+			continue
+		if(isnull(best) || get_dist(spot, center) < get_dist(best, center))
+			best = spot
+	return best
+
+/// A hallway floor on our level to sweep through, when nobody knows where the target went
+/proc/amas_sweep_spot(datum/amas_brain/brain)
+	var/list/spots = list()
+	for(var/area/station/hallway/hall in GLOB.areas)
+		for(var/turf/open/floor/spot in hall.get_turfs_by_zlevel(brain.body.z))
+			if(get_dist(spot, brain.body) > 10)
+				spots += spot
+	for(var/i in 1 to 5)
+		if(!length(spots))
+			break
+		var/turf/spot = pick_n_take(spots)
+		if(brain.is_reachable(spot) && !spot.is_blocked_turf())
+			return spot
+	return null
 
 /datum/amas_task/hunt/still_needed()
 	var/datum/amas_brain/security/enforcer/enforcer = brain
 	var/datum/amas_wanted/entry = enforcer.get_target_entry()
-	return !brain.leaving && entry && (entry.locked_on || entry.hunted) && !QDELETED(target)
+	return !brain.leaving && entry && enforcer.still_wanted(entry) && !QDELETED(target)
 
 /// A fresher report sends us straight there
 /datum/amas_task/hunt/act_from_range(mob/living/worker)

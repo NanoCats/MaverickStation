@@ -82,7 +82,7 @@
 
 /// Whether AMAS may send one more body for this function
 /datum/amas_watchdog/proc/has_room()
-	return active_body_count() < max_bodies
+	return active_body_count() + SSamas.queued_for(src) < max_bodies
 
 /// The state of this function in a few words, for the readout and the control panel
 /datum/amas_watchdog/proc/get_state()

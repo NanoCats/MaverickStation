@@ -573,7 +573,8 @@
 	if(!iscyborg(body))
 		return TRUE
 	var/mob/living/silicon/robot/unit = body
-	return !isnull(locate(/obj/item/gun/energy/laser/cyborg) in unit.model?.modules)
+	var/obj/item/gun/energy/gun = amas_cyborg_gun(unit, TRUE)
+	return gun && amas_gun_has_mode(gun, TRUE)
 
 /// Tiny pests that can barely scratch anyone, like mice and cockroaches. Bees are tiny too, but their sting carries venom.
 /proc/amas_is_vermin(mob/living/creature)

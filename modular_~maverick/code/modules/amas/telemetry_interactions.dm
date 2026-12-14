@@ -6,7 +6,9 @@
  * - UNIT: every decision a unit logs, the same lines its panel shows, with where it stood
  * - HIT, SHOT, STRIPPED, EXAMINED: a player doing something to a unit
  * - CRIME and STARS: charges as AMAS sees them, and every change to a wanted level
- * - SNAPSHOT: every 30 seconds, each player's spot and stars, and every unit near them with its health and job
+ * - SNAPSHOT: every 30 seconds, each player's spot and stars, and every unit near them with its health and job.
+ *   LOOPING lists units that gave up on something three times or more in the last 30 seconds.
+ * - SQUAD: outside help for a wanted person: sent, wiped, sent again, or the target lost, with the reason
  * Nothing is sent anywhere. The host reads or shares the file.
  */
 
@@ -93,11 +95,25 @@
 		amas_note("STARS [entry.name]: [old_stars] to [entry.stars][entry.locked_on ? ", locked on" : ""]")
 	return ..()
 
+/// Outside help for a wanted person: always in the game log, and in the interaction log while it is on
+/datum/controller/subsystem/amas/proc/note_squad(datum/amas_wanted/entry, text)
+	if(QDELETED(entry))
+		return
+	log_game("AMAS squad for [entry.name]: [text]")
+	amas_note("SQUAD [entry.name] ([entry.stars] stars[entry.locked_on ? ", locked on" : ""]): [text]")
+
 /// Every fire: where each player is, and the units around them
 /datum/controller/subsystem/amas/proc/note_snapshot()
 	if(!interaction_log_path)
 		return
 	amas_note("SNAPSHOT [length(all_brains())] units, [dozing_count] on standby, brains cost [round(think_ms_per_second, 0.01)] ms/s")
+	var/list/looping = list()
+	for(var/datum/amas_brain/brain as anything in all_brains())
+		var/recent = brain.recent_give_ups()
+		if(recent >= 3)
+			looping += "[brain.body?.real_name] ([recent])"
+	if(length(looping))
+		amas_note("  LOOPING (give-ups in the last 30s): [jointext(looping, ", ")]")
 	for(var/mob/living/player in GLOB.player_list)
 		if(!player.client || isnull(get_turf(player)))
 			continue

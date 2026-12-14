@@ -14,6 +14,14 @@
 /// How long after a click its result is read back.
 #define AMAS_MACRO_RESULT_DELAY (0.3 SECONDS)
 
+/// A long text value in UI data, like an inventory icon sent as base64, is cut down to this many characters
+#define AMAS_MACRO_TEXT_CAP 160
+/// Most characters kept of one incoming chat message
+#define AMAS_MACRO_MESSAGE_CAP 300
+
+/// Every recording running right now, so hooks elsewhere cost nothing while nobody records
+GLOBAL_LIST_EMPTY(amas_macros)
+
 /client/var/datum/amas_macro/amas_macro
 /// The recording an admin started of another player, which they can stop
 /client/var/datum/amas_macro/amas_macro_watching
@@ -40,6 +48,11 @@
 	var/atom/movable/screen/amas_rec/rec
 	var/stopped = FALSE
 	var/static/count = 0
+	/// The last incoming message, so a repeated line is counted instead of written again
+	var/last_message
+	var/last_message_repeats = 0
+	/// The world.time of the last click written, so its result can point back at it
+	var/last_click_t
 
 /datum/amas_macro/New(client/owner, title, mob/watched, client/requester)
 	src.owner = owner
@@ -56,17 +69,19 @@
 		owner.screen += rec
 	if(requester && requester != owner)
 		requester.amas_macro_watching = src
+	GLOB.amas_macros += src
 	watch(src.watched)
 	write(list(
 		"ev" = "start",
 		"title" = src.title,
+		"version" = amas_game_version(),
 		"map" = SSmapping.current_map?.map_name,
 		"round" = GLOB.round_id,
 		"real_time" = time2text(world.realtime, "YYYY-MM-DD hh:mm:ss"),
 		"round_minutes" = round(world.time / (1 MINUTES), 0.1),
 		"me" = describe_me(),
 		"recorded_by" = (requester && requester != owner) ? requester.key : null,
-		"notes" = "Clicks are written before they happen. say and emote events carry what the person said in character. A result event follows when the target, what I hold or where I stand changed. ui events carry the tgui action, its params and the UI data that changed.",
+		"notes" = "Clicks are written before they happen. say and emote events carry what the person said in character. A result event follows when the target, what I hold or where I stand changed, with for_t pointing back at its click. ui events carry the tgui action, its params and the UI data that changed. msg and balloon events are what the game told me: examine text, feedback, errors and what people nearby said. timed events are progress bars and how they ended, with the target's state before and after. admin events and admin = true mark an admin stepping in, like spawning something, so they are not part of the method.",
 	))
 
 /datum/amas_macro/Destroy(force)
@@ -176,6 +191,31 @@
 			var/value = target.vars[var_name]
 			if(isnull(value) || isnum(value) || istext(value))
 				state[var_name] = value
+	if(isliving(target))
+		var/mob/living/living = target
+		state["stat"] = living.stat
+		state["health"] = round(living.health)
+		state["buckled"] = living.buckled?.name
+		state["pulled_by"] = living.pulledby?.name
+		state["pulling"] = living.pulling?.name
+		if(iscarbon(living))
+			var/mob/living/carbon/carbon = living
+			state["cuffed"] = carbon.handcuffed ? TRUE : null
+		if(iscyborg(living))
+			var/mob/living/silicon/robot/borg = living
+			state["cell"] = borg.cell ? round(borg.cell.percent()) : "none"
+			state["cover_open"] = borg.opened
+			state["wires_exposed"] = borg.wiresexposed
+			state["locked_down"] = borg.lockcharge
+	else if(istype(target, /obj/machinery) || istype(target, /obj/structure))
+		var/obj/thing = target
+		state["buckled"] = length(thing.buckled_mobs) ? thing.buckled_mobs[1].name : null
+		var/list/inside = list()
+		for(var/atom/movable/content as anything in thing.contents)
+			if(ismob(content) || length(inside) < 5 && istype(content, /obj/item))
+				inside += content.name
+		if(length(inside))
+			state["contents"] = inside.Join(", ")
 	if(isturf(target))
 		var/turf/turf = target
 		var/datum/gas_mixture/air = turf.return_air()
@@ -206,7 +246,11 @@
 	)
 	if(LAZYACCESS(modifiers, "icon-x"))
 		event["icon_xy"] = list(text2num(modifiers["icon-x"]), text2num(modifiers["icon-y"]))
+	var/list/env = unusual_surroundings()
+	if(env)
+		event["env"] = env
 	write(event)
+	last_click_t = event["t"]
 	var/list/before = isatom(object) && !istype(object, /atom/movable/screen) ? state_of(object) : null
 	addtimer(CALLBACK(src, PROC_REF(note_result), WEAKREF(object), before, WEAKREF(held), get_turf(watched)), AMAS_MACRO_RESULT_DELAY)
 
@@ -214,7 +258,7 @@
 /datum/amas_macro/proc/note_result(datum/weakref/object_ref, list/before, datum/weakref/held_ref, turf/stood)
 	if(stopped)
 		return
-	var/list/event = list("ev" = "result")
+	var/list/event = list("ev" = "result", "for_t" = last_click_t)
 	var/atom/object = object_ref?.resolve()
 	if(before)
 		if(QDELETED(object))
@@ -230,7 +274,7 @@
 		event["now_holding"] = describe_item(now_held)
 	if(watched && get_turf(watched) != stood)
 		event["moved_to"] = list(watched.x, watched.y, watched.z)
-	if(length(event) > 1)
+	if(length(event) > 2)
 		write(event)
 
 /// Called from /datum/tgui/on_act_message with the UI data from before and after.
@@ -244,6 +288,7 @@
 		"action" = action,
 		"params" = params,
 		"held" = describe_item(watched?.get_active_held_item()),
+		"admin" = amas_is_admin_tool(source) ? TRUE : null,
 	)
 	if(before && after)
 		event["changed"] = diff(before, after)
@@ -274,6 +319,8 @@
 			continue
 		if(isdatum(value))
 			value = "[value:type]"
+		else if(istext(value) && length(value) > AMAS_MACRO_TEXT_CAP)
+			value = "[copytext(value, 1, AMAS_MACRO_TEXT_CAP)]... ([length(value)] characters)"
 		out["[prefix][label]"] = value
 	return out
 
@@ -395,12 +442,14 @@
 	if(stopped)
 		return
 	flush_path()
+	flush_repeats()
 	var/list/counts = list()
 	for(var/line in events)
 		var/list/event = json_decode(line)
 		counts[event["ev"]] = (counts[event["ev"]] || 0) + 1
 	write(list("ev" = "stop", "events" = counts, "me" = describe_me()))
 	stopped = TRUE
+	GLOB.amas_macros -= src
 	if(watched)
 		UnregisterSignal(watched, list(COMSIG_MOVABLE_MOVED, COMSIG_MOB_KEYDOWN, COMSIG_MOB_LOGOUT, COMSIG_MOB_SAY, COMSIG_MOB_EMOTE))
 	for(var/client/viewer as anything in list(owner, requester))

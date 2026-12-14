@@ -190,6 +190,8 @@
 #define AMAS_REPAIR_WAIT_LIMIT (5 MINUTES)
 /// How long a walking body stays on one turf before it works out what is in its way
 #define AMAS_STUCK_TIME (3 SECONDS)
+/// How long an AMAS factory takes between one automatic build and the next, so units roll out one at a time
+#define AMAS_FACTORY_BUILD_GAP (30 SECONDS)
 /// How often a body looks at its department's order console
 #define AMAS_ORDER_CHECK_TIME (1 MINUTES)
 /// How long a body remembers something knocked out of its hands, to go back for it
@@ -226,6 +228,31 @@
 #define AMAS_MAXTAC_ASSAULT "Assault"
 /// The roles of a six star squad, handed out in order and repeated if the squad is bigger
 #define AMAS_MAXTAC_SQUAD_ROLES list(AMAS_MAXTAC_COMMANDER, AMAS_MAXTAC_MANTIS, AMAS_MAXTAC_HEAVY, AMAS_MAXTAC_MEDIC, AMAS_MAXTAC_SNIPER, AMAS_MAXTAC_ASSAULT)
+
+/// Assault waves: which rung of the escalation ladder a wanted person has reached
+#define AMAS_WAVE_NONE 0
+/// Two station officer automatons in SWAT gear, at five stars
+#define AMAS_WAVE_OFFICERS 1
+/// A Central Command Emergency Response Team or SolGov Marshals and SWAT, once the officers are down
+#define AMAS_WAVE_RESPONSE 2
+/// The Justice Enforcer Team, MaxTac, at six stars
+#define AMAS_WAVE_MAXTAC 3
+/// The Deathsquad, once a MaxTac team is down, if the round still allows one
+#define AMAS_WAVE_DEATHSQUAD 4
+
+/// Who the second rung sends
+#define AMAS_SECOND_WAVE_ERT "ERT"
+#define AMAS_SECOND_WAVE_SOLGOV "SolGov"
+#define AMAS_SECOND_WAVE_RANDOM "Random"
+
+/// Roles in the assault waves. Each has a kit in GLOB.amas_wave_kits.
+#define AMAS_WAVE_ERT_LEAD "ERT Commander"
+#define AMAS_WAVE_ERT_OFFICER "ERT Officer"
+#define AMAS_WAVE_MARSHAL "Marshal"
+#define AMAS_WAVE_SWAT "SWAT"
+#define AMAS_WAVE_COMMANDO "Commando"
+/// How many come in a response team or a Deathsquad
+#define AMAS_WAVE_TEAM_SIZE 4
 /// How hurt a squadmate has to be, as a share of their health, before the medic patches them up
 #define AMAS_MAXTAC_HEAL_BELOW 0.6
 /// How long a dismissed squad waits for its extraction pod before slipping away when nobody is looking
@@ -435,3 +462,6 @@
 #define AMAS_REC_SCREEN_LOC "EAST-1:-4,NORTH:-6"
 /// Where it moves while wanted stars or the security banner fill the top right corner
 #define AMAS_REC_SCREEN_LOC_LOW "EAST-1:-4,NORTH-1:-6"
+
+/// How long a security unit may lose sight of someone and still know them through a change of face or clothes
+#define AMAS_EYES_ON_GAP (4 SECONDS)

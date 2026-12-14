@@ -234,6 +234,16 @@ GLOBAL_LIST_INIT(amas_lines, list(
 		"Prisoner's breathing again. Stay on that bed.", "You're alive, and you're in custody. Don't move.",
 		"Back with us. Security will be with you shortly.", "Welcome back. You're still under arrest.",
 	),
+	// Security, hauling a downed changeling off to be burned or ground up
+	"ling_disposal" = list(
+		"Got the changeling. It's not getting back up this time.", "Changeling's down. Taking it somewhere it can't come back from.",
+		"Hauling the changeling for disposal. Nobody touch it.", "This thing gets back up if you leave it. Not on my watch.",
+	),
+	// Security, a changeling burned or ground up
+	"ling_disposed" = list(
+		"Changeling disposed of.", "That's the end of that changeling.", "Threat neutralized. Permanently.",
+		"Let's see it regenerate from that.", "Changeling's gone. Someone's going to have to clean that.",
+	),
 	// Security, asking a trespasser to leave
 	"trespass_ask" = list(
 		"You're not cleared for %AREA%. Please leave.", "This is a restricted area. Your ID doesn't open these doors. Out you go, please.",
