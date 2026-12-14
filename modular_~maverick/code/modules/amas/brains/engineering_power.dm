@@ -298,11 +298,14 @@
 
 /// Whether another engineer is already wiring this console's array
 /datum/amas_task/wire_solars/proc/console_claimed(obj/machinery/power/solar_control/console)
-	for(var/datum/amas_brain/other as anything in SSamas.all_brains())
-		var/datum/amas_task/wire_solars/other_task = other.current_task
-		if(other != brain && istype(other_task) && other_task.console_ref?.resolve() == console)
-			return TRUE
-	return FALSE
+	return SSamas.claimed_targets(type, brain)[console]
+
+/datum/amas_task/wire_solars/claim_key()
+	return console_ref?.resolve()
+
+/datum/amas_task/wire_solars/callout_line()
+	var/obj/machinery/power/solar_control/console = console_ref?.resolve()
+	return console ? "Wiring the [get_area_name(console, TRUE)] solar array." : null
 
 /// Sets up the job on a gap found elsewhere, for an admin order or a test
 /datum/amas_task/wire_solars/proc/set_job(obj/machinery/power/solar_control/console, list/turf/found_gap)

@@ -24,6 +24,8 @@
 	var/list/unreachable = list()
 	/// Targets we were told to leave alone, keyed by REF(), with the world.time we may look at them again
 	var/list/skip_until = list()
+	/// When we may call each job out on the radio again, by task type and claim
+	var/list/called_out = list()
 	/// The move loop walking us to the current target
 	var/datum/move_loop/has_target/jps/move_loop
 	/// Set once we reported that there is nothing left to do, so the radio is not spammed
@@ -341,6 +343,7 @@
 			go_home()
 			return
 		reported_idle = FALSE
+		took_task(current_task)
 		set_doing("[capitalize(current_task.describe())] ([get_reason()])")
 
 	if(!current_task.still_needed())
@@ -493,6 +496,7 @@
 	end_task()
 	current_task = better
 	reported_idle = FALSE
+	took_task(better)
 	set_doing("[capitalize(better.describe())] ([get_reason()])")
 	return TRUE
 
@@ -802,11 +806,48 @@
 /datum/amas_task/proc/act_from_range(mob/living/worker)
 	return FALSE
 
-/// The targets other bodies are working with this kind of task right now, as an assoc list
+/**
+ * The thing this job is about as a whole, which no other body should start on while we have it.
+ * Usually the target, but a job in many steps walks to many targets: the engine startup goes from pump to emitter,
+ * and is still about one crystal the whole time. Without this a second engineer would see the crystal free and start the same job.
+ */
+/datum/amas_task/proc/claim_key()
+	return target
+
+/// What the body says on its department radio when it takes this job, so the crew and the other units know it is taken. Null to say nothing.
+/datum/amas_task/proc/callout_line()
+	return null
+
+/// The jobs other bodies have taken with this kind of task right now, as an assoc list of claim keys
 /datum/controller/subsystem/amas/proc/claimed_targets(task_type, datum/amas_brain/asking)
 	var/list/claimed = list()
 	for(var/datum/amas_brain/other as anything in all_brains())
-		if(other == asking || !istype(other.current_task, task_type) || isnull(other.current_task.target))
+		if(other == asking || !istype(other.current_task, task_type))
 			continue
-		claimed[other.current_task.target] = TRUE
+		var/key = other.current_task.claim_key()
+		if(!isnull(key))
+			claimed[key] = TRUE
 	return claimed
+
+/// The radio channel each department's units call their jobs out on
+/proc/amas_department_channel(department)
+	switch(department)
+		if(DEPARTMENT_ENGINEERING)
+			return RADIO_CHANNEL_ENGINEERING
+		if(DEPARTMENT_MEDICAL)
+			return RADIO_CHANNEL_MEDICAL
+		if(DEPARTMENT_SECURITY)
+			return RADIO_CHANNEL_SECURITY
+	return null
+
+/// Called when we take a job on our own. A big job is called out on the department radio, once per job, the way an engineer says "I've got the SM".
+/datum/amas_brain/proc/took_task(datum/amas_task/task)
+	var/line = task.callout_line()
+	var/channel = amas_department_channel(department)
+	if(isnull(line) || isnull(channel))
+		return
+	var/key = "[task.type]-[REF(task.claim_key())]"
+	if(world.time < called_out[key])
+		return
+	called_out[key] = world.time + AMAS_CALLOUT_REPEAT
+	SSamas.dispatch_radio(body, line, channel)

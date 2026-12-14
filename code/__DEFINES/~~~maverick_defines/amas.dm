@@ -322,6 +322,8 @@
 /// How long before the same person is called in again for the same kind of threat
 #define AMAS_THREAT_CALLOUT_COOLDOWN (2 MINUTES)
 /// The double take on top of a unit's reaction time before an obvious threat in view sinks in
+/// How long before a unit calls out the same job on its radio again
+#define AMAS_CALLOUT_REPEAT (5 MINUTES)
 #define AMAS_THREAT_DOUBLE_TAKE (2 SECONDS)
 /// How many times longer it takes to take in a threat on a camera feed than in person
 #define AMAS_CAMERA_NOTICE_FACTOR 2
