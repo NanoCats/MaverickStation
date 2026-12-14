@@ -73,6 +73,9 @@
 		var/obj/machinery/atmospherics/components/binary/device = devices[loop_name]
 		if(isnull(device))
 			continue
+		if(!istype(device, /obj/machinery/atmospherics/components/binary/valve/digital))
+			for(var/i in 1 to 2)
+				TEST_NOTICE(src, "DEBUG [loop_name] side [i]: [amas_debug_line(device.parents[i], get_area(crystal))]")
 		TEST_ASSERT(istype(device, /obj/machinery/atmospherics/components/binary/valve/digital), "[loop_name] is still \a [device.type], not a digital valve.")
 		TEST_ASSERT(device.on, "[loop_name] was swapped for a valve that is closed.")
 	for(var/station_name in list("Atmos to Loop", "Port Mix to Engine"))
@@ -153,3 +156,15 @@
 			break
 	if(engineer.pulling != pulled)
 		engineer.start_pulling(pulled)
+
+/proc/amas_debug_line(datum/pipeline/line, area/chamber)
+	if(isnull(line))
+		return "no pipeline"
+	var/list/out = list("[length(line.members)] pipes")
+	for(var/obj/machinery/atmospherics/pipe/pipe as anything in line.members)
+		if(!amas_in_engine(pipe))
+			out += "pipe outside engine at [AREACOORD(pipe)]"
+			break
+	for(var/obj/machinery/atmospherics/components/machine as anything in line.other_atmos_machines)
+		out += "[machine.type] '[machine.name]' in [get_area_name(machine)][get_area(machine) == chamber ? " (chamber)" : ""]"
+	return jointext(out, "; ")
