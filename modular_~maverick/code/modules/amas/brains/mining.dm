@@ -503,7 +503,7 @@
 		if(seat)
 			set_travel(seat, TRAVEL_BOARD, null, "Boarding the mining shuttle")
 			return FALSE
-	var/obj/machinery/computer/shuttle/console = find_console(onboard = FALSE)
+	var/obj/machinery/computer/shuttle/console = find_console(onboard = FALSE, near = near_dock)
 	if(isnull(console))
 		target = null
 		return FALSE
@@ -529,8 +529,11 @@
 			return dock
 	return null
 
-/// The closest mining shuttle console on our level, either on the shuttle or off it
-/datum/amas_task/mining_trip/proc/find_console(onboard)
+/**
+ * The closest mining shuttle console on our level, either on the shuttle or off it. Off the shuttle, near is the dock,
+ * so we use the console by the dock like the miners do, not one that happens to be closer, like the one in the QM's office.
+ */
+/datum/amas_task/mining_trip/proc/find_console(onboard, atom/near)
 	var/obj/docking_port/mobile/shuttle = amas_mining_shuttle()
 	var/mob/living/body = brain.body
 	var/obj/machinery/computer/shuttle/closest
@@ -540,7 +543,7 @@
 			continue
 		if((get_area(console) in shuttle.shuttle_areas) != onboard)
 			continue
-		var/distance = get_dist(body, console)
+		var/distance = get_dist(near || body, console)
 		if(distance < closest_distance)
 			closest_distance = distance
 			closest = console
