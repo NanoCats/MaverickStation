@@ -33,6 +33,14 @@
 	)
 	/// Shoots to kill at any star count and never takes prisoners. The Justice Enforcer Team.
 	var/lethal_force = FALSE
+	/// People we know by sight whatever they look like, by weakref to their body, with a weakref to their wanted entry
+	var/list/known_bodies = list()
+	/// When we last had eyes on each of them
+	var/list/known_body_seen_at = list()
+	/// The look each of them had when we last noted it, so a change of look is logged once
+	var/list/known_body_look = list()
+	/// The ones we saw use changeling powers. We know those by any face, even after losing sight of them.
+	var/list/known_changelings = list()
 	/// Knows where its target is without seeing them
 	var/tracks_targets = FALSE
 	/// People told to put a weapon away, keyed by weakref, with the world.time they may be checked again
@@ -130,7 +138,7 @@
 /// How badly we want someone: their stars, or three for someone who attacked us
 /datum/amas_brain/security/proc/priority_of(mob/living/person)
 	var/priority = 0
-	var/datum/amas_wanted/entry = SSamas.find_wanted(person)
+	var/datum/amas_wanted/entry = wanted_for(person)
 	if(entry && !entry.jailed && wants_entry(entry))
 		priority = entry.stars
 	if(is_hostile_to(person))
@@ -157,11 +165,12 @@
 	for(var/mob/living/person in view(AMAS_WITNESS_RANGE, body))
 		if(person == body || amas_is_neutralized(person) || !amas_is_lawful_subject(person) || amas_above_the_law(person))
 			continue
-		var/datum/amas_wanted/entry = SSamas.find_wanted(person)
+		var/datum/amas_wanted/entry = wanted_for(person)
 		if(entry && !entry.jailed && entry.stars)
 			if(!entry.active)
 				log_activity("Recognised [entry.name], wanted on [entry.stars] [entry.stars == 1 ? "star" : "stars"].")
 			entry.seen(person)
+			keep_eyes_on(person, entry)
 		var/priority = priority_of(person)
 		if(!priority)
 			continue
@@ -179,30 +188,79 @@
 /datum/amas_brain/security/on_crime_witnessed(mob/living/offender, crime)
 	log_activity("Saw [offender] commit [LOWER_TEXT(crime)].")
 
+/// The wanted entry for someone, as far as anyone can tell from their face, ID or outfit
+/datum/amas_brain/proc/wanted_for(mob/living/person)
+	return SSamas.find_wanted(person)
+
+/**
+ * The wanted entry for someone in front of us. Besides what anyone can tell from their face, ID or outfit, we know two
+ * kinds of people whatever they look like now: someone we never lost sight of while they changed their look, and a
+ * changeling we saw show what it is. Nobody else knows them: the next officer goes by the new face.
+ */
+/datum/amas_brain/security/wanted_for(mob/living/person)
+	var/datum/amas_wanted/entry = ..()
+	if(entry)
+		return entry
+	var/datum/weakref/body_ref = WEAKREF(person)
+	var/datum/weakref/entry_ref = known_bodies[body_ref]
+	if(isnull(entry_ref))
+		return null
+	entry = entry_ref.resolve()
+	if(QDELETED(entry) || !(entry in SSamas.wanted))
+		forget_body(body_ref)
+		return null
+	if(!known_changelings[body_ref] && world.time - known_body_seen_at[body_ref] > AMAS_EYES_ON_GAP)
+		forget_body(body_ref)
+		return null
+	if(!(person in view(AMAS_WITNESS_RANGE, body)))
+		return null
+	known_body_seen_at[body_ref] = world.time
+	var/look = "[amas_seen_name(person)]|[amas_outfit_description(person)]"
+	if(known_body_look[body_ref] != look)
+		known_body_look[body_ref] = look
+		log_activity("Still on [entry.name], now looking like [amas_seen_name(person)].")
+		SSamas.note_squad(entry, "[body.real_name] kept track of the target through a change of look ([amas_seen_name(person)])")
+	return entry
+
+/// Remembers who we are looking at, so a change of face or clothes in front of us does not lose them
+/datum/amas_brain/security/proc/keep_eyes_on(mob/living/person, datum/amas_wanted/entry)
+	var/datum/weakref/body_ref = WEAKREF(person)
+	known_bodies[body_ref] = WEAKREF(entry)
+	known_body_seen_at[body_ref] = world.time
+	if(ishuman(person) && !known_changelings[body_ref] && istype(amas_threat_on(person), /datum/amas_threat/changeling))
+		known_changelings[body_ref] = TRUE
+		log_activity("Saw [entry.name] show changeling powers. I will know them by any face.")
+		SSamas.note_squad(entry, "[body.real_name] saw [entry.name] use changeling powers")
+
+/datum/amas_brain/security/proc/forget_body(datum/weakref/body_ref)
+	known_bodies -= body_ref
+	known_body_seen_at -= body_ref
+	known_body_look -= body_ref
+	known_changelings -= body_ref
+
 /// Whether we may kill this person: six stars or a lethal unit, or four stars and up while they still fight
 /datum/amas_brain/security/proc/lethal_against(mob/living/person)
 	if(lethal_force)
 		return TRUE
-	var/datum/amas_wanted/entry = SSamas.find_wanted(person)
+	var/datum/amas_wanted/entry = wanted_for(person)
 	return entry?.stars >= AMAS_STARS_LETHAL
 
 /// Whether we are past taking this person alive
 /datum/amas_brain/security/proc/kill_on_sight(mob/living/person)
 	if(lethal_force)
 		return TRUE
-	var/datum/amas_wanted/entry = SSamas.find_wanted(person)
+	var/datum/amas_wanted/entry = wanted_for(person)
 	return entry?.stars >= AMAS_STARS_LOCK_ON
 
 /// Our gun, in hand and set to the right mode. A cyborg only has a lethal gun while emagged.
 /datum/amas_brain/security/proc/get_gun(lethal)
 	if(iscyborg(body))
 		var/mob/living/silicon/robot/unit = body
-		var/obj/item/gun/energy/gun
-		if(lethal)
-			gun = locate(/obj/item/gun/energy/laser/cyborg) in unit.model?.modules
-		gun ||= locate(/obj/item/gun/energy/disabler/cyborg) in unit.model?.modules
-		gun ||= locate(/obj/item/gun/energy) in unit.model?.modules
-		return amas_hold_module(unit, gun) ? gun : null
+		var/obj/item/gun/energy/gun = amas_cyborg_gun(unit, lethal)
+		if(!amas_hold_module(unit, gun))
+			return null
+		amas_set_gun_mode(gun, lethal)
+		return gun
 	if(lethal && draws_from_armory())
 		var/obj/item/gun/real_gun = ready_armory_gun()
 		if(real_gun)
@@ -310,7 +368,7 @@
 /datum/amas_brain/security/proc/halt_line(mob/living/suspect)
 	if(kill_on_sight(suspect))
 		return amas_line("halt_kill")
-	var/stars = SSamas.stars_on(suspect)
+	var/stars = wanted_for(suspect)?.stars
 	if(stars >= AMAS_STARS_LETHAL)
 		return amas_line("halt_lethal")
 	if(stars >= 2)
@@ -369,6 +427,25 @@
 		unit.deactivate_module(unit.held_items[1])
 	return unit.activate_module(module)
 
+/**
+ * The gun a cyborg should fire. For lethal force, any built-in gun with a killing mode (an emag laser, an upgrade,
+ * an energy gun) beats the disabler. For less-lethal, any gun with a stun or disable mode.
+ */
+/proc/amas_cyborg_gun(mob/living/silicon/robot/unit, lethal)
+	var/obj/item/gun/energy/fallback
+	for(var/obj/item/gun/energy/gun in unit.model?.modules)
+		if(amas_gun_has_mode(gun, lethal))
+			return gun
+		fallback ||= gun
+	return fallback
+
+/// Whether an energy gun has a lethal mode, or a less-lethal one
+/proc/amas_gun_has_mode(obj/item/gun/energy/gun, lethal)
+	for(var/obj/item/ammo_casing/energy/shot as anything in gun.ammo_type)
+		if(!!shot.harmful == !!lethal)
+			return TRUE
+	return FALSE
+
 /// Switches an energy gun to its lethal or less-lethal mode, if it has both
 /proc/amas_set_gun_mode(obj/item/gun/energy/gun, lethal)
 	if(length(gun.ammo_type) < 2)
@@ -422,7 +499,7 @@
 	suspect_ref = WEAKREF(suspect)
 	target = suspect
 	last_seen_at = world.time
-	var/datum/amas_wanted/entry = SSamas.find_wanted(suspect)
+	var/datum/amas_wanted/entry = brain.wanted_for(suspect)
 	entry_ref = entry ? WEAKREF(entry) : null
 
 /datum/amas_task/arrest/proc/get_suspect()
@@ -433,7 +510,7 @@
 	var/datum/amas_wanted/entry = entry_ref?.resolve()
 	if(QDELETED(entry))
 		var/mob/living/suspect = get_suspect()
-		entry = suspect ? SSamas.find_wanted(suspect) : null
+		entry = suspect ? brain.wanted_for(suspect) : null
 		entry_ref = entry ? WEAKREF(entry) : null
 	return entry
 

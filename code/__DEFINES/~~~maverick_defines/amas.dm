@@ -435,3 +435,6 @@
 #define AMAS_REC_SCREEN_LOC "EAST-1:-4,NORTH:-6"
 /// Where it moves while wanted stars or the security banner fill the top right corner
 #define AMAS_REC_SCREEN_LOC_LOW "EAST-1:-4,NORTH-1:-6"
+
+/// How long a security unit may lose sight of someone and still know them through a change of face or clothes
+#define AMAS_EYES_ON_GAP (4 SECONDS)
