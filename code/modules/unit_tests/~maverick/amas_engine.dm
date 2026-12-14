@@ -2,6 +2,10 @@
 /datum/unit_test/amas_engine
 	priority = TEST_LONGER
 
+/datum/unit_test/amas_engine/Destroy()
+	GLOB.amas_engine_waits_for_solars = TRUE
+	return ..()
+
 /datum/unit_test/amas_engine/Run()
 	var/obj/machinery/engine_choice/beacon = locate() in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/engine_choice)
 	if(isnull(beacon))
@@ -111,6 +115,8 @@
 	chamber_air.moles[/datum/gas/nitrogen] = 120
 	chamber_air.moles[/datum/gas/oxygen] = 0
 	TEST_ASSERT(amas_engine_safe_to_start(crystal), "A cool nitrogen chamber did not count as safe to start.")
+	// Unwired solars would hold the start back, as they should. This test is about the engine.
+	GLOB.amas_engine_waits_for_solars = FALSE
 	TEST_ASSERT(setup.still_needed(), "The engineer did not go back to start a safe engine.")
 	TEST_ASSERT_EQUAL(setup.target, emitter, "The engineer went to start something other than the emitter.")
 	stand_next_to(engineer, emitter)

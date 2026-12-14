@@ -132,7 +132,7 @@
 			continue
 		if(!task.act_from_range(unit))
 			task.do_job(unit)
-	TEST_ASSERT(!task.still_needed(), "The unit was still wiring after [rounds] steps.")
+	TEST_ASSERT(!task.still_needed(), "The unit was still wiring after [rounds] steps, at [AREACOORD(unit)], target [task.target] at [AREACOORD(task.target)], [length(task.route)] to go, [length(task.walk_back)] back. Log: [jointext(brain.activity_log, " / ")]")
 	TEST_ASSERT(!length(amas_loose_solar_nets(console)), "[length(amas_loose_solar_nets(console))] rows of the array at [get_area_name(console)] were left unwired after [rounds] steps, unit at [AREACOORD(unit)]. Log: [jointext(brain.activity_log, " / ")]")
 	console.search_for_connected()
 	TEST_ASSERT(length(console.connected_panels) >= 10, "Only [length(console.connected_panels)] panels were linked to the console.")

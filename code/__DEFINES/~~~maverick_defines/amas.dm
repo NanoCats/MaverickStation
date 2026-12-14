@@ -8,6 +8,21 @@
 #define AMAS_MAX_PATH_LENGTH 250
 /// How many times an AMAS unit tries to reach a job before it gives up on it
 #define AMAS_MAX_PATH_FAILURES 5
+/// How long a unit leaves a target alone after giving up on it the first time. Each give up on the same target doubles it.
+#define AMAS_GIVE_UP_BACKOFF (30 SECONDS)
+/// The longest a unit leaves a target alone before trying again
+#define AMAS_GIVE_UP_BACKOFF_MAX (10 MINUTES)
+/// Give ups in a row, with nothing finished between, before a unit counts itself cut off and waits
+#define AMAS_STRANDED_GIVE_UPS 4
+/// The same job finished on the same target this many times within AMAS_REPEAT_JOB_WINDOW counts as doing nothing
+#define AMAS_REPEAT_JOB_LIMIT 3
+#define AMAS_REPEAT_JOB_WINDOW (1 MINUTES)
+/// Shots and blows a unit spends on one creature before deciding its weapons cannot put it down
+#define AMAS_CULL_ATTACK_BUDGET 40
+/// How long a unit leaves such a creature alone
+#define AMAS_CULL_GIVE_UP_TIME (5 MINUTES)
+/// The same activity line again within this long is counted, not written again
+#define AMAS_LOG_REPEAT_WINDOW (1 MINUTES)
 /// How long the function an automaton was sent for must stay healthy before the automaton goes home
 #define AMAS_RECALL_DELAY (15 MINUTES)
 /// How far away a janitor automaton notices a mess, in tiles

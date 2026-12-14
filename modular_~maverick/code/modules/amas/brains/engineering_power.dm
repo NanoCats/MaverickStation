@@ -482,6 +482,9 @@
 	brain.log_activity("Wired [length(console.connected_panels)] solar panels to the console at [get_area_name(console, TRUE)].")
 	log_game("AMAS: [worker.real_name] wired the solar array to [console] at [AREACOORD(console)].")
 
+/// Whether the engine waits for the solars. Tests that only check the engine turn it off.
+GLOBAL_VAR_INIT(amas_engine_waits_for_solars, TRUE)
+
 /**
  * Whether a solar array on this level still has a run of cable an engineer could lay. Engineers wire the solars before
  * the emitters go on, so the station has power coming in if the engine goes wrong. Only early in the round: an array
@@ -490,7 +493,7 @@
 /proc/amas_solars_waiting(z)
 	var/static/list/last_answer = list()
 	var/static/list/checked_at = list()
-	if(STATION_TIME_PASSED() > AMAS_SOLAR_WAIT_MAX)
+	if(!GLOB.amas_engine_waits_for_solars || STATION_TIME_PASSED() > AMAS_SOLAR_WAIT_MAX)
 		return FALSE
 	var/key = "[z]"
 	if(world.time < (checked_at[key] || -INFINITY) + 5 SECONDS)

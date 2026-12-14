@@ -502,7 +502,11 @@
 /datum/amas_brain/proc/closest_dangerous_wildlife(range = AMAS_WITNESS_RANGE)
 	var/mob/living/closest
 	for(var/mob/living/creature in view(range, body))
-		if(!amas_is_dangerous_wildlife(creature))
+		if(!amas_is_dangerous_wildlife(creature) || !is_reachable(creature))
+			continue
+		// Lying stunned it is no danger for now. With nothing that can finish it, we leave it be rather than shoot at it
+		// until our cell runs flat.
+		if(!can_kill_creatures() && amas_wildlife_stunned(creature))
 			continue
 		if(isnull(closest) || get_dist(body, creature) < get_dist(body, closest))
 			closest = creature
@@ -517,6 +521,8 @@
 	continuous = TRUE
 	/// When we last saw the creature
 	var/last_seen_at = 0
+	/// Shots and blows spent on it so far. Past AMAS_CULL_ATTACK_BUDGET with it still alive, our weapons are not doing it.
+	var/attacks = 0
 
 /datum/amas_task/cull_wildlife/pick_target()
 	return FALSE
@@ -529,6 +535,14 @@
 	var/mob/living/creature = target
 	if(QDELETED(creature) || creature.stat == DEAD || creature.z != brain.body.z)
 		return FALSE
+	// Stunned and out of the fight, with only a stun weapon that cannot finish it: stop shooting it and move on
+	if(!brain.can_kill_creatures() && amas_wildlife_stunned(creature))
+		brain.log_activity("[creature] is down and my weapons cannot finish it. Leaving it.")
+		return FALSE
+	if(attacks >= AMAS_CULL_ATTACK_BUDGET)
+		brain.skip_until[REF(creature)] = world.time + AMAS_CULL_GIVE_UP_TIME
+		brain.log_activity("Spent [attacks] shots and blows on [creature] and it is still up. Leaving it for [DisplayTimeText(AMAS_CULL_GIVE_UP_TIME)].")
+		return FALSE
 	if(creature in view(AMAS_WITNESS_RANGE, brain.body))
 		last_seen_at = world.time
 	return world.time - last_seen_at <= AMAS_PURSUIT_MEMORY
@@ -538,16 +552,28 @@
 	var/mob/living/creature = target
 	if(get_dist(worker, creature) <= 1 || !(creature in view(AMAS_WITNESS_RANGE, worker)))
 		return FALSE
-	officer.shoot_at(creature, TRUE)
+	if(officer.shoot_at(creature, TRUE))
+		attacks++
 	return FALSE
 
 /datum/amas_task/cull_wildlife/do_job(mob/living/worker)
 	var/datum/amas_brain/security/officer = brain
-	if(!officer.shoot_at(target, TRUE))
-		officer.strike(target)
+	if(officer.shoot_at(target, TRUE) || officer.strike(target))
+		attacks++
 
 /datum/amas_task/cull_wildlife/describe()
 	return "putting down [target] in [get_area_name(target, TRUE)]"
+
+/// Whether a creature lies stunned: knocked over or paralyzed, but awake and alive
+/proc/amas_wildlife_stunned(mob/living/creature)
+	return creature.stat == CONSCIOUS && (HAS_TRAIT(creature, TRAIT_INCAPACITATED) || creature.IsKnockdown() || creature.IsParalyzed())
+
+/// Whether we carry anything that can kill. A security cyborg without a laser module only has its disabler.
+/datum/amas_brain/proc/can_kill_creatures()
+	if(!iscyborg(body))
+		return TRUE
+	var/mob/living/silicon/robot/unit = body
+	return !isnull(locate(/obj/item/gun/energy/laser/cyborg) in unit.model?.modules)
 
 /// Tiny pests that can barely scratch anyone, like mice and cockroaches. Bees are tiny too, but their sting carries venom.
 /proc/amas_is_vermin(mob/living/creature)
