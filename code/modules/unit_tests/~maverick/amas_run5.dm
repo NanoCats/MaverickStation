@@ -127,7 +127,8 @@
 	while(task.still_needed() && rounds++ < 1500)
 		var/turf/next = length(task.route) ? task.target : (length(task.walk_back) ? task.walk_back[length(task.walk_back)] : null)
 		var/obj/machinery/door/door = next && (locate(/obj/machinery/door) in next)
-		if(door?.density)
+		// The unit lifts bolts itself. An unbolted door is opened for it, since the test drives the steps by hand.
+		if(door?.density && !door.locked)
 			door.open()
 			continue
 		if(!task.act_from_range(unit))

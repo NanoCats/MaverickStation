@@ -450,7 +450,7 @@
 	// Off the manifest, like crew who go to cryo
 	if(ishuman(body))
 		GLOB.manifest.remove(body.real_name)
-	qdel(body)
+	amas_remove_body(body)
 
 /// Asks each task type, in priority order, for a job. Returns a new task or null.
 /// With stop_at_type, only the task types listed before that one are asked.
@@ -669,6 +669,14 @@
 	if(move_loop)
 		qdel(move_loop)
 	move_loop = null
+
+/// Takes a unit's body out of the round. Someone playing it, like an admin who took it over, goes to ghost first instead of being deleted along with it.
+/proc/amas_remove_body(mob/living/body)
+	if(QDELETED(body))
+		return
+	if(body.key)
+		body.ghostize(FALSE)
+	qdel(body)
 
 /// Walks back home and parks there
 /datum/amas_brain/proc/go_home()

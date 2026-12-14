@@ -245,7 +245,7 @@
 				log_game("AMAS: the strike shuttle is away.")
 				for(var/mob/living/member in crew_bodies())
 					if(is_aboard(member))
-						qdel(member)
+						amas_remove_body(member)
 				qdel(src)
 
 /// Everyone still around who came on this shuttle
