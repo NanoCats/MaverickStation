@@ -230,3 +230,35 @@
 	avoid_turf = null
 	stop_moving()
 	return TRUE
+
+/**
+ * Adrift: floating in open space with nothing to hold on to and nothing to push off. No route reaches anywhere from
+ * there, so the unit stops trying jobs, calls engineering for a pickup once, and notes it in the log so we learn how it
+ * got out there. A unit with thrusters, or with lattice or a wall in reach, is not adrift.
+ */
+/datum/amas_brain
+	/// When we found ourselves adrift, or 0
+	var/adrift_since = 0
+	/// Whether we already called for a pickup this time
+	var/adrift_called = FALSE
+
+/// Returns TRUE while we are adrift, so no job is tried
+/datum/amas_brain/proc/check_adrift()
+	var/turf/here = get_turf(body)
+	if(isnull(here) || !isspaceturf(here) || (locate(/obj/structure/lattice) in here) || body.buckled || body.pulledby || body.Process_Spacemove(NONE))
+		adrift_since = 0
+		adrift_called = FALSE
+		return FALSE
+	if(!adrift_since)
+		adrift_since = world.time
+		return FALSE
+	if(world.time - adrift_since < AMAS_STUCK_TIME * 3)
+		return FALSE
+	stop_moving()
+	if(!adrift_called)
+		adrift_called = TRUE
+		log_activity("Adrift in open space at [amas_note_where(body)]. Calling for a pickup.")
+		amas_note("ADRIFT [amas_note_who(body)] at [amas_note_where(body)], last job: [current_task ? current_task.describe() : "none"]")
+		set_doing("Adrift in space, waiting for a pickup")
+		SSamas.dispatch_radio(body, "[body.name] adrift in space near [get_area_name(here, TRUE)], requesting a pickup.", RADIO_CHANNEL_ENGINEERING)
+	return TRUE

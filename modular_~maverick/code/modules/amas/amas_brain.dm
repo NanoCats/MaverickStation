@@ -319,6 +319,9 @@
 	if(check_doze())
 		return
 
+	if(check_adrift())
+		return
+
 	// Cut off: still fight back, but try no paths until the wait is over
 	if(world.time < stranded_until)
 		if(!check_knocked_loose())
