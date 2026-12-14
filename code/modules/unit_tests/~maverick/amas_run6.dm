@@ -213,3 +213,38 @@
 		TEST_ASSERT(icon_exists(part.icon_static, state), "The AMAS Unit [zone] has no [state] sprite.")
 		TEST_ASSERT(icon_exists(part.icon_static, "[state]_e"), "The AMAS Unit [zone] has no glow sprite.")
 		TEST_ASSERT(icon_exists(part.icon, initial(part.icon_state)), "The loose AMAS Unit [zone] has no item sprite.")
+
+/// A cable run out in space follows the catwalks already laid, rather than turning bare lattice into new ones
+/datum/unit_test/amas_cable_follows_catwalks
+	var/list/changed_turfs = list()
+
+/datum/unit_test/amas_cable_follows_catwalks/Run()
+	var/turf/origin = run_loc_floor_bottom_left
+	var/turf/from_spot = origin
+	var/turf/to_spot = locate(origin.x + 2, origin.y, origin.z)
+	var/turf/lattice_spot = locate(origin.x + 1, origin.y, origin.z)
+	var/list/turf/catwalk_spots = list(locate(origin.x, origin.y + 1, origin.z), locate(origin.x + 1, origin.y + 1, origin.z), locate(origin.x + 2, origin.y + 1, origin.z))
+	for(var/turf/spot as anything in list(lattice_spot) + catwalk_spots)
+		changed_turfs[spot] = spot.type
+		spot.ChangeTurf(/turf/open/space)
+	allocate(/obj/structure/lattice, lattice_spot)
+	for(var/turf/spot as anything in catwalk_spots)
+		allocate(/obj/structure/lattice/catwalk, spot)
+	var/obj/structure/cable/from_cable = amas_test_cable(from_spot)
+	var/obj/structure/cable/to_cable = amas_test_cable(to_spot)
+	TEST_ASSERT_NOTEQUAL(from_cable.powernet, to_cable.powernet, "The two ends started on one powernet.")
+	var/list/turf/gap = amas_find_cable_gap(from_cable.powernet, list(to_cable.powernet), eva = TRUE)
+	TEST_ASSERT_NOTNULL(gap, "No cable run was found along the catwalks.")
+	TEST_ASSERT(!(lattice_spot in gap), "The run went over bare lattice when a catwalk ran a tile around it.")
+	TEST_ASSERT_EQUAL(length(gap), 3, "The run along the catwalks was [length(gap)] tiles, not 3.")
+
+/datum/unit_test/amas_cable_follows_catwalks/Destroy()
+	for(var/turf/spot as anything in changed_turfs)
+		spot.ChangeTurf(changed_turfs[spot])
+	return ..()
+
+/datum/unit_test/amas_cable_follows_catwalks/proc/amas_test_cable(turf/spot)
+	var/obj/structure/cable/cable = allocate(/obj/structure/cable, spot)
+	var/datum/powernet/net = new()
+	net.add_cable(cable)
+	return cable

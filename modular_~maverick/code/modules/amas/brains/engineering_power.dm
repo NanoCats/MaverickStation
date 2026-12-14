@@ -19,7 +19,9 @@
 		return null
 	var/list/came_from = list()
 	var/list/depth = list()
-	var/list/queue = list()
+	var/list/cost = list()
+	// Tiles waiting to be looked at, bucketed by what it costs to reach them, cheapest first
+	var/list/buckets = list(list())
 	for(var/obj/structure/cable/cable as anything in from_net.cables)
 		if(!(cable.cable_layer & CABLE_LAYER_2))
 			continue
@@ -28,37 +30,56 @@
 			continue
 		came_from[start] = start
 		depth[start] = 0
-		queue += start
-	var/index = 1
-	while(index <= length(queue))
-		var/turf/current = queue[index++]
-		for(var/direction in GLOB.cardinals)
-			var/turf/next = get_step(current, direction)
-			if(isnull(next) || came_from[next])
+		cost[start] = 0
+		buckets[1] += start
+	var/bucket_index = 1
+	while(bucket_index <= length(buckets))
+		var/list/bucket = buckets[bucket_index]
+		for(var/turf/current as anything in bucket)
+			// Reached more cheaply since it was queued here
+			if(cost[current] != bucket_index - 1)
 				continue
-			var/datum/powernet/found_net = amas_cable_net(next)
-			if(found_net)
-				if(!(found_net in to_nets))
+			for(var/direction in GLOB.cardinals)
+				var/turf/next = get_step(current, direction)
+				if(isnull(next) || next == came_from[current])
 					continue
-				// Joined up. Walk back to the first net for the tiles that need cable.
-				var/list/gap = list()
-				var/turf/step_back = current
-				while(came_from[step_back] != step_back)
-					gap.Insert(1, step_back)
-					step_back = came_from[step_back]
-				return gap
-			if(depth[current] >= max_length || isclosedturf(next))
-				continue
-			if(eva)
-				// Out at an array, cable goes along the catwalks over open space, never across plating
-				if(!isspaceturf(next) || !amas_cable_spot(next) || !amas_eva_walkable(next) || amas_touches_other_net(next, from_net, to_nets))
+				var/datum/powernet/found_net = amas_cable_net(next)
+				if(found_net)
+					if(!(found_net in to_nets))
+						continue
+					// Joined up. Walk back to the first net for the tiles that need cable.
+					var/list/gap = list()
+					var/turf/step_back = current
+					while(came_from[step_back] != step_back)
+						gap.Insert(1, step_back)
+						step_back = came_from[step_back]
+					return gap
+				if(depth[current] >= max_length || isclosedturf(next))
 					continue
-			else if(!next.can_have_cabling())
-				continue
-			came_from[next] = current
-			depth[next] = depth[current] + 1
-			queue += next
+				if(eva)
+					// Out at an array, cable goes along the catwalks over open space, never across plating
+					if(!isspaceturf(next) || !amas_cable_spot(next) || !amas_eva_walkable(next) || amas_touches_other_net(next, from_net, to_nets))
+						continue
+				else if(!next.can_have_cabling())
+					continue
+				var/new_cost = cost[current] + amas_cable_step_cost(next)
+				if(!isnull(cost[next]) && cost[next] <= new_cost)
+					continue
+				came_from[next] = current
+				depth[next] = depth[current] + 1
+				cost[next] = new_cost
+				while(length(buckets) <= new_cost)
+					buckets += list(list())
+				buckets[new_cost + 1] += next
+		bucket_index++
 	return null
+
+/**
+ * What a tile costs in a cable run. A catwalk that is already there costs one. Bare lattice that needs a rod first costs
+ * more, so a run follows the catwalks laid out for it, the way a person would, unless going round them is far longer.
+ */
+/proc/amas_cable_step_cost(turf/spot)
+	return amas_needs_catwalk(spot) ? 4 : 1
 
 /// The powernet of the cable on a tile's default layer, or null
 /proc/amas_cable_net(turf/spot)
