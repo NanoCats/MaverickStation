@@ -248,3 +248,16 @@
 	var/datum/powernet/net = new()
 	net.add_cable(cable)
 	return cable
+
+/// A security cyborg has an energy gun with a disable and a kill mode again, not a disabler alone
+/datum/unit_test/amas_secborg_egun
+
+/datum/unit_test/amas_secborg_egun/Run()
+	var/mob/living/silicon/robot/model/security/borg = allocate(/mob/living/silicon/robot/model/security)
+	var/obj/item/gun/energy/gun = amas_cyborg_gun(borg, TRUE)
+	TEST_ASSERT_NOTNULL(gun, "The security cyborg has no gun.")
+	TEST_ASSERT(amas_gun_has_mode(gun, TRUE), "The security cyborg's gun has no kill mode.")
+	TEST_ASSERT(amas_gun_has_mode(gun, FALSE), "The security cyborg's gun has no disable mode.")
+	amas_set_gun_mode(gun, TRUE)
+	var/obj/item/ammo_casing/energy/shot = gun.ammo_type[gun.select]
+	TEST_ASSERT(shot.harmful, "Setting the security cyborg's gun to kill left it on disable.")
