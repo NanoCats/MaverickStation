@@ -334,11 +334,11 @@
 	oven.id = "amas_disposal_test"
 	oven.setDir(SOUTH)
 	var/obj/machinery/button/crematorium/igniter = allocate(/obj/machinery/button/crematorium, locate(start.x + 4, start.y + 2, start.z))
+	// Built in the round, a button starts open and empty. Close it up with its controller in, like one mapped in.
 	igniter.id = oven.id
-	if(!igniter.initialized_button)
-		igniter.setup_device()
-	var/obj/item/assembly/control/controller = igniter.device
-	controller?.id = oven.id
+	igniter.device = new /obj/item/assembly/control/crematorium(igniter)
+	igniter.setup_device()
+	igniter.set_panel_open(FALSE)
 	igniter.set_machine_stat(igniter.machine_stat & ~NOPOWER)
 
 	disposal.do_job(officer.body)
