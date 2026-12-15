@@ -634,9 +634,11 @@
 			INVOKE_ASYNC(src, PROC_REF(give_up), target, TRUE)
 			return
 
-/datum/amas_brain/proc/on_loop_deleted()
+/datum/amas_brain/proc/on_loop_deleted(datum/move_loop/has_target/jps/source)
 	SIGNAL_HANDLER
 	move_loop = null
+	// The loop empties its callback list only after this signal, so drop its search a moment later
+	addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(amas_cancel_pathfinds), source.on_finish_callbacks), 0)
 
 /// Counts a failed attempt to reach the target. Past AMAS_MAX_PATH_FAILURES we drop the job. A hopeless target, like one past lava, is dropped at once.
 /datum/amas_brain/proc/give_up(atom/target, hopeless = FALSE)
@@ -697,7 +699,9 @@
 
 /datum/amas_brain/proc/stop_moving()
 	if(move_loop)
+		var/list/waiting = move_loop.on_finish_callbacks
 		qdel(move_loop)
+		amas_cancel_pathfinds(waiting)
 	move_loop = null
 
 /// Takes a unit's body out of the round. Someone playing it, like an admin who took it over, goes to ghost first instead of being deleted along with it.

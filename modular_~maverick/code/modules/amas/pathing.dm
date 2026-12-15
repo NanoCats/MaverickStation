@@ -158,6 +158,8 @@
 	if(isnull(step) || isnull(move_loop))
 		return null
 	var/list/path = move_loop.movement_path
+	if(!length(path))
+		return null
 	var/index = path.Find(step)
 	if(!index || index >= length(path))
 		return null
@@ -292,6 +294,8 @@
 	/// Times a unit was seen standing still for a route, and times one was seen walking, since the last count
 	var/path_stalled_seen = 0
 	var/path_walking_seen = 0
+	/// Route searches we dropped because the unit no longer wanted them
+	var/path_cancelled = 0
 	/// The last full count, as text for the panel
 	var/path_report = "No routes yet."
 
@@ -304,10 +308,23 @@
 /datum/controller/subsystem/amas/proc/count_path_stats()
 	var/seen = path_stalled_seen + path_walking_seen
 	var/average = path_requests ? path_wait_total / path_requests : 0
-	path_report = "Routes: [path_requests] planned, [path_repaths] replanned on the way. Wait for a route: [round(average / 10, 0.01)]s on average, [round(path_wait_longest / 10, 0.01)]s at worst. Time walking units spent standing still for a route: [seen ? round(path_stalled_seen / seen * 100) : 0]%. Pathfinder queue: [length(SSpathfinder.active_pathing)]."
+	path_report = "Routes: [path_requests] planned, [path_repaths] replanned on the way. Wait for a route: [round(average / 10, 0.01)]s on average, [round(path_wait_longest / 10, 0.01)]s at worst. Time walking units spent standing still for a route: [seen ? round(path_stalled_seen / seen * 100) : 0]%. Pathfinder queue: [length(SSpathfinder.active_pathing)]. Dropped searches nobody needed: [path_cancelled]."
 	path_requests = 0
 	path_repaths = 0
 	path_wait_total = 0
 	path_wait_longest = 0
 	path_stalled_seen = 0
 	path_walking_seen = 0
+	path_cancelled = 0
+
+/**
+ * Drops route searches nobody is waiting for any more. A move loop shares its callback list with its pending search,
+ * and deleting the loop only empties that list, so the search would keep eating pathfinder time for nothing.
+ */
+/proc/amas_cancel_pathfinds(list/callbacks)
+	if(isnull(callbacks))
+		return
+	for(var/datum/pathfind/search as anything in SSpathfinder.active_pathing)
+		if(search.on_finish == callbacks)
+			SSamas.path_cancelled++
+			qdel(search)
