@@ -500,6 +500,12 @@
 #define AMAS_HULL_SAFE_PRESSURE (ONE_ATMOSPHERE * 0.8)
 /// Hull fault: plating where the blueprints had a tiled floor. Refit work, done once the room holds air.
 #define AMAS_HULL_TILE "tile"
+/// Engineer tools: hand tools, sheets and floor tiles
+#define AMAS_TOOLS_HAND 0
+/// Engineer tools: an RCD, once science researched it
+#define AMAS_TOOLS_RCD 1
+/// Engineer tools: an RCD with the silo link upgrade
+#define AMAS_TOOLS_SILO_RCD 2
 /// Station rooms with an air or fire alarm at once that count as severe damage, worth an Orange alert
 #define AMAS_DAMAGE_ALARM_AREAS 5
 /// A blast with at least this heavy impact range counts as severe damage on its own
