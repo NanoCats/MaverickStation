@@ -51,8 +51,8 @@ GLOBAL_LIST_EMPTY(amas_macros)
 	/// The last incoming message, so a repeated line is counted instead of written again
 	var/last_message
 	var/last_message_repeats = 0
-	/// The world.time of the last click written, so its result can point back at it
-	var/last_click_t
+	/// Unique within one recording, including clicks on the same tick.
+	var/click_sequence = 0
 
 /datum/amas_macro/New(client/owner, title, mob/watched, client/requester)
 	src.owner = owner
@@ -81,7 +81,7 @@ GLOBAL_LIST_EMPTY(amas_macros)
 		"round_minutes" = round(world.time / (1 MINUTES), 0.1),
 		"me" = describe_me(),
 		"recorded_by" = (requester && requester != owner) ? requester.key : null,
-		"notes" = "Clicks are written before they happen. say and emote events carry what the person said in character. A result event follows when the target, what I hold or where I stand changed, with for_t pointing back at its click. ui events carry the tgui action, its params and the UI data that changed. msg and balloon events are what the game told me: examine text, feedback, errors and what people nearby said. timed events are progress bars and how they ended, with the target's state before and after. admin events and admin = true mark an admin stepping in, like spawning something, so they are not part of the method.",
+		"notes" = "Clicks are written before they happen. say and emote events carry what the person said in character. A result event follows when the target, what I hold or where I stand changed, with action_id matching its click and for_t giving the original timestamp. ui events carry the tgui action, its params and the UI data that changed. msg and balloon events are what the game told me: examine text, feedback, errors and what people nearby said. timed events are progress bars and how they ended, with the target's state before and after. admin events and admin = true mark an admin stepping in, like spawning something, so they are not part of the method.",
 	))
 
 /datum/amas_macro/Destroy(force)
@@ -237,6 +237,7 @@ GLOBAL_LIST_EMPTY(amas_macros)
 	var/obj/item/held = watched?.get_active_held_item()
 	var/list/event = list(
 		"ev" = "click",
+		"action_id" = ++click_sequence,
 		"button" = button,
 		"mods" = mods,
 		"target" = describe(object),
@@ -250,15 +251,14 @@ GLOBAL_LIST_EMPTY(amas_macros)
 	if(env)
 		event["env"] = env
 	write(event)
-	last_click_t = event["t"]
 	var/list/before = isatom(object) && !istype(object, /atom/movable/screen) ? state_of(object) : null
-	addtimer(CALLBACK(src, PROC_REF(note_result), WEAKREF(object), before, WEAKREF(held), get_turf(watched)), AMAS_MACRO_RESULT_DELAY)
+	addtimer(CALLBACK(src, PROC_REF(note_result), event["action_id"], event["t"], WEAKREF(object), before, WEAKREF(held), get_turf(watched)), AMAS_MACRO_RESULT_DELAY)
 
 /// Writes what a click changed, if anything did.
-/datum/amas_macro/proc/note_result(datum/weakref/object_ref, list/before, datum/weakref/held_ref, turf/stood)
+/datum/amas_macro/proc/note_result(action_id, clicked_at, datum/weakref/object_ref, list/before, datum/weakref/held_ref, turf/stood)
 	if(stopped)
 		return
-	var/list/event = list("ev" = "result", "for_t" = last_click_t)
+	var/list/event = list("ev" = "result", "for_t" = clicked_at, "action_id" = action_id)
 	var/atom/object = object_ref?.resolve()
 	if(before)
 		if(QDELETED(object))
@@ -274,7 +274,7 @@ GLOBAL_LIST_EMPTY(amas_macros)
 		event["now_holding"] = describe_item(now_held)
 	if(watched && get_turf(watched) != stood)
 		event["moved_to"] = list(watched.x, watched.y, watched.z)
-	if(length(event) > 2)
+	if(length(event) > 3)
 		write(event)
 
 /// Called from /datum/tgui/on_act_message with the UI data from before and after.
