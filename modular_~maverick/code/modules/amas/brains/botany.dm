@@ -17,6 +17,7 @@
 	name = "Botanist automaton"
 	department = DEPARTMENT_SERVICE
 	task_types = list(
+		/datum/amas_task/fuel_biomass,
 		/datum/amas_task/harvest_tray,
 		/datum/amas_task/clear_dead_tray,
 		/datum/amas_task/tend_tray,
@@ -434,11 +435,12 @@ GLOBAL_LIST_INIT(amas_crop_words, list(
 	var/list/targets = botanist.get_crop_targets()
 	var/list/stock = amas_kitchen_stock(targets)
 	var/list/ripe = list()
+	var/needs_fuel = botanist.biomass_destination()
 	for(var/obj/machinery/hydroponics/tray as anything in amas_farm_trays(brain.body.z))
 		if(!amas_tray_harvestable(tray))
 			continue
 		var/crop = amas_crop_for_seed(tray.myseed)
-		if(!targets[crop] || stock[crop] < targets[crop])
+		if(!targets[crop] || stock[crop] < targets[crop] || (needs_fuel && tray.myseed.product == amas_crop_product(crop)))
 			ripe += tray
 	return ripe
 
@@ -463,7 +465,7 @@ GLOBAL_LIST_INIT(amas_crop_words, list(
 	// A second botanist may have filled the order during the walk.
 	var/crop = amas_crop_for_seed(tray.myseed)
 	var/list/targets = botanist.get_crop_targets()
-	if(targets[crop] && amas_kitchen_stock(targets)[crop] >= targets[crop])
+	if(targets[crop] && amas_kitchen_stock(targets)[crop] >= targets[crop] && !(botanist.biomass_destination() && tray.myseed.product == amas_crop_product(crop)))
 		return
 	var/plant_name = tray.myseed.plantname
 	botanist.keep_seed_from(tray)
@@ -664,17 +666,23 @@ GLOBAL_LIST_INIT(amas_crop_words, list(
 		return list()
 	return ..()
 
-/// The kitchen's fridge comes first, even when the one in hydroponics is closer
+/// Prefer the kitchen, then balance deliveries across working fridges in that department.
 /datum/amas_task/deliver_produce/pick_target()
+	var/best_load = INFINITY
 	for(var/obj/machinery/smartfridge/fridge as anything in get_candidates())
-		if(brain.is_reachable(fridge) && needs_job(fridge))
+		if(!brain.is_reachable(fridge) || !needs_job(fridge))
+			continue
+		var/load_fraction = fridge.visible_items() / fridge.max_n_of_items
+		if(!amas_in_kitchen(fridge))
+			load_fraction += 1
+		if(load_fraction < best_load)
 			target = fridge
-			return TRUE
-	return FALSE
+			best_load = load_fraction
+	return !isnull(target)
 
 /datum/amas_task/deliver_produce/needs_job(obj/machinery/smartfridge/fridge)
 	var/datum/amas_brain/botany/botanist = brain
-	if(!istype(fridge) || fridge.machine_stat || fridge.visible_items() >= fridge.max_n_of_items)
+	if(!istype(fridge) || fridge.machine_stat || fridge.panel_open || fridge.visible_items() >= fridge.max_n_of_items)
 		return FALSE
 	return istype(botanist) && length(botanist.carried_produce())
 
@@ -706,3 +714,138 @@ GLOBAL_LIST_INIT(amas_crop_words, list(
 
 #undef BOTANY_FETCH_SEED
 #undef BOTANY_PLANT_SEED
+
+/// Biomass has no hard capacity. Stock a working reserve, then leave ripe crops on the vine.
+#define AMAS_BIOMASS_RESERVE 200
+#define AMAS_BIOMASS_BATCH 5
+
+/datum/amas_brain/botany/proc/biomass_destination()
+	var/obj/machinery/biogenerator/best
+	var/list/claimed = SSamas.claimed_targets(/datum/amas_task/fuel_biomass, src)
+	for(var/obj/machinery/biogenerator/machine as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/biogenerator))
+		if(machine.z != body.z || !is_station_level(machine.z) || claimed[machine] || !is_reachable(machine))
+			continue
+		if(!amas_biomass_ready(machine))
+			continue
+		if(!best || machine.biomass < best.biomass || (machine.biomass == best.biomass && get_dist(body, machine) < get_dist(body, best)))
+			best = machine
+	return best
+
+/// Do not start a batch someone else loaded. Portable printers may operate unanchored.
+/proc/amas_biomass_ready(obj/machinery/biogenerator/machine)
+	if(QDELETED(machine) || !isturf(machine.loc) || machine.machine_stat || machine.panel_open || machine.processing)
+		return FALSE
+	if(istype(get_area(machine), /area/station/service/hydroponics/garden) || (!amas_in_hydroponics(machine) && !amas_in_kitchen(machine)))
+		return FALSE
+	return machine.biomass < AMAS_BIOMASS_RESERVE && machine.max_items > 0 && !machine.get_content_count()
+
+/// Count physical stock in working fridges and our own bag. Never rely on another worker's delivery.
+/datum/amas_brain/botany/proc/spare_produce(atom/source)
+	var/list/spares = list()
+	var/list/targets = get_crop_targets()
+	var/list/holders = list()
+	var/obj/item/storage/bag/plants/bag = get_bag()
+	if(!bag || !source)
+		return spares
+	holders += bag
+	for(var/obj/machinery/smartfridge/fridge as anything in amas_produce_fridges(body.z))
+		if(!fridge.machine_stat && !fridge.panel_open)
+			holders += fridge
+	if(!(source in holders))
+		return spares
+	var/list/counts = list()
+	for(var/atom/holder as anything in holders)
+		for(var/obj/item/food/grown/produce in holder)
+			counts[produce.type] += 1
+	for(var/obj/item/food/grown/produce in source)
+		if(!produce.reagents?.get_reagent_amount(/datum/reagent/consumable/nutriment, type_check = REAGENT_PARENT_TYPE))
+			continue
+		for(var/crop in targets)
+			if(produce.type != amas_crop_product(crop))
+				continue
+			if(counts[produce.type] > targets[crop])
+				spares += produce
+				counts[produce.type]--
+			break
+		if(length(spares) >= AMAS_BIOMASS_BATCH)
+			break
+	return spares
+
+/datum/amas_task/fuel_biomass
+	name = "Feeding a biogenerator"
+	work_time = AMAS_BOTANY_WORK_TIME
+
+/datum/amas_task/fuel_biomass/pick_target()
+	var/datum/amas_brain/botany/botanist = brain
+	var/obj/item/storage/bag/plants/bag = botanist.get_bag()
+	if(!bag)
+		return FALSE
+	var/obj/machinery/biogenerator/machine = botanist.biomass_destination()
+	if(!machine)
+		return FALSE
+	if(length(botanist.spare_produce(bag)))
+		target = machine
+		return TRUE
+	if(length(botanist.carried_produce()))
+		return FALSE
+	var/list/claimed = SSamas.claimed_targets(type, brain)
+	for(var/obj/machinery/smartfridge/fridge as anything in amas_produce_fridges(brain.body.z))
+		if(amas_in_hydroponics(fridge) && !claimed[fridge] && brain.is_reachable(fridge) && length(botanist.spare_produce(fridge)))
+			target = fridge
+			return TRUE
+	return FALSE
+
+/datum/amas_task/fuel_biomass/needs_job(atom/candidate)
+	var/datum/amas_brain/botany/botanist = brain
+	if(!botanist.get_bag() || candidate.z != brain.body.z)
+		return FALSE
+	if(istype(candidate, /obj/machinery/smartfridge))
+		var/obj/machinery/smartfridge/fridge = candidate
+		return amas_in_hydroponics(fridge) && !fridge.machine_stat && !fridge.panel_open
+	return istype(candidate, /obj/machinery/biogenerator) && amas_biomass_ready(candidate)
+
+/datum/amas_task/fuel_biomass/describe()
+	return istype(target, /obj/machinery/smartfridge) ? "collecting surplus produce from [target]" : "loading surplus produce into [target]"
+
+/datum/amas_task/fuel_biomass/start_job(mob/living/worker)
+	worker.visible_message(span_notice("[worker] starts [describe()]."))
+
+/datum/amas_task/fuel_biomass/do_job(mob/living/worker)
+	if(QDELETED(target) || !worker.Adjacent(target) || !needs_job(target))
+		return
+	var/datum/amas_brain/botany/botanist = brain
+	var/obj/item/storage/bag/plants/bag = botanist.get_bag()
+	var/loaded = 0
+	if(istype(target, /obj/machinery/smartfridge))
+		var/obj/machinery/smartfridge/fridge = target
+		if(!botanist.biomass_destination())
+			return
+		for(var/obj/item/food/grown/produce as anything in botanist.spare_produce(fridge))
+			if(!bag.atom_storage.attempt_insert(produce, worker, messages = FALSE))
+				break
+			fridge.use_energy(fridge.active_power_usage)
+			loaded++
+		if(loaded)
+			if(fridge.vend_sound)
+				playsound(fridge, fridge.vend_sound, 50, TRUE)
+			fridge.update_appearance()
+			worker.visible_message(span_notice("[worker] bags [loaded] surplus crops from [fridge]."))
+		else
+			brain.skip_until[REF(fridge)] = world.time + AMAS_CANCEL_SKIP_TIME
+		return
+	var/obj/machinery/biogenerator/machine = target
+	for(var/obj/item/food/grown/produce as anything in botanist.spare_produce(bag))
+		if(loaded >= machine.max_items)
+			break
+		if(bag.atom_storage.attempt_remove(produce, machine))
+			loaded++
+	if(!loaded)
+		brain.skip_until[REF(machine)] = world.time + AMAS_CANCEL_SKIP_TIME
+		return
+	machine.get_content_count()
+	machine.start_process()
+	worker.visible_message(span_notice("[worker] empties [loaded] surplus crops into [machine]."))
+	brain.log_activity("Loaded [loaded] crops into [machine] in [get_area_name(machine, TRUE)].")
+
+#undef AMAS_BIOMASS_BATCH
+#undef AMAS_BIOMASS_RESERVE
