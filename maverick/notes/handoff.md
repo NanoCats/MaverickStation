@@ -14,6 +14,14 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-15 codex/flowers-test Production wing playtest corrections
+Done: 2043dda7 on the combined branch, also 21f3d515 on codex/lavaland-boulder-line. These supersede the layout, relay and payout details below. Take one copy. The station boulder conveyor and its switch retire at round start. The production wing has a gap after the matrix, the refinery at (156,40), then the smelter at (157,39) facing south. Removed two intake belts and the bin. A wrench now releases the relay. Anchored processors on the same deck and in the same area can use it. The old three-tile radius missed the moved smelter. Examine the console for individual processor output and swipe to choose a point amount.
+Checked: BYOND 516.1689 with CBT and UNIT_TESTS compiled with zero errors and four existing warnings. Include checks passed. Compared six modified map tiles, checked conveyor groups on 15 station maps and verified the recolored GPS sprite including both working frames. An isolated BYOND harness with stubbed surroundings checked belt cleanup, moving the relay, indicator changes and partial, stale and repeated claims.
+Not checked: A live Delta round and the full unit suite. The previous emulated server retry stalled during startup.
+Decisions: The two-frame blue light indicates an active silo connection. A machine can still output sheets when the silo rejects a deposit. Moving the relay into another area transfers coverage there.
+Waiting on: Start a fresh Delta round. Check Cargo after round start, then run a mixed boulder, partially withdraw points and move the relay with a wrench.
+Next: Keep the station ore redemption machine and silo unchanged. The sprite generator is in tools/maverick_icons/material_relay.dme.
+
 ## 2026-12-15 codex/flowers-test Lavaland production, working botanists and recording integrity
 Done: Integrated three independent branches based on playtest d20efe05. Use this branch as a combined test, or take the three feature branches below individually. Do not apply both sets.
 
