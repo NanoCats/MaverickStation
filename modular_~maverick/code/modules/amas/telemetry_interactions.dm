@@ -107,6 +107,7 @@
 	if(!interaction_log_path)
 		return
 	amas_note("SNAPSHOT [length(all_brains())] units, [dozing_count] on standby, brains cost [round(think_ms_per_second, 0.01)] ms/s")
+	amas_note("  [path_report]")
 	var/list/looping = list()
 	for(var/datum/amas_brain/brain as anything in all_brains())
 		var/recent = brain.recent_give_ups()

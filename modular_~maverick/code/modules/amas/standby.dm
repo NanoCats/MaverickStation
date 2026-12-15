@@ -99,6 +99,7 @@
 	for(var/datum/amas_brain/brain as anything in all_brains())
 		if(brain.dozing)
 			dozing_count++
+	count_path_stats()
 	note_snapshot()
 
 // Dispatchers and strike teams never stand by, and calls for security and medical cannot wait long

@@ -786,3 +786,45 @@
 	SSamas.ai_core = old_core
 	old_core = null
 	return ..()
+
+/// Engineers work with what the station has researched: hands at first, then a printed RCD with the silo link, and a holofan
+/datum/unit_test/amas_engineer_gear
+	var/list/added = list()
+
+/datum/unit_test/amas_engineer_gear/Run()
+	var/datum/techweb/station_web = locate(/datum/techweb/science) in SSresearch.techwebs
+	TEST_ASSERT_NOTNULL(station_web, "No station techweb.")
+	var/obj/machinery/ore_silo/silo = GLOB.ore_silo_default
+	if(isnull(silo))
+		TEST_NOTICE(src, "This map has no ore silo to pay for gear.")
+		return
+	for(var/design_type in list(/datum/design/rcd_loaded, /datum/design/rcd_upgrade/silo_link, /datum/design/holosignatmos))
+		if(station_web.researched_designs[design_type])
+			continue
+		station_web.researched_designs[design_type] = TRUE
+		added += design_type
+	for(var/mat in list(/datum/material/iron, /datum/material/glass, /datum/material/silver, /datum/material/gold, /datum/material/titanium, /datum/material/bluespace))
+		silo.materials.insert_amount_mat(SHEET_MATERIAL_AMOUNT * 50, SSmaterials.get_material(mat))
+
+	var/datum/job/engineer_job = SSjob.get_job_type(/datum/job/station_engineer)
+	var/mob/living/carbon/human/engineer = create_amas_automaton(run_loc_floor_bottom_left, engineer_job)
+	allocated += engineer
+	var/datum/amas_brain/engineering/automaton/brain = new(engineer, run_loc_floor_bottom_left, null, engineer_job)
+	brain.paused = TRUE
+	var/iron_before = silo.materials.get_material_amount(/datum/material/iron)
+	TEST_ASSERT_EQUAL(brain.gear_up_engineer(), AMAS_TOOLS_SILO_RCD, "The engineer did not gear up to a silo linked RCD.")
+	var/obj/item/construction/rcd/rcd = locate() in engineer.get_all_contents()
+	TEST_ASSERT_NOTNULL(rcd, "No RCD was printed.")
+	TEST_ASSERT(rcd.construction_upgrades & RCD_UPGRADE_SILO_LINK, "The silo link was not fitted.")
+	TEST_ASSERT(brain.has_holofan(), "No holofan was printed.")
+	TEST_ASSERT(silo.materials.get_material_amount(/datum/material/iron) < iron_before, "The ore silo was not charged for the gear.")
+	var/iron_after = silo.materials.get_material_amount(/datum/material/iron)
+	brain.gear_up_engineer()
+	TEST_ASSERT_EQUAL(silo.materials.get_material_amount(/datum/material/iron), iron_after, "The engineer printed gear it already had.")
+	TEST_ASSERT(amas_hull_work_time(AMAS_HULL_WALL, AMAS_TOOLS_SILO_RCD) < amas_hull_work_time(AMAS_HULL_WALL, AMAS_TOOLS_HAND), "The RCD is no faster than hand tools.")
+
+/datum/unit_test/amas_engineer_gear/Destroy()
+	var/datum/techweb/station_web = locate(/datum/techweb/science) in SSresearch.techwebs
+	for(var/design_type in added)
+		station_web?.researched_designs -= design_type
+	return ..()

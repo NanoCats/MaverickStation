@@ -199,6 +199,8 @@
 	work_time = 3 SECONDS
 	/// What the target needs: an AMAS_HULL_ define, or AMAS_HULL_ALARM for a fire alarm
 	var/fault
+	/// The tools the worker has for this job, an AMAS_TOOLS_ define
+	var/tier = AMAS_TOOLS_HAND
 
 /datum/amas_task/seal_hull/get_candidates()
 	if(!length(SSamas.blast_zones) && !length(SSamas.leaking_rooms()))
@@ -256,13 +258,31 @@
 	return "Hull repair ([get_area_name(target, TRUE)])"
 
 /datum/amas_task/seal_hull/start_job(mob/living/worker)
+	if(fault != AMAS_HULL_ALARM)
+		tier = brain.gear_up_engineer()
+		work_time = amas_hull_work_time(fault, tier)
+		if(tier != AMAS_TOOLS_HAND)
+			brain.hold_tool(/obj/item/construction/rcd)
+	// A holofan over the hole keeps the room's air in while the work goes on
+	if(fault == AMAS_HULL_FLOOR && brain.has_holofan() && !(locate(/obj/structure/holosign/barrier/atmos) in target))
+		new /obj/structure/holosign/barrier/atmos(target)
+		worker.visible_message(span_notice("[worker] throws up a holofan over the breach."))
 	switch(fault)
 		if(AMAS_HULL_FLOOR)
-			worker.visible_message(span_notice("[worker] lays a lattice over the hole and starts fitting plating to it."))
+			if(tier == AMAS_TOOLS_HAND)
+				worker.visible_message(span_notice("[worker] lays a lattice over the hole and starts fitting plating to it."))
+			else
+				worker.visible_message(span_notice("[worker] aims [worker.p_their()] RCD at the hole."))
 		if(AMAS_HULL_WALL)
-			worker.visible_message(span_notice("[worker] clears the rubble and starts putting up a girder."))
+			if(tier == AMAS_TOOLS_HAND)
+				worker.visible_message(span_notice("[worker] clears the rubble and starts putting up a girder."))
+			else
+				worker.visible_message(span_notice("[worker] clears the rubble and aims [worker.p_their()] RCD at the gap."))
 		if(AMAS_HULL_WINDOW)
-			worker.visible_message(span_notice("[worker] starts fitting a grille and a window pane into the gap."))
+			if(tier == AMAS_TOOLS_HAND)
+				worker.visible_message(span_notice("[worker] starts fitting a grille and a window pane into the gap."))
+			else
+				worker.visible_message(span_notice("[worker] starts building a window into the gap with [worker.p_their()] RCD."))
 		if(AMAS_HULL_ALARM)
 			worker.visible_message(span_notice("[worker] checks the air in [get_area_name(target, TRUE)], then reaches for [target]."))
 	if(fault != AMAS_HULL_ALARM)
@@ -290,6 +310,8 @@
 			for(var/obj/structure/lattice/lattice in spot)
 				qdel(lattice)
 			spot.place_on_top(/turf/open/floor/plating, flags = CHANGETURF_INHERIT_AIR)
+			for(var/obj/structure/holosign/barrier/atmos/holofan in spot)
+				qdel(holofan)
 			worker.visible_message(span_notice("[worker] seals the hole with plating."))
 			brain.log_activity("Plated over a hole in the hull in [area_name].")
 		if(AMAS_HULL_WALL)
@@ -371,6 +393,8 @@
 	return "Refitting floor ([get_area_name(target, TRUE)])"
 
 /datum/amas_task/refit_hull/start_job(mob/living/worker)
+	var/tier = brain.gear_up_engineer()
+	work_time = amas_hull_work_time(AMAS_HULL_TILE, tier)
 	worker.visible_message(span_notice("[worker] lines up a floor tile over the bare plating."))
 
 /datum/amas_task/refit_hull/do_job(mob/living/worker)

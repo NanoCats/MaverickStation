@@ -291,6 +291,11 @@
 /datum/amas_brain/process(seconds_per_tick)
 	if(working)
 		return
+	if(move_loop)
+		if(waiting_on_path())
+			SSamas.path_stalled_seen++
+		else
+			SSamas.path_walking_seen++
 	if(!can_work())
 		stop_moving()
 		set_doing(body.stat == DEAD ? "Destroyed" : (body.client ? "Under player control" : "Out of action"))
@@ -609,11 +614,14 @@
 		give_up(target)
 		return
 	RegisterSignal(move_loop, COMSIG_MOVELOOP_JPS_FINISHED_PATHING, PROC_REF(on_path_finished))
+	RegisterSignal(move_loop, COMSIG_MOVELOOP_JPS_REPATH, PROC_REF(on_repath))
 	RegisterSignal(move_loop, COMSIG_QDELETING, PROC_REF(on_loop_deleted))
+	path_asked_at = world.time
 
 /datum/amas_brain/proc/on_path_finished(datum/move_loop/has_target/jps/source, list/path)
 	SIGNAL_HANDLER
 	var/atom/target = source.target
+	SSamas.note_path_wait(world.time - path_asked_at)
 	if(!length(path))
 		if(current_avoid_turf())
 			INVOKE_ASYNC(src, PROC_REF(detour_failed))
@@ -626,9 +634,11 @@
 			INVOKE_ASYNC(src, PROC_REF(give_up), target, TRUE)
 			return
 
-/datum/amas_brain/proc/on_loop_deleted()
+/datum/amas_brain/proc/on_loop_deleted(datum/move_loop/has_target/jps/source)
 	SIGNAL_HANDLER
 	move_loop = null
+	// The loop empties its callback list only after this signal, so drop its search a moment later
+	addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(amas_cancel_pathfinds), source.on_finish_callbacks), 0)
 
 /// Counts a failed attempt to reach the target. Past AMAS_MAX_PATH_FAILURES we drop the job. A hopeless target, like one past lava, is dropped at once.
 /datum/amas_brain/proc/give_up(atom/target, hopeless = FALSE)
@@ -689,7 +699,9 @@
 
 /datum/amas_brain/proc/stop_moving()
 	if(move_loop)
+		var/list/waiting = move_loop.on_finish_callbacks
 		qdel(move_loop)
+		amas_cancel_pathfinds(waiting)
 	move_loop = null
 
 /// Takes a unit's body out of the round. Someone playing it, like an admin who took it over, goes to ghost first instead of being deleted along with it.

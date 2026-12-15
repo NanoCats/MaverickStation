@@ -33,6 +33,7 @@ ADMIN_VERB(amas_control_panel, R_DEBUG, "AMAS Control Panel", "See every AMAS bo
 	var/list/data = list()
 	data["paused"] = SSamas.paused
 	data["round_time"] = round_timestamp()
+	data["pathing"] = SSamas.path_report
 	data["ladder"] = "Second wave: [SSamas.second_wave_choice]. Deathsquads: [SSamas.deathsquads_sent] sent, limit [SSamas.deathsquad_limit < 0 ? "none" : SSamas.deathsquad_limit]. Response timing: [SSamas.instant_response ? "instant, for combat tests" : "human, units take a moment to notice and outside help musters first"]."
 
 	var/list/departments = list()

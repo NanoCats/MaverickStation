@@ -10859,6 +10859,7 @@
 #include "modular_~maverick\code\modules\amas\brains\engineering_power.dm"
 #include "modular_~maverick\code\modules\amas\brains\engineering_repairs.dm"
 #include "modular_~maverick\code\modules\amas\brains\engineering_supermatter.dm"
+#include "modular_~maverick\code\modules\amas\brains\engineering_tools.dm"
 #include "modular_~maverick\code\modules\amas\brains\generic.dm"
 #include "modular_~maverick\code\modules\amas\brains\janitor.dm"
 #include "modular_~maverick\code\modules\amas\brains\medical.dm"
