@@ -1239,7 +1239,7 @@
 /obj/effect/turf_decal/trimline/brown/filled/line{
 	dir = 9
 	},
-/obj/structure/ore_box,
+/obj/machinery/bluespace_material_relay,
 /turf/open/floor/iron/dark,
 /area/mine/production)
 "gZ" = (
@@ -8008,7 +8008,10 @@
 /turf/open/misc/asteroid/basalt/lava_land_surface,
 /area/lavaland/surface/outdoors)
 "TD" = (
-/obj/machinery/bluespace_material_relay,
+/obj/machinery/conveyor{
+	dir = 1;
+	id = "mining_internal"
+	},
 /obj/effect/turf_decal/trimline/brown/filled/line{
 	dir = 1
 	},

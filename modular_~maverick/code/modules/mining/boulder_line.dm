@@ -54,9 +54,11 @@
 /obj/machinery/mineral/boulder_console/Initialize(mapload)
 	. = ..()
 	if(mapload && is_mining_level(z) && istype(get_area(src), /area/mine/production))
-		SSticker.OnRoundstart(CALLBACK(src, PROC_REF(retire_station_line)))
+		RegisterSignal(SSticker, COMSIG_TICKER_ROUND_STARTING, PROC_REF(retire_station_line))
 
-/obj/machinery/mineral/boulder_console/proc/retire_station_line()
+/obj/machinery/mineral/boulder_console/proc/retire_station_line(datum/source)
+	SIGNAL_HANDLER
+	UnregisterSignal(source, COMSIG_TICKER_ROUND_STARTING)
 	if(!(locate(/obj/machinery/brm) in range(2, src)))
 		return
 	if(length(processors()) < 2)
@@ -64,7 +66,7 @@
 	var/list/machines = SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/brm)
 	machines += SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/bouldertech/refinery)
 	for(var/obj/machinery/machine as anything in machines)
-		if(is_station_level(machine.z) && (locate(/obj/machinery/conveyor) in machine.loc))
+		if(is_station_level(machine.z) && ((locate(/obj/machinery/conveyor) in machine.loc) || istype(get_area(machine), /area/station/cargo/miningfoundry)))
 			qdel(machine)
 
 /obj/machinery/mineral/boulder_console/proc/processors()
@@ -89,7 +91,7 @@
 		if(vent.z == z && vent.tapped)
 			tapped++
 	var/status = "offline (local sheets)"
-	for(var/obj/machinery/bluespace_material_relay/relay in range(1, src))
+	for(var/obj/machinery/bluespace_material_relay/relay in range(2, src))
 		if(relay.online() && get_area(relay) == get_area(src))
 			status = "online"
 			break
