@@ -91,4 +91,13 @@
 	clear.do_job(automaton)
 	TEST_ASSERT(amas_tray_empty(tray), "The dead plant was not pulled.")
 	qdel(clear)
+	// Stock checks must not materialize a replacement for stolen or dropped equipment.
+	bag.forceMove(run_loc_floor_bottom_left)
+	allocated += bag
+	amas_kitchen_stock(brain.get_crop_targets())
+	TEST_ASSERT(isnull(brain.get_bag()), "A stock check conjured a replacement bag.")
+	TEST_ASSERT(!length(brain.carried_produce()), "The dropped bag was counted as carried.")
+	var/datum/amas_task/harvest_tray/without_bag = new(brain)
+	TEST_ASSERT(!length(without_bag.get_candidates()), "The botanist is harvesting without a bag.")
+	qdel(without_bag)
 	qdel(brain)

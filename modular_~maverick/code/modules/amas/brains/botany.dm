@@ -33,7 +33,13 @@
 	RegisterSignal(body, COMSIG_MOVABLE_HEAR, PROC_REF(on_hear))
 
 /datum/amas_brain/botany/setup_body()
-	get_bag()
+	if(get_bag())
+		return
+	var/obj/item/storage/bag/plants/bag = new(body.drop_location())
+	if(body.equip_to_storage(bag, ITEM_SLOT_BACK, indirect_action = TRUE))
+		return
+	if(!body.put_in_hands(bag))
+		log_activity("No room for a plant bag. Left it on the floor.")
 
 /// Botanists keep to hydroponics and the kitchen they supply. The public garden is not theirs.
 /datum/amas_brain/botany/get_patrol_area_types()
@@ -45,28 +51,27 @@
 			patrol_area_types += area_type
 	return length(patrol_area_types) ? patrol_area_types : ..()
 
-/// The plant bag the body carries its harvest and seeds in. A body that lost its bag gets a new one.
+/// Inventory queries must never replace a lost bag or its contents.
 /datum/amas_brain/botany/proc/get_bag()
-	var/obj/item/storage/bag/plants/bag = locate() in body.get_all_contents()
-	if(bag)
-		return bag
-	bag = new(body)
-	var/mob/living/carbon/human/automaton = body
-	if(istype(automaton) && !automaton.equip_to_storage(bag, ITEM_SLOT_BACK, indirect_action = TRUE) && !automaton.equip_to_slot_if_possible(bag, ITEM_SLOT_LPOCKET, disable_warning = TRUE) && !automaton.equip_to_slot_if_possible(bag, ITEM_SLOT_RPOCKET, disable_warning = TRUE))
-		bag.forceMove(body)
-	return bag
+	return locate(/obj/item/storage/bag/plants) in body.get_all_contents()
 
 /// The produce in the bag, waiting to go to the kitchen
 /datum/amas_brain/botany/proc/carried_produce()
 	var/list/produce = list()
-	for(var/obj/item/food/grown/item in get_bag())
+	var/obj/item/storage/bag/plants/bag = get_bag()
+	if(!bag)
+		return produce
+	for(var/obj/item/food/grown/item in bag)
 		produce += item
 	return produce
 
 /// A seed in the bag that grows this crop, or null
 /datum/amas_brain/botany/proc/find_kept_seed(crop)
 	var/product = amas_crop_product(crop)
-	for(var/obj/item/seeds/seed in get_bag())
+	var/obj/item/storage/bag/plants/bag = get_bag()
+	if(!bag)
+		return null
+	for(var/obj/item/seeds/seed in bag)
 		if(ispath(seed.product, product) && !(seed.seed_flags & NO_PLANTING))
 			return seed
 	return null
@@ -78,12 +83,14 @@
 		return
 	var/product = amas_crop_product(crop)
 	var/kept = 0
-	for(var/obj/item/seeds/seed in get_bag())
+	var/obj/item/storage/bag/plants/bag = get_bag()
+	if(!bag)
+		return null
+	for(var/obj/item/seeds/seed in bag)
 		if(ispath(seed.product, product))
 			kept++
 	if(kept >= AMAS_BOTANY_KEEP_SEEDS)
 		return
-	var/obj/item/storage/bag/plants/bag = get_bag()
 	var/obj/item/seeds/copy = tray.myseed.Copy()
 	copy.forceMove(body.drop_location())
 	if(!bag.atom_storage.attempt_insert(copy, body, override = TRUE, messages = FALSE))
@@ -383,7 +390,9 @@ GLOBAL_LIST_INIT(amas_crop_words, list(
 	var/list/stock = list()
 	var/list/holders = amas_produce_fridges()
 	for(var/datum/amas_brain/botany/botanist in SSamas.all_brains())
-		holders += botanist.get_bag()
+		var/obj/item/storage/bag/plants/bag = botanist.get_bag()
+		if(bag)
+			holders += bag
 	for(var/atom/holder as anything in holders)
 		for(var/obj/item/food/grown/produce in holder)
 			for(var/crop in crops)
@@ -419,7 +428,19 @@ GLOBAL_LIST_INIT(amas_crop_words, list(
 	work_time = AMAS_BOTANY_WORK_TIME
 
 /datum/amas_task/harvest_tray/get_candidates()
-	return amas_farm_trays(brain.body.z)
+	var/datum/amas_brain/botany/botanist = brain
+	if(!botanist.get_bag() || length(botanist.carried_produce()) >= AMAS_BOTANY_FULL_BAG)
+		return list()
+	var/list/targets = botanist.get_crop_targets()
+	var/list/stock = amas_kitchen_stock(targets)
+	var/list/ripe = list()
+	for(var/obj/machinery/hydroponics/tray as anything in amas_farm_trays(brain.body.z))
+		if(!amas_tray_harvestable(tray))
+			continue
+		var/crop = amas_crop_for_seed(tray.myseed)
+		if(!targets[crop] || stock[crop] < targets[crop])
+			ripe += tray
+	return ripe
 
 /datum/amas_task/harvest_tray/needs_job(obj/machinery/hydroponics/tray)
 	return amas_tray_harvestable(tray)
@@ -436,10 +457,17 @@ GLOBAL_LIST_INIT(amas_crop_words, list(
 	var/datum/amas_brain/botany/botanist = brain
 	if(!istype(tray) || !istype(botanist) || !amas_tray_harvestable(tray))
 		return
+	var/obj/item/storage/bag/plants/bag = botanist.get_bag()
+	if(!bag || length(botanist.carried_produce()) >= AMAS_BOTANY_FULL_BAG)
+		return
+	// A second botanist may have filled the order during the walk.
+	var/crop = amas_crop_for_seed(tray.myseed)
+	var/list/targets = botanist.get_crop_targets()
+	if(targets[crop] && amas_kitchen_stock(targets)[crop] >= targets[crop])
+		return
 	var/plant_name = tray.myseed.plantname
 	botanist.keep_seed_from(tray)
 	var/list/harvest = tray.myseed.harvest(worker)
-	var/obj/item/storage/bag/plants/bag = botanist.get_bag()
 	var/bagged = 0
 	// Food goes to the kitchen. Anything else the plant gives, like logs, is left by the tray for the crew.
 	for(var/obj/item/food/grown/produce in harvest)
@@ -534,7 +562,7 @@ GLOBAL_LIST_INIT(amas_crop_words, list(
 
 /datum/amas_task/plant_tray/pick_target()
 	var/datum/amas_brain/botany/botanist = brain
-	if(!istype(botanist))
+	if(!istype(botanist) || !botanist.get_bag())
 		return FALSE
 	var/wanted = botanist.pick_crop()
 	if(isnull(wanted) || !..())
@@ -579,11 +607,11 @@ GLOBAL_LIST_INIT(amas_crop_words, list(
 	var/datum/amas_brain/botany/botanist = brain
 	var/obj/machinery/vending/vendor = target
 	var/datum/data/vending_product/record = amas_seed_record(vendor, crop)
-	if(isnull(record))
+	var/obj/item/storage/bag/plants/bag = botanist.get_bag()
+	if(isnull(record) || !bag)
 		target = null
 		return
 	var/obj/item/seeds/seed = vendor.dispense(record, worker.drop_location())
-	var/obj/item/storage/bag/plants/bag = botanist.get_bag()
 	if(isnull(seed) || !bag.atom_storage.attempt_insert(seed, worker, override = TRUE, messages = FALSE))
 		target = null
 		return
