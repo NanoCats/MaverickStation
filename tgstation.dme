@@ -10981,6 +10981,7 @@
 #include "modular_~maverick\code\modules\maxtac\maxtac_ert.dm"
 #include "modular_~maverick\code\modules\maxtac\maxtac_gear.dm"
 #include "modular_~maverick\code\modules\maxtac\maxtac_outfit.dm"
+#include "modular_~maverick\code\modules\mining\boulder_line.dm"
 #include "modular_~maverick\code\modules\mining\crusher_reskin.dm"
 #include "modular_~maverick\code\modules\mob\blast_ear_protection.dm"
 #include "modular_~maverick\code\modules\mob\dead\new_player\admin_rejoin_character.dm"
