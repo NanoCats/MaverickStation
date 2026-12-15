@@ -3449,7 +3449,7 @@
 /turf/open/floor/plating/lavaland_atmos,
 /area/lavaland/surface/outdoors)
 "rH" = (
-/obj/machinery/bouldertech/refinery/smelter{
+/obj/machinery/bouldertech/refinery{
 	dir = 8
 	},
 /obj/machinery/conveyor{
@@ -3469,6 +3469,7 @@
 /turf/open/misc/asteroid/basalt/lava_land_surface,
 /area/lavaland/surface/outdoors)
 "rP" = (
+/obj/machinery/bouldertech/refinery/smelter,
 /obj/machinery/conveyor{
 	id = "mining_internal"
 	},
@@ -4757,10 +4758,6 @@
 /turf/open/floor/plating,
 /area/mine/maintenance/living/north)
 "zD" = (
-/obj/machinery/conveyor{
-	dir = 1;
-	id = "mining_internal"
-	},
 /obj/effect/turf_decal/loading_area{
 	dir = 1
 	},
@@ -7531,9 +7528,6 @@
 /turf/open/floor/plating,
 /area/mine/maintenance/public/south)
 "QI" = (
-/obj/machinery/bouldertech/refinery{
-	dir = 8
-	},
 /obj/machinery/conveyor{
 	dir = 4;
 	id = "mining_internal"
@@ -7641,7 +7635,6 @@
 /obj/effect/turf_decal/trimline/brown/filled/line{
 	dir = 5
 	},
-/obj/structure/closet/crate/bin,
 /turf/open/floor/iron/dark,
 /area/mine/production)
 "Rs" = (
@@ -8008,10 +8001,6 @@
 /turf/open/misc/asteroid/basalt/lava_land_surface,
 /area/lavaland/surface/outdoors)
 "TD" = (
-/obj/machinery/conveyor{
-	dir = 1;
-	id = "mining_internal"
-	},
 /obj/effect/turf_decal/trimline/brown/filled/line{
 	dir = 1
 	},

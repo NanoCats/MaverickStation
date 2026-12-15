@@ -1,0 +1,14 @@
+// Copy modular_skyrat/modules/kahraman_equipment/icons/gps_beacon.dmi beside this file in a scratch folder.
+// Run DreamMaker then DreamDaemon. Copy material_relay.dmi to modular_~maverick/icons/obj/machines.
+world/New()
+	var/icon/relay = icon('gps_beacon.dmi')
+	relay.SwapColor("#aa6300", "#0754b0")
+	relay.SwapColor("#522215", "#102344")
+	relay.SwapColor("#703f29", "#153b75")
+	relay.SwapColor("#b77931", "#1b62b8")
+	relay.SwapColor("#dca01b", "#2086df")
+	relay.SwapColor("#deb63d", "#369eff")
+	relay.SwapColor("#f8d860", "#70c9ff")
+	relay.SwapColor("#faf2d6", "#d6f4ff")
+	fcopy(relay,"material_relay.dmi")
+	shutdown()

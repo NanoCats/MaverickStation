@@ -1,14 +1,14 @@
 /// This link belongs to the relay, so removing or depowering it restores local sheet output.
 /obj/machinery/bluespace_material_relay
 	name = "bluespace material relay"
-	desc = "Routes nearby boulder machines to the station ore silo. Without a link, sheets come out locally."
-	icon = 'icons/obj/canisters.dmi'
-	icon_state = "holder_foam_extinguisher"
-	// Exchange warm and cool channels while retaining the housing's neutral shades.
-	color = list(0,0,1, 0,1,0, 1,0,0)
+	desc = "Transmits refined materials from boulder machines in this room to the station ore silo."
+	icon = 'modular_~maverick/icons/obj/machines/material_relay.dmi'
+	icon_state = "gps_beacon"
 	anchored = TRUE
 	density = TRUE
 	var/datum/remote_materials/link
+	/// Last displayed uplink state. The silo can connect or disappear independently of power.
+	var/showing_link = FALSE
 
 /obj/machinery/bluespace_material_relay/Initialize(mapload)
 	. = ..()
@@ -21,30 +21,66 @@
 /obj/machinery/bluespace_material_relay/proc/online()
 	return anchored && is_operational && !panel_open && !QDELETED(link?.silo) && !QDELETED(link.mat_container)
 
+/obj/machinery/bluespace_material_relay/process()
+	if(showing_link != online())
+		update_appearance(UPDATE_OVERLAYS)
+
+/obj/machinery/bluespace_material_relay/update_overlays()
+	. = ..()
+	showing_link = online()
+	if(showing_link)
+		. += "working"
+
+/obj/machinery/bluespace_material_relay/set_anchored(anchorvalue)
+	. = ..()
+	update_appearance(UPDATE_OVERLAYS)
+
+/obj/machinery/bluespace_material_relay/wrench_act(mob/living/user, obj/item/tool)
+	if(default_unfasten_wrench(user, tool) == SUCCESSFUL_UNFASTEN)
+		return ITEM_INTERACT_SUCCESS
+	return ITEM_INTERACT_BLOCKING
+
+/// The relay, processors and console share one room on one deck, regardless of spacing.
+/proc/boulder_line_equipment(atom/origin, machine_type)
+	var/list/equipment = list()
+	var/area/room = get_area(origin)
+	for(var/obj/machinery/machine as anything in SSmachines.get_machines_by_type_and_subtypes(machine_type))
+		if(machine.z == origin.z && machine.anchored && isturf(machine.loc) && get_area(machine) == room)
+			equipment += machine
+	return equipment
+
+/proc/boulder_line_relay(atom/origin)
+	for(var/obj/machinery/bluespace_material_relay/relay as anything in boulder_line_equipment(origin, /obj/machinery/bluespace_material_relay))
+		if(relay.online())
+			return relay
+	return null
+
 /obj/machinery/bluespace_material_relay/examine(mob/user)
 	. = ..()
-	. += online() ? span_notice("Silo uplink online.") : span_warning("Offline. Refined sheets will drop locally.")
+	. += span_notice("It is [anchored ? "secured to the floor" : "unsecured"]. Use a [EXAMINE_HINT("wrench")] to [anchored ? "unfasten" : "secure"] it.")
+	if(!online())
+		. += span_warning("The silo uplink is offline.")
+		return
+	var/count = length(boulder_line_equipment(src, /obj/machinery/bouldertech/refinery))
+	. += span_notice("Connected to the station ore silo. Anchored processors in this room: [EXAMINE_HINT("[count]")].")
 
 /obj/machinery/bouldertech/proc/deposit_boulder_material(quantity, datum/material/mineral)
 	var/datum/remote_materials/destination = silo_materials
-	if(istype(get_area(src), /area/mine/production))
-		for(var/obj/machinery/bluespace_material_relay/relay in range(3, src))
-			if(get_area(relay) == get_area(src) && relay.online())
-				destination = relay.link
-				break
-	return destination.silo && destination.mat_container.insert_amount_mat(quantity, mineral)
+	if(!destination.silo)
+		var/obj/machinery/bluespace_material_relay/relay = boulder_line_relay(src)
+		if(!relay)
+			return FALSE
+		destination = relay.link
+	return destination.mat_container?.insert_amount_mat(quantity, mineral)
 
 /obj/machinery/bouldertech/proc/note_finished_boulder()
-	if(!istype(get_area(src), /area/mine/production))
-		return
-	for(var/obj/machinery/mineral/boulder_console/console in range(2, src))
-		if(get_area(console) == get_area(src))
-			console.completed++
-			break
+	for(var/obj/machinery/mineral/boulder_console/console as anything in boulder_line_equipment(src, /obj/machinery/mineral/boulder_console))
+		console.completed++
+		break
 
 /obj/machinery/mineral/boulder_console
 	name = "boulder production console"
-	desc = "Check production here. Swipe an ID to collect the points held by the nearby refinery and smelter."
+	desc = "Tracks ore vent activity and collects mining points from the refinery and smelter in this room."
 	icon = 'icons/obj/machines/mining_machines.dmi'
 	icon_state = "console"
 	density = TRUE
@@ -59,52 +95,76 @@
 /obj/machinery/mineral/boulder_console/proc/retire_station_line(datum/source)
 	SIGNAL_HANDLER
 	UnregisterSignal(source, COMSIG_TICKER_ROUND_STARTING)
-	if(!(locate(/obj/machinery/brm) in range(2, src)))
+	if(!length(boulder_line_equipment(src, /obj/machinery/brm)))
 		return
 	if(length(processors()) < 2)
 		return
-	var/list/machines = SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/brm)
-	machines += SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/bouldertech/refinery)
-	for(var/obj/machinery/machine as anything in machines)
-		if(is_station_level(machine.z) && ((locate(/obj/machinery/conveyor) in machine.loc) || istype(get_area(machine), /area/station/cargo/miningfoundry)))
-			qdel(machine)
+	// Use the mapped matrix to identify its circuit. Disposal and other cargo belts stay.
+	var/list/retired = list()
+	for(var/obj/machinery/brm/matrix as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/brm))
+		if(!is_station_level(matrix.z))
+			continue
+		var/obj/machinery/conveyor/belt = locate() in matrix.loc
+		if(!belt?.id)
+			continue
+		retired |= matrix
+		for(var/obj/machinery/part as anything in GLOB.conveyors_by_id[belt.id])
+			if(part.z == matrix.z && get_area(part) == get_area(matrix))
+				retired |= part
+		for(var/obj/machinery/bouldertech/refinery/processor as anything in boulder_line_equipment(matrix, /obj/machinery/bouldertech/refinery))
+			var/obj/machinery/conveyor/underneath = locate() in processor.loc
+			if(underneath?.id == belt.id || !underneath)
+				retired |= processor
+	for(var/obj/machinery/part as anything in retired)
+		qdel(part)
 
 /obj/machinery/mineral/boulder_console/proc/processors()
-	var/list/nearby = list()
-	for(var/obj/machinery/bouldertech/refinery/machine in range(2, src))
-		if(machine.anchored && get_area(machine) == get_area(src))
-			nearby += machine
-	return nearby
+	return boulder_line_equipment(src, /obj/machinery/bouldertech/refinery)
 
-/// Read the live balances. A direct machine swipe and a console swipe share the same points.
-/obj/machinery/mineral/boulder_console/proc/line_points(collect = FALSE)
+/obj/machinery/mineral/boulder_console/proc/line_points()
 	var/total = 0
 	for(var/obj/machinery/bouldertech/refinery/machine as anything in processors())
 		total += machine.points_held
-		if(collect)
-			machine.points_held = 0
 	return total
+
+/// Recheck after the prompt. No sleeps between checking and debiting either machine.
+/obj/machinery/mineral/boulder_console/proc/withdraw_points(amount)
+	if(amount <= 0 || amount != round(amount) || amount > line_points())
+		return FALSE
+	var/remaining = amount
+	for(var/obj/machinery/bouldertech/refinery/machine as anything in processors())
+		var/share = min(remaining, machine.points_held)
+		machine.points_held -= share
+		remaining -= share
+		if(!remaining)
+			return TRUE
+	return FALSE
 
 /obj/machinery/mineral/boulder_console/proc/report()
 	var/tapped = 0
 	for(var/obj/structure/ore_vent/vent as anything in SSore_generation.processed_vents)
 		if(vent.z == z && vent.tapped)
 			tapped++
-	var/status = "offline (local sheets)"
-	for(var/obj/machinery/bluespace_material_relay/relay in range(2, src))
-		if(relay.online() && get_area(relay) == get_area(src))
-			status = "online"
-			break
-	return "Tapped vents on this level: [tapped] | Boulders refined: [completed] | Processors: [length(processors())] | Silo: [status] | Unclaimed mining points: [line_points()]"
+	var/list/lines = list()
+	lines += span_suppradio("The machines hold [EXAMINE_HINT("[line_points()] mining points")]. Swipe an ID to choose how many to claim.")
+	lines += span_notice("Tapped ore vents on this level: [EXAMINE_HINT("[tapped]")]")
+	lines += span_notice("Boulders fully refined: [EXAMINE_HINT("[completed]")]")
+	var/list/connected = processors()
+	if(!length(connected))
+		lines += span_warning("No processors are anchored in this room.")
+	for(var/obj/machinery/bouldertech/refinery/machine as anything in connected)
+		var/output_mode = (machine.silo_materials.silo || boulder_line_relay(machine)) ? "station silo" : "local sheets"
+		lines += span_notice("[capitalize(machine.name)]: [EXAMINE_HINT("[machine.points_held] points")], output: [EXAMINE_HINT(output_mode)].")
+	return jointext(lines, "<br>")
 
 /obj/machinery/mineral/boulder_console/examine(mob/user)
 	. = ..()
 	if(is_operational && user.Adjacent(src))
-		. += span_notice(report())
+		. += report()
 
 /obj/machinery/mineral/boulder_console/interact(mob/user)
 	if(is_operational)
-		to_chat(user, span_notice(report()))
+		to_chat(user, report())
 
 /obj/machinery/mineral/boulder_console/item_interaction(mob/living/user, obj/item/tool, list/modifiers)
 	if(!istype(tool, /obj/item/card/id))
@@ -115,10 +175,19 @@
 	if(!card.registered_account)
 		balloon_alert(user, "no registered account!")
 		return ITEM_INTERACT_BLOCKING
-	var/amount = line_points(collect = TRUE)
-	if(!amount)
+	var/available = line_points()
+	if(!available)
 		balloon_alert(user, "no points to claim!")
 		return ITEM_INTERACT_BLOCKING
-	card.registered_account.mining_points += amount
+	var/datum/bank_account/account = card.registered_account
+	var/amount = tgui_input_number(user, "ID balance: [account.mining_points]. Available: [available]. How many mining points do you want to claim?", "Transfer Points", max_value = available, min_value = 0, round_value = 1)
+	if(!amount || QDELETED(src) || QDELETED(user) || QDELETED(card) || QDELETED(account))
+		return ITEM_INTERACT_BLOCKING
+	if(!is_operational || !user.Adjacent(src) || !user.is_holding(card) || card.registered_account != account || user.incapacitated)
+		return ITEM_INTERACT_BLOCKING
+	if(amount > available || !withdraw_points(amount))
+		balloon_alert(user, "balance changed, swipe again!")
+		return ITEM_INTERACT_BLOCKING
+	account.mining_points += amount
 	to_chat(user, span_notice("You claim [amount] mining points on [card]."))
 	return ITEM_INTERACT_SUCCESS
