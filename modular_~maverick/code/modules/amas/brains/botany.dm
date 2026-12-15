@@ -715,19 +715,21 @@ GLOBAL_LIST_INIT(amas_crop_words, list(
 #undef BOTANY_FETCH_SEED
 #undef BOTANY_PLANT_SEED
 
-/// Biomass has no hard capacity. Stock a working reserve, then leave ripe crops on the vine.
-#define AMAS_BIOMASS_RESERVE 200
+/// Carry small batches and stop at the full mark on the machine display.
 #define AMAS_BIOMASS_BATCH 5
 
 /datum/amas_brain/botany/proc/biomass_destination()
 	var/obj/machinery/biogenerator/best
+	var/lowest_fill = INFINITY
 	var/list/claimed = SSamas.claimed_targets(/datum/amas_task/fuel_biomass, src)
 	for(var/obj/machinery/biogenerator/machine as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/biogenerator))
 		if(machine.z != body.z || !is_station_level(machine.z) || claimed[machine] || !is_reachable(machine))
 			continue
 		if(!amas_biomass_ready(machine))
 			continue
-		if(!best || machine.biomass < best.biomass || (machine.biomass == best.biomass && get_dist(body, machine) < get_dist(body, best)))
+		var/fill = machine.biomass / machine.max_visual_biomass
+		if(!best || fill < lowest_fill || (fill == lowest_fill && get_dist(body, machine) < get_dist(body, best)))
+			lowest_fill = fill
 			best = machine
 	return best
 
@@ -737,7 +739,7 @@ GLOBAL_LIST_INIT(amas_crop_words, list(
 		return FALSE
 	if(istype(get_area(machine), /area/station/service/hydroponics/garden) || (!amas_in_hydroponics(machine) && !amas_in_kitchen(machine)))
 		return FALSE
-	return machine.biomass < AMAS_BIOMASS_RESERVE && machine.max_items > 0 && !machine.get_content_count()
+	return machine.max_visual_biomass > 0 && machine.biomass < machine.max_visual_biomass && machine.max_items > 0 && !machine.get_content_count()
 
 /// Count physical stock in working fridges and our own bag. Never rely on another worker's delivery.
 /datum/amas_brain/botany/proc/spare_produce(atom/source)
@@ -834,10 +836,13 @@ GLOBAL_LIST_INIT(amas_crop_words, list(
 			brain.skip_until[REF(fridge)] = world.time + AMAS_CANCEL_SKIP_TIME
 		return
 	var/obj/machinery/biogenerator/machine = target
+	// Mirror convert_to_biomass for the estimate only. The machine does the conversion.
+	var/projected = machine.biomass
 	for(var/obj/item/food/grown/produce as anything in botanist.spare_produce(bag))
-		if(loaded >= machine.max_items)
+		if(loaded >= machine.max_items || projected >= machine.max_visual_biomass)
 			break
 		if(bag.atom_storage.attempt_remove(produce, machine))
+			projected += ROUND_UP(produce.reagents.get_reagent_amount(/datum/reagent/consumable/nutriment, type_check = REAGENT_PARENT_TYPE)) * machine.productivity
 			loaded++
 	if(!loaded)
 		brain.skip_until[REF(machine)] = world.time + AMAS_CANCEL_SKIP_TIME
@@ -848,4 +853,3 @@ GLOBAL_LIST_INIT(amas_crop_words, list(
 	brain.log_activity("Loaded [loaded] crops into [machine] in [get_area_name(machine, TRUE)].")
 
 #undef AMAS_BIOMASS_BATCH
-#undef AMAS_BIOMASS_RESERVE
