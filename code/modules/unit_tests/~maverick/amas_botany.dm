@@ -91,6 +91,15 @@
 	clear.do_job(automaton)
 	TEST_ASSERT(amas_tray_empty(tray), "The dead plant was not pulled.")
 	qdel(clear)
+	// A request protects the same apples that were surplus a moment ago.
+	var/list/targets = brain.get_crop_targets()
+	for(var/i in 1 to (targets[/obj/item/seeds/apple] + 1))
+		var/obj/item/food/grown/apple/apple = new(automaton.drop_location())
+		TEST_ASSERT(bag.atom_storage.attempt_insert(apple, automaton, override = TRUE, messages = FALSE), "Could not bag an apple.")
+	TEST_ASSERT_EQUAL(length(brain.spare_produce(bag)), 1, "Only the extra apple should be available for fuel.")
+	brain.requests[/obj/item/seeds/apple] = world.time + 1 MINUTES
+	TEST_ASSERT_EQUAL(length(brain.spare_produce(bag)), 0, "A kitchen request should protect the last apple.")
+
 	// Stock checks must not materialize a replacement for stolen or dropped equipment.
 	bag.forceMove(run_loc_floor_bottom_left)
 	allocated += bag
