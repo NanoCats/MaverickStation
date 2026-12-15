@@ -100,6 +100,7 @@ type Data = {
   paused: boolean;
   round_time: string;
   ladder: string;
+  pathing: string;
   units: Unit[];
   watchdogs: Watchdog[];
   jobs: Job[];
@@ -123,6 +124,9 @@ export const AmasPanel = (props) => {
               title={`AMAS, round time ${data.round_time}`}
               buttons={
                 <>
+                  <Button icon="route" tooltip={data.pathing}>
+                    Pathing
+                  </Button>
                   <Button
                     icon="layer-group"
                     tooltip={data.ladder}

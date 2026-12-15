@@ -262,3 +262,52 @@
 		set_doing("Adrift in space, waiting for a pickup")
 		SSamas.dispatch_radio(body, "[body.name] adrift in space near [get_area_name(here, TRUE)], requesting a pickup.", RADIO_CHANNEL_ENGINEERING)
 	return TRUE
+
+/**
+ * Path timing, to see where AMAS units stand still. A unit with no route yet waits on the station's shared pathfinder
+ * queue, and with many units moving at once those waits add up. Shown in the control panel and the telemetry snapshot.
+ */
+/datum/amas_brain
+	/// world.time we last asked the pathfinder for a route
+	var/path_asked_at = 0
+
+/datum/amas_brain/proc/on_repath(datum/source)
+	SIGNAL_HANDLER
+	path_asked_at = world.time
+	SSamas.path_repaths++
+
+/// Whether the body is standing still, waiting for a route
+/datum/amas_brain/proc/waiting_on_path()
+	return move_loop && move_loop.is_pathing && !length(move_loop.movement_path)
+
+/datum/controller/subsystem/amas
+	/// Routes asked for since the last count
+	var/path_requests = 0
+	/// Routes asked for again on the way, since the last count
+	var/path_repaths = 0
+	/// Total time spent waiting on routes since the last count, in deciseconds
+	var/path_wait_total = 0
+	/// Longest wait on a route since the last count, in deciseconds
+	var/path_wait_longest = 0
+	/// Times a unit was seen standing still for a route, and times one was seen walking, since the last count
+	var/path_stalled_seen = 0
+	var/path_walking_seen = 0
+	/// The last full count, as text for the panel
+	var/path_report = "No routes yet."
+
+/datum/controller/subsystem/amas/proc/note_path_wait(wait)
+	path_requests++
+	path_wait_total += wait
+	path_wait_longest = max(path_wait_longest, wait)
+
+/// Sums up the path timing since the last count and starts a new one
+/datum/controller/subsystem/amas/proc/count_path_stats()
+	var/seen = path_stalled_seen + path_walking_seen
+	var/average = path_requests ? path_wait_total / path_requests : 0
+	path_report = "Routes: [path_requests] planned, [path_repaths] replanned on the way. Wait for a route: [round(average / 10, 0.01)]s on average, [round(path_wait_longest / 10, 0.01)]s at worst. Time walking units spent standing still for a route: [seen ? round(path_stalled_seen / seen * 100) : 0]%. Pathfinder queue: [length(SSpathfinder.active_pathing)]."
+	path_requests = 0
+	path_repaths = 0
+	path_wait_total = 0
+	path_wait_longest = 0
+	path_stalled_seen = 0
+	path_walking_seen = 0

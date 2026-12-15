@@ -291,6 +291,11 @@
 /datum/amas_brain/process(seconds_per_tick)
 	if(working)
 		return
+	if(move_loop)
+		if(waiting_on_path())
+			SSamas.path_stalled_seen++
+		else
+			SSamas.path_walking_seen++
 	if(!can_work())
 		stop_moving()
 		set_doing(body.stat == DEAD ? "Destroyed" : (body.client ? "Under player control" : "Out of action"))
@@ -609,11 +614,14 @@
 		give_up(target)
 		return
 	RegisterSignal(move_loop, COMSIG_MOVELOOP_JPS_FINISHED_PATHING, PROC_REF(on_path_finished))
+	RegisterSignal(move_loop, COMSIG_MOVELOOP_JPS_REPATH, PROC_REF(on_repath))
 	RegisterSignal(move_loop, COMSIG_QDELETING, PROC_REF(on_loop_deleted))
+	path_asked_at = world.time
 
 /datum/amas_brain/proc/on_path_finished(datum/move_loop/has_target/jps/source, list/path)
 	SIGNAL_HANDLER
 	var/atom/target = source.target
+	SSamas.note_path_wait(world.time - path_asked_at)
 	if(!length(path))
 		if(current_avoid_turf())
 			INVOKE_ASYNC(src, PROC_REF(detour_failed))
