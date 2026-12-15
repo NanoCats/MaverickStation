@@ -410,7 +410,7 @@
 				rejected_mats[possible_mat] = quantity
 				continue
 			points_held += round(quantity * possible_mat.points_per_boulder_unit) // put point total here into machine
-			if(isnull(silo_materials.silo) || !silo_materials.mat_container.insert_amount_mat(quantity, possible_mat))
+			if(!deposit_boulder_material(quantity, possible_mat)) // MAVERICK EDIT - use the production wing relay when present
 				new possible_mat.sheet_type(drop_location(), floor(quantity / SHEET_MATERIAL_AMOUNT))
 
 		//puts back materials that couldn't be processed
@@ -421,6 +421,7 @@
 			playsound(loc, usage_sound, 50, TRUE, SHORT_RANGE_SOUND_EXTRARANGE)
 			if(istype(chosen_boulder, /obj/item/boulder/artifact))
 				points_held = round((points_held + MINER_POINT_MULTIPLIER)) /// Artifacts give bonus points!
+			note_finished_boulder() // MAVERICK EDIT - count completed boulders only
 			chosen_boulder.break_apart()
 			return //We've processed all the materials in the boulder, so we can just destroy it in break_apart.
 

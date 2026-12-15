@@ -2864,7 +2864,7 @@
 "oi" = (
 /obj/machinery/conveyor_switch/oneway{
 	id = "mining_internal";
-	name = "smelter conveyor"
+	name = "boulder conveyor"
 	},
 /obj/effect/turf_decal/trimline/brown/filled/line{
 	dir = 5
@@ -3449,10 +3449,12 @@
 /turf/open/floor/plating/lavaland_atmos,
 /area/lavaland/surface/outdoors)
 "rH" = (
-/obj/machinery/mineral/processing_unit{
-	dir = 1;
-	input_dir = 8;
-	output_dir = 4
+/obj/machinery/bouldertech/refinery/smelter{
+	dir = 8
+	},
+/obj/machinery/conveyor{
+	dir = 4;
+	id = "mining_internal"
 	},
 /turf/open/floor/plating,
 /area/mine/production)
@@ -4755,11 +4757,13 @@
 /turf/open/floor/plating,
 /area/mine/maintenance/living/north)
 "zD" = (
+/obj/machinery/conveyor{
+	dir = 1;
+	id = "mining_internal"
+	},
 /obj/effect/turf_decal/loading_area{
 	dir = 1
 	},
-/obj/structure/barricade/wooden/crude,
-/obj/structure/barricade/wooden,
 /turf/open/floor/iron/dark,
 /area/mine/production)
 "zF" = (
@@ -4780,7 +4784,7 @@
 /turf/open/floor/iron,
 /area/mine/cafeteria)
 "zJ" = (
-/obj/machinery/mineral/processing_unit_console,
+/obj/machinery/mineral/boulder_console,
 /turf/closed/wall,
 /area/mine/production)
 "zK" = (
@@ -7371,10 +7375,10 @@
 /turf/open/floor/plating,
 /area/mine/maintenance/living/south)
 "PI" = (
-/obj/machinery/mineral/unloading_machine{
-	dir = 1;
-	icon_state = "unloader-corner";
-	input_dir = 2
+/obj/machinery/brm,
+/obj/machinery/conveyor{
+	dir = 4;
+	id = "mining_internal"
 	},
 /turf/open/floor/plating,
 /area/mine/production)
@@ -7527,6 +7531,9 @@
 /turf/open/floor/plating,
 /area/mine/maintenance/public/south)
 "QI" = (
+/obj/machinery/bouldertech/refinery{
+	dir = 8
+	},
 /obj/machinery/conveyor{
 	dir = 4;
 	id = "mining_internal"
@@ -8001,10 +8008,10 @@
 /turf/open/misc/asteroid/basalt/lava_land_surface,
 /area/lavaland/surface/outdoors)
 "TD" = (
+/obj/machinery/bluespace_material_relay,
 /obj/effect/turf_decal/trimline/brown/filled/line{
 	dir = 1
 	},
-/obj/structure/ore_box,
 /turf/open/floor/iron/dark/smooth_edge,
 /area/mine/production)
 "TF" = (
