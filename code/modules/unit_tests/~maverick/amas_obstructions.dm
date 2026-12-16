@@ -5,7 +5,7 @@
 	var/turf/start = run_loc_floor_bottom_left
 	var/turf/blocked = locate(start.x + 1, start.y, start.z)
 
-	// A loose junk in the way gets dragged aside
+	// A loose crate in the way gets dragged aside
 	var/datum/amas_brain/generic/helper = amas_test_responder(start, /datum/job/assistant, /datum/amas_brain/generic)
 	allocated += helper.body
 	var/obj/structure/closet/crate/junk = allocate(/obj/structure/closet/crate, blocked)
