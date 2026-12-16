@@ -677,8 +677,7 @@
 		START_PROCESSING(SSprocessing, entry)
 	var/datum/record/crew/record = entry?.get_record()
 	if(record)
-		record.wanted_status = WANTED_PRISONER
-		update_matching_security_huds(record.name)
+		set_wanted_status(record, WANTED_PRISONER, "AMAS")
 	worker.say(officer.amas_line("jailed"), forced = "AMAS security")
 	SSamas.security_radio(worker, "[entry ? entry.name : prisoner.name] booked: [sentence][booked ? ", [booked]" : ""].")
 	officer.log_activity("Jailed [prisoner]: [sentence].")

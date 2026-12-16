@@ -131,10 +131,9 @@
 	if(record)
 		record.crimes += new /datum/crime(name = crime, details = "Reported by [reported_by].", author = "AMAS")
 		if(stars >= 2)
-			record.wanted_status = WANTED_ARREST
+			set_wanted_status(record, WANTED_ARREST, "AMAS")
 		else if(record.wanted_status == WANTED_NONE)
-			record.wanted_status = WANTED_SUSPECT
-		update_matching_security_huds(name)
+			set_wanted_status(record, WANTED_SUSPECT, "AMAS")
 	log_game("AMAS: [name] charged with [crime] by [reported_by], [old_stars] to [stars] stars.")
 	SSamas.check_irredeemable(src)
 	activate()
@@ -149,8 +148,7 @@
 		return
 	var/datum/record/crew/record = get_record()
 	if(record)
-		record.wanted_status = stars >= 2 ? WANTED_ARREST : WANTED_SUSPECT
-		update_matching_security_huds(name)
+		set_wanted_status(record, stars >= 2 ? WANTED_ARREST : WANTED_SUSPECT, "AMAS")
 	charges += "[round_timestamp()] [reason]"
 	activate()
 	SSamas.on_stars_changed(src, old_stars)
@@ -257,8 +255,7 @@
 		return
 	var/datum/record/crew/record = get_record()
 	if(record)
-		record.wanted_status = WANTED_DISCHARGED
-		update_matching_security_huds(name)
+		set_wanted_status(record, WANTED_DISCHARGED, "AMAS")
 	release_belongings()
 	jailed = FALSE
 	SSamas.grant_release(get_person())
@@ -318,8 +315,7 @@
 	// The warrant goes with the charges, or the record would put them straight back on the wanted list
 	var/datum/record/crew/record = get_record()
 	if(record && (record.wanted_status == WANTED_ARREST || record.wanted_status == WANTED_SUSPECT))
-		record.wanted_status = WANTED_NONE
-		update_matching_security_huds(name)
+		set_wanted_status(record, WANTED_NONE, "AMAS")
 	if(reason)
 		log_game("AMAS: [name] cleared ([reason]).")
 	if(locked_on)

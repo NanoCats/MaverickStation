@@ -175,7 +175,7 @@
 
 /**
  * The way from solid floor out to the first tile of a cable gap, for gaps that sit out in space.
- * Walks back from the gap over lattice, floor and doors until it reaches a floor tile with no door on it.
+ * Walks back from the gap over lattice, floor and doors until it reaches a station floor tile with no door on it.
  * Returns the tiles to walk, starting on that floor tile and ending next to the gap, or null if there is no way.
  */
 /proc/amas_catwalk_approach(turf/gap_start, max_length = AMAS_CABLE_GAP_MAX, unbolt = FALSE)
@@ -195,7 +195,8 @@
 				continue
 			came_from[next] = current
 			depth[next] = depth[current] + 1
-			if(!isspaceturf(next) && isnull(locate(/obj/machinery/door) in next))
+			// Station floor only: a patch of plating out in space, like the one off Delta's aft solars, is no way inside
+			if(!isspaceturf(next) && istype(get_area(next), /area/station) && isnull(locate(/obj/machinery/door) in next))
 				var/list/approach = list()
 				var/turf/step_back = next
 				while(step_back != gap_start)

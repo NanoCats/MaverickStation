@@ -388,6 +388,7 @@
 #include "~maverick\amas_obstructions.dm"
 #include "~maverick\amas_off_duty.dm"
 #include "~maverick\amas_response.dm"
+#include "~maverick\amas_review.dm"
 #include "~maverick\amas_run5.dm"
 #include "~maverick\amas_run5b.dm"
 #include "~maverick\amas_run6.dm"
