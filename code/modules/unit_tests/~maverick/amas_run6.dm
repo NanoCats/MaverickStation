@@ -212,8 +212,8 @@
 		TEST_ASSERT_NOTNULL(part, "An AMAS Unit has no [zone].")
 		TEST_ASSERT(part.is_emissive, "The AMAS Unit [zone] does not glow like the advanced limbs.")
 		var/state = "[part.limb_id]_[zone]"
-		TEST_ASSERT(icon_exists(part.icon_static, state), "The AMAS Unit [zone] has no [state] sprite.")
-		TEST_ASSERT(icon_exists(part.icon_static, "[state]_e"), "The AMAS Unit [zone] has no glow sprite.")
+		TEST_ASSERT(icon_exists(UNLINT(part.icon_static), state), "The AMAS Unit [zone] has no [state] sprite.")
+		TEST_ASSERT(icon_exists(UNLINT(part.icon_static), "[state]_e"), "The AMAS Unit [zone] has no glow sprite.")
 		TEST_ASSERT(icon_exists(part.icon, initial(part.icon_state)), "The loose AMAS Unit [zone] has no item sprite.")
 
 /// A cable run out in space follows the catwalks already laid, rather than turning bare lattice into new ones

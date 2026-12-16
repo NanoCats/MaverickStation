@@ -546,3 +546,8 @@
 #define AMAS_BREACH_STARS 3
 /// Breaching charges each security unit carries
 #define AMAS_BREACH_CHARGES 2
+
+/// A long text value in UI data, like an inventory icon sent as base64, is cut down to this many characters
+#define AMAS_MACRO_TEXT_CAP 160
+/// Most characters kept of one incoming chat message
+#define AMAS_MACRO_MESSAGE_CAP 300
