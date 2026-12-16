@@ -308,11 +308,17 @@
 	if(shaded_charge)
 		. += "[icon_state]_charge[ratio]"
 		return
+	log_world("EGUNDIAG ratio [ratio] empty [display_empty] fluff [shot_type_fluff_overlay] shaded [shaded_charge] state [overlay_icon_state] icon [icon]") // MAVERICK EDIT - TEMPORARY 516.1690 crash diagnostic, remove
 	var/mutable_appearance/charge_overlay = mutable_appearance(icon, overlay_icon_state)
+	log_world("EGUNDIAG made overlay") // MAVERICK EDIT - TEMPORARY 516.1690 crash diagnostic, remove
 	for(var/i = ratio, i >= 1, i--)
+		log_world("EGUNDIAG loop [i] x [ammo_x_offset] y [ammo_y_offset]") // MAVERICK EDIT - TEMPORARY 516.1690 crash diagnostic, remove
 		charge_overlay.pixel_w = ammo_x_offset * (i - 1)
+		log_world("EGUNDIAG set pixel_w") // MAVERICK EDIT - TEMPORARY 516.1690 crash diagnostic, remove
 		charge_overlay.pixel_z = ammo_y_offset * (i - 1)
+		log_world("EGUNDIAG set pixel_z") // MAVERICK EDIT - TEMPORARY 516.1690 crash diagnostic, remove
 		. += new /mutable_appearance(charge_overlay)
+		log_world("EGUNDIAG copied") // MAVERICK EDIT - TEMPORARY 516.1690 crash diagnostic, remove
 
 
 ///Used by update_icon_state() and update_overlays()
