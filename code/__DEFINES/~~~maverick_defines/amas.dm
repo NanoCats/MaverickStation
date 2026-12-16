@@ -27,6 +27,12 @@
 #define AMAS_RECALL_DELAY (15 MINUTES)
 /// How far away a janitor automaton notices a mess, in tiles
 #define AMAS_JANITOR_NOTICE_RANGE 12
+/// How far a janitor sees litter and messes outside the room it is cleaning
+#define AMAS_JANITOR_SIGHT 7
+/// How long a room cleaned by a janitor waits before it is due another visit
+#define AMAS_JANITOR_ROOM_REST (10 MINUTES)
+/// A bottle or can with no more than this much left in it is litter
+#define AMAS_LITTER_DREGS 10
 /// How many lines a brain keeps in its activity log for the control panel
 #define AMAS_ACTIVITY_LOG_LENGTH 40
 /// How long a body leaves a target alone after an admin cancels its task there
