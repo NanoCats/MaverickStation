@@ -1,8 +1,14 @@
-/// A missing or blank privacy policy reads as missing, so nobody can agree to a policy they never saw
+/// A missing or blank privacy policy reads as missing, so nobody can agree to a policy they never saw.
+/// The test writes its own files, because CI runs without the config folder.
 /datum/unit_test/privacy_policy_missing
 
 /datum/unit_test/privacy_policy_missing/Run()
-	TEST_ASSERT(length(privacy_policy_text()), "The privacy policy in the config folder did not load")
+	var/good_path = "data/unit_test_policy.txt"
+	fdel(good_path)
+	text2file("Policy version %POLICY_VERSION%.", good_path)
+	SSage_gate.policy_file = good_path
+	var/policy = privacy_policy_text()
+	TEST_ASSERT(findtext(policy, "Policy version [CONFIG_GET(number/maverick_privacy_policy_version)]."), "A privacy policy file with text did not load, got: [policy]")
 
 	SSage_gate.policy_file = "data/unit_test_no_such_policy.txt"
 	TEST_ASSERT_NULL(privacy_policy_text(), "A missing privacy policy file still gave policy text")
@@ -15,5 +21,6 @@
 
 /datum/unit_test/privacy_policy_missing/Destroy()
 	SSage_gate.policy_file = null
+	fdel("data/unit_test_policy.txt")
 	fdel("data/unit_test_blank_policy.txt")
 	return ..()
