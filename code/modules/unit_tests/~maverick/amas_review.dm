@@ -78,7 +78,8 @@
 	var/datum/amas_wanted/entry = new(shared_name, killer)
 	SSamas.wanted += entry
 	for(var/i in 1 to kills)
-		entry.add_charge("Murder", 3, "test", killer)
+		// One star each, so the test never climbs to a lock-on and a red alert that would spill into later tests
+		entry.add_charge("Murder", 1, "test", killer)
 	TEST_ASSERT(amas_is_irredeemable(killer), "The killer was not marked irredeemable.")
 	TEST_ASSERT(!amas_is_irredeemable(innocent), "The innocent who owns the name was marked irredeemable.")
 

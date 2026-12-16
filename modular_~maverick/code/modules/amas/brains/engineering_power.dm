@@ -12,7 +12,8 @@
  * third powernet with a machine on it, so a unit cannot short something unrelated into the array. Bare stubs of cable
  * along the way are followed and joined. Open space is crossed only on a catwalk,
  * or, with eva set, on any lattice that a rod would turn into a catwalk, and then only over tiles a unit can stand on,
- * because it walks the run as it lays it. With eva set the run stays out in space: no cable across plating or floor.
+ * because it walks the run as it lays it. With eva set the run stays outside: over space, or over the bare ground of an
+ * array that stands on plating or a planet, never across the station's own floors.
  * With only_lost set, the run only crosses tiles that lost their cable this round, so a repair follows the old line.
  * Returns the tiles to lay cable on, in order from the first net outwards, or null.
  */
@@ -62,8 +63,9 @@
 				if(depth[current] >= max_length || isclosedturf(next))
 					continue
 				if(eva)
-					// Out at an array, cable goes along the catwalks over open space, never across plating
-					if(!isspaceturf(next) || !amas_cable_spot(next) || !amas_eva_walkable(next) || amas_touches_other_net(next, from_net, to_nets))
+					// Out at an array, cable goes along the catwalks over open space, or across the array's own bare
+					// ground where it stands on plating or a planet's surface, but never through the station proper
+					if(!amas_outdoor_cable_spot(next) || !amas_eva_walkable(next) || amas_touches_other_net(next, from_net, to_nets))
 						continue
 				else if(!next.can_have_cabling())
 					continue
@@ -103,6 +105,18 @@
 	if(spot.can_have_cabling())
 		return TRUE
 	return isspaceturf(spot) && !isnull(locate(/obj/structure/lattice) in spot)
+
+/**
+ * Whether cable can go on a tile out at a solar array: open space with lattice, or bare ground that is outside the
+ * station or part of a solar array area, as on maps whose arrays sit on plating or on a planet's surface.
+ */
+/proc/amas_outdoor_cable_spot(turf/spot)
+	if(!amas_cable_spot(spot))
+		return FALSE
+	if(isspaceturf(spot))
+		return TRUE
+	var/area/spot_area = get_area(spot)
+	return spot.can_have_cabling() && (istype(spot_area, /area/station/solars) || !istype(spot_area, /area/station))
 
 /// Whether a tile is open space with nothing to stand on yet
 /proc/amas_needs_lattice(turf/spot)
