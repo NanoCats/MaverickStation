@@ -18,7 +18,7 @@
 GLOBAL_LIST_INIT(bimbo_makeover_schemes, list(
 	"Barbie" = BIMBO_MAKEOVER_PALETTE,
 	"LustWish" = BIMBO_LUSTWISH_SUIT_PALETTE,
-	"LustWish (blue)" = list("#2C2B32", "#3E6FC2", "#8FB8F0", "#353D46", "#5A8FD8", "#1C1B20"),
+	"LustWish (blue)" = BIMBO_LUSTWISH_BLUE_PALETTE,
 	"Pink and Black" = list("#1C1B20", "#ff1493", "#ff69b4", "#2C2B32", "#ffb6d9"),
 	"Pastel" = list("#ffc8e4", "#c9e7ff", "#ffffff", "#e6d3ff", "#fff3b8"),
 ))

@@ -137,3 +137,49 @@
 	bimbo.reality_overwrite()
 	TEST_ASSERT_EQUAL(target.wear_neck, collar, "The LustWish collar was replaced")
 	TEST_ASSERT_EQUAL(target.gloves, mittens, "The LustWish mittens were replaced")
+
+/// The smite's reality overwrite plays out over the onset, not on the spot
+/datum/unit_test/bimbo_smite_onset
+
+/datum/unit_test/bimbo_smite_onset/Run()
+	var/mob/living/carbon/human/consistent/target = allocate(/mob/living/carbon/human/consistent)
+	target.equipOutfit(/datum/outfit/job/assistant/consistent)
+	var/datum/component/bimbo/bimbo = target.AddComponent(/datum/component/bimbo)
+	bimbo.onset_step = 1
+	TEST_ASSERT(bimbo.start_smite_onset(), "The smite onset did not start")
+	TEST_ASSERT(bimbo.transforming, "The smite onset is not running")
+	var/obj/item/card/id/card = target.get_idcard(hand_first = FALSE)
+	TEST_ASSERT_NOTEQUAL(card?.assignment, BIMBO_ID_ASSIGNMENT, "The smite overwrote reality on the spot")
+	TEST_ASSERT(!bimbo.start_smite_onset(), "A second smite started a second onset")
+	sleep(3 SECONDS)
+	TEST_ASSERT(!bimbo.transforming, "The smite onset never finished")
+	card = target.get_idcard(hand_first = FALSE)
+	TEST_ASSERT_EQUAL(card?.assignment, BIMBO_ID_ASSIGNMENT, "The smite onset did not end in a reality overwrite")
+
+/// Brain-melt pulses go through windows like a laser, and the LustWish blue look uses the black-teal outfit's colors
+/datum/unit_test/bimbo_ray_and_blue
+
+/datum/unit_test/bimbo_ray_and_blue/Run()
+	var/obj/projectile/energy/bimbo_ray/pulse = allocate(/obj/projectile/energy/bimbo_ray)
+	TEST_ASSERT(pulse.pass_flags & PASSGLASS, "The brain-melt pulse stops at glass")
+	TEST_ASSERT(pulse.pass_flags & PASSGRILLE, "The brain-melt pulse stops at grilles")
+	var/list/blue = GLOB.bimbo_makeover_schemes["LustWish (blue)"]
+	TEST_ASSERT(blue ~= BIMBO_LUSTWISH_BLUE_PALETTE, "The LustWish blue Makeover does not use the LustWish blue palette")
+
+/// Enough Bimbonium overdoses and does the reality overwrite
+/datum/unit_test/bimbonium_overdose_overwrite
+
+/datum/unit_test/bimbonium_overdose_overwrite/Run()
+	var/old_consent = GLOB.maverick_debug_consent
+	var/old_debugging = GLOB.debugging_enabled
+	GLOB.maverick_debug_consent = TRUE
+	GLOB.debugging_enabled = TRUE
+	var/mob/living/carbon/human/consistent/target = allocate(/mob/living/carbon/human/consistent)
+	target.equipOutfit(/datum/outfit/job/assistant/consistent)
+	target.reagents.add_reagent(/datum/reagent/drug/aphrodisiac/bimbonium, BIMBONIUM_OVERDOSE + 10)
+	for(var/i in 1 to 5)
+		target.reagents.metabolize(target, SSMOBS_DT, can_overdose = TRUE)
+	GLOB.maverick_debug_consent = old_consent
+	GLOB.debugging_enabled = old_debugging
+	var/obj/item/card/id/card = target.get_idcard(hand_first = FALSE)
+	TEST_ASSERT_EQUAL(card?.assignment, BIMBO_ID_ASSIGNMENT, "A Bimbonium overdose did not do the reality overwrite")

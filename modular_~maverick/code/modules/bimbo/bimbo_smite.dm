@@ -1,4 +1,8 @@
-/// Admin smite: a full bimbofication on the spot. It still respects the target's Bimbofication pref.
+/**
+ * Admin smite: a full bimbofication. It still respects the target's Bimbofication pref.
+ * The reality overwrite plays out over the same twelve stage onset as a hardcore quirk spawn, about a minute, then blacks them out.
+ * Max Intensity Only is still instant.
+ */
 /datum/smite/bimbofication
 	name = "Bimbofication"
 	smite_flags = SMITE_DIVINE
@@ -24,13 +28,23 @@
 		return
 	. = ..()
 	bimbo.adjust_bonus(BIMBO_MAX_INTENSITY)
-	// Each step checks its own pref: hair, figure, then breasts
-	for(var/i in 1 to 3)
-		if(!bimbo.makeover_step(BIMBO_RAY_BLONDE_COLOR))
-			break
-	bimbo.enforce_size_floor(instant = TRUE)
 	if(full_overwrite)
-		bimbo.reality_overwrite()
+		bimbo.start_smite_onset()
 	else
+		// Each step checks its own pref: hair, figure, then breasts
+		for(var/i in 1 to 3)
+			if(!bimbo.makeover_step(BIMBO_RAY_BLONDE_COLOR))
+				break
+		bimbo.enforce_size_floor(instant = TRUE)
 		bimbo_heart_burst(get_turf(victim))
 		to_chat(victim, span_userlove(span_big("A wave of pink washes through your head, and every thought you had floats right out of it!")))
+
+/// Runs the hardcore onset, then the reality overwrite. Does nothing if an onset is already running.
+/datum/component/bimbo/proc/start_smite_onset()
+	if(transforming)
+		return FALSE
+	// The onset grows the body on cue, so hold the gradual growth until it is done
+	transforming = TRUE
+	refresh()
+	hardcore_onset_step(1)
+	return TRUE

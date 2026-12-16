@@ -136,6 +136,8 @@
 	damage_type = STAMINA
 	armor_flag = ENERGY
 	reflectable = TRUE
+	// Goes through windows and grilles like a laser does
+	pass_flags = PASSTABLE | PASSGLASS | PASSGRILLE
 
 /obj/projectile/energy/bimbo_ray/on_hit(atom/target, blocked = 0, pierce_hit)
 	. = ..()
