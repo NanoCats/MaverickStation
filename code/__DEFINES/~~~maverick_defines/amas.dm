@@ -523,3 +523,7 @@
 
 /// How far from where it arrived a leaving automaton looks for a seat to wait in
 #define AMAS_DEPARTURE_SEAT_RANGE 8
+/// How close a unit has to be to a big job before it calls the job out on the radio
+#define AMAS_CALLOUT_RANGE 9
+/// How far a unit stranded outside will climb along catwalks to get back inside
+#define AMAS_WAY_IN_MAX 60

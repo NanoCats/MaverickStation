@@ -499,6 +499,17 @@
 	var/first_until = first.called_out[first.called_out[1]]
 	first.took_task(wiring)
 	TEST_ASSERT_EQUAL(first.called_out[first.called_out[1]], first_until, "The same job was called out twice in a row.")
+
+	// A job taken from across the station is called out on arrival, not from where the unit happened to be
+	var/turf/far_spot = locate(clamp(start.x + AMAS_CALLOUT_RANGE + 6, 1, world.maxx), start.y, start.z)
+	var/obj/machinery/power/solar_control/far_console = allocate(/obj/machinery/power/solar_control, far_spot)
+	first.called_out.Cut()
+	wiring.console_ref = WEAKREF(far_console)
+	first.took_task(wiring)
+	TEST_ASSERT(!length(first.called_out), "A far job was called out before the unit got there.")
+	first.body.forceMove(get_step(far_spot, WEST))
+	first.check_pending_callout()
+	TEST_ASSERT_EQUAL(length(first.called_out), 1, "A far job was not called out on arrival.")
 	qdel(second_try)
 	first.end_task()
 

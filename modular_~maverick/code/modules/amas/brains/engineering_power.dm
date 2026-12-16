@@ -3,7 +3,7 @@
 /// How far from its control console a solar array can be and still count as that console's array
 #define AMAS_SOLAR_ARRAY_RANGE 50
 /// How long into the round the engine waits on unwired solars before it starts anyway
-#define AMAS_SOLAR_WAIT_MAX (15 MINUTES)
+#define AMAS_SOLAR_WAIT_MAX (8 MINUTES)
 
 /**
  * Finds the shortest run of tiles that would join a powernet to any of a list of other powernets with cable.
@@ -12,9 +12,10 @@
  * third powernet, so a unit cannot short something unrelated into the array. Open space is crossed only on a catwalk,
  * or, with eva set, on any lattice that a rod would turn into a catwalk, and then only over tiles a unit can stand on,
  * because it walks the run as it lays it. With eva set the run stays out in space: no cable across plating or floor.
+ * With only_lost set, the run only crosses tiles that lost their cable this round, so a repair follows the old line.
  * Returns the tiles to lay cable on, in order from the first net outwards, or null.
  */
-/proc/amas_find_cable_gap(datum/powernet/from_net, list/datum/powernet/to_nets, max_length = AMAS_CABLE_GAP_MAX, eva = FALSE)
+/proc/amas_find_cable_gap(datum/powernet/from_net, list/datum/powernet/to_nets, max_length = AMAS_CABLE_GAP_MAX, eva = FALSE, only_lost = FALSE)
 	if(isnull(from_net) || !length(to_nets))
 		return null
 	var/list/came_from = list()
@@ -61,6 +62,9 @@
 					if(!isspaceturf(next) || !amas_cable_spot(next) || !amas_eva_walkable(next) || amas_touches_other_net(next, from_net, to_nets))
 						continue
 				else if(!next.can_have_cabling())
+					continue
+				// A repair only follows where cable ran before it was cut
+				else if(only_lost && !(SSamas.lost_cables[next] & CABLE_LAYER_2))
 					continue
 				var/new_cost = cost[current] + amas_cable_step_cost(next)
 				if(!isnull(cost[next]) && cost[next] <= new_cost)
@@ -368,6 +372,7 @@
 		return FALSE
 	if(!worker.Move(spot, get_dir(worker, spot)) && get_turf(worker) != spot)
 		worker.forceMove(spot)
+	amas_hold_on(worker)
 	take_loose_coil(worker, spot)
 	return TRUE
 
@@ -519,6 +524,9 @@ GLOBAL_VAR_INIT(amas_engine_waits_for_solars, TRUE)
 	var/static/list/checked_at = list()
 	if(!GLOB.amas_engine_waits_for_solars || STATION_TIME_PASSED() > AMAS_SOLAR_WAIT_MAX)
 		return FALSE
+	// Only while someone is out there wiring: an array nobody can get to does not hold the engine back
+	if(!amas_solars_being_wired(z))
+		return FALSE
 	var/key = "[z]"
 	if(world.time < (checked_at[key] || -INFINITY) + 5 SECONDS)
 		return last_answer[key]
@@ -532,6 +540,14 @@ GLOBAL_VAR_INIT(amas_engine_waits_for_solars, TRUE)
 			last_answer[key] = TRUE
 			break
 	return last_answer[key]
+
+/// Whether an engineer is wiring a solar array on this level right now
+/proc/amas_solars_being_wired(z)
+	for(var/datum/amas_brain/brain as anything in SSamas.all_brains())
+		var/datum/amas_task/wire_solars/wiring = brain.current_task
+		if(istype(wiring) && brain.body?.z == z)
+			return TRUE
+	return FALSE
 
 #undef AMAS_CABLE_GAP_MAX
 #undef AMAS_SOLAR_ARRAY_RANGE

@@ -26,6 +26,10 @@
 	var/list/skip_until = list()
 	/// When we may call each job out on the radio again, by task type and claim
 	var/list/called_out = list()
+	/// A job taken from far off, whose callout waits until we get there
+	var/datum/amas_task/pending_callout
+	/// What the current walk is for, when it heads to a tile beside it rather than to the thing itself
+	var/atom/path_for
 	/// The move loop walking us to the current target
 	var/datum/move_loop/has_target/jps/move_loop
 	/// Set once we reported that there is nothing left to do, so the radio is not spammed
@@ -118,6 +122,9 @@
 	body = null
 	home = null
 	departure_seat = null
+	pending_callout = null
+	path_for = null
+	way_in = null
 	assignment = null
 	return ..()
 
@@ -332,6 +339,9 @@
 	if(check_adrift())
 		return
 
+	if(climb_in())
+		return
+
 	// Cut off: still fight back, but try no paths until the wait is over
 	if(world.time < stranded_until)
 		if(!check_knocked_loose())
@@ -357,6 +367,8 @@
 	if(!current_task.still_needed())
 		finish_task()
 		return
+
+	check_pending_callout()
 
 	if(check_better_task())
 		return
@@ -641,16 +653,19 @@
 	// Stepped aside to let another unit by
 	if(world.time < hold_until)
 		return
-	if(move_loop && move_loop.target == target)
+	if(move_loop && (move_loop.target == target || path_for == target))
 		check_stuck(target)
 		return
 	stop_moving()
+	// A machine behind a window or a desk: walk to a side we can work it from, not just any tile next to it
+	var/turf/reach_from = amas_reach_spot(target, body)
+	path_for = target
 	move_loop = GLOB.move_manager.jps_move(body,
-		target,
+		reach_from || target,
 		delay = max(body.cached_multiplicative_slowdown, 1.5),
 		repath_delay = 2 SECONDS,
 		max_path_length = AMAS_MAX_PATH_LENGTH,
-		minimum_distance = 1,
+		minimum_distance = reach_from ? 0 : 1,
 		access = get_path_access(),
 		simulated_only = TRUE,
 		avoid = current_avoid_turf(),
@@ -667,7 +682,7 @@
 
 /datum/amas_brain/proc/on_path_finished(datum/move_loop/has_target/jps/source, list/path)
 	SIGNAL_HANDLER
-	var/atom/target = source.target
+	var/atom/target = path_for || source.target
 	SSamas.note_path_wait(world.time - path_asked_at)
 	if(!length(path))
 		if(current_avoid_turf())
@@ -684,6 +699,7 @@
 /datum/amas_brain/proc/on_loop_deleted(datum/move_loop/has_target/jps/source)
 	SIGNAL_HANDLER
 	move_loop = null
+	path_for = null
 	// The loop empties its callback list only after this signal, so drop its search a moment later
 	addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(amas_cancel_pathfinds), source.on_finish_callbacks), 0)
 
@@ -697,6 +713,11 @@
 	else
 		unreachable[REF(target)] += 1
 	if(unreachable[REF(target)] < AMAS_MAX_PATH_FAILURES)
+		return
+	// Out on a catwalk with no route anywhere: climb back in first, then try again
+	if(plan_way_in())
+		unreachable -= REF(target)
+		end_task()
 		return
 	// Leave it alone for a while, twice as long each time, then try again from scratch, transit tube and all
 	var/key = REF(target)
@@ -901,6 +922,30 @@
 
 /// Called when we take a job on our own. A big job is called out on the department radio, once per job, the way an engineer says "I've got the SM".
 /datum/amas_brain/proc/took_task(datum/amas_task/task)
+	pending_callout = null
+	if(isnull(task.callout_line()))
+		return
+	// Said on arrival, not from across the station, so the radio call means someone is actually there
+	var/atom/job = task.claim_key() || task.target
+	if(isatom(job) && (job.z != body.z || get_dist(body, job) > AMAS_CALLOUT_RANGE))
+		pending_callout = task
+		return
+	call_out_task(task)
+
+/// Says a job's callout once the body is close to it
+/datum/amas_brain/proc/check_pending_callout()
+	if(isnull(pending_callout))
+		return
+	if(pending_callout != current_task)
+		pending_callout = null
+		return
+	var/atom/job = current_task.claim_key() || current_task.target
+	if(!isatom(job) || (job.z == body.z && get_dist(body, job) <= AMAS_CALLOUT_RANGE))
+		pending_callout = null
+		call_out_task(current_task)
+
+/// Puts a job's callout on the department radio, once per job
+/datum/amas_brain/proc/call_out_task(datum/amas_task/task)
 	var/line = task.callout_line()
 	var/channel = amas_department_channel(department)
 	if(isnull(line) || isnull(channel))
@@ -910,3 +955,28 @@
 		return
 	called_out[key] = world.time + AMAS_CALLOUT_REPEAT
 	SSamas.dispatch_radio(body, line, channel)
+
+/**
+ * The tile beside a thing that a body can actually reach over to it from, when some tiles next to it cannot,
+ * as with an ore machine set in a windoor that opens onto the hall. Null when any side will do, or when no side will.
+ * The nearest such tile to the body wins.
+ */
+/proc/amas_reach_spot(atom/target, mob/living/body)
+	if(!ismovable(target) || !isturf(target.loc))
+		return null
+	var/turf/target_turf = target.loc
+	var/list/turf/good = list()
+	var/blocked_side = FALSE
+	for(var/turf/spot as anything in RANGE_TURFS(1, target_turf))
+		if(spot == target_turf || !isopenturf(spot) || spot.is_blocked_turf(exclude_mobs = TRUE))
+			continue
+		if(spot.Adjacent(target))
+			good += spot
+		else
+			blocked_side = TRUE
+	if(!blocked_side || !length(good))
+		return null
+	var/turf/here = get_turf(body)
+	if(here in good)
+		return here
+	return get_closest_atom(/turf, good, body)
