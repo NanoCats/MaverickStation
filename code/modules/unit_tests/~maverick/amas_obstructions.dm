@@ -5,25 +5,25 @@
 	var/turf/start = run_loc_floor_bottom_left
 	var/turf/blocked = locate(start.x + 1, start.y, start.z)
 
-	// A loose crate in the way gets dragged aside
-	var/datum/amas_brain/generic/porter = amas_test_responder(start, /datum/job/assistant, /datum/amas_brain/generic)
-	allocated += porter.body
-	var/obj/structure/closet/crate/crate = allocate(/obj/structure/closet/crate, blocked)
+	// A loose junk in the way gets dragged aside
+	var/datum/amas_brain/generic/helper = amas_test_responder(start, /datum/job/assistant, /datum/amas_brain/generic)
+	allocated += helper.body
+	var/obj/structure/closet/crate/junk = allocate(/obj/structure/closet/crate, blocked)
 	TEST_ASSERT_EQUAL(length(amas_obstructions_on(blocked)), 1, "A loose crate did not count as in the way.")
-	porter.obstruction = blocked
-	porter.obstruction_started = world.time
-	porter.work_obstruction()
-	TEST_ASSERT_NOTEQUAL(get_turf(crate), blocked, "The crate in the way was not dragged aside.")
-	porter.work_obstruction()
-	TEST_ASSERT_NULL(porter.obstruction, "The unit did not notice the way was clear.")
+	helper.obstruction = blocked
+	helper.obstruction_started = world.time
+	helper.work_obstruction()
+	TEST_ASSERT_NOTEQUAL(get_turf(junk), blocked, "The crate in the way was not dragged aside.")
+	helper.work_obstruction()
+	TEST_ASSERT_NULL(helper.obstruction, "The unit did not notice the way was clear.")
 
 	// An anchored table: an ordinary unit asks for help and does not try the same table again, an engineer takes it apart
 	var/obj/structure/table/table = allocate(/obj/structure/table, blocked)
-	porter.obstruction = blocked
-	porter.obstruction_started = world.time
-	porter.work_obstruction()
+	helper.obstruction = blocked
+	helper.obstruction_started = world.time
+	helper.work_obstruction()
 	TEST_ASSERT(SSamas.obstruction_requests[blocked], "A unit that could not clear a table did not ask engineering.")
-	TEST_ASSERT(world.time < porter.obstruction_failed[amas_obstruction_signature(blocked)], "The failed blockage was not remembered.")
+	TEST_ASSERT(world.time < helper.obstruction_failed[amas_obstruction_signature(blocked)], "The failed blockage was not remembered.")
 	var/datum/amas_brain/engineering/automaton/engineer = amas_test_responder(locate(start.x, start.y + 1, start.z), /datum/job/station_engineer, /datum/amas_brain/engineering/automaton)
 	allocated += engineer.body
 	engineer.obstruction = blocked
@@ -46,7 +46,7 @@
 	allocated += officer.body
 	TEST_ASSERT(locate(/obj/item/breaching_charge) in officer.body.get_all_contents(), "Security was not issued breaching charges.")
 	officer.obstruction = blocked
-	officer.obstruction_for = WEAKREF(porter.body)
+	officer.obstruction_for = WEAKREF(helper.body)
 	TEST_ASSERT(!officer.breach_authorized(), "Security may blow a barricade to reach someone with no stars at green alert.")
 	var/obj/item/breaching_charge/charge = allocate(/obj/item/breaching_charge, blocked)
 	charge.detonate()

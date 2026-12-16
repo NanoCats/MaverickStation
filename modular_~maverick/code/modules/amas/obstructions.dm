@@ -161,7 +161,7 @@
 		obstruction_cleared()
 		return FALSE
 	if(world.time > obstruction_started + AMAS_OBSTRUCTION_TIMEOUT)
-		obstruction_failed("could not get to it")
+		drop_obstruction("could not get to it")
 		return FALSE
 	if(!body.Adjacent(obstruction))
 		head_to(obstruction)
@@ -181,7 +181,7 @@
 	if((obstruction_skills & AMAS_CLEAR_BREACH) && plant_breaching_charge(blocker))
 		return TRUE
 	ask_for_clearing(blocker)
-	obstruction_failed("asked engineering to clear it")
+	drop_obstruction("asked engineering to clear it")
 	return FALSE
 
 /// Drags something loose onto a free tile beside it, out of the line we are walking
@@ -274,7 +274,7 @@
 		unreachable -= REF(heading_for)
 	stop_moving()
 
-/datum/amas_brain/proc/obstruction_failed(reason)
+/datum/amas_brain/proc/drop_obstruction(reason)
 	obstruction_failed[amas_obstruction_signature(obstruction)] = world.time + AMAS_OBSTRUCTION_RETRY
 	log_activity("Left the blockage at [get_area_name(obstruction, TRUE)]: [reason].")
 	var/atom/heading_for = obstruction_for?.resolve()
