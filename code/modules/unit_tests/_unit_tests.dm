@@ -393,6 +393,7 @@
 #include "~maverick\amas_run6.dm"
 #include "~maverick\amas_security.dm"
 #include "~maverick\amas_skill.dm"
+#include "~maverick\amas_synth_compat.dm"
 #include "~maverick\amas_threats.dm"
 #include "~maverick\amas_transit.dm"
 #include "~maverick\amas_units.dm"

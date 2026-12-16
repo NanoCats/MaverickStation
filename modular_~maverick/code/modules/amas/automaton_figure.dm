@@ -41,10 +41,13 @@ GLOBAL_LIST_INIT(amas_automaton_erp_prefs, typecacheof(list(
 		dna.features["breasts_size"] = text2num(pick_weight(GLOB.amas_breast_sizes))
 		// Plated to match the frame, not skin toned: the limbs are metal
 		dna.features["breasts_uses_skincolor"] = FALSE
+		// The skin tone sprites are shaded like skin, nipples and all, and come out pale over the plating
+		dna.features["breasts_uses_skintones"] = FALSE
 		dna.features["breasts_lactation"] = FALSE
 		amas_grow_part(automaton, ORGAN_SLOT_BREASTS, /obj/item/organ/genital/breasts, "Pair (Alt)")
 	dna.features["butt_size"] = text2num(pick_weight(GLOB.amas_butt_sizes))
 	dna.features["butt_uses_skincolor"] = FALSE
+	dna.features["butt_uses_skintones"] = FALSE
 	amas_grow_part(automaton, ORGAN_SLOT_BUTT, /obj/item/organ/genital/butt)
 
 /proc/amas_grow_part(mob/living/carbon/human/automaton, slot, part_type, sprite_name = "Pair")
@@ -52,6 +55,9 @@ GLOBAL_LIST_INIT(amas_automaton_erp_prefs, typecacheof(list(
 	if(old_part)
 		qdel(old_part)
 	automaton.dna.mutant_bodyparts[slot] = list(MUTANT_INDEX_NAME = sprite_name, MUTANT_INDEX_COLOR_LIST = AMAS_FRAME_COLOURS)
+	// Examine reads the species copy of the parts list, which was made when the species was set. Without this there is no
+	// "exposed genitals" line and no size to look closer at.
+	automaton.dna.species.mutant_bodyparts[slot] = automaton.dna.mutant_bodyparts[slot].Copy()
 	var/obj/item/organ/genital/part = new part_type
 	part.build_from_dna(automaton.dna, slot)
 	part.Insert(automaton, FALSE, FALSE)
