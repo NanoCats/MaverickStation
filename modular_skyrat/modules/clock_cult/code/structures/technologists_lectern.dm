@@ -423,23 +423,23 @@
 		if(21 to 30) // Fuck up the power
 			priority_announce("A fatal power outage has occurred. Please ensure that all on-board devices are connected to an appropriate power generator.")
 
-			apc_loop:
-				for(var/obj/machinery/power/apc/controller as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/apc))
-					var/area/apc_area = get_area(controller) // make sure that no "critical" APCs lose their power (SM, namely)
-					// MAVERICK EDIT BEGIN - BYOND 516.1690 rejects continue to an outer loop label
-					var/critical_area = FALSE
-					critical_search:
-						for(var/list/zlevel_turfs as anything in apc_area.get_zlevel_turf_lists())
-							for(var/turf/area_turf as anything in zlevel_turfs)
-								for(var/obj/machinery/depowered_machinery in area_turf)
-									if(depowered_machinery.critical_machine)
-										critical_area = TRUE
-										break critical_search
-					if(critical_area)
-						continue
-					// MAVERICK EDIT END
+			// MAVERICK EDIT - BYOND 516.1690 rejects continue to an outer loop label; the "apc_loop" label went with it, so this loop sits one tab left
+			for(var/obj/machinery/power/apc/controller as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/apc))
+				var/area/apc_area = get_area(controller) // make sure that no "critical" APCs lose their power (SM, namely)
+				// MAVERICK EDIT BEGIN - BYOND 516.1690 rejects continue to an outer loop label
+				var/critical_area = FALSE
+				critical_search:
+					for(var/list/zlevel_turfs as anything in apc_area.get_zlevel_turf_lists())
+						for(var/turf/area_turf as anything in zlevel_turfs)
+							for(var/obj/machinery/depowered_machinery in area_turf)
+								if(depowered_machinery.critical_machine)
+									critical_area = TRUE
+									break critical_search
+				if(critical_area)
+					continue
+				// MAVERICK EDIT END
 
-					controller.cell?.charge = 0
+				controller.cell?.charge = 0
 
 			for(var/obj/machinery/power/smes/battery_pack as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/smes))
 				battery_pack.charge = 0
