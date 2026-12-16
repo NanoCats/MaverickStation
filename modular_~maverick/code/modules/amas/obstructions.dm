@@ -256,7 +256,8 @@
 
 /// Asks engineering over the radio to clear what we cannot, once per blockage
 /datum/amas_brain/proc/ask_for_clearing(atom/movable/blocker)
-	if(world.time < SSamas.obstruction_requests[obstruction] + AMAS_OBSTRUCTION_RETRY)
+	var/asked_at = SSamas.obstruction_requests[obstruction]
+	if(asked_at && world.time < asked_at + AMAS_OBSTRUCTION_RETRY)
 		return
 	SSamas.obstruction_requests[obstruction] = world.time
 	SSamas.dispatch_radio(body, "[blocker] blocking the way at [get_area_name(obstruction, TRUE)]. Requesting engineering to clear it.", RADIO_CHANNEL_ENGINEERING)
