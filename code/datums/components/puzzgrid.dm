@@ -109,9 +109,15 @@
 
 	search_group:
 		for (var/datum/puzzgrid_group/puzzgrid_group in (puzzgrid.groups - solved_groups))
+			// MAVERICK EDIT BEGIN - BYOND 516.1690 rejects continue to an outer loop label
+			var/group_matches = TRUE
 			for (var/selected_answer in current_selected_answers)
 				if (!(selected_answer in puzzgrid_group.answers))
-					continue search_group
+					group_matches = FALSE
+					break
+			if (!group_matches)
+				continue
+			// MAVERICK EDIT END
 
 			// This group has the right answers
 			solved_groups += puzzgrid_group

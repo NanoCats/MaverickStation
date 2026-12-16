@@ -426,11 +426,18 @@
 			apc_loop:
 				for(var/obj/machinery/power/apc/controller as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/apc))
 					var/area/apc_area = get_area(controller) // make sure that no "critical" APCs lose their power (SM, namely)
-					for(var/list/zlevel_turfs as anything in apc_area.get_zlevel_turf_lists())
-						for(var/turf/area_turf as anything in zlevel_turfs)
-							for(var/obj/machinery/depowered_machinery in area_turf)
-								if(depowered_machinery.critical_machine)
-									continue apc_loop
+					// MAVERICK EDIT BEGIN - BYOND 516.1690 rejects continue to an outer loop label
+					var/critical_area = FALSE
+					critical_search:
+						for(var/list/zlevel_turfs as anything in apc_area.get_zlevel_turf_lists())
+							for(var/turf/area_turf as anything in zlevel_turfs)
+								for(var/obj/machinery/depowered_machinery in area_turf)
+									if(depowered_machinery.critical_machine)
+										critical_area = TRUE
+										break critical_search
+					if(critical_area)
+						continue
+					// MAVERICK EDIT END
 
 					controller.cell?.charge = 0
 

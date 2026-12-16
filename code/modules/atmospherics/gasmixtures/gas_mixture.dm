@@ -533,11 +533,17 @@ GLOBAL_LIST_INIT(meta_gas_info, meta_gas_list()) //see ATMOSPHERICS/gas_types.dm
 			if((reqs["MIN_TEMP"] && temp < reqs["MIN_TEMP"]) || (reqs["MAX_TEMP"] && temp > reqs["MAX_TEMP"]))
 				continue
 
+			// MAVERICK EDIT BEGIN - BYOND 516.1690 rejects continue to an outer loop label
+			var/requirements_met = TRUE
 			for(var/id, value in reqs)
 				if (id == "MIN_TEMP" || id == "MAX_TEMP")
 					continue
 				if(cached_moles[id] < value)
-					continue reaction_loop
+					requirements_met = FALSE
+					break
+			if(!requirements_met)
+				continue
+			// MAVERICK EDIT END
 
 			//at this point, all requirements for the reaction are satisfied. we can now react()
 			. |= reaction.react(src, holder)
