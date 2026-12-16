@@ -112,22 +112,10 @@ GLOBAL_REAL(Master, /datum/controller/master)
 
 			//Find any abandoned subsystem from the previous master (if there was any)
 			var/list/existing_subsystems = list()
-			// MAVERICK EDIT BEGIN - BYOND 516.1690 can put a null key in global.vars
-			var/previous_global_key
-			var/globdiag_index = 1 // MAVERICK EDIT - TEMPORARY diagnostic, remove (starts at 1 to count the null slot)
-			// MAVERICK EDIT END
 			for(var/global_var in global.vars)
 				// MAVERICK EDIT BEGIN - BYOND 516.1690 can put a null key in global.vars
 				if(isnull(global_var))
-					log_world("BYOND 516.1690 bug: null key in global.vars after [previous_global_key]")
-					previous_global_key = "NULL"
 					continue
-				if(previous_global_key == "NULL")
-					log_world("BYOND 516.1690 bug: the key after the null is [global_var]") // MAVERICK EDIT - TEMPORARY diagnostic, remove
-				globdiag_index++ // MAVERICK EDIT - TEMPORARY diagnostic, remove
-				if(globdiag_index > length(global.vars) - 4) // MAVERICK EDIT - TEMPORARY diagnostic, remove
-					log_world("GLOBDIAG near end: [global_var] at [globdiag_index] of [length(global.vars)]") // MAVERICK EDIT - TEMPORARY diagnostic, remove
-				previous_global_key = global_var
 				// MAVERICK EDIT END
 				if (istype(global.vars[global_var], /datum/controller/subsystem))
 					existing_subsystems += global.vars[global_var]
@@ -517,7 +505,6 @@ ADMIN_VERB(cmd_controller_view_ui, R_SERVER|R_DEBUG, "Controller Overview", "Vie
 	current_initializing_subsystem = subsystem
 	rustg_time_reset(SS_INIT_TIMER_KEY)
 
-	log_world("Starting [subsystem.name] subsystem") // MAVERICK EDIT - TEMPORARY 516.1690 crash diagnostic, remove
 	var/result = subsystem.Initialize()
 
 	// Capture end time

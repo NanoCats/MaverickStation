@@ -105,15 +105,12 @@
 	cell.resistance_flags |= BOMB_PROOF
 	cell.custom_materials = null //do not give printed energy guns more mats than they already have.
 	update_ammo_types()
-	log_world("EGUNDIAG ammo types done") // MAVERICK EDIT - TEMPORARY 516.1690 crash diagnostic, remove
 	recharge_newshot(TRUE)
-	log_world("EGUNDIAG newshot done") // MAVERICK EDIT - TEMPORARY 516.1690 crash diagnostic, remove
 	if(selfcharge)
 		START_PROCESSING(SSobj, src)
 	update_appearance()
 	RegisterSignal(src, COMSIG_ITEM_RECHARGED, PROC_REF(instant_recharge))
 	AddElement(/datum/element/update_icon_updates_onmob)
-	log_world("EGUNDIAG energy init done") // MAVERICK EDIT - TEMPORARY 516.1690 crash diagnostic, remove
 
 /obj/item/gun/energy/add_weapon_description()
 	AddElement(/datum/element/weapon_description, attached_proc = PROC_REF(add_notes_energy))
@@ -264,11 +261,9 @@
 
 	var/ratio = get_charge_ratio()
 	var/temp_icon_to_use = initial(icon_state)
-	log_world("EGUNDIAG icon_state ratio [ratio]") // MAVERICK EDIT - TEMPORARY 516.1690 crash diagnostic, remove
 	if(modifystate)
 		var/obj/item/ammo_casing/energy/shot = ammo_type[select]
 		temp_icon_to_use += "[shot.select_name]"
-	log_world("EGUNDIAG icon_state done") // MAVERICK EDIT - TEMPORARY 516.1690 crash diagnostic, remove
 
 	temp_icon_to_use += "[ratio]"
 	if(!skip_inhand)
@@ -278,9 +273,7 @@
 	return ..()
 
 /obj/item/gun/energy/update_overlays()
-	log_world("EGUNDIAG overlays start") // MAVERICK EDIT - TEMPORARY 516.1690 crash diagnostic, remove
 	. = ..()
-	log_world("EGUNDIAG overlays parent done") // MAVERICK EDIT - TEMPORARY 516.1690 crash diagnostic, remove
 	// SKYRAT EDIT START
 	if(!automatic_charge_overlays || !cell)
 		return
@@ -289,14 +282,11 @@
 	var/overlay_icon_state = "[icon_state]_charge"
 	var/obj/item/ammo_casing/energy/shot = ammo_type[select]
 
-	log_world("EGUNDIAG overlays shot [shot?.type]") // MAVERICK EDIT - TEMPORARY 516.1690 crash diagnostic, remove
 	if(modifystate)
-		log_world("EGUNDIAG initial select_name [initial(shot.select_name)]") // MAVERICK EDIT - TEMPORARY 516.1690 crash diagnostic, remove
 		if(single_shot_type_overlay)
 			. += "[icon_state]_[initial(shot.select_name)]"
 		overlay_icon_state += "_[initial(shot.select_name)]"
 
-	log_world("EGUNDIAG overlays modifystate done") // MAVERICK EDIT - TEMPORARY 516.1690 crash diagnostic, remove
 	var/ratio = get_charge_ratio()
 	if(ratio == 0 && display_empty)
 		. += "[icon_state]_empty"
@@ -308,17 +298,11 @@
 	if(shaded_charge)
 		. += "[icon_state]_charge[ratio]"
 		return
-	log_world("EGUNDIAG ratio [ratio] empty [display_empty] fluff [shot_type_fluff_overlay] shaded [shaded_charge] state [overlay_icon_state] icon [icon]") // MAVERICK EDIT - TEMPORARY 516.1690 crash diagnostic, remove
 	var/mutable_appearance/charge_overlay = mutable_appearance(icon, overlay_icon_state)
-	log_world("EGUNDIAG made overlay") // MAVERICK EDIT - TEMPORARY 516.1690 crash diagnostic, remove
 	for(var/i = ratio, i >= 1, i--)
-		log_world("EGUNDIAG loop [i] x [ammo_x_offset] y [ammo_y_offset]") // MAVERICK EDIT - TEMPORARY 516.1690 crash diagnostic, remove
 		charge_overlay.pixel_w = ammo_x_offset * (i - 1)
-		log_world("EGUNDIAG set pixel_w") // MAVERICK EDIT - TEMPORARY 516.1690 crash diagnostic, remove
 		charge_overlay.pixel_z = ammo_y_offset * (i - 1)
-		log_world("EGUNDIAG set pixel_z") // MAVERICK EDIT - TEMPORARY 516.1690 crash diagnostic, remove
 		. += new /mutable_appearance(charge_overlay)
-		log_world("EGUNDIAG copied") // MAVERICK EDIT - TEMPORARY 516.1690 crash diagnostic, remove
 
 
 ///Used by update_icon_state() and update_overlays()

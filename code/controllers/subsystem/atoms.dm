@@ -34,7 +34,6 @@ SUBSYSTEM_DEF(atoms)
 /datum/controller/subsystem/atoms/Initialize()
 	init_start_time = world.time
 	setupGenetics() //to set the mutations' sequence
-	log_world("ATOMDIAG genetics done") // MAVERICK EDIT - TEMPORARY 516.1690 crash diagnostic, remove
 
 	initialized = INITIALIZATION_INNEW_MAPLOAD
 	InitializeAtoms()
