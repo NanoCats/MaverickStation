@@ -105,12 +105,15 @@
 	cell.resistance_flags |= BOMB_PROOF
 	cell.custom_materials = null //do not give printed energy guns more mats than they already have.
 	update_ammo_types()
+	log_world("EGUNDIAG ammo types done") // MAVERICK EDIT - TEMPORARY 516.1690 crash diagnostic, remove
 	recharge_newshot(TRUE)
+	log_world("EGUNDIAG newshot done") // MAVERICK EDIT - TEMPORARY 516.1690 crash diagnostic, remove
 	if(selfcharge)
 		START_PROCESSING(SSobj, src)
 	update_appearance()
 	RegisterSignal(src, COMSIG_ITEM_RECHARGED, PROC_REF(instant_recharge))
 	AddElement(/datum/element/update_icon_updates_onmob)
+	log_world("EGUNDIAG energy init done") // MAVERICK EDIT - TEMPORARY 516.1690 crash diagnostic, remove
 
 /obj/item/gun/energy/add_weapon_description()
 	AddElement(/datum/element/weapon_description, attached_proc = PROC_REF(add_notes_energy))

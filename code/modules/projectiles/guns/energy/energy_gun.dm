@@ -15,12 +15,15 @@
 	// Only actual eguns can be converted
 	if(type != /obj/item/gun/energy/e_gun)
 		return
+	log_world("EGUNDIAG before static") // MAVERICK EDIT - TEMPORARY 516.1690 crash diagnostic, remove
 	var/static/list/slapcraft_recipe_list = list(/datum/crafting_recipe/advancedegun, /datum/crafting_recipe/tempgun, /datum/crafting_recipe/beam_rifle)
+	log_world("EGUNDIAG after static [length(slapcraft_recipe_list)]") // MAVERICK EDIT - TEMPORARY 516.1690 crash diagnostic, remove
 
 	AddElement(
 		/datum/element/slapcrafting,\
 		slapcraft_recipes = slapcraft_recipe_list,\
 	)
+	log_world("EGUNDIAG after element") // MAVERICK EDIT - TEMPORARY 516.1690 crash diagnostic, remove
 
 /obj/item/gun/energy/e_gun/add_seclight_point()
 	AddComponent(/datum/component/seclite_attachable, \
