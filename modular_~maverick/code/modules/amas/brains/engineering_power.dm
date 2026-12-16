@@ -9,7 +9,8 @@
  * Finds the shortest run of tiles that would join a powernet to any of a list of other powernets with cable.
  *
  * Works on the default cable layer, the one a plain cable coil lays. Walls are never crossed, and the run never touches a
- * third powernet, so a unit cannot short something unrelated into the array. Open space is crossed only on a catwalk,
+ * third powernet with a machine on it, so a unit cannot short something unrelated into the array. Bare stubs of cable
+ * along the way are followed and joined. Open space is crossed only on a catwalk,
  * or, with eva set, on any lattice that a rod would turn into a catwalk, and then only over tiles a unit can stand on,
  * because it walks the run as it lays it. With eva set the run stays out in space: no cable across plating or floor.
  * With only_lost set, the run only crosses tiles that lost their cable this round, so a repair follows the old line.
@@ -45,6 +46,9 @@
 				if(isnull(next) || next == came_from[current])
 					continue
 				var/datum/powernet/found_net = amas_cable_net(next)
+				// A stub of cable that powers nothing is followed like any other tile: there is simply nothing to lay on it
+				if(found_net && !(found_net in to_nets) && amas_dead_net(found_net))
+					found_net = null
 				if(found_net)
 					if(!(found_net in to_nets))
 						continue
@@ -131,9 +135,13 @@
 /proc/amas_touches_other_net(turf/spot, datum/powernet/from_net, list/datum/powernet/to_nets)
 	for(var/direction in GLOB.cardinals)
 		var/datum/powernet/neighbour_net = amas_cable_net(get_step(spot, direction))
-		if(neighbour_net && neighbour_net != from_net && !(neighbour_net in to_nets))
+		if(neighbour_net && neighbour_net != from_net && !(neighbour_net in to_nets) && !amas_dead_net(neighbour_net))
 			return TRUE
 	return FALSE
+
+/// Whether a powernet is bare cable with no machine on it, like a stub left on the catwalks, so joining it shorts nothing
+/proc/amas_dead_net(datum/powernet/net)
+	return !isnull(net) && !length(net.nodes)
 
 /**
  * The powernets of solar panels and trackers that belong to a console's array but are not wired to it.

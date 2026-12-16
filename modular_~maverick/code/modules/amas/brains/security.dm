@@ -801,7 +801,7 @@
 	worker.face_atom(person)
 	worker.say("You can't carry [weapon] around without a permit. Put it away. You have [DisplayTimeText(AMAS_WEAPON_WARN_TIME)].", forced = "AMAS security")
 	var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(person)
-	entry.add_charge("Carrying a weapon without a permit", 1, worker.real_name)
+	entry.add_charge("Carrying a weapon without a permit", 1, worker.real_name, person)
 	entry.seen(person)
 	officer.log_activity("Told [person] to put away [weapon].")
 
@@ -821,7 +821,7 @@
 /datum/amas_task/weapon_check/proc/refuse(mob/living/person, obj/item/weapon)
 	var/datum/amas_brain/security/officer = brain
 	var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(person)
-	entry.add_charge("Refusing to surrender a weapon", 2, officer.body.real_name)
+	entry.add_charge("Refusing to surrender a weapon", 2, officer.body.real_name, person)
 	entry.seen(person)
 	officer.log_activity("[person] kept [weapon] out. Arresting.")
 
@@ -993,6 +993,6 @@
 	if(SSamas.crime_seen(taker, crime, 3, body) || emag_master_ref || body.stat != STABLE)
 		return
 	var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(taker)
-	entry.add_charge(crime, 3, body.real_name)
+	entry.add_charge(crime, 3, body.real_name, taker)
 	entry.seen(taker)
 	SSamas.security_radio(body, "[entry.name] took my [item.name]!")

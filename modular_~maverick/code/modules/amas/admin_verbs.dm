@@ -130,6 +130,22 @@ ADMIN_VERB(amas_security_banner, R_ADMIN, "AMAS Security Banner", "Force the ban
 	log_admin("[key_name(user)] set the AMAS security banner to [picked].")
 	BLACKBOX_LOG_ADMIN_VERB("AMAS Security Banner")
 
+ADMIN_VERB(amas_lift_irredeemable, R_ADMIN, "AMAS Lift Irredeemable", "Take the irredeemable mark off someone AMAS marked by mistake, so AMAS medics revive them again.", ADMIN_CATEGORY_DEBUG)
+	var/list/people = list()
+	for(var/mob/living/person as anything in GLOB.mob_living_list)
+		if(amas_is_irredeemable(person))
+			people["[person.real_name] ([amas_irredeemable_reason(person)])"] = person
+	if(!length(people))
+		to_chat(user, span_notice("Nobody is marked irredeemable."))
+		return
+	var/picked_name = tgui_input_list(user, "Whose mark should come off?", "AMAS Lift Irredeemable", sort_list(people))
+	var/mob/living/picked = people[picked_name]
+	if(isnull(picked) || !SSamas.lift_irredeemable(picked))
+		return
+	log_admin("[key_name(user)] lifted the AMAS irredeemable mark from [key_name(picked)].")
+	message_admins("[key_name_admin(user)] lifted the AMAS irredeemable mark from [ADMIN_LOOKUPFLW(picked)].")
+	BLACKBOX_LOG_ADMIN_VERB("AMAS Lift Irredeemable")
+
 ADMIN_VERB(amas_track_down_time, R_ADMIN, "AMAS Track Down Time", "Set how long someone on the run with four stars or more may sit still off the station before a kill squad drops on them.", ADMIN_CATEGORY_DEBUG)
 	var/minutes = tgui_input_number(user, "Minutes before a kill squad comes for someone sitting still off the station:", "AMAS Track Down Time", SSamas.track_down_time / (1 MINUTES), 60, 1)
 	if(isnull(minutes))

@@ -114,7 +114,7 @@
 		SSamas.wanted += entry
 	entry.last_seen_turf = crime_turf
 	entry.last_seen_at = world.time
-	entry.add_charge(crime, crime_stars, "[body.real_name] by radio")
+	entry.add_charge(crime, crime_stars, "[body.real_name] by radio", offender)
 	var/suspect = offender_name == "Unknown" ? "someone in [offender_description]" : offender_name
 	// Officers call it in on their own channel. Everyone else calls for security on the common channel, as crew do.
 	var/channel = istype(brain, /datum/amas_brain/security) ? RADIO_CHANNEL_SECURITY : null

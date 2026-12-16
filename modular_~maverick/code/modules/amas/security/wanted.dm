@@ -18,8 +18,10 @@
 	var/stars = 0
 	/// Every charge AMAS laid, newest last
 	var/list/charges = list()
-	/// The person, once AMAS has laid eyes on them
+	/// The person, once AMAS has laid eyes on them. Whoever AMAS last saw under this name, so it can be the wrong person.
 	var/datum/weakref/person_ref
+	/// Whoever actually committed the last crime charged here, as seen when it was charged
+	var/datum/weakref/culprit_ref
 	/// Who carries the stars observers see over their head
 	var/datum/weakref/observer_marked_ref
 	/// What the observer marker shows now, so it is only rebuilt when that changes
@@ -62,6 +64,7 @@
 	hide_stars()
 	update_observer_marker(null)
 	person_ref = null
+	culprit_ref = null
 	last_seen_turf = null
 	off_station_turf = null
 	cell_timer_ref = null
@@ -70,6 +73,10 @@
 /// The person, or null if AMAS never saw them or they are gone
 /datum/amas_wanted/proc/get_person()
 	return person_ref?.resolve()
+
+/// Whoever committed the last charged crime, or the person AMAS last saw if no charge named anyone
+/datum/amas_wanted/proc/get_culprit()
+	return culprit_ref?.resolve() || get_person()
 
 /// The crew record that goes with this name, or null for Unknowns and people without one
 /datum/amas_wanted/proc/get_record()
@@ -108,10 +115,13 @@
 /**
  * Lays a charge. Stars go up to the crime's level, and violence on top of violence climbs from there:
  * any new violent crime by someone already at three stars or more adds a star.
+ * The offender is whoever was seen doing it, when anyone was.
  */
-/datum/amas_wanted/proc/add_charge(crime, crime_stars, reported_by)
+/datum/amas_wanted/proc/add_charge(crime, crime_stars, reported_by, mob/living/offender)
 	if(SSamas.wanted_frozen)
 		return
+	if(offender)
+		culprit_ref = WEAKREF(offender)
 	var/old_stars = stars
 	if(crime_stars >= 2 && stars >= 3 && active)
 		stars = min(stars + 1, AMAS_STARS_MAX)
@@ -289,6 +299,7 @@
 			continue
 		stars = max(stars, other.stars)
 		charges += other.charges
+		culprit_ref ||= other.culprit_ref
 		other.clear("folded into [name]'s booking")
 	log_game("AMAS: booked [name] identified as [seen_name].")
 	name = seen_name

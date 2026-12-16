@@ -297,7 +297,7 @@
 	fined = TRUE
 	SSamas.trespass_warned[WEAKREF(person)] = world.time
 	var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(person)
-	entry.add_charge("Trespassing", 1, worker.real_name)
+	entry.add_charge("Trespassing", 1, worker.real_name, person)
 	entry.seen(person)
 	var/datum/crime/citation/citation = SSamas.issue_citation(person, "Trespassing in [restricted_area.name]", AMAS_TRESPASS_FINE, worker)
 	var/fine_text = citation ? "That's a [AMAS_TRESPASS_FINE] credit fine. " : ""
@@ -317,7 +317,7 @@
 /datum/amas_task/trespass_check/proc/refuse(mob/living/person)
 	var/datum/amas_brain/security/officer = brain
 	var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(person)
-	entry.add_charge("Refusing to leave a restricted area", 2, officer.body.real_name)
+	entry.add_charge("Refusing to leave a restricted area", 2, officer.body.real_name, person)
 	entry.seen(person)
 	officer.log_activity("[person] would not leave [restricted_area.name]. Arresting.")
 

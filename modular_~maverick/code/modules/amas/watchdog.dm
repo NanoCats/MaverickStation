@@ -35,7 +35,7 @@
 	var/health = 1
 	/// world.time when the current shortfall started, or null if there is none
 	var/shortfall_started
-	/// Set once the current shortfall has been answered, so it is answered only once
+	/// Set once the current shortfall has been answered. A lost unit is replaced once next_extra_dispatch has passed.
 	var/shortfall_reported = FALSE
 	/// Human readable result of the last measurement
 	var/status_text = "Not measured yet"
@@ -80,16 +80,36 @@
 		if(brain.assignment == src && brain.body.stat != DEAD && !brain.leaving)
 			.++
 
+/// How many bodies are working on this function or on their way to it
+/datum/amas_watchdog/proc/staffed_count()
+	return active_body_count() + SSamas.queued_for(src)
+
+/**
+ * Whether the current shortfall still counts as answered, so AMAS sends nobody new.
+ * Someone sent recently counts, so a unit that keeps dying is not replaced on the spot. After that, a job for one unit
+ * stays answered only while its unit is alive or on its way; once it is gone, AMAS sends another.
+ */
+/datum/amas_watchdog/proc/shortfall_answered()
+	if(!shortfall_reported)
+		return FALSE
+	if(world.time < next_extra_dispatch)
+		return TRUE
+	return max_bodies <= 1 && staffed_count() > 0
+
 /// Whether AMAS may send one more body for this function
 /datum/amas_watchdog/proc/has_room()
-	return active_body_count() + SSamas.queued_for(src) < max_bodies
+	return staffed_count() < max_bodies
 
 /// The state of this function in a few words, for the readout and the control panel
 /datum/amas_watchdog/proc/get_state()
 	if(STATION_TIME_PASSED() < warmup)
 		return "Warming up"
 	if(shortfall_reported)
-		return "Staffed"
+		if(staffed_count() > 0)
+			return "Staffed"
+		if(world.time < next_extra_dispatch)
+			return "Unit lost, replacement in [DisplayTimeText(next_extra_dispatch - world.time)]"
+		return "Unit lost, sending a replacement"
 	if(shortfall_started)
 		return "Short for [DisplayTimeText(world.time - shortfall_started)]"
 	return "OK"

@@ -92,7 +92,7 @@ SUBSYSTEM_DEF(amas)
  * Nothing is sent if one is already working on that function. If nothing could be sent, the watchdog tries again on the next check.
  */
 /datum/controller/subsystem/amas/proc/report_shortfall(datum/amas_watchdog/watchdog)
-	if(watchdog.shortfall_reported && (watchdog.max_bodies <= 1 || world.time < watchdog.next_extra_dispatch))
+	if(watchdog.shortfall_answered())
 		return
 	if(!can_dispatch_for(watchdog.get_department()))
 		return
