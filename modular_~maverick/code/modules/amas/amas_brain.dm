@@ -1,0 +1,990 @@
+/**
+ * Runs an AMAS body: a cyborg built at an AMAS factory, or an automaton that came in on the arrivals shuttle.
+ *
+ * The brain keeps a list of task types. Each tick it works the current task, or asks the task types for the next job.
+ * It walks with the move manager's JPS loop and does the job once it stands next to the target.
+ * A job with a work time takes that long, the way it would for a person, and can be interrupted.
+ * A player taking control of the body pauses the brain.
+ *
+ * Admins steer a brain from the AMAS control panel: orders, pausing, recall and resets all go through procs here,
+ * and every decision lands in the activity log so the panel can show what the body is doing and why.
+ */
+/datum/amas_brain
+	/// Shown in the control panel
+	var/name = "AMAS unit"
+	/// The body this brain runs, a cyborg or an automaton
+	var/mob/living/body
+	/// Where we came from: an AMAS factory, or the arrivals spot an automaton spawned on. We go back there when there is nothing to do.
+	var/atom/home
+	/// Task types this unit knows, in order of priority
+	var/list/task_types = list()
+	/// The job we are on now
+	var/datum/amas_task/current_task
+	/// How often we failed to reach each target, keyed by REF() so we hold no hard references
+	var/list/unreachable = list()
+	/// Targets we were told to leave alone, keyed by REF(), with the world.time we may look at them again
+	var/list/skip_until = list()
+	/// When we may call each job out on the radio again, by task type and claim
+	var/list/called_out = list()
+	/// A job taken from far off, whose callout waits until we get there
+	var/datum/amas_task/pending_callout
+	/// What the current walk is for, when it heads to a tile beside it rather than to the thing itself
+	var/atom/path_for
+	/// The move loop walking us to the current target
+	var/datum/move_loop/has_target/jps/move_loop
+	/// Set once we reported that there is nothing left to do, so the radio is not spammed
+	var/reported_idle = FALSE
+	/// Set while a timed job is in progress, so the next tick does not start another one
+	var/working = FALSE
+	/// The watchdog this body was sent for. Null for bodies an admin hired by hand.
+	var/datum/amas_watchdog/assignment
+	/// world.time since the assignment has been healthy, or null while it still needs us
+	var/assignment_healthy_since
+	/// Set once we are heading home to leave the station
+	var/leaving = FALSE
+	/// The seat we are taking to leave from, if there is one near where we arrived
+	var/obj/structure/chair/departure_seat
+	/// Jobs given up on since we last went idle because we could not reach them
+	var/abandoned_tasks = 0
+	/// The department this body works for, by name. Used for department pauses and the panel filter.
+	var/department = DEPARTMENT_UNASSIGNED
+	/// Area types this body keeps to between jobs, like a doctor staying in medbay. Null roams the halls and its department.
+	var/list/work_site_roots
+	/// Set by an admin to stop this one body
+	var/paused = FALSE
+	/// Whether the body was paused on the last tick, so a pause is logged once
+	var/was_paused = FALSE
+	/// Recent decisions, newest last, for the control panel
+	var/list/activity_log = list()
+	/// The last line logged, when, and how many times in a row, so repeats collapse into one line
+	var/last_activity_text
+	var/last_activity_at = 0
+	var/activity_repeats = 0
+	/// How many times each target was given up on, by ref. Each give up waits twice as long before trying again.
+	var/list/give_ups = list()
+	/// Give ups in a row with no finished task between them
+	var/give_ups_in_a_row = 0
+	/// When we last gave up on something, newest last, for spotting a unit stuck in a loop
+	var/list/give_up_times = list()
+	/// The last job finished, as task type and target, when, and how many times in a row
+	var/last_finished_key
+	var/last_finished_at = 0
+	var/last_finished_count = 0
+	/// world.time until which a unit that could reach nothing waits where it is instead of trying paths
+	var/stranded_until = 0
+	/// How many times in a row the unit has been stranded
+	var/times_stranded = 0
+	/// What the body is doing right now, in plain words, for the panel and for ghosts who examine it
+	var/doing_text = "Starting up"
+	/// The crew job this body stands in for, if any. Shown to ghosts, and sets its department.
+	var/datum/job/job
+	/// world.time we next look for real work while on patrol
+	var/next_better_task_check = 0
+	/// A transit tube ride planned to reach a target we cannot walk to
+	var/datum/amas_tube_trip/tube_trip
+	/// How many tube trips we took toward each target, keyed by REF(), so a target past the tubes is not chased forever
+	var/list/tube_trips_tried = list()
+	/// Whether this body stands still on standby when nobody is near enough to see it, to spare the server. Dispatchers and strike teams never do.
+	var/can_doze = TRUE
+	/// How often we look for real work while on standby
+	var/doze_search_time = AMAS_DOZE_SEARCH_TIME
+	/// Set while on standby: nobody near, no real work
+	var/dozing = FALSE
+	/// world.time since nobody has been near us, or 0 while someone is
+	var/alone_since = 0
+	/// world.time we next look for real work while on standby
+	var/next_doze_search = 0
+	/// Server time this brain has used thinking, in milliseconds, for the panel
+	var/think_ms = 0
+
+/datum/amas_brain/New(mob/living/new_body, atom/new_home, datum/amas_watchdog/new_assignment, datum/job/new_job)
+	body = new_body
+	home = new_home
+	assignment = new_assignment
+	job = new_job || SSjob.get_job_type(assignment?.dispatch_job)
+	if(job)
+		department = amas_job_department(job)
+	register_body()
+	RegisterSignal(body, COMSIG_QDELETING, PROC_REF(on_body_deleted))
+	RegisterSignal(body, COMSIG_ATOM_EXAMINE, PROC_REF(on_body_examined))
+	START_PROCESSING(SSprocessing, src)
+	give_body_hud()
+	setup_body()
+	log_activity("Online. [assignment ? "Assigned to [LOWER_TEXT(assignment.name)]." : "No assignment."]")
+
+/datum/amas_brain/Destroy()
+	STOP_PROCESSING(SSprocessing, src)
+	stop_moving()
+	end_task()
+	QDEL_NULL(calling_in)
+	QDEL_NULL(tube_trip)
+	SSamas.unregister_brain(src)
+	body = null
+	home = null
+	departure_seat = null
+	pending_callout = null
+	path_for = null
+	way_in = null
+	obstruction = null
+	obstruction_for = null
+	assignment = null
+	return ..()
+
+/**
+ * Takes a tool in hand for the job: a cyborg activates the module, an automaton takes it out of its bag.
+ * Returns TRUE if the tool is in hand. A body without that tool works without it.
+ */
+/datum/amas_brain/proc/hold_tool(tool_type)
+	if(locate(tool_type) in body.held_items)
+		return TRUE
+	if(iscyborg(body))
+		var/mob/living/silicon/robot/unit = body
+		return amas_hold_module(unit, locate(tool_type) in unit.model?.modules)
+	var/obj/item/tool = locate(tool_type) in body.get_all_contents()
+	if(isnull(tool) || !free_a_hand())
+		return FALSE
+	return body.put_in_hands(tool)
+
+/// Makes sure an automaton has a hand free, putting what it holds away in its bag. Only drops something if it has nowhere to put it.
+/datum/amas_brain/proc/free_a_hand()
+	if(length(body.get_empty_held_indexes()))
+		return TRUE
+	var/mob/living/carbon/human/person = body
+	var/obj/item/pack = istype(person) ? person.back : null
+	for(var/obj/item/held in body.held_items)
+		if(pack?.atom_storage?.attempt_insert(held, body, messages = FALSE))
+			return TRUE
+	for(var/obj/item/held in body.held_items)
+		if(body.dropItemToGround(held))
+			return TRUE
+	return FALSE
+
+/**
+ * A mob only gets its screen HUD when a player logs into it, and no player ever logs into an AMAS body.
+ * Without one, a ghost observing the body sees none of its inventory or modules, and the observe call never
+ * finishes, so its z-level signal is left behind and the next observe throws a runtime. Build the HUD up front.
+ */
+/datum/amas_brain/proc/give_body_hud()
+	amas_give_hud(body)
+
+/// Gives a mob with no player a HUD of its own, the one a player would get on login
+/proc/amas_give_hud(mob/living/body)
+	if(body.hud_used || !body.hud_type)
+		return
+	body.set_hud_used(new body.hud_type(body))
+	body.update_sight()
+	SEND_SIGNAL(body, COMSIG_MOB_HUD_CREATED)
+
+/// Called once the brain takes over its body. Give it the tools its tasks need here.
+/datum/amas_brain/proc/setup_body()
+	return
+
+/// Puts the body on the right AMAS roster
+/datum/amas_brain/proc/register_body()
+	if(iscyborg(body))
+		SSamas.register_unit(body, src)
+	else
+		SSamas.register_automaton(body, src)
+	watch_attacks()
+
+/datum/amas_brain/proc/on_body_deleted()
+	SIGNAL_HANDLER
+	qdel(src)
+
+/// Anyone who looks at the body can tell a program runs it, not a person. Its health, charge and task are in the observe menu.
+/datum/amas_brain/proc/on_body_examined(datum/source, mob/user, list/examine_list)
+	SIGNAL_HANDLER
+	wake_up()
+	if(body.stat == DEAD || body.client)
+		return
+	examine_list += span_notice(examine_line())
+	if(reads_diagnostics(user))
+		examine_list += span_notice("<b>Diagnostic readout:</b> [doing_now()].")
+
+/// Whether someone examining the body can read what its program is doing: a diagnostic HUD, a silicon, or an observer
+/datum/amas_brain/proc/reads_diagnostics(mob/user)
+	return HAS_TRAIT(user, TRAIT_DIAGNOSTIC_HUD) || issilicon(user) || isobserver(user)
+
+/// The line examine shows in place of "catatonic" or "stand-by mode"
+/datum/amas_brain/proc/examine_line()
+	if(iscyborg(body))
+		return "[body.p_Their()] status light pulses a steady AMAS blue. A control program is driving this unit."
+	return "[body.p_They()] move[body.p_s()] with the even, unhurried focus of a machine. An AMAS control program is behind those eyes, not a person."
+
+/// What the body is doing in a few words, like "Patrolling (Bar)", for the panel and the observe menu
+/datum/amas_brain/proc/brief_status()
+	if(body.stat == DEAD)
+		return "Destroyed"
+	if(current_task)
+		return travelling() ? "On the way: [current_task.brief()]" : current_task.brief()
+	var/reason_at = findtext(doing_text, " (")
+	return reason_at ? copytext(doing_text, 1, reason_at) : doing_text
+
+/// Whether the body is still walking to its task's target in another room
+/datum/amas_brain/proc/travelling()
+	var/atom/target = current_task?.target
+	if(!isatom(target) || QDELETED(body) || body.stat == DEAD)
+		return FALSE
+	var/turf/there = get_turf(target)
+	if(!there || get_dist(body, there) <= 1)
+		return FALSE
+	return get_area(body) != get_area(there)
+
+/// What the body is doing right now, for panels and logs. Says so when it is still on its way to the work.
+/datum/amas_brain/proc/doing_now()
+	if(!travelling())
+		return doing_text
+	return "On the way to [get_area_name(current_task.target, TRUE)], now in [get_area_name(body, TRUE)]: [doing_text]"
+
+/**
+ * Adds a line to the activity log. The same line again within a minute is counted on the last line, "(x5)", instead of
+ * written again. Returns TRUE for a new line, and the count at 10, 100 and 1000 repeats so the telemetry can note them.
+ */
+/datum/amas_brain/proc/log_activity(text)
+	if(text == last_activity_text && world.time < last_activity_at + AMAS_LOG_REPEAT_WINDOW && length(activity_log))
+		last_activity_at = world.time
+		activity_repeats++
+		activity_log[length(activity_log)] = "[round_timestamp()] [text] (x[activity_repeats])"
+		if(activity_repeats == 10 || activity_repeats == 100 || activity_repeats == 1000)
+			return activity_repeats
+		return FALSE
+	last_activity_text = text
+	last_activity_at = world.time
+	activity_repeats = 1
+	activity_log += "[round_timestamp()] [text]"
+	if(length(activity_log) > AMAS_ACTIVITY_LOG_LENGTH)
+		activity_log.Cut(1, length(activity_log) - AMAS_ACTIVITY_LOG_LENGTH + 1)
+	return TRUE
+
+/// Sets what the body is doing, and logs it when it changes
+/datum/amas_brain/proc/set_doing(text)
+	if(doing_text == text)
+		return
+	doing_text = text
+	log_activity(text)
+
+/// Why the body is doing what it does, in plain words
+/datum/amas_brain/proc/get_reason()
+	if(current_task?.ordered)
+		return "admin order"
+	if(leaving)
+		return "recalled"
+	if(assignment)
+		return "[assignment.name] at [round(assignment.health * 100)]%: [assignment.status_text]"
+	return "standing duty"
+
+/// Whether the body can work right now. Cyborgs need charge in their cell.
+/datum/amas_brain/proc/can_work()
+	if(body.stat != STABLE || body.client || body.incapacitated)
+		return FALSE
+	if(iscyborg(body))
+		var/mob/living/silicon/robot/unit = body
+		return !!unit.cell?.charge
+	return TRUE
+
+/// Whether an admin switch has stopped this body: its own pause, its department's, or all of AMAS
+/datum/amas_brain/proc/is_paused()
+	return paused || SSamas.paused || SSamas.paused_departments[department]
+
+/// The access we path with. Cyborgs open every station door, automatons only the ones on their ID.
+/datum/amas_brain/proc/get_path_access()
+	if(iscyborg(body))
+		return SSid_access.get_region_access_list(list(REGION_ALL_STATION))
+	var/obj/item/card/id/card = body.get_idcard(hand_first = FALSE)
+	return card ? card.GetAccess() : list()
+
+/// The body's cell charge from 0 to 100, or null for bodies without one
+/datum/amas_brain/proc/get_charge_percent()
+	if(!iscyborg(body))
+		return null
+	var/mob/living/silicon/robot/unit = body
+	return unit.cell ? round(unit.cell.percent()) : 0
+
+/datum/amas_brain/process(seconds_per_tick)
+	if(working)
+		return
+	if(move_loop)
+		if(waiting_on_path())
+			SSamas.path_stalled_seen++
+		else
+			SSamas.path_walking_seen++
+	if(!can_work())
+		stop_moving()
+		set_doing(body.stat == DEAD ? "Destroyed" : (body.client ? "Under player control" : "Out of action"))
+		return
+	if(is_paused())
+		if(!was_paused)
+			was_paused = TRUE
+			stop_moving()
+			set_doing("Paused by an admin")
+		return
+	was_paused = FALSE
+	var/started_at = TICK_USAGE_REAL
+	think()
+	var/spent = TICK_USAGE_TO_MS(started_at)
+	think_ms += spent
+	SSamas.think_ms += spent
+	if(dozing)
+		SSamas.dozing_ticks++
+
+/// One tick of the brain's work, once we know the body can work
+/datum/amas_brain/proc/think()
+	if(ride_tube())
+		return
+
+	if(check_recall())
+		return
+
+	if(check_doze())
+		return
+
+	if(check_adrift())
+		return
+
+	if(climb_in())
+		return
+
+	if(work_obstruction())
+		return
+
+	// Cut off: still fight back, but try no paths until the wait is over
+	if(world.time < stranded_until)
+		if(!check_knocked_loose())
+			check_danger()
+		if(isnull(current_task))
+			return
+		stranded_until = 0 // A fight came to us
+
+	// Grabbing a gun that was knocked out of our hands comes before anything else
+	if(!check_knocked_loose())
+		check_danger()
+		check_urgent()
+
+	if(isnull(current_task))
+		current_task = find_task()
+		if(isnull(current_task))
+			go_home()
+			return
+		reported_idle = FALSE
+		took_task(current_task)
+		set_doing("[capitalize(current_task.describe())] ([get_reason()])")
+
+	if(!current_task.still_needed())
+		finish_task()
+		return
+
+	check_pending_callout()
+
+	if(check_better_task())
+		return
+
+	// Some jobs are done from where we stand, like shooting
+	if(current_task.act_from_range(body))
+		return
+
+	if(!body.Adjacent(current_task.target))
+		head_to(current_task.target)
+		return
+
+	stop_moving()
+	if(current_task.target != body.loc)
+		body.face_atom(current_task.target)
+	if(current_task.tool_type)
+		hold_tool(current_task.tool_type)
+	if(current_task.work_time)
+		INVOKE_ASYNC(src, PROC_REF(do_timed_job), current_task)
+		return
+	current_task.do_job(body)
+	if(!current_task.continuous)
+		finish_task()
+
+/// Drops the current task for one that cannot wait, like a cyborg with a flat cell heading for a charger
+/datum/amas_brain/proc/check_urgent()
+	return
+
+/// Works a job that takes time. A person walking off, a shove or a stun cuts it short and the task is tried again later.
+/datum/amas_brain/proc/do_timed_job(datum/amas_task/task)
+	working = TRUE
+	task.start_job(body)
+	var/finished = do_after(body, task.work_time, task.target, timed_action_flags = IGNORE_HELD_ITEM, extra_checks = CALLBACK(task, TYPE_PROC_REF(/datum/amas_task, can_keep_working)))
+	working = FALSE
+	if(QDELETED(src) || QDELETED(task) || task != current_task)
+		return
+	if(finished && task.still_needed())
+		task.do_job(body)
+		// A job in stages, like carrying a body, keeps going until it is no longer needed
+		if(task.continuous && task.still_needed())
+			return
+	finish_task()
+
+/**
+ * Sends the body home once the function it was sent for has been healthy for a while.
+ * Real crew doing the work counts: that is what keeps the function healthy.
+ * Returns TRUE while we are on our way out.
+ */
+/datum/amas_brain/proc/check_recall()
+	if(leaving)
+		leave_station()
+		return TRUE
+	if(isnull(assignment) || iscyborg(body))
+		return FALSE
+	// Nothing is measured during warmup, so an automaton sent early by an admin stays until there is a real reading
+	if(STATION_TIME_PASSED() < assignment.warmup)
+		return FALSE
+	// A department kept at a set headcount keeps its people
+	if(SSamas.headcount_targets[assignment.dispatch_job])
+		return FALSE
+	// With no player in its department, the body keeps the department going so the station feels crewed
+	if(job && !SSamas.department_has_players(job.departments_bitflags))
+		assignment_healthy_since = null
+		return FALSE
+	if(assignment.health < assignment.shortfall_threshold)
+		assignment_healthy_since = null
+		return FALSE
+	if(isnull(assignment_healthy_since))
+		assignment_healthy_since = world.time
+		return FALSE
+	if(world.time - assignment_healthy_since < AMAS_RECALL_DELAY)
+		return FALSE
+	recall("[assignment.name] has been healthy for [DisplayTimeText(AMAS_RECALL_DELAY)]")
+	return TRUE
+
+/// Sends the body home: back to arrivals for an automaton, back to its factory for a cyborg
+/datum/amas_brain/proc/recall(reason)
+	if(leaving)
+		return
+	leaving = TRUE
+	end_task()
+	if(iscyborg(body))
+		body.say("Recall order received. Returning to the AMAS factory.")
+	else
+		body.say(amas_line("recall_done"))
+	log_activity("Recalled: [reason].")
+	log_game("AMAS: [body.real_name] was recalled: [reason].")
+	leave_station()
+
+/// Walks back to where we arrived and leaves once nobody is watching
+/datum/amas_brain/proc/leave_station()
+	if(QDELETED(home))
+		home = get_turf(body)
+	// A person waits for the shuttle in a seat, not in the doorway
+	if(ishuman(body) && !istype(body.buckled, /obj/structure/chair))
+		var/obj/structure/chair/seat = find_departure_seat()
+		if(seat)
+			set_doing("Taking a seat in [get_area_name(seat, TRUE)] to leave ([get_reason()])")
+			if(get_turf(body) != get_turf(seat))
+				if(get_dist(body, seat) <= 1)
+					stop_moving()
+					body.Move(get_turf(seat), get_dir(body, seat))
+				else
+					head_to(seat)
+				return
+			stop_moving()
+			seat.buckle_mob(body)
+			return
+	if(istype(body.buckled, /obj/structure/chair))
+		stop_moving()
+		if(amas_is_observed(body))
+			set_doing("Waiting in a seat to leave until nobody is looking")
+			return
+		body.buckled.unbuckle_mob(body)
+		log_game("AMAS: [body.real_name] left the station from [AREACOORD(body)].")
+		if(ishuman(body))
+			GLOB.manifest.remove(body.real_name)
+		amas_remove_body(body)
+		return
+	if(get_turf(body) != get_turf(home))
+		set_doing("Heading [iscyborg(body) ? "back to the AMAS factory" : "back to arrivals"] to leave ([get_reason()])")
+		if(get_dist(body, home) <= 1)
+			stop_moving()
+			body.Move(get_turf(home), get_dir(body, home))
+		else
+			head_to(home)
+		return
+	stop_moving()
+	if(amas_is_observed(body))
+		set_doing("Waiting to leave until nobody is looking")
+		return
+	log_game("AMAS: [body.real_name] left the station from [AREACOORD(body)].")
+	// Off the manifest, like crew who go to cryo
+	if(ishuman(body))
+		GLOB.manifest.remove(body.real_name)
+	amas_remove_body(body)
+
+/// The free seat near where we arrived that is closest to us, kept once picked so we do not dither between two
+/datum/amas_brain/proc/find_departure_seat()
+	if(!QDELETED(departure_seat) && !departure_seat.has_buckled_mobs() && get_dist(departure_seat, home) <= AMAS_DEPARTURE_SEAT_RANGE)
+		return departure_seat
+	departure_seat = null
+	var/best_distance = INFINITY
+	for(var/obj/structure/chair/seat in range(AMAS_DEPARTURE_SEAT_RANGE, get_turf(home)))
+		if(!seat.can_buckle || seat.has_buckled_mobs() || !isturf(seat.loc))
+			continue
+		var/turf/seat_turf = seat.loc
+		if(locate(/mob/living) in seat_turf)
+			continue
+		var/distance = get_dist(body, seat)
+		if(distance < best_distance && is_reachable(seat))
+			best_distance = distance
+			departure_seat = seat
+	return departure_seat
+
+/// Asks each task type, in priority order, for a job. Returns a new task or null.
+/// With stop_at_type, only the task types listed before that one are asked.
+/datum/amas_brain/proc/find_task(stop_at_type)
+	for(var/task_type in task_types)
+		// Between real work and a patrol, see whether the department's free order is going to waste
+		if(ispath(task_type, /datum/amas_task/patrol) && world.time >= next_order_check)
+			next_order_check = world.time + AMAS_ORDER_CHECK_TIME
+			var/datum/amas_task/department_order/order = new(src)
+			if(order.pick_target())
+				return order
+			qdel(order)
+		if(stop_at_type && ispath(task_type, stop_at_type))
+			return null
+		var/datum/amas_task/task = new task_type(src)
+		// A task that picked a target we gave up on lately waits its turn, so a retry loop cannot spin every second
+		if(task.pick_target() && (isnull(task.target) || is_reachable(task.target)))
+			return task
+		qdel(task)
+	return null
+
+/**
+ * A patrol is what we do when there is nothing better to do, so it never holds us back from real work.
+ * Every few seconds on patrol we look for a job again, and drop the patrol for the first one we find.
+ * This is how a janitor stops for the mess it walks past, and a paramedic goes for a body it learned about mid-walk.
+ * Returns TRUE if we switched.
+ */
+/datum/amas_brain/proc/check_better_task()
+	if(!istype(current_task, /datum/amas_task/patrol) || current_task.ordered || world.time < next_better_task_check)
+		return FALSE
+	next_better_task_check = world.time + AMAS_BETTER_TASK_CHECK_TIME
+	var/datum/amas_task/better = find_task(/datum/amas_task/patrol)
+	if(isnull(better))
+		return FALSE
+	end_task()
+	current_task = better
+	reported_idle = FALSE
+	took_task(better)
+	set_doing("[capitalize(better.describe())] ([get_reason()])")
+	return TRUE
+
+/// Gives the body a task right now, dropping whatever it was doing
+/datum/amas_brain/proc/give_task(datum/amas_task/task, ordered = FALSE)
+	wake_up()
+	end_task()
+	task.ordered = ordered
+	current_task = task
+	reported_idle = FALSE
+	set_doing("[capitalize(task.describe())] ([get_reason()])")
+
+/// Drops the current task and leaves its target alone for a while
+/datum/amas_brain/proc/cancel_task(skip_time = AMAS_CANCEL_SKIP_TIME)
+	if(isnull(current_task))
+		return
+	if(current_task.target && !isturf(current_task.target))
+		skip_until[REF(current_task.target)] = world.time + skip_time
+	log_activity("Task cancelled: [current_task.describe()].")
+	end_task()
+
+/// Clears everything that can leave a body stuck: the current task, the path, give-ups and skips. Optionally puts it back home.
+/datum/amas_brain/proc/reset(send_home = FALSE)
+	end_task()
+	working = FALSE
+	unreachable.Cut()
+	skip_until.Cut()
+	give_ups.Cut()
+	give_ups_in_a_row = 0
+	times_stranded = 0
+	stranded_until = 0
+	tube_trips_tried.Cut()
+	QDEL_NULL(tube_trip)
+	abandoned_tasks = 0
+	reported_idle = FALSE
+	if(send_home && !QDELETED(home))
+		body.forceMove(get_turf(home))
+	log_activity("Reset by an admin[send_home ? " and moved home" : ""].")
+
+/datum/amas_brain/proc/finish_task()
+	if(current_task)
+		log_activity("Done: [current_task.describe()].")
+		give_ups_in_a_row = 0
+		times_stranded = 0
+		note_finished(current_task)
+	end_task()
+
+/**
+ * A job finished on the same target again and again in a short time did nothing: a patient the medic's tools cannot
+ * heal, a mess the mop does not lift. Leave that target alone for a while, longer each time, instead of looping on it.
+ */
+/datum/amas_brain/proc/note_finished(datum/amas_task/task)
+	if(isnull(task.target) || task.continuous || istype(task, /datum/amas_task/patrol))
+		return
+	var/key = "[task.type]:[REF(task.target)]"
+	if(key != last_finished_key || world.time > last_finished_at + AMAS_REPEAT_JOB_WINDOW)
+		last_finished_key = key
+		last_finished_count = 0
+	last_finished_at = world.time
+	last_finished_count++
+	if(last_finished_count < AMAS_REPEAT_JOB_LIMIT)
+		return
+	var/target_key = REF(task.target)
+	give_ups[target_key] += 1
+	var/wait = min(AMAS_GIVE_UP_BACKOFF * (2 ** (give_ups[target_key] - 1)), AMAS_GIVE_UP_BACKOFF_MAX)
+	skip_until[target_key] = max(skip_until[target_key], world.time + wait)
+	last_finished_count = 0
+	log_activity("[capitalize(task.describe())] keeps needing the same job: leaving it for [DisplayTimeText(wait)].")
+
+/// Stops and deletes the current task without logging it as done
+/datum/amas_brain/proc/end_task()
+	stop_moving()
+	if(current_task)
+		current_task.on_end(body)
+	QDEL_NULL(current_task)
+
+/// Heads for the target: on foot, or by transit tube when a tube trip was planned for it
+/datum/amas_brain/proc/head_to(atom/target)
+	if(tube_trip)
+		// Already off the tube, or the trip was for something else
+		if(tube_trip.boarded_at || tube_trip.target_key != REF(target))
+			QDEL_NULL(tube_trip)
+		else
+			work_tube_trip()
+			return
+	path_to(target)
+
+/// Starts walking to the target, or counts a failure if we are stuck
+/datum/amas_brain/proc/path_to(atom/target)
+	// Stepped aside to let another unit by
+	if(world.time < hold_until)
+		return
+	if(move_loop && (move_loop.target == target || path_for == target))
+		check_stuck(target)
+		return
+	stop_moving()
+	// A machine behind a window or a desk: walk to a side we can work it from, not just any tile next to it
+	var/turf/reach_from = amas_reach_spot(target, body)
+	path_for = target
+	move_loop = GLOB.move_manager.jps_move(body,
+		reach_from || target,
+		delay = max(body.cached_multiplicative_slowdown, 1.5),
+		repath_delay = 2 SECONDS,
+		max_path_length = AMAS_MAX_PATH_LENGTH,
+		minimum_distance = reach_from ? 0 : 1,
+		access = get_path_access(),
+		simulated_only = TRUE,
+		avoid = current_avoid_turf(),
+		subsystem = SSai_movement,
+		diagonal_handling = DIAGONAL_REMOVE_CLUNKY,
+	)
+	if(isnull(move_loop))
+		give_up(target)
+		return
+	RegisterSignal(move_loop, COMSIG_MOVELOOP_JPS_FINISHED_PATHING, PROC_REF(on_path_finished))
+	RegisterSignal(move_loop, COMSIG_MOVELOOP_JPS_REPATH, PROC_REF(on_repath))
+	RegisterSignal(move_loop, COMSIG_QDELETING, PROC_REF(on_loop_deleted))
+	path_asked_at = world.time
+
+/datum/amas_brain/proc/on_path_finished(datum/move_loop/has_target/jps/source, list/path)
+	SIGNAL_HANDLER
+	var/atom/target = path_for || source.target
+	SSamas.note_path_wait(world.time - path_asked_at)
+	if(!length(path))
+		if(current_avoid_turf())
+			INVOKE_ASYNC(src, PROC_REF(detour_failed))
+			return
+		INVOKE_ASYNC(src, PROC_REF(path_failed), target)
+		return
+	// The pathfinder walks straight over lava and chasms, so a path through one is no path at all
+	for(var/turf/step as anything in path)
+		if(!amas_turf_is_safe(step, body))
+			INVOKE_ASYNC(src, PROC_REF(give_up), target, TRUE)
+			return
+
+/datum/amas_brain/proc/on_loop_deleted(datum/move_loop/has_target/jps/source)
+	SIGNAL_HANDLER
+	move_loop = null
+	path_for = null
+	// The loop empties its callback list only after this signal, so drop its search a moment later
+	addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(amas_cancel_pathfinds), source.on_finish_callbacks), 0)
+
+/// Counts a failed attempt to reach the target. Past AMAS_MAX_PATH_FAILURES we drop the job. A hopeless target, like one past lava, is dropped at once.
+/datum/amas_brain/proc/give_up(atom/target, hopeless = FALSE)
+	if(isnull(target))
+		return
+	// Something in the way is a problem to solve before it is a reason to give up
+	if(!hopeless && target != obstruction && notice_obstruction(target))
+		return
+	if(hopeless)
+		stop_moving()
+		unreachable[REF(target)] = AMAS_MAX_PATH_FAILURES
+	else
+		unreachable[REF(target)] += 1
+	if(unreachable[REF(target)] < AMAS_MAX_PATH_FAILURES)
+		return
+	// Out on a catwalk with no route anywhere: climb back in first, then try again
+	if(plan_way_in())
+		unreachable -= REF(target)
+		end_task()
+		return
+	// Leave it alone for a while, twice as long each time, then try again from scratch, transit tube and all
+	var/key = REF(target)
+	give_ups[key] += 1
+	var/wait = min(AMAS_GIVE_UP_BACKOFF * (2 ** (give_ups[key] - 1)), AMAS_GIVE_UP_BACKOFF_MAX)
+	skip_until[key] = max(skip_until[key], world.time + wait)
+	unreachable -= key
+	tube_trips_tried -= key
+	log_game("AMAS: [body.real_name] could not reach [target] at [AREACOORD(target)] and gave up on it for [DisplayTimeText(wait)].")
+	log_activity("Gave up: could not reach [target] at [get_area_name(target, TRUE)]. Trying again in [DisplayTimeText(wait)].")
+	give_up_times += world.time
+	if(length(give_up_times) > 20)
+		give_up_times.Cut(1, 2)
+	if(current_task?.target == target)
+		abandoned_tasks++
+		end_task()
+	give_ups_in_a_row++
+	if(give_ups_in_a_row >= AMAS_STRANDED_GIVE_UPS)
+		become_stranded()
+
+/// How many times we gave up on something in the last 30 seconds
+/datum/amas_brain/proc/recent_give_ups()
+	. = 0
+	for(var/when in give_up_times)
+		if(world.time - when <= 30 SECONDS)
+			.++
+
+/**
+ * Too many targets in a row could not be reached: the unit is cut off, as a miner far out in the wastes or a cyborg
+ * behind a bolted door. It stays put and waits instead of trying a path every second, longer each time it happens.
+ */
+/datum/amas_brain/proc/become_stranded()
+	give_ups_in_a_row = 0
+	times_stranded++
+	var/wait = min(AMAS_GIVE_UP_BACKOFF * (2 ** (times_stranded - 1)), AMAS_GIVE_UP_BACKOFF_MAX)
+	stranded_until = world.time + wait
+	end_task()
+	stop_moving()
+	set_doing("Cut off at [get_area_name(body, TRUE)]: nothing in reach. Waiting [DisplayTimeText(wait)] before trying again")
+	log_game("AMAS: [body.real_name] is cut off at [AREACOORD(body)] and waits [DisplayTimeText(wait)].")
+
+/datum/amas_brain/proc/is_reachable(atom/target)
+	if(unreachable[REF(target)] >= AMAS_MAX_PATH_FAILURES)
+		return FALSE
+	var/skip_time = skip_until[REF(target)]
+	return isnull(skip_time) || world.time >= skip_time
+
+/datum/amas_brain/proc/stop_moving()
+	if(move_loop)
+		var/list/waiting = move_loop.on_finish_callbacks
+		qdel(move_loop)
+		amas_cancel_pathfinds(waiting)
+	move_loop = null
+
+/// Takes a unit's body out of the round. Someone playing it, like an admin who took it over, goes to ghost first instead of being deleted along with it.
+/proc/amas_remove_body(mob/living/body)
+	if(QDELETED(body))
+		return
+	if(body.key)
+		body.ghostize(FALSE)
+	qdel(body)
+
+/// Walks back home and parks there
+/datum/amas_brain/proc/go_home()
+	if(!reported_idle)
+		reported_idle = TRUE
+		if(abandoned_tasks)
+			body.say("[abandoned_tasks] assigned [abandoned_tasks == 1 ? "task" : "tasks"] unreachable. Returning to standby.")
+		else
+			body.say("All assigned tasks complete. Returning to standby.")
+		abandoned_tasks = 0
+	if(QDELETED(home) || get_turf(body) == get_turf(home))
+		stop_moving()
+		set_doing("On standby")
+		return
+	// Home is out of reach for now: stand by where we are and try the way back later
+	if(!is_reachable(home))
+		stop_moving()
+		set_doing("On standby at [get_area_name(body, TRUE)], no way back to [get_area_name(home, TRUE)] for now")
+		return
+	set_doing("Returning to standby")
+	if(get_dist(body, home) <= 1)
+		stop_moving()
+		body.Move(get_turf(home), get_dir(body, home))
+		return
+	head_to(home)
+
+/**
+ * One job for an AMAS unit: a target, and something to do to it once we stand next to it.
+ */
+/datum/amas_task
+	/// Shown in the control panel's task list
+	var/name = "Task"
+	/// The brain doing this task
+	var/datum/amas_brain/brain
+	/// What we walk to and work on
+	var/atom/target
+	/// How long the job takes once we stand next to the target. 0 means it is done at once.
+	var/work_time = 0
+	/// A continuous job is done again every tick until it is no longer needed, like sitting in a charger
+	var/continuous = FALSE
+	/// Set when an admin gave this task by hand
+	var/ordered = FALSE
+	/// Whether several bodies may work the same target at once. Most jobs need one pair of hands: two engineers on one break only get in each other's way.
+	var/shared_target = FALSE
+	/// The tool the body takes in hand for the job, so anyone watching sees a mop in a janitor's hands. Null for jobs done bare handed.
+	var/tool_type
+
+/datum/amas_task/New(datum/amas_brain/new_brain)
+	brain = new_brain
+
+/datum/amas_task/Destroy()
+	brain = null
+	target = null
+	return ..()
+
+/// Finds the closest target that needs this job, leaving alone any another body is already on. Returns TRUE if one was found.
+/datum/amas_task/proc/pick_target()
+	var/closest_distance = INFINITY
+	var/list/claimed = shared_target ? list() : SSamas.claimed_targets(type, brain)
+	for(var/atom/candidate as anything in get_candidates())
+		if(claimed[candidate] || !is_station_level(candidate.z) || candidate.z != brain.body.z || !brain.is_reachable(candidate) || !needs_job(candidate))
+			continue
+		var/distance = get_dist(brain.body, candidate)
+		if(distance < closest_distance)
+			closest_distance = distance
+			target = candidate
+	return !isnull(target)
+
+/// Everything this task could work on
+/datum/amas_task/proc/get_candidates()
+	return list()
+
+/// Whether this candidate needs the job done
+/datum/amas_task/proc/needs_job(atom/candidate)
+	return FALSE
+
+/datum/amas_task/proc/still_needed()
+	return !QDELETED(target) && needs_job(target)
+
+/// What the body is doing, as a lower case phrase: "mopping a mess in the Bar"
+/datum/amas_task/proc/describe()
+	return "[LOWER_TEXT(name)] at [target ? get_area_name(target, TRUE) : "nowhere"]"
+
+/// What the body is doing in a few words for examine and the observe menu: "Patrolling (Bar)"
+/datum/amas_task/proc/brief()
+	return capitalize(describe())
+
+/// Called when a timed job starts, for the flavour message. The worker is standing next to the target.
+/datum/amas_task/proc/start_job(mob/living/worker)
+	return
+
+/// Does the job. The worker is standing next to the target.
+/datum/amas_task/proc/do_job(mob/living/worker)
+	return
+
+/// Called when the task ends for any reason, done or not
+/datum/amas_task/proc/on_end(mob/living/worker)
+	return
+
+/// Checked all through a timed job. Return FALSE to stop it early.
+/datum/amas_task/proc/can_keep_working()
+	return TRUE
+
+/// Called every tick before the body walks to the target. Return TRUE if the task acted from where the body stands, so it does not walk this tick.
+/datum/amas_task/proc/act_from_range(mob/living/worker)
+	return FALSE
+
+/**
+ * The thing this job is about as a whole, which no other body should start on while we have it.
+ * Usually the target, but a job in many steps walks to many targets: the engine startup goes from pump to emitter,
+ * and is still about one crystal the whole time. Without this a second engineer would see the crystal free and start the same job.
+ */
+/datum/amas_task/proc/claim_key()
+	return target
+
+/// What the body says on its department radio when it takes this job, so the crew and the other units know it is taken. Null to say nothing.
+/datum/amas_task/proc/callout_line()
+	return null
+
+/// The jobs other bodies have taken with this kind of task right now, as an assoc list of claim keys
+/datum/controller/subsystem/amas/proc/claimed_targets(task_type, datum/amas_brain/asking)
+	var/list/claimed = list()
+	for(var/datum/amas_brain/other as anything in all_brains())
+		if(other == asking || !istype(other.current_task, task_type))
+			continue
+		var/key = other.current_task.claim_key()
+		if(!isnull(key))
+			claimed[key] = TRUE
+	return claimed
+
+/// The radio channel each department's units call their jobs out on
+/proc/amas_department_channel(department)
+	switch(department)
+		if(DEPARTMENT_ENGINEERING)
+			return RADIO_CHANNEL_ENGINEERING
+		if(DEPARTMENT_MEDICAL)
+			return RADIO_CHANNEL_MEDICAL
+		if(DEPARTMENT_SECURITY)
+			return RADIO_CHANNEL_SECURITY
+	return null
+
+/// Called when we take a job on our own. A big job is called out on the department radio, once per job, the way an engineer says "I've got the SM".
+/datum/amas_brain/proc/took_task(datum/amas_task/task)
+	pending_callout = null
+	if(isnull(task.callout_line()))
+		return
+	// Said on arrival, not from across the station, so the radio call means someone is actually there
+	var/atom/job = task.claim_key() || task.target
+	if(isatom(job) && (job.z != body.z || get_dist(body, job) > AMAS_CALLOUT_RANGE))
+		pending_callout = task
+		return
+	call_out_task(task)
+
+/// Says a job's callout once the body is close to it
+/datum/amas_brain/proc/check_pending_callout()
+	if(isnull(pending_callout))
+		return
+	if(pending_callout != current_task)
+		pending_callout = null
+		return
+	var/atom/job = current_task.claim_key() || current_task.target
+	if(!isatom(job) || (job.z == body.z && get_dist(body, job) <= AMAS_CALLOUT_RANGE))
+		pending_callout = null
+		call_out_task(current_task)
+
+/// Puts a job's callout on the department radio, once per job
+/datum/amas_brain/proc/call_out_task(datum/amas_task/task)
+	var/line = task.callout_line()
+	var/channel = amas_department_channel(department)
+	if(isnull(line) || isnull(channel))
+		return
+	var/key = "[task.type]-[REF(task.claim_key())]"
+	if(world.time < called_out[key])
+		return
+	called_out[key] = world.time + AMAS_CALLOUT_REPEAT
+	SSamas.dispatch_radio(body, line, channel)
+
+/**
+ * The tile beside a thing that a body can actually reach over to it from, when some tiles next to it cannot,
+ * as with an ore machine set in a windoor that opens onto the hall. Null when any side will do, or when no side will.
+ * The nearest such tile to the body wins.
+ */
+/proc/amas_reach_spot(atom/target, mob/living/body)
+	if(!ismovable(target) || !isturf(target.loc))
+		return null
+	var/turf/target_turf = target.loc
+	var/list/turf/good = list()
+	var/blocked_side = FALSE
+	for(var/turf/spot as anything in RANGE_TURFS(1, target_turf))
+		if(spot == target_turf || !isopenturf(spot) || spot.is_blocked_turf(exclude_mobs = TRUE))
+			continue
+		if(spot.Adjacent(target))
+			good += spot
+		else
+			blocked_side = TRUE
+	if(!blocked_side || !length(good))
+		return null
+	var/turf/here = get_turf(body)
+	if(here in good)
+		return here
+	return get_closest_atom(/turf, good, body)

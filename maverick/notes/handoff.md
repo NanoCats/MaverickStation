@@ -14,6 +14,162 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-15 codex/flowers-test Production wing playtest corrections
+Done: 2043dda7 on the combined branch, also 21f3d515 on codex/lavaland-boulder-line. These supersede the layout, relay and payout details below. Take one copy. The station boulder conveyor and its switch retire at round start. The production wing has a gap after the matrix, the refinery at (156,40), then the smelter at (157,39) facing south. Removed two intake belts and the bin. A wrench now releases the relay. Anchored processors on the same deck and in the same area can use it. The old three-tile radius missed the moved smelter. Examine the console for individual processor output and swipe to choose a point amount.
+Checked: BYOND 516.1689 with CBT and UNIT_TESTS compiled with zero errors and four existing warnings. Include checks passed. Compared six modified map tiles, checked conveyor groups on 15 station maps and verified the recolored GPS sprite including both working frames. An isolated BYOND harness with stubbed surroundings checked belt cleanup, moving the relay, indicator changes and partial, stale and repeated claims.
+Not checked: A live Delta round and the full unit suite. The previous emulated server retry stalled during startup.
+Decisions: The two-frame blue light indicates an active silo connection. A machine can still output sheets when the silo rejects a deposit. Moving the relay into another area transfers coverage there.
+Waiting on: Start a fresh Delta round. Check Cargo after round start, then run a mixed boulder, partially withdraw points and move the relay with a wrench.
+Next: Keep the station ore redemption machine and silo unchanged. The sprite generator is in tools/maverick_icons/material_relay.dme.
+
+## 2026-12-15 codex/flowers-test Lavaland production, working botanists and recording integrity
+Done: Integrated three independent branches based on playtest d20efe05. Use this branch as a combined test, or take the three feature branches below individually. Do not apply both sets.
+
+- codex/lavaland-boulder-line (cb91eb20) replaces the old Lavaland production setup with the standard matrix, refinery and smelter on the mining_internal conveyor. Start the belt and enable automatic retrieval at the matrix. The relay owns the default silo connection. When it loses power or is gone the normal machines drop sheets locally. The console reports local tapped vents, fully processed boulders and unclaimed points. Swiping drains the same balances as the machines. The station-side line retires at round start on maps with this replacement. Station ore redemption, silo and silo art are unchanged.
+- codex/amas-click-ids (cc024a3a) captures action_id and for_t per callback. New readers should join by action_id within each recording. Old macros only have timestamps, which can be ambiguous. Timed events still have their original schema.
+- codex/botany-supply (df82633f) issues a real plant bag at setup, stops silently replacing it, balances working fridges within the preferred department, and uses spare crops for biogenerator subtypes. Kitchen targets include active requests. Only spare standard produce is fuel. The worker takes it from its bag or hydroponics fridges, loads an idle machine and starts its normal process. Lowest percentage first, up to five items per trip. Stop at the UI's max_visual_biomass, with at most the last indivisible crop overshooting. The machine awards biomass through its normal process.
+
+Checked: BYOND 516.1689 with CBT and UNIT_TESTS compiled with zero errors and four warnings. The TGUI build passed. Verified the three branches reproduce the combined source tree. Both include-order checks passed. Compared the Lavaland grid and areas against the base, including the labor camp. Eight tile definitions changed. Checked all 16 station maps with mapped boulder lines, including Tramstation's off-belt smelter. Isolated BYOND checks with stubbed surroundings exercised the actual click callbacks, point depletion, surplus calculation, machine selection and final partial batch.
+Not checked: The first full test run aborted on a native thread allocation failure under emulation. A live Delta round, relay appearance in game, long-run performance and full departmental interactions.
+Decisions: The local layout is in Lavaland.dmm. Keep its eight tile edits when syncing. The relay uses an existing yellow tank-holder sprite recolored in DM. The console uses examine and interaction text. Conveyor infrastructure stays on station. Biomass work covers Hydroponics and Kitchen rather than sending botanists across the station. No automatic withdrawal from kitchen fridges or processing of player-loaded batches.
+Waiting on: Playtest Delta. At the mining wing, check auto mode with a tapped vent, one mixed boulder through both machines, points claimed directly then by ID twice, relay power loss and restoration. Validate the station ORM still works. In Hydroponics, place two fridges and an organic printer, request apples during a delivery, check the machine fill bar and inspect the worker's real bag after interruption. Record a door click immediately followed by a floor click.
+Next: Duet can continue the janitor, mining travel, engineering and obstruction work already queued. The miner still delivers ordinary ore to the station ORM. Consider a distinct outpost duty to inspect and activate the boulder line, plus retrieval of replacement bags from real storage. Check the pending cargo and MULE branches separately. The general loadout audit and physical water and nutrient supplies are still open.
+
+## 2026-12-13 gunset-lock-protean-hud (#128) and bimbo-extras (#129) run-1 playtest fixes outside AMAS
+Done: #128: emags break the lock on every locking gun case, and wear plus a broken lock now show on examine from the shared guncase lock (the signature case copy of those lines is gone). The protean suit core reports a real cell state so the finer charge bar draws. #129, on top of #89: Makeover action (GAGS menu on any recolourable item in reach), pink onset glow, own confusion icon, Bimbo PDA theme with a heart background.
+Checked: unit tests `guncase_lock` and `bimbo_extras` written; tgui built locally and the theme compiles. DM compile and tests left to CI (no BYOND in the container).
+Not checked: nothing seen in game. The protean bar and the glow need eyes.
+Decisions: emag works on signature cases too. The Bimbo theme is open to everyone like Bird and is applied automatically on the reality overwrite. Makeover starts from the item's current colours. Confusion sprite is a placeholder (generator in `tools/maverick_icons/bimbo_confused.py`).
+Waiting on: leadership playtest in the next batch; #129 merges after #89.
+Next: none planned.
+
+## 2026-12-13 lone-op-respawn-fixes Run 4 fixes: nukie base atmos, held item runtime, respawn after round end, stale species config
+Done: lazy templates (the nuke ops base) now set up turf air before the machines and mobs on them, and hold new atmos machines until the template is built, which stops the burst of null air runtimes when the base loads. Mobs that lose their AI controller no longer runtime in the held item element. Respawn says "Sorry, the round is over! Maybe next time." once the round has ended. Teshari, Vox, Shadekin and Cursekin are commented out of ROUNDSTART_RACES, since Angle Grinder cuts them.
+Checked: unit tests `lazy_template_atmos_hold` and `protean_nukie_suit` pass in CI. The protean test equips the full lone op kit (minus uplink, implants and base load) and the suit comes out switched on, sealed, nukie skin, with the jetpack. So the run 4 suit failure did not reproduce in tests.
+Not checked: a real protean lone op spawn in game. If the suit still fails there, suspect the post_equip steps or the old base load runtimes, not the suit absorb. The respawn refusal has no test.
+Decisions: the config cleanup for MAVERICK_SPECIES_DISABLED lines that name cut species belongs on #88, so it is not here.
+Waiting on: playtest. Whether a lone op should load the player's own character instead of TG's random body and name.
+Next: none.
+
+## 2026-12-13 run 5 follow-ups (#131, #129, #133) Protean nukie visor and pins, Makeover, holodeck runtime
+Done: #131: set_up_parts() makes new suit parts, so modules that draw on parts (the nuke ops visor) are hooked to the new parts after every rebuild (module_overlay_rebind.dm). A protean taking in a suit pins the same modules again, including the suit's default pins (protean_modsuit_pins.dm). #129: the Makeover button recolors every GAGS item you carry in one press, no color menu, and paints a GAGS MODsuit. The reality overwrite turns every PDA you carry pink, not only ones registered to you. #133: the holodeck console's Destroy left the holodeck area a power list of one entry (list(7)), which is the areas.dm:550 "list index out of bounds"; the area gets a proper list again.
+Checked: ticked file enforcement. Compile and tests in CI, including new asserts for the visor overlay and pins and a Makeover test.
+Not checked: the visor in game. The holodeck cause is from reading the code; her log does not say which area ran it.
+Decisions: Makeover palette is hot pink, white, LustWish pink, violet, soft pink (BIMBO_MAKEOVER_PALETTE). The overwrite only imprints carried PDAs that are blank or already hers.
+Waiting on: playtest.
+Next: none.
+
+## 2026-12-13 run5-fixes Boot screen percentage, respawn grace period, build version
+Done: the boot screen throws out bad startup times from the progress cache (a startup past midnight saved negative times, so it showed 59971% and -611566%) and never shows under 0% or over 100%. RESPAWN_GRACE_PERIOD is 0 in bubbers_config.txt, so the respawn timer applies from the start of the round. New MAVERICK_VERSION define with the short commit, shown in the Status tab ("Build:") and in the corner of the lobby desktop.
+Checked: JS syntax with node --check, ticked file enforcement. Compile and tests in CI.
+Not checked: how the build tag looks on the desktop in game. The poisoned cache theory is from the numbers, not from her cache file.
+Decisions: version follows Minecraft Java (leadership, 2026-12-13): year.drop.hotfix, playtest builds are snapshots of the next drop. Starts at 26.1-snapshot-6, since run 6 is the next build. Grace period off rather than shortened.
+Waiting on: playtest.
+Next: bump the snapshot number in MAVERICK_VERSION on the playtest branch for each new build, set it to 26.1 when the batch merges, and say the number in the ready message.
+## 2026-12-13 starting-id-in-pda ID card starts inside the PDA
+Done: after a job spawns (roundstart and late join), the ID card moves into the person's PDA and the PDA is worn in the ID slot. It finds the PDA wherever the job put it (belt, pocket, hands or bag) and skips synth brain PDAs. No PDA, or a wallet already in the ID slot, leaves the card alone. If the PDA cannot be worn, the card goes back in the ID slot. Config switch `MAVERICK_ID_IN_PDA`, on by default.
+Checked: unit test `starting_id_in_pda` covers a belt PDA, a PDA in the bag, a prisoner with no PDA, and a second run. Ticked file enforcement passes.
+Not checked: not seen in game. Jobs that spawn odd PDAs (synth internal computers, loadout PDAs) only reasoned about.
+Decisions: the card is put in quietly (no insert sound), so a full arrivals shuttle does not click at once. A PDA still in the bag is taken out and worn.
+Waiting on: leadership playtest.
+Next: the gear spawn location options she asked to fill out are a separate backlog item.
+## 2026-12-13 admin-rejoin-character Admins can late join again as a played character
+Done: with ALLOW_RESPAWN 2, an admin who picks a character they already played this round gets a Yes/No prompt to use their permissions and join as them anyway, like the respawn wait bypass. The join is logged with log_admin. Players without admin rights get the upstream refusal as before.
+Checked: ticked file enforcement. Compile in CI.
+Not checked: no unit test (the prompt is a tgui alert). Not seen in game.
+Decisions: R_ADMIN is the right needed, matching the respawn wait bypass.
+## 2026-12-16 bimbo-extras (#129), amas-synth-compat (#145), nifsoft-no-nif Playtest notes from Dec 15
+Done: the Bimbo smite now plays the twelve stage onset like roundstart (Max Intensity Only stays instant). The bimbo ray passes glass and grilles like a laser. LustWish blue is now matched slot for slot to the black-teal stripper outfit (BIMBO_LUSTWISH_BLUE_PALETTE). On #145: automatons lose the android overdose immunity, which is why succubus milk and bimbonium never overdosed an AMAS body; their breasts and butt no longer use the skin tone sprites (the odd colors after a Bimbo overwrite); grown parts are copied into the species parts list so examine shows the size line. On nifsoft-no-nif: buying a NIFSoft without a NIF says so instead of runtiming.
+Checked: unit tests bimbo_smite_onset, bimbo_ray_and_blue, bimbonium_overdose_overwrite, amas_synth_compat. Enforcement checks pass. CI is the compile check.
+Not checked: in game.
+Decisions: the smite onset skips the blonde hair step, same as the roundstart onset. Automatons keep their AMAS consent list, so bimbonium on a clientless unit still needs bimbofication on that list.
+Waiting on: leadership playtest.
+Next: none.
+## 2026-12-13 bimbo-extras (#129) Overwrite keeps worn LustWish wear
+Done: GLOB.bimbo_lustwish_stock lists everything wearable the LustWish sells (subtypes count). is_thematic_piece keeps those on, so a LustWish collar, gloves, mittens and the rest survive the reality overwrite. The old icon path check missed them because collars and mittens use TG or GAGS icons.
+Checked: unit test bimbo_keeps_lustwish_wear (kink collar, choker, mittens, flower collar kept; worn collar and mittens survive reality_overwrite). Enforcement checks pass.
+Not checked: in game.
+Decisions: the list is hand copied from the LustWish stock lists; new stock upstream needs adding by hand.
+Waiting on: leadership playtest.
+Next: none.
+## 2026-12-13 bimbo-extras (#129) Armor vests turn into the fashion vest
+Done: `bimbo_fashion_vest_swap()` in bimbo_body.dm. When bimbofication reaches the suit slot, or the wearer presses Makeover, a worn armor vest becomes the fashion armor vest with the old vest's armor values and suit storage list; the suit storage item is put back and anything inside the old vest drops. The fashion vest is on the bimbo-coded list, so later wardrobe passes keep it. Branch now includes fashion-armor-vest (#138).
+Checked: unit test bimbo_fashion_vest_swap (swap happens, armor matches, old vest gone, suit storage item stays, no second swap). Enforcement checks pass. CI is the compile check.
+Not checked: in game.
+Decisions: any armor vest subtype counts, including security's alt vests; NODROP and indestructible vests are left alone.
+Waiting on: leadership playtest.
+Next: none.
+## 2026-12-13 bimbo-extras (#129) Makeover schemes, announcement speech, attraction
+Done: Makeover asks for a color scheme first (Barbie, LustWish, LustWish blue, Pink and Black, Pastel). Bimbo speech moved from COMSIG_MOB_SAY to COMSIG_LIVING_TREAT_MESSAGE, so console and request announcements come out bimbo, like slurring. The walk-toward compulsion skips monkeys and follows the holder's attraction pref against the target's shown gender (display_gender pref, else body gender).
+Checked: unit tests bimbo_makeover_schemes, bimbo_attraction and bimbo_announcement_speech. No local compiler, so CI is the compile check.
+Not checked: none of it seen in game yet.
+Decisions: attraction mapping: Straight = other binary gender, Gay = same, Lesbian = women and nonbinary, Skoliosexual = nonbinary only, Asexual/Aromantic/Aro-Ace = mirrors only, the rest = anyone. LustWish blue, Pink and Black and Pastel palettes are my picks.
+## 2026-12-13 copy-status-panel Copy Status verb
+Done: OOC verb "Copy Status" opens a window with the Status tab as plain text in a read-only box, so it can be selected and copied without the panel's refresh clearing the selection.
+Checked: unit test copy_status_text covers link labels and same_line joins. CI is the compile check.
+Not checked: the window in game.
+Decisions: a verb in the OOC tab instead of a button inside the stat panel, which would need statbrowser JS edits to an upstream file.
+Waiting on: leadership playtest.
+## 2026-12-13 declutter-spawn (#137) Case choices also case held items and weapons
+Done: with "Move job to case" or "Move job and quirk items to case", after the job spawns, whatever the job put in your hands and any gun or melee weapon on your belt slot, suit storage or pockets go in the job gear case. Bag contents stay. Air tanks, stuck items, the case itself and anything holding a pet stay put.
+Checked: unit test job_case_held_and_weapons. Enforcement checks pass.
+Not checked: in game, including how security feels starting with the sidearm cased.
+Decisions: weapons inside a belt (a sec belt's baton) stay in the belt; only weapons worn directly in a slot move.
+Waiting on: leadership playtest.
+Next: none.
+## 2026-12-13 declutter-spawn "Move job and quirk items to case"
+Done: new loadout placement choice that works like "Move job to case" and also puts the items quirks hand out at spawn (surgical mask, pill bottles, pins, dog tags and so on) into the same job gear case. Prescription glasses and anything with a pet inside stay where the quirk puts them. Stacks on #117 (job-gear-case).
+Checked: unit test declutter_quirk_items. CI is the compile check.
+Not checked: a real roundstart and latejoin spawn with the choice picked.
+Decisions: an extra choice in the existing dropdown rather than a separate toggle, so it needs no new preferences UI. Glasses for Nearsighted stay on the face.
+Waiting on: #117 merging first, then leadership playtest.
+Next: none.
+## 2026-12-13 fashion-armor-vest Recolourable armor vest
+Done: `/obj/item/clothing/suit/armor/vest/fashion`, the stock slim vest rebuilt as GAGS: colour 1 plates, colour 2 straps and seams, black outline fixed. Same armor as the stock vest. Not in the loadout: leadership wants it to come only from a bimbo's worn armor vest (bimbofication or Makeover), which the bimbo PR handles. Layers come from `tools/maverick_icons/fashion_vest.py`; the map preview sheet is rendered at the default colours and the type sets NO_NEW_GAGS_PREVIEW_1, so no map icon regeneration is needed.
+Checked: unit test fashion_vest (armor matches, two colours on both configs, can be worn). Rendered the layers in three palettes and looked at them.
+Not checked: in game look, digitigrade and taur bodies.
+Decisions: loadout locked to security roles, following the rule that dedicated armor vests are access restricted. Default colours are LustWish pink on charcoal.
+Waiting on: leadership playtest and a call on who can take it in loadout.
+Next: once the bimbo PRs merge, add it to the bimbo-coded outfit list.
+Decisions: default colours are LustWish pink on charcoal.
+Waiting on: leadership playtest.
+Next: none. The bimbo PR (#129) adds it to the bimbo-coded list and does the swap.
+
+## 2026-12-13 loadout-hazard-jumpsuit Engineer's hazard jumpsuit in the loadout
+Done: new loadout uniform "Engineer's Hazard Jumpsuit", open to every job, in `modular_~maverick/code/modules/loadout/categories/uniforms.dm`.
+Checked: unit test loadout_hazard_jumpsuit (entry exists, no job lock). Enforcement checks pass.
+Not checked: in game.
+Decisions: no job lock, following the rule that anything harmless goes in the loadout.
+## 2026-12-13 pride-pin-preset Pride pin keeps the flag picked in the loadout
+Done: the pin now has one reskin component, using the downstream flag set (the one that matches its sprites), reusable, and the loadout entry points at the same set. Before, two sets folded into one single use component that the loadout's pick could not find.
+Checked: unit test pride_pin_preset (pin attached to a jumpsuit, loadout pick "Lesbian Pride", pin and its jumpsuit overlay show pride_lesbian, the pin can still be reskinned). Enforcement checks pass.
+Not checked: in game. The cause is from reading the code, not from her log, so it needs her eyes.
+Decisions: the downstream "Man-Loving-Man / Gay Pride" flag is renamed "Gay Pride" to match the base game name, so saved picks still find it.
+Waiting on: leadership playtest.
+## 2026-12-13 storyteller-untether Storyteller vote ignores player count
+Done: `modular_~maverick/code/modules/storyteller/untether_population.dm` clears every storyteller's population_min and population_max before the vote builds its list, so every votable storyteller is offered at any population.
+Checked: unit test `storyteller_untether` gives Gamer an impossible population window and checks that every votable storyteller is offered and no admin-only one is. Ticked file enforcement passes.
+Not checked: the vote has not been seen in game.
+Decisions: Extended and Enemy Within stay admin-only (votable = FALSE). The no-repeat rule on last round's storyteller type stays. No config toggle.
+Waiting on: leadership playtest and any answer on Extended and Enemy Within.
+Next: none.
+## 2026-12-14 no-tg-admins Drop the inherited /tg/station admin list
+Done: `config/admins.txt` keeps its format header and lists no admins. The 147 /tg/station admins inherited from upstream are gone. `admin_ranks.txt` is unchanged: it defines ranks, not people. SQL admin loading is off, so there is no database list to clean.
+Checked: no other config file lists admins. The host still gets full rights from ENABLE_LOCALHOST_RANK.
+Not checked: the permissions panel in game.
+Decisions: did not add leadership's own ckey, because localhost already covers her.
+## 2026-12-14 relocate-airs-null No null.air runtimes when exploded atmos parts release gas
+Done: two one-line `MAVERICK EDIT`s. `relocate_airs()` on atmos components (components_base.dm) and on machine gas connectors (machine_connector.dm) now let their gas out into the room when the pipenet was already torn down, instead of reading `.air` from a null pipenet. That happened after explosions, when neighbouring pipes go first.
+Checked: unit test `relocate_airs_torn_pipenet` gives a pump a neighbour with no pipenet and checks the gas reaches the room. Ticked file enforcement passes.
+Not checked: the fix has not been seen in game after an engine explosion.
+Decisions: an upstream edit instead of an override, because the fix is one condition inside a longer proc.
+## 2026-12-14 startup-warnings Quiet two false startup warnings
+Done: the "No /obj/docking_port/mobile/arrivals placed on the map!" mapping warning no longer fires when the Interlink arrivals relay (`/obj/docking_port/mobile/arrivals_skyrat`) exists, which is how every map here handles arrivals. `config/maps.txt` comments out `eventmap`, an upstream server-only map that this repo does not ship.
+Checked: no station map places the stock arrivals port, so the warning fired on every map, not only Delta. SSshuttle initializes after SSatoms, so the relay is registered before the check.
+Not checked: the server startup log in game.
+Decisions: both are `MAVERICK EDIT`s in upstream files (one line each).
+Waiting on: leadership playtest.
+Next: none.
 ## 2026-12-09 szot-gunsets (#80) Carwo and Szot gun catalogue
 Done: every Carwo and Szot gun ships in a gunset. Single guns are private Goodies "Single-Packs" listed to weapon permit holders. Bulk and heavy guns are locked crates in maker livery. All of it is set in `modular_~maverick/code/modules/szot_gunsets/gunset_catalog.dm` and nowhere else. A loadout custom name and description go on the gun, not the case. The Ystervark is recolourable without its orange bleeding into recolours.
 Checked: unit test `gunset_catalog` enforces the catalogue rules. Full local suite clean apart from known issues. Ystervark default compared pixel by pixel with the original art.

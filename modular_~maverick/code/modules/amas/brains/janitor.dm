@@ -1,0 +1,314 @@
+/// The janitor automaton: works the station one room at a time, mopping and picking up litter, then moves on to the nearest room due a visit
+/datum/amas_brain/janitor
+	name = "Janitor automaton"
+	department = DEPARTMENT_SERVICE
+	task_types = list(
+		/datum/amas_task/exterminate,
+		/datum/amas_task/empty_trash,
+		/datum/amas_task/pick_up_trash,
+		/datum/amas_task/clean_mess,
+		/datum/amas_task/patrol/sweep,
+	)
+	/// The room we are cleaning now. We finish it before we go anywhere else.
+	var/area/work_room
+
+/// The janitor automaton brings its own advanced mop, which wets itself, so it needs no bucket on its rounds
+/datum/amas_brain/janitor/setup_body()
+	if(!ishuman(body) || (locate(/obj/item/mop) in body.get_all_contents()))
+		return
+	var/obj/item/mop/advanced/mop = new(body)
+	mop.reagents.add_reagent(/datum/reagent/water, mop.max_reagent_volume)
+	if(!body.put_in_hands(mop))
+		mop.forceMove(body.drop_location())
+	if(!(locate(/obj/item/storage/bag/trash) in body.get_all_contents()))
+		stow_gear(new /obj/item/storage/bag/trash(body))
+
+/// The janitor cyborg: the same mopping and rounds, with trips to a charger
+/datum/amas_brain/janitor/unit
+	name = "Janitor unit"
+	task_types = list(
+		/datum/amas_task/recharge,
+		/datum/amas_task/exterminate,
+		/datum/amas_task/empty_trash,
+		/datum/amas_task/pick_up_trash,
+		/datum/amas_task/clean_mess,
+		/datum/amas_task/patrol/sweep,
+	)
+
+/// When each station room last had a janitor walk through it, keyed by area. Shared by every janitor, so two of them split the rounds.
+/datum/controller/subsystem/amas/var/list/swept_rooms = list()
+
+/// A spot to walk to in each station room, keyed by area, so the rounds do not pick a new random tile every time
+/datum/controller/subsystem/amas/var/list/room_spots = list()
+
+/// A free, safe floor tile in the room for a janitor to walk to, kept between visits
+/proc/amas_room_spot(area/room)
+	var/turf/spot = SSamas.room_spots[room]
+	if(isnull(spot) || spot.is_blocked_turf(exclude_mobs = TRUE) || !amas_turf_is_safe(spot))
+		spot = get_safe_random_station_turf(list(room.type))
+		SSamas.room_spots[room] = spot
+	return spot
+
+/**
+ * A janitor's rounds: once the room it is in is clean, it moves on to the nearest room nobody has cleaned for a while.
+ * Going to the nearest room keeps it working one part of the station at a time, rather than crossing the station
+ * for every mess. When every room had a visit lately, it goes to the one that waited longest.
+ */
+/datum/amas_task/patrol/sweep
+	name = "Doing the rounds"
+
+/datum/amas_task/patrol/sweep/pick_target()
+	var/turf/here = get_turf(brain.body)
+	var/list/scored = list()
+	for(var/area_type in GLOB.the_station_areas)
+		var/area/room = GLOB.areas_by_type[area_type]
+		if(isnull(room) || !amas_is_kept_area(room) || room == get_area(here))
+			continue
+		var/turf/spot = amas_room_spot(room)
+		if(isnull(spot) || spot.z != here.z)
+			continue
+		var/swept_at = SSamas.swept_rooms[room]
+		// A room due a visit scores by distance. One visited lately scores after all of those, oldest visit first.
+		if(isnull(swept_at) || world.time - swept_at >= AMAS_JANITOR_ROOM_REST)
+			scored[room] = get_dist(here, spot) + rand(0, 3)
+		else
+			scored[room] = 10000 + swept_at
+	sortTim(scored, GLOBAL_PROC_REF(cmp_numeric_asc), associative = TRUE)
+	var/tries = 0
+	for(var/area/room as anything in scored)
+		if(++tries > 10)
+			break
+		var/turf/spot = SSamas.room_spots[room]
+		if(!brain.is_reachable(spot))
+			continue
+		// Mark it now so another janitor takes a different room
+		SSamas.swept_rooms[room] = world.time
+		target = spot
+		var/datum/amas_brain/janitor/janitor = brain
+		if(istype(janitor))
+			janitor.work_room = room
+		return TRUE
+	return FALSE
+
+/datum/amas_task/patrol/sweep/describe()
+	return "doing the rounds in [get_area_name(target, TRUE)]"
+
+/datum/amas_task/patrol/sweep/brief()
+	return "Cleaning rounds ([get_area_name(target, TRUE)])"
+
+/**
+ * Mops up a messy tile.
+ *
+ * The janitor only notices messes it is close to, like a person would. Patrolling the halls brings it to the rest.
+ */
+/datum/amas_task/clean_mess
+	name = "Mopping a mess"
+	work_time = 4 SECONDS
+	tool_type = /obj/item/mop
+
+/datum/amas_task/clean_mess/get_candidates()
+	var/list/in_room = list()
+	var/area/room = amas_janitor_room(brain)
+	if(room)
+		for(var/turf/messy as anything in amas_messy_turfs())
+			if(messy.loc == room)
+				in_room += messy
+	if(length(in_room))
+		return in_room
+	// The room is done: only messes in plain sight on the way to the next one
+	var/list/seen = list()
+	for(var/obj/effect/decal/cleanable/mess in view(AMAS_JANITOR_SIGHT, brain.body))
+		if(mess.is_mopped && isturf(mess.loc) && amas_is_kept_area(get_area(mess)))
+			seen |= mess.loc
+	return seen
+
+/datum/amas_task/clean_mess/needs_job(turf/messy)
+	for(var/obj/effect/decal/cleanable/mess in messy)
+		if(mess.is_mopped)
+			return TRUE
+	return FALSE
+
+/datum/amas_task/clean_mess/start_job(mob/living/worker)
+	worker.visible_message(span_notice("[worker] starts mopping up the mess on [target]."))
+
+/datum/amas_task/clean_mess/do_job(mob/living/worker)
+	var/turf/messy = target
+	messy.wash(CLEAN_SCRUB)
+	playsound(messy, 'sound/effects/slosh.ogg', 25, TRUE)
+	worker.visible_message(span_notice("[worker] mops [messy] clean."))
+	// The mop leaves the floor wet, like anyone's mop. A cyborg tops its mop up from its own water tank.
+	var/obj/item/mop/mop = locate() in worker.held_items
+	if(isnull(mop))
+		return
+	if(iscyborg(worker) && mop.reagents.total_volume < 5)
+		mop.reagents.add_reagent(/datum/reagent/water, mop.reagents.maximum_volume - mop.reagents.total_volume)
+	if(mop.reagents.total_volume >= 1)
+		mop.reagents.expose(messy, TOUCH, 10)
+		mop.reagents.remove_all(1)
+
+/**
+ * Deals with mice and other vermin the janitor sees on its rounds, the way a janitor would: a stomp, and the remains go in the bin.
+ * Tame vermin, like a mouse someone fed cheese, are somebody's pet and are left alone.
+ */
+/datum/amas_task/exterminate
+	name = "Exterminating vermin"
+	continuous = TRUE
+
+/datum/amas_task/exterminate/get_candidates()
+	var/list/found = list()
+	for(var/mob/living/creature in view(AMAS_JANITOR_NOTICE_RANGE, brain.body))
+		found += creature
+	return found
+
+/datum/amas_task/exterminate/needs_job(mob/living/creature)
+	if(creature.stat == DEAD || !amas_is_vermin(creature) || HAS_TRAIT(creature, TRAIT_TAMED) || creature.has_faction(list(FACTION_NEUTRAL, FACTION_STATION)))
+		return FALSE
+	return isturf(creature.loc) && amas_is_kept_area(get_area(creature))
+
+/datum/amas_task/exterminate/still_needed()
+	if(QDELETED(target) || !needs_job(target))
+		return FALSE
+	return target in view(AMAS_JANITOR_NOTICE_RANGE, brain.body)
+
+/datum/amas_task/exterminate/describe()
+	return "exterminating \a [target] in [get_area_name(target, TRUE)]"
+
+/datum/amas_task/exterminate/brief()
+	return "Pest control ([get_area_name(target, TRUE)])"
+
+/datum/amas_task/exterminate/do_job(mob/living/worker)
+	var/mob/living/creature = target
+	worker.visible_message(span_warning("[worker] stomps on [creature]!"), span_notice("You stomp on [creature]."))
+	playsound(creature, 'sound/effects/blob/attackblob.ogg', 40, TRUE)
+	if(istype(creature, /mob/living/basic/mouse))
+		var/mob/living/basic/mouse/mouse = creature
+		mouse.splat()
+	else
+		creature.death()
+	brain.log_activity("Killed \a [creature] in [get_area_name(creature, TRUE)].")
+	addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(amas_bin_remains), worker, creature), 1 SECONDS)
+
+/// Remains that stay a mob, like a dead cockroach, are scooped away. A dead mouse turns into an item, and the trash pickup bags that.
+/proc/amas_bin_remains(mob/living/worker, mob/living/creature)
+	if(QDELETED(creature) || creature.stat != DEAD || QDELETED(worker) || get_dist(worker, creature) > 1)
+		return
+	worker.visible_message(span_notice("[worker] scoops up what is left of [creature] and bins it."))
+	qdel(creature)
+
+/// The room a janitor is working, if it is one
+/proc/amas_janitor_room(datum/amas_brain/brain)
+	var/datum/amas_brain/janitor/janitor = brain
+	if(!istype(janitor))
+		return get_area(brain.body)
+	if(isnull(janitor.work_room))
+		var/area/here = get_area(brain.body)
+		if(amas_is_kept_area(here))
+			janitor.work_room = here
+	return janitor.work_room
+
+/// Whether an item lying around is litter a janitor should bag: wrappers, butts, dead mice, broken glass and drained bottles and cans on the floor.
+/// Anything on a table or in a container is somebody's, so it stays. Trash already in the waste system stays too:
+/// anything on a conveyor belt, and anything in the delivery office or the waste disposal room.
+/proc/amas_is_litter(obj/item/thing)
+	if(!isturf(thing.loc) || thing.anchored || HAS_TRAIT(thing, TRAIT_NODROP))
+		return FALSE
+	if(locate(/obj/structure/table) in thing.loc)
+		return FALSE
+	if(locate(/obj/machinery/conveyor) in thing.loc)
+		return FALSE
+	var/area/place = get_area(thing)
+	if(istype(place, /area/station/cargo/sorting) || istype(place, /area/station/maintenance/disposal))
+		return FALSE
+	if(istype(thing, /obj/item/trash) || istype(thing, /obj/item/cigbutt) || istype(thing, /obj/item/food/deadmouse) || istype(thing, /obj/item/broken_bottle) || istype(thing, /obj/item/paper/crumpled) || istype(thing, /obj/item/shard))
+		return TRUE
+	if(istype(thing, /obj/item/reagent_containers/cup/glass/bottle) || istype(thing, /obj/item/reagent_containers/cup/soda_cans))
+		return thing.reagents?.total_volume <= AMAS_LITTER_DREGS
+	return FALSE
+
+/// The trash bag a janitor carries, or null
+/proc/amas_trash_bag(mob/living/worker)
+	if(iscyborg(worker))
+		var/mob/living/silicon/robot/unit = worker
+		return locate(/obj/item/storage/bag/trash) in unit.model?.modules
+	return locate(/obj/item/storage/bag/trash) in worker.get_all_contents()
+
+/**
+ * Picks up litter into the trash bag: in the room being cleaned, and anything in plain sight on the way.
+ */
+/datum/amas_task/pick_up_trash
+	name = "Picking up trash"
+	tool_type = /obj/item/storage/bag/trash
+
+/datum/amas_task/pick_up_trash/get_candidates()
+	var/list/found = list()
+	var/area/room = amas_janitor_room(brain)
+	for(var/obj/item/thing in view(AMAS_JANITOR_SIGHT, brain.body))
+		if(get_area(thing) == room || amas_is_kept_area(get_area(thing)))
+			found += thing
+	return found
+
+/datum/amas_task/pick_up_trash/needs_job(obj/item/thing)
+	if(!amas_is_litter(thing))
+		return FALSE
+	var/obj/item/storage/bag/trash/bag = amas_trash_bag(brain.body)
+	return !isnull(bag) && bag.atom_storage.can_insert(thing, brain.body, messages = FALSE)
+
+/datum/amas_task/pick_up_trash/describe()
+	return "picking up trash in [get_area_name(target, TRUE)]"
+
+/datum/amas_task/pick_up_trash/brief()
+	return "Trash ([get_area_name(target, TRUE)])"
+
+/datum/amas_task/pick_up_trash/do_job(mob/living/worker)
+	var/obj/item/storage/bag/trash/bag = amas_trash_bag(worker)
+	var/obj/item/thing = target
+	if(isnull(bag) || QDELETED(thing) || !isturf(thing.loc))
+		return
+	bag.atom_storage.attempt_insert(thing, worker, messages = FALSE)
+	// Sweep up whatever else lies on the same tile in one go, the way a bag scoops
+	for(var/obj/item/more in thing.loc)
+		if(amas_is_litter(more) && bag.atom_storage.can_insert(more, worker, messages = FALSE))
+			bag.atom_storage.attempt_insert(more, worker, messages = FALSE)
+
+/**
+ * Takes a full trash bag to the nearest disposal bin and empties it in, the way a janitor would.
+ * The bins in the delivery office and the waste disposal room are left alone: one feeds the mail, the other the recycler.
+ */
+/datum/amas_task/empty_trash
+	name = "Taking out the trash"
+	tool_type = /obj/item/storage/bag/trash
+
+/datum/amas_task/empty_trash/pick_target()
+	var/obj/item/storage/bag/trash/bag = amas_trash_bag(brain.body)
+	if(isnull(bag) || !length(bag.contents))
+		return FALSE
+	// Full, or the room is done and the bag is getting heavy
+	var/datum/storage/bag_storage = bag.atom_storage
+	var/full = length(bag.contents) >= bag_storage.max_slots - 2
+	if(!full && length(bag.contents) < bag_storage.max_slots / 2)
+		return FALSE
+	return ..()
+
+/datum/amas_task/empty_trash/get_candidates()
+	return SSmachines.get_machines_by_type(/obj/machinery/disposal/bin)
+
+/datum/amas_task/empty_trash/needs_job(obj/machinery/disposal/bin/bin)
+	if(!istype(bin) || !bin.anchored || bin.machine_stat & (BROKEN|NOPOWER))
+		return FALSE
+	var/area/place = get_area(bin)
+	return !istype(place, /area/station/cargo/sorting) && !istype(place, /area/station/maintenance/disposal)
+
+/datum/amas_task/empty_trash/describe()
+	return "taking out the trash at [get_area_name(target, TRUE)]"
+
+/datum/amas_task/empty_trash/brief()
+	return "Taking out the trash ([get_area_name(target, TRUE)])"
+
+/datum/amas_task/empty_trash/do_job(mob/living/worker)
+	var/obj/item/storage/bag/trash/bag = amas_trash_bag(worker)
+	var/obj/machinery/disposal/bin/bin = target
+	if(isnull(bag))
+		return
+	worker.visible_message(span_notice("[worker] empties [bag] into [bin]."))
+	bin.item_interaction(worker, bag)
+	brain.log_activity("Emptied the trash bag into the bin in [get_area_name(bin, TRUE)].")

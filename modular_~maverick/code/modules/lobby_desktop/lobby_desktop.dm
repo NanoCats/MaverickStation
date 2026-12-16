@@ -126,6 +126,27 @@ GLOBAL_LIST_INIT(maverick_lobby_files, list(
 	if(!maverick_explode_line)
 		maverick_explode_line = pick("TOUCH ANY BUTTON TO EXPLODE", "DON'T FUCKING TOUCH ANYTHING IT'LL EXPLODE")
 
+/// Longest startup the boot screen takes seriously. A cached time past this is junk.
+#define MAVERICK_LONGEST_STARTUP (30 MINUTES)
+
+/**
+ * Throws out bad startup times from the progress cache.
+ *
+ * The cache times use world.timeofday, which wraps at midnight. A startup that ran past
+ * midnight saves a negative or tiny time, and the boot screen then shows numbers like
+ * 59971% or -611566%. A bad time goes back to the default here.
+ */
+/datum/controller/subsystem/title/load_progress_json()
+	. = ..()
+	if(!isnum(average_completion_time) || average_completion_time < 10 SECONDS || average_completion_time > MAVERICK_LONGEST_STARTUP)
+		average_completion_time = DEFAULT_TITLE_MAP_LOADTIME
+	for(var/msg_key in startup_message_timings.Copy())
+		var/timing = startup_message_timings[msg_key]
+		if(!isnum(timing) || timing < 0 || timing > MAVERICK_LONGEST_STARTUP)
+			startup_message_timings -= msg_key
+
+#undef MAVERICK_LONGEST_STARTUP
+
 /**
  * Sends the desktop lobby to this player.
  *
@@ -251,6 +272,7 @@ GLOBAL_LIST_INIT(maverick_lobby_files, list(
 	// Skyrat's page tells the server it loaded with a link that runs while the page is
 	// still loading, which can stop the page. Ours sends it once it has finished loading.
 	settings["ready_ping"] = !title_screen_is_ready
+	settings["build"] = maverick_build_text()
 
 	// Every "<" in the data becomes \u003c, so nothing a player types (a character name,
 	// a notice) can close the script tag or open a new one. JSON reads it back as "<".
@@ -354,7 +376,7 @@ GLOBAL_LIST_INIT(maverick_lobby_files, list(
 		"byond" = "[world.byond_version].[world.byond_build]",
 		"fps" = world.fps,
 		"humans" = length(GLOB.clients),
-		"progress_time" = world.timeofday - SStitle.progress_reference_time,
+		"progress_time" = max(0, world.timeofday - SStitle.progress_reference_time),
 		"progress_total" = SStitle.average_completion_time,
 		"messages" = GLOB.startup_messages,
 		"explode_line" = SStitle.maverick_explode_line,

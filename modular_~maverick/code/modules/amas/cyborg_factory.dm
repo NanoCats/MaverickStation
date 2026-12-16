@@ -1,0 +1,111 @@
+/// Every cyborg factory in the world
+GLOBAL_LIST_EMPTY(cyborg_factories)
+/// Cyborg spawn points outside the AI satellite, used only on a map whose satellite has none
+GLOBAL_LIST_EMPTY(cyborg_factory_fallbacks)
+
+/// A map with no cyborg spawn on its AI satellite still gets one factory, at its first other cyborg spawn
+/proc/amas_place_fallback_factory()
+	if(length(GLOB.cyborg_factories) || !length(GLOB.cyborg_factory_fallbacks))
+		return
+	new /obj/machinery/cyborg_factory(GLOB.cyborg_factory_fallbacks[1])
+
+/**
+ * The cyborg factory.
+ *
+ * Cyborgs always came out of thin air on the AI satellite. This pad is where they come from now.
+ * One is placed in every room with a cyborg spawn point at mapload, so no map edits are needed.
+ * Player cyborgs, roundstart and latejoin, are built here. AMAS builds its own units here too.
+ *
+ * Sprite: the Automatic Robotic Factory 5000 from the malf AI module, which already looks the part.
+ */
+/obj/machinery/cyborg_factory
+	name = "AMAS factory"
+	desc = "An Automated Management And Staffing assembly line. Frames, wiring and plating go in one end, finished cyborgs come out the other."
+	icon = 'icons/obj/machines/recycling.dmi'
+	icon_state = "separator-AO1"
+	density = FALSE
+	anchored = TRUE
+	layer = ABOVE_ALL_MOB_LAYER
+	plane = ABOVE_GAME_PLANE
+	use_power = IDLE_POWER_USE
+	idle_power_usage = BASE_MACHINE_IDLE_CONSUMPTION
+	active_power_usage = BASE_MACHINE_ACTIVE_CONSUMPTION * 5
+	resistance_flags = INDESTRUCTIBLE | LAVA_PROOF | FIRE_PROOF | ACID_PROOF
+
+/obj/machinery/cyborg_factory/Initialize(mapload)
+	. = ..()
+	GLOB.cyborg_factories += src
+
+/obj/machinery/cyborg_factory/Destroy()
+	GLOB.cyborg_factories -= src
+	return ..()
+
+/obj/machinery/cyborg_factory/update_icon_state()
+	icon_state = is_operational ? "separator-AO1" : "separator-AO0"
+	return ..()
+
+/// Plays the assembly flourish over a cyborg that was just built here
+/obj/machinery/cyborg_factory/proc/show_assembly(mob/living/silicon/robot/new_borg)
+	update_use_power(ACTIVE_POWER_USE)
+	playsound(src, 'sound/items/tools/rped.ogg', 50, TRUE)
+	do_sparks(3, FALSE, src)
+	visible_message(span_notice("[src] whirs and rolls out a freshly assembled [new_borg]."))
+	addtimer(CALLBACK(src, PROC_REF(finish_assembly)), 2 SECONDS)
+
+/obj/machinery/cyborg_factory/proc/finish_assembly()
+	update_use_power(IDLE_POWER_USE)
+
+/**
+ * Builds an AMAS unit of the given model on this pad and starts its brain.
+ *
+ * AMAS units are plain cyborgs with no AI link and the default lawset. No player controls them.
+ */
+/obj/machinery/cyborg_factory/proc/build_amas_unit(model_type, datum/amas_brain/brain_type, datum/amas_watchdog/assignment)
+	var/mob/living/silicon/robot/unit = new model_type(loc, null, null, FALSE, FALSE)
+	unit.fully_replace_character_name(unit.real_name, "AMAS [amas_unit_tag(unit.model)]-[rand(100, 999)]")
+	unit.custom_name = unit.real_name
+	new brain_type(unit, src, assignment)
+	show_assembly(unit)
+	log_game("AMAS: built [unit.real_name] at [AREACOORD(src)].")
+	return unit
+
+/// The short tag in an AMAS unit's name, like ENG or MINE. Models not listed take the first three letters of their name.
+/proc/amas_unit_tag(obj/item/robot_model/model)
+	var/static/list/tags = list(
+		/obj/item/robot_model/miner = "MINE",
+		/obj/item/robot_model/janitor = "JANI",
+		/obj/item/robot_model/service = "SERV",
+		/obj/item/robot_model/peacekeeper = "PEACE",
+	)
+	for(var/model_type in tags)
+		if(istype(model, model_type))
+			return tags[model_type]
+	return uppertext(copytext(model.name, 1, 4))
+
+/// The factory in this area, if one was placed there
+/proc/amas_factory_in_area(area/check_area)
+	for(var/obj/machinery/cyborg_factory/factory as anything in GLOB.cyborg_factories)
+		if(get_area(factory) == check_area)
+			return factory
+	return null
+
+/// Places a factory in every AI satellite room that has a cyborg spawn point. Maps often put two spawn points
+/// side by side in one room, and one factory per room is plenty. Spawn points elsewhere, like a mech bay, get none.
+/obj/effect/landmark/start/cyborg/Initialize(mapload)
+	. = ..()
+	if(!mapload || amas_factory_in_area(get_area(src)))
+		return
+	if(!istype(get_area(src), /area/station/ai))
+		GLOB.cyborg_factory_fallbacks += get_turf(src)
+		return
+	new /obj/machinery/cyborg_factory(loc)
+
+/// A player cyborg rolls out of the factory in the room it spawned in
+/datum/job/cyborg/after_spawn(mob/living/spawned, client/player_client)
+	. = ..()
+	var/obj/machinery/cyborg_factory/factory = amas_factory_in_area(get_area(spawned))
+	if(isnull(factory))
+		return
+	if(get_turf(spawned) != get_turf(factory))
+		spawned.forceMove(get_turf(factory))
+	factory.show_assembly(spawned)

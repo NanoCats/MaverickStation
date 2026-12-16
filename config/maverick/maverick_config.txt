@@ -32,6 +32,21 @@ MAVERICK_LOG_RETENTION_DAYS 90
 ## so runtimes show in the Debug Log chat tab. Only with the localhost admin rank on.
 MAVERICK_LOCAL_DEBUG
 
+## Uncomment to bring back the old hexacrocin overdose bimbo trauma. Off by default, the overdose feeds the new bimbo system instead.
+#MAVERICK_LEGACY_BIMBO_TRAUMA
+
+## Species roster. These adjust which species can be picked in character setup, on top of the
+## upstream ROUNDSTART_RACES list. Use species IDs, one per line. Disabled wins over enabled.
+## Teshari, Vox, Vox Primalis, Cursekin, lycans and Shadekin are cut from the build entirely by
+## Operation Angle Grinder (maverick/angle_grinder.txt), so they need no line here.
+MAVERICK_SPECIES_DISABLED xeno
+MAVERICK_SPECIES_DISABLED zombie
+MAVERICK_SPECIES_ENABLED primitive_felinid
+MAVERICK_SPECIES_ENABLED ashwalker
+MAVERICK_SPECIES_ENABLED silverscale
+MAVERICK_SPECIES_ENABLED dullahan
+MAVERICK_SPECIES_ENABLED skeleton
+MAVERICK_SPECIES_ENABLED monkey
 ## Automapper templates that never load. One template name per line, from the [templates.<name>] keys in
 ## _maps/bubber/automapper/automapper_config.toml. The station blacksmith rooms are off by default.
 MAVERICK_AUTOMAPPER_DISABLED deltastation_blacksmith
@@ -40,12 +55,55 @@ MAVERICK_AUTOMAPPER_DISABLED metastation_blacksmith
 
 ## Uncomment to give the station its Blacksmith job slot. Forging works either way.
 #MAVERICK_BLACKSMITH_JOB
-
 ## Uncomment to turn the Good Assistant Points punchcard program back on.
 #MAVERICK_GOOD_ASSISTANT_POINTS
-
 ## Minutes an unpaid citation has before it becomes a Fine Evasion crime and sets arrest status. 0 turns fine evasion off.
 MAVERICK_FINE_EVASION_MINUTES 10
 
+## Percent chance per round that one station floor logo gets the "Aeri" graffiti tag over SPACE. 0 turns it off, 100 tags every round.
+MAVERICK_AERI_GRAFFITI_CHANCE 50
 ## Crates from the supply shuttle land on tiles marked with a delivery, bot or box decal first. Set to 0 to go back to random free tiles.
 MAVERICK_CARGO_MARKED_BAYS 1
+## Uncomment to turn AMAS off entirely. No watchdogs run and no automatons are dispatched.
+#MAVERICK_AMAS_DISABLED
+## Uncomment to bring back the upstream job restrictions (negative quirks, augments, missing hands, missing languages, species lists).
+## Off by default, so every job is open to every character. The flavor text requirement is separate and unchanged.
+#MAVERICK_JOB_RESTRICTIONS
+
+## How many seconds AMAS officers keep working once player security is on duty. They finish the arrest they are on,
+## make no new ones, then turn in their gear and leave.
+MAVERICK_AMAS_SECURITY_HANDOFF_SECONDS 60
+
+## How many murder charges make someone irredeemable. They stay that way for the rest of the round, whatever happens to
+## their stars or record, and AMAS medics leave them dead. Six stars does it too. 0 means murders alone never do.
+MAVERICK_AMAS_IRREDEEMABLE_KILLS 3
+
+## Uncomment to record how players and AMAS units fight (reaction time, hit rate, pace, time to down, damage taken)
+## to amas_combat.log in the round's log folder. Used to tune the AMAS skill range. Costs some CPU, so test builds only.
+## Admins can also switch it on mid round with "AMAS Combat Telemetry".
+#MAVERICK_AMAS_COMBAT_TELEMETRY
+
+## Respawn. Dead players and observers can use the Respawn verb in the OOC tab to go back to the lobby and join again.
+## 0 = off, 1 = respawn as any character, 2 = respawn only as a character you have not played yet this round.
+## Admins can cycle this mid-round with the Toggle Respawn verb.
+ALLOW_RESPAWN 2
+
+## How long a player must be dead before Respawn works, in deciseconds (600 is 1 minute, 9000 is 15 minutes).
+## Admins can change it mid-round with the Set Respawn Delay verb.
+## Note: RESPAWN_GRACE_PERIOD in bubbers/bubbers_config.txt skips this wait for the first part of the round.
+RESPAWN_DELAY 9000
+
+## Records what players do to AMAS units, and every decision the units make, to amas_interactions.log in the round's log folder.
+## Handy for sharing a test round. Also switchable in round with the "AMAS Interaction Telemetry" admin verb.
+#MAVERICK_AMAS_INTERACTION_TELEMETRY
+
+## Wanted music volume trims, in decibels, one per tier. Use them to level your own tracks in config/maverick/wanted_music/
+## when they were mastered at different loudness: a negative number turns a tier down, a positive one turns it up.
+## Most players will not hear a change under 2 decibels. The shipped loops are already levelled and need no trim.
+MAVERICK_AMAS_WANTED_MUSIC_TRIM_LOW 0
+MAVERICK_AMAS_WANTED_MUSIC_TRIM_MID 0
+MAVERICK_AMAS_WANTED_MUSIC_TRIM_HIGH 0
+MAVERICK_AMAS_WANTED_MUSIC_TRIM_LOCKON 0
+
+## Everyone's starting ID card spawns inside their PDA, and the PDA spawns in the ID slot. Comment out for the upstream kit.
+MAVERICK_ID_IN_PDA

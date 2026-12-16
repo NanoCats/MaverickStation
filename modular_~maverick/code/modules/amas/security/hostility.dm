@@ -1,0 +1,661 @@
+/**
+ * Friendly fire and grudges, for every AMAS body.
+ *
+ * Each body keeps a grievance score against each person who hits it. One light hit gets a "watch your fire",
+ * and it counts for half when something hostile stood nearby that the shooter could have been aiming at.
+ * A second hit soon after gets a firmer warning. Repeated hits, or one heavy hit, turn the body hostile:
+ * it reports the assault, and a security unit fights back while anyone else gets out of the way.
+ * Grievances fade over a few minutes of peace. Only an attack that became a crime spreads to other units,
+ * through the security records. A grudge stays with the unit that holds it.
+ */
+/datum/amas_brain
+	/// When anything last hit us
+	var/last_hit_at = 0
+	/// Damage taken lately, as world.time to amount, so a grievance weighs what a hit did and not only that it landed
+	var/list/recent_damage = list()
+	/// Grievance points per attacker, keyed by weakref, as they stood when last updated
+	var/list/grievances = list()
+	/// When each grievance was last updated, so it can fade
+	var/list/grievance_updated = list()
+	/// Attackers we are hostile to, keyed by weakref, with the world.time we calm down
+	var/list/hostile_until = list()
+	/// When we may warn someone again, so a burst of fire gets one warning
+	var/next_warning_at = 0
+	/// Whoever emagged us, while we serve them
+	var/datum/weakref/emag_master_ref
+	/// When that service ends and we shut down
+	var/emag_until = 0
+
+/// Every body hears about it when someone attacks it
+/datum/amas_brain/proc/watch_attacks()
+	body.AddElement(/datum/element/relay_attackers)
+	RegisterSignal(body, COMSIG_ATOM_WAS_ATTACKED, PROC_REF(on_body_attacked))
+	RegisterSignal(body, COMSIG_LIVING_DEATH, PROC_REF(on_body_died))
+	RegisterSignal(body, COMSIG_BEING_STRIPPED, PROC_REF(on_body_stripped))
+	RegisterSignal(body, COMSIG_ATOM_BULLET_ACT, PROC_REF(on_body_shot))
+	RegisterSignal(body, COMSIG_MOB_AFTER_APPLY_DAMAGE, PROC_REF(on_body_damaged))
+	watch_drops()
+	if(iscyborg(body))
+		RegisterSignal(body, COMSIG_AMAS_UNIT_EMAGGED, PROC_REF(on_emagged))
+
+/datum/amas_brain/proc/on_body_attacked(datum/source, atom/attacker, attack_flags)
+	SIGNAL_HANDLER
+	wake_up()
+	last_hit_at = world.time
+	if(!isliving(attacker) || attacker == body)
+		return
+	INVOKE_ASYNC(src, PROC_REF(handle_attack_after_landing), attacker, attack_flags)
+
+/// Lets the hit land first, so its damage is on the books when we weigh it
+/datum/amas_brain/proc/handle_attack_after_landing(mob/living/offender, attack_flags)
+	sleep(1)
+	handle_attack(offender, attack_flags)
+
+/datum/amas_brain/proc/on_body_damaged(datum/source, damage, damagetype)
+	SIGNAL_HANDLER
+	if(damage <= 0 || damagetype == STAMINA || damagetype == OXY)
+		return
+	var/now = "[world.time]"
+	recent_damage[now] += damage
+
+/// The damage we took in the last moment, which is what the hit that just landed did
+/datum/amas_brain/proc/take_recent_damage()
+	var/total = 0
+	for(var/stamp in recent_damage)
+		if(world.time - text2num(stamp) <= AMAS_HIT_DAMAGE_WINDOW)
+			total += recent_damage[stamp]
+	recent_damage.Cut()
+	return total
+
+/// Cyborgs have no blood, but a bullet through one still throws oil about
+/datum/amas_brain/proc/on_body_shot(datum/source, obj/projectile/hitting_projectile, def_zone, piercing_hit, blocked)
+	SIGNAL_HANDLER
+	wake_up()
+	if(hitting_projectile.damage_type != BRUTE || hitting_projectile.damage <= 0 || blocked >= 100)
+		return
+	// A unit with oil in it bleeds it the usual way
+	if(CAN_HAVE_BLOOD(body))
+		return
+	var/turf/spot = get_turf(body)
+	if(isnull(spot))
+		return
+	new /obj/effect/temp_visual/dir_setting/bloodsplatter(spot, hitting_projectile.dir, BLOOD_COLOR_OIL)
+	if(prob(50))
+		new /obj/effect/decal/cleanable/blood/oil(spot)
+
+/**
+ * Someone is taking things off us. A body that can fight it does, the way a player would: it keeps hold of its things,
+ * tells them off, and it counts like a shove, so someone who keeps at it ends up reported. A body that is down,
+ * cuffed or stunned cannot stop it.
+ */
+/datum/amas_brain/proc/on_body_stripped(datum/source, mob/living/stripper, obj/item/item)
+	SIGNAL_HANDLER
+	wake_up()
+	if(!isliving(stripper) || stripper == body || SSamas.brain_of(stripper) || emag_master_ref?.resolve() == stripper)
+		return NONE
+	if(body.stat != STABLE || body.incapacitated || HAS_TRAIT(body, TRAIT_RESTRAINED) || body.IsStun() || body.IsParalyzed() || body.IsKnockdown())
+		return NONE
+	INVOKE_ASYNC(src, PROC_REF(refuse_strip), stripper)
+	return COMPONENT_CANT_STRIP
+
+/datum/amas_brain/proc/refuse_strip(mob/living/stripper)
+	if(QDELETED(stripper) || QDELETED(body))
+		return
+	if(world.time >= next_warning_at)
+		next_warning_at = world.time + 4 SECONDS
+		body.face_atom(stripper)
+		body.visible_message(span_warning("[body] pulls away from [stripper]!"))
+		body.say(strip_line(), forced = "AMAS stripped")
+	SSamas.note_hit(stripper, body)
+	add_grievance(stripper, ATTACKER_SHOVING)
+
+/// What a body says when someone tries to take its things
+/datum/amas_brain/proc/strip_line()
+	return amas_line("strip")
+
+/// Works out what an attack on us means, outside the signal handler since it can speak and radio
+/datum/amas_brain/proc/handle_attack(mob/living/offender, attack_flags)
+	if(QDELETED(offender) || QDELETED(body))
+		return
+	if(amas_is_wildlife(offender) || SSamas.brain_of(offender))
+		return
+	if(emag_master_ref?.resolve() == offender)
+		return
+	SSamas.note_hit(offender, body)
+	add_grievance(offender, attack_flags)
+	if(attack_flags & ATTACKER_SHOVING)
+		answer_shove(offender)
+
+/// What a body does about being shoved, beyond telling them off. Security overrides this.
+/datum/amas_brain/proc/answer_shove(mob/living/offender)
+	return
+
+/// How much a shove counts toward turning hostile. Pushing an officer around counts for more.
+/datum/amas_brain/proc/shove_points()
+	return 0.5
+
+/// A body destroyed with someone hitting it lately is a crime, if anyone saw
+/datum/amas_brain/proc/on_body_died(datum/source, gibbed)
+	SIGNAL_HANDLER
+	INVOKE_ASYNC(src, PROC_REF(report_own_death))
+
+/datum/amas_brain/proc/report_own_death()
+	var/mob/living/killer = SSamas.last_attacker_of(body)
+	if(isnull(killer) || SSamas.brain_of(killer))
+		return
+	var/security = istype(src, /datum/amas_brain/security)
+	SSamas.crime_seen(killer, security ? "Destroying a security unit" : "Destroying an AMAS unit", security ? 4 : 3, body)
+
+/// Grievance points against someone, after fading for the time since they last hit us
+/datum/amas_brain/proc/grievance_against(mob/living/offender)
+	var/datum/weakref/offender_ref = WEAKREF(offender)
+	var/points = grievances[offender_ref]
+	if(!points)
+		return 0
+	var/faded = (world.time - grievance_updated[offender_ref]) / AMAS_GRIEVANCE_DECAY
+	return max(points - faded, 0)
+
+/datum/amas_brain/proc/is_hostile_to(mob/living/person)
+	return hostile_until[WEAKREF(person)] > world.time
+
+/// Whether something hostile stood near us that a shooter could have been aiming at instead
+/datum/amas_brain/proc/had_other_target(mob/living/offender)
+	if(body.Adjacent(offender))
+		return FALSE
+	for(var/mob/living/other in view(5, body))
+		if(other == body || other == offender || other.stat == DEAD)
+			continue
+		if(amas_is_wildlife(other) || SSamas.stars_on(other) >= 2 || is_hostile_to(other))
+			return TRUE
+	return FALSE
+
+/**
+ * How much a hit counts toward turning hostile. It goes by the damage it did: a .22 graze is not a grenade.
+ * A hit that did no damage we could measure counts as one ordinary hit.
+ */
+/datum/amas_brain/proc/hit_points(damage)
+	if(damage <= 0)
+		return 1
+	return clamp(damage / AMAS_GRIEVANCE_DAMAGE_PER_POINT, 0.25, AMAS_GRIEVANCE_HOSTILE)
+
+/**
+ * The friendly fire allowance. Someone shooting into a fight with something dangerous near us could believably have
+ * been aiming at it, so the hit counts for less. Someone who walked up and hit us meant it, so it counts for more.
+ */
+/datum/amas_brain/proc/aim_factor(mob/living/offender)
+	if(body.Adjacent(offender))
+		return AMAS_GRIEVANCE_POINT_BLANK
+	if(had_other_target(offender))
+		return 0.5
+	return 1
+
+/datum/amas_brain/proc/add_grievance(mob/living/offender, attack_flags, damage = take_recent_damage())
+	var/shove = attack_flags & ATTACKER_SHOVING
+	var/points = shove ? shove_points() : hit_points(damage)
+	if(amas_is_severe_hit(offender, attack_flags))
+		points = AMAS_GRIEVANCE_HOSTILE
+	else if(!shove)
+		points *= aim_factor(offender)
+	var/datum/weakref/offender_ref = WEAKREF(offender)
+	var/total = grievance_against(offender) + points
+	grievances[offender_ref] = total
+	grievance_updated[offender_ref] = world.time
+	if(is_hostile_to(offender))
+		hostile_until[offender_ref] = world.time + AMAS_HOSTILE_TIME
+		return
+	// No "watch your fire" for a nuclear operative or a known criminal: they meant it
+	var/datum/amas_threat/threat = amas_threat_on(offender)
+	if(threat || SSamas.stars_on(offender) >= 2)
+		turn_hostile(offender, threat)
+		return
+	if(total >= AMAS_GRIEVANCE_HOSTILE)
+		turn_hostile(offender)
+	else if(total >= AMAS_GRIEVANCE_FIRM)
+		warn_attacker(offender, firm = TRUE, shove = shove)
+	else
+		warn_attacker(offender, firm = FALSE, shove = shove)
+
+/datum/amas_brain/proc/warn_attacker(mob/living/offender, firm, shove = FALSE)
+	if(world.time < next_warning_at || body.stat != STABLE)
+		return
+	next_warning_at = world.time + 4 SECONDS
+	body.face_atom(offender)
+	var/line
+	if(shove)
+		line = shove_line(offender, firm)
+	else
+		line = firm ? firm_warning_line(offender) : friendly_fire_line(offender)
+	body.say(line, forced = "AMAS friendly fire")
+	log_activity("[firm ? "Warned" : "Forgave"] [offender] for hitting [iscyborg(body) ? "this unit" : "me"].")
+
+/// Enough is enough: report the attack and treat the attacker as hostile for a while
+/datum/amas_brain/proc/turn_hostile(mob/living/offender, datum/amas_threat/threat)
+	hostile_until[WEAKREF(offender)] = world.time + AMAS_HOSTILE_TIME
+	if(body.stat == STABLE)
+		body.say(threat ? threat_attack_line(threat) : hostile_line(offender), forced = "AMAS hostile")
+	log_activity("Hostile to [offender] after repeated attacks.")
+	log_game("AMAS: [body.real_name] turned hostile to [key_name(offender)] at [AREACOORD(body)].")
+	report_attack_on_self(offender)
+	if(threat && ishuman(offender))
+		SSamas.threat_seen(offender, threat)
+	end_task()
+
+/// The attack on us is a crime. Anyone else who saw it reports it. If nobody did, we report it ourselves.
+/datum/amas_brain/proc/report_attack_on_self(mob/living/offender)
+	var/officer = istype(src, /datum/amas_brain/security)
+	var/crime = officer ? "Assault on an officer" : "Assault"
+	var/crime_stars = officer ? 3 : 2
+	if(SSamas.crime_seen(offender, crime, crime_stars, body))
+		return
+	if(officer && !emag_master_ref)
+		var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(offender)
+		entry.add_charge(crime, crime_stars, body.real_name)
+		entry.seen(offender)
+		return
+	if(can_work())
+		start_witness_call(offender, crime, crime_stars)
+
+/// The closest person in sight we are hostile to, or null
+/datum/amas_brain/proc/closest_hostile()
+	var/mob/living/closest
+	for(var/datum/weakref/offender_ref as anything in hostile_until)
+		if(hostile_until[offender_ref] <= world.time)
+			hostile_until -= offender_ref
+			continue
+		var/mob/living/offender = offender_ref.resolve()
+		if(isnull(offender) || offender.stat == DEAD || offender.z != body.z || !(offender in view(AMAS_WITNESS_RANGE, body)))
+			continue
+		if(isnull(closest) || get_dist(body, offender) < get_dist(body, closest))
+			closest = offender
+	return closest
+
+/**
+ * Called every tick before tasks. Drops work for anything that cannot wait: an emag, or someone hostile in sight.
+ * Bodies that are not security get out of a hostile person's way.
+ */
+/datum/amas_brain/proc/check_danger()
+	if(emag_master_ref)
+		check_emag()
+		return
+	if(current_task?.ordered || istype(current_task, /datum/amas_task/defend))
+		return
+	var/mob/living/threat = closest_hostile() || closest_dangerous_wildlife(5)
+	if(isnull(threat))
+		return
+	// Someone hitting us up close gets hit back while we are in good shape, the way a person would
+	if(should_fight_back(threat))
+		start_fighting_back(threat)
+		return
+	if(istype(current_task, /datum/amas_task/flee))
+		return
+	// Someone with a gun out is a danger from across the room, not only up close
+	if(get_dist(body, threat) > 5 && !amas_has_gun_out(threat))
+		return
+	var/datum/amas_task/flee/flee = new(src)
+	flee.threat_ref = WEAKREF(threat)
+	if(!flee.pick_target())
+		qdel(flee)
+		// Nowhere to run: cornered, so fight with what we have
+		if(body.Adjacent(threat) && fight_back_weapon(take = FALSE) != FALSE)
+			start_fighting_back(threat)
+		return
+	log_activity("Getting away from [threat].")
+	give_task(flee)
+
+/// Whether we hit back at someone instead of getting away: they are right on us, hit us just now, and we can take it
+/datum/amas_brain/proc/should_fight_back(mob/living/threat)
+	if(!body.Adjacent(threat) || world.time - last_hit_at > AMAS_FIGHT_BACK_WINDOW)
+		return FALSE
+	if(threat.stat != STABLE || body.health / max(body.maxHealth, 1) < AMAS_FIGHT_BACK_HEALTH)
+		return FALSE
+	// A cyborg with nothing to swing gets away instead
+	return fight_back_weapon(take = FALSE) != FALSE
+
+/datum/amas_brain/proc/start_fighting_back(mob/living/threat)
+	var/datum/amas_task/defend/defend = new(src)
+	defend.target = threat
+	log_activity("Fighting back against [threat].")
+	give_task(defend)
+
+/**
+ * The best thing we have to hit with: the hardest hitting item held or carried, or a cyborg module. Guns are left
+ * alone, since only security draws those. With take set, puts it in our hand.
+ * Returns the item, null to fight with bare hands, or FALSE when we have nothing to fight with at all.
+ */
+/datum/amas_brain/proc/fight_back_weapon(take = TRUE)
+	var/obj/item/best
+	if(iscyborg(body))
+		var/mob/living/silicon/robot/unit = body
+		for(var/obj/item/module in unit.model?.modules)
+			if(module.force >= AMAS_FIGHT_BACK_MIN_FORCE && !isgun(module) && (isnull(best) || module.force > best.force))
+				best = module
+		if(isnull(best))
+			return FALSE
+		if(take && !amas_hold_module(unit, best))
+			return FALSE
+		return best
+	for(var/obj/item/thing in body.get_all_contents())
+		if(thing.force < AMAS_FIGHT_BACK_MIN_FORCE || isgun(thing) || (thing.item_flags & ABSTRACT) || HAS_TRAIT(thing, TRAIT_NODROP) && !(thing in body.held_items))
+			continue
+		if(isnull(best) || thing.force > best.force)
+			best = thing
+	if(isnull(best) || !take || (best in body.held_items))
+		return best
+	if(!free_a_hand() || !body.put_in_hands(best))
+		return null
+	return best
+
+/// One swing at whoever we are fighting off, with a weapon or bare hands, timed by our reflexes
+/datum/amas_brain/proc/fight_back_at(mob/living/threat)
+	var/obj/item/weapon = fight_back_weapon()
+	if(weapon == FALSE)
+		return FALSE
+	if(weapon)
+		return hit_with(weapon, threat, "(AMAS self-defence)")
+	return attack_when_ready(threat, CALLBACK(src, PROC_REF(punch_now), WEAKREF(threat)))
+
+/datum/amas_brain/proc/punch_now(datum/weakref/target_ref)
+	var/mob/living/target = target_ref.resolve()
+	if(QDELETED(target) || !body.Adjacent(target))
+		return FALSE
+	body.face_atom(target)
+	body.set_combat_mode(TRUE)
+	body.UnarmedAttack(target, TRUE, list())
+	log_combat(body, target, "punched", null, "(AMAS self-defence)")
+	return TRUE
+
+/**
+ * Fighting back against someone hitting us up close. It lasts while they stay on us and we are in good shape,
+ * then we get away from them like anyone else would.
+ */
+/datum/amas_task/defend
+	name = "Fighting back"
+	continuous = TRUE
+
+/datum/amas_task/defend/pick_target()
+	return FALSE
+
+/datum/amas_task/defend/still_needed()
+	var/mob/living/threat = target
+	if(QDELETED(threat) || threat.stat != STABLE || threat.z != brain.body.z || get_dist(brain.body, threat) > 2)
+		return FALSE
+	if(brain.body.health / max(brain.body.maxHealth, 1) < AMAS_FIGHT_BACK_HEALTH)
+		return FALSE
+	return world.time - brain.last_hit_at <= AMAS_FIGHT_BACK_WINDOW
+
+/datum/amas_task/defend/do_job(mob/living/worker)
+	brain.fight_back_at(target)
+
+/datum/amas_task/defend/on_end(mob/living/worker)
+	if(!iscyborg(worker))
+		worker.set_combat_mode(FALSE)
+
+/datum/amas_task/defend/describe()
+	return "fighting off [target] in [get_area_name(brain.body, TRUE)]"
+
+/// Called when a crime this body saw went straight on the record. Security overrides this.
+/datum/amas_brain/proc/on_crime_witnessed(mob/living/offender, crime)
+	return
+
+/// What a body says when it is hit once
+/datum/amas_brain/proc/friendly_fire_line(mob/living/offender)
+	return amas_line("friendly_fire")
+
+/// What a body says when it is hit again soon after
+/datum/amas_brain/proc/firm_warning_line(mob/living/offender)
+	return amas_line("firm_warning")
+
+/// What a body screams when an obvious threat, like a nuclear operative, opens fire on it
+/datum/amas_brain/proc/threat_attack_line(datum/amas_threat/threat)
+	return amas_line("threat_attack", amas_callout_fill(threat.callout, get_area_name(body, TRUE)))
+
+/// What a body says when it has had enough
+/datum/amas_brain/proc/hostile_line(mob/living/offender)
+	return amas_line("hostile")
+
+/**
+ * Gets a body out of a hostile person's way: to a spot further from them, out of reach.
+ */
+/datum/amas_task/flee
+	name = "Getting out of the way"
+	/// Who we are getting away from
+	var/datum/weakref/threat_ref
+
+/**
+ * Picks somewhere to run: out of the threat's sight if there is such a spot close by, as a person ducks round a corner
+ * from a gunman, else just further away.
+ */
+/datum/amas_task/flee/pick_target()
+	var/mob/living/threat = threat_ref?.resolve()
+	if(isnull(threat))
+		return FALSE
+	var/turf/here = get_turf(brain.body)
+	var/threat_distance = get_dist(here, threat)
+	var/turf/best
+	var/best_score = -INFINITY
+	var/list/in_sight = view(AMAS_WITNESS_RANGE, threat)
+	for(var/turf/open/spot in RANGE_TURFS(AMAS_FLEE_RANGE, here))
+		var/distance = get_dist(spot, threat)
+		var/hidden = !(spot in in_sight)
+		if((!hidden && distance <= threat_distance) || distance < 2 || spot.is_blocked_turf() || !brain.is_reachable(spot))
+			continue
+		// Hiding counts for more than distance, and a short run for a little more than a long one
+		var/score = distance + (hidden ? 20 : 0) - get_dist(here, spot) * 0.5
+		if(score > best_score)
+			best_score = score
+			best = spot
+	target = best
+	return !isnull(target)
+
+/// Whether someone is holding a gun
+/proc/amas_has_gun_out(mob/living/person)
+	for(var/obj/item/gun/gun in person.held_items)
+		return TRUE
+	return FALSE
+
+/datum/amas_task/flee/still_needed()
+	var/mob/living/threat = threat_ref?.resolve()
+	return !QDELETED(target) && threat && threat.stat != DEAD && (brain.is_hostile_to(threat) || amas_is_dangerous_wildlife(threat)) && !brain.body.Adjacent(target)
+
+/datum/amas_task/flee/describe()
+	var/mob/living/threat = threat_ref?.resolve()
+	return "getting away from [threat ? threat : "an attacker"]"
+
+/datum/amas_task/flee/Destroy()
+	threat_ref = null
+	return ..()
+
+/datum/controller/subsystem/amas/proc/brain_of(mob/living/body)
+	return automatons[body] || units[body]
+
+/**
+ * Whether a creature is a danger to the crew: wildlife that is not a pet or station animal, going for someone who is not
+ * wildlife. A carp chasing a crewman counts. A carp floating about minding its own business does not, yet.
+ * Vermin like mice never count: nobody runs from a mouse or calls security on one. The janitor deals with them.
+ */
+/proc/amas_is_dangerous_wildlife(mob/living/creature)
+	if(QDELETED(creature) || creature.stat == DEAD || !amas_is_wildlife(creature) || amas_is_vermin(creature))
+		return FALSE
+	// Every monkey is born neutral, so its mood decides it, not its faction
+	if(ismonkey(creature))
+		return amas_monkey_is_dangerous(creature)
+	if(creature.has_faction(list(FACTION_NEUTRAL, FACTION_STATION)))
+		return FALSE
+	var/mob/living/prey = creature.ai_controller?.blackboard[BB_CURRENT_TARGET]
+	if(!isliving(prey) || prey.stat == DEAD)
+		return FALSE
+	return !amas_is_wildlife(prey)
+
+/// A monkey is dangerous once it is out for blood: always angry, or holding a grudge against someone who is not an animal
+/proc/amas_monkey_is_dangerous(mob/living/carbon/monkey)
+	var/datum/ai_controller/brain = monkey.ai_controller
+	if(isnull(brain) || brain.blackboard[BB_MONKEY_TAMED])
+		return FALSE
+	if(brain.blackboard[BB_MONKEY_AGGRESSIVE])
+		return TRUE
+	for(var/mob/living/enemy in brain.blackboard[BB_MONKEY_ENEMIES])
+		if(enemy.stat != DEAD && !amas_is_wildlife(enemy))
+			return TRUE
+	return FALSE
+
+/// The closest dangerous creature we can see within range, or null
+/datum/amas_brain/proc/closest_dangerous_wildlife(range = AMAS_WITNESS_RANGE)
+	var/mob/living/closest
+	for(var/mob/living/creature in view(range, body))
+		if(!amas_is_dangerous_wildlife(creature) || !is_reachable(creature))
+			continue
+		// Lying stunned it is no danger for now. With nothing that can finish it, we leave it be rather than shoot at it
+		// until our cell runs flat.
+		if(!can_kill_creatures() && amas_wildlife_stunned(creature))
+			continue
+		if(isnull(closest) || get_dist(body, creature) < get_dist(body, closest))
+			closest = creature
+	return closest
+
+/**
+ * Security puts down dangerous wildlife it sees on the station: shot to kill, baton up close, no arrest.
+ * It only goes after a creature it can see, and gives up once it loses sight of it for a few seconds.
+ */
+/datum/amas_task/cull_wildlife
+	name = "Putting down a creature"
+	continuous = TRUE
+	/// When we last saw the creature
+	var/last_seen_at = 0
+	/// Shots and blows spent on it so far. Past AMAS_CULL_ATTACK_BUDGET with it still alive, our weapons are not doing it.
+	var/attacks = 0
+
+/datum/amas_task/cull_wildlife/pick_target()
+	return FALSE
+
+/datum/amas_task/cull_wildlife/proc/set_creature(mob/living/creature)
+	target = creature
+	last_seen_at = world.time
+
+/datum/amas_task/cull_wildlife/still_needed()
+	var/mob/living/creature = target
+	if(QDELETED(creature) || creature.stat == DEAD || creature.z != brain.body.z)
+		return FALSE
+	// Stunned and out of the fight, with only a stun weapon that cannot finish it: stop shooting it and move on
+	if(!brain.can_kill_creatures() && amas_wildlife_stunned(creature))
+		brain.log_activity("[creature] is down and my weapons cannot finish it. Leaving it.")
+		return FALSE
+	if(attacks >= AMAS_CULL_ATTACK_BUDGET)
+		brain.skip_until[REF(creature)] = world.time + AMAS_CULL_GIVE_UP_TIME
+		brain.log_activity("Spent [attacks] shots and blows on [creature] and it is still up. Leaving it for [DisplayTimeText(AMAS_CULL_GIVE_UP_TIME)].")
+		return FALSE
+	if(creature in view(AMAS_WITNESS_RANGE, brain.body))
+		last_seen_at = world.time
+	return world.time - last_seen_at <= AMAS_PURSUIT_MEMORY
+
+/datum/amas_task/cull_wildlife/act_from_range(mob/living/worker)
+	var/datum/amas_brain/security/officer = brain
+	var/mob/living/creature = target
+	if(get_dist(worker, creature) <= 1 || !(creature in view(AMAS_WITNESS_RANGE, worker)))
+		return FALSE
+	if(officer.shoot_at(creature, TRUE))
+		attacks++
+	return FALSE
+
+/datum/amas_task/cull_wildlife/do_job(mob/living/worker)
+	var/datum/amas_brain/security/officer = brain
+	if(officer.shoot_at(target, TRUE) || officer.strike(target))
+		attacks++
+
+/datum/amas_task/cull_wildlife/describe()
+	return "putting down [target] in [get_area_name(target, TRUE)]"
+
+/// Whether a creature lies stunned: knocked over or paralyzed, but awake and alive
+/proc/amas_wildlife_stunned(mob/living/creature)
+	return creature.stat == STABLE && (HAS_TRAIT(creature, TRAIT_INCAPACITATED) || creature.IsKnockdown() || creature.IsParalyzed())
+
+/// Whether we carry anything that can kill. A security cyborg without a laser module only has its disabler.
+/datum/amas_brain/proc/can_kill_creatures()
+	if(!iscyborg(body))
+		return TRUE
+	var/mob/living/silicon/robot/unit = body
+	var/obj/item/gun/energy/gun = amas_cyborg_gun(unit, TRUE)
+	return gun && amas_gun_has_mode(gun, TRUE)
+
+/// Tiny pests that can barely scratch anyone, like mice and cockroaches. Bees are tiny too, but their sting carries venom.
+/proc/amas_is_vermin(mob/living/creature)
+	if(creature.mob_size != MOB_SIZE_TINY || creature.melee_damage_upper > 2 || istype(creature, /mob/living/basic/bee))
+		return FALSE
+	return !creature.client && !creature.mind
+
+/// What a body says when someone shoves it
+/datum/amas_brain/proc/shove_line(mob/living/offender, firm)
+	return amas_line(firm ? "shove_firm" : "shove")
+
+/**
+ * Anything an AMAS body had knocked out of its hands, it goes back for, the way a player grabs their gun off the floor
+ * after a shove. Only drops that happen right as the body is hit count, so a unit putting something down on purpose
+ * never chases it.
+ */
+/datum/amas_brain
+	/// Items knocked out of our hands, keyed by weakref, with the world.time we stop caring about them
+	var/list/knocked_loose = list()
+
+/datum/amas_brain/proc/watch_drops()
+	RegisterSignal(body, COMSIG_MOB_UNEQUIPPED_ITEM, PROC_REF(on_body_dropped))
+
+/datum/amas_brain/proc/on_body_dropped(datum/source, obj/item/item, force, atom/newloc)
+	SIGNAL_HANDLER
+	on_item_left(item, newloc)
+	if(world.time - last_hit_at > 1 SECONDS || !isturf(newloc) || iscyborg(body))
+		return
+	knocked_loose[WEAKREF(item)] = world.time + AMAS_KNOCKED_LOOSE_MEMORY
+	log_activity("Had [item] knocked out of my hands.")
+
+/// Something left our body, by any means: dropped, knocked loose, stripped or put away
+/datum/amas_brain/proc/on_item_left(obj/item/item, atom/newloc)
+	return
+
+/// The closest thing knocked out of our hands that is still on the floor near us, or null
+/datum/amas_brain/proc/knocked_loose_item()
+	var/obj/item/closest
+	for(var/datum/weakref/item_ref as anything in knocked_loose)
+		var/obj/item/item = item_ref.resolve()
+		if(QDELETED(item) || world.time > knocked_loose[item_ref] || !isturf(item.loc) || item.z != body.z || get_dist(body, item) > AMAS_KNOCKED_LOOSE_RANGE)
+			knocked_loose -= item_ref
+			continue
+		if(isnull(closest) || get_dist(body, item) < get_dist(body, closest))
+			closest = item
+	return closest
+
+/// Goes back for anything knocked out of our hands before doing anything else. Returns TRUE if we are on it.
+/datum/amas_brain/proc/check_knocked_loose()
+	if(istype(current_task, /datum/amas_task/retrieve_item) || current_task?.ordered || !length(knocked_loose))
+		return istype(current_task, /datum/amas_task/retrieve_item)
+	var/obj/item/item = knocked_loose_item()
+	if(isnull(item))
+		return FALSE
+	var/datum/amas_task/retrieve_item/retrieve = new(src)
+	retrieve.target = item
+	if(!is_reachable(get_turf(item)))
+		knocked_loose -= WEAKREF(item)
+		qdel(retrieve)
+		return FALSE
+	give_task(retrieve)
+	return TRUE
+
+/// Picks something we dropped back up off the floor
+/datum/amas_task/retrieve_item
+	name = "Picking up a dropped item"
+
+/datum/amas_task/retrieve_item/pick_target()
+	return FALSE
+
+/datum/amas_task/retrieve_item/still_needed()
+	var/obj/item/item = target
+	return !QDELETED(item) && isturf(item.loc) && get_dist(brain.body, item) <= AMAS_KNOCKED_LOOSE_RANGE + 2
+
+/datum/amas_task/retrieve_item/do_job(mob/living/worker)
+	var/obj/item/item = target
+	brain.knocked_loose -= WEAKREF(item)
+	if(!brain.free_a_hand())
+		return
+	worker.put_in_hands(item)
+	brain.log_activity("Picked [item] back up.")
+
+/datum/amas_task/retrieve_item/describe()
+	return "grabbing [target] off the floor"
