@@ -114,6 +114,7 @@ GLOBAL_REAL(Master, /datum/controller/master)
 			var/list/existing_subsystems = list()
 			// MAVERICK EDIT BEGIN - BYOND 516.1690 can put a null key in global.vars
 			var/previous_global_key
+			var/globdiag_index = 1 // MAVERICK EDIT - TEMPORARY diagnostic, remove (starts at 1 to count the null slot)
 			// MAVERICK EDIT END
 			for(var/global_var in global.vars)
 				// MAVERICK EDIT BEGIN - BYOND 516.1690 can put a null key in global.vars
@@ -123,8 +124,9 @@ GLOBAL_REAL(Master, /datum/controller/master)
 					continue
 				if(previous_global_key == "NULL")
 					log_world("BYOND 516.1690 bug: the key after the null is [global_var]") // MAVERICK EDIT - TEMPORARY diagnostic, remove
-				if(global_var == global.vars[length(global.vars)] || global_var == global.vars[length(global.vars) - 1]) // MAVERICK EDIT - TEMPORARY diagnostic, remove
-					log_world("GLOBDIAG near end: [global_var] of [length(global.vars)]") // MAVERICK EDIT - TEMPORARY diagnostic, remove
+				globdiag_index++ // MAVERICK EDIT - TEMPORARY diagnostic, remove
+				if(globdiag_index > length(global.vars) - 4) // MAVERICK EDIT - TEMPORARY diagnostic, remove
+					log_world("GLOBDIAG near end: [global_var] at [globdiag_index] of [length(global.vars)]") // MAVERICK EDIT - TEMPORARY diagnostic, remove
 				previous_global_key = global_var
 				// MAVERICK EDIT END
 				if (istype(global.vars[global_var], /datum/controller/subsystem))
