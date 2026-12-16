@@ -385,6 +385,7 @@
 #include "~maverick\amas_figure.dm"
 #include "~maverick\amas_maxtac_squad.dm"
 #include "~maverick\amas_mining.dm"
+#include "~maverick\amas_obstructions.dm"
 #include "~maverick\amas_off_duty.dm"
 #include "~maverick\amas_response.dm"
 #include "~maverick\amas_run5.dm"

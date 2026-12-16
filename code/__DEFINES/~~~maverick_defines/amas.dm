@@ -527,3 +527,22 @@
 #define AMAS_CALLOUT_RANGE 9
 /// How far a unit stranded outside will climb along catwalks to get back inside
 #define AMAS_WAY_IN_MAX 60
+
+/// What a unit may do about things in its way
+#define AMAS_CLEAR_SHOVE (1<<0)
+#define AMAS_CLEAR_DECONSTRUCT (1<<1)
+#define AMAS_CLEAR_BREACH (1<<2)
+/// How far a unit looks for a way past a blockage
+#define AMAS_OBSTRUCTION_SEARCH 40
+/// What a blocked tile costs in that search against a clear one, so the way goes round a blockage when it reasonably can
+#define AMAS_OBSTRUCTION_COST 12
+/// How long a unit keeps at a blockage it cannot get to
+#define AMAS_OBSTRUCTION_TIMEOUT (1 MINUTES)
+/// How long taking a blocker apart takes
+#define AMAS_OBSTRUCTION_WORK_TIME (4 SECONDS)
+/// How long before a unit tries a blockage it failed on again, or asks for help with it again
+#define AMAS_OBSTRUCTION_RETRY (3 MINUTES)
+/// The stars someone needs before security may blow a barricade to reach them
+#define AMAS_BREACH_STARS 3
+/// Breaching charges each security unit carries
+#define AMAS_BREACH_CHARGES 2

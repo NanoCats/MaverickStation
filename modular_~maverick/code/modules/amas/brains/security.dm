@@ -70,6 +70,12 @@
 
 /datum/amas_brain/security/setup_body()
 	. = ..()
+	if(!(locate(/obj/item/breaching_charge) in body.get_all_contents()))
+		for(var/i in 1 to AMAS_BREACH_CHARGES)
+			if(ishuman(body))
+				stow_gear(new /obj/item/breaching_charge(body))
+			else
+				new /obj/item/breaching_charge(body)
 	if(!ishuman(body))
 		return
 	give_gear(/obj/item/melee/baton/security/loaded)

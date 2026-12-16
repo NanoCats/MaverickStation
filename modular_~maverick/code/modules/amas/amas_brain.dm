@@ -125,6 +125,8 @@
 	pending_callout = null
 	path_for = null
 	way_in = null
+	obstruction = null
+	obstruction_for = null
 	assignment = null
 	return ..()
 
@@ -340,6 +342,9 @@
 		return
 
 	if(climb_in())
+		return
+
+	if(work_obstruction())
 		return
 
 	// Cut off: still fight back, but try no paths until the wait is over
@@ -706,6 +711,9 @@
 /// Counts a failed attempt to reach the target. Past AMAS_MAX_PATH_FAILURES we drop the job. A hopeless target, like one past lava, is dropped at once.
 /datum/amas_brain/proc/give_up(atom/target, hopeless = FALSE)
 	if(isnull(target))
+		return
+	// Something in the way is a problem to solve before it is a reason to give up
+	if(!hopeless && target != obstruction && notice_obstruction(target))
 		return
 	if(hopeless)
 		stop_moving()
