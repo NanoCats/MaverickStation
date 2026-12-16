@@ -336,6 +336,10 @@ SUBSYSTEM_DEF(timer)
 	// Find the current timer sub-subsystem in global and recover its buckets etc
 	var/datum/controller/subsystem/timer/timerSS = null
 	for(var/global_var in global.vars)
+		// MAVERICK EDIT BEGIN - BYOND 516.1690 can put a null key in global.vars
+		if(isnull(global_var))
+			continue
+		// MAVERICK EDIT END
 		if (istype(global.vars[global_var],src.type))
 			timerSS = global.vars[global_var]
 

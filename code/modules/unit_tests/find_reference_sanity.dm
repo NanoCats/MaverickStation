@@ -175,6 +175,10 @@
 	//And global.vars is a really weird list
 	var/global_vars = list()
 	for(var/key in global.vars)
+		// MAVERICK EDIT BEGIN - BYOND 516.1690 can put a null key in global.vars
+		if(isnull(key))
+			continue
+		// MAVERICK EDIT END
 		global_vars[key] = global.vars[key]
 
 	var/refcount = refcount(victim)
