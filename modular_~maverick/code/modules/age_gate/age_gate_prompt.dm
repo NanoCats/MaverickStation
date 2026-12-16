@@ -83,7 +83,7 @@
 /// Reads the privacy policy and fills in the numbers that come from config, so the text cannot drift from what the server does.
 /// Returns null when the file is missing or blank.
 /proc/privacy_policy_text()
-	var/path = SSage_gate.policy_file || "[config.directory]/maverick/privacy_policy.txt"
+	var/path = SSage_gate.policy_file || "[global.config.directory]/maverick/privacy_policy.txt"
 	var/text = fexists(path) ? file2text(path) : null
 	if(!text || !length(trimtext(text)))
 		return null

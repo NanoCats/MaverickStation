@@ -54,7 +54,7 @@ SUBSYSTEM_DEF(age_gate)
 	if(policy_missing_reported)
 		return
 	policy_missing_reported = TRUE
-	log_config("Privacy policy: [config.directory]/maverick/privacy_policy.txt is missing or blank. Agreements will not be recorded until it is restored.")
+	log_config("Privacy policy: [global.config.directory]/maverick/privacy_policy.txt is missing or blank. Agreements will not be recorded until it is restored.")
 	message_admins("The privacy policy file is missing or blank, so players cannot agree to it. Restore config/maverick/privacy_policy.txt.")
 
 /// Returns TRUE if this client still has to finish the welcome window. Only reads the cache, so it never sleeps.
