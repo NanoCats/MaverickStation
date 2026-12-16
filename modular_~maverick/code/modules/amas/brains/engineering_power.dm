@@ -15,9 +15,11 @@
  * because it walks the run as it lays it. With eva set the run stays outside: over space, or over the bare ground of an
  * array that stands on plating or a planet, never across the station's own floors.
  * With only_lost set, the run only crosses tiles that lost their cable this round, so a repair follows the old line.
+ * With bridge set as well as eva, the run may also cross open space with no lattice at all, at a high cost, for a unit
+ * carrying rods to lay lattice ahead of it, as on arrays whose rows the map leaves cut off by a stretch of open space.
  * Returns the tiles to lay cable on, in order from the first net outwards, or null.
  */
-/proc/amas_find_cable_gap(datum/powernet/from_net, list/datum/powernet/to_nets, max_length = AMAS_CABLE_GAP_MAX, eva = FALSE, only_lost = FALSE)
+/proc/amas_find_cable_gap(datum/powernet/from_net, list/datum/powernet/to_nets, max_length = AMAS_CABLE_GAP_MAX, eva = FALSE, only_lost = FALSE, bridge = FALSE)
 	if(isnull(from_net) || !length(to_nets))
 		return null
 	var/list/came_from = list()
@@ -65,7 +67,8 @@
 				if(eva)
 					// Out at an array, cable goes along the catwalks over open space, or across the array's own bare
 					// ground where it stands on plating or a planet's surface, but never through the station proper
-					if(!amas_outdoor_cable_spot(next) || !amas_eva_walkable(next) || amas_touches_other_net(next, from_net, to_nets))
+					var/open_space = bridge && amas_needs_lattice(next)
+					if(!(open_space || amas_outdoor_cable_spot(next)) || !amas_eva_walkable(next, build = bridge) || amas_touches_other_net(next, from_net, to_nets))
 						continue
 				else if(!next.can_have_cabling())
 					continue
@@ -87,8 +90,11 @@
 /**
  * What a tile costs in a cable run. A catwalk that is already there costs one. Bare lattice that needs a rod first costs
  * more, so a run follows the catwalks laid out for it, the way a person would, unless going round them is far longer.
+ * Open space with no lattice at all costs the most, so a run only builds out over it where nothing else reaches.
  */
 /proc/amas_cable_step_cost(turf/spot)
+	if(amas_needs_lattice(spot))
+		return 12
 	return amas_needs_catwalk(spot) ? 4 : 1
 
 /// The powernet of the cable on a tile's default layer, or null
@@ -314,7 +320,11 @@
 
 /// The next run of cable that joins one more row of a console's array, if we carry what it takes
 /datum/amas_task/wire_solars/proc/find_gap(obj/machinery/power/solar_control/console)
-	var/list/turf/found_gap = amas_find_cable_gap(console.powernet, amas_loose_solar_nets(console), eva = TRUE)
+	var/list/loose = amas_loose_solar_nets(console)
+	var/list/turf/found_gap = amas_find_cable_gap(console.powernet, loose, eva = TRUE)
+	// A row the map leaves cut off by open space: lay lattice out to it, if we have the rods
+	if(!length(found_gap) && get_rods())
+		found_gap = amas_find_cable_gap(console.powernet, loose, eva = TRUE, bridge = TRUE)
 	if(!length(found_gap) || isnull(get_coil()))
 		return null
 	if(isnull(get_rods()))
@@ -559,7 +569,7 @@ GLOBAL_VAR_INIT(amas_engine_waits_for_solars, TRUE)
 		if(console.z != z || !is_station_level(console.z) || (console.machine_stat & BROKEN) || isnull(console.powernet))
 			continue
 		var/list/loose = amas_loose_solar_nets(console)
-		if(length(loose) && length(amas_find_cable_gap(console.powernet, loose, eva = TRUE)))
+		if(length(loose) && length(amas_find_cable_gap(console.powernet, loose, eva = TRUE, bridge = TRUE)))
 			last_answer[key] = TRUE
 			break
 	return last_answer[key]
