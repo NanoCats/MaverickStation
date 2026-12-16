@@ -380,7 +380,8 @@
 /datum/amas_brain/security/proc/halt_line(mob/living/suspect)
 	if(kill_on_sight(suspect))
 		return amas_line("halt_kill")
-	var/stars = wanted_for(suspect)?.stars
+	var/datum/amas_wanted/entry = wanted_for(suspect)
+	var/stars = entry?.stars
 	if(stars >= AMAS_STARS_LETHAL)
 		return amas_line("halt_lethal")
 	if(stars >= 2)

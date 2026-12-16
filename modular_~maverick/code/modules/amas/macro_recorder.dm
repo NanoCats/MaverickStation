@@ -14,10 +14,6 @@
 /// How long after a click its result is read back.
 #define AMAS_MACRO_RESULT_DELAY (0.3 SECONDS)
 
-/// A long text value in UI data, like an inventory icon sent as base64, is cut down to this many characters
-#define AMAS_MACRO_TEXT_CAP 160
-/// Most characters kept of one incoming chat message
-#define AMAS_MACRO_MESSAGE_CAP 300
 
 /// Every recording running right now, so hooks elsewhere cost nothing while nobody records
 GLOBAL_LIST_EMPTY(amas_macros)
@@ -474,7 +470,7 @@ GLOBAL_LIST_EMPTY(amas_macros)
 	to_chat(user, span_notice("AMAS macro stopped. A copy also stays in the round's log folder as [file_path]."))
 
 /datum/amas_macro/proc/suggested_name()
-	var/name = lowertext(replacetext(replacetext(title, regex(@"[^A-Za-z0-9 _-]", "g"), ""), " ", "_"))
+	var/name = LOWER_TEXT(replacetext(replacetext(title, regex(@"[^A-Za-z0-9 _-]", "g"), ""), " ", "_"))
 	return copytext(name, 1, 40) || "amas_macro"
 
 /**
