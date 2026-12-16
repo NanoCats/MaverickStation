@@ -14,6 +14,14 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-16 claude/project-thread-di9g8o BYOND 516.1690 pin, BF-3 workaround removed
+Done: BYOND pin moved to 516.1690 in `dependencies.sh` and `.tgs.yml`. Deleted the BF-3 spare vars (`bf3_spare_vars.dm` and two vars in `guncase_lock.dm`). Added `modular_~maverick/code/__HELPERS/byond_version.dm`, which stops a compile on anything older than 516.1690 with a clear error. Updated known-issues, build-and-ci, pitfalls, backlog and alternate_byond_versions.
+Checked: include order checker passes. CI is the compile test (BYOND downloads are blocked in Claude sandboxes).
+Not checked: a local compile.
+Decisions: the version guard is new; delete the file to allow older BYOND again.
+Waiting on: leadership installs 516.1690 locally.
+Next: none.
+
 ## 2026-12-09 szot-gunsets (#80) Carwo and Szot gun catalogue
 Done: every Carwo and Szot gun ships in a gunset. Single guns are private Goodies "Single-Packs" listed to weapon permit holders. Bulk and heavy guns are locked crates in maker livery. All of it is set in `modular_~maverick/code/modules/szot_gunsets/gunset_catalog.dm` and nowhere else. A loadout custom name and description go on the gun, not the case. The Ystervark is recolourable without its orange bleeding into recolours.
 Checked: unit test `gunset_catalog` enforces the catalogue rules. Full local suite clean apart from known issues. Ystervark default compared pixel by pixel with the original art.

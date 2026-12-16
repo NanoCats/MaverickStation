@@ -6,5 +6,6 @@
 # Example:
 # 500.1337: runtimestation
 # 516.1638: runtimestation;516
-# No alternate versions. 516.1689 is the lowest version that can run this codebase:
-# older builds crash at startup once the game has more than about 65,500 types.
+# No alternate versions. 516.1690 is the lowest version that can compile this codebase:
+# 516.1689 hits a false "invalid variable" error (BF-3), and older builds crash at startup
+# once the game has more than about 65,500 types.
