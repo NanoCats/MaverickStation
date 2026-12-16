@@ -58,7 +58,7 @@ SUBSYSTEM_DEF(age_gate)
 		return
 	policy_missing_reported = TRUE
 	log_config("Privacy policy: [global.config.directory]/maverick/privacy_policy.txt is missing or blank. Agreements will not be recorded until it is restored.")
-	message_admins("The privacy policy file is missing or blank, so players cannot agree to it. Restore config/maverick/privacy_policy.txt, or let a player in for this round with Wave Through Age Gate (Debug tab).")
+	message_admins("The privacy policy file is missing or blank, so players cannot agree to it. Restore config/maverick/privacy_policy.txt, or let a player in for this round with Override Age Gate (Debug tab).")
 
 /// Returns TRUE if this client still has to finish the welcome window. Only reads the cache, so it never sleeps.
 /datum/controller/subsystem/age_gate/proc/needs_check(client/player)
@@ -348,7 +348,7 @@ ADMIN_VERB(reset_age_gate, R_ADMIN, "Reset Age Gate (one ckey)", "Clears the sto
 	if(player)
 		to_chat(player, span_notice("An admin let you past the welcome window for this round. Nothing was recorded, so you will see it again next time you connect."))
 
-ADMIN_VERB(wave_through_age_gate, R_ADMIN, "Wave Through Age Gate", "Lets ONE connected player past the age check and privacy policy window for this round only, for example while the policy file is missing. Logs who and why. Stores nothing, so they see the window again next connect.", ADMIN_CATEGORY_DEBUG)
+ADMIN_VERB(override_age_gate, R_ADMIN, "Override Age Gate", "Lets ONE connected player past the age check and privacy policy window for this round only, for example while the policy file is missing. Logs who and why. Stores nothing, so they see the window again next connect.", ADMIN_CATEGORY_DEBUG)
 	var/list/waiting = list()
 	for(var/client/player as anything in GLOB.clients)
 		if(SSage_gate.needs_check(player))
@@ -359,11 +359,11 @@ ADMIN_VERB(wave_through_age_gate, R_ADMIN, "Wave Through Age Gate", "Lets ONE co
 	var/picked = tgui_input_list(user, "Who should skip the welcome window this round?", "Wave Through", waiting)
 	if(!picked)
 		return
-	var/reason = tgui_input_text(user, "Why? This goes in the admin log.", "Wave Through Age Gate")
+	var/reason = tgui_input_text(user, "Why? This goes in the admin log.", "Override Age Gate")
 	if(!length(reason))
 		return
 	SSage_gate.wave_through(waiting[picked], key_name(user), reason)
-	BLACKBOX_LOG_ADMIN_VERB("Wave Through Age Gate")
+	BLACKBOX_LOG_ADMIN_VERB("Override Age Gate")
 
 #undef AGE_GATE_POLICY_KEY
 #undef AGE_GATE_PRIVACY_KEY_PREFIX
