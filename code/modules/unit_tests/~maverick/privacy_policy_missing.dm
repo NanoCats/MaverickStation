@@ -19,8 +19,16 @@
 	SSage_gate.policy_file = blank_path
 	TEST_ASSERT_NULL(privacy_policy_text(), "A blank privacy policy file still gave policy text")
 
+	// An admin can wave a player through while the policy is missing, and nothing gets recorded for them.
+	SSage_gate.wave_through("unittestwaved", "unit test", "testing")
+	TEST_ASSERT(SSage_gate.waved_ckeys["unittestwaved"], "Wave through did not let the player past")
+	TEST_ASSERT(!SSage_gate.passed_ckeys["unittestwaved"], "Wave through recorded an age pass")
+	TEST_ASSERT(!SSage_gate.policy_ckeys["unittestwaved"], "Wave through recorded a policy agreement")
+	TEST_ASSERT(!SSage_gate.counts_as_vetted("unittestwaved"), "Wave through made the player vetted")
+
 /datum/unit_test/privacy_policy_missing/Destroy()
 	SSage_gate.policy_file = null
+	SSage_gate.waved_ckeys -= "unittestwaved"
 	fdel("data/unit_test_policy.txt")
 	fdel("data/unit_test_blank_policy.txt")
 	return ..()
