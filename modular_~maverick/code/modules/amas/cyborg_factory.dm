@@ -1,5 +1,13 @@
 /// Every cyborg factory in the world
 GLOBAL_LIST_EMPTY(cyborg_factories)
+/// Cyborg spawn points outside the AI satellite, used only on a map whose satellite has none
+GLOBAL_LIST_EMPTY(cyborg_factory_fallbacks)
+
+/// A map with no cyborg spawn on its AI satellite still gets one factory, at its first other cyborg spawn
+/proc/amas_place_fallback_factory()
+	if(length(GLOB.cyborg_factories) || !length(GLOB.cyborg_factory_fallbacks))
+		return
+	new /obj/machinery/cyborg_factory(GLOB.cyborg_factory_fallbacks[1])
 
 /**
  * The cyborg factory.
@@ -81,11 +89,14 @@ GLOBAL_LIST_EMPTY(cyborg_factories)
 			return factory
 	return null
 
-/// Places a factory in every room that has a cyborg spawn point. Maps often put two spawn points
-/// side by side in one room, and one factory per room is plenty.
+/// Places a factory in every AI satellite room that has a cyborg spawn point. Maps often put two spawn points
+/// side by side in one room, and one factory per room is plenty. Spawn points elsewhere, like a mech bay, get none.
 /obj/effect/landmark/start/cyborg/Initialize(mapload)
 	. = ..()
 	if(!mapload || amas_factory_in_area(get_area(src)))
+		return
+	if(!istype(get_area(src), /area/station/ai))
+		GLOB.cyborg_factory_fallbacks += get_turf(src)
 		return
 	new /obj/machinery/cyborg_factory(loc)
 
