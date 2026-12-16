@@ -207,11 +207,17 @@
 	return janitor.work_room
 
 /// Whether an item lying around is litter a janitor should bag: wrappers, butts, dead mice, broken glass and drained bottles and cans on the floor.
-/// Anything on a table or in a container is somebody's, so it stays.
+/// Anything on a table or in a container is somebody's, so it stays. Trash already in the waste system stays too:
+/// anything on a conveyor belt, and anything in the delivery office or the waste disposal room.
 /proc/amas_is_litter(obj/item/thing)
 	if(!isturf(thing.loc) || thing.anchored || HAS_TRAIT(thing, TRAIT_NODROP))
 		return FALSE
 	if(locate(/obj/structure/table) in thing.loc)
+		return FALSE
+	if(locate(/obj/machinery/conveyor) in thing.loc)
+		return FALSE
+	var/area/place = get_area(thing)
+	if(istype(place, /area/station/cargo/sorting) || istype(place, /area/station/maintenance/disposal))
 		return FALSE
 	if(istype(thing, /obj/item/trash) || istype(thing, /obj/item/cigbutt) || istype(thing, /obj/item/food/deadmouse) || istype(thing, /obj/item/broken_bottle) || istype(thing, /obj/item/paper/crumpled) || istype(thing, /obj/item/shard))
 		return TRUE
