@@ -1,5 +1,11 @@
 /// Init this specific atom
 /datum/controller/subsystem/atoms/proc/InitAtom(atom/A, from_template = FALSE, list/arguments)
+	// MAVERICK EDIT BEGIN - TEMPORARY 516.1690 crash diagnostic, remove
+	var/static/list/atomdiag_seen = list()
+	if(!atomdiag_seen[A.type])
+		atomdiag_seen[A.type] = TRUE
+		log_world("ATOMDIAG [A.type]")
+	// MAVERICK EDIT END
 	var/the_type = A.type
 
 	if(QDELING(A))

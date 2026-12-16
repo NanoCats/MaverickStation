@@ -119,7 +119,10 @@ GLOBAL_REAL(Master, /datum/controller/master)
 				// MAVERICK EDIT BEGIN - BYOND 516.1690 can put a null key in global.vars
 				if(isnull(global_var))
 					log_world("BYOND 516.1690 bug: null key in global.vars after [previous_global_key]")
+					previous_global_key = "NULL"
 					continue
+				if(previous_global_key == "NULL")
+					log_world("BYOND 516.1690 bug: the key after the null is [global_var]") // MAVERICK EDIT - TEMPORARY diagnostic, remove
 				previous_global_key = global_var
 				// MAVERICK EDIT END
 				if (istype(global.vars[global_var], /datum/controller/subsystem))
