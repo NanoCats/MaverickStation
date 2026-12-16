@@ -15,8 +15,8 @@ Next: the next step, if there is one.
 ```
 
 ## 2026-12-16 claude/project-thread-di9g8o BYOND 516.1690 pin, BF-3 workaround removed
-Done: BYOND pin moved to 516.1690 in `dependencies.sh` and `.tgs.yml`. Deleted the BF-3 spare vars (`bf3_spare_vars.dm` and two vars in `guncase_lock.dm`). Added `modular_~maverick/code/__HELPERS/byond_version.dm`, which stops a compile on anything older than 516.1690 with a clear error. Updated known-issues, build-and-ci, pitfalls, backlog and alternate_byond_versions.
-Checked: include order checker passes. CI is the compile test (BYOND downloads are blocked in Claude sandboxes).
+Done: BYOND pin moved to 516.1690 in `dependencies.sh` and `.tgs.yml`. Deleted the BF-3 spare vars (`bf3_spare_vars.dm` and two vars in `guncase_lock.dm`). Added `modular_~maverick/code/__HELPERS/byond_version.dm`, which stops a compile on anything older than 516.1690 with a clear error. Updated known-issues, build-and-ci, pitfalls, backlog and alternate_byond_versions. 516.1690 refuses `continue <label>` aimed at an outer loop from inside an inner loop ("label must be associated with a loop"); `break <label>` still works. Rewrote the four upstream uses (gas_mixture.dm, ruins.dm, puzzgrid.dm, technologists_lectern.dm) as MAVERICK EDITs with a flag and a plain `continue`, and dropped the labels that became unused (unused labels are a warning, and CI builds with -Werror).
+Checked: CI compiles clean on 516.1690 with no spare vars. Include order checker passes. BYOND downloads are blocked in Claude sandboxes, so CI is the only compile.
 Not checked: a local compile.
 Decisions: the version guard is new; delete the file to allow older BYOND again.
 Waiting on: leadership installs 516.1690 locally.

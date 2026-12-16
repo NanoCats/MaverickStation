@@ -5,6 +5,7 @@ Things that look like your bug and are not. Check here before you spend time on 
 ## Build
 
 - **BF-3: "invalid variable" compile error in a file you did not touch.** Fixed. It was a BYOND 516.1689 bug: an overflow in the compiler's variable table at about 65,468 variable definitions, with a random file and variable named as the victim. BYOND 516.1690 fixes it and is now the pinned version, so the spare-var workaround is gone. Compiling with an older BYOND stops at a clear error from `modular_~maverick/code/__HELPERS/byond_version.dm`. If you still see this error, check the BYOND version first. Do not add lint rules against `NAMEOF_STATIC`, `type::` or typed statics for it; two earlier theories blamed those and were wrong.
+- **"label must be associated with a loop" on `continue <label>`.** BYOND 516.1690 refuses `continue` to an outer loop's label from inside an inner loop. `break <label>` still works. Use a flag, `break` the inner loop, then `continue` the outer one.
 - **Server segfaults at startup, or "undefined symbol: rg_git_revparse" / "dmi_read_metadata".** The native libraries are missing (common after a container restart). Rerun `tools/ci/install_rust_g.sh` and `tools/ci/install_dreamluau.sh`.
 - **Include out of order.** The linter checks that `tgstation.dme` is sorted. Run `python3 tools/ticked_file_enforcement/ticked_file_enforcement.py < tools/ticked_file_enforcement/schemas/tgstation_dme.json`.
 
