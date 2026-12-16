@@ -25,9 +25,10 @@
 // They stay vacuum and cold rated, since the frontier frames are built for hull work.
 // They run on oil like synths do: they bleed it, and a medic can top it up. With no heart to stop, it needs no pump.
 // They wear underwear like synths do.
+// They overdose like synths do. The android frame is overdose immune, which kept size chems like succubus milk from ever overdosing.
 /datum/species/android/amas_automaton/New()
 	. = ..()
-	inherent_traits = inherent_traits + list(TRAIT_ADVANCEDTOOLUSER, TRAIT_LITERATE, TRAIT_CAN_STRIP) - list(TRAIT_LIVERLESS_METABOLISM, TRAIT_NOFIRE, TRAIT_RESISTHEAT, TRAIT_NOBLOOD, TRAIT_NO_UNDERWEAR)
+	inherent_traits = inherent_traits + list(TRAIT_ADVANCEDTOOLUSER, TRAIT_LITERATE, TRAIT_CAN_STRIP) - list(TRAIT_LIVERLESS_METABOLISM, TRAIT_NOFIRE, TRAIT_RESISTHEAT, TRAIT_NOBLOOD, TRAIT_NO_UNDERWEAR, TRAIT_OVERDOSEIMMUNE)
 
 // The head and torso match the advanced robotic limbs: dark plating with cyan lights that glow in the dark.
 /obj/item/bodypart/head/robot/android/amas_automaton
