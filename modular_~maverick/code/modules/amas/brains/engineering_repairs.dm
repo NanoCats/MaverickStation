@@ -7,6 +7,17 @@
 	/// world.time of the next trace from dark APCs back to the grid
 	var/next_power_trace = 0
 
+/// Tiles that had cable during the round and lost it, with the layers lost there. Only these get spliced, so a repair
+/// puts cable back where it ran, under the floor, and never runs a new line across a room.
+/datum/controller/subsystem/amas
+	var/list/turf/lost_cables = list()
+
+/obj/structure/cable/Destroy()
+	var/turf/spot = get_turf(src)
+	if(spot && SSticker.HasRoundStarted() && is_station_level(spot.z))
+		SSamas.lost_cables[spot] |= cable_layer
+	return ..()
+
 /// Marks a tile as missing cable on a layer. Cable layers are flags, so several layers on one tile add up.
 /datum/controller/subsystem/amas/proc/note_cable_break(turf/spot, layer = CABLE_LAYER_2)
 	cable_breaks[spot] |= layer
@@ -39,7 +50,7 @@
 		if(isnull(dark_net) || traced[dark_net])
 			continue
 		traced[dark_net] = TRUE
-		var/list/turf/gap = amas_find_cable_gap(dark_net, powered)
+		var/list/turf/gap = amas_find_cable_gap(dark_net, powered, only_lost = TRUE)
 		for(var/turf/spot as anything in gap)
 			note_cable_break(spot, CABLE_LAYER_2)
 
@@ -143,6 +154,9 @@
 			SSamas.note_cable_break(spot, layer)
 			continue
 		amas_lay_cable(spot, layer, coil)
+		SSamas.lost_cables[spot] &= ~layer
+		if(!SSamas.lost_cables[spot])
+			SSamas.lost_cables -= spot
 	playsound(spot, 'sound/items/deconstruct.ogg', 25, TRUE)
 	if(spot.underfloor_accessibility < UNDERFLOOR_INTERACTABLE)
 		worker.visible_message(span_notice("[worker] splices new cable into the break and sets the floor tile back."))

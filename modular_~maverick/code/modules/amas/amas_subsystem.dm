@@ -57,6 +57,7 @@ SUBSYSTEM_DEF(amas)
 
 /datum/controller/subsystem/amas/proc/on_round_starting()
 	SIGNAL_HANDLER
+	amas_place_fallback_factory()
 	install_ai_core()
 	INVOKE_ASYNC(src, PROC_REF(note_blueprints))
 	addtimer(CALLBACK(src, PROC_REF(roundstart_staffing)), AMAS_ROUNDSTART_STAFFING_DELAY)

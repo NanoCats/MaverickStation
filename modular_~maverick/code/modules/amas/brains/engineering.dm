@@ -12,6 +12,7 @@
 		/datum/amas_task/choose_engine,
 		/datum/amas_task/start_engine,
 		/datum/amas_task/fix_cable,
+		/datum/amas_task/clear_obstruction,
 		/datum/amas_task/replace_light,
 		/datum/amas_task/refit_hull,
 		/datum/amas_task/patrol,
@@ -29,6 +30,7 @@
 		/datum/amas_task/choose_engine,
 		/datum/amas_task/start_engine,
 		/datum/amas_task/fix_cable,
+		/datum/amas_task/clear_obstruction,
 		/datum/amas_task/replace_light,
 		/datum/amas_task/refit_hull,
 		/datum/amas_task/patrol,
@@ -135,7 +137,21 @@ GLOBAL_LIST_INIT(amas_standalone_smes_areas, typecacheof(list(/area/station/engi
 /// Whether this SMES feeds the station grid, as opposed to a standalone backup for one machine
 /proc/amas_smes_feeds_grid(obj/machinery/power/smes/smes)
 	var/area/smes_area = get_area(smes)
-	return !is_type_in_typecache(smes_area, GLOB.amas_standalone_smes_areas)
+	if(is_type_in_typecache(smes_area, GLOB.amas_standalone_smes_areas))
+		return FALSE
+	return amas_net_powers_rooms(smes.powernet)
+
+/**
+ * Whether a powernet reaches any room's APC, the way an engineer checks where an SMES's output cable goes.
+ * A spare SMES in maintenance that is wired to nothing powers nothing, so setting it up is wasted work.
+ */
+/proc/amas_net_powers_rooms(datum/powernet/net)
+	if(isnull(net))
+		return FALSE
+	for(var/obj/machinery/power/terminal/terminal in net.nodes)
+		if(istype(terminal.master, /obj/machinery/power/apc))
+			return TRUE
+	return FALSE
 
 /**
  * Puts a new tube in a light that broke, burned out or lost its tube during the round.

@@ -10841,6 +10841,7 @@
 #include "modular_~maverick\code\modules\amas\macro_recorder_hooks.dm"
 #include "modular_~maverick\code\modules\amas\mess_tracking.dm"
 #include "modular_~maverick\code\modules\amas\observe.dm"
+#include "modular_~maverick\code\modules\amas\obstructions.dm"
 #include "modular_~maverick\code\modules\amas\pathing.dm"
 #include "modular_~maverick\code\modules\amas\repairs.dm"
 #include "modular_~maverick\code\modules\amas\skill.dm"

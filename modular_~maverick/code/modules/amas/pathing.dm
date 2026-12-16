@@ -328,3 +328,90 @@
 		if(search.on_finish == callbacks)
 			SSamas.path_cancelled++
 			qdel(search)
+
+/**
+ * Finding the way back in. The station's route finder never plans over open space, so a unit left out on a catwalk
+ * platform, as after a job outside or a drift, can see no route anywhere and would stand there for good. It climbs
+ * back along the catwalks to the nearest station floor instead, hand over hand, the way a person would.
+ */
+/datum/amas_brain
+	/// The tiles still to climb on the way back inside, in order
+	var/list/turf/way_in
+
+/// Plans the climb back inside when we stand outside the station and a route failed. Returns TRUE if there is one.
+/datum/amas_brain/proc/plan_way_in()
+	var/turf/here = get_turf(body)
+	if(isnull(here) || length(way_in) || !istype(get_area(here), /area/space))
+		return FALSE
+	var/list/turf/found = amas_eva_way_in(here, unbolt = issilicon(body))
+	if(!length(found))
+		return FALSE
+	way_in = found
+	set_doing("Climbing back inside along the catwalks")
+	log_activity("Outside the station at [amas_note_where(body)] with no route; climbing back in along the catwalks.")
+	return TRUE
+
+/// One step of the climb back inside. Returns TRUE while climbing, so no job is tried.
+/datum/amas_brain/proc/climb_in()
+	if(!length(way_in))
+		return FALSE
+	var/turf/next = way_in[1]
+	if(get_turf(body) == next)
+		way_in.Cut(1, 2)
+		return TRUE
+	if(get_dist(body, next) > 1)
+		way_in = null
+		return FALSE
+	stop_moving()
+	for(var/obj/machinery/door/door in next)
+		if(!door.density)
+			continue
+		var/obj/machinery/door/airlock/airlock = door
+		if(istype(airlock) && airlock.locked && issilicon(body) && amas_can_unbolt(airlock))
+			airlock.unbolt()
+		else if(door.allowed(body) && !door.welded && !door.locked && !door.operating)
+			door.bumpopen(body)
+		else
+			way_in = null
+		return TRUE
+	// Over a railing if need be: anyone can climb one
+	if(!body.Move(next, get_dir(body, next)) && get_turf(body) != next)
+		body.forceMove(next)
+	amas_hold_on(body)
+	way_in.Cut(1, 2)
+	return TRUE
+
+/// Stops a drift once the body has something to hold, as a person grabs the catwalk they land on
+/proc/amas_hold_on(mob/living/body)
+	var/turf/here = get_turf(body)
+	if(isnull(body.drift_handler) || isnull(here))
+		return
+	if(!isspaceturf(here) || (locate(/obj/structure/lattice) in here))
+		QDEL_NULL(body.drift_handler)
+
+/// The tiles to climb from a spot outside to the nearest station floor, over catwalks, lattice and open doors, or null
+/proc/amas_eva_way_in(turf/from, max_length = AMAS_WAY_IN_MAX, unbolt = FALSE)
+	var/list/came_from = list()
+	var/list/depth = list()
+	came_from[from] = from
+	depth[from] = 0
+	var/list/queue = list(from)
+	var/index = 1
+	while(index <= length(queue))
+		var/turf/current = queue[index++]
+		for(var/direction in GLOB.cardinals)
+			var/turf/next = get_step(current, direction)
+			if(isnull(next) || came_from[next] || !amas_eva_walkable(next, unbolt = unbolt))
+				continue
+			came_from[next] = current
+			depth[next] = depth[current] + 1
+			if(!isspaceturf(next) && istype(get_area(next), /area/station) && isnull(locate(/obj/machinery/door) in next))
+				var/list/path = list()
+				var/turf/step_back = next
+				while(step_back != from)
+					path.Insert(1, step_back)
+					step_back = came_from[step_back]
+				return path
+			if(depth[next] < max_length)
+				queue += next
+	return null

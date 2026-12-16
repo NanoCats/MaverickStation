@@ -27,6 +27,12 @@
 #define AMAS_RECALL_DELAY (15 MINUTES)
 /// How far away a janitor automaton notices a mess, in tiles
 #define AMAS_JANITOR_NOTICE_RANGE 12
+/// How far a janitor sees litter and messes outside the room it is cleaning
+#define AMAS_JANITOR_SIGHT 7
+/// How long a room cleaned by a janitor waits before it is due another visit
+#define AMAS_JANITOR_ROOM_REST (10 MINUTES)
+/// A bottle or can with no more than this much left in it is litter
+#define AMAS_LITTER_DREGS 10
 /// How many lines a brain keeps in its activity log for the control panel
 #define AMAS_ACTIVITY_LOG_LENGTH 40
 /// How long a body leaves a target alone after an admin cancels its task there
@@ -514,3 +520,29 @@
 #define AMAS_DAMAGE_CALM_AREAS 1
 /// How long the station has to stay calm before AMAS drops the damage alert
 #define AMAS_DAMAGE_CALM_TIME (2 MINUTES)
+
+/// How far from where it arrived a leaving automaton looks for a seat to wait in
+#define AMAS_DEPARTURE_SEAT_RANGE 8
+/// How close a unit has to be to a big job before it calls the job out on the radio
+#define AMAS_CALLOUT_RANGE 9
+/// How far a unit stranded outside will climb along catwalks to get back inside
+#define AMAS_WAY_IN_MAX 60
+
+/// What a unit may do about things in its way
+#define AMAS_CLEAR_SHOVE (1<<0)
+#define AMAS_CLEAR_DECONSTRUCT (1<<1)
+#define AMAS_CLEAR_BREACH (1<<2)
+/// How far a unit looks for a way past a blockage
+#define AMAS_OBSTRUCTION_SEARCH 40
+/// What a blocked tile costs in that search against a clear one, so the way goes round a blockage when it reasonably can
+#define AMAS_OBSTRUCTION_COST 12
+/// How long a unit keeps at a blockage it cannot get to
+#define AMAS_OBSTRUCTION_TIMEOUT (1 MINUTES)
+/// How long taking a blocker apart takes
+#define AMAS_OBSTRUCTION_WORK_TIME (4 SECONDS)
+/// How long before a unit tries a blockage it failed on again, or asks for help with it again
+#define AMAS_OBSTRUCTION_RETRY (3 MINUTES)
+/// The stars someone needs before security may blow a barricade to reach them
+#define AMAS_BREACH_STARS 3
+/// Breaching charges each security unit carries
+#define AMAS_BREACH_CHARGES 2
