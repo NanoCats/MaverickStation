@@ -118,6 +118,13 @@
 	TEST_ASSERT(!(mess in GLOB.amas_messes), "A cleaned mess stayed on the mess list.")
 	qdel(task)
 
+	var/obj/item/trash/junk = new /obj/item/trash/chips(messy)
+	TEST_ASSERT(amas_is_litter(junk), "A wrapper on the floor did not count as litter.")
+	var/obj/machinery/conveyor/belt = new(messy)
+	TEST_ASSERT(!amas_is_litter(junk), "Trash on a conveyor belt counted as litter to pick up.")
+	qdel(belt)
+	qdel(junk)
+
 	TEST_ASSERT(!amas_is_observed(automaton), "A spot counted as watched with no players around.")
 
 	qdel(automaton)
