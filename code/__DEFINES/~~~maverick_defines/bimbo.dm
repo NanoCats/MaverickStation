@@ -101,6 +101,8 @@
 #define BIMBO_COLLAR_COLORS "#2C2B32#7B48A6"
 /// The LustWish palette, in the order GAGS channels get it: main charcoal, main purple, pink glow, cool grey, bright violet, deep shadow
 #define BIMBO_LUSTWISH_SUIT_PALETTE list("#2C2B32", "#7B48A6", "#E590B9", "#353D46", "#AD66BE", "#1C1B20")
+/// The LustWish blue palette, matched slot for slot to the black-teal stripper outfit: main charcoal, main teal, cyan glow, cool grey, bright teal, deep shadow
+#define BIMBO_LUSTWISH_BLUE_PALETTE list("#2C2B32", "#1B88AD", "#00D6C5", "#353D46", "#15B1BF", "#1C1B20")
 /// What an ID card says after the overwrite. Plain cards also turn LustWish black.
 #define BIMBO_ID_DESC "A glossy black card with SLUT stamped across it in hot pink foil, LustWish style. It opens the same doors as before. It just tells everyone what you're for."
 /// What a gold card says after the overwrite. Gold cards stay gold.
