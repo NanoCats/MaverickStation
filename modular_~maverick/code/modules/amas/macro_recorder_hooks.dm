@@ -11,9 +11,11 @@
 			return macro
 	return null
 
-/// The build the game is running, so a recording can be read against the right code
+/// The build the game is running, so a recording can be read against the right code.
+/// build is the same text as the Status tab's Build line: the Maverick version and the short commit.
 /proc/amas_game_version()
 	return list(
+		"build" = maverick_build_text(),
 		"commit" = GLOB.revdata?.commit,
 		"origin_commit" = GLOB.revdata?.originmastercommit,
 		"test_merges" = length(GLOB.revdata?.testmerge) || null,
