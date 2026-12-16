@@ -266,7 +266,8 @@
 		target.crimes += new_crime
 		investigate_log("New Crime: <strong>[input_name]</strong> | Added to [target.name] by [key_name(user)]. Their previous status was [target.wanted_status]", INVESTIGATE_RECORDS)
 		SSblackbox.ReportCitation(REF(new_crime), user.ckey, user.real_name, target.name, input_name, input_details)
-		target.wanted_status = WANTED_ARREST
+		if(target.wanted_status != WANTED_EXECUTE) // MAVERICK EDIT - WARRANTS - a new crime never downgrades a death warrant
+			target.wanted_status = WANTED_ARREST
 
 		update_matching_security_huds(target.name)
 
@@ -313,7 +314,8 @@
 	target.citations.Cut()
 	target.crimes.Cut()
 	target.security_note = null
-	target.wanted_status = WANTED_NONE
+	if(target.wanted_status != WANTED_EXECUTE) // MAVERICK EDIT - WARRANTS - only death warrant authority rescinds a death warrant
+		target.wanted_status = WANTED_NONE
 
 	return TRUE
 
@@ -359,7 +361,8 @@
 		acquitted = FALSE
 		break
 
-	if(acquitted)
+	// MAVERICK EDIT CHANGE - WARRANTS - only death warrant authority rescinds a death warrant - Original: if(acquitted)
+	if(acquitted && (target.wanted_status != WANTED_EXECUTE || has_death_warrant_authority(user)))
 		target.wanted_status = WANTED_DISCHARGED
 		investigate_log("[key_name(user)] has invalidated [target.name]'s last valid crime. Their status is now [WANTED_DISCHARGED].", INVESTIGATE_RECORDS)
 
@@ -554,6 +557,8 @@
 	for(var/list/target in target_table)
 		var/datum/record/crew/sec_record = target["security_record"]
 		if(!sec_record)
+			continue
+		if(sec_record.wanted_status == WANTED_EXECUTE) // MAVERICK EDIT - WARRANTS - circuits never rescind a death warrant
 			continue
 
 		if(sec_record.wanted_status != status_to_set)
