@@ -356,7 +356,7 @@ ADMIN_VERB(override_age_gate, R_ADMIN, "Override Age Gate", "Lets ONE connected 
 	if(!length(waiting))
 		to_chat(user, span_notice("Nobody online is waiting on the welcome window."))
 		return
-	var/picked = tgui_input_list(user, "Who should skip the welcome window this round?", "Wave Through", waiting)
+	var/picked = tgui_input_list(user, "Who should skip the welcome window this round?", "Override Age Gate", waiting)
 	if(!picked)
 		return
 	var/reason = tgui_input_text(user, "Why? This goes in the admin log.", "Override Age Gate")
