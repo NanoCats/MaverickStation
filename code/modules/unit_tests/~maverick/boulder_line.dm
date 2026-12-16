@@ -33,6 +33,11 @@
 	relay.set_anchored(FALSE)
 	TEST_ASSERT(!relay.showing_link, "Disconnecting the relay left its indicator on.")
 	TEST_ASSERT(!smelter.deposit_boulder_material(SHEET_MATERIAL_AMOUNT, iron), "A loose relay still transmitted.")
+	// Any other machine in the room can link to the silo through the relay, wherever the room is
+	var/datum/remote_materials/other_link = new(console, FALSE)
+	TEST_ASSERT_NULL(other_link.material_relay_for(silo), "A loose relay linked another machine to the silo.")
 	relay.set_anchored(TRUE)
+	TEST_ASSERT_EQUAL(other_link.material_relay_for(silo), relay, "A working relay did not link another machine in its room to the silo.")
+	qdel(other_link)
 	TEST_ASSERT(smelter.deposit_boulder_material(SHEET_MATERIAL_AMOUNT, iron), "Reanchoring did not restore the link.")
 	TEST_ASSERT_EQUAL(relay.link.mat_container.get_material_amount(iron), 2 * SHEET_MATERIAL_AMOUNT, "The silo balance is wrong.")

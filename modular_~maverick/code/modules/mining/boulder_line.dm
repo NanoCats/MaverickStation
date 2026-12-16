@@ -1,7 +1,7 @@
 /// This link belongs to the relay, so removing or depowering it restores local sheet output.
 /obj/machinery/bluespace_material_relay
 	name = "bluespace material relay"
-	desc = "Transmits refined materials from boulder machines in this room to the station ore silo."
+	desc = "Links machines in this room to the station ore silo, wherever the room is. Boulder machines send their output through it, and anything else can be linked with a multitool as on the station."
 	icon = 'modular_~maverick/icons/obj/machines/material_relay.dmi'
 	icon_state = "gps_beacon"
 	anchored = TRUE
@@ -63,6 +63,7 @@
 		return
 	var/count = length(boulder_line_equipment(src, /obj/machinery/bouldertech/refinery))
 	. += span_notice("Connected to the station ore silo. Anchored processors in this room: [EXAMINE_HINT("[count]")].")
+	. += span_notice("Other machines in this room can be linked to the silo with a [EXAMINE_HINT("multitool")], as on the station.")
 
 /obj/machinery/bouldertech/proc/deposit_boulder_material(quantity, datum/material/mineral)
 	var/datum/remote_materials/destination = silo_materials
