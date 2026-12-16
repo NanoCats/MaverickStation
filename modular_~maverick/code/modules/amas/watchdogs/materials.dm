@@ -5,7 +5,6 @@
 	dispatch_unit_model = /mob/living/silicon/robot/model/miner
 	dispatch_brain = /datum/amas_brain/mining
 	dispatch_automaton_brain = /datum/amas_brain/mining
-	roundstart_staffing = TRUE
 	/// Only deposits newer than this count toward the target
 	var/window = 20 MINUTES
 	/// Sheets per window the station wants with nobody aboard
@@ -16,6 +15,8 @@
 	var/last_silo_total
 	/// Deposits seen inside the window, as list(world.time, sheets) pairs
 	var/list/deposits = list()
+	roundstart_bodies = 2
+	max_bodies = 2
 
 /datum/amas_watchdog/materials/measure()
 	var/obj/machinery/ore_silo/silo = GLOB.ore_silo_default

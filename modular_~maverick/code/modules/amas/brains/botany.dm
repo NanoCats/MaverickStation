@@ -35,13 +35,15 @@
 /datum/amas_brain/botany/setup_body()
 	get_bag()
 
-/// Botanists keep to hydroponics, the kitchen and the halls between them
+/// Botanists keep to hydroponics and the kitchen they supply. The public garden is not theirs.
 /datum/amas_brain/botany/get_patrol_area_types()
 	var/list/patrol_area_types = list()
 	for(var/area_type in GLOB.the_station_areas)
-		if(ispath(area_type, /area/station/service/hydroponics) || ispath(area_type, /area/station/service/kitchen) || ispath(area_type, /area/station/hallway))
+		if(ispath(area_type, /area/station/service/hydroponics/garden))
+			continue
+		if(ispath(area_type, /area/station/service/hydroponics) || ispath(area_type, /area/station/service/kitchen))
 			patrol_area_types += area_type
-	return patrol_area_types
+	return length(patrol_area_types) ? patrol_area_types : ..()
 
 /// The plant bag the body carries its harvest and seeds in. A body that lost its bag gets a new one.
 /datum/amas_brain/botany/proc/get_bag()
@@ -87,11 +89,12 @@
 	if(!bag.atom_storage.attempt_insert(copy, body, override = TRUE, messages = FALSE))
 		qdel(copy)
 
-/// How many of each crop the kitchen wants on hand: the staples while a cook is aboard, plus anything asked for
+/// How many of each crop the kitchen wants on hand: the staples (half as many with no cook aboard), plus anything asked for
 /datum/amas_brain/botany/proc/get_crop_targets()
-	var/list/targets = list()
-	if(amas_station_has_cook())
-		targets = GLOB.amas_kitchen_staples.Copy()
+	var/list/targets = GLOB.amas_kitchen_staples.Copy()
+	if(!amas_station_has_cook())
+		for(var/crop in targets)
+			targets[crop] = CEILING(targets[crop] / 2, 1)
 	for(var/crop in requests.Copy())
 		if(requests[crop] < world.time)
 			requests -= crop
@@ -179,7 +182,7 @@
 	if(length(names))
 		INVOKE_ASYNC(body, TYPE_PROC_REF(/atom/movable, say), "Fresh [english_list(names)] in [fridge] in [get_area_name(fridge, TRUE)].")
 
-/// Crops a kitchen goes through, and how many of each a botanist automaton keeps in stock while there is a cook aboard
+/// Crops a kitchen goes through, and how many of each a botanist automaton keeps in stock (half as many with no cook aboard)
 GLOBAL_LIST_INIT(amas_kitchen_staples, list(
 	/obj/item/seeds/wheat = 6,
 	/obj/item/seeds/tomato = 4,
@@ -243,11 +246,13 @@ GLOBAL_LIST_INIT(amas_crop_words, list(
 	"watermelons" = /obj/item/seeds/watermelon,
 ))
 
-/// Words that show someone is talking to botany, so a crop they name is a request
-GLOBAL_LIST_INIT(amas_botany_call_words, list("botany", "botanist", "botanists", "hydroponics", "hydro", "gardener", "garden", "farmer"))
+/datum/controller/subsystem/amas
+	/// Words that show someone is talking to botany, so a crop they name is a request (an SSamas var, not a global: the test build sits at the engine limit on globals)
+	var/list/botany_call_words = list("botany", "botanist", "botanists", "hydroponics", "hydro", "gardener", "garden", "farmer")
 
-/// Words that turn a cook naming a crop into a request
-GLOBAL_LIST_INIT(amas_botany_ask_words, list("need", "needs", "want", "more", "grow", "send", "bring", "please", "low", "short", "out", "some"))
+/datum/controller/subsystem/amas
+	/// Words that turn a cook naming a crop into a request (an SSamas var, not a global: the test build sits at the engine limit on globals)
+	var/list/botany_ask_words = list("need", "needs", "want", "more", "grow", "send", "bring", "please", "low", "short", "out", "some")
 
 /// The crops a message asks botany for. Anyone can ask by talking to botany. A cook only has to ask for a crop.
 /proc/amas_crops_in_message(message, from_cook = FALSE)
@@ -258,9 +263,9 @@ GLOBAL_LIST_INIT(amas_botany_ask_words, list("need", "needs", "want", "more", "g
 	for(var/word in words)
 		if(!length(word))
 			continue
-		if(word in GLOB.amas_botany_call_words)
+		if(word in SSamas.botany_call_words)
 			called = TRUE
-		if(word in GLOB.amas_botany_ask_words)
+		if(word in SSamas.botany_ask_words)
 			asked = TRUE
 		var/crop = GLOB.amas_crop_words[word]
 		if(crop)
@@ -322,14 +327,27 @@ GLOBAL_LIST_INIT(amas_botany_ask_words, list("need", "needs", "want", "more", "g
 
 /// Ripe and safe to pick. Replica pods hold people, so those are left for the crew.
 /proc/amas_tray_harvestable(obj/machinery/hydroponics/tray)
-	return !isnull(tray.myseed) && tray.plant_status == HYDROTRAY_PLANT_HARVESTABLE && !istype(tray.myseed, /obj/item/seeds/replicapod)
+	return !isnull(tray.myseed) && tray.plant_status == HYDROTRAY_PLANT_HARVESTABLE && !istype(tray.myseed, /obj/item/seeds/replicapod) && !tray.myseed.amas_weed
+
+/// Weeds that took over an empty tray by themselves. Nobody planted them, so they get pulled, not picked.
+/proc/amas_tray_weedy(obj/machinery/hydroponics/tray)
+	return !isnull(tray.myseed) && tray.myseed.amas_weed
+
+/obj/item/seeds
+	/// Set when this seed grew from weeds taking over an empty tray, not from anyone planting it
+	var/amas_weed = FALSE
+
+/obj/machinery/hydroponics/weedinvasion()
+	. = ..()
+	if(myseed)
+		myseed.amas_weed = TRUE
 
 /proc/amas_tray_dead(obj/machinery/hydroponics/tray)
 	return !isnull(tray.myseed) && tray.plant_status == HYDROTRAY_PLANT_DEAD
 
 /// A live plant that is thirsty, hungry, weedy or full of pests. Trays on autogrow look after themselves.
 /proc/amas_tray_needs_tending(obj/machinery/hydroponics/tray)
-	if(isnull(tray.myseed) || tray.plant_status == HYDROTRAY_PLANT_DEAD || tray.self_sustaining)
+	if(isnull(tray.myseed) || tray.myseed.amas_weed || tray.plant_status == HYDROTRAY_PLANT_DEAD || tray.self_sustaining)
 		return FALSE
 	if(tray.waterlevel < tray.maxwater * AMAS_BOTANY_WATER_SHARE || tray.reagents.total_volume < tray.maxnutri * AMAS_BOTANY_NUTRIENT_SHARE)
 		return TRUE
@@ -440,18 +458,28 @@ GLOBAL_LIST_INIT(amas_botany_ask_words, list("need", "needs", "want", "more", "g
 	return amas_farm_trays(brain.body.z)
 
 /datum/amas_task/clear_dead_tray/needs_job(obj/machinery/hydroponics/tray)
-	return amas_tray_dead(tray)
+	return amas_tray_dead(tray) || amas_tray_weedy(tray)
 
 /datum/amas_task/clear_dead_tray/describe()
+	var/obj/machinery/hydroponics/tray = target
+	if(istype(tray) && amas_tray_weedy(tray))
+		return "pulling weeds in [get_area_name(target, TRUE)]"
 	return "clearing a dead plant in [get_area_name(target, TRUE)]"
 
 /datum/amas_task/clear_dead_tray/do_job(mob/living/worker)
 	var/obj/machinery/hydroponics/tray = target
-	if(!istype(tray) || !amas_tray_dead(tray))
+	if(!istype(tray) || !needs_job(tray))
 		return
+	var/weedy = amas_tray_weedy(tray)
+	var/plant_name = tray.myseed.plantname
 	tray.set_seed(null)
+	tray.set_weedlevel(0, update_icon = FALSE)
 	tray.update_appearance()
-	worker.visible_message(span_notice("[worker] pulls the dead plant out of [tray]."))
+	if(weedy)
+		worker.visible_message(span_notice("[worker] rips the [plant_name] out of [tray]."))
+		brain.log_activity("Pulled weeds ([plant_name]) out of a tray in [get_area_name(tray, TRUE)].")
+	else
+		worker.visible_message(span_notice("[worker] pulls the dead plant out of [tray]."))
 
 /**
  * Waters, feeds and weeds a tray, and sprays its pests.
@@ -538,7 +566,7 @@ GLOBAL_LIST_INIT(amas_botany_ask_words, list("need", "needs", "want", "more", "g
 /datum/amas_task/plant_tray/describe()
 	if(stage == BOTANY_FETCH_SEED)
 		return "getting [amas_crop_name(crop)] seeds from [target || "a seed vendor"]"
-	return "planting [amas_crop_name(crop)] in [get_area_name(target, TRUE)]"
+	return "planting [amas_crop_name(crop)] in [get_area_name(tray || target, TRUE) || "a tray"]"
 
 /datum/amas_task/plant_tray/do_job(mob/living/worker)
 	if(stage == BOTANY_FETCH_SEED)

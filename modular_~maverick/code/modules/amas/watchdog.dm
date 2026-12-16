@@ -21,10 +21,16 @@
 	var/shortfall_threshold = 0.5
 	/// How long a shortfall must last before it is reported
 	var/grace_period = 10 MINUTES
-	/// No measuring until this much of the round has passed, so the roundstart crew gets a head start
-	var/warmup = 15 MINUTES
+	/// No measuring until this much of the round has passed. AMAS works from roundstart, so this is 0 unless an admin sets it.
+	var/warmup = 0
 	/// If set, AMAS staffs this function right at roundstart when no player works in its department
-	var/roundstart_staffing = FALSE
+	var/roundstart_staffing = TRUE
+	/// How many bodies AMAS sends at roundstart when no player works in the department
+	var/roundstart_bodies = 1
+	/// The most bodies AMAS keeps on this function. While it stays short, one more comes every grace period, up to this.
+	var/max_bodies = 1
+	/// world.time AMAS may send another body while the function is still short
+	var/next_extra_dispatch = 0
 	/// Health from the last evaluation, from 0 to 1
 	var/health = 1
 	/// world.time when the current shortfall started, or null if there is none
@@ -65,10 +71,18 @@
 
 /// Whether a living AMAS body sent for this function is still on station and not leaving
 /datum/amas_watchdog/proc/has_active_body()
+	return active_body_count() > 0
+
+/// How many living AMAS bodies sent for this function are on station and not leaving
+/datum/amas_watchdog/proc/active_body_count()
+	. = 0
 	for(var/datum/amas_brain/brain as anything in SSamas.all_brains())
 		if(brain.assignment == src && brain.body.stat != DEAD && !brain.leaving)
-			return TRUE
-	return FALSE
+			.++
+
+/// Whether AMAS may send one more body for this function
+/datum/amas_watchdog/proc/has_room()
+	return active_body_count() + SSamas.queued_for(src) < max_bodies
 
 /// The state of this function in a few words, for the readout and the control panel
 /datum/amas_watchdog/proc/get_state()

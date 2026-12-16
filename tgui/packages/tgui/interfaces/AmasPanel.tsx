@@ -83,13 +83,29 @@ type Department = {
   paused: boolean;
 };
 
+type Tool = {
+  verb: string;
+  name: string;
+  desc: string;
+  state: string | null;
+  disabled: boolean;
+};
+
+type ToolGroup = {
+  name: string;
+  tools: Tool[];
+};
+
 type Data = {
   paused: boolean;
   round_time: string;
+  ladder: string;
+  pathing: string;
   units: Unit[];
   watchdogs: Watchdog[];
   jobs: Job[];
   departments: Department[];
+  tools: ToolGroup[];
   selected: Details | null;
 };
 
@@ -107,13 +123,25 @@ export const AmasPanel = (props) => {
             <Section
               title={`AMAS, round time ${data.round_time}`}
               buttons={
-                <Button
-                  icon={data.paused ? 'play' : 'pause'}
-                  color={data.paused ? 'bad' : 'default'}
-                  onClick={() => act('pause_all')}
-                >
-                  {data.paused ? 'Unpause all of AMAS' : 'Pause all of AMAS'}
-                </Button>
+                <>
+                  <Button icon="route" tooltip={data.pathing}>
+                    Pathing
+                  </Button>
+                  <Button
+                    icon="layer-group"
+                    tooltip={data.ladder}
+                    onClick={() => act('ladder')}
+                  >
+                    Escalation ladder
+                  </Button>
+                  <Button
+                    icon={data.paused ? 'play' : 'pause'}
+                    color={data.paused ? 'bad' : 'default'}
+                    onClick={() => act('pause_all')}
+                  >
+                    {data.paused ? 'Unpause all of AMAS' : 'Pause all of AMAS'}
+                  </Button>
+                </>
               }
             >
               {data.paused && (
@@ -140,6 +168,12 @@ export const AmasPanel = (props) => {
                 >
                   Station functions
                 </Tabs.Tab>
+                <Tabs.Tab
+                  selected={tab === 'tools'}
+                  onClick={() => setTab('tools')}
+                >
+                  Tools
+                </Tabs.Tab>
               </Tabs>
             </Section>
           </Stack.Item>
@@ -147,6 +181,7 @@ export const AmasPanel = (props) => {
             {tab === 'roster' && <Roster />}
             {tab === 'staffing' && <Staffing />}
             {tab === 'functions' && <Functions />}
+            {tab === 'tools' && <Tools />}
           </Stack.Item>
         </Stack>
       </Window.Content>
@@ -534,5 +569,37 @@ const Functions = (props) => {
         ))}
       </Table>
     </Section>
+  );
+};
+
+const Tools = (props) => {
+  const { act, data } = useBackend<Data>();
+
+  return (
+    <>
+      {data.tools.map((group) => (
+        <Section key={group.name} title={group.name}>
+          <Table>
+            {group.tools.map((tool) => (
+              <Table.Row key={tool.verb} className="candystripe">
+                <Table.Cell collapsing>
+                  <Button
+                    fluid
+                    disabled={tool.disabled}
+                    tooltip={tool.desc}
+                    onClick={() => act('verb', { verb: tool.verb })}
+                  >
+                    {tool.name}
+                  </Button>
+                </Table.Cell>
+                <Table.Cell>
+                  <Box color="label">{tool.state}</Box>
+                </Table.Cell>
+              </Table.Row>
+            ))}
+          </Table>
+        </Section>
+      ))}
+    </>
   );
 };

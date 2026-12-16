@@ -12,6 +12,8 @@ GLOBAL_LIST_INIT(amas_job_name_preferences, list(
 /proc/create_amas_automaton(turf/spawn_turf, datum/job/job)
 	var/mob/living/carbon/human/automaton = new(spawn_turf)
 	automaton.set_species(/datum/species/android/amas_automaton)
+	// A HUD before any kit goes on, so every action button is made as its item is equipped. Observers need it to follow the body.
+	amas_give_hud(automaton)
 	automaton.gender = pick(MALE, FEMALE)
 	automaton.physique = automaton.gender
 	automaton.voice = SStts.random_tts_voice(automaton.gender)
@@ -29,4 +31,54 @@ GLOBAL_LIST_INIT(amas_job_name_preferences, list(
 
 	automaton.update_body(is_creating = TRUE)
 	SSamas.register_automaton(automaton)
+	if(job.job_flags & JOB_CREW_MANIFEST)
+		amas_add_records(automaton)
 	return automaton
+
+/**
+ * Puts an automaton on the crew manifest, with the crew and locked records a latejoiner gets.
+ *
+ * The manifest's own inject() needs a mind, and automatons have none, so this builds the same two records by hand.
+ */
+/proc/amas_add_records(mob/living/carbon/human/automaton)
+	if(find_record(automaton.real_name))
+		return
+	var/obj/item/card/id/id_card = automaton.get_idcard(hand_first = FALSE)
+	var/assignment = id_card?.get_trim_assignment() || automaton.job
+	var/rank = id_card?.get_job_title() || assignment
+	var/mutable_appearance/character_appearance = new(automaton.appearance)
+	var/datum/dna/stored/record_dna = new()
+	automaton.dna.copy_dna(record_dna)
+	var/blood_type = automaton.get_bloodtype()?.name || "UNKNOWN"
+	var/datum/record/locked/lockfile = new(
+		age = automaton.age,
+		chrono_age = automaton.chrono_age,
+		blood_type = blood_type,
+		character_appearance = character_appearance,
+		dna_string = record_dna.unique_enzymes,
+		fingerprint = md5(record_dna.unique_identity),
+		gender = automaton.gender,
+		initial_rank = assignment,
+		name = automaton.real_name,
+		rank = rank,
+		species = record_dna.species.name,
+		trim = assignment,
+		locked_dna = record_dna,
+	)
+	// Upstream code resolves a locked record's mind without a null check, so an automaton's record gets a weakref to nothing instead of none at all
+	lockfile.mind_ref = new /datum/weakref(null)
+	new /datum/record/crew(
+		age = automaton.age,
+		chrono_age = automaton.chrono_age,
+		blood_type = blood_type,
+		character_appearance = character_appearance,
+		dna_string = record_dna.unique_enzymes,
+		fingerprint = md5(record_dna.unique_identity),
+		gender = automaton.gender == MALE ? "Male" : (automaton.gender == FEMALE ? "Female" : "Other"),
+		initial_rank = assignment,
+		name = automaton.real_name,
+		rank = rank,
+		species = record_dna.species.name,
+		trim = assignment,
+		lock_ref = REF(lockfile),
+	)

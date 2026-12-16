@@ -5,10 +5,12 @@
  * It follows every player in a body and every AMAS unit, and writes amas_combat.log in the round's log folder:
  * - Reaction time: from a target coming into view (within AMAS_WITNESS_RANGE, the same range AMAS uses) to the first
  *   attack on it. A wait longer than AMAS_TELEMETRY_MAX_REACTION is a choice, not a reaction, and is left out.
- * - Hit rate: shots fired against shots that hit a living target. Shotgun pellets each count as a hit.
+ * - Hit rate: shots fired against shots that hit a living target. Pellets and burst projectiles past the first that
+ *   hit on the same shot are counted on their own, so a shotgun never shows over 100%.
  * - Pace: time between attacks on the same target.
  * - Time to down: from the first attack to the target falling, going down or dying.
- * - Damage taken.
+ * - Damage taken, split into what landed before the fighter went down and what landed on them while down.
+ * - Reaction time leaves out the time spent walking up to someone for a melee attack. That walk is logged as closing time.
  * AMAS units are logged with their skill level, so their numbers sit next to the humans' in the same log.
  */
 GLOBAL_DATUM(amas_telemetry, /datum/amas_telemetry)
@@ -81,10 +83,20 @@ GLOBAL_DATUM(amas_telemetry, /datum/amas_telemetry)
 
 /datum/amas_telemetry/proc/write_summary()
 	write("Summary:")
+	var/skipped = 0
 	for(var/key in fighters)
 		var/datum/amas_fighter_stats/stats = fighters[key]
-		if(stats.shots || stats.swings)
-			write("  [stats.summary()]")
+		if(!stats.shots && !stats.swings)
+			continue
+		// Only fighters whose numbers moved since the last summary get a line
+		var/line = stats.summary()
+		if(line == stats.last_summary)
+			skipped++
+			continue
+		stats.last_summary = line
+		write("  [line]")
+	if(skipped)
+		write("  ([skipped] more with no change since the last summary)")
 
 /datum/amas_telemetry/proc/summary_lines()
 	var/list/lines = list()
@@ -107,11 +119,27 @@ GLOBAL_DATUM(amas_telemetry, /datum/amas_telemetry)
 	/// Targets we are fighting, by REF(), as list(start, last attack, weakref, downed)
 	var/list/engagements = list()
 	var/shots = 0
+	/// Shots that hit a living target
 	var/hits = 0
+	/// Extra pellets or burst projectiles that hit on a shot that already hit
+	var/extra_hits = 0
+	/// Shots fired so far, used to number each shot so a second pellet from the same one is not a second hit
+	var/shot_serial = 0
+	/// The guns we fired, by REF(), with the number of the newest shot from each
+	var/list/gun_shot = list()
+	/// The shot each gun last scored a hit with, by REF() of the gun
+	var/list/gun_hit_shot = list()
+	/// The line we wrote at the last summary, so an unchanged fighter is not written again
+	var/last_summary
+	/// Targets in reach for a melee attack, by REF(), with when they first came within reach
+	var/list/first_in_reach = list()
 	var/swings = 0
 	var/engaged_count = 0
 	var/damage_taken = 0
 	var/stamina_taken = 0
+	/// Damage that landed on us while we were already down
+	var/damage_while_down = 0
+	var/list/closings = list()
 	var/list/reactions = list()
 	var/list/gaps = list()
 	var/list/downs = list()
@@ -141,11 +169,15 @@ GLOBAL_DATUM(amas_telemetry, /datum/amas_telemetry)
 		var/key = REF(other)
 		if(isnull(last_seen[key]) || world.time - last_seen[key] > AMAS_SKILL_FORGET_TIME)
 			first_seen[key] = world.time
+			first_in_reach -= key
 		last_seen[key] = world.time
+		if(isnull(first_in_reach[key]) && get_dist(fighter, other) <= 1)
+			first_in_reach[key] = world.time
 	for(var/key in last_seen)
 		if(world.time - last_seen[key] > AMAS_SKILL_FORGET_TIME)
 			last_seen -= key
 			first_seen -= key
+			first_in_reach -= key
 	for(var/key in engagements)
 		var/list/engagement = engagements[key]
 		var/datum/weakref/target_ref = engagement[3]
@@ -158,8 +190,11 @@ GLOBAL_DATUM(amas_telemetry, /datum/amas_telemetry)
 		if(isnull(target) || world.time - engagement[2] > AMAS_SKILL_FORGET_TIME)
 			engagements -= key
 
-/// Counts an attack on someone: the first one in a while is a new engagement, with a reaction time
-/datum/amas_fighter_stats/proc/note_attack(mob/living/target)
+/**
+ * Counts an attack on someone: the first one in a while is a new engagement, with a reaction time.
+ * For a melee attack, the walk up to the target is closing time and is taken out of the reaction.
+ */
+/datum/amas_fighter_stats/proc/note_attack(mob/living/target, melee = FALSE)
 	if(!istype(target))
 		return
 	var/mob/living/fighter = fighter_ref.resolve()
@@ -175,19 +210,42 @@ GLOBAL_DATUM(amas_telemetry, /datum/amas_telemetry)
 		return
 	engaged_count++
 	engagements[key] = list(world.time, world.time, WEAKREF(target), FALSE)
-	var/reaction = first_seen[key] ? world.time - first_seen[key] : null
-	if(!isnull(reaction) && reaction <= AMAS_TELEMETRY_MAX_REACTION)
+	if(!first_seen[key])
+		owner.write("[label] went for [target.real_name] without having them in view.")
+		return
+	var/since_seen = world.time - first_seen[key]
+	var/closing = 0
+	if(melee && first_in_reach[key])
+		closing = max(first_in_reach[key] - first_seen[key], 0)
+	var/reaction = since_seen - closing
+	var/closing_note = closing ? ", [closing / 10]s of it closing in" : ""
+	if(closing)
+		closings += closing
+	if(reaction <= AMAS_TELEMETRY_MAX_REACTION)
 		reactions += reaction
-		owner.write("[label] went for [target.real_name] [reaction / 10]s after seeing them.")
+		owner.write("[label] went for [target.real_name] [since_seen / 10]s after seeing them[closing_note]. Reaction [reaction / 10]s.")
 	else
-		owner.write("[label] went for [target.real_name][isnull(reaction) ? " without having them in view" : " long after seeing them"].")
+		owner.write("[label] went for [target.real_name] [since_seen / 10]s after seeing them[closing_note]. Too slow to count as a reaction.")
 
-/// The living target of a click on a person or the tile they stand on
+/**
+ * The living target of a click on a person or the tile they stand on. A shot at an empty tile next to someone still
+ * counts against them, and an AMAS unit's shot counts against whoever it is fighting.
+ */
 /datum/amas_fighter_stats/proc/living_at(atom/clicked)
 	if(isliving(clicked))
 		return clicked
 	var/mob/living/fighter = fighter_ref.resolve()
-	for(var/mob/living/other in get_turf(clicked))
+	var/turf/spot = get_turf(clicked)
+	if(isnull(spot))
+		return null
+	for(var/mob/living/other in spot)
+		if(other != fighter && other.stat != DEAD)
+			return other
+	var/datum/amas_brain/brain = fighter && SSamas.brain_of(fighter)
+	var/mob/living/fought = brain?.current_task?.target
+	if(istype(fought) && fought != fighter && get_dist(fought, spot) <= 2)
+		return fought
+	for(var/mob/living/other in orange(1, spot))
 		if(other != fighter && other.stat != DEAD)
 			return other
 	return null
@@ -195,25 +253,35 @@ GLOBAL_DATUM(amas_telemetry, /datum/amas_telemetry)
 /datum/amas_fighter_stats/proc/on_fired_gun(mob/living/source, obj/item/gun/gun, atom/target)
 	SIGNAL_HANDLER
 	shots++
+	shot_serial++
+	gun_shot[REF(gun)] = shot_serial
 	RegisterSignal(gun, COMSIG_PROJECTILE_ON_HIT, PROC_REF(on_projectile_hit), override = TRUE)
 	note_attack(living_at(target))
 
 /datum/amas_fighter_stats/proc/on_projectile_hit(obj/item/gun/source, atom/movable/firer, atom/target)
 	SIGNAL_HANDLER
-	if(firer == fighter_ref.resolve() && isliving(target) && target != firer)
-		hits++
+	if(firer != fighter_ref.resolve() || !isliving(target) || target == firer)
+		return
+	// Pellets from one shell, or the rest of a burst, hit on the same shot: one hit, the rest counted apart
+	var/gun_key = REF(source)
+	var/shot = gun_shot[gun_key]
+	if(shot && gun_hit_shot[gun_key] == shot)
+		extra_hits++
+		return
+	gun_hit_shot[gun_key] = shot
+	hits++
 
 /datum/amas_fighter_stats/proc/on_item_attack(mob/living/source, mob/living/target)
 	SIGNAL_HANDLER
 	swings++
-	note_attack(target)
+	note_attack(target, melee = TRUE)
 
 /datum/amas_fighter_stats/proc/on_unarmed_attack(mob/living/source, atom/target, proximity)
 	SIGNAL_HANDLER
 	if(!proximity || !source.combat_mode || !isliving(target))
 		return
 	swings++
-	note_attack(target)
+	note_attack(target, melee = TRUE)
 
 /datum/amas_fighter_stats/proc/on_damage(mob/living/source, damage, damagetype)
 	SIGNAL_HANDLER
@@ -221,22 +289,26 @@ GLOBAL_DATUM(amas_telemetry, /datum/amas_telemetry)
 		return
 	if(damagetype == STAMINA)
 		stamina_taken += damage
+	else if(source.stat >= SOFT_CRIT || source.health <= 0)
+		damage_while_down += damage
 	else
 		damage_taken += damage
 
 /// One line with everything we know about this fighter
 /datum/amas_fighter_stats/proc/summary()
 	var/list/parts = list(label)
-	parts += "[shots] shots, [hits] hits[shots ? " ([round(min(hits, shots) / shots * 100)]%)" : ""]"
+	parts += "[shots] shots, [hits] hit[shots ? " ([round(min(hits, shots) / shots * 100)]%)" : ""][extra_hits ? ", plus [extra_hits] extra pellets or burst rounds" : ""]"
 	parts += "[swings] melee"
 	parts += "[engaged_count] fights"
 	if(length(reactions))
 		parts += "reaction median [amas_percentile(reactions, 50) / 10]s, fastest tenth [amas_percentile(reactions, 10) / 10]s"
 	if(length(gaps))
 		parts += "pace median [amas_percentile(gaps, 50) / 10]s, fastest tenth [amas_percentile(gaps, 10) / 10]s"
+	if(length(closings))
+		parts += "closing in median [amas_percentile(closings, 50) / 10]s"
 	if(length(downs))
 		parts += "time to down median [amas_percentile(downs, 50) / 10]s"
-	parts += "took [round(damage_taken)] damage and [round(stamina_taken)] stamina"
+	parts += "took [round(damage_taken)] damage before going down[damage_while_down ? " and [round(damage_while_down)] more while down" : ""], and [round(stamina_taken)] stamina"
 	return jointext(parts, "; ")
 
 /// The value at this percent through a list of numbers, lowest first

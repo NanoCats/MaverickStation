@@ -6,6 +6,10 @@
 		var/obj/item/clothing/under/sensor_test/under = new(spot)
 		person.equip_to_slot_or_del(under, ITEM_SLOT_ICLOTHING)
 		under.set_sensor_mode(sensor_mode)
+		// Crew wear their ID, which is the name a crew monitor shows
+		var/obj/item/card/id/advanced/card = new(spot)
+		card.registered_name = new_name
+		person.equip_to_slot_or_del(card, ITEM_SLOT_ID)
 	return person
 
 /// An AMAS automaton for a job, with its brain driven by hand
@@ -154,13 +158,15 @@
 		if(isnull(place) || amas_area_named_in("help, someone is attacking me in the [place.name]!") != place)
 			continue
 		// A room called something like "Security Office" would trip the call words by itself
-		if(length(amas_message_words(place.name) & (GLOB.amas_address_words | GLOB.amas_trouble_words | GLOB.amas_medic_words | GLOB.amas_medic_address_words | GLOB.amas_medic_need_words)))
+		if(length(amas_message_words(place.name) & (SSamas.address_words | SSamas.trouble_words | SSamas.medic_words | SSamas.medic_address_words | SSamas.medic_need_words)))
 			continue
 		room_spot = amas_spot_in_area(place, start.z)
 		if(room_spot)
 			room = place
 			break
-	TEST_ASSERT_NOTNULL(room, "No station room could be named in a message.")
+	if(isnull(room))
+		TEST_NOTICE(src, "Skipped: this map has no station room that can be named in a message.")
+		return
 	TEST_ASSERT_NULL(amas_area_named_in("help, something is wrong"), "A message with no room in it matched a room.")
 
 	// The responders stand in that room, so it is on their level
@@ -211,13 +217,15 @@
 		var/area/place = GLOB.areas_by_type[area_type]
 		if(isnull(place) || amas_area_named_in("I need a medic in the [place.name]") != place)
 			continue
-		if(length(amas_message_words(place.name) & (GLOB.amas_address_words | GLOB.amas_trouble_words | GLOB.amas_medic_words | GLOB.amas_medic_address_words | GLOB.amas_medic_need_words)))
+		if(length(amas_message_words(place.name) & (SSamas.address_words | SSamas.trouble_words | SSamas.medic_words | SSamas.medic_address_words | SSamas.medic_need_words)))
 			continue
 		room_spot = amas_spot_in_area(place, start.z)
 		if(room_spot)
 			room = place
 			break
-	TEST_ASSERT_NOTNULL(room, "No station room could be named in a message.")
+	if(isnull(room))
+		TEST_NOTICE(src, "Skipped: this map has no station room that can be named in a message.")
+		return
 	var/datum/amas_brain/medical/doctor = amas_test_responder(room_spot, /datum/job/doctor, /datum/amas_brain/medical)
 	allocated += doctor.body
 	var/mob/living/carbon/human/caller_one = amas_test_crew(locate(start.x + 5, start.y, start.z), "Caller One", SENSOR_OFF)

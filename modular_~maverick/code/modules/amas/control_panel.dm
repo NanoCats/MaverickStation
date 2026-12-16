@@ -33,6 +33,8 @@ ADMIN_VERB(amas_control_panel, R_DEBUG, "AMAS Control Panel", "See every AMAS bo
 	var/list/data = list()
 	data["paused"] = SSamas.paused
 	data["round_time"] = round_timestamp()
+	data["pathing"] = SSamas.path_report
+	data["ladder"] = "Second wave: [SSamas.second_wave_choice]. Deathsquads: [SSamas.deathsquads_sent] sent, limit [SSamas.deathsquad_limit < 0 ? "none" : SSamas.deathsquad_limit]. Response timing: [SSamas.instant_response ? "instant, for combat tests" : "human, units take a moment to notice and outside help musters first"]."
 
 	var/list/departments = list()
 	var/list/units = list()
@@ -82,9 +84,58 @@ ADMIN_VERB(amas_control_panel, R_DEBUG, "AMAS Control Panel", "See every AMAS bo
 		))
 	data["departments"] = department_data
 
+	data["tools"] = tool_data(user)
+
 	var/datum/amas_brain/selected = get_selected_brain()
 	data["selected"] = selected ? brain_details(selected) : null
 	return data
+
+/**
+ * Every other AMAS admin verb, grouped for the Tools tab. A button runs the verb itself, prompts, rights check and logging included,
+ * so the verbs keep working on their own and the panel never drifts from them. The state line shows what the verb would change.
+ */
+/datum/amas_panel/proc/tool_data(mob/user)
+	var/datum/amas_macro/recording = user?.client?.amas_macro || user?.client?.amas_macro_watching
+	var/wanted_count = 0
+	for(var/datum/amas_wanted/entry as anything in SSamas.wanted)
+		if(entry.stars > 0)
+			wanted_count++
+	var/list/groups = list(
+		list("name" = "Wanted system", "tools" = list(
+			tool_entry(/datum/admin_verb/amas_set_wanted, "[wanted_count] wanted now"),
+			tool_entry(/datum/admin_verb/amas_freeze_wanted, SSamas.wanted_frozen ? "Frozen: no charges, no chases" : "Running"),
+			tool_entry(/datum/admin_verb/amas_security_banner, SSamas.banner_override ? "Forced by an admin" : "Automatic"),
+			tool_entry(/datum/admin_verb/amas_track_down_time, "[DisplayTimeText(SSamas.track_down_time)]"),
+		)),
+		list("name" = "Combat tuning", "tools" = list(
+			tool_entry(/datum/admin_verb/amas_combat_skill),
+			tool_entry(/datum/admin_verb/amas_combat_telemetry, GLOB.amas_telemetry ? "On" : "Off"),
+			tool_entry(/datum/admin_verb/amas_interaction_telemetry, SSamas.interaction_log_path ? "On" : "Off"),
+		)),
+		list("name" = "Teaching AMAS", "tools" = list(
+			tool_entry(/datum/admin_verb/amas_record_macro, recording ? "Recording: [recording.title]" : "Not recording"),
+			tool_entry(/datum/admin_verb/amas_macro_note, recording ? null : "Start a recording first", disabled = isnull(recording)),
+		)),
+		list("name" = "Spawning", "tools" = list(
+			tool_entry(/datum/admin_verb/amas_spawn_automaton, "Where you stand, with no brain"),
+			tool_entry(/datum/admin_verb/amas_build_unit, "Watchdog cyborgs, or a patrol unit of any station model"),
+			tool_entry(/datum/admin_verb/amas_dispatch_automaton),
+		)),
+		list("name" = "Readouts", "tools" = list(
+			tool_entry(/datum/admin_verb/amas_status, "Prints to chat"),
+		)),
+	)
+	return groups
+
+/// One button on the Tools tab
+/datum/amas_panel/proc/tool_entry(datum/admin_verb/verb_type, state, disabled = FALSE)
+	return list(
+		"verb" = "[verb_type]",
+		"name" = initial(verb_type.name),
+		"desc" = initial(verb_type.description),
+		"state" = state,
+		"disabled" = disabled,
+	)
 
 /// One roster row
 /datum/amas_panel/proc/brain_summary(datum/amas_brain/brain)
@@ -100,7 +151,7 @@ ADMIN_VERB(amas_control_panel, R_DEBUG, "AMAS Control Panel", "See every AMAS bo
 		"coords" = body_turf ? "[body_turf.x], [body_turf.y], [body_turf.z]" : "",
 		"health" = round(body.health / max(body.maxHealth, 1) * 100),
 		"dead" = body.stat == DEAD,
-		"doing" = brain.doing_text,
+		"doing" = brain.doing_now(),
 		"reason" = brain.get_reason(),
 		"paused" = brain.is_paused(),
 		"self_paused" = brain.paused,
@@ -167,6 +218,27 @@ ADMIN_VERB(amas_control_panel, R_DEBUG, "AMAS Control Panel", "See every AMAS bo
 	switch(action)
 		if("select")
 			selected_ref = params["ref"]
+			return TRUE
+		if("verb")
+			var/verb_type = text2path(params["verb"])
+			if(!ispath(verb_type, /datum/admin_verb) || !(verb_type in panel_verbs()))
+				return FALSE
+			INVOKE_ASYNC(SSadmin_verbs, TYPE_PROC_REF(/datum/controller/subsystem/admin_verbs, dynamic_invoke_verb), user.client, verb_type)
+			return TRUE
+		if("ladder")
+			if(!check_rights_for(user.client, R_SPAWN))
+				to_chat(user, span_warning("The escalation ladder needs spawn rights."))
+				return FALSE
+			var/choice = tgui_input_list(user, "Who comes once the five star officers are down?", "AMAS Escalation Ladder", list(AMAS_SECOND_WAVE_RANDOM, AMAS_SECOND_WAVE_ERT, AMAS_SECOND_WAVE_SOLGOV), SSamas.second_wave_choice)
+			if(choice)
+				SSamas.second_wave_choice = choice
+			var/limit = tgui_input_number(user, "How many Deathsquads may this round see? -1 for no limit, 0 for never. [SSamas.deathsquads_sent] sent so far.", "AMAS Escalation Ladder", SSamas.deathsquad_limit, max_value = 20, min_value = -1)
+			if(!isnull(limit))
+				SSamas.deathsquad_limit = limit
+			var/timing = tgui_alert(user, "Response timing. Human: units take a moment to notice a threat, and outside help takes a minute or two to gear up. Instant: sightings land at once and help sets off right away, for combat tests.", "AMAS Escalation Ladder", list("Human", "Instant"))
+			if(timing)
+				SSamas.instant_response = (timing == "Instant")
+			admin_log(user, "set the AMAS escalation ladder: second wave [SSamas.second_wave_choice], Deathsquad limit [SSamas.deathsquad_limit], [SSamas.instant_response ? "instant" : "human"] response timing")
 			return TRUE
 		if("pause_all")
 			SSamas.paused = !SSamas.paused
@@ -286,6 +358,25 @@ ADMIN_VERB(amas_control_panel, R_DEBUG, "AMAS Control Panel", "See every AMAS bo
 			admin_log(user, "ordered [body.real_name] to start [LOWER_TEXT(task.name)]")
 			return TRUE
 	return FALSE
+
+/// The verbs the Tools tab may run, so a forged button can only reach these
+/datum/amas_panel/proc/panel_verbs()
+	var/static/list/verbs = list(
+		/datum/admin_verb/amas_set_wanted,
+		/datum/admin_verb/amas_freeze_wanted,
+		/datum/admin_verb/amas_security_banner,
+		/datum/admin_verb/amas_track_down_time,
+		/datum/admin_verb/amas_combat_skill,
+		/datum/admin_verb/amas_combat_telemetry,
+		/datum/admin_verb/amas_interaction_telemetry,
+		/datum/admin_verb/amas_record_macro,
+		/datum/admin_verb/amas_macro_note,
+		/datum/admin_verb/amas_spawn_automaton,
+		/datum/admin_verb/amas_build_unit,
+		/datum/admin_verb/amas_dispatch_automaton,
+		/datum/admin_verb/amas_status,
+	)
+	return verbs
 
 /// Logs an admin's panel action to the admin log and the admins
 /datum/amas_panel/proc/admin_log(mob/user, text)

@@ -35,6 +35,12 @@
 	var/obj/item/mod/control/pre_equipped/nuclear/modsuit = allocate(/obj/item/mod/control/pre_equipped/nuclear)
 	person.equip_to_slot_if_possible(modsuit, ITEM_SLOT_BACK)
 	TEST_ASSERT_NULL(amas_threat_on(person), "A folded up MODsuit on the back counted as a nuclear operative.")
+	// Switched off, but with its chestplate out, it still shows. A protean wears theirs like this.
+	var/obj/item/chestplate = modsuit.get_part_from_slot(ITEM_SLOT_OCLOTHING)
+	TEST_ASSERT(modsuit.deploy(null, chestplate, instant = TRUE), "The test could not put the MODsuit's chestplate on.")
+	TEST_ASSERT(istype(amas_threat_on(person), /datum/amas_threat/nuclear_operative), "A switched off syndicate MODsuit with its chestplate out did not count as a nuclear operative.")
+	modsuit.retract(null, chestplate, instant = TRUE)
+	TEST_ASSERT_NULL(amas_threat_on(person), "A folded up MODsuit counted as a nuclear operative after its chestplate went back.")
 	modsuit.active = TRUE
 	TEST_ASSERT(istype(amas_threat_on(person), /datum/amas_threat/nuclear_operative), "A deployed syndicate MODsuit did not count as a nuclear operative.")
 
@@ -49,6 +55,10 @@
 	allocated += officer_body
 	var/datum/amas_brain/security/officer = new(officer_body, run_loc_floor_bottom_left, null, job)
 	STOP_PROCESSING(SSprocessing, officer)
+	var/notice_key = "[REF(person)]|[nukie.name]"
+	TEST_ASSERT(!SSamas.threat_seen(person, nukie), "An officer called in a nuclear operative the instant it came into view.")
+	TEST_ASSERT(SSamas.threat_noticing[notice_key] > world.time, "An officer looking at a nuclear operative did not start taking it in.")
+	SSamas.threat_noticing[notice_key] = world.time
 	TEST_ASSERT(SSamas.threat_seen(person, nukie), "An officer looking right at a nuclear operative did not call it in.")
 	var/datum/amas_wanted/entry = SSamas.find_wanted(person)
 	TEST_ASSERT_NOTNULL(entry, "A sighted nuclear operative is not wanted.")
@@ -66,6 +76,8 @@
 	allocated += witness_body
 	var/datum/amas_brain/generic/witness = new(witness_body, run_loc_floor_bottom_left, null, assistant)
 	STOP_PROCESSING(SSprocessing, witness)
+	TEST_ASSERT(!SSamas.threat_seen(person, nukie), "A crew automaton called in a nuclear operative the instant it came into view.")
+	SSamas.threat_noticing[notice_key] = world.time
 	TEST_ASSERT(SSamas.threat_seen(person, nukie), "A crew automaton looking at a nuclear operative did not call it in.")
 	TEST_ASSERT_NOTNULL(witness.calling_in, "The witness did not start a call.")
 	TEST_ASSERT_EQUAL(witness.calling_in.callout, "NUKIE", "The witness call has the wrong callout.")
@@ -75,6 +87,8 @@
 	TEST_ASSERT_EQUAL(entry.stars, nukie.stars, "A radioed sighting gave the wrong number of stars.")
 	amas_test_reset_wanted()
 	SSamas.threat_callouts.Cut()
+	SSamas.threat_noticing.Cut()
+	SSamas.threat_noticing_checked.Cut()
 
 /// A nukie callout makes the AMAS core call red alert, but only while AMAS runs the station
 /datum/unit_test/amas_nukie_alert
@@ -100,6 +114,51 @@
 /datum/unit_test/amas_nukie_alert/Destroy()
 	SSsecurity_level.set_level(SEC_LEVEL_GREEN, FALSE)
 	SSamas.manual_alert_at = null
+	SSamas.ai_core = old_core
+	old_core = null
+	return ..()
+
+/// The AMAS core answers explosions and alarms: a radio call, officers sent to look, and a higher alert for blasts
+/datum/unit_test/amas_station_alarms
+	var/obj/machinery/amas_ai_core/old_core
+
+/datum/unit_test/amas_station_alarms/Run()
+	amas_test_reset_wanted()
+	old_core = SSamas.ai_core
+	var/obj/machinery/amas_ai_core/core = allocate(/obj/machinery/amas_ai_core, run_loc_floor_top_right)
+	SSamas.ai_core = core
+	SSsecurity_level.set_level(SEC_LEVEL_GREEN, FALSE)
+	SSamas.manual_alert_at = null
+	SSamas.alarm_cooldowns = list()
+	SSamas.last_station_explosion = 0
+	TEST_ASSERT(SSamas.runs_the_station(), "AMAS does not run the station with its core up and nobody in command.")
+
+	var/turf/start = run_loc_floor_bottom_left
+	var/turf/blast = locate(start.x + 4, start.y + 2, start.z)
+	var/datum/amas_brain/security/officer = amas_test_responder(start, /datum/job/security_officer, /datum/amas_brain/security)
+	allocated += officer.body
+
+	SSamas.answer_explosion(blast)
+	TEST_ASSERT_EQUAL(SSsecurity_level.get_current_level_as_number(), SEC_LEVEL_BLUE, "One explosion did not raise the alert to blue.")
+	TEST_ASSERT(istype(officer.current_task, /datum/amas_task/respond), "No officer was sent to the explosion.")
+	TEST_ASSERT_EQUAL(officer.current_task.target, blast, "The officer was sent somewhere other than the blast.")
+
+	SSamas.answer_explosion(blast)
+	TEST_ASSERT_EQUAL(SSsecurity_level.get_current_level_as_number(), SEC_LEVEL_AMBER, "A second explosion soon after did not raise the alert to amber.")
+
+	// The same alarm in the same room is answered once per cooldown
+	TEST_ASSERT(SSamas.alarm_off_cooldown(start, ALARM_MOTION), "A fresh motion alarm was on cooldown.")
+	TEST_ASSERT(!SSamas.alarm_off_cooldown(start, ALARM_MOTION), "A repeat motion alarm was not on cooldown.")
+
+	var/area/bridge = GLOB.areas_by_type[/area/station/command/bridge]
+	if(bridge) // Small test maps have no bridge
+		TEST_ASSERT(amas_is_secure_area(bridge), "The bridge does not count as a secure room.")
+
+/datum/unit_test/amas_station_alarms/Destroy()
+	SSsecurity_level.set_level(SEC_LEVEL_GREEN, FALSE)
+	SSamas.manual_alert_at = null
+	SSamas.alarm_cooldowns = list()
+	SSamas.last_station_explosion = 0
 	SSamas.ai_core = old_core
 	old_core = null
 	return ..()

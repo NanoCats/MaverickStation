@@ -1,0 +1,397 @@
+/**
+ * Strike shuttles: how outside AMAS teams reach the station and leave it.
+ *
+ * A MaxTac squad or a reinforcement team flies in on its own shuttle, a fresh copy of the CentCom ferry built from
+ * the ferry's template, not the real ferry. It docks where the ferry docks, the team deploys, and when the job is done
+ * they walk back aboard. Once everyone is aboard, or stragglers have had long enough, it flies off and is gone.
+ * Nobody else rides it: units put anyone who boards back on the dock. "Authorized personnel only!"
+ *
+ * When the ferry's dock is taken (the real ferry is there) or the station has none, teams pod into arrivals instead.
+ */
+
+/// The ferry templates to try, best first. The first one that fits the station's ferry dock is kept for the round.
+#define AMAS_STRIKE_SHUTTLE_TEMPLATES list("ferry_skyrat", "ferry_base", "ferry_fancy", "ferry_nebula", "ferry_kilo", "ferry_northstar")
+
+/datum/controller/subsystem/amas
+	/// The strike shuttle on its way in, at the station, or on its way out
+	var/datum/amas_strike_shuttle/strike_shuttle
+	/// The ferry template that fits this station's ferry dock, once found. FALSE when none fits.
+	var/strike_shuttle_template_id
+	/// Set while a strike shuttle is being built, so a second team waits for it
+	var/strike_shuttle_loading = FALSE
+	/// Teams waiting on the shuttle being built: lists of the drop_team arguments
+	var/list/strike_shuttle_queue = list()
+
+/datum/amas_brain
+	/// The strike shuttle that brought us, while we ride it in or out
+	var/datum/amas_strike_shuttle/riding_shuttle
+
+/// The holding spot a strike shuttle starts and ends at, off in a reserved patch of space
+/obj/docking_port/stationary/amas_strike_bay
+	name = "AMAS strike bay"
+	shuttle_id = "amas_strike_bay"
+	hidden = TRUE
+
+/datum/amas_strike_shuttle
+	/// The shuttle itself
+	var/obj/docking_port/mobile/shuttle
+	/// Where it waits off the station
+	var/obj/docking_port/stationary/amas_strike_bay/bay
+	/// The station dock it flies to
+	var/obj/docking_port/stationary/dock
+	/// The space it was built in
+	var/datum/turf_reservation/reservation
+	/// AMAS_STRIKE_INBOUND, AMAS_STRIKE_DOCKED or AMAS_STRIKE_OUTBOUND
+	var/state = AMAS_STRIKE_INBOUND
+	/// Everyone who flew in on it, as weakrefs to their bodies
+	var/list/datum/weakref/crew = list()
+	/// When it set off for the station, to give up on a flight that never lands
+	var/launched_at = 0
+	/// When the first of its crew came back aboard, to stop waiting for stragglers
+	var/first_back_at
+	/// Riders we told to get off, keyed by REF(), with when we may tell them again
+	var/list/warned = list()
+
+/datum/amas_strike_shuttle/Destroy()
+	STOP_PROCESSING(SSprocessing, src)
+	if(SSamas.strike_shuttle == src)
+		SSamas.strike_shuttle = null
+	for(var/datum/weakref/member_ref as anything in crew)
+		var/mob/living/member = member_ref.resolve()
+		var/datum/amas_brain/brain = member && SSamas.brain_of(member)
+		if(brain?.riding_shuttle == src)
+			brain.riding_shuttle = null
+	crew.Cut()
+	if(!QDELETED(shuttle))
+		shuttle.jumpToNullSpace()
+	shuttle = null
+	if(!QDELETED(bay))
+		qdel(bay, force = TRUE)
+	bay = null
+	dock = null
+	QDEL_NULL(reservation)
+	return ..()
+
+/// Every turf of the shuttle
+/datum/amas_strike_shuttle/proc/shuttle_turfs()
+	return QDELETED(shuttle) ? list() : shuttle.return_turfs()
+
+/// Whether something stands aboard
+/datum/amas_strike_shuttle/proc/is_aboard(atom/thing)
+	var/turf/spot = get_turf(thing)
+	return spot && (spot in shuttle_turfs())
+
+/// Free floor aboard for the team to stand on
+/datum/amas_strike_shuttle/proc/free_floors()
+	var/list/floors = list()
+	for(var/turf/open/floor/spot in shuttle_turfs())
+		if(!spot.is_blocked_turf(exclude_mobs = FALSE))
+			floors += spot
+	return floors
+
+/**
+ * Builds a strike shuttle in a reserved patch of space, ready to fly to the station's ferry dock.
+ * Returns null when no ferry template fits the dock, or the dock is taken.
+ */
+/datum/controller/subsystem/amas/proc/build_strike_shuttle()
+	var/obj/docking_port/stationary/dock = SSshuttle.getDock(AMAS_STRIKE_SHUTTLE_DOCK)
+	if(isnull(dock) || !is_station_level(dock.z) || dock.get_docked())
+		return null
+	if(strike_shuttle_template_id == FALSE)
+		return null
+	var/list/to_try = strike_shuttle_template_id ? list(strike_shuttle_template_id) : AMAS_STRIKE_SHUTTLE_TEMPLATES
+	for(var/template_id in to_try)
+		var/datum/map_template/shuttle/template = SSmapping.shuttle_templates[template_id]
+		if(isnull(template))
+			continue
+		var/datum/amas_strike_shuttle/run = load_strike_shuttle(template, dock)
+		if(run)
+			strike_shuttle_template_id = template_id
+			return run
+	strike_shuttle_template_id = FALSE
+	log_game("AMAS: no ferry template fits [AMAS_STRIKE_SHUTTLE_DOCK]. Strike teams will pod in.")
+	return null
+
+/// Loads one ferry template and checks it fits the dock. Returns the run, or null after cleaning up.
+/datum/controller/subsystem/amas/proc/load_strike_shuttle(datum/map_template/shuttle/template, obj/docking_port/stationary/dock)
+	var/datum/turf_reservation/reservation = SSmapping.request_turf_block_reservation(template.width, template.height, 1, reservation_type = /datum/turf_reservation/transit)
+	if(isnull(reservation))
+		return null
+	var/turf/bottom_left = reservation.bottom_left_turfs[1]
+	if(!template.load(bottom_left, centered = FALSE, register = TRUE))
+		qdel(reservation)
+		return null
+	var/obj/docking_port/mobile/shuttle
+	for(var/turf/spot as anything in template.get_affected_turfs(bottom_left, centered = FALSE))
+		shuttle = locate() in spot
+		if(shuttle)
+			break
+	if(isnull(shuttle))
+		for(var/turf/spot as anything in template.get_affected_turfs(bottom_left, centered = FALSE))
+			spot.empty()
+		qdel(reservation)
+		return null
+	template.post_load(shuttle)
+	var/fits = shuttle.canDock(dock)
+	if(fits != SHUTTLE_CAN_DOCK)
+		log_game("AMAS: the [template.name] does not fit [AMAS_STRIKE_SHUTTLE_DOCK] ([fits]).")
+		shuttle.jumpToNullSpace()
+		qdel(reservation)
+		return null
+	var/datum/amas_strike_shuttle/run = new
+	run.shuttle = shuttle
+	run.dock = dock
+	run.reservation = reservation
+	shuttle.name = "AMAS strike shuttle"
+	// Nobody flies it but the AMAS core
+	for(var/turf/spot as anything in shuttle.return_turfs())
+		for(var/obj/machinery/computer/shuttle/console in spot)
+			qdel(console)
+	var/obj/docking_port/stationary/amas_strike_bay/bay = new(get_turf(shuttle))
+	bay.setDir(shuttle.dir)
+	bay.width = shuttle.width
+	bay.height = shuttle.height
+	bay.dwidth = shuttle.dwidth
+	bay.dheight = shuttle.dheight
+	bay.area_type = SHUTTLE_DEFAULT_UNDERLYING_AREA
+	run.bay = bay
+	return run
+
+/**
+ * Sends a team in on a strike shuttle. The shuttle is built if none is on its way, and the team boards it.
+ * A shuttle already at the station takes the team aboard as if it had brought them.
+ * Falls back to pods into arrivals when there is no shuttle to be had. Returns TRUE if the team is coming by shuttle.
+ */
+/datum/controller/subsystem/amas/proc/fly_team_in(datum/amas_wanted/entry, count, brain_type, list/roles, datum/callback/on_arrival)
+	if(strike_shuttle?.state == AMAS_STRIKE_OUTBOUND)
+		return FALSE
+	if(strike_shuttle)
+		strike_shuttle.board_team(entry, count, brain_type, roles, on_arrival)
+		return TRUE
+	strike_shuttle_queue += list(list(entry, count, brain_type, roles, on_arrival))
+	if(!strike_shuttle_loading)
+		strike_shuttle_loading = TRUE
+		INVOKE_ASYNC(src, PROC_REF(launch_strike_shuttle))
+	return TRUE
+
+/// Builds the shuttle, boards the waiting teams and sends it off. Teams pod in if it cannot be built.
+/datum/controller/subsystem/amas/proc/launch_strike_shuttle()
+	var/datum/amas_strike_shuttle/run = build_strike_shuttle()
+	strike_shuttle_loading = FALSE
+	var/list/waiting = strike_shuttle_queue
+	strike_shuttle_queue = list()
+	if(isnull(run))
+		for(var/list/team_args as anything in waiting)
+			pod_team_in(arglist(team_args))
+		return
+	strike_shuttle = run
+	for(var/list/team_args as anything in waiting)
+		run.board_team(arglist(team_args))
+	run.launch()
+
+/// The old way in: pods into arrivals
+/datum/controller/subsystem/amas/proc/pod_team_in(datum/amas_wanted/entry, count, brain_type, list/roles, datum/callback/on_arrival)
+	var/turf/drop_zone = amas_arrivals_turf() || entry.last_seen_turf
+	var/list/team = drop_team(entry, count, drop_zone, brain_type, roles)
+	on_arrival?.Invoke(team)
+
+/// Puts a team aboard. Each member waits until the shuttle docks.
+/datum/amas_strike_shuttle/proc/board_team(datum/amas_wanted/entry, count, brain_type, list/roles, datum/callback/on_arrival)
+	var/list/floors = free_floors()
+	var/list/team = list()
+	for(var/i in 1 to count)
+		var/turf/spot = length(floors) ? pick_n_take(floors) : pick(shuttle_turfs())
+		var/mob/living/carbon/human/member = SSamas.make_team_member(spot, entry, brain_type, roles[(i - 1) % length(roles) + 1])
+		var/datum/amas_brain/brain = SSamas.brain_of(member)
+		brain.riding_shuttle = src
+		brain.home = dock
+		crew += WEAKREF(member)
+		team += member
+	log_game("AMAS: [count] [ispath(brain_type, /datum/amas_brain/security/enforcer) ? "enforcers" : "officers"] for [entry.name] boarded the strike shuttle.")
+	on_arrival?.Invoke(team)
+
+/// Sets off for the station
+/datum/amas_strike_shuttle/proc/launch()
+	launched_at = world.time
+	state = AMAS_STRIKE_INBOUND
+	START_PROCESSING(SSprocessing, src)
+	shuttle.request(dock)
+
+/// Whether the shuttle sits at the dock it was sent to
+/datum/amas_strike_shuttle/proc/docked_at(obj/docking_port/stationary/port)
+	return !QDELETED(shuttle) && shuttle.mode == SHUTTLE_IDLE && shuttle.get_docked() == port
+
+/datum/amas_strike_shuttle/process(seconds_per_tick)
+	if(QDELETED(shuttle))
+		qdel(src)
+		return PROCESS_KILL
+	switch(state)
+		if(AMAS_STRIKE_INBOUND)
+			if(docked_at(dock))
+				arrive()
+			else if(world.time - launched_at > AMAS_STRIKE_SHUTTLE_ARRIVAL_LIMIT)
+				// The flight never came: the team pods in where the shuttle should have docked
+				log_game("AMAS: the strike shuttle never reached the station. The team is podding in.")
+				for(var/mob/living/member in crew_bodies())
+					podspawn(list("target" = amas_arrivals_turf() || get_turf(dock), "style" = /datum/pod_style/deathsquad, "spawn" = member))
+				deploy_all()
+				qdel(src)
+		if(AMAS_STRIKE_DOCKED)
+			keep_riders_off()
+			if(ready_to_leave())
+				depart()
+		if(AMAS_STRIKE_OUTBOUND)
+			if(docked_at(bay))
+				log_game("AMAS: the strike shuttle is away.")
+				for(var/mob/living/member in crew_bodies())
+					if(is_aboard(member))
+						amas_remove_body(member)
+				qdel(src)
+
+/// Everyone still around who came on this shuttle
+/datum/amas_strike_shuttle/proc/crew_bodies()
+	var/list/bodies = list()
+	for(var/datum/weakref/member_ref as anything in crew.Copy())
+		var/mob/living/member = member_ref.resolve()
+		if(QDELETED(member))
+			crew -= member_ref
+			continue
+		bodies += member
+	return bodies
+
+/datum/amas_strike_shuttle/proc/arrive()
+	state = AMAS_STRIKE_DOCKED
+	log_game("AMAS: the strike shuttle docked at [AREACOORD(dock)].")
+	deploy_all()
+
+/// Lets the team off the shuttle and onto the job
+/datum/amas_strike_shuttle/proc/deploy_all()
+	for(var/mob/living/member in crew_bodies())
+		var/datum/amas_brain/brain = SSamas.brain_of(member)
+		if(brain?.riding_shuttle == src)
+			brain.wake_up()
+			brain.log_activity("Off the strike shuttle.")
+			// The search clock starts once the team is on the ground
+			var/datum/amas_brain/security/enforcer/enforcer = brain
+			var/datum/amas_wanted/entry = istype(enforcer) ? enforcer.get_target_entry() : null
+			if(entry)
+				entry.team_since = world.time
+
+/// Whether the shuttle may go: everyone who can walk is aboard, or stragglers had their chance
+/datum/amas_strike_shuttle/proc/ready_to_leave()
+	var/aboard = 0
+	var/out = 0
+	for(var/mob/living/member in crew_bodies())
+		var/datum/amas_brain/brain = SSamas.brain_of(member)
+		// Anyone down cannot walk back aboard, so the shuttle does not wait on them
+		if(member.stat != STABLE || isnull(brain))
+			continue
+		if(!brain.leaving)
+			return FALSE
+		if(is_aboard(member))
+			aboard++
+		else
+			out++
+	if(aboard && isnull(first_back_at))
+		first_back_at = world.time
+	if(!out)
+		return TRUE
+	return first_back_at && world.time - first_back_at > AMAS_STRIKE_SHUTTLE_STRAGGLER_WAIT
+
+/datum/amas_strike_shuttle/proc/depart()
+	keep_riders_off(TRUE)
+	// Anyone of ours left on the station slips away the old way
+	for(var/mob/living/member in crew_bodies())
+		var/datum/amas_brain/brain = SSamas.brain_of(member)
+		if(!is_aboard(member) && brain?.riding_shuttle == src)
+			brain.riding_shuttle = null
+	state = AMAS_STRIKE_OUTBOUND
+	log_game("AMAS: the strike shuttle is leaving.")
+	shuttle.request(bay)
+
+/**
+ * Puts anyone who is not one of ours back on the dock. A unit aboard says so, once in a while.
+ * With leaving set everyone goes at once, unwarned or not, since the shuttle is about to go.
+ */
+/datum/amas_strike_shuttle/proc/keep_riders_off(leaving = FALSE)
+	var/list/turfs = shuttle_turfs()
+	for(var/turf/spot as anything in turfs)
+		for(var/mob/living/rider in spot)
+			if(SSamas.brain_of(rider) || rider.stat == DEAD && !leaving)
+				continue
+			if(!leaving && world.time < warned[REF(rider)])
+				continue
+			warned[REF(rider)] = world.time + AMAS_STRIKE_SHUTTLE_WARN_COOLDOWN
+			var/mob/living/speaker = closest_crew_to(rider)
+			speaker?.say("Authorized personnel only!", forced = "AMAS strike shuttle")
+			var/turf/off = find_spot_off(rider, turfs)
+			if(off)
+				rider.forceMove(off)
+				to_chat(rider, span_warning("[speaker ? "[speaker] puts" : "You are put"] you back off the shuttle."))
+				amas_note("RIDER [amas_note_who(rider)] put off the strike shuttle")
+
+/// The nearest of the crew to someone, to do the talking
+/datum/amas_strike_shuttle/proc/closest_crew_to(atom/thing)
+	var/mob/living/closest
+	for(var/mob/living/member in crew_bodies())
+		if(member.stat != STABLE || member.z != thing.z)
+			continue
+		if(isnull(closest) || get_dist(member, thing) < get_dist(closest, thing))
+			closest = member
+	return closest
+
+/// The nearest clear floor that is not part of the shuttle
+/datum/amas_strike_shuttle/proc/find_spot_off(atom/thing, list/turfs)
+	var/turf/best
+	for(var/turf/open/spot in range(6, thing))
+		if(spot in turfs)
+			continue
+		if(isspaceturf(spot) && !isnull(best))
+			continue
+		if(spot.is_blocked_turf(exclude_mobs = TRUE))
+			continue
+		if(isnull(best) || (isspaceturf(best) && !isspaceturf(spot)) || get_dist(spot, thing) < get_dist(best, thing))
+			best = spot
+	return best
+
+// While the shuttle flies in, its crew sits tight
+/datum/amas_brain/check_doze()
+	if(riding_shuttle && riding_shuttle.state == AMAS_STRIKE_INBOUND)
+		set_doing("On the strike shuttle, inbound")
+		return TRUE
+	return ..()
+
+/// Heads back aboard the shuttle that brought us. Returns FALSE when there is no shuttle to go back to.
+/datum/amas_brain/proc/board_strike_shuttle()
+	var/datum/amas_strike_shuttle/run = riding_shuttle
+	if(QDELETED(run) || run.state != AMAS_STRIKE_DOCKED)
+		return FALSE
+	if(run.is_aboard(body))
+		stop_moving()
+		set_doing("Aboard the strike shuttle, waiting to leave")
+		return TRUE
+	var/list/floors = run.free_floors()
+	if(!length(floors))
+		floors = run.shuttle_turfs()
+	var/turf/seat = get_closest_atom(/turf, floors, body)
+	if(isnull(seat) || seat.z != body.z)
+		return FALSE
+	set_doing("Heading back to the strike shuttle")
+	head_to(seat)
+	return TRUE
+
+/datum/amas_brain/security/enforcer/leave_station()
+	if(board_strike_shuttle())
+		return
+	return ..()
+
+/datum/amas_brain/security/reinforcement/leave_station()
+	if(board_strike_shuttle())
+		return
+	return ..()
+
+/datum/amas_brain/Destroy()
+	riding_shuttle = null
+	return ..()
+
+#undef AMAS_STRIKE_SHUTTLE_TEMPLATES

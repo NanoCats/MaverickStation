@@ -16,6 +16,7 @@
 	name = "Warden automaton"
 	task_types = list(
 		/datum/amas_task/recharge_gun,
+		/datum/amas_task/release_escort,
 		/datum/amas_task/man_post,
 		/datum/amas_task/patrol,
 	)
@@ -107,8 +108,8 @@
 		return
 	var/turf/location = get_turf(person)
 	var/dead = state == AMAS_SENSOR_DEAD
-	SSamas.security_radio(body, "Possible assault: [person.real_name]'s sensors show [dead ? "them dead" : "them critical"] with [amas_injury_kind(person)] injuries in [get_area_name(location, TRUE)].")
-	log_activity("Sensors: possible assault on [person.real_name] in [get_area_name(location, TRUE)].")
+	SSamas.security_radio(body, "Possible assault: [amas_sensor_name(person)]'s sensors show [dead ? "them dead" : "them critical"] with [amas_injury_kind(person)] injuries in [get_area_name(location, TRUE)].")
+	log_activity("Sensors: possible assault on [amas_sensor_name(person)] in [get_area_name(location, TRUE)].")
 	add_incident(AMAS_INCIDENT_VIOLENCE, location, person)
 
 /datum/amas_brain/security/warden/proc/add_incident(kind, turf/location, mob/living/person)
@@ -151,6 +152,9 @@
 		var/mob/living/carbon/human/suspect = entry.get_person()
 		if(!istype(suspect) || suspect.stat == DEAD || !amas_sensors_show_location(suspect, body))
 			continue
+		// The monitor lists people by the ID they wear. Someone wearing another person's ID is not on it under their own name.
+		if(entry.name == "Unknown" || amas_sensor_name(suspect) != entry.name)
+			continue
 		var/turf/lead = get_turf(suspect)
 		if(entry.last_seen_turf && entry.last_seen_turf.z == lead.z && get_dist(entry.last_seen_turf, lead) <= AMAS_RESPOND_LOOK_RANGE)
 			continue
@@ -166,12 +170,14 @@
 /datum/amas_brain/security/warden/proc/on_hear(datum/source, list/hearing_args)
 	SIGNAL_HANDLER
 	var/atom/movable/speaker = hearing_args[HEARING_SPEAKER]
+	// The name we hear them by: over the radio, the name on their ID, not who they really are
+	var/heard_name = speaker.name
 	if(istype(speaker, /atom/movable/virtualspeaker))
 		var/atom/movable/virtualspeaker/virtual = speaker
 		speaker = virtual.source
 	if(!isliving(speaker) || speaker == body || SSamas.brain_of(speaker) || !can_work() || is_paused())
 		return
-	INVOKE_ASYNC(src, PROC_REF(take_call), speaker, hearing_args[HEARING_RAW_MESSAGE], hearing_args[HEARING_RADIO_FREQ])
+	INVOKE_ASYNC(src, PROC_REF(take_call), speaker, hearing_args[HEARING_RAW_MESSAGE], hearing_args[HEARING_RADIO_FREQ], heard_name)
 
 /**
  * A crew member asking for security. Over the security channel any word about trouble counts. Out loud or on the
@@ -179,24 +185,24 @@
  * medic is the medics' to answer.
  * The room they name comes first, then where their sensors put them, then where they stand if they said it to our face.
  */
-/datum/amas_brain/security/warden/proc/take_call(mob/living/speaker, message, frequency)
+/datum/amas_brain/security/warden/proc/take_call(mob/living/speaker, message, frequency, heard_name)
 	if(frequency && frequency != FREQ_SECURITY && frequency != FREQ_COMMON)
 		return FALSE
 	var/list/words = amas_message_words(message)
-	var/list/trouble = words & GLOB.amas_trouble_words
+	var/list/trouble = words & SSamas.trouble_words
 	// "Help, I need a medic" asks for a medic, not for us
-	if(length(words & GLOB.amas_medic_words))
+	if(length(words & SSamas.medic_words))
 		trouble -= "help"
 	if(!length(trouble))
 		return FALSE
-	if(frequency != FREQ_SECURITY && !length(words & GLOB.amas_address_words))
+	if(frequency != FREQ_SECURITY && !length(words & SSamas.address_words))
 		return FALSE
 	var/datum/weakref/key = WEAKREF(speaker)
 	if(world.time < caller_cooldowns[key])
 		return FALSE
 	caller_cooldowns[key] = world.time + AMAS_WARDEN_CALLER_COOLDOWN
 	var/reply_channel = frequency == FREQ_SECURITY ? RADIO_CHANNEL_SECURITY : null
-	var/speaker_name = first_name(speaker.real_name)
+	var/speaker_name = first_name(heard_name || speaker.name)
 	var/turf/location = amas_call_location(speaker, message, frequency, body, at_post() || has_crew_monitor())
 	if(isnull(location))
 		reply(reply_channel, "[speaker_name], copy. What's your location?")
@@ -504,28 +510,32 @@
 	var/static/regex/not_letters = regex(@"[^a-z]+", "g")
 	return splittext(trim(not_letters.Replace(LOWER_TEXT(message), " ")), " ")
 
-/// Words that mean someone wants security, over the security channel
-GLOBAL_LIST_INIT(amas_trouble_words, list(
-	"help", "security", "sec", "officer", "officers", "police", "assault", "attack", "attacked", "attacking",
-	"murder", "murderer", "shooting", "shot", "stabbed", "stabbing", "fight", "fighting", "killing", "killer",
-	"traitor", "changeling", "ling", "emergency", "intruder", "break", "breaking", "robbery", "thief", "hostage",
-))
+/datum/controller/subsystem/amas
+	/// Words that mean someone wants security, over the security channel (an SSamas var, not a global: the test build sits at the engine limit on globals)
+	var/list/trouble_words = list(
+		"help", "security", "sec", "officer", "officers", "police", "assault", "attack", "attacked", "attacking",
+		"murder", "murderer", "shooting", "shot", "stabbed", "stabbing", "fight", "fighting", "killing", "killer",
+		"traitor", "changeling", "ling", "emergency", "intruder", "break", "breaking", "robbery", "thief", "hostage",
+	)
 
-/// Words that mean someone wants a medic
-GLOBAL_LIST_INIT(amas_medic_words, list(
-	"medic", "medics", "doctor", "medical", "hurt", "injured", "bleeding", "dying", "crit", "wounded",
-))
+/datum/controller/subsystem/amas
+	/// Words that mean someone wants a medic (an SSamas var, not a global: the test build sits at the engine limit on globals)
+	var/list/medic_words = list(
+		"medic", "medics", "doctor", "medical", "hurt", "injured", "bleeding", "dying", "crit", "wounded",
+	)
 
-/// Out loud or on the common channel, a call has to ask for someone with one of these
-GLOBAL_LIST_INIT(amas_address_words, list(
-	"help", "security", "sec", "officer", "officers", "police", "warden", "medic", "medics", "doctor",
-))
+/datum/controller/subsystem/amas
+	/// Out loud or on the common channel, a call has to ask for someone with one of these (an SSamas var, not a global: the test build sits at the engine limit on globals)
+	var/list/address_words = list(
+		"help", "security", "sec", "officer", "officers", "police", "warden", "medic", "medics", "doctor",
+	)
 
-/// Words in area names that say nothing about which room it is
-GLOBAL_LIST_INIT(amas_area_filler_words, list(
-	"the", "of", "and", "a", "central", "primary", "secondary", "station", "area", "room", "hallway", "aft", "fore",
-	"port", "starboard", "upper", "lower", "north", "south", "east", "west", "center", "main",
-))
+/datum/controller/subsystem/amas
+	/// Words in area names that say nothing about which room it is (an SSamas var, not a global: the test build sits at the engine limit on globals)
+	var/list/area_filler_words = list(
+		"the", "of", "and", "a", "central", "primary", "secondary", "station", "area", "room", "hallway", "aft", "fore",
+		"port", "starboard", "upper", "lower", "north", "south", "east", "west", "center", "main",
+	)
 
 /**
  * The station area a message names: the full name first, then the area whose telling words all appear in it.
@@ -546,7 +556,7 @@ GLOBAL_LIST_INIT(amas_area_filler_words, list(
 		if(findtext(text, " [jointext(name_words, " ")] "))
 			score = 100 + length(name_words)
 		else
-			var/list/telling = name_words - GLOB.amas_area_filler_words
+			var/list/telling = name_words - SSamas.area_filler_words
 			if(!length(telling))
 				continue
 			var/all_there = TRUE

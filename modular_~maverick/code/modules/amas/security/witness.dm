@@ -2,7 +2,8 @@
  * A witness radioing in a crime, Watch Dogs style.
  *
  * An AMAS body that sees a crime grabs its radio. A triangle appears over its head, and its edge fills in red
- * over a few seconds. When it is full the call goes out on the security channel and the charge lands in the records.
+ * over a few seconds. When it is full the call goes out on the radio, the common channel for crew and the security
+ * channel for officers, and the charge lands in the records.
  * Hurting, stunning or grabbing the witness stops the call, and so does a radio jammer. Running off does not:
  * once the call starts, security hears about it unless someone stops it.
  */
@@ -115,11 +116,13 @@
 	entry.last_seen_at = world.time
 	entry.add_charge(crime, crime_stars, "[body.real_name] by radio")
 	var/suspect = offender_name == "Unknown" ? "someone in [offender_description]" : offender_name
+	// Officers call it in on their own channel. Everyone else calls for security on the common channel, as crew do.
+	var/channel = istype(brain, /datum/amas_brain/security) ? RADIO_CHANNEL_SECURITY : null
 	if(callout)
-		SSamas.security_radio(body, "[callout] in [get_area_name(crime_turf, TRUE)]!")
+		SSamas.dispatch_radio(body, "[callout] in [get_area_name(crime_turf, TRUE)]!", channel)
 		SSamas.threat_called_in(callout, crime_turf)
 	else
-		SSamas.security_radio(body, "[crime] at [get_area_name(crime_turf, TRUE)]. Suspect: [suspect].")
+		SSamas.dispatch_radio(body, "[channel ? "" : "Security! "][crime] at [get_area_name(crime_turf, TRUE)]. Suspect: [suspect].", channel)
 	brain.log_activity("Reported [offender_name] for [LOWER_TEXT(crime)].")
 	qdel(src)
 
@@ -135,20 +138,11 @@
 
 /// What a witness shouts as it grabs its radio
 /datum/amas_brain/proc/witness_line(mob/living/offender, crime)
-	if(iscyborg(body))
-		return pick("Infraction recorded. Notifying security.", "Contacting station security.", "Incident logged. Transmitting to security.")
-	switch(department)
-		if(DEPARTMENT_SCIENCE)
-			return pick("Good heavens, what are you doing?!", "Security! We need security in here!", "Oh no. Oh no no no. Security!")
-		if(DEPARTMENT_MEDICAL)
-			return pick("Hey! Stop that! Security!", "I'm calling this in!", "Security, we have an assault!")
-	return pick("Hey! Security!", "I'm calling security!", "Somebody help! Security!", "That's it, I'm calling this in!")
+	return amas_line("witness")
 
 /// What a witness shouts on seeing an obvious threat, like a nuclear operative
 /datum/amas_brain/proc/threat_line(callout)
-	if(iscyborg(body))
-		return pick("Hostile identified: [LOWER_TEXT(callout)]. Alerting security.", "Threat detected. Notifying security.")
-	return pick("[capitalize(LOWER_TEXT(callout))]! Security!", "Oh no, it's a [LOWER_TEXT(callout)]!", "[callout]! [callout]!")
+	return amas_line("threat_spot", amas_callout_fill(callout))
 
 /// Security's radio, for witnesses and officers. It speaks from where the speaker stands, so a jammer or dead telecomms stops it.
 /datum/controller/subsystem/amas/proc/security_radio(atom/movable/speaker, message)
@@ -180,4 +174,4 @@
 /// Security and medical, for the warden's dispatch calls
 /obj/item/encryptionkey/amas_dispatch
 	name = "AMAS dispatch encryption key"
-	channels = list(RADIO_CHANNEL_SECURITY = 1, RADIO_CHANNEL_MEDICAL = 1)
+	channels = list(RADIO_CHANNEL_SECURITY = 1, RADIO_CHANNEL_MEDICAL = 1, RADIO_CHANNEL_ENGINEERING = 1)

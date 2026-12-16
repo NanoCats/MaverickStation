@@ -42,9 +42,21 @@
 		if(is_type_in_typecache(item, carried) && !is_type_in_typecache(item, not_these) && looks_dangerous(item))
 			return item
 		var/obj/item/mod/control/suit = item
-		if(istype(suit) && suit.active && is_type_in_list(suit.theme, mod_themes))
+		if(istype(suit) && is_type_in_list(suit.theme, mod_themes) && amas_mod_on_show(suit, person))
 			return suit
 	return null
+
+/**
+ * Whether a MODsuit shows on its wearer: switched on, or with any piece out. A protean wears their suit as part of
+ * their body and often never switches it on, but the syndicate plates still show.
+ */
+/proc/amas_mod_on_show(obj/item/mod/control/suit, mob/living/carbon/human/person)
+	if(suit.active)
+		return TRUE
+	for(var/obj/item/part as anything in suit.get_parts())
+		if(part.loc == person)
+			return TRUE
+	return FALSE
 
 /// Whether a carried item is out and dangerous: a switched off energy sword looks like a pen-light
 /datum/amas_threat/proc/looks_dangerous(obj/item/item)
@@ -144,6 +156,14 @@ GLOBAL_LIST_INIT(amas_threats, init_amas_threats())
 	var/next_threat_scan = 0
 	/// "person ref|threat name" with the world.time that person may be called in for that threat again
 	var/list/threat_callouts = list()
+	/// "person ref|threat name" for threats a person was already booked for, so a disarmed prisoner is not called in again
+	var/list/threat_pardons = list()
+	/// "person ref|threat name" with the world.time someone watching will have taken the threat in
+	var/list/threat_noticing = list()
+	/// "person ref|threat name" with the world.time it was last looked at, to forget sightings nobody is still looking at
+	var/list/threat_noticing_checked = list()
+	/// Admin switch for combat tests: sightings register at once and outside help comes without mustering first
+	var/instant_response = FALSE
 
 /**
  * Looks for anyone in plain sight of an AMAS body who is obviously a threat. Cheap when nobody is: it only checks
@@ -158,20 +178,28 @@ GLOBAL_LIST_INIT(amas_threats, init_amas_threats())
 	for(var/key in threat_callouts)
 		if(world.time >= threat_callouts[key])
 			threat_callouts -= key
+	var/scan_started = world.time
 	for(var/mob/living/carbon/human/person as anything in GLOB.human_list)
-		if(person.stat == DEAD || brain_of(person) || !amas_is_lawful_subject(person))
+		if(person.stat == DEAD || brain_of(person) || !amas_is_lawful_subject(person) || HAS_TRAIT(person, TRAIT_RESTRAINED))
 			continue
 		var/datum/amas_threat/threat = amas_threat_on(person)
 		if(threat)
 			threat_seen(person, threat)
+	// A sighting that did not come up this time round was lost from view or the gear came off: it starts over
+	for(var/key in threat_noticing_checked)
+		if(threat_noticing_checked[key] < scan_started)
+			threat_noticing -= key
+			threat_noticing_checked -= key
 
 /// Someone in threat gear might have been seen. Raises their stars to the threat's level, with a callout, if a body saw it.
 /datum/controller/subsystem/amas/proc/threat_seen(mob/living/carbon/human/person, datum/amas_threat/threat)
 	var/key = "[REF(person)]|[threat.name]"
-	if(world.time < threat_callouts[key])
+	if(world.time < threat_callouts[key] || threat_pardons[key])
 		return FALSE
 	var/datum/amas_wanted/entry = find_wanted(person)
 	if(entry && (entry.jailed || (entry.active && entry.stars >= threat.stars)))
+		return FALSE
+	if(!noticed_long_enough(person, key))
 		return FALSE
 	if(!crime_seen(person, "[threat.name] sighted", threat.stars, null, threat.callout))
 		return FALSE
@@ -179,12 +207,67 @@ GLOBAL_LIST_INIT(amas_threats, init_amas_threats())
 	return TRUE
 
 /**
- * A threat callout just went out on the security channel. When the threat calls for a higher alert, the AMAS core asks
- * for it: see request_alert() for when it raises the alert itself.
+ * Whether someone watching has had a threat in view long enough to take it in. Nobody calls in a nukie the instant a red
+ * suit crosses the edge of their sight. The quickest watcher needs its reaction time and a double take, and a warden
+ * watching a small camera feed takes longer. Losing sight of them starts it over.
+ */
+/datum/controller/subsystem/amas/proc/noticed_long_enough(mob/living/person, key)
+	var/notice_time = time_to_notice(person)
+	if(isnull(notice_time))
+		threat_noticing -= key
+		threat_noticing_checked -= key
+		return FALSE
+	if(instant_response)
+		threat_noticing -= key
+		threat_noticing_checked -= key
+		return TRUE
+	threat_noticing_checked[key] = world.time
+	if(isnull(threat_noticing[key]))
+		threat_noticing[key] = world.time + notice_time
+		return FALSE
+	if(world.time < threat_noticing[key])
+		return FALSE
+	threat_noticing -= key
+	threat_noticing_checked -= key
+	return TRUE
+
+/// How long the quickest AMAS body watching someone, in person or on camera, needs to take in what it sees, or null if nobody is watching
+/datum/controller/subsystem/amas/proc/time_to_notice(mob/living/person)
+	var/quickest
+	for(var/datum/amas_brain/brain as anything in witnesses_of(person))
+		if(brain.emag_master_ref)
+			continue
+		var/needed = brain.reaction_time() + AMAS_THREAT_DOUBLE_TAKE
+		if(isnull(quickest) || needed < quickest)
+			quickest = needed
+	var/datum/amas_brain/security/warden/watcher = camera_watcher_of(person)
+	if(watcher)
+		var/needed = (watcher.reaction_time() + AMAS_THREAT_DOUBLE_TAKE) * AMAS_CAMERA_NOTICE_FACTOR
+		if(isnull(quickest) || needed < quickest)
+			quickest = needed
+	return quickest
+
+/// Whatever threat someone still shows after booking was dealt with, until they commit a new crime
+/datum/controller/subsystem/amas/proc/pardon_threats(mob/living/carbon/human/person)
+	for(var/datum/amas_threat/threat as anything in GLOB.amas_threats)
+		if(istype(person) && threat.spot(person))
+			threat_pardons["[REF(person)]|[threat.name]"] = TRUE
+
+/// A new crime by someone ends any pardon on what they wear
+/datum/controller/subsystem/amas/proc/end_threat_pardons(mob/living/person)
+	var/prefix = "[REF(person)]|"
+	for(var/key in threat_pardons.Copy())
+		if(findtext(key, prefix) == 1)
+			threat_pardons -= key
+
+/**
+ * A threat callout just went out on the security channel. When the threat calls for a higher alert, the AMAS core raises
+ * it at once, unless someone changed the alert by hand a moment ago: see request_alert().
  */
 /datum/controller/subsystem/amas/proc/threat_called_in(callout, atom/where)
 	for(var/datum/amas_threat/threat as anything in GLOB.amas_threats)
 		if(threat.callout != callout || isnull(threat.raises_alert))
 			continue
-		return request_alert(threat.raises_alert, "[LOWER_TEXT(threat.name)] sighted at [AREACOORD(where)]")
+		// A sighting is the whole station's problem: the AMAS core raises it now instead of waiting on the heads
+		return request_alert(threat.raises_alert, "[LOWER_TEXT(threat.name)] sighted at [AREACOORD(where)]", at_once = TRUE)
 	return FALSE

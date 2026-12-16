@@ -18,8 +18,22 @@ SUBSYSTEM_DEF(amas)
 	var/list/mob/living/silicon/robot/units = list()
 	/// Set by an admin to stop every AMAS body and all new dispatches
 	var/paused = FALSE
+	/// Server time all brains spent thinking since the last fire, in milliseconds
+	var/think_ms = 0
+	/// Brain ticks spent on standby since the last fire
+	var/dozing_ticks = 0
+	/// Milliseconds of brain thinking per second, averaged over the last fire, for the MC tab and the panel
+	var/think_ms_per_second = 0
+	/// How many bodies were on standby at the last fire
+	var/dozing_count = 0
 	/// Department names an admin paused. Bodies of that department stop, and its watchdogs send nobody.
 	var/list/paused_departments = list()
+	/// Watchdogs waiting on the factory for a unit, first in line first. A watchdog shows up once per unit it waits on.
+	var/list/datum/amas_watchdog/factory_queue = list()
+	/// When the factory may build its next automatic unit
+	var/next_factory_build_at = 0
+	/// The timer that builds the next queued unit
+	var/factory_timer
 	/// Job types an admin set a headcount for, and how many automatons AMAS keeps in that job
 	var/list/headcount_targets = list()
 	/// Set once roundstart staffing ran, so it runs once
@@ -37,25 +51,34 @@ SUBSYSTEM_DEF(amas)
 	RegisterSignal(SSdcs, COMSIG_GLOB_JOB_AFTER_SPAWN, PROC_REF(on_job_after_spawn))
 	RegisterSignal(SSdcs, COMSIG_GLOB_MOB_LOGGED_IN, PROC_REF(on_mob_logged_in))
 	RegisterSignal(SSsecurity_level, COMSIG_SECURITY_LEVEL_CHANGED, PROC_REF(on_alert_changed))
+	watch_station_alarms()
+	start_canary()
 	return SS_INIT_SUCCESS
 
 /datum/controller/subsystem/amas/proc/on_round_starting()
 	SIGNAL_HANDLER
+	amas_place_fallback_factory()
 	install_ai_core()
+	INVOKE_ASYNC(src, PROC_REF(note_blueprints))
 	addtimer(CALLBACK(src, PROC_REF(roundstart_staffing)), AMAS_ROUNDSTART_STAFFING_DELAY)
 
 /datum/controller/subsystem/amas/fire(resumed)
 	track_security_response()
 	check_pending_alert()
+	check_station_damage()
+	trace_power_breaks()
+	watch_engine()
 	for(var/watchdog_type in watchdogs)
 		var/datum/amas_watchdog/watchdog = watchdogs[watchdog_type]
 		watchdog.evaluate()
 	keep_headcounts()
 	check_lock_ons()
+	check_waves()
 	prune_hit_ledger()
+	sum_brain_load()
 
 /datum/controller/subsystem/amas/stat_entry(msg)
-	msg = "W:[length(watchdogs)]|A:[length(automatons)]|U:[length(units)][paused ? "|PAUSED" : ""]"
+	msg = "W:[length(watchdogs)]|A:[length(automatons)]|U:[length(units)]|Standby:[dozing_count]|Think:[round(think_ms_per_second, 0.01)]ms/s[paused ? "|PAUSED" : ""]"
 	return ..()
 
 /// Whether AMAS may send anyone for this department right now
@@ -69,12 +92,18 @@ SUBSYSTEM_DEF(amas)
  * Nothing is sent if one is already working on that function. If nothing could be sent, the watchdog tries again on the next check.
  */
 /datum/controller/subsystem/amas/proc/report_shortfall(datum/amas_watchdog/watchdog)
-	if(watchdog.shortfall_reported)
+	if(watchdog.shortfall_reported && (watchdog.max_bodies <= 1 || world.time < watchdog.next_extra_dispatch))
 		return
 	if(!can_dispatch_for(watchdog.get_department()))
 		return
-	if(watchdog.has_active_body() || dispatch_body(watchdog))
+	if(players_have_head_start(watchdog))
+		return
+	if(!watchdog.has_room())
 		watchdog.shortfall_reported = TRUE
+		return
+	if(dispatch_body(watchdog))
+		watchdog.shortfall_reported = TRUE
+		watchdog.next_extra_dispatch = world.time + watchdog.grace_period
 		return
 	if(world.time >= watchdog.next_dispatch_failure_log)
 		watchdog.next_dispatch_failure_log = world.time + 5 MINUTES
@@ -83,13 +112,13 @@ SUBSYSTEM_DEF(amas)
 /**
  * Staffs vital jobs nobody took at roundstart, without waiting for a shortfall.
  *
- * Station SMES units only last a short while, so waiting for the power watchdog's warmup would leave the station dark.
- * Watchdogs with roundstart_staffing set get their body right away when no player works in their department.
+ * Watchdogs with roundstart_staffing set get their bodies right away when no player works in their department.
  */
 /datum/controller/subsystem/amas/proc/roundstart_staffing()
 	if(roundstart_staffing_done)
 		return
 	roundstart_staffing_done = TRUE
+	amas_note_armory_layout()
 	for(var/watchdog_type in watchdogs)
 		var/datum/amas_watchdog/watchdog = watchdogs[watchdog_type]
 		if(!watchdog.roundstart_staffing)
@@ -100,8 +129,21 @@ SUBSYSTEM_DEF(amas)
 		if(!can_dispatch_for(watchdog.get_department()))
 			continue
 		log_game("AMAS: no [LOWER_TEXT(job.title)]s or anyone else in their department at roundstart, staffing [watchdog.name] now.")
-		if(dispatch_body(watchdog))
+		for(var/i in 1 to watchdog.roundstart_bodies)
+			if(!dispatch_body(watchdog))
+				break
 			watchdog.shortfall_reported = TRUE
+			watchdog.next_extra_dispatch = world.time + watchdog.grace_period
+
+/**
+ * Players in a function's department get the first stretch of the round to do the work themselves, and AMAS keeps out
+ * of their way. With nobody in the department, AMAS steps in from roundstart.
+ */
+/datum/controller/subsystem/amas/proc/players_have_head_start(datum/amas_watchdog/watchdog)
+	if(STATION_TIME_PASSED() >= AMAS_PLAYER_HEAD_START)
+		return FALSE
+	var/datum/job/job = SSjob.get_job_type(watchdog.dispatch_job)
+	return !isnull(job) && department_has_players(job.departments_bitflags)
 
 /// Whether any living player works in a department with these flags
 /datum/controller/subsystem/amas/proc/department_has_players(department_flags)
@@ -123,39 +165,74 @@ SUBSYSTEM_DEF(amas)
 			return TRUE
 	return FALSE
 
-/// Builds a cyborg for the watchdog's function. Returns the unit, or null if none was built.
-/datum/controller/subsystem/amas/proc/dispatch_unit(datum/amas_watchdog/watchdog)
+/**
+ * Builds a cyborg for the watchdog's function. Returns the unit, or null if none was built.
+ * With wait set, as for automatic dispatches, the factory builds one unit at a time: while it is busy the order joins
+ * its queue and this returns TRUE, and the unit rolls out when its turn comes. Admin builds never wait.
+ */
+/datum/controller/subsystem/amas/proc/dispatch_unit(datum/amas_watchdog/watchdog, wait = FALSE)
 	if(isnull(watchdog.dispatch_unit_model))
 		return null
-	for(var/mob/living/silicon/robot/unit as anything in units)
-		var/datum/amas_brain/brain = units[unit]
-		if(unit.type == watchdog.dispatch_unit_model && unit.stat != DEAD && !brain?.leaving)
-			return null
+	if(!watchdog.has_room())
+		return null
 	var/obj/machinery/cyborg_factory/factory = pick_factory()
 	if(isnull(factory))
 		log_game("AMAS: shortfall in [watchdog.name], but there is no working AMAS factory.")
 		return null
+	if(wait && (world.time < next_factory_build_at || length(factory_queue)))
+		factory_queue += watchdog
+		if(!factory_timer)
+			factory_timer = addtimer(CALLBACK(src, PROC_REF(build_next_queued)), max(next_factory_build_at - world.time, 1), TIMER_STOPPABLE)
+		log_game("AMAS: [watchdog.name] unit queued at the factory, [length(factory_queue)] in line.")
+		return TRUE
+	next_factory_build_at = world.time + AMAS_FACTORY_BUILD_GAP
 	var/mob/living/silicon/robot/unit = factory.build_amas_unit(watchdog.dispatch_unit_model, watchdog.dispatch_brain, watchdog)
-	minor_announce("Station [LOWER_TEXT(watchdog.name)] below operating threshold. Automated unit [unit.real_name] assembled at [get_area_name(factory, TRUE)] and assigned to restore it.", "Automated Management And Staffing:")
+	// Only a measured shortfall is announced as one. Roundstart staffing and admin orders say why the unit really came.
+	if(!isnull(watchdog.shortfall_started) && watchdog.health < watchdog.shortfall_threshold)
+		minor_announce("Station [LOWER_TEXT(watchdog.name)] below operating threshold. Automated unit [unit.real_name] assembled at [get_area_name(factory, TRUE)] and assigned to restore it.", "Automated Management And Staffing:")
+	else
+		minor_announce("Automated unit [unit.real_name] assembled at [get_area_name(factory, TRUE)] and assigned to [LOWER_TEXT(watchdog.name)] duty.", "Automated Management And Staffing:")
 	return unit
+
+/// How many units for this watchdog wait in the factory queue
+/datum/controller/subsystem/amas/proc/queued_for(datum/amas_watchdog/watchdog)
+	var/count = 0
+	for(var/datum/amas_watchdog/queued as anything in factory_queue)
+		if(queued == watchdog)
+			count++
+	return count
+
+/// The factory's turn comes round: build the next unit in line, if it is still wanted, then wait for the next
+/datum/controller/subsystem/amas/proc/build_next_queued()
+	factory_timer = null
+	while(length(factory_queue))
+		var/datum/amas_watchdog/watchdog = factory_queue[1]
+		factory_queue.Cut(1, 2)
+		if(QDELETED(watchdog) || !can_dispatch_for(watchdog.get_department()))
+			continue
+		if(dispatch_unit(watchdog))
+			break
+	if(length(factory_queue))
+		factory_timer = addtimer(CALLBACK(src, PROC_REF(build_next_queued)), max(next_factory_build_at - world.time, 1), TIMER_STOPPABLE)
 
 /**
  * A powered factory on a station level, or null.
  *
- * Factories in the main station come first. The AI satellite is often cut off from the rest of the station
- * by space or a transit tube, and a unit built there could never walk to its work.
+ * The AI satellite's factory comes first, the way cyborgs have always come from the satellite. Units ride the transit
+ * tube or walk from there to their work. A factory in the main station, like one in the mech bay, is only a fallback
+ * for maps with no working factory on the satellite.
  */
 /datum/controller/subsystem/amas/proc/pick_factory()
 	var/list/working = list()
-	var/list/main_station = list()
+	var/list/satellite = list()
 	for(var/obj/machinery/cyborg_factory/factory as anything in GLOB.cyborg_factories)
 		if(!is_station_level(factory.z) || (factory.machine_stat & NOPOWER))
 			continue
 		working += factory
-		if(!istype(get_area(factory), /area/station/ai))
-			main_station += factory
-	if(length(main_station))
-		return pick(main_station)
+		if(istype(get_area(factory), /area/station/ai))
+			satellite += factory
+	if(length(satellite))
+		return pick(satellite)
 	if(length(working))
 		return pick(working)
 	return null
@@ -203,8 +280,8 @@ SUBSYSTEM_DEF(amas)
 /// Sends a cyborg or an automaton for the watchdog, picking by its unit_chance and falling back to the other. Returns the body, or null.
 /datum/controller/subsystem/amas/proc/dispatch_body(datum/amas_watchdog/watchdog)
 	if(prob(watchdog.unit_chance))
-		return dispatch_unit(watchdog) || dispatch_automaton(watchdog)
-	return dispatch_automaton(watchdog) || dispatch_unit(watchdog)
+		return dispatch_unit(watchdog, wait = TRUE) || dispatch_automaton(watchdog)
+	return dispatch_automaton(watchdog) || dispatch_unit(watchdog, wait = TRUE)
 
 /// Builds a patrol cyborg of any station model at an AMAS factory. Returns the unit, or null with no working factory.
 /datum/controller/subsystem/amas/proc/build_patrol_unit(model_type)

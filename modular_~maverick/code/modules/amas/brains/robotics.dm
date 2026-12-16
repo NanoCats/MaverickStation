@@ -1,5 +1,6 @@
 /**
- * The roboticist automaton: repairs and reboots machines brought to Robotics.
+ * The roboticist automaton: repairs and reboots machines in Robotics, fixes cyborgs where they lie, and fetches broken
+ * down synths and automatons from around the station.
  *
  * Synths, androids, automatons and cyborgs lying or standing in Robotics get their frames patched
  * a pass at a time, like a welder and cable coil would. A dead one gets rebooted once its frame is
@@ -9,17 +10,25 @@
 	name = "Roboticist automaton"
 	department = DEPARTMENT_SCIENCE
 	task_types = list(
+		/datum/amas_task/recore_protean,
 		/datum/amas_task/repair_machine,
+		/datum/amas_task/recover_body/machine,
 		/datum/amas_task/patrol,
 	)
 
-/// Roboticists stay close to Robotics so they are there when a machine is brought in
+/// A roboticist fetches broken down synths and automatons to Robotics, since a paramedic often has no access there.
+/datum/amas_task/recover_body/machine
+
+/datum/amas_task/recover_body/machine/needs_job(mob/living/carbon/human/body)
+	return amas_is_robotic(body) && ..()
+
+/// Roboticists stay in the Robotics workshop so they are there when a machine is brought in
 /datum/amas_brain/robotics/get_patrol_area_types()
 	var/list/patrol_area_types = list()
 	for(var/area_type in GLOB.the_station_areas)
-		if(ispath(area_type, /area/station/science/robotics) || ispath(area_type, /area/station/hallway))
+		if(ispath(area_type, /area/station/science/robotics) && amas_in_robotics(GLOB.areas_by_type[area_type]))
 			patrol_area_types += area_type
-	return patrol_area_types
+	return length(patrol_area_types) ? patrol_area_types : ..()
 
 /// Brute and burn on a machine's frame, the damage a roboticist can fix
 /proc/amas_frame_damage(mob/living/machine)
@@ -40,13 +49,15 @@
 
 /// Whether this machine in Robotics needs the roboticist: a dented frame, or a dead machine it could reboot
 /proc/amas_needs_repair(mob/living/machine)
-	if(!istype(machine) || !isturf(machine.loc) || !amas_in_robotics(machine) || !is_station_level(machine.z))
+	if(!istype(machine) || !isturf(machine.loc) || !is_station_level(machine.z))
 		return FALSE
+	// A cyborg is too heavy to haul across the station, so the roboticist fixes it where it lies, the way players do.
 	if(iscyborg(machine))
 		if(machine.stat == DEAD)
 			return amas_can_reboot(machine)
 		return amas_frame_damage(machine) >= AMAS_REPAIR_DAMAGE
-	if(!ishuman(machine) || !amas_is_robotic(machine))
+	// A synthetic body is brought to Robotics for the reboot surgery and repairs.
+	if(!ishuman(machine) || !amas_is_robotic(machine) || !amas_in_robotics(machine))
 		return FALSE
 	// Crew, and our own automatons. Not random NPC bodies.
 	if(isnull(machine.mind) && !(machine in SSamas.automatons))
@@ -66,61 +77,309 @@
 			machines += person
 	return machines
 
+#define REPAIR_DIAGNOSE "diagnose"
+#define REPAIR_WELD "weld"
+#define REPAIR_WIRE "wire"
+#define REPAIR_FLUSH "flush"
+#define REPAIR_GET_DEFIB "get defib"
+#define REPAIR_REBOOT "reboot"
+
 /**
- * Repairs a machine in Robotics one pass at a time, and reboots it if it is dead and sound enough.
+ * Repairs a machine in Robotics the way a roboticist would, one visible step at a time: a diagnostic first, then
+ * welding out the dents a limb at a time, then replacing scorched wiring, then flushing the coolant and reseating the
+ * core of a dead one, and last a reboot. A synthetic body is shocked back with a real defibrillator, which the
+ * roboticist fetches from a wall mount or wherever one lies if it has none. A cyborg gets its breaker reset.
+ * Each step takes time with the usual progress gears, and says what is being done to whom.
  */
 /datum/amas_task/repair_machine
 	name = "Repairing a machine"
 	work_time = AMAS_REPAIR_TIME
+	continuous = TRUE
+	/// The machine we are fixing. The target moves to a defibrillator while we fetch one.
+	var/mob/living/machine
+	/// The step we are on, one of the REPAIR_ defines
+	var/step = REPAIR_DIAGNOSE
+	/// Whether we ran the diagnostic yet
+	var/diagnosed = FALSE
+	/// The limb the current weld or wiring step is on, for humanoid machines
+	var/obj/item/bodypart/working_on
+	/// Reboots tried that did not take
+	var/failed_reboots = 0
+
+/datum/amas_task/repair_machine/Destroy()
+	machine = null
+	working_on = null
+	return ..()
 
 /datum/amas_task/repair_machine/get_candidates()
 	return amas_machines_to_repair()
 
-/datum/amas_task/repair_machine/needs_job(mob/living/machine)
-	return machine != brain.body && amas_needs_repair(machine)
+/datum/amas_task/repair_machine/needs_job(mob/living/candidate)
+	return candidate != brain.body && amas_needs_repair(candidate)
+
+/datum/amas_task/repair_machine/pick_target()
+	. = ..()
+	if(.)
+		machine = target
+		plan_step()
+
+/datum/amas_task/repair_machine/still_needed()
+	if(isnull(machine))
+		machine = target
+	if(QDELETED(machine) || failed_reboots >= AMAS_REPAIR_MAX_REBOOTS)
+		return FALSE
+	if(step == REPAIR_GET_DEFIB && (QDELETED(target) || !amas_defib_available(target)))
+		plan_step()
+	return amas_needs_repair(machine)
 
 /datum/amas_task/repair_machine/describe()
-	var/mob/living/machine = target
-	if(istype(machine) && machine.stat == DEAD)
-		return "repairing and rebooting [machine] in Robotics"
-	return "repairing [machine || "a machine"] in Robotics"
+	var/mob/living/fixing = machine || target
+	switch(step)
+		if(REPAIR_GET_DEFIB)
+			return "fetching a defibrillator from [get_area_name(target, TRUE)] to reboot [fixing]"
+		if(REPAIR_REBOOT)
+			return "rebooting [fixing] in Robotics"
+	if(istype(fixing) && fixing.stat == DEAD)
+		return "repairing and rebooting [fixing] in Robotics"
+	return "repairing [fixing || "a machine"] in Robotics"
+
+/datum/amas_task/repair_machine/brief()
+	if(step == REPAIR_GET_DEFIB)
+		return "Fetching a defibrillator ([get_area_name(target, TRUE)])"
+	return ..()
+
+/// Works out the next step from the state the machine is in
+/datum/amas_task/repair_machine/proc/plan_step()
+	working_on = null
+	target = machine
+	work_time = AMAS_REPAIR_TIME
+	if(!diagnosed)
+		step = REPAIR_DIAGNOSE
+		work_time = AMAS_REPAIR_DIAGNOSE_TIME
+		return
+	var/dead = machine.stat == DEAD
+	if(machine.get_brute_loss() > 0 && (dead || amas_frame_damage(machine) >= AMAS_REPAIR_DAMAGE))
+		step = REPAIR_WELD
+		working_on = worst_limb(BRUTE)
+		return
+	if(machine.get_fire_loss() > 0 && (dead || amas_frame_damage(machine) >= AMAS_REPAIR_DAMAGE))
+		step = REPAIR_WIRE
+		working_on = worst_limb(BURN)
+		return
+	if(!dead)
+		step = REPAIR_WELD
+		return
+	if(ishuman(machine) && internal_damage(machine) > 0)
+		step = REPAIR_FLUSH
+		return
+	step = REPAIR_REBOOT
+	work_time = AMAS_REPAIR_REBOOT_TIME
+	if(!ishuman(machine) || carried_defib())
+		return
+	var/atom/source = find_defib()
+	if(source)
+		step = REPAIR_GET_DEFIB
+		target = source
+		work_time = 0
+
+/// The robotic limb with the most of this damage type, or null for a cyborg
+/datum/amas_task/repair_machine/proc/worst_limb(damage_type)
+	if(!iscarbon(machine))
+		return null
+	var/mob/living/carbon/body = machine
+	var/obj/item/bodypart/worst
+	for(var/obj/item/bodypart/limb as anything in body.bodyparts)
+		var/damage = damage_type == BRUTE ? limb.brute_dam : limb.burn_dam
+		if(damage <= 0)
+			continue
+		if(isnull(worst) || damage > (damage_type == BRUTE ? worst.brute_dam : worst.burn_dam))
+			worst = limb
+	return worst
+
+/// Damage inside the frame that has to be fixed before a reboot takes
+/datum/amas_task/repair_machine/proc/internal_damage(mob/living/carbon/human/body)
+	return body.get_oxy_loss() + body.get_tox_loss() + body.get_organ_loss(ORGAN_SLOT_BRAIN)
+
+/// What we call the part we are working on
+/datum/amas_task/repair_machine/proc/part_name()
+	return working_on ? "[machine]'s [working_on.plaintext_zone]" : "[machine]'s chassis"
 
 /datum/amas_task/repair_machine/start_job(mob/living/worker)
-	worker.visible_message(span_notice("[worker] starts welding and rewiring [target]'s frame."))
-	playsound(target, 'sound/items/tools/welder.ogg', 50, TRUE)
+	switch(step)
+		if(REPAIR_DIAGNOSE)
+			playsound(machine, 'sound/machines/ping.ogg', 40, TRUE)
+			worker.visible_message(span_notice("[worker] plugs a diagnostic cable into [machine]'s maintenance port."))
+			machine.balloon_alert_to_viewers("running diagnostics...")
+		if(REPAIR_WELD)
+			playsound(machine, 'sound/items/tools/welder.ogg', 50, TRUE)
+			worker.visible_message(span_notice("[worker] starts welding the dents out of [part_name()]."))
+			machine.balloon_alert_to_viewers("welding...")
+		if(REPAIR_WIRE)
+			playsound(machine, 'sound/items/tools/wirecutter.ogg', 50, TRUE)
+			worker.visible_message(span_notice("[worker] starts stripping the scorched wiring out of [part_name()]."))
+			machine.balloon_alert_to_viewers("rewiring...")
+		if(REPAIR_FLUSH)
+			playsound(machine, 'sound/items/tools/screwdriver.ogg', 50, TRUE)
+			worker.visible_message(span_notice("[worker] unscrews [machine]'s chest panel, flushes the coolant lines and reseats the core."))
+			machine.balloon_alert_to_viewers("flushing coolant...")
+		if(REPAIR_REBOOT)
+			var/obj/item/defibrillator/defib = carried_defib()
+			if(iscyborg(machine))
+				playsound(machine, 'sound/items/tools/screwdriver.ogg', 50, TRUE)
+				worker.visible_message(span_notice("[worker] opens [machine]'s cover and reaches for the breaker."))
+			else if(defib)
+				playsound(machine, 'sound/machines/defib/defib_charge.ogg', 50, FALSE)
+				worker.visible_message(span_notice("[worker] places [defib]'s paddles on [machine]'s chassis and charges them."))
+			else
+				playsound(machine, 'sound/items/tools/screwdriver.ogg', 50, TRUE)
+				worker.visible_message(span_notice("[worker] has no defibrillator, and starts rigging a reboot pulse into [machine]'s port with a multitool."))
+			machine.balloon_alert_to_viewers("rebooting...")
 
 /datum/amas_task/repair_machine/do_job(mob/living/worker)
-	var/mob/living/machine = target
+	if(isnull(machine))
+		machine = target
+		plan_step()
 	if(!istype(machine))
 		return
-	repair(machine)
-	worker.visible_message(span_notice("[worker] finishes a round of repairs on [machine]."))
-	if(machine.stat == DEAD && amas_can_reboot(machine))
-		reboot(worker, machine)
-	else if(machine.stat != DEAD && amas_frame_damage(machine) < AMAS_REPAIR_DAMAGE)
+	switch(step)
+		if(REPAIR_DIAGNOSE)
+			diagnosed = TRUE
+			var/report = diagnosis()
+			worker.visible_message(span_notice("[worker] reads the fault list off [machine]: [report]."))
+			brain.log_activity("Diagnosed [machine]: [report].")
+		if(REPAIR_WELD)
+			heal(AMAS_REPAIR_HEAL, 0)
+			worker.visible_message(span_notice("[worker] finishes welding [part_name()]."))
+		if(REPAIR_WIRE)
+			heal(0, AMAS_REPAIR_HEAL)
+			worker.visible_message(span_notice("[worker] splices fresh wiring into [part_name()]."))
+		if(REPAIR_FLUSH)
+			machine.adjust_oxy_loss(-AMAS_REPAIR_HEAL, updating_health = FALSE)
+			machine.adjust_tox_loss(-AMAS_REPAIR_HEAL, updating_health = FALSE, forced = TRUE)
+			machine.adjust_organ_loss(ORGAN_SLOT_BRAIN, -AMAS_REPAIR_HEAL)
+			machine.updatehealth()
+			worker.visible_message(span_notice("[worker] closes [machine]'s chest panel."))
+		if(REPAIR_GET_DEFIB)
+			take_defib(worker)
+		if(REPAIR_REBOOT)
+			reboot(worker)
+	if(machine.stat != DEAD && amas_frame_damage(machine) < AMAS_REPAIR_DAMAGE)
 		brain.log_activity("Repaired [machine].")
+		return
+	plan_step()
 
-/// One pass of welding and wiring. Fixes the frame, plus enough internal damage that a reboot can take.
-/datum/amas_task/repair_machine/proc/repair(mob/living/machine)
+/// What the diagnostic finds, in a few words
+/datum/amas_task/repair_machine/proc/diagnosis()
+	var/list/faults = list()
+	if(machine.get_brute_loss() > 0)
+		faults += "dented plating"
+	if(machine.get_fire_loss() > 0)
+		faults += "scorched wiring"
+	if(ishuman(machine) && internal_damage(machine) > 0)
+		faults += "coolant contamination"
+	if(machine.stat == DEAD)
+		faults += "no core activity, reboot required"
+	return length(faults) ? english_list(faults) : "no faults"
+
+/// Heals one pass on the limb we are working on, or spread over the chassis for a cyborg
+/datum/amas_task/repair_machine/proc/heal(brute, burn)
+	if(working_on && working_on.owner == machine)
+		working_on.heal_damage(brute, burn, required_bodytype = BODYTYPE_ROBOTIC)
+		machine.updatehealth()
+		return
 	if(iscyborg(machine))
-		machine.heal_overall_damage(AMAS_REPAIR_HEAL, AMAS_REPAIR_HEAL)
+		machine.heal_overall_damage(brute, burn)
 		return
-	machine.heal_overall_damage(AMAS_REPAIR_HEAL, AMAS_REPAIR_HEAL, required_bodytype = BODYTYPE_ROBOTIC, updating_health = FALSE)
-	machine.adjust_oxy_loss(-AMAS_REPAIR_HEAL, updating_health = FALSE)
-	machine.adjust_tox_loss(-AMAS_REPAIR_HEAL, updating_health = FALSE, forced = TRUE)
-	machine.adjust_organ_loss(ORGAN_SLOT_BRAIN, -AMAS_REPAIR_HEAL)
-	machine.updatehealth()
+	machine.heal_overall_damage(brute, burn, required_bodytype = BODYTYPE_ROBOTIC)
 
-/// Forces a reboot, like the reboot surgery. Only works once the frame is out of the dead zone.
-/datum/amas_task/repair_machine/proc/reboot(mob/living/worker, mob/living/machine)
-	if(!machine.can_be_revived())
+/datum/amas_task/repair_machine/proc/carried_defib()
+	return locate(/obj/item/defibrillator) in brain.body.get_all_contents()
+
+/// Where to get a defibrillator: one lying around, or one on a wall mount whose clamps are open
+/datum/amas_task/repair_machine/proc/find_defib()
+	var/mob/living/body = brain.body
+	var/atom/best
+	var/best_distance = INFINITY
+	for(var/obj/machinery/defibrillator_mount/mount as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/defibrillator_mount))
+		if(mount.z != body.z || !amas_defib_available(mount) || !brain.is_reachable(mount))
+			continue
+		var/distance = get_dist(body, mount)
+		if(distance < best_distance)
+			best_distance = distance
+			best = mount
+	for(var/obj/item/defibrillator/defib in range(AMAS_REPAIR_DEFIB_SEARCH_RANGE, body))
+		if(!amas_defib_available(defib) || !brain.is_reachable(defib))
+			continue
+		var/distance = get_dist(body, defib)
+		if(distance < best_distance)
+			best_distance = distance
+			best = defib
+	return best
+
+/// Takes the defibrillator we came for and goes back to the machine
+/datum/amas_task/repair_machine/proc/take_defib(mob/living/worker)
+	if(istype(target, /obj/machinery/defibrillator_mount))
+		var/obj/machinery/defibrillator_mount/mount = target
+		if(amas_defib_available(mount))
+			mount.click_alt(worker)
+	else if(isitem(target) && amas_defib_available(target) && !worker.put_in_hands(target))
+		var/mob/living/carbon/human/automaton = worker
+		var/obj/item/pack = istype(automaton) ? automaton.back : null
+		pack?.atom_storage?.attempt_insert(target, worker, messages = FALSE)
+	var/obj/item/defibrillator/defib = carried_defib()
+	if(defib)
+		brain.log_activity("Took [defib] from [get_area_name(target, TRUE)] to reboot [machine].")
 		return
+	// Somebody beat us to it. Look again, or fall back to a multitool pulse.
+	brain.skip_until[REF(target)] = world.time + AMAS_RECORE_RETRY_TIME
+
+/// Brings the machine back, like the reboot surgery: a defibrillator shock, a cyborg's breaker, or a rigged pulse
+/datum/amas_task/repair_machine/proc/reboot(mob/living/worker)
+	if(!amas_can_reboot(machine) || !machine.can_be_revived())
+		failed_reboots++
+		worker.visible_message(span_warning("[machine] does not respond."))
+		if(failed_reboots >= AMAS_REPAIR_MAX_REBOOTS)
+			brain.log_activity("[machine] will not reboot. Leaving it for a crew roboticist.")
+			brain.skip_until[REF(machine)] = world.time + AMAS_RECORE_RETRY_TIME
+		return
+	var/obj/item/defibrillator/defib = carried_defib()
+	if(ishuman(machine) && defib)
+		if(!defib.cell?.use(defib.cell.maxcharge / 10))
+			playsound(machine, 'sound/machines/defib/defib_failed.ogg', 50, FALSE)
+			worker.visible_message(span_warning("[defib] buzzes: the cell is too low. [worker] falls back on a multitool pulse."))
+		else
+			playsound(machine, 'sound/machines/defib/defib_zap.ogg', 50, TRUE)
+			worker.visible_message(span_notice("[worker] shocks [machine] with [defib]."))
 	machine.notify_revival("Your frame is being rebooted by [worker].", source = machine)
 	if(iscarbon(machine))
 		var/mob/living/carbon/carbon_machine = machine
 		carbon_machine.set_heartattack(FALSE)
+		// A frame that bled out its oil gets topped up before the reboot, or it shuts down again at once
+		if(CAN_HAVE_BLOOD(carbon_machine) && carbon_machine.blood_volume < BLOOD_VOLUME_SAFE)
+			carbon_machine.blood_volume = BLOOD_VOLUME_SAFE
+			worker.visible_message(span_notice("[worker] tops up [machine]'s oil."))
 	if(!machine.revive())
+		failed_reboots++
 		return
 	playsound(machine, 'sound/machines/chime.ogg', 50, TRUE)
-	worker.visible_message(span_notice("[worker] sends a reboot pulse through [machine]. [machine] whirs back to life!"))
-	brain.log_activity("Rebooted [machine].")
+	if(iscyborg(machine))
+		worker.visible_message(span_notice("[worker] flips [machine]'s breaker. [machine] whirs back to life!"))
+	else
+		worker.visible_message(span_notice("[machine] whirs back to life!"))
+	brain.log_activity("Rebooted [machine][defib ? " with [defib]" : ""].")
+
+/// Whether a defibrillator, or a wall mount holding one, can be taken
+/proc/amas_defib_available(atom/thing)
+	if(istype(thing, /obj/machinery/defibrillator_mount))
+		var/obj/machinery/defibrillator_mount/mount = thing
+		return !isnull(mount.defib) && !mount.clamps_locked
+	if(istype(thing, /obj/item/defibrillator))
+		return isturf(thing.loc) && is_station_level(thing.z)
+	return FALSE
+
+#undef REPAIR_DIAGNOSE
+#undef REPAIR_WELD
+#undef REPAIR_WIRE
+#undef REPAIR_FLUSH
+#undef REPAIR_GET_DEFIB
+#undef REPAIR_REBOOT

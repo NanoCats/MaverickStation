@@ -1,6 +1,6 @@
 /// The body AMAS automatons are built on. A human frame with full cybernetics, head and torso included.
 /datum/species/android/amas_automaton
-	name = "Automaton"
+	name = "AMAS Unit"
 	id = SPECIES_AMAS_AUTOMATON
 	changesource_flags = MIRROR_BADMIN
 	// Always show the real species name and lore in the examine panel. Automatons have no character prefs to fill them in.
@@ -21,15 +21,30 @@
 	)
 
 // The synth brain does not carry the traits a normal brain gives, so the frame provides them. Without these an automaton cannot pull a trigger or read.
+// The android frame it is built on is also fireproof and heatproof. Automatons are not: they catch fire and burn like a synth does.
+// They stay vacuum and cold rated, since the frontier frames are built for hull work.
+// They run on oil like synths do: they bleed it, and a medic can top it up. With no heart to stop, it needs no pump.
+// They wear underwear like synths do.
 /datum/species/android/amas_automaton/New()
 	. = ..()
-	inherent_traits = inherent_traits + list(TRAIT_ADVANCEDTOOLUSER, TRAIT_LITERATE, TRAIT_CAN_STRIP) - TRAIT_LIVERLESS_METABOLISM
+	inherent_traits = inherent_traits + list(TRAIT_ADVANCEDTOOLUSER, TRAIT_LITERATE, TRAIT_CAN_STRIP) - list(TRAIT_LIVERLESS_METABOLISM, TRAIT_NOFIRE, TRAIT_RESISTHEAT, TRAIT_NOBLOOD, TRAIT_NO_UNDERWEAR)
 
+// The head and torso match the advanced robotic limbs: dark plating with cyan lights that glow in the dark.
 /obj/item/bodypart/head/robot/android/amas_automaton
+	name = "advanced cyborg head"
+	desc = "A dark plated cyborg head built by Micron Control Systems, made to match its advanced robotic limbs."
+	icon_static = 'modular_~maverick/icons/mob/augmentation/amas_frame.dmi'
+	icon = 'modular_~maverick/icons/mob/augmentation/amas_frame.dmi'
 	bodytype = BODYTYPE_ROBOTIC | BODYTYPE_SYNTHETIC
+	is_emissive = TRUE
 
 /obj/item/bodypart/chest/robot/android/amas_automaton
+	name = "advanced cyborg torso"
+	desc = "A dark plated cyborg torso built by Micron Control Systems, made to match its advanced robotic limbs. It has space for a standard power cell."
+	icon_static = 'modular_~maverick/icons/mob/augmentation/amas_frame.dmi'
+	icon = 'modular_~maverick/icons/mob/augmentation/amas_frame.dmi'
 	bodytype = BODYTYPE_ROBOTIC | BODYTYPE_SYNTHETIC
+	is_emissive = TRUE
 
 // Robotic limbs normally survive a species change. Species limbs must not, or the old limbs stay stuck on the mob.
 /obj/item/bodypart/arm/left/robot/advanced/amas_automaton
@@ -48,8 +63,16 @@
 	bodytype = BODYTYPE_ROBOTIC | BODYTYPE_SYNTHETIC
 	change_exempt_flags = NONE
 
+// Players can pick the frame in the character editor, to make a test character that looks and examines like an AMAS unit.
+// The body alone does not make them one: AMAS only counts and commands units it built a brain for.
+// Only when the server config lists roundstart species at all. With no list, humans are the only pick, and the frame
+// must not push them out (the preference default would fall back to it).
+/datum/species/android/amas_automaton/check_roundstart_eligible()
+	return length(CONFIG_GET(keyed_list/roundstart_races)) > 0
+
+// The character editor here reads the description as a list of paragraphs. A plain string crashes it.
 /datum/species/android/amas_automaton/get_species_description()
-	return "Synthetic staff built by Micron Control Systems to fill crew shortages on the frontier."
+	return list("Synthetic staff built by Micron Control Systems to fill crew shortages on the frontier.")
 
 /datum/species/android/amas_automaton/get_species_lore()
 	return list(AMAS_AUTOMATON_FLAVOR_TEXT)
@@ -73,3 +96,9 @@
 		return FALSE
 	var/mob/living/carbon/human/human_target = target
 	return istype(human_target.dna?.species, /datum/species/android/amas_automaton)
+
+/// A shut down unit never had a soul to lose: it reads as a machine that has stopped, waiting on Robotics
+/mob/living/carbon/human/generate_death_examine_text()
+	if(!is_amas_automaton(src) || key)
+		return ..()
+	return span_deadsay("[p_They()] [p_have()] shut down; no lights, no movement. Robotics might be able to get [p_them()] running again.")

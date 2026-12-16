@@ -62,3 +62,36 @@
 	TEST_ASSERT_EQUAL(task.get_return_reason(), "damaged", "A hurt miner did not head home.")
 	TEST_ASSERT_NULL(amas_storm_on_level(automaton.z), "The test level reported a storm.")
 	qdel(task)
+
+/// A miner caught on lavaland by an ash storm waits it out indoors at the outpost instead of ending the trip
+/datum/unit_test/amas_miner_storm_shelter
+
+/datum/unit_test/amas_miner_storm_shelter/Run()
+	var/obj/docking_port/stationary/outpost = amas_find_dock("mining_away")
+	if(isnull(outpost) || !is_mining_level(outpost.z) || isnull(amas_mining_shuttle()) || isnull(amas_find_dock("mining_home")))
+		return // This map has no working lavaland run
+	var/datum/job/miner_job = SSjob.get_job_type(/datum/job/shaft_miner)
+	var/turf/start = get_turf(outpost)
+	var/mob/living/carbon/human/automaton = create_amas_automaton(start, miner_job)
+	allocated += automaton
+	var/datum/amas_brain/mining/brain = new(automaton, start, null, miner_job)
+	brain.paused = TRUE // Driven by hand below
+	var/datum/weather/storm = amas_storm_on_level(outpost.z)
+	var/datum/weather/made_storm
+	if(isnull(storm))
+		made_storm = SSweather.run_weather(/datum/weather/particle/ash_storm, outpost.z)
+		storm = made_storm
+	var/datum/amas_task/mining_trip/task = new(brain)
+	TEST_ASSERT(task.pick_target(), "A miner on lavaland in a storm found nothing to do.")
+	TEST_ASSERT_NULL(task.return_reason, "A storm sent the miner home: [task.return_reason].")
+	TEST_ASSERT(task.sheltering, "The miner did not take cover from the storm.")
+	TEST_ASSERT_NOTNULL(task.target, "The miner found no shelter at the outpost.")
+	TEST_ASSERT(!(get_area(task.target) in storm.impacted_areas), "The miner's shelter is out in the storm.")
+	// Once the storm is over it goes back to digging
+	for(var/datum/weather/other as anything in SSweather.processing.Copy())
+		if(outpost.z in other.impacted_z_levels)
+			other.end()
+	task.update_target()
+	TEST_ASSERT(!task.sheltering, "The miner kept sheltering after the storm ended.")
+	TEST_ASSERT_NOTNULL(task.dig_spot, "The miner found no rock to dig near the outpost once the storm ended.")
+	qdel(task)

@@ -218,6 +218,11 @@ GLOBAL_LIST_INIT(amas_tool_weapons, typecacheof(list(
 /datum/controller/subsystem/amas/proc/crime_seen(mob/living/offender, crime, crime_stars, atom/victim, callout)
 	if(wanted_frozen || QDELETED(offender))
 		return FALSE
+	// Animals are put down, not booked
+	if(amas_is_wildlife(offender))
+		return FALSE
+	if(!callout)
+		end_threat_pardons(offender)
 	var/list/witnesses = witnesses_of(offender, list(victim))
 	var/datum/amas_brain/closest
 	for(var/datum/amas_brain/brain as anything in witnesses)

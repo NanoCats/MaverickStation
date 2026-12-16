@@ -11,6 +11,8 @@ type Props = {
 export function OrbitTooltip(props: Props) {
   const { item, realNameDisplay } = props;
   const { extra, full_name, health, job, mind_job } = item;
+  // MAVERICK EDIT - AMAS units list their charge and task under their health
+  const amasStats = item.amas_stats;
 
   let antag;
   if ('antag' in item) {
@@ -48,6 +50,13 @@ export function OrbitTooltip(props: Props) {
                 {displayHealth}
               </LabeledList.Item>
             )}
+            {/* MAVERICK EDIT BEGIN - AMAS unit stats */}
+            {amasStats?.map(([label, value]) => (
+              <LabeledList.Item key={label} label={label}>
+                {value}
+              </LabeledList.Item>
+            ))}
+            {/* MAVERICK EDIT END */}
           </>
         )}
         {showAFK && <LabeledList.Item label="Status">Away</LabeledList.Item>}

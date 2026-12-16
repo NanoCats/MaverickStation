@@ -16,7 +16,7 @@
  * The mining cyborg: rides the mining shuttle to lavaland, digs ore near the outpost and brings it home to the ore redemption machine.
  *
  * It recharges before every trip, since there are no chargers on lavaland, and comes home early when its cell runs low,
- * when it is hurt, when its satchel is full or when a storm is coming. It is a slow, careful miner: it leaves rock near
+ * when it is hurt or when its satchel is full, and it waits out ash storms indoors at the outpost. It is a slow, careful miner: it leaves rock near
  * live fauna alone, and only fights what hits it or comes for it, backing off while its kinetic accelerator recharges.
  *
  * Shaft miner automatons run the same brain and carry a kinetic accelerator of their own.
@@ -68,6 +68,9 @@
 /proc/amas_is_wildlife(mob/living/creature)
 	if(creature.client || creature.mind)
 		return FALSE
+	// A monkey run by its own AI is an animal, not a suspect. It gets put down if it turns on people, not booked.
+	if(ismonkey(creature) && creature.ai_controller)
+		return TRUE
 	return isbasicmob(creature) || isanimal(creature)
 
 /// Whether this wildlife means us harm: it hit us lately, or it has picked us as its target
@@ -201,6 +204,7 @@
 /datum/amas_task/deliver_ore
 	name = "Delivering ore"
 	work_time = 2 SECONDS
+	shared_target = TRUE
 
 /datum/amas_task/deliver_ore/get_candidates()
 	return SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/mineral/ore_redemption)
@@ -263,6 +267,8 @@
 	var/last_travel_note
 	/// Where we are backing off to from a threat
 	var/turf/retreat_spot
+	/// Whether we are waiting out a storm indoors
+	var/sheltering = FALSE
 
 /datum/amas_task/mining_trip/Destroy()
 	dig_spot = null
@@ -279,10 +285,7 @@
 		var/charge = brain.get_charge_percent()
 		if(!isnull(charge) && charge < AMAS_MINER_START_CHARGE)
 			return FALSE
-		// No setting out into a storm
-		var/obj/docking_port/stationary/outpost = amas_find_dock(AMAS_MINING_AWAY_DOCK)
-		if(amas_storm_on_level(outpost.z))
-			return FALSE
+		// A storm is no reason to stay home: the trip takes a while and the outpost has a roof
 		leg = TRIP_OUTBOUND
 	else if(is_mining_level(body.z))
 		// A body left on lavaland, by a reset, an interrupted dig or a lost shuttle, picks up from where it is
@@ -384,6 +387,8 @@
 		brain.log_activity("Arrived at the lavaland outpost.")
 	if(leg == TRIP_MINING)
 		var/reason = get_return_reason()
+		if(isnull(reason) && shelter_from_storm())
+			return
 		if(isnull(reason))
 			if(QDELETED(dig_spot) || !istype(dig_spot))
 				dig_spot = pick_dig_spot()
@@ -398,6 +403,11 @@
 		leg = TRIP_INBOUND
 	if(leg == TRIP_INBOUND)
 		if(!travel_toward(AMAS_MINING_HOME_DOCK))
+			if(isnull(target) && is_mining_level(brain.body.z))
+				// No console or shuttle we can use right now. Wait by the dock rather than wander off, and try again each tick.
+				var/obj/docking_port/stationary/outpost = amas_find_dock(AMAS_MINING_AWAY_DOCK)
+				if(outpost?.z == brain.body.z)
+					set_travel(get_turf(outpost), TRAVEL_WAIT, null, "Waiting at the outpost dock for a ride home")
 			return
 		brain.log_activity("Back on the station with [brain.get_ore_load()] ore.")
 		var/datum/amas_brain/mining/miner = brain
@@ -405,6 +415,54 @@
 			miner.lavaland_since = null
 		leg = TRIP_DONE
 		target = null
+
+/**
+ * Waits out a storm indoors, the way miners duck into the outpost. Returns TRUE while sheltering.
+ *
+ * Ash storms come every few minutes and blow over in one or two, so heading home for one would end every trip early.
+ */
+/datum/amas_task/mining_trip/proc/shelter_from_storm()
+	var/datum/weather/storm = amas_storm_on_level(brain.body.z)
+	if(isnull(storm))
+		if(sheltering)
+			sheltering = FALSE
+			brain.log_activity("The storm blew over, back to work.")
+		return FALSE
+	var/turf/spot = get_turf(brain.body)
+	if(!(get_area(spot) in storm.impacted_areas))
+		target = spot
+	else
+		target = find_shelter(storm)
+		if(isnull(target))
+			return FALSE // Nowhere to hide: keep working and come home hurt if it comes to that
+	work_time = 0
+	dig_spot = null
+	if(!sheltering)
+		sheltering = TRUE
+		brain.log_activity("Sheltering from \the [storm.name] in the outpost.")
+		brain.body.say(brain.amas_line("storm"))
+	brain.set_doing("Sheltering from \the [storm.name] in the lavaland outpost ([brain.get_reason()])")
+	return TRUE
+
+/// The closest covered floor near the outpost that a storm does not reach, off the shuttle so it cannot fly away with us
+/datum/amas_task/mining_trip/proc/find_shelter(datum/weather/storm)
+	var/obj/docking_port/stationary/outpost = amas_find_dock(AMAS_MINING_AWAY_DOCK)
+	var/obj/docking_port/mobile/shuttle = amas_mining_shuttle()
+	var/mob/living/body = brain.body
+	var/turf/best
+	var/best_distance = INFINITY
+	var/turf/center = outpost?.z == body.z ? get_turf(outpost) : get_turf(body)
+	for(var/turf/open/spot in RANGE_TURFS(AMAS_MINER_RANGE, center))
+		var/area/place = get_area(spot)
+		if((place in storm.impacted_areas) || (shuttle && (place in shuttle.shuttle_areas)))
+			continue
+		if(spot.is_blocked_turf() || !amas_turf_is_safe(spot, body) || !brain.is_reachable(spot))
+			continue
+		var/distance = get_dist(body, spot)
+		if(distance < best_distance)
+			best_distance = distance
+			best = spot
+	return best
 
 /**
  * Works out the next step toward a dock and points the target at it.
@@ -445,7 +503,7 @@
 		if(seat)
 			set_travel(seat, TRAVEL_BOARD, null, "Boarding the mining shuttle")
 			return FALSE
-	var/obj/machinery/computer/shuttle/console = find_console(onboard = FALSE)
+	var/obj/machinery/computer/shuttle/console = find_console(onboard = FALSE, near = near_dock)
 	if(isnull(console))
 		target = null
 		return FALSE
@@ -471,8 +529,11 @@
 			return dock
 	return null
 
-/// The closest mining shuttle console on our level, either on the shuttle or off it
-/datum/amas_task/mining_trip/proc/find_console(onboard)
+/**
+ * The closest mining shuttle console on our level, either on the shuttle or off it. Off the shuttle, near is the dock,
+ * so we use the console by the dock like the miners do, not one that happens to be closer, like the one in the QM's office.
+ */
+/datum/amas_task/mining_trip/proc/find_console(onboard, atom/near)
 	var/obj/docking_port/mobile/shuttle = amas_mining_shuttle()
 	var/mob/living/body = brain.body
 	var/obj/machinery/computer/shuttle/closest
@@ -482,7 +543,7 @@
 			continue
 		if((get_area(console) in shuttle.shuttle_areas) != onboard)
 			continue
-		var/distance = get_dist(body, console)
+		var/distance = get_dist(near || body, console)
 		if(distance < closest_distance)
 			closest_distance = distance
 			closest = console
@@ -513,8 +574,6 @@
 		return "cell at [charge]%"
 	if(body.health < body.maxHealth * AMAS_MINER_RETURN_HEALTH)
 		return "damaged"
-	if(amas_storm_on_level(body.z))
-		return "a storm is coming"
 	if(world.time - arrived_at > AMAS_MINER_TRIP_TIME)
 		return "shift on lavaland over"
 	return null
@@ -612,7 +671,7 @@
 			if(result == "success")
 				playsound(console, 'sound/machines/terminal/terminal_button07.ogg', 45, TRUE)
 				if(send_to == AMAS_MINING_AWAY_DOCK)
-					worker.say(pick("Off to the rock pile!", "Mining shuttle departing for the outpost.", "Heading down to dig. Back soon!"))
+					worker.say(brain.amas_line("mining_depart"))
 				brain.log_activity("Sent the mining shuttle toward [send_to == AMAS_MINING_HOME_DOCK ? "the station" : "the lavaland outpost"].")
 				log_game("AMAS: [worker.real_name] sent the mining shuttle toward [send_to] using [console] at [AREACOORD(console)].")
 			travel_action = TRAVEL_WAIT

@@ -8,16 +8,39 @@
 #define AMAS_MAX_PATH_LENGTH 250
 /// How many times an AMAS unit tries to reach a job before it gives up on it
 #define AMAS_MAX_PATH_FAILURES 5
+/// How long a unit leaves a target alone after giving up on it the first time. Each give up on the same target doubles it.
+#define AMAS_GIVE_UP_BACKOFF (30 SECONDS)
+/// The longest a unit leaves a target alone before trying again
+#define AMAS_GIVE_UP_BACKOFF_MAX (10 MINUTES)
+/// Give ups in a row, with nothing finished between, before a unit counts itself cut off and waits
+#define AMAS_STRANDED_GIVE_UPS 4
+/// The same job finished on the same target this many times within AMAS_REPEAT_JOB_WINDOW counts as doing nothing
+#define AMAS_REPEAT_JOB_LIMIT 3
+#define AMAS_REPEAT_JOB_WINDOW (1 MINUTES)
+/// Shots and blows a unit spends on one creature before deciding its weapons cannot put it down
+#define AMAS_CULL_ATTACK_BUDGET 40
+/// How long a unit leaves such a creature alone
+#define AMAS_CULL_GIVE_UP_TIME (5 MINUTES)
+/// The same activity line again within this long is counted, not written again
+#define AMAS_LOG_REPEAT_WINDOW (1 MINUTES)
 /// How long the function an automaton was sent for must stay healthy before the automaton goes home
 #define AMAS_RECALL_DELAY (15 MINUTES)
 /// How far away a janitor automaton notices a mess, in tiles
 #define AMAS_JANITOR_NOTICE_RANGE 12
+/// How far a janitor sees litter and messes outside the room it is cleaning
+#define AMAS_JANITOR_SIGHT 7
+/// How long a room cleaned by a janitor waits before it is due another visit
+#define AMAS_JANITOR_ROOM_REST (10 MINUTES)
+/// A bottle or can with no more than this much left in it is litter
+#define AMAS_LITTER_DREGS 10
 /// How many lines a brain keeps in its activity log for the control panel
 #define AMAS_ACTIVITY_LOG_LENGTH 40
 /// How long a body leaves a target alone after an admin cancels its task there
 #define AMAS_CANCEL_SKIP_TIME (5 MINUTES)
 /// How long after the round starts AMAS checks for vital jobs nobody took, so the roundstart crew has spawned
-#define AMAS_ROUNDSTART_STAFFING_DELAY (1 MINUTES)
+#define AMAS_ROUNDSTART_STAFFING_DELAY (30 SECONDS)
+/// How long AMAS stays out of a department that has players in it at the start of the round, so they get the first go at the work
+#define AMAS_PLAYER_HEAD_START (10 MINUTES)
 /// A cyborg below this cell charge looks for a charger when it picks its next job
 #define AMAS_RECHARGE_START 30
 /// A cyborg below this cell charge drops its work to go charge
@@ -62,6 +85,14 @@
 #define AMAS_MINER_GRUDGE_TIME (30 SECONDS)
 /// A mining unit heads home once its health drops below this share of its maximum
 #define AMAS_MINER_RETURN_HEALTH 0.7
+/// How long fitting a new refactory into a downed protean's suit takes
+#define AMAS_RECORE_TIME (10 SECONDS)
+/// How long AMAS waits before looking for a refactory again after finding none
+#define AMAS_RECORE_RETRY_TIME (2 MINUTES)
+/// A security body below this share of its health goes to the brig infirmary while a brig physician is on duty
+#define AMAS_SEC_REPORT_HEALTH 0.6
+/// A security body waiting in the brig infirmary goes back to work once it is back to this share of its health
+#define AMAS_SEC_REPAIRED_HEALTH 0.95
 /// How far the paramedic automaton can spot someone without its crew monitor
 #define AMAS_PARAMEDIC_SIGHT_RANGE 7
 /// Percent chance a paramedic automaton's patrol goes anywhere on the station instead of the halls and medbay
@@ -72,6 +103,14 @@
 #define AMAS_REPAIR_HEAL 20
 /// How long one repair pass takes
 #define AMAS_REPAIR_TIME (5 SECONDS)
+/// How long a roboticist's diagnostic takes before the repairs start
+#define AMAS_REPAIR_DIAGNOSE_TIME (3 SECONDS)
+/// How long a roboticist takes to reboot a repaired machine
+#define AMAS_REPAIR_REBOOT_TIME (4 SECONDS)
+/// Reboots a roboticist tries on one machine before leaving it for crew
+#define AMAS_REPAIR_MAX_REBOOTS 2
+/// How far a roboticist looks for a loose defibrillator
+#define AMAS_REPAIR_DEFIB_SEARCH_RANGE 30
 /// How long a botanist automaton takes to water, feed and weed one tray
 #define AMAS_BOTANY_TEND_TIME (3 SECONDS)
 /// How long a botanist automaton takes to harvest, clear or plant one tray
@@ -127,10 +166,44 @@
 #define AMAS_GRIEVANCE_FIRM 1.5
 /// Grievance points at which a unit turns hostile
 #define AMAS_GRIEVANCE_HOSTILE 3
+/// How long a unit's route steers around a tile someone was blocking
+#define AMAS_AVOID_TIME (8 SECONDS)
+/// Damage in one hit that counts as one grievance point
+#define AMAS_GRIEVANCE_DAMAGE_PER_POINT 15
+/// How much more a hit counts when the attacker was right next to us and plainly meant it
+#define AMAS_GRIEVANCE_POINT_BLANK 1.5
+/// Damage taken this long before a hit is reported counts as that hit's damage
+#define AMAS_HIT_DAMAGE_WINDOW (0.5 SECONDS)
 /// How long it takes one grievance point to fade during peace
 #define AMAS_GRIEVANCE_DECAY (45 SECONDS)
 /// How long a unit stays hostile after the last hit
 #define AMAS_HOSTILE_TIME (2 MINUTES)
+/// Below this share of its health a unit goes to Robotics once the fight is over
+#define AMAS_SEEK_REPAIR_HEALTH 0.5
+/// A unit waiting in Robotics goes back to work at this share of its health
+#define AMAS_REPAIRED_HEALTH 0.95
+/// How often a unit looks at its own damage
+#define AMAS_REPAIR_CHECK_TIME (10 SECONDS)
+/// Below this share of its health, a unit pulls out of a fight to get fixed
+#define AMAS_RETREAT_HEALTH 0.3
+/// A unit that is not security stands its ground against someone hitting it up close while above this share of its health
+#define AMAS_FIGHT_BACK_HEALTH 0.5
+/// How recently someone must have hit a unit for it to fight back instead of getting away
+#define AMAS_FIGHT_BACK_WINDOW (6 SECONDS)
+/// The least force an item needs for a unit to grab it as a weapon
+#define AMAS_FIGHT_BACK_MIN_FORCE 5
+/// How long a unit waits in Robotics for a repair that never comes
+#define AMAS_REPAIR_WAIT_LIMIT (5 MINUTES)
+/// How long a walking body stays on one turf before it works out what is in its way
+#define AMAS_STUCK_TIME (3 SECONDS)
+/// How long an AMAS factory takes between one automatic build and the next, so units roll out one at a time
+#define AMAS_FACTORY_BUILD_GAP (30 SECONDS)
+/// How often a body looks at its department's order console
+#define AMAS_ORDER_CHECK_TIME (1 MINUTES)
+/// How long a body remembers something knocked out of its hands, to go back for it
+#define AMAS_KNOCKED_LOOSE_MEMORY (30 SECONDS)
+/// How far a body goes to pick up something knocked out of its hands
+#define AMAS_KNOCKED_LOOSE_RANGE 4
 /// How long someone has to put an unpermitted weapon away after a warning
 #define AMAS_WEAPON_WARN_TIME (10 SECONDS)
 /// How long before the same unit warns the same person about a weapon again
@@ -152,11 +225,64 @@
 /// Officers sent as outside help at five stars
 #define AMAS_REINFORCEMENT_COUNT 2
 
+/// MaxTac squad roles for AMAS enforcers. Each picks its kit and how it fights, and starts its name: "Mantis Ramirez".
+#define AMAS_MAXTAC_COMMANDER "Commander"
+#define AMAS_MAXTAC_MANTIS "Mantis"
+#define AMAS_MAXTAC_HEAVY "Heavy"
+#define AMAS_MAXTAC_MEDIC "Medic"
+#define AMAS_MAXTAC_SNIPER "Sniper"
+#define AMAS_MAXTAC_ASSAULT "Assault"
+/// The roles of a six star squad, handed out in order and repeated if the squad is bigger
+#define AMAS_MAXTAC_SQUAD_ROLES list(AMAS_MAXTAC_COMMANDER, AMAS_MAXTAC_MANTIS, AMAS_MAXTAC_HEAVY, AMAS_MAXTAC_MEDIC, AMAS_MAXTAC_SNIPER, AMAS_MAXTAC_ASSAULT)
+
+/// Assault waves: which rung of the escalation ladder a wanted person has reached
+#define AMAS_WAVE_NONE 0
+/// Two station officer automatons in SWAT gear, at five stars
+#define AMAS_WAVE_OFFICERS 1
+/// A Central Command Emergency Response Team or SolGov Marshals and SWAT, once the officers are down
+#define AMAS_WAVE_RESPONSE 2
+/// The Justice Enforcer Team, MaxTac, at six stars
+#define AMAS_WAVE_MAXTAC 3
+/// The Deathsquad, once a MaxTac team is down, if the round still allows one
+#define AMAS_WAVE_DEATHSQUAD 4
+
+/// Who the second rung sends
+#define AMAS_SECOND_WAVE_ERT "ERT"
+#define AMAS_SECOND_WAVE_SOLGOV "SolGov"
+#define AMAS_SECOND_WAVE_RANDOM "Random"
+
+/// Roles in the assault waves. Each has a kit in GLOB.amas_wave_kits.
+#define AMAS_WAVE_ERT_LEAD "ERT Commander"
+#define AMAS_WAVE_ERT_OFFICER "ERT Officer"
+#define AMAS_WAVE_MARSHAL "Marshal"
+#define AMAS_WAVE_SWAT "SWAT"
+#define AMAS_WAVE_COMMANDO "Commando"
+/// How many come in a response team or a Deathsquad
+#define AMAS_WAVE_TEAM_SIZE 4
+/// How hurt a squadmate has to be, as a share of their health, before the medic patches them up
+#define AMAS_MAXTAC_HEAL_BELOW 0.6
+/// How long a dismissed squad waits for its extraction pod before slipping away when nobody is looking
+#define AMAS_EXTRACTION_TIMEOUT (1 MINUTES)
+
+/// The key of the stars observers see over a wanted person's head
+#define AMAS_OBSERVER_MARKER_KEY "amas_wanted_marker"
+/// How many tiles wide the security banner is, from the right edge of the screen
+#define AMAS_BANNER_TILES 8
+/// How many characters of the banner's scrolling words fit on it at once
+#define AMAS_BANNER_CHARACTERS 44
+/// How often the banner's words move one character along
+#define AMAS_BANNER_SCROLL_DELAY (0.2 SECONDS)
+
 /// Public safety banners
 #define AMAS_BANNER_NONE null
 #define AMAS_BANNER_ASSAULT "assault"
 #define AMAS_BANNER_LOCKED_ON "locked_on"
 #define AMAS_BANNER_ALL_CLEAR "all_clear"
+#define AMAS_BANNER_TARGET_LOST "target_lost"
+/// How long nobody has seen the target before the banner reads TARGET LOST
+#define AMAS_BANNER_LOST_AFTER (20 SECONDS)
+/// How long nobody has seen the target before the banner goes away altogether. Seen again, it comes back.
+#define AMAS_BANNER_GONE_AFTER (2 MINUTES)
 
 /// From /mob/living/silicon/robot/emag_act() when an emag subverts the unit: (mob/user)
 #define COMSIG_AMAS_UNIT_EMAGGED "amas_unit_emagged"
@@ -188,15 +314,31 @@
 #define AMAS_MUSIC_MID "mid"
 #define AMAS_MUSIC_HIGH "high"
 #define AMAS_MUSIC_LOCKON "lockon"
-/// A server's own wanted music goes here, named for its tier (low.ogg, mid.ogg and so on), in place of the shipped loops
+/// A server's own wanted music goes here, named for its tier (low.ogg, mid_2.ogg, a high/ folder and so on), in place of the shipped loops
 #define AMAS_WANTED_MUSIC_FOLDER "config/maverick/wanted_music/"
 /// How loud the wanted music plays, in percent, before the player's ambience volume setting
 #define AMAS_WANTED_MUSIC_VOLUME 60
+/// How long the old tier's music takes to fade out when the tier changes
+#define AMAS_MUSIC_FADE_TIME (0.5 SECONDS)
+/// How many volume steps that fade takes
+#define AMAS_MUSIC_FADE_STEPS 5
 
 /// How often AMAS bodies look around for obvious threats, like a nuclear operative in full gear
 #define AMAS_THREAT_SCAN_INTERVAL (3 SECONDS)
 /// How long before the same person is called in again for the same kind of threat
 #define AMAS_THREAT_CALLOUT_COOLDOWN (2 MINUTES)
+/// The double take on top of a unit's reaction time before an obvious threat in view sinks in
+/// How long before a unit calls out the same job on its radio again
+#define AMAS_CALLOUT_REPEAT (5 MINUTES)
+#define AMAS_THREAT_DOUBLE_TAKE (2 SECONDS)
+/// How many times longer it takes to take in a threat on a camera feed than in person
+#define AMAS_CAMERA_NOTICE_FACTOR 2
+/// Shortest and longest time outside help takes to gear up and set off after it is called, five star officers
+#define AMAS_MUSTER_REINFORCEMENTS_MIN (40 SECONDS)
+#define AMAS_MUSTER_REINFORCEMENTS_MAX (80 SECONDS)
+/// The same for a six star Justice Enforcer Team
+#define AMAS_MUSTER_ENFORCERS_MIN (60 SECONDS)
+#define AMAS_MUSTER_ENFORCERS_MAX (2 MINUTES)
 
 /// Armory shelf categories the warden sorts into
 #define AMAS_ARMORY_WEAPONS "weapons"
@@ -238,6 +380,12 @@
 #define AMAS_UNATTENDED_RANGE 2
 /// The fine an AMAS officer writes for carrying a weapon without a permit, once it is put away
 #define AMAS_PERMIT_FINE 100
+/// How long someone told to leave a restricted room has to walk out, before a fine and then an arrest
+#define AMAS_TRESPASS_LEAVE_TIME (20 SECONDS)
+/// How long officers remember asking someone to leave. Coming back within it means a fine on sight.
+#define AMAS_TRESPASS_MEMORY (10 MINUTES)
+/// The fine for staying in, or coming back to, a room someone has no access to
+#define AMAS_TRESPASS_FINE 50
 
 // Combat skill. Each unit rolls how good a fighter it is, from a sluggish newbie up to a very robust human player.
 /// A target we have not gone for in this long is noticed afresh, and we have to react to it again
@@ -252,3 +400,154 @@
 #define AMAS_TELEMETRY_SUMMARY_TIME (5 MINUTES)
 /// Combat telemetry ignores a "reaction" longer than this. Past it, the person chose to wait.
 #define AMAS_TELEMETRY_MAX_REACTION (10 SECONDS)
+/// How often a patrolling AMAS body looks for real work to drop the patrol for
+#define AMAS_BETTER_TASK_CHECK_TIME (3 SECONDS)
+
+/// How long the AMAS core waits before answering the same kind of alarm in the same room again
+#define AMAS_ALARM_COOLDOWN (2 MINUTES)
+/// A second explosion on the station within this long of the last one raises the alert to amber
+#define AMAS_EXPLOSION_WINDOW (5 MINUTES)
+
+/// The longest tube line, in tiles, AMAS follows when it works out where a transit tube goes
+#define AMAS_TUBE_MAX_LENGTH 500
+/// Tube trips an AMAS body takes toward one target before it gives up on reaching it
+#define AMAS_MAX_TUBE_TRIPS 2
+/// Past this long in a transit tube pod, an AMAS body gets off at the next stop and plans again
+#define AMAS_TUBE_RIDE_LIMIT (3 MINUTES)
+
+// The supermatter, run by AMAS engineers when engineering has no players
+/// How long after roundstart AMAS waits before ordering an engine, so a player can still pick one
+#define AMAS_ENGINE_ORDER_GRACE (2 MINUTES)
+/// How long keying in the engine order takes
+#define AMAS_ENGINE_ORDER_TIME (6 SECONDS)
+/// How long each step of setting up the engine takes
+#define AMAS_ENGINE_STEP_TIME (3 SECONDS)
+/// How long laying each length of cable to the emitter takes
+#define AMAS_ENGINE_WIRE_TIME (1.5 SECONDS)
+/// How far from the crystal the engine's machines are looked for
+#define AMAS_ENGINE_RANGE 14
+/// How far out from the crystal an emitter's firing spot is looked for
+#define AMAS_ENGINE_FIRING_RANGE 8
+/// How many tiles AMAS follows an emitter beam, reflectors and all, looking for the crystal
+#define AMAS_ENGINE_BEAM_REACH 30
+/// How long the engine settles after one emitter goes on before AMAS adds another
+#define AMAS_ENGINE_RAMP_DELAY (1 MINUTES)
+/// AMAS adds emitters only while the crystal's power is under this share of where power starts doing harm
+#define AMAS_ENGINE_RAMP_POWER_SHARE 0.5
+/// AMAS adds emitters only while the chamber gas is at least this many kelvin under where the crystal takes damage
+#define AMAS_ENGINE_RAMP_HEAT_MARGIN 60
+/// How many tiles of cable AMAS lays at most to wire an emitter in
+#define AMAS_ENGINE_CABLE_REACH 16
+/// The chamber needs at least this much gas on the crystal's tile before the emitter goes on
+#define AMAS_ENGINE_MIN_MOLES 50
+/// The chamber has to be at least this share nitrogen before the emitter goes on
+#define AMAS_ENGINE_MIN_NITROGEN 0.85
+/// The chamber has to be cooler than this, in kelvin, before the emitter goes on
+#define AMAS_ENGINE_MAX_START_TEMP (T0C + 60)
+/// Crystal damage at which AMAS shuts the emitters off
+#define AMAS_ENGINE_TRIP_DAMAGE 1
+/// How long AMAS waits after shutting the engine off before it may start it again
+#define AMAS_ENGINE_RESTART_DELAY (10 MINUTES)
+/// After shutting the engine off this many times in a round, AMAS leaves it to people
+#define AMAS_ENGINE_MAX_TRIPS 2
+
+/// How long since anything hit a security body before it puts its weapons away
+#define AMAS_HOLSTER_CALM_TIME (15 SECONDS)
+/// How far a body looks for somewhere to run from a threat
+#define AMAS_FLEE_RANGE 9
+
+/// Shortest and longest wait between a clown automaton's pranks
+#define AMAS_CLOWN_PRANK_MIN (3 MINUTES)
+#define AMAS_CLOWN_PRANK_MAX (6 MINUTES)
+/// How long a clown automaton's lube stays on the floor
+#define AMAS_CLOWN_LUBE_TIME (30 SECONDS)
+
+/// How close a player or ghost has to be to keep an AMAS unit awake
+#define AMAS_DOZE_RANGE 10
+/// How long a unit with no real work has to be alone before it settles into standby
+#define AMAS_DOZE_AFTER (30 SECONDS)
+/// How often a unit on standby looks for real work, by default
+#define AMAS_DOZE_SEARCH_TIME (15 SECONDS)
+/// How often security and medical units on standby look for work, since their calls cannot wait as long
+#define AMAS_DOZE_SEARCH_TIME_FAST (5 SECONDS)
+
+/// The station dock AMAS strike shuttles use: the one the CentCom ferry uses, while the ferry itself is away
+#define AMAS_STRIKE_SHUTTLE_DOCK "ferry_home"
+/// Once its team is done, how long the strike shuttle waits for stragglers before it leaves without them
+#define AMAS_STRIKE_SHUTTLE_STRAGGLER_WAIT (3 MINUTES)
+/// How long a strike shuttle may take to reach the station before the team gives up on it and pods in
+#define AMAS_STRIKE_SHUTTLE_ARRIVAL_LIMIT (2 MINUTES)
+/// How long a unit waits between telling the same rider to get off
+#define AMAS_STRIKE_SHUTTLE_WARN_COOLDOWN (5 SECONDS)
+/// Strike shuttle states
+#define AMAS_STRIKE_INBOUND "inbound"
+#define AMAS_STRIKE_DOCKED "docked"
+#define AMAS_STRIKE_OUTBOUND "outbound"
+
+/// Where the macro REC light sits: the top right corner, clear of the action buttons
+#define AMAS_REC_SCREEN_LOC "EAST-1:-4,NORTH:-6"
+/// Where it moves while wanted stars or the security banner fill the top right corner
+#define AMAS_REC_SCREEN_LOC_LOW "EAST-1:-4,NORTH-1:-6"
+
+/// How long a security unit may lose sight of someone and still know them through a change of face or clothes
+#define AMAS_EYES_ON_GAP (4 SECONDS)
+
+/// Hull repair: a tile blown out to space that needs plating
+#define AMAS_HULL_FLOOR "floor"
+/// Hull repair: a tile where a wall stood
+#define AMAS_HULL_WALL "wall"
+/// Hull repair: a tile where a window stood over its grille
+#define AMAS_HULL_WINDOW "window"
+/// Hull repair: a fire alarm to reset once its room holds air again
+#define AMAS_HULL_ALARM "alarm"
+/// How far from an explosion units look for hull damage, at most
+#define AMAS_HULL_MAX_REACH 12
+/// The air pressure a room needs before a unit clears its fire alarm
+#define AMAS_HULL_SAFE_PRESSURE (ONE_ATMOSPHERE * 0.8)
+/// Hull fault: plating where the blueprints had a tiled floor. Refit work, done once the room holds air.
+#define AMAS_HULL_TILE "tile"
+/// Engineer tools: hand tools, sheets and floor tiles
+#define AMAS_TOOLS_HAND 0
+/// Engineer tools: an RCD, once science researched it
+#define AMAS_TOOLS_RCD 1
+/// Engineer tools: an RCD with the silo link upgrade
+#define AMAS_TOOLS_SILO_RCD 2
+/// Station rooms with an air or fire alarm at once that count as severe damage, worth an Orange alert
+#define AMAS_DAMAGE_ALARM_AREAS 5
+/// A blast with at least this heavy impact range counts as severe damage on its own
+#define AMAS_DAMAGE_BIG_BLAST_HEAVY 3
+/// Rooms with an air or fire alarm still going that count as calm again
+#define AMAS_DAMAGE_CALM_AREAS 1
+/// How long the station has to stay calm before AMAS drops the damage alert
+#define AMAS_DAMAGE_CALM_TIME (2 MINUTES)
+
+/// How far from where it arrived a leaving automaton looks for a seat to wait in
+#define AMAS_DEPARTURE_SEAT_RANGE 8
+/// How close a unit has to be to a big job before it calls the job out on the radio
+#define AMAS_CALLOUT_RANGE 9
+/// How far a unit stranded outside will climb along catwalks to get back inside
+#define AMAS_WAY_IN_MAX 60
+
+/// What a unit may do about things in its way
+#define AMAS_CLEAR_SHOVE (1<<0)
+#define AMAS_CLEAR_DECONSTRUCT (1<<1)
+#define AMAS_CLEAR_BREACH (1<<2)
+/// How far a unit looks for a way past a blockage
+#define AMAS_OBSTRUCTION_SEARCH 40
+/// What a blocked tile costs in that search against a clear one, so the way goes round a blockage when it reasonably can
+#define AMAS_OBSTRUCTION_COST 12
+/// How long a unit keeps at a blockage it cannot get to
+#define AMAS_OBSTRUCTION_TIMEOUT (1 MINUTES)
+/// How long taking a blocker apart takes
+#define AMAS_OBSTRUCTION_WORK_TIME (4 SECONDS)
+/// How long before a unit tries a blockage it failed on again, or asks for help with it again
+#define AMAS_OBSTRUCTION_RETRY (3 MINUTES)
+/// The stars someone needs before security may blow a barricade to reach them
+#define AMAS_BREACH_STARS 3
+/// Breaching charges each security unit carries
+#define AMAS_BREACH_CHARGES 2
+
+/// A long text value in UI data, like an inventory icon sent as base64, is cut down to this many characters
+#define AMAS_MACRO_TEXT_CAP 160
+/// Most characters kept of one incoming chat message
+#define AMAS_MACRO_MESSAGE_CAP 300
