@@ -520,3 +520,6 @@
 #define AMAS_DAMAGE_CALM_AREAS 1
 /// How long the station has to stay calm before AMAS drops the damage alert
 #define AMAS_DAMAGE_CALM_TIME (2 MINUTES)
+
+/// How far from where it arrived a leaving automaton looks for a seat to wait in
+#define AMAS_DEPARTURE_SEAT_RANGE 8

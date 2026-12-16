@@ -38,6 +38,8 @@
 	var/assignment_healthy_since
 	/// Set once we are heading home to leave the station
 	var/leaving = FALSE
+	/// The seat we are taking to leave from, if there is one near where we arrived
+	var/obj/structure/chair/departure_seat
 	/// Jobs given up on since we last went idle because we could not reach them
 	var/abandoned_tasks = 0
 	/// The department this body works for, by name. Used for department pauses and the panel filter.
@@ -115,6 +117,7 @@
 	SSamas.unregister_brain(src)
 	body = null
 	home = null
+	departure_seat = null
 	assignment = null
 	return ..()
 
@@ -447,6 +450,32 @@
 /datum/amas_brain/proc/leave_station()
 	if(QDELETED(home))
 		home = get_turf(body)
+	// A person waits for the shuttle in a seat, not in the doorway
+	if(ishuman(body) && !istype(body.buckled, /obj/structure/chair))
+		var/obj/structure/chair/seat = find_departure_seat()
+		if(seat)
+			set_doing("Taking a seat in [get_area_name(seat, TRUE)] to leave ([get_reason()])")
+			if(get_turf(body) != get_turf(seat))
+				if(get_dist(body, seat) <= 1)
+					stop_moving()
+					body.Move(get_turf(seat), get_dir(body, seat))
+				else
+					head_to(seat)
+				return
+			stop_moving()
+			seat.buckle_mob(body)
+			return
+	if(istype(body.buckled, /obj/structure/chair))
+		stop_moving()
+		if(amas_is_observed(body))
+			set_doing("Waiting in a seat to leave until nobody is looking")
+			return
+		body.buckled.unbuckle_mob(body)
+		log_game("AMAS: [body.real_name] left the station from [AREACOORD(body)].")
+		if(ishuman(body))
+			GLOB.manifest.remove(body.real_name)
+		amas_remove_body(body)
+		return
 	if(get_turf(body) != get_turf(home))
 		set_doing("Heading [iscyborg(body) ? "back to the AMAS factory" : "back to arrivals"] to leave ([get_reason()])")
 		if(get_dist(body, home) <= 1)
@@ -464,6 +493,24 @@
 	if(ishuman(body))
 		GLOB.manifest.remove(body.real_name)
 	amas_remove_body(body)
+
+/// The free seat near where we arrived that is closest to us, kept once picked so we do not dither between two
+/datum/amas_brain/proc/find_departure_seat()
+	if(!QDELETED(departure_seat) && !departure_seat.has_buckled_mobs() && get_dist(departure_seat, home) <= AMAS_DEPARTURE_SEAT_RANGE)
+		return departure_seat
+	departure_seat = null
+	var/best_distance = INFINITY
+	for(var/obj/structure/chair/seat in range(AMAS_DEPARTURE_SEAT_RANGE, get_turf(home)))
+		if(!seat.can_buckle || seat.has_buckled_mobs() || !isturf(seat.loc))
+			continue
+		var/turf/seat_turf = seat.loc
+		if(locate(/mob/living) in seat_turf)
+			continue
+		var/distance = get_dist(body, seat)
+		if(distance < best_distance && is_reachable(seat))
+			best_distance = distance
+			departure_seat = seat
+	return departure_seat
 
 /// Asks each task type, in priority order, for a job. Returns a new task or null.
 /// With stop_at_type, only the task types listed before that one are asked.
