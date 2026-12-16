@@ -12,6 +12,8 @@
 	var/mob/living/carbon/human/attacker = allocate(/mob/living/carbon/human/consistent, get_step(run_loc_floor_bottom_left, EAST))
 
 	var/obj/item/storage/toolbox/toolbox = allocate(/obj/item/storage/toolbox, run_loc_floor_bottom_left)
+	// A janitor walks about with its trash bag in hand: put it down to take up the toolbox
+	janitor.free_a_hand()
 	janitor_body.put_in_hands(toolbox)
 	TEST_ASSERT_EQUAL(janitor.fight_back_weapon(take = FALSE), toolbox, "The unit did not pick the toolbox in its hand to fight with.")
 
