@@ -201,3 +201,24 @@
 		spot.ChangeTurf(spaced[spot])
 	spaced = null
 	return ..()
+
+/// The cheat panel's standby box halts the storyteller and holds scheduled events, and unticking it rearms them
+/datum/unit_test/maverick_director_standby
+
+/datum/unit_test/maverick_director_standby/Run()
+	var/datum/maverick_cheats/cheats = GLOB.maverick_cheats
+	var/was_halted = SSgamemode.storyteller_halted
+	SSgamemode.storyteller_halted = FALSE
+	cheats.enable("director")
+	TEST_ASSERT(maverick_director_on_standby(), "Ticking storyteller standby did not put the director on standby.")
+	TEST_ASSERT(SSgamemode.storyteller_halted, "Ticking storyteller standby did not halt the storyteller.")
+	cheats.disable("director")
+	TEST_ASSERT(!maverick_director_on_standby(), "Unticking storyteller standby left the director on standby.")
+	TEST_ASSERT(!SSgamemode.storyteller_halted, "Unticking storyteller standby did not rearm the storyteller.")
+
+	// An admin halted it first: unticking the cheat leaves their halt alone
+	SSgamemode.storyteller_halted = TRUE
+	cheats.enable("director")
+	cheats.disable("director")
+	TEST_ASSERT(SSgamemode.storyteller_halted, "Unticking storyteller standby undid an admin's own halt.")
+	SSgamemode.storyteller_halted = was_halted

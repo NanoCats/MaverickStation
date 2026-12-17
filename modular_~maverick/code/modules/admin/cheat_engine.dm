@@ -5,6 +5,9 @@
  * A cheat turned on in the lobby applies when the round starts. One turned on mid-round applies right away.
  * Each cheat records exactly what it added, and turning it off takes that amount back,
  * down to zero if some was spent. Things it changed in place go back to how they were.
+ *
+ * The storyteller standby cheat is the exception to the lobby rule: it holds back roundstart antagonists too, so it
+ * takes hold the moment it is ticked, lobby or not.
  */
 
 #define CHEAT_POWER "power"
@@ -12,6 +15,7 @@
 #define CHEAT_CARGO "cargo"
 #define CHEAT_SILO "silo"
 #define CHEAT_COUNTDOWN "countdown"
+#define CHEAT_DIRECTOR "director"
 
 /// Research points the research cheat adds
 #define CHEAT_RESEARCH_POINTS 1000000
@@ -41,6 +45,8 @@ GLOBAL_DATUM_INIT(maverick_cheats, /datum/maverick_cheats, new)
 	var/countdown_set = FALSE
 	/// Timer that watches for a ready admin while the countdown cheat is on
 	var/countdown_timer
+	/// An admin had already halted the storyteller when the standby cheat went on, so turning the cheat off leaves it halted
+	var/director_halted_before = FALSE
 
 /// The cheats in panel order. Address and type are for the look of the panel only.
 /datum/maverick_cheats/proc/cheat_list()
@@ -50,6 +56,7 @@ GLOBAL_DATUM_INIT(maverick_cheats, /datum/maverick_cheats, new)
 		list("key" = CHEAT_CARGO, "name" = "Cargo budget", "address" = "0x00C4B00D", "type" = "4 Bytes", "value" = "+1,000,000 cr"),
 		list("key" = CHEAT_SILO, "name" = "Ore silo materials", "address" = "0x5110BEEF", "type" = "Array of byte", "value" = "+500 sheets each"),
 		list("key" = CHEAT_COUNTDOWN, "name" = "Skip lobby countdown (lobby only)", "address" = "0x0000600D", "type" = "Binary", "value" = "Start on ready"),
+		list("key" = CHEAT_DIRECTOR, "name" = "Storyteller on standby (no random events or antagonists)", "address" = "0x57A4DB1E", "type" = "Binary", "value" = "Standby"),
 	)
 	return cheats
 
@@ -86,7 +93,7 @@ GLOBAL_DATUM_INIT(maverick_cheats, /datum/maverick_cheats, new)
 	if(key == CHEAT_COUNTDOWN)
 		start_countdown_watch()
 		return
-	if(!SSticker.HasRoundStarted())
+	if(!SSticker.HasRoundStarted() && key != CHEAT_DIRECTOR)
 		RegisterSignal(SSticker, COMSIG_TICKER_ROUND_STARTING, PROC_REF(on_round_starting), override = TRUE)
 		return
 	apply(key, user)
@@ -148,6 +155,9 @@ GLOBAL_DATUM_INIT(maverick_cheats, /datum/maverick_cheats, new)
 				return
 			for(var/datum/material/mat as anything in silo.materials.materials.Copy())
 				silo_added[mat] += silo.materials.insert_amount_mat(CHEAT_SILO_SHEETS * SHEET_MATERIAL_AMOUNT, mat)
+		if(CHEAT_DIRECTOR)
+			director_halted_before = SSgamemode.storyteller_halted
+			SSgamemode.storyteller_halted = TRUE
 	applied[key] = TRUE
 
 /// Takes a cheat's effect back out of the game
@@ -184,6 +194,10 @@ GLOBAL_DATUM_INIT(maverick_cheats, /datum/maverick_cheats, new)
 					if(sheets_back > 0)
 						silo.materials.use_amount_mat(sheets_back, mat)
 			silo_added.Cut()
+		if(CHEAT_DIRECTOR)
+			if(!director_halted_before)
+				SSgamemode.storyteller_halted = FALSE
+			director_halted_before = FALSE
 
 /datum/maverick_cheats/proc/start_countdown_watch()
 	if(SSticker.current_state > GAME_STATE_PREGAME)
@@ -256,6 +270,19 @@ GLOBAL_DATUM_INIT(maverick_cheats, /datum/maverick_cheats, new)
 		return charge_adjust < 0 ? -charge_adjust : 0
 	return ..()
 
+/**
+ * Whether the event director is on standby. Every event director checks this before it rolls anything: the storyteller
+ * through its halt, scheduled events below, and any director Maverick adds later. Unticking the cheat rearms them all.
+ */
+/proc/maverick_director_on_standby()
+	return !!GLOB.maverick_cheats.applied[CHEAT_DIRECTOR]
+
+/// Events already scheduled wait out the standby, then fire once it is lifted
+/datum/scheduled_event/try_fire()
+	if(maverick_director_on_standby())
+		return
+	return ..()
+
 ADMIN_VERB(debug_cheats, R_DEBUG, "Debug Cheats", "Opens the Cheat Engine playtest panel.", ADMIN_CATEGORY_DEBUG)
 	GLOB.maverick_cheats.ui_interact(user.mob)
 
@@ -264,6 +291,7 @@ ADMIN_VERB(debug_cheats, R_DEBUG, "Debug Cheats", "Opens the Cheat Engine playte
 #undef CHEAT_CARGO
 #undef CHEAT_SILO
 #undef CHEAT_COUNTDOWN
+#undef CHEAT_DIRECTOR
 #undef CHEAT_RESEARCH_POINTS
 #undef CHEAT_CARGO_CREDITS
 #undef CHEAT_SILO_SHEETS
