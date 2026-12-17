@@ -269,6 +269,7 @@ SUBSYSTEM_DEF(amas)
 /datum/controller/subsystem/amas/proc/on_automaton_deleted(mob/living/carbon/human/automaton)
 	SIGNAL_HANDLER
 	automatons -= automaton
+	drop_objective_mind(automaton)
 
 /// Takes a deleted brain off its body's roster entry, so the body shows as having no brain
 /datum/controller/subsystem/amas/proc/unregister_brain(datum/amas_brain/brain)
