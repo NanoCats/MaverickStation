@@ -112,3 +112,21 @@ GLOBAL_LIST_EMPTY(cyborg_factory_fallbacks)
 	if(get_turf(spawned) != get_turf(factory))
 		spawned.forceMove(get_turf(factory))
 	factory.show_assembly(spawned)
+
+// A cyborg's model change plays a few seconds of animation after the cyborg is made. A cyborg that is
+// destroyed in that time (a unit scrapped as soon as it is built, or one blown up on the line) finished
+// the animation with no model and no tablet, and the last steps ran on nothing. They now stop there.
+/mob/living/silicon/robot/updatehealth()
+	if(QDELETED(src) || isnull(model))
+		return
+	return ..()
+
+/mob/living/silicon/robot/update_icons()
+	if(QDELETED(src) || isnull(model))
+		return
+	return ..()
+
+/mob/living/silicon/robot/logevent(string = "")
+	if(QDELETED(src))
+		return
+	return ..()
