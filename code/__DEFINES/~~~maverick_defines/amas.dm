@@ -204,6 +204,10 @@
 #define AMAS_KNOCKED_LOOSE_MEMORY (30 SECONDS)
 /// How far a body goes to pick up something knocked out of its hands
 #define AMAS_KNOCKED_LOOSE_RANGE 4
+/// How far a unit looks for clothes and gear taken off it, to put them back on
+#define AMAS_REGEAR_RANGE 5
+/// How long after the last thing was taken off a unit it waits before dressing again, so it does not grab clothes mid-job
+#define AMAS_REGEAR_DELAY (5 SECONDS)
 /// How long someone has to put an unpermitted weapon away after a warning
 #define AMAS_WEAPON_WARN_TIME (10 SECONDS)
 /// How long before the same unit warns the same person about a weapon again
@@ -327,6 +331,10 @@
 #define AMAS_THREAT_SCAN_INTERVAL (3 SECONDS)
 /// How long before the same person is called in again for the same kind of threat
 #define AMAS_THREAT_CALLOUT_COOLDOWN (2 MINUTES)
+/// How long before the same monster is called in on the radio again
+#define AMAS_MONSTER_CALLOUT_COOLDOWN (1 MINUTES)
+/// How long before a body screams at a monster again
+#define AMAS_MONSTER_SCREAM_COOLDOWN (20 SECONDS)
 /// The double take on top of a unit's reaction time before an obvious threat in view sinks in
 /// How long before a unit calls out the same job on its radio again
 #define AMAS_CALLOUT_REPEAT (5 MINUTES)
@@ -573,3 +581,20 @@
 #define ARREST_CUFF 2
 /// Taking them to a cell
 #define ARREST_ESCORT 3
+
+// Monsters the game runs when no ghost takes the role
+
+/// How many turfs a wild monster looks through when it plans a path
+#define AMAS_WILD_SEARCH_LIMIT 2500
+/// How far a wild voidwalker looks for someone to take. It sees people through walls.
+#define AMAS_VOIDWALKER_HUNT_RANGE 14
+/// How far from space someone can be for a wild voidwalker to bother dragging them out
+#define AMAS_VOIDWALKER_EXIT_RANGE 7
+/// How often a wild voidwalker with nobody in mind looks around
+#define AMAS_VOIDWALKER_SCAN_INTERVAL (3 SECONDS)
+/// How long a wild voidwalker keeps after one person before it gives up on them for a while
+#define AMAS_VOIDWALKER_HUNT_TIME (2 MINUTES)
+/// Below this share of its health, a wild voidwalker goes back to space to heal
+#define AMAS_VOIDWALKER_RETREAT_HEALTH 0.4
+/// At this share of its health, a healing wild voidwalker hunts again
+#define AMAS_VOIDWALKER_HEALED_HEALTH 0.9

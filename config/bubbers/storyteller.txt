@@ -1,5 +1,8 @@
 ## Default Storyteller. Comment out to enable voting.
-DEFAULT_STORYTELLER /datum/storyteller/extended
+## MAVERICK EDIT BEGIN - Random events are on for Maverick. Extended runs no events at all.
+#DEFAULT_STORYTELLER /datum/storyteller/extended
+DEFAULT_STORYTELLER /datum/storyteller/default
+## MAVERICK EDIT END
 
 ## Gamemode configurations
 

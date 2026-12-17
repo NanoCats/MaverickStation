@@ -411,7 +411,7 @@
 
 /// Whether a person is someone the wanted system deals with at all: a crew member, a player, or an AMAS body
 /proc/amas_is_lawful_subject(mob/living/person)
-	if(!isliving(person) || amas_is_wildlife(person))
+	if(!isliving(person) || amas_is_creature(person))
 		return FALSE
 	return ishuman(person) || iscyborg(person) || !isnull(person.mind)
 

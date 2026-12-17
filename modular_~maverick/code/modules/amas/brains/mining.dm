@@ -73,6 +73,10 @@
 		return TRUE
 	return isbasicmob(creature) || isanimal(creature)
 
+/// Whether a creature is put down rather than booked: wildlife, or a monster even with a player behind it
+/proc/amas_is_creature(mob/living/creature)
+	return amas_is_wildlife(creature) || !isnull(amas_monster_of(creature))
+
 /// Whether this wildlife means us harm: it hit us lately, or it has picked us as its target
 /datum/amas_brain/mining/proc/is_threat(mob/living/creature)
 	if(creature.stat == DEAD || !amas_is_wildlife(creature))
