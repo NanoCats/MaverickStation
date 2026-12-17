@@ -82,6 +82,7 @@
 		made_storm = SSweather.run_weather(/datum/weather/particle/ash_storm, outpost.z)
 		storm = made_storm
 	var/datum/amas_task/mining_trip/task = new(brain)
+	task.line_checked = TRUE // The boulder line is its own test, and a lavaland with one would come first here
 	TEST_ASSERT(task.pick_target(), "A miner on lavaland in a storm found nothing to do.")
 	TEST_ASSERT_NULL(task.return_reason, "A storm sent the miner home: [task.return_reason].")
 	TEST_ASSERT(task.sheltering, "The miner did not take cover from the storm.")
