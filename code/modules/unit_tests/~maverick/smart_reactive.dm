@@ -1,0 +1,96 @@
+/// Makes a bare event control for the Smart Reactive tests. Not a subtype, so it never lands in the real event pools.
+/proc/smart_reactive_test_event(name, track, list/tags = list(), weight = 10)
+	var/datum/round_event_control/event = new
+	event.name = name
+	event.track = track
+	event.tags = tags
+	event.weight = weight
+	event.earliest_start = 0
+	event.min_players = 0
+	event.max_occurrences = 100
+	return event
+
+/// The target follows the crew: more people and more appetite mean more, and one fighter keeps a floor under it
+/datum/unit_test/smart_reactive_target
+
+/datum/unit_test/smart_reactive_target/Run()
+	var/datum/smart_reactive_reading/reading = new
+	reading.headcount = 9
+	reading.appetite = 1
+	reading.readiness = 1
+	TEST_ASSERT_EQUAL(reading.target_for(1), SMART_REACTIVE_TARGET_PER_ROOT_HEAD * 3, "Target for nine neutral, ordinary crew is wrong.")
+	TEST_ASSERT_EQUAL(reading.target_for(2), SMART_REACTIVE_TARGET_PER_ROOT_HEAD * 6, "Intensity did not scale the target.")
+
+	reading.appetite = 0
+	TEST_ASSERT_EQUAL(reading.target_for(1), 0, "A crew that dislikes fighting still got a target.")
+	reading.fighter_present = TRUE
+	TEST_ASSERT_EQUAL(reading.target_for(1), SMART_REACTIVE_FIGHTER_FLOOR, "One player who wants fights did not keep the floor under the target.")
+
+/// Events are sized by track and tags, and the picker only takes events near the wanted size
+/datum/unit_test/smart_reactive_picks
+
+/datum/unit_test/smart_reactive_picks/Run()
+	var/datum/storyteller/smart_reactive/director = new
+	var/datum/round_event_control/small = smart_reactive_test_event("small", EVENT_TRACK_MODERATE)
+	var/datum/round_event_control/huge = smart_reactive_test_event("huge", EVENT_TRACK_MAJOR, list(TAG_DESTRUCTIVE))
+	var/datum/round_event_control/monster = smart_reactive_test_event("monster", EVENT_TRACK_GHOSTSET)
+	var/datum/round_event_control/hazard = smart_reactive_test_event("hazard", EVENT_TRACK_MAJOR)
+	hazard.smart_reactive_size = SMART_REACTIVE_SIZE_GHOSTSET
+
+	TEST_ASSERT_EQUAL(director.event_size(small), SMART_REACTIVE_SIZE_MODERATE, "A moderate event with no tags has the wrong size.")
+	TEST_ASSERT(director.event_size(huge) > SMART_REACTIVE_SIZE_MAJOR, "A destructive tag did not make an event bigger.")
+	TEST_ASSERT_EQUAL(director.event_size(hazard), SMART_REACTIVE_SIZE_GHOSTSET, "A hand set size was ignored.")
+	TEST_ASSERT(director.is_antag_event(monster), "A ghost role event does not count as needing a taker.")
+
+	var/list/real_pools = SSgamemode.event_pools
+	SSgamemode.event_pools = list(
+		EVENT_TRACK_MUNDANE = list(),
+		EVENT_TRACK_MODERATE = list(small),
+		EVENT_TRACK_MAJOR = list(huge, hazard),
+		EVENT_TRACK_CREWSET = list(),
+		EVENT_TRACK_GHOSTSET = list(monster),
+	)
+	for(var/i in 1 to 10)
+		var/datum/round_event_control/picked = director.pick_event(SMART_REACTIVE_SIZE_MODERATE, 5)
+		TEST_ASSERT_EQUAL(picked, small, "A small gap picked [picked?.name] instead of the small event.")
+	TEST_ASSERT_NULL(director.pick_event(1, 2), "A tiny gap picked an event far bigger than it.")
+	for(var/i in 1 to 10)
+		var/datum/round_event_control/picked = director.pick_event(SMART_REACTIVE_SIZE_GHOSTSET, 10, include_antags = FALSE)
+		TEST_ASSERT_EQUAL(picked, hazard, "Leaving out rolls still picked [picked?.name].")
+	SSgamemode.event_pools = real_pools
+
+/// A roll nobody takes is not dropped: its share comes back for a replacement of the same size, and it can come back later
+/datum/unit_test/smart_reactive_declined_roll
+
+/datum/unit_test/smart_reactive_declined_roll/Run()
+	var/datum/storyteller/smart_reactive/director = new
+	var/datum/round_event_control/declined = smart_reactive_test_event("declined", EVENT_TRACK_GHOSTSET)
+	var/datum/round_event_control/taken = smart_reactive_test_event("taken", EVENT_TRACK_GHOSTSET)
+	var/long_ago = world.time - SMART_REACTIVE_ANTAG_CHECK_DELAY - 1
+	director.pressure_ready_at = world.time + 1 HOURS
+	director.residuals += list(list("size" = 8, "at" = long_ago, "event" = declined, "antags_before" = INFINITY, "checked" = FALSE))
+	director.residuals += list(list("size" = 8, "at" = long_ago, "event" = taken, "antags_before" = INFINITY, "checked" = FALSE))
+	// The AI-run stand-in or a ghost took this one
+	taken.smart_reactive_filled_at = world.time
+
+	director.check_pending_antags()
+
+	TEST_ASSERT_EQUAL(length(director.residuals), 1, "Expected only the taken roll to stay counted.")
+	var/list/left = director.residuals[1]
+	TEST_ASSERT_EQUAL(left["event"], taken, "The taken roll was refunded instead of the declined one.")
+	TEST_ASSERT_EQUAL(director.refill_size, 8, "The declined roll's share was not kept for a replacement.")
+	TEST_ASSERT(director.pressure_ready_at <= world.time, "The replacement still waits out the cooldown.")
+	TEST_ASSERT(director.next_assessment <= world.time, "The replacement waits for the next scheduled look.")
+	TEST_ASSERT(director.declined_until[declined] > world.time, "The declined event can be picked again straight away.")
+	TEST_ASSERT(director.declined_until[declined] <= world.time + SMART_REACTIVE_DECLINED_TIME, "The declined event is left out for too long to be offered again.")
+	TEST_ASSERT(!director.can_pick(declined, 100), "The declined event can still be picked during its time out.")
+
+	// An event an admin ran is not one of ours, so nothing happens
+	var/datum/round_event_control/admin_run = smart_reactive_test_event("admin run", EVENT_TRACK_GHOSTSET)
+	TEST_ASSERT(!director.roll_not_taken(admin_run), "A roll the director never bought was refunded.")
+
+	// The hook path: a roll reported taken stays counted
+	director.residuals += list(list("size" = 4, "at" = world.time, "event" = admin_run, "antags_before" = INFINITY, "checked" = FALSE))
+	director.roll_taken(admin_run)
+	var/list/marked = director.residuals[length(director.residuals)]
+	TEST_ASSERT(marked["checked"], "A taken roll was not marked as taken.")
