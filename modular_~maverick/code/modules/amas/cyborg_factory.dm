@@ -130,3 +130,10 @@ GLOBAL_LIST_EMPTY(cyborg_factory_fallbacks)
 	if(QDELETED(src))
 		return
 	return ..()
+
+// A cyborg being deleted drops its model before it drops its tools, so a security cyborg gibbed with its gun out
+// asked a missing model which sprite to use. A cyborg with no model has no held item sprites.
+/mob/living/silicon/robot/check_held_item_sprites(obj/item/O)
+	if(isnull(model))
+		return FALSE
+	return ..()
