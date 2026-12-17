@@ -21,6 +21,8 @@
 		/datum/amas_task/clear_dead_tray,
 		/datum/amas_task/tend_tray,
 		/datum/amas_task/deliver_produce/full_bag,
+		/datum/amas_task/compost_surplus,
+		/datum/amas_task/gather_produce,
 		/datum/amas_task/plant_tray,
 		/datum/amas_task/deliver_produce,
 		/datum/amas_task/patrol,
@@ -55,6 +57,11 @@
 	if(istype(automaton) && !automaton.equip_to_storage(bag, ITEM_SLOT_BACK, indirect_action = TRUE) && !automaton.equip_to_slot_if_possible(bag, ITEM_SLOT_LPOCKET, disable_warning = TRUE) && !automaton.equip_to_slot_if_possible(bag, ITEM_SLOT_RPOCKET, disable_warning = TRUE))
 		bag.forceMove(body)
 	return bag
+
+/// Whether the bag has room for a whole harvest. A harvest that does not fit lands on the floor and stays there.
+/datum/amas_brain/botany/proc/bag_has_room(room = AMAS_BOTANY_HARVEST_ROOM)
+	var/obj/item/storage/bag/plants/bag = get_bag()
+	return length(bag.contents) + room <= bag.atom_storage.max_slots
 
 /// The produce in the bag, waiting to go to the kitchen
 /datum/amas_brain/botany/proc/carried_produce()
@@ -422,7 +429,9 @@ GLOBAL_LIST_INIT(amas_crop_words, list(
 	return amas_farm_trays(brain.body.z)
 
 /datum/amas_task/harvest_tray/needs_job(obj/machinery/hydroponics/tray)
-	return amas_tray_harvestable(tray)
+	var/datum/amas_brain/botany/botanist = brain
+	// A ripe plant keeps until there is room for what it gives
+	return amas_tray_harvestable(tray) && (!istype(botanist) || botanist.bag_has_room())
 
 /datum/amas_task/harvest_tray/describe()
 	var/obj/machinery/hydroponics/tray = target
@@ -664,6 +673,7 @@ GLOBAL_LIST_INIT(amas_crop_words, list(
 			break
 		// Anything the fridge refuses would keep us coming back, so it goes on the floor for the crew
 		if(!fridge.can_load_item(produce))
+			produce.amas_left_out = TRUE
 			produce.forceMove(worker.drop_location())
 			continue
 		if(fridge.load(produce, worker))
@@ -675,6 +685,97 @@ GLOBAL_LIST_INIT(amas_crop_words, list(
 	worker.visible_message(span_notice("[worker] loads [fridge] with fresh produce."))
 	brain.log_activity("Put [loaded] produce in [fridge] in [get_area_name(fridge, TRUE)].")
 	botanist.check_requests(fridge)
+
+/// Set on produce a fridge would not take, which was left out for the crew. It is not picked up again.
+/obj/item/food/grown/var/amas_left_out = FALSE
+
+/**
+ * Picks up produce lying loose in hydroponics, like a harvest that spilled or a pile someone left, so it goes to the
+ * kitchen or the biogenerator instead of rotting on the floor.
+ */
+/datum/amas_task/gather_produce
+	name = "Picking up produce"
+	work_time = 1 SECONDS
+
+/datum/amas_task/gather_produce/get_candidates()
+	var/datum/amas_brain/botany/botanist = brain
+	if(!istype(botanist) || !botanist.bag_has_room(1))
+		return list()
+	var/list/found = list()
+	for(var/obj/item/food/grown/produce in view(AMAS_JANITOR_NOTICE_RANGE, brain.body))
+		found += produce
+	return found
+
+/datum/amas_task/gather_produce/needs_job(obj/item/food/grown/produce)
+	return !produce.amas_left_out && isturf(produce.loc) && amas_in_hydroponics(produce)
+
+/datum/amas_task/gather_produce/describe()
+	return "picking up produce in [get_area_name(target, TRUE)]"
+
+/datum/amas_task/gather_produce/do_job(mob/living/worker)
+	var/datum/amas_brain/botany/botanist = brain
+	if(!istype(botanist))
+		return
+	var/obj/item/storage/bag/plants/bag = botanist.get_bag()
+	var/bagged = 0
+	for(var/obj/item/food/grown/produce in range(1, worker))
+		if(!needs_job(produce))
+			continue
+		if(!bag.atom_storage.attempt_insert(produce, worker, messages = FALSE))
+			break
+		bagged++
+	if(!bagged)
+		return
+	worker.visible_message(span_notice("[worker] gathers [bagged == 1 ? "a piece" : "[bagged] pieces"] of produce off the floor."))
+	brain.log_activity("Picked up [bagged] produce in [get_area_name(worker, TRUE)].")
+
+/**
+ * With every produce fridge full, the surplus goes into the biogenerator, the way a botanist turns extra crops into
+ * biomass for nutrients and supplies. The bag then has room for the next harvest.
+ */
+/datum/amas_task/compost_surplus
+	name = "Composting surplus produce"
+	work_time = AMAS_BOTANY_WORK_TIME
+
+/datum/amas_task/compost_surplus/get_candidates()
+	var/datum/amas_brain/botany/botanist = brain
+	if(!istype(botanist) || length(botanist.carried_produce()) < AMAS_BOTANY_FULL_BAG)
+		return list()
+	// Food that still fits in a fridge goes there first
+	for(var/obj/machinery/smartfridge/fridge as anything in amas_produce_fridges(brain.body.z))
+		if(!fridge.machine_stat && fridge.visible_items() < fridge.max_n_of_items && brain.is_reachable(fridge))
+			return list()
+	var/list/found = list()
+	for(var/obj/machinery/biogenerator/biogen as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/biogenerator))
+		if(is_station_level(biogen.z) && amas_in_hydroponics(biogen))
+			found += biogen
+	return found
+
+/datum/amas_task/compost_surplus/needs_job(obj/machinery/biogenerator/biogen)
+	return !biogen.machine_stat && !biogen.panel_open && biogen.get_content_count() < biogen.max_items
+
+/datum/amas_task/compost_surplus/describe()
+	return "putting surplus produce in [target || "the biogenerator"] in [get_area_name(target, TRUE)]"
+
+/datum/amas_task/compost_surplus/do_job(mob/living/worker)
+	var/datum/amas_brain/botany/botanist = brain
+	var/obj/machinery/biogenerator/biogen = target
+	if(!istype(botanist) || !istype(biogen) || !needs_job(biogen))
+		return
+	var/fed = 0
+	for(var/obj/item/food/grown/produce as anything in botanist.carried_produce())
+		if(biogen.get_content_count() >= biogen.max_items)
+			break
+		produce.forceMove(biogen)
+		fed++
+	if(!fed)
+		return
+	biogen.get_content_count()
+	if(!biogen.processing)
+		biogen.start_process()
+	SStgui.update_uis(biogen)
+	worker.visible_message(span_notice("[worker] tips surplus produce into [biogen] and starts it up."))
+	brain.log_activity("Put [fed] surplus produce in [biogen]: the produce fridges are full.")
 
 #undef BOTANY_FETCH_SEED
 #undef BOTANY_PLANT_SEED
