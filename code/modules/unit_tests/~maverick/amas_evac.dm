@@ -74,6 +74,7 @@
 		TEST_ASSERT(by_a_bed, "The doctor's post is not beside the shuttle infirmary.")
 	var/mob/living/carbon/human/patient = amas_test_person(aboard, "Patient Test")
 	allocated += patient
+	patient.mind_initialize()
 	patient.adjust_brute_loss(60)
 	TEST_ASSERT(amas_needs_treatment(patient), "The test patient did not need treatment.")
 	medic_post.look_for_patients()
