@@ -10967,6 +10967,7 @@
 #include "modular_~maverick\code\modules\robotics_surgery_tray\robotics_surgery_tray.dm"
 #include "modular_~maverick\code\modules\security\armory_shotguns.dm"
 #include "modular_~maverick\code\modules\security\fine_evasion.dm"
+#include "modular_~maverick\code\modules\security\wanted_status.dm"
 #include "modular_~maverick\code\modules\surgery\reviver_rework.dm"
 #include "modular_~maverick\code\modules\surgery\synth_self_surgery.dm"
 #include "modular_~maverick\code\modules\synths\power_cord_optional.dm"

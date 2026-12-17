@@ -106,6 +106,7 @@ ADMIN_VERB(amas_control_panel, R_DEBUG, "AMAS Control Panel", "See every AMAS bo
 			tool_entry(/datum/admin_verb/amas_freeze_wanted, SSamas.wanted_frozen ? "Frozen: no charges, no chases" : "Running"),
 			tool_entry(/datum/admin_verb/amas_security_banner, SSamas.banner_override ? "Forced by an admin" : "Automatic"),
 			tool_entry(/datum/admin_verb/amas_track_down_time, "[DisplayTimeText(SSamas.track_down_time)]"),
+			tool_entry(/datum/admin_verb/amas_lift_irredeemable),
 		)),
 		list("name" = "Combat tuning", "tools" = list(
 			tool_entry(/datum/admin_verb/amas_combat_skill),
@@ -366,6 +367,7 @@ ADMIN_VERB(amas_control_panel, R_DEBUG, "AMAS Control Panel", "See every AMAS bo
 		/datum/admin_verb/amas_freeze_wanted,
 		/datum/admin_verb/amas_security_banner,
 		/datum/admin_verb/amas_track_down_time,
+		/datum/admin_verb/amas_lift_irredeemable,
 		/datum/admin_verb/amas_combat_skill,
 		/datum/admin_verb/amas_combat_telemetry,
 		/datum/admin_verb/amas_interaction_telemetry,

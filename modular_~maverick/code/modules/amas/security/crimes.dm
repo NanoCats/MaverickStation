@@ -228,7 +228,7 @@ GLOBAL_LIST_INIT(amas_tool_weapons, typecacheof(list(
 	for(var/datum/amas_brain/brain as anything in witnesses)
 		if(istype(brain, /datum/amas_brain/security) && !brain.emag_master_ref)
 			var/datum/amas_wanted/entry = get_or_make_wanted(offender)
-			entry.add_charge(crime, crime_stars, brain.body.real_name)
+			entry.add_charge(crime, crime_stars, brain.body.real_name, offender)
 			entry.seen(offender)
 			if(callout)
 				security_radio(brain.body, "[callout] in [get_area_name(offender, TRUE)]!")

@@ -75,7 +75,7 @@
 /datum/amas_brain/security/warden/proc/camera_saw(mob/living/offender, crime, crime_stars, callout)
 	var/obj/machinery/camera/camera = current_camera()
 	var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(offender)
-	entry.add_charge(crime, crime_stars, "[body.real_name] on camera")
+	entry.add_charge(crime, crime_stars, "[body.real_name] on camera", offender)
 	entry.seen(offender)
 	var/place = get_area_name(offender, TRUE)
 	if(callout)

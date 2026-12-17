@@ -22,6 +22,11 @@
 	/// Set when the core has been knocked offline
 	var/dead = FALSE
 
+/obj/machinery/amas_ai_core/Destroy()
+	if(SSamas.ai_core == src)
+		SSamas.ai_core = null
+	return ..()
+
 /obj/machinery/amas_ai_core/examine(mob/user)
 	. = ..()
 	if(dead)

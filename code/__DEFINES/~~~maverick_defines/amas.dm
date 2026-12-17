@@ -527,6 +527,10 @@
 #define AMAS_CALLOUT_RANGE 9
 /// How far a unit stranded outside will climb along catwalks to get back inside
 #define AMAS_WAY_IN_MAX 60
+/// How far from the boulder retrieval matrix a miner looks for the switch of its conveyor
+#define AMAS_BOULDER_SWITCH_RANGE 6
+/// How many floor tiles a station room has to reach without crossing space to count as part of the station proper
+#define AMAS_MAINLAND_SIZE 300
 
 /// What a unit may do about things in its way
 #define AMAS_CLEAR_SHOVE (1<<0)

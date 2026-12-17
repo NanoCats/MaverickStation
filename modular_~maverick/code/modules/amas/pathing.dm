@@ -341,7 +341,11 @@
 /// Plans the climb back inside when we stand outside the station and a route failed. Returns TRUE if there is one.
 /datum/amas_brain/proc/plan_way_in()
 	var/turf/here = get_turf(body)
-	if(isnull(here) || length(way_in) || !istype(get_area(here), /area/space))
+	if(isnull(here) || length(way_in))
+		return FALSE
+	// Out in space, or in a hut like Delta's Space Observatory that only a catwalk joins to the station
+	var/area/place = get_area(here)
+	if(!istype(place, /area/space) && !(istype(place, /area/station) && !amas_station_mainland(here)))
 		return FALSE
 	var/list/turf/found = amas_eva_way_in(here, unbolt = issilicon(body))
 	if(!length(found))
@@ -401,11 +405,11 @@
 		var/turf/current = queue[index++]
 		for(var/direction in GLOB.cardinals)
 			var/turf/next = get_step(current, direction)
-			if(isnull(next) || came_from[next] || !amas_eva_walkable(next, unbolt = unbolt))
+			if(isnull(next) || came_from[next] || !amas_eva_walkable(next, unbolt = unbolt, from = current))
 				continue
 			came_from[next] = current
 			depth[next] = depth[current] + 1
-			if(!isspaceturf(next) && istype(get_area(next), /area/station) && isnull(locate(/obj/machinery/door) in next))
+			if(!isspaceturf(next) && isnull(locate(/obj/machinery/door) in next) && amas_station_mainland(next))
 				var/list/path = list()
 				var/turf/step_back = next
 				while(step_back != from)
@@ -415,3 +419,56 @@
 			if(depth[next] < max_length)
 				queue += next
 	return null
+
+/// Whether a station floor tile joins up with the rest of the station without crossing space, by tile
+GLOBAL_LIST_EMPTY(amas_mainland_tiles)
+/// When the tiles above were last forgotten, since walls and floors change during a round
+GLOBAL_VAR_INIT(amas_mainland_since, 0)
+
+/**
+ * Whether a station floor tile is part of the station proper: it reaches at least AMAS_MAINLAND_SIZE floor tiles
+ * through rooms and doors without crossing space. A hut out on a catwalk, like Delta's Space Observatory, is station
+ * ground but no way back inside, since the station's route finder can go nowhere from it. So is a nook walled in by
+ * a machine. Remembered per tile for a few minutes.
+ */
+/proc/amas_station_mainland(turf/spot)
+	if(!istype(get_area(spot), /area/station) || isspaceturf(spot) || !isopenturf(spot))
+		return FALSE
+	if(world.time - GLOB.amas_mainland_since > 5 MINUTES)
+		GLOB.amas_mainland_tiles.Cut()
+		GLOB.amas_mainland_since = world.time
+	var/known = GLOB.amas_mainland_tiles[spot]
+	if(!isnull(known))
+		return known
+	var/list/seen = list()
+	seen[spot] = TRUE
+	var/list/queue = list(spot)
+	var/index = 1
+	var/mainland = FALSE
+	while(index <= length(queue) && !mainland)
+		var/turf/current = queue[index++]
+		for(var/direction in GLOB.cardinals)
+			var/turf/next = get_step(current, direction)
+			if(isnull(next) || seen[next])
+				continue
+			seen[next] = TRUE
+			if(!amas_mainland_floor(next))
+				continue
+			queue += next
+			if(length(queue) >= AMAS_MAINLAND_SIZE)
+				mainland = TRUE
+				break
+	// Everything the search went through is on the same side of space as where it started
+	for(var/turf/reached as anything in queue)
+		GLOB.amas_mainland_tiles[reached] = mainland
+	return mainland
+
+/// Whether a person could get across a tile inside the station: open floor, not space, nothing fixed and solid on it but doors, railings and what can be climbed over
+/proc/amas_mainland_floor(turf/spot)
+	if(!isopenturf(spot) || isspaceturf(spot) || spot.density)
+		return FALSE
+	for(var/atom/movable/thing as anything in spot)
+		if(!thing.density || !thing.anchored || ismob(thing) || (thing.flags_1 & ON_BORDER_1) || istype(thing, /obj/machinery/door) || HAS_TRAIT(thing, TRAIT_CLIMBABLE))
+			continue
+		return FALSE
+	return TRUE

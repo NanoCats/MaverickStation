@@ -65,9 +65,8 @@
 	)
 	target.crimes += evasion
 
-	if(target.wanted_status != WANTED_ARREST && target.wanted_status != WANTED_PRISONER)
-		target.wanted_status = WANTED_ARREST
-		update_matching_security_huds(target.name)
+	if(target.wanted_status != WANTED_PRISONER)
+		set_wanted_status(target, WANTED_ARREST, "Fine evasion")
 
 	log_game("[target.name]'s citation '[name]' went unpaid ([fine][MONEY_SYMBOL] owed) and was elevated to fine evasion.")
 	send_evasion_message(target.name, "Your fine for '[name]' has gone unpaid for too long and has elevated to arrest status, please surrender yourself to security at your convenience.")

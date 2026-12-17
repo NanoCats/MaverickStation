@@ -18,6 +18,8 @@
 	var/team_since = 0
 	/// world.time the team called for this person sets off, while it is still gearing up, or 0
 	var/muster_until = 0
+	/// The timer that sends the mustering team, so it goes away with this entry
+	var/muster_timer
 
 /datum/controller/subsystem/amas
 	/// Set while a locked-on target was taken down, until this world.time: the ALL CLEAR banner shows
@@ -163,11 +165,13 @@
 		return
 	entry.muster_until = world.time + wait
 	note_squad(entry, "mustering, sets off in [DisplayTimeText(wait)]")
-	addtimer(CALLBACK(src, PROC_REF(muster_done), entry, send), wait)
+	deltimer(entry.muster_timer)
+	entry.muster_timer = addtimer(CALLBACK(src, PROC_REF(muster_done), entry, send), wait, TIMER_STOPPABLE)
 
 /datum/controller/subsystem/amas/proc/muster_done(datum/amas_wanted/entry, datum/callback/send)
 	if(QDELETED(entry))
 		return
+	entry.muster_timer = null
 	entry.muster_until = 0
 	if(!entry.active || entry.jailed || !entry.stars)
 		return

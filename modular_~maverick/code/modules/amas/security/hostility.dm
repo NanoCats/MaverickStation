@@ -249,7 +249,7 @@
 		return
 	if(officer && !emag_master_ref)
 		var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(offender)
-		entry.add_charge(crime, crime_stars, body.real_name)
+		entry.add_charge(crime, crime_stars, body.real_name, offender)
 		entry.seen(offender)
 		return
 	if(can_work())
