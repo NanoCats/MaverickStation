@@ -179,7 +179,7 @@
 	if(!IS_UNCONSCIOUS_OR_CRIT(target) && target.mob_mood?.sanity >= SANITY_NEUTRAL)
 		target.adjust_organ_loss(ORGAN_SLOT_BRAIN, 10)
 		return
-	target.adjust_organ_loss(ORGAN_SLOT_BRAIN, 20) // BUBBER EDIT CHANGE - was 25
+	target.adjust_organ_loss(ORGAN_SLOT_BRAIN, 25) // MAVERICK EDIT - restore TG heretic
 
 /datum/heretic_knowledge/spell/moon_ringleader
 	name = "Ringleaders Rise"

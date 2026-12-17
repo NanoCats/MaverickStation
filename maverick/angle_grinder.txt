@@ -47,3 +47,16 @@ modular_zubbers/code/modules/mob/living/carbon/human/species_types/shadekin.dm
 # Quirks leadership cut: Hydra Heads (no sprites back it up) and Jerk (always on, and players end up apologizing for it).
 modular_skyrat/modules/hydra/code/neutral.dm
 modular_zubbers/code/datums/quirks/positive_quirks/defensive.dm
+
+# Bubberstation's "Acolyte" rework of the heretic. MaverickStation runs TG's full heretic instead (veto in maverick/upstream_vetoes.md).
+# The irreality collar (antimagic_collar.dm) and the spell flag it uses (spells.dm) stay.
+modular_zubbers/code/modules/antagonists/heretic/heretic_antag.dm
+modular_zubbers/code/modules/antagonists/heretic/heretic_focus.dm
+modular_zubbers/code/modules/antagonists/heretic/influences.dm
+modular_zubbers/code/modules/antagonists/heretic/mansus_grasp.dm
+modular_zubbers/code/modules/antagonists/heretic/telecomms.dm
+modular_zubbers/code/modules/antagonists/heretic/transmutation_rune.dm
+modular_zubbers/code/modules/antagonists/heretic/knowledge/*.dm
+modular_zubbers/code/modules/antagonists/heretic/mobs/*.dm
+modular_zubbers/code/modules/antagonists/heretic/objectives/*.dm
+modular_zubbers/code/modules/antagonists/heretic/paths/*.dm
