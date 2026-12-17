@@ -290,3 +290,26 @@
 		qdel(member)
 	SSamas.pending_alert_level = null
 	SSsecurity_level.set_level(SEC_LEVEL_GREEN)
+
+/// The AMAS factory's assembly sparks touch nothing, so they cannot light plasma
+/datum/unit_test/amas_factory_sparks
+	var/touches = 0
+
+/datum/unit_test/amas_factory_sparks/Run()
+	var/turf/spot = run_loc_floor_bottom_left
+	RegisterSignal(spot, COMSIG_ATOM_TOUCHED_SPARKS, PROC_REF(on_touched))
+	var/obj/effect/particle_effect/sparks/real = new(spot)
+	qdel(real)
+	TEST_ASSERT(touches > 0, "A real spark did not touch its tile, so this test cannot see sparks.")
+	touches = 0
+	var/obj/effect/particle_effect/sparks/cosmetic/shown = new(spot)
+	qdel(shown)
+	TEST_ASSERT_EQUAL(touches, 0, "The factory's cosmetic sparks touched their tile.")
+	var/datum/effect_system/basic/spark_spread/cosmetic/spread = new(spot, 3, FALSE)
+	TEST_ASSERT_EQUAL(spread.effect_type, /obj/effect/particle_effect/sparks/cosmetic, "The cosmetic spread makes real sparks.")
+	qdel(spread)
+	UnregisterSignal(spot, COMSIG_ATOM_TOUCHED_SPARKS)
+
+/datum/unit_test/amas_factory_sparks/proc/on_touched(datum/source, obj/effect/particle_effect/sparks/spark)
+	SIGNAL_HANDLER
+	touches++
