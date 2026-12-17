@@ -94,3 +94,34 @@
 	director.roll_taken(admin_run)
 	var/list/marked = director.residuals[length(director.residuals)]
 	TEST_ASSERT(marked["checked"], "A taken roll was not marked as taken.")
+
+/// A pick that is refunded because it can't run when it fires gets replaced with something of the same size
+/datum/unit_test/smart_reactive_refunded_pick
+
+/datum/unit_test/smart_reactive_refunded_pick/Run()
+	var/datum/storyteller/smart_reactive/director = new
+	var/datum/storyteller/old_storyteller = SSgamemode.storyteller
+	SSgamemode.storyteller = director
+	var/datum/round_event_control/too_big = smart_reactive_test_event("too big", EVENT_TRACK_MODERATE)
+	too_big.min_players = 1000 // never enough crew, so it is refunded when it fires
+	director.pressure_ready_at = world.time + 1 HOURS
+	var/list/entry = list("size" = 6, "at" = world.time, "event" = too_big, "antags_before" = 0, "checked" = TRUE)
+	director.residuals += list(entry)
+
+	// An admin's own refund is left alone
+	var/datum/scheduled_event/admin_refund = new(too_big, world.time, 0)
+	admin_refund.smart_reactive_entry = entry
+	SSgamemode.refund_scheduled_event(admin_refund)
+	TEST_ASSERT_EQUAL(length(director.residuals), 1, "An admin's refund freed the pick's share of the target.")
+	TEST_ASSERT_EQUAL(director.refill_size, 0, "An admin's refund asked for a replacement.")
+
+	// A refund from a failed run frees the share and asks for a replacement right away
+	var/datum/scheduled_event/failed = new(too_big, world.time, 0)
+	failed.smart_reactive_entry = entry
+	failed.try_fire()
+	SSgamemode.storyteller = old_storyteller
+
+	TEST_ASSERT_EQUAL(length(director.residuals), 0, "The refunded pick still counts toward the target.")
+	TEST_ASSERT_EQUAL(director.refill_size, 6, "The refunded pick was not queued for a replacement of the same size.")
+	TEST_ASSERT(director.next_assessment <= world.time, "The replacement waits for the next scheduled look.")
+	TEST_ASSERT(director.pressure_ready_at <= world.time, "The replacement still waits out the cooldown.")

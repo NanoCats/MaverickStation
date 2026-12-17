@@ -148,7 +148,7 @@
 	if(!SSticker.HasRoundStarted() || world.time - SSticker.round_start_time < 5 MINUTES)
 		return
 	var/list/choices = list()
-	var/pop = SSgamemode.get_correct_popcount()
+	var/pop = event_population()
 	for(var/datum/round_event_control/event as anything in SSgamemode.event_pools[EVENT_TRACK_MUNDANE])
 		if(!is_ambient(event) || !can_pick(event, pop))
 			continue
@@ -216,6 +216,18 @@
 /datum/storyteller/smart_reactive/proc/is_antag_event(datum/round_event_control/event)
 	return event.track == EVENT_TRACK_CREWSET || event.track == EVENT_TRACK_GHOSTSET || (TAG_CREW_ANTAG in event.tags) || (TAG_TEAM_ANTAG in event.tags)
 
+/**
+ * The population events are checked against. Midround this is the active crew count, the same number a scheduled event
+ * checks again when it fires, so nothing is picked that will be refunded half a minute later for being under its player
+ * minimum. Before the round it is the ready players.
+ */
+/datum/storyteller/smart_reactive/proc/event_population()
+	if(!SSticker.HasRoundStarted())
+		return SSgamemode.get_correct_popcount()
+	if(!SSgamemode.pop_data_cached)
+		SSgamemode.update_crew_infos()
+	return SSgamemode.active_crew
+
 /datum/storyteller/smart_reactive/proc/can_pick(datum/round_event_control/event, pop)
 	if(isnull(event) || repetition_weight(event) <= 0)
 		return FALSE
@@ -229,7 +241,7 @@
  * is taken. Nothing over max_size is ever picked. Combat events weigh more for a crowd that wants fights.
  */
 /datum/storyteller/smart_reactive/proc/pick_event(wanted, max_size, include_antags = TRUE, roundstart = FALSE)
-	var/pop = SSgamemode.get_correct_popcount()
+	var/pop = event_population()
 	var/low = wanted * SMART_REACTIVE_WINDOW_LOW
 	var/high = min(wanted * SMART_REACTIVE_WINDOW_HIGH, max_size)
 	var/appetite = reading ? reading.appetite : 1
@@ -268,12 +280,19 @@
 /datum/storyteller/smart_reactive/proc/buy(datum/round_event_control/event, reason)
 	var/size = event_size(event)
 	bought_count++
+	var/list/entry
+	if(!is_ambient(event))
+		entry = list("size" = size, "at" = world.time, "event" = event, "antags_before" = length(GLOB.current_living_antags), "checked" = !is_antag_event(event))
+		residuals += list(entry)
 	if(event.roundstart && !SSticker.HasRoundStarted())
 		SSgamemode.TriggerEvent(event)
 	else
 		SSgamemode.schedule_event(event, SMART_REACTIVE_FIRE_DELAY, 0)
-	if(!is_ambient(event))
-		residuals += list(list("size" = size, "at" = world.time, "event" = event, "antags_before" = length(GLOB.current_living_antags), "checked" = !is_antag_event(event)))
+		// Tag the scheduled event, so a refund when it fails to run can free up its share of the target
+		var/scheduled_count = length(SSgamemode.scheduled_events)
+		var/datum/scheduled_event/scheduled = scheduled_count ? SSgamemode.scheduled_events[scheduled_count] : null
+		if(entry && scheduled?.event == event)
+			scheduled.smart_reactive_entry = entry
 	note("Picked [event.name] (size [size]). [reason].")
 	message_admins("Smart Reactive picked [event.name] (size [size]). [reason].")
 	log_dynamic("Smart Reactive picked [event.name] (size [size]). [reason].")
@@ -324,11 +343,11 @@
  * target comes back, the next assessment runs right away and buys something of the same size, and the event itself
  * is only left out for a while, so it can be offered again later in the shift.
  */
-/datum/storyteller/smart_reactive/proc/roll_not_taken(datum/round_event_control/event, list/entry)
+/datum/storyteller/smart_reactive/proc/roll_not_taken(datum/round_event_control/event, list/entry, why = "Nobody took")
 	if(isnull(entry))
 		entry = pending_entry(event)
-	if(isnull(entry))
-		return FALSE // Not one of ours, an admin ran it
+	if(isnull(entry) || !(entry in residuals))
+		return FALSE // Not one of ours (an admin ran it), or already handled
 	residuals -= list(entry)
 	if(event)
 		declined_until[event] = world.time + SMART_REACTIVE_DECLINED_TIME
@@ -336,9 +355,9 @@
 	refill_for = event ? event.name : "an event"
 	pressure_ready_at = world.time
 	next_assessment = world.time
-	note("Nobody took [refill_for]. Its share of the target is free again, and the next pick replaces it with something of size [entry["size"]]. It can be offered again in [DisplayTimeText(SMART_REACTIVE_DECLINED_TIME)].")
-	message_admins("Smart Reactive: nobody took [refill_for]. Picking a replacement of the same size.")
-	log_dynamic("Smart Reactive: nobody took [refill_for]. Picking a replacement of size [entry["size"]].")
+	note("[why] [refill_for]. Its share of the target is free again, and the next pick replaces it with something of size [entry["size"]]. It can be offered again in [DisplayTimeText(SMART_REACTIVE_DECLINED_TIME)].")
+	message_admins("Smart Reactive: [LOWER_TEXT(why)] [refill_for]. Picking a replacement of the same size.")
+	log_dynamic("Smart Reactive: [LOWER_TEXT(why)] [refill_for]. Picking a replacement of size [entry["size"]].")
 	return TRUE
 
 /datum/storyteller/smart_reactive/proc/note(text)

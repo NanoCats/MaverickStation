@@ -552,6 +552,7 @@
 		directory: function () { byond("character_directory=1"); },
 		setup: function () { byond("character_setup=1"); },
 		options: function () { byond("game_options=1"); },
+		fight: function () { byond("fight_settings=1"); },
 		antag: function () { byond("toggle_antag=1"); },
 		servers: function () { byond("server_swap=1"); },
 		traits: function () { byond("job_traits=1"); },
@@ -573,7 +574,7 @@
 
 	var WINDOWS = {
 		station: {
-			title: "station.exe", icon: "station", w: 190, h: 172,
+			title: "station.exe", icon: "station", w: 190, h: 181,
 			x: function () { return Math.round(stage_w / 2 - 120); }, y: 12,
 			build: build_station,
 		},
@@ -862,6 +863,7 @@
 		el("hr", null, menu);
 		station_refs.setup = item("", "setup");
 		item("GAME OPTIONS", "options");
+		item("FIGHT SETTINGS", "fight");
 		station_refs.antag = item("", "antag");
 		if (C.servers || C.traits || C.polls) {
 			el("hr", null, menu);
@@ -1393,6 +1395,7 @@
 			{ id: "observe", label: "Observe", icon: "observe", open: ACTIONS.observe },
 			{ id: "setup", label: "Setup Character", icon: "setup", open: ACTIONS.setup },
 			{ id: "options", label: "Game Options", icon: "options", open: ACTIONS.options },
+			{ id: "fight", label: "Fight Settings", icon: "fight", open: ACTIONS.fight },
 			{ id: "directory", label: "Personnel Files", icon: "directory", open: ACTIONS.directory },
 			{ id: "amp", label: "SpaceAmp", icon: "music", open: function () { open_window("amp"); } },
 			{ id: "paint", label: "MSpacePaint", icon: "paint", open: function () { open_window("paint"); } },
@@ -1685,6 +1688,7 @@
 		item("observe", "Observe", ACTIONS.observe);
 		item("setup", "Setup Character", ACTIONS.setup);
 		item("options", "Game Options", ACTIONS.options);
+		item("fight", "Fight Settings", ACTIONS.fight);
 		if (C.servers) {
 			item("servers", "Swap Servers", ACTIONS.servers);
 		}

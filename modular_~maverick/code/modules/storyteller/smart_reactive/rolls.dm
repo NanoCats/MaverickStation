@@ -13,7 +13,7 @@
 	var/smart_reactive_filled_at = 0
 
 /// The running Smart Reactive director, or null when another storyteller runs
-/proc/smart_reactive_director()
+/proc/smart_reactive_director() as /datum/storyteller/smart_reactive
 	var/datum/storyteller/smart_reactive/director = SSgamemode.storyteller
 	return istype(director) ? director : null
 
@@ -38,3 +38,28 @@
 /datum/round_event/antagonist/candidate_setup(datum/round_event_control/antagonist/cast_control)
 	. = ..()
 	cast_control?.smart_reactive_roll_result(length(setup_minds) > 0)
+
+/datum/scheduled_event
+	/// The director's record for this roll, when Smart Reactive bought it
+	var/list/smart_reactive_entry
+	/// Set while the event tries to fire, so a refund from a failed run is told apart from an admin's refund
+	var/smart_reactive_firing = FALSE
+
+/datum/scheduled_event/try_fire()
+	smart_reactive_firing = TRUE
+	. = ..()
+	smart_reactive_firing = FALSE
+
+/**
+ * A scheduled event checks again whether it can run when it fires. If it can't (too few crew, a map without the
+ * right spot), it is refunded. For one of our picks, treat that like a roll nobody took: free its share of the target
+ * and pick a replacement of the same size, so the station does not end up with nothing. An admin's own refund is left alone.
+ */
+/datum/controller/subsystem/gamemode/refund_scheduled_event(datum/scheduled_event/refunded)
+	var/datum/round_event_control/event = refunded?.event
+	var/list/entry = refunded?.smart_reactive_entry
+	var/failed_to_fire = refunded?.smart_reactive_firing
+	. = ..()
+	if(!failed_to_fire || isnull(entry))
+		return
+	smart_reactive_director()?.roll_not_taken(event, entry, why = "Could not run")
