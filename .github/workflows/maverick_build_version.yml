@@ -1,0 +1,20 @@
+# Fails a playtest build whose name (MAVERICK_VERSION) is stale or was used by an earlier build,
+# so a bug report that names a snapshot always points at one build.
+name: Build Name Check
+on:
+  push:
+    branches:
+      - playtest
+      - project/playtest-ci
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Check the build name
+        run: python3 tools/maverick/build_version.py check
