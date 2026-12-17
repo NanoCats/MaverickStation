@@ -128,10 +128,15 @@ GLOBAL_LIST_INIT(amas_infirmary_fittings, typecacheof(list(
 			console = locate() in spot
 	if(isnull(console))
 		return null
-	var/turf/start = get_turf(console)
+	// The walk starts from wherever someone would stand to fly it: the floor around the console
 	var/list/reached = list()
-	reached[start] = TRUE
-	var/list/queue = list(start)
+	var/list/queue = list()
+	for(var/turf/open/spot in range(1, console))
+		if(!isspaceturf(spot) && (spot.loc in shuttle.shuttle_areas) && amas_can_stand_on(spot))
+			reached[spot] = TRUE
+			queue += spot
+	if(!length(queue))
+		return null
 	var/list/doors = list()
 	var/index = 1
 	while(index <= length(queue))
