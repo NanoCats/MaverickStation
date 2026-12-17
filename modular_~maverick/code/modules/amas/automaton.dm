@@ -65,8 +65,8 @@ GLOBAL_LIST_INIT(amas_job_name_preferences, list(
 		trim = assignment,
 		locked_dna = record_dna,
 	)
-	// Upstream code resolves a locked record's mind without a null check, so an automaton's record gets a weakref to nothing instead of none at all
-	lockfile.mind_ref = new /datum/weakref(null)
+	// Crew minds are listed from locked records, so this is how antagonist objectives find the automaton
+	lockfile.mind_ref = WEAKREF(SSamas.make_objective_mind(automaton))
 	new /datum/record/crew(
 		age = automaton.age,
 		chrono_age = automaton.chrono_age,

@@ -801,6 +801,9 @@
 /proc/amas_remove_body(mob/living/body)
 	if(QDELETED(body))
 		return
+	// Leaving alive puts it out of reach, so objectives aimed at it look for someone else
+	if(ishuman(body) && body.stat != DEAD)
+		SSamas.objective_target_left(body)
 	if(body.key)
 		body.ghostize(FALSE)
 	qdel(body)

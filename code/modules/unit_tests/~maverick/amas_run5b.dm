@@ -197,7 +197,7 @@
 	tray.set_seed(planted)
 	TEST_ASSERT(!amas_tray_weedy(tray), "A nettle someone planted counted as weeds.")
 
-/// An automaton on the manifest has no mind, and upstream code that lists crew minds must not trip over its record
+/// An automaton's record must never hand upstream code that lists crew minds a null
 /datum/unit_test/amas_records_no_mind
 
 /datum/unit_test/amas_records_no_mind/Run()
