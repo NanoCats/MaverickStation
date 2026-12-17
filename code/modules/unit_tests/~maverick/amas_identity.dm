@@ -132,6 +132,9 @@
 
 	amas_test_reset_wanted()
 	qdel(warden_record)
+	// The wanted order took the record's photo, and a crew record's Destroy cannot delete its own photo list
+	killer_record.delete_photos("photo_front")
+	killer_record.delete_photos("photo_side")
 	qdel(killer_record)
 
 /datum/unit_test/amas_death_warrant/Destroy()
