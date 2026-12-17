@@ -36,6 +36,8 @@
 	TEST_ASSERT(SSamas.door_favor_chance(side_door, staffed = TRUE) < AMAS_DOOR_FAVOR_MAINT, "Players in the department do not make the core less willing.")
 	side_door.req_access = list(ACCESS_ENGINEERING)
 	TEST_ASSERT_EQUAL(SSamas.door_favor_chance(side_door), AMAS_DOOR_FAVOR_DEPARTMENT, "Department doors do not get the department chance.")
+	side_door.req_access = list(ACCESS_EVA)
+	TEST_ASSERT_EQUAL(SSamas.door_favor_chance(side_door), AMAS_DOOR_FAVOR_MAINT, "EVA does not get the low-stakes chance.")
 	side_door.req_access = list(ACCESS_ARMORY)
 	TEST_ASSERT_EQUAL(SSamas.door_favor_chance(side_door), 0, "The core would open the armory for someone without access.")
 	side_door.req_access = null

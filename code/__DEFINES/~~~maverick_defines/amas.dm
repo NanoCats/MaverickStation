@@ -564,7 +564,7 @@
 #define AMAS_DOOR_ESCORT_CHECK (2 SECONDS)
 /// How long the core holds a bolted door open for someone who has not gone through yet
 #define AMAS_DOOR_ESCORT_WAIT (30 SECONDS)
-/// Percent chance the AMAS core opens a maintenance door for someone whose ID lacks the access
+/// Percent chance the AMAS core opens a maintenance or EVA door for someone whose ID lacks the access
 #define AMAS_DOOR_FAVOR_MAINT 75
 /// Percent chance the AMAS core opens an ordinary department door for someone whose ID lacks the access
 #define AMAS_DOOR_FAVOR_DEPARTMENT 40

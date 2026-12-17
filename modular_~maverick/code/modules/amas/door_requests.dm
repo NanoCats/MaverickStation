@@ -5,7 +5,7 @@
  * can only work an airlock whose AI control wire is intact. It opens the door for anyone whose ID the door would accept,
  * and turns away anyone wanted by security, saying why through the door's speaker.
  *
- * Someone without access gets judgment, the way a fair station AI would use it. Maintenance doors open most of the time,
+ * Someone without access gets judgment, the way a fair station AI would use it. Maintenance and EVA doors open most of the time,
  * ordinary department doors less often, and secure doors (command, security, dangerous labs, storage of anything worth
  * stealing) never. When players are working in the department behind the door, the core is much less willing: those
  * people can let the visitor in themselves. It sticks to its answer for a few minutes, so asking again does not help.
@@ -63,7 +63,6 @@ GLOBAL_LIST_INIT(amas_door_guarded_access, list(
 	ACCESS_BRIG,
 	ACCESS_BRIG_ENTRANCE,
 	ACCESS_DETECTIVE,
-	ACCESS_EVA,
 	ACCESS_EXTERNAL_AIRLOCKS,
 	ACCESS_GATEWAY,
 	ACCESS_MECH_SECURITY,
@@ -78,8 +77,16 @@ GLOBAL_LIST_INIT(amas_door_guarded_access, list(
 	ACCESS_XENOBIOLOGY,
 ))
 
+/// Low-stakes accesses: the core opens these doors as readily as it opens maintenance
+GLOBAL_LIST_INIT(amas_door_low_stakes_access, list(
+	ACCESS_EVA,
+	ACCESS_MAINT_TUNNELS,
+))
+
 /// Whether the core would ever open a door needing this access for someone without it
 /proc/amas_door_access_lenient(access)
+	if(access in GLOB.amas_door_low_stakes_access)
+		return TRUE
 	return (access in COMMON_ACCESS) && !(access in GLOB.amas_door_guarded_access)
 
 /**
@@ -100,13 +107,14 @@ GLOBAL_LIST_INIT(amas_door_guarded_access, list(
 				break
 		if(!any_lenient)
 			return 0
-	var/maintenance = (ACCESS_MAINT_TUNNELS in needs_all) || (ACCESS_MAINT_TUNNELS in needs_one)
-	if(maintenance)
+	// Low stakes when every access the door insists on is low stakes, and it needs one of them
+	var/low_stakes = length(needs_all & GLOB.amas_door_low_stakes_access) || length(needs_one & GLOB.amas_door_low_stakes_access)
+	if(low_stakes)
 		for(var/access in needs_all)
-			if(access != ACCESS_MAINT_TUNNELS)
-				maintenance = FALSE
+			if(!(access in GLOB.amas_door_low_stakes_access))
+				low_stakes = FALSE
 				break
-	var/chance = maintenance ? AMAS_DOOR_FAVOR_MAINT : AMAS_DOOR_FAVOR_DEPARTMENT
+	var/chance = low_stakes ? AMAS_DOOR_FAVOR_MAINT : AMAS_DOOR_FAVOR_DEPARTMENT
 	if(staffed)
 		chance = round(chance / AMAS_DOOR_FAVOR_STAFFED_DIVISOR)
 	return chance
