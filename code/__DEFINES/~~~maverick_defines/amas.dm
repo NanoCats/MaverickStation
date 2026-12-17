@@ -560,6 +560,10 @@
 #define AMAS_BREACH_STARS 3
 /// Breaching charges each security unit carries
 #define AMAS_BREACH_CHARGES 2
+/// What going through a wall or window costs in the search for a way past, against one clear step, so a unit blows a hole only when the way round is much longer
+#define AMAS_BREACH_COST 30
+/// The stars for being seen overriding the emergency shuttle console
+#define AMAS_HIJACK_STARS 5
 
 /// A long text value in UI data, like an inventory icon sent as base64, is cut down to this many characters
 #define AMAS_MACRO_TEXT_CAP 160

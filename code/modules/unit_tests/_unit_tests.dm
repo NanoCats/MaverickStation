@@ -380,6 +380,7 @@
 #include "~maverick\amas_armory.dm"
 #include "~maverick\amas_behaviour.dm"
 #include "~maverick\amas_botany.dm"
+#include "~maverick\amas_breach.dm"
 #include "~maverick\amas_brig_medical.dm"
 #include "~maverick\amas_engine.dm"
 #include "~maverick\amas_evac.dm"
