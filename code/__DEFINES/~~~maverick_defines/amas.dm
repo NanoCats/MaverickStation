@@ -555,3 +555,19 @@
 #define AMAS_MACRO_TEXT_CAP 160
 /// Most characters kept of one incoming chat message
 #define AMAS_MACRO_MESSAGE_CAP 300
+
+/// Evacuation roles: where a unit goes when the emergency shuttle docks
+/// Any free seat aboard
+#define AMAS_EVAC_SEAT "seat"
+/// Beside the beds of the shuttle infirmary, treating the injured who come aboard
+#define AMAS_EVAC_INFIRMARY "infirmary"
+/// Holding the shuttle brig and stopping fights
+#define AMAS_EVAC_BRIG "brig"
+
+/// The stages of an AMAS arrest
+/// Bringing the suspect down
+#define ARREST_SUBDUE 1
+/// Putting the cuffs on
+#define ARREST_CUFF 2
+/// Taking them to a cell
+#define ARREST_ESCORT 3
