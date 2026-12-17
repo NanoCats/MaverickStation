@@ -62,7 +62,7 @@
 	log_game("AMAS: [key_name(person)], known to AMAS as [entry.name], marked irredeemable ([reason]).")
 	message_admins("AMAS: [ADMIN_LOOKUPFLW(person)], known to AMAS as [entry.name], is now irredeemable ([reason]). AMAS medics will leave them dead for the rest of the round. Lift it with AMAS Lift Irredeemable.")
 	if(ai_core)
-		security_radio(ai_core, "[entry.name] is irredeemable. Do not revive.")
+		security_radio(ai_core, "[entry.spoken_name()] is irredeemable. Do not revive.")
 	return TRUE
 
 /// Lifts the irredeemable mark, for admins putting right a mistake. Returns TRUE if there was one.

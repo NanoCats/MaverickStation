@@ -82,7 +82,7 @@
 		SSamas.security_radio(body, "[callout] on camera in [place]!")
 		SSamas.threat_called_in(callout, offender)
 	else
-		SSamas.security_radio(body, "On camera: [LOWER_TEXT(crime)] in [place]. Suspect: [amas_seen_name(offender)].")
+		SSamas.security_radio(body, "On camera: [LOWER_TEXT(crime)] in [place]. Suspect: [entry.spoken_name()].")
 	add_incident(AMAS_INCIDENT_VIOLENCE, get_turf(offender), offender)
 	log_activity("Saw [offender] commit [LOWER_TEXT(crime)] on [camera?.c_tag || "a camera"].")
 

@@ -2,8 +2,8 @@
  * The AMAS wanted system: stars from 0 to 6 for people AMAS security knows broke the law.
  *
  * There are no magic cops. AMAS only knows what was actually seen: by an AMAS officer, by a witness whose radio call
- * got through, or by player security setting a warrant in the records. It knows people by the name their face shows
- * (their ID when the face is hidden, like the security HUD), and by their outfit when neither shows a name.
+ * got through, or by player security setting a warrant in the records. It knows people by the name their face shows,
+ * and by their outfit when the face is hidden. An ID card is only a claim, so it never names a masked suspect.
  *
  * Criminal status and heat are kept apart. Charges go in the security records, so every unit and every player officer
  * sees the same thing. Heat is whether units are chasing someone right now, searching for them, or have lost them.
@@ -58,6 +58,8 @@
 	if(person)
 		person_ref = WEAKREF(person)
 		description = amas_outfit_description(person)
+		if(name == "Unknown")
+			id_shown = amas_id_shown(person)
 
 /datum/amas_wanted/Destroy()
 	STOP_PROCESSING(SSprocessing, src)
@@ -87,34 +89,6 @@
 	return find_record(name)
 
 /**
- * Writes up a new security record for a named suspect who has none, the way an officer files one for a stranger:
- * what they look like, their name, and what can be read off them. Unknowns get none, since there is no name to file under.
- */
-/datum/amas_wanted/proc/open_record()
-	var/mob/living/person = get_person()
-	if(name == "Unknown" || !ishuman(person) || QDELETED(person))
-		return null
-	var/mob/living/carbon/human/suspect = person
-	var/obj/item/card/id/id_card = suspect.get_idcard(hand_first = FALSE)
-	var/rank = id_card?.get_job_title() || "Unknown"
-	var/datum/record/crew/record = new /datum/record/crew(
-		age = suspect.age,
-		chrono_age = suspect.chrono_age,
-		character_appearance = new /mutable_appearance(suspect.appearance),
-		dna_string = suspect.dna?.unique_enzymes || "Unknown",
-		fingerprint = suspect.dna ? md5(suspect.dna.unique_identity) : "?????",
-		gender = suspect.gender == MALE ? "Male" : (suspect.gender == FEMALE ? "Female" : "Other"),
-		name = name,
-		rank = rank,
-		initial_rank = rank,
-		species = suspect.dna?.species?.name || "Unknown",
-		trim = rank,
-		security_note = "Filed by AMAS: no record on file when first charged.",
-	)
-	log_game("AMAS: opened a security record for [key_name(person)] as [name].")
-	return record
-
-/**
  * Lays a charge. Stars go up to the crime's level, and violence on top of violence climbs from there:
  * any new violent crime by someone already at three stars or more adds a star.
  * The offender is whoever was seen doing it, when anyone was.
@@ -129,7 +103,8 @@
 		stars = min(stars + 1, AMAS_STARS_MAX)
 	stars = clamp(max(stars, crime_stars), 0, AMAS_STARS_MAX)
 	charges += "[round_timestamp()] [crime] ([reported_by])"
-	var/datum/record/crew/record = get_record() || open_record()
+	// Only a record under a name AMAS put a face to. The core files a new one when a camera sees them.
+	var/datum/record/crew/record = get_record()
 	if(record)
 		record.crimes += new /datum/crime(name = crime, details = "Reported by [reported_by].", author = "AMAS")
 		if(stars >= 2)
@@ -140,6 +115,7 @@
 	SSamas.check_irredeemable(src)
 	activate()
 	SSamas.on_stars_changed(src, old_stars)
+	SSamas.core_paperwork(src, force = TRUE)
 
 /// Sets the stars by hand, for admins. 0 clears them.
 /datum/amas_wanted/proc/set_stars(new_stars, reason)
@@ -179,6 +155,8 @@
 		var/new_description = amas_outfit_description(person)
 		if(new_description)
 			description = new_description
+		if(name == "Unknown")
+			id_shown = amas_id_shown(person)
 	last_seen_at = world.time
 	if(!active)
 		activate()
@@ -224,6 +202,7 @@
 	check_record()
 	if(QDELETED(src) || !stars)
 		return
+	SSamas.core_paperwork(src)
 	check_on_the_run(person)
 	if(active && !locked_on && !hunted && world.time - last_seen_at > search_time())
 		active = FALSE
@@ -300,8 +279,12 @@
 		charges += other.charges
 		culprit_ref ||= other.culprit_ref
 		other.clear("folded into [name]'s booking")
-	log_game("AMAS: booked [name] identified as [seen_name].")
+	log_game("AMAS: [name] identified as [seen_name].")
 	name = seen_name
+	id_shown = null
+	SSamas.core_paperwork(src, force = TRUE)
+	if(locked_on)
+		SSamas.file_death_warrant(src)
 
 /// Drops every star and the heat, and takes the stars off their screen
 /datum/amas_wanted/proc/clear(reason)
@@ -416,11 +399,14 @@
 		clothes += human_person.head.name
 	return length(clothes) ? english_list(clothes) : "no clothes"
 
-/// The name AMAS sees on someone: their face, or their ID when the face is hidden, like the security HUD
+/**
+ * The name AMAS sees on someone: their face, or Unknown when the face is hidden.
+ * Not their ID card, which anyone can take off a body, so a killer wearing the warden's card is not taken for the warden.
+ */
 /proc/amas_seen_name(mob/living/person)
 	if(ishuman(person))
 		var/mob/living/carbon/human/human_person = person
-		return human_person.get_face_name(human_person.get_id_name("Unknown"))
+		return human_person.get_face_name("Unknown")
 	return person.real_name || person.name
 
 /// Whether a person is someone the wanted system deals with at all: a crew member, a player, or an AMAS body
@@ -443,9 +429,14 @@
 	for(var/datum/amas_wanted/entry as anything in wanted)
 		if(entry.matches(person, seen_name))
 			return entry
-	// Player security can set a warrant by hand
 	if(seen_name == "Unknown")
 		return null
+	// The face of someone AMAS has only known by their outfit: the charges get a name
+	for(var/datum/amas_wanted/entry as anything in wanted)
+		if(entry.name == "Unknown" && entry.stars && !QDELETED(person) && entry.get_culprit() == person)
+			entry.identify(person)
+			return entry
+	// Player security can set a warrant by hand
 	var/datum/record/crew/record = find_record(seen_name)
 	if(record?.wanted_status != WANTED_ARREST)
 		return null

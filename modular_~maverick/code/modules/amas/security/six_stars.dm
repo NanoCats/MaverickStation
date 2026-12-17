@@ -33,8 +33,8 @@
 	entry.active = TRUE
 	entry.reinforcements_sent = TRUE
 	START_PROCESSING(SSprocessing, entry)
-	var/announced_name = entry.name == "Unknown" ? "UNKNOWN SUSPECT" : uppertext(entry.name)
-	priority_announce("WARNING: [announced_name] LOCKED ON BY JUSTICE ENFORCER TEAM, PLEASE REMAIN CLEAR", "Automated Management And Staffing", ANNOUNCER_INTERCEPT, has_important_message = TRUE)
+	file_death_warrant(entry)
+	priority_announce("WARNING: [entry.announced_name()] LOCKED ON BY JUSTICE ENFORCER TEAM, PLEASE REMAIN CLEAR", "Automated Management And Staffing", ANNOUNCER_INTERCEPT, has_important_message = TRUE)
 	log_game("AMAS: six stars on [entry.name]. Justice Enforcer Team locked on.")
 	message_admins("AMAS: six stars on [entry.name]. The Justice Enforcer Team is locked on. Clear their stars from the AMAS panel to call it off.")
 	request_alert(SEC_LEVEL_RED, "the Justice Enforcer Team locked on to [entry.name]")
@@ -60,7 +60,7 @@
 	var/list/searchers = SSamas.enforcers_in_the_fight(src)
 	if(length(searchers))
 		var/datum/amas_brain/security/enforcer/speaker = searchers[1]
-		SSamas.security_radio(speaker.body, "Lost [name]. Enforcer team standing down. Suspect still wanted, arrest on sight.")
+		SSamas.security_radio(speaker.body, "Lost [spoken_name()]. Enforcer team standing down. Suspect still wanted, arrest on sight.")
 	SSamas.note_squad(src, "target lost after [DisplayTimeText(world.time - search_from)] of searching")
 	SSamas.end_lock_on(src, "[name] got away")
 	SSamas.on_stars_changed(src, old_stars)
@@ -188,7 +188,7 @@
 /// The first of a reinforcement team radios that they are coming
 /datum/controller/subsystem/amas/proc/announce_reinforcements(datum/amas_wanted/entry, list/team)
 	if(length(team) && !QDELETED(entry))
-		security_radio(team[1], "Reinforcements inbound for [entry.name].")
+		security_radio(team[1], "Reinforcements inbound for [entry.spoken_name()].")
 
 /// Someone with four stars or more sat still off the station for too long. Two enforcers come for them.
 /datum/controller/subsystem/amas/proc/send_kill_squad(datum/amas_wanted/entry, mob/living/person)

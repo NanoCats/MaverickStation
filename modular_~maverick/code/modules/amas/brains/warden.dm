@@ -163,7 +163,7 @@
 		if(world.time < lead_cooldowns[key])
 			continue
 		lead_cooldowns[key] = world.time + 1 MINUTES
-		SSamas.security_radio(body, "[entry.name]'s suit sensors put them in [get_area_name(lead, TRUE)].")
+		SSamas.security_radio(body, "[entry.spoken_name()]'s suit sensors put them in [get_area_name(lead, TRUE)].")
 		log_activity("Sensor lead: [entry.name] in [get_area_name(lead, TRUE)].")
 
 /// Hears calls for help, in person or over the radio
