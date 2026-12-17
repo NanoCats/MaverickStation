@@ -2,6 +2,8 @@
 #define AMAS_CABLE_GAP_MAX 40
 /// How far from its control console a solar array can be and still count as that console's array
 #define AMAS_SOLAR_ARRAY_RANGE 50
+/// How many tiles of distance one deck up or down counts as, when telling which console a loose solar panel belongs to
+#define AMAS_SOLAR_DECK_TILES 10
 /// How long into the round the engine waits on unwired solars before it starts anyway
 #define AMAS_SOLAR_WAIT_MAX (8 MINUTES)
 
@@ -186,30 +188,36 @@
  * A panel belongs to the nearest working console on its level, so a unit never wires one array into its neighbour.
  */
 /proc/amas_loose_solar_nets(obj/machinery/power/solar_control/console)
+	// Decks of the same station count, for an array spread over two decks like Northstar's, with its console one deck down
+	var/list/decks = SSmapping.get_connected_levels(console.z) || list(console.z)
 	var/list/consoles = list()
 	for(var/obj/machinery/power/solar_control/other as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/solar_control))
-		if(other.z == console.z && !(other.machine_stat & BROKEN))
+		if((other.z in decks) && !(other.machine_stat & BROKEN))
 			consoles += other
 	var/list/nets = list()
 	var/list/parts = SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/solar) + SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/tracker)
 	for(var/obj/machinery/power/part as anything in parts)
-		if(part.z != console.z || isnull(part.powernet) || part.powernet == console.powernet || (part.machine_stat & BROKEN) || (part.powernet in nets))
+		if(!(part.z in decks) || isnull(part.powernet) || part.powernet == console.powernet || (part.machine_stat & BROKEN) || (part.powernet in nets))
 			continue
 		var/obj/machinery/power/solar/panel = part
 		var/obj/machinery/power/tracker/tracker = part
 		if(istype(panel) ? panel.control : tracker.control)
 			continue
-		var/distance = get_dist(part, console)
+		var/distance = amas_solar_distance(part, console)
 		if(distance > AMAS_SOLAR_ARRAY_RANGE)
 			continue
 		var/nearest = TRUE
 		for(var/obj/machinery/power/solar_control/other as anything in consoles)
-			if(other != console && get_dist(part, other) < distance)
+			if(other != console && amas_solar_distance(part, other) < distance)
 				nearest = FALSE
 				break
 		if(nearest)
 			nets += part.powernet
 	return nets
+
+/// How far a solar part is from a console, counting each deck between them as a few tiles
+/proc/amas_solar_distance(atom/part, atom/console)
+	return get_dist(locate(part.x, part.y, console.z), console) + abs(part.z - console.z) * AMAS_SOLAR_DECK_TILES
 
 /**
  * The way from solid floor out to the first tile of a cable gap, for gaps that sit out in space.
@@ -315,8 +323,10 @@
 	if(isnull(get_coil()))
 		return FALSE
 	var/closest_distance = INFINITY
+	// A console on another deck still counts when the cable to lay is on ours
+	var/list/decks = SSmapping.get_connected_levels(brain.body.z) || list(brain.body.z)
 	for(var/obj/machinery/power/solar_control/console as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/solar_control))
-		if(!is_station_level(console.z) || console.z != brain.body.z || (console.machine_stat & BROKEN) || isnull(console.powernet) || console_claimed(console))
+		if(!is_station_level(console.z) || !(console.z in decks) || (console.machine_stat & BROKEN) || isnull(console.powernet) || console_claimed(console))
 			continue
 		var/list/turf/found_gap = find_gap(console)
 		if(!length(found_gap))
@@ -345,6 +355,10 @@
 	if(!length(found_gap) && get_rods())
 		found_gap = amas_find_cable_gap(console.powernet, loose, eva = TRUE, bridge = TRUE)
 	if(!length(found_gap) || isnull(get_coil()))
+		return null
+	// Units keep to their own deck, so a run on another deck is left for whoever works there
+	var/turf/first = found_gap[1]
+	if(first.z != brain.body.z)
 		return null
 	if(isnull(get_rods()))
 		for(var/turf/spot as anything in found_gap)
@@ -603,4 +617,5 @@ GLOBAL_VAR_INIT(amas_engine_waits_for_solars, TRUE)
 
 #undef AMAS_CABLE_GAP_MAX
 #undef AMAS_SOLAR_ARRAY_RANGE
+#undef AMAS_SOLAR_DECK_TILES
 #undef AMAS_SOLAR_WAIT_MAX
