@@ -100,48 +100,48 @@
 /datum/unit_test/amas_recall/Run()
 	var/datum/amas_watchdog/cleanliness/watchdog = SSamas.watchdogs[/datum/amas_watchdog/cleanliness]
 	var/datum/job/janitor = SSjob.get_job_type(/datum/job/janitor)
+	// Roundstart staffing may already have janitors on the station
+	var/already_working = watchdog.active_body_count()
 	var/mob/living/carbon/human/automaton = create_amas_automaton(run_loc_floor_bottom_left, janitor)
 	allocated += automaton
 	var/datum/amas_brain/janitor/brain = new(automaton, run_loc_floor_bottom_left, watchdog, janitor)
 	TEST_ASSERT(watchdog.has_active_body(), "The watchdog did not see the automaton sent for it.")
 	var/old_max = watchdog.max_bodies
-	watchdog.max_bodies = 1
-	TEST_ASSERT_NULL(SSamas.dispatch_automaton(watchdog), "AMAS sent a second janitor past the watchdog's limit of one.")
-	watchdog.max_bodies = 2
-	TEST_ASSERT_EQUAL(watchdog.active_body_count(), 1, "The watchdog miscounted its janitors.")
-	TEST_ASSERT(watchdog.has_room(), "A watchdog allowed two janitors had no room for a second.")
+	watchdog.max_bodies = already_working + 1
+	TEST_ASSERT_NULL(SSamas.dispatch_automaton(watchdog), "AMAS sent a janitor past the watchdog's limit.")
+	watchdog.max_bodies = already_working + 2
+	TEST_ASSERT_EQUAL(watchdog.active_body_count(), already_working + 1, "The watchdog miscounted its janitors.")
+	TEST_ASSERT(watchdog.has_room(), "A watchdog with room for one more janitor had none.")
 	watchdog.max_bodies = old_max
 	TEST_ASSERT(brain in SSamas.get_staff(/datum/job/janitor), "The janitor was not counted as janitorial staff.")
 
 	brain.recall("unit test")
 	TEST_ASSERT(QDELETED(automaton), "A recalled automaton standing at home out of sight did not leave.")
-	TEST_ASSERT(!watchdog.has_active_body(), "The watchdog still counted an automaton that left.")
+	TEST_ASSERT_EQUAL(watchdog.active_body_count(), already_working, "The watchdog still counted an automaton that left.")
 
 /// Hiring by job picks the right brain, and lowering a headcount sends the extra staff home
 /datum/unit_test/amas_staffing
 
 /datum/unit_test/amas_staffing/Run()
 	var/datum/job/doctor = SSjob.get_job_type(/datum/job/doctor)
+	// Roundstart staffing may already have doctors on the station
+	var/already_working = length(SSamas.get_staff(/datum/job/doctor))
 	var/mob/living/carbon/human/first = SSamas.hire_automaton(doctor, run_loc_floor_bottom_left)
 	var/mob/living/carbon/human/second = SSamas.hire_automaton(doctor, run_loc_floor_top_right)
 	allocated += first
 	allocated += second
 	TEST_ASSERT(istype(SSamas.automatons[first], /datum/amas_brain/medical), "A hired doctor did not get the medical brain.")
-	TEST_ASSERT_EQUAL(length(SSamas.get_staff(/datum/job/doctor)), 2, "Hired doctors were not counted as staff.")
+	TEST_ASSERT_EQUAL(length(SSamas.get_staff(/datum/job/doctor)), already_working + 2, "Hired doctors were not counted as staff.")
 
 	var/datum/job/mime = SSjob.get_job_type(/datum/job/mime)
 	var/mob/living/carbon/human/filler = SSamas.hire_automaton(mime, run_loc_floor_bottom_left)
 	allocated += filler
 	TEST_ASSERT(istype(SSamas.automatons[filler], /datum/amas_brain/generic), "A job with no AMAS work did not get the generic brain.")
 
-	SSamas.set_headcount(/datum/job/doctor, 1)
+	SSamas.set_headcount(/datum/job/doctor, already_working + 1)
 	SSamas.keep_headcounts()
-	var/leaving = 0
-	for(var/mob/living/carbon/human/doctor_body as anything in list(first, second))
-		var/datum/amas_brain/doctor_brain = SSamas.automatons[doctor_body]
-		if(QDELETED(doctor_body) || doctor_brain?.leaving)
-			leaving++
-	TEST_ASSERT_EQUAL(leaving, 1, "Lowering the doctor headcount to 1 sent [leaving] of 2 doctors home.")
+	var/staying = length(SSamas.get_staff(/datum/job/doctor))
+	TEST_ASSERT_EQUAL(staying, already_working + 1, "Lowering the doctor headcount by one left [staying] of [already_working + 2] doctors working.")
 	SSamas.set_headcount(/datum/job/doctor, 0)
 	TEST_ASSERT(!(/datum/job/doctor in SSamas.headcount_targets), "A headcount of 0 was not cleared.")
 
