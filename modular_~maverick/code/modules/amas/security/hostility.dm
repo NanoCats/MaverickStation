@@ -90,6 +90,7 @@
  *
  * Putting things on a body is never refused: that is someone dressing a patient after surgery, not taking its kit.
  * A body lying down or strapped to a bed or table lets people take its clothes off, the way a patient lets a doctor.
+ * Whatever comes off a body that could not stop it gets put back on later (see regear.dm).
  */
 /datum/amas_brain/proc/on_body_stripped(datum/source, mob/living/stripper, obj/item/item)
 	SIGNAL_HANDLER
@@ -99,8 +100,10 @@
 	if(isnull(item) || (item.loc != body && !(item in body.get_all_gear())))
 		return NONE // Being dressed or handed something, not robbed
 	if(body.stat != STABLE || body.incapacitated || HAS_TRAIT(body, TRAIT_RESTRAINED) || body.IsStun() || body.IsParalyzed() || body.IsKnockdown())
+		remember_stripped(item)
 		return NONE
 	if(body.body_position == LYING_DOWN || body.buckled)
+		remember_stripped(item)
 		return NONE
 	INVOKE_ASYNC(src, PROC_REF(refuse_strip), stripper)
 	return COMPONENT_CANT_STRIP
