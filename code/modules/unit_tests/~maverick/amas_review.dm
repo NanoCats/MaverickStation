@@ -93,3 +93,33 @@
 	TEST_ASSERT(!amas_is_irredeemable(killer), "The killer is still irredeemable after the mark was lifted.")
 	amas_test_reset_wanted()
 	qdel(find_record(shared_name))
+
+/// A miner on lavaland switches on the outpost's boulder line before it digs: the conveyor, then the retrieval matrix
+/datum/unit_test/amas_miner_boulder_line
+
+/datum/unit_test/amas_miner_boulder_line/Run()
+	var/datum/job/miner_job = SSjob.get_job_type(/datum/job/shaft_miner)
+	var/mob/living/carbon/human/automaton = create_amas_automaton(run_loc_floor_bottom_left, miner_job)
+	allocated += automaton
+	var/datum/amas_brain/mining/brain = new(automaton, run_loc_floor_bottom_left, null, miner_job)
+	brain.paused = TRUE // Driven by hand below
+	var/turf/spot = locate(run_loc_floor_bottom_left.x + 2, run_loc_floor_bottom_left.y + 2, run_loc_floor_bottom_left.z)
+	var/obj/machinery/brm/matrix = allocate(/obj/machinery/brm, spot)
+	var/obj/machinery/conveyor_switch/oneway/lever = allocate(/obj/machinery/conveyor_switch/oneway, get_step(spot, EAST))
+	TEST_ASSERT(matrix.is_operational, "The boulder retrieval matrix has no power in the test room, so this test proves nothing.")
+
+	var/datum/amas_task/mining_trip/task = new(brain)
+	TEST_ASSERT_EQUAL(task.boulder_line_to_start(), lever, "The miner did not go for the boulder conveyor switch first.")
+	task.start_boulder_line(automaton, lever)
+	TEST_ASSERT(lever.position, "The miner did not switch the boulder conveyor on.")
+	TEST_ASSERT_EQUAL(task.boulder_line_to_start(), matrix, "The miner did not go for the boulder retrieval matrix next.")
+	task.start_boulder_line(automaton, matrix)
+	TEST_ASSERT(matrix.toggled_on, "The miner did not switch the boulder retrieval matrix on.")
+	TEST_ASSERT_NULL(task.boulder_line_to_start(), "The miner wanted to switch on something more once the line ran.")
+
+	// Someone switching the line off again is left alone for the rest of the trip
+	lever.attack_hand(automaton)
+	TEST_ASSERT(!lever.position, "The switch did not go off for the test.")
+	TEST_ASSERT_NULL(task.boulder_line_to_start(), "The miner switched a part of the line on twice in one trip.")
+	qdel(task)
+	qdel(brain)

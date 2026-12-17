@@ -269,9 +269,14 @@
 	var/turf/retreat_spot
 	/// Whether we are waiting out a storm indoors
 	var/sheltering = FALSE
+	/// Set once the outpost's boulder line was looked at this trip, so a line someone switched off stays off
+	var/line_checked = FALSE
+	/// Parts of the boulder line we already tried to switch on this trip, so one without power is not tried forever
+	var/list/obj/machinery/line_tried = list()
 
 /datum/amas_task/mining_trip/Destroy()
 	dig_spot = null
+	line_tried = null
 	retreat_spot = null
 	return ..()
 
@@ -389,6 +394,14 @@
 		var/reason = get_return_reason()
 		if(isnull(reason) && shelter_from_storm())
 			return
+		// The outpost's boulder line runs while we dig, so the boulders it pulls in get refined too
+		if(isnull(reason) && !line_checked)
+			var/obj/machinery/machine = boulder_line_to_start()
+			if(machine)
+				target = machine
+				work_time = 1 SECONDS
+				return
+			line_checked = TRUE
 		if(isnull(reason))
 			if(QDELETED(dig_spot) || !istype(dig_spot))
 				dig_spot = pick_dig_spot()
@@ -658,6 +671,9 @@
 
 /datum/amas_task/mining_trip/do_job(mob/living/worker)
 	if(leg == TRIP_MINING)
+		if(istype(target, /obj/machinery))
+			start_boulder_line(worker, target)
+			return
 		dig(worker)
 		return
 	switch(travel_action)
@@ -675,6 +691,49 @@
 				brain.log_activity("Sent the mining shuttle toward [send_to == AMAS_MINING_HOME_DOCK ? "the station" : "the lavaland outpost"].")
 				log_game("AMAS: [worker.real_name] sent the mining shuttle toward [send_to] using [console] at [AREACOORD(console)].")
 			travel_action = TRAVEL_WAIT
+
+/**
+ * The next part of the outpost's boulder line to switch on, the way a miner does on the way down: the conveyor that
+ * carries boulders to the refinery and smelter first, then the boulder retrieval matrix that pulls them in.
+ * The refinery and smelter work by themselves once boulders reach them.
+ */
+/datum/amas_task/mining_trip/proc/boulder_line_to_start()
+	var/z_level = brain.body.z
+	for(var/obj/machinery/brm/matrix as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/brm))
+		if(matrix.z != z_level || matrix.panel_open || !matrix.anchored || !matrix.is_operational || (matrix in line_tried))
+			continue
+		for(var/obj/machinery/conveyor_switch/lever in range(AMAS_BOULDER_SWITCH_RANGE, matrix))
+			// A position of 0 is off
+			if(!lever.position && !(lever in line_tried) && brain.is_reachable(lever))
+				return lever
+		if(!matrix.toggled_on && brain.is_reachable(matrix))
+			return matrix
+	return null
+
+/// Switches on one part of the boulder line
+/datum/amas_task/mining_trip/proc/start_boulder_line(mob/living/worker, obj/machinery/machine)
+	line_tried += machine
+	target = null
+	if(istype(machine, /obj/machinery/conveyor_switch))
+		var/obj/machinery/conveyor_switch/lever = machine
+		if(lever.position)
+			return
+		if(iscyborg(worker))
+			lever.attack_robot(worker)
+		else
+			lever.attack_hand(worker)
+	else if(istype(machine, /obj/machinery/brm))
+		var/obj/machinery/brm/matrix = machine
+		if(matrix.toggled_on)
+			return
+		if(iscyborg(worker))
+			matrix.attack_robot_secondary(worker)
+		else
+			matrix.attack_hand_secondary(worker)
+		if(!matrix.toggled_on)
+			return
+	brain.log_activity("Switched on [machine] at [get_area_name(machine, TRUE)].")
+	log_game("AMAS: [worker.real_name] switched on [machine] at [AREACOORD(machine)].")
 
 /// Drills the current rock, then picks up the ore around us
 /datum/amas_task/mining_trip/proc/dig(mob/living/worker)
