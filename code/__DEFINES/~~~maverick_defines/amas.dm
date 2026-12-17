@@ -204,6 +204,10 @@
 #define AMAS_KNOCKED_LOOSE_MEMORY (30 SECONDS)
 /// How far a body goes to pick up something knocked out of its hands
 #define AMAS_KNOCKED_LOOSE_RANGE 4
+/// How far a unit looks for clothes and gear taken off it, to put them back on
+#define AMAS_REGEAR_RANGE 5
+/// How long after the last thing was taken off a unit it waits before dressing again, so it does not grab clothes mid-job
+#define AMAS_REGEAR_DELAY (5 SECONDS)
 /// How long someone has to put an unpermitted weapon away after a warning
 #define AMAS_WEAPON_WARN_TIME (10 SECONDS)
 /// How long before the same unit warns the same person about a weapon again

@@ -10864,6 +10864,7 @@
 #include "modular_~maverick\code\modules\amas\observe.dm"
 #include "modular_~maverick\code\modules\amas\obstructions.dm"
 #include "modular_~maverick\code\modules\amas\pathing.dm"
+#include "modular_~maverick\code\modules\amas\regear.dm"
 #include "modular_~maverick\code\modules\amas\repairs.dm"
 #include "modular_~maverick\code\modules\amas\skill.dm"
 #include "modular_~maverick\code\modules\amas\standby.dm"
