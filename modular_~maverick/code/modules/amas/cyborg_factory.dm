@@ -48,7 +48,7 @@ GLOBAL_LIST_EMPTY(cyborg_factory_fallbacks)
 /obj/machinery/cyborg_factory/proc/show_assembly(mob/living/silicon/robot/new_borg)
 	update_use_power(ACTIVE_POWER_USE)
 	playsound(src, 'sound/items/tools/rped.ogg', 50, TRUE)
-	do_sparks(3, FALSE, src)
+	do_sparks(3, FALSE, src, spark_type = /datum/effect_system/basic/spark_spread/cosmetic)
 	visible_message(span_notice("[src] whirs and rolls out a freshly assembled [new_borg]."))
 	addtimer(CALLBACK(src, PROC_REF(finish_assembly)), 2 SECONDS)
 
@@ -137,3 +137,17 @@ GLOBAL_LIST_EMPTY(cyborg_factory_fallbacks)
 	if(isnull(model))
 		return FALSE
 	return ..()
+
+// The factory's assembly sparks are for show. Real sparks light plasma, and Delta's AI satellite keeps plasma
+// next to its factory, so every new cyborg set the room on fire.
+/datum/effect_system/basic/spark_spread/cosmetic
+	effect_type = /obj/effect/particle_effect/sparks/cosmetic
+
+/// Sparks that look and sound like sparks but heat and light nothing
+/obj/effect/particle_effect/sparks/cosmetic
+
+/obj/effect/particle_effect/sparks/cosmetic/affect_location(turf/location, just_initialized = FALSE)
+	return
+
+/obj/effect/particle_effect/sparks/cosmetic/sparks_touched(datum/source, atom/singed)
+	return

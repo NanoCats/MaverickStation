@@ -10852,6 +10852,7 @@
 #include "modular_~maverick\code\modules\amas\cyborg_factory.dm"
 #include "modular_~maverick\code\modules\amas\department_orders.dm"
 #include "modular_~maverick\code\modules\amas\dispatch.dm"
+#include "modular_~maverick\code\modules\amas\door_requests.dm"
 #include "modular_~maverick\code\modules\amas\evac.dm"
 #include "modular_~maverick\code\modules\amas\examine.dm"
 #include "modular_~maverick\code\modules\amas\light_tracking.dm"
