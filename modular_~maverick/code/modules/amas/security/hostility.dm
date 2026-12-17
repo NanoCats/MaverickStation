@@ -117,7 +117,7 @@
 /datum/amas_brain/proc/handle_attack(mob/living/offender, attack_flags)
 	if(QDELETED(offender) || QDELETED(body))
 		return
-	if(amas_is_wildlife(offender) || SSamas.brain_of(offender))
+	if(amas_is_creature(offender) || SSamas.brain_of(offender))
 		return
 	if(emag_master_ref?.resolve() == offender)
 		return
@@ -165,7 +165,7 @@
 	for(var/mob/living/other in view(5, body))
 		if(other == body || other == offender || other.stat == DEAD)
 			continue
-		if(amas_is_wildlife(other) || SSamas.stars_on(other) >= 2 || is_hostile_to(other))
+		if(amas_is_creature(other) || SSamas.stars_on(other) >= 2 || is_hostile_to(other))
 			return TRUE
 	return FALSE
 
@@ -278,6 +278,8 @@
 		check_emag()
 		return
 	if(current_task?.ordered || istype(current_task, /datum/amas_task/defend))
+		return
+	if(react_to_monster())
 		return
 	var/mob/living/threat = closest_hostile() || closest_dangerous_wildlife(5)
 	if(isnull(threat))
@@ -474,7 +476,12 @@
  * Vermin like mice never count: nobody runs from a mouse or calls security on one. The janitor deals with them.
  */
 /proc/amas_is_dangerous_wildlife(mob/living/creature)
-	if(QDELETED(creature) || creature.stat == DEAD || !amas_is_wildlife(creature) || amas_is_vermin(creature))
+	if(QDELETED(creature) || creature.stat == DEAD)
+		return FALSE
+	// A monster is a danger the moment it shows itself, whoever runs it
+	if(amas_monster_of(creature))
+		return !isnull(amas_monster_on_show(creature))
+	if(!amas_is_wildlife(creature) || amas_is_vermin(creature))
 		return FALSE
 	// Every monkey is born neutral, so its mood decides it, not its faction
 	if(ismonkey(creature))
@@ -543,7 +550,8 @@
 		brain.skip_until[REF(creature)] = world.time + AMAS_CULL_GIVE_UP_TIME
 		brain.log_activity("Spent [attacks] shots and blows on [creature] and it is still up. Leaving it for [DisplayTimeText(AMAS_CULL_GIVE_UP_TIME)].")
 		return FALSE
-	if(creature in view(AMAS_WITNESS_RANGE, brain.body))
+	// A monster that fades from sight, like a voidwalker slipping back into space, is lost from view even if it is still there
+	if((creature in view(AMAS_WITNESS_RANGE, brain.body)) && (isnull(amas_monster_of(creature)) || amas_monster_on_show(creature)))
 		last_seen_at = world.time
 	return world.time - last_seen_at <= AMAS_PURSUIT_MEMORY
 

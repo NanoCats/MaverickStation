@@ -327,6 +327,10 @@
 #define AMAS_THREAT_SCAN_INTERVAL (3 SECONDS)
 /// How long before the same person is called in again for the same kind of threat
 #define AMAS_THREAT_CALLOUT_COOLDOWN (2 MINUTES)
+/// How long before the same monster is called in on the radio again
+#define AMAS_MONSTER_CALLOUT_COOLDOWN (1 MINUTES)
+/// How long before a body screams at a monster again
+#define AMAS_MONSTER_SCREAM_COOLDOWN (20 SECONDS)
 /// The double take on top of a unit's reaction time before an obvious threat in view sinks in
 /// How long before a unit calls out the same job on its radio again
 #define AMAS_CALLOUT_REPEAT (5 MINUTES)
@@ -573,3 +577,20 @@
 #define ARREST_CUFF 2
 /// Taking them to a cell
 #define ARREST_ESCORT 3
+
+// Monsters the game runs when no ghost takes the role
+
+/// How many turfs a wild monster looks through when it plans a path
+#define AMAS_WILD_SEARCH_LIMIT 2500
+/// How far a wild voidwalker looks for someone to take. It sees people through walls.
+#define AMAS_VOIDWALKER_HUNT_RANGE 14
+/// How far from space someone can be for a wild voidwalker to bother dragging them out
+#define AMAS_VOIDWALKER_EXIT_RANGE 7
+/// How often a wild voidwalker with nobody in mind looks around
+#define AMAS_VOIDWALKER_SCAN_INTERVAL (3 SECONDS)
+/// How long a wild voidwalker keeps after one person before it gives up on them for a while
+#define AMAS_VOIDWALKER_HUNT_TIME (2 MINUTES)
+/// Below this share of its health, a wild voidwalker goes back to space to heal
+#define AMAS_VOIDWALKER_RETREAT_HEALTH 0.4
+/// At this share of its health, a healing wild voidwalker hunts again
+#define AMAS_VOIDWALKER_HEALED_HEALTH 0.9

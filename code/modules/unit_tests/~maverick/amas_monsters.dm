@@ -1,0 +1,202 @@
+/// AMAS units count toward the population that random events and antagonists check before they roll
+/datum/unit_test/amas_event_population
+
+/datum/unit_test/amas_event_population/Run()
+	var/turf/open/spot
+	for(var/i in 1 to 20)
+		var/turf/open/candidate = get_safe_random_station_turf_equal_weight()
+		if(candidate && !engaged_role_play_check(candidate, station = TRUE, dorms = TRUE))
+			spot = candidate
+			break
+	TEST_ASSERT_NOTNULL(spot, "The test found no station floor outside the dorms.")
+	SSgamemode.update_crew_infos()
+	var/players_before = SSgamemode.active_players
+	var/crew_before = SSgamemode.active_crew
+	var/security_before = SSgamemode.sec_crew
+
+	var/datum/job/job = SSjob.get_job_type(/datum/job/security_officer)
+	var/mob/living/carbon/human/body = create_amas_automaton(spot, job)
+	allocated += body
+	var/datum/amas_brain/security/officer = new(body, spot, null, job)
+	STOP_PROCESSING(SSprocessing, officer)
+	SSgamemode.update_crew_infos()
+	TEST_ASSERT_EQUAL(SSgamemode.active_players, players_before + 1, "An AMAS officer did not count as an active player for events.")
+	TEST_ASSERT_EQUAL(SSgamemode.active_crew, crew_before + 1, "An AMAS officer on the station did not count as active crew for events.")
+	TEST_ASSERT_EQUAL(SSgamemode.sec_crew, security_before + 1, "An AMAS officer did not count as security for events.")
+
+	body.death()
+	SSgamemode.update_crew_infos()
+	TEST_ASSERT_EQUAL(SSgamemode.active_players, players_before, "A dead AMAS officer still counted for events.")
+
+/// Crew who see a voidwalker scream and run, call it in and ask for blue alert. Security goes after it. Out in space, unseen, nobody reacts.
+/datum/unit_test/amas_monster_sighting
+	var/obj/machinery/amas_ai_core/old_core
+
+/datum/unit_test/amas_monster_sighting/Run()
+	old_core = SSamas.ai_core
+	SSamas.ai_core = allocate(/obj/machinery/amas_ai_core, run_loc_floor_top_right)
+	SSsecurity_level.set_level(SEC_LEVEL_GREEN, FALSE)
+	SSamas.manual_alert_at = null
+	SSamas.clear_pending_alert()
+	SSamas.monster_callouts.Cut()
+	amas_test_reset_wanted()
+
+	var/datum/job/janitor_job = SSjob.get_job_type(/datum/job/janitor)
+	var/mob/living/carbon/human/janitor_body = create_amas_automaton(run_loc_floor_bottom_left, janitor_job)
+	allocated += janitor_body
+	var/datum/amas_brain/janitor/janitor = new(janitor_body, run_loc_floor_bottom_left, null, janitor_job)
+	STOP_PROCESSING(SSprocessing, janitor)
+
+	var/turf/near = locate(run_loc_floor_bottom_left.x + 2, run_loc_floor_bottom_left.y, run_loc_floor_bottom_left.z)
+	var/mob/living/basic/voidwalker/walker = allocate(/mob/living/basic/voidwalker, near)
+	TEST_ASSERT(istype(amas_monster_of(walker), /datum/amas_monster/voidwalker), "A voidwalker is not on the AMAS monster list.")
+	TEST_ASSERT(amas_is_creature(walker), "A voidwalker does not count as a creature to put down.")
+	TEST_ASSERT(!amas_is_lawful_subject(walker), "A voidwalker counted as someone to arrest.")
+
+	// Hidden: nobody reacts
+	walker.alpha = 0
+	TEST_ASSERT(!amas_is_dangerous_wildlife(walker), "A see-through voidwalker counted as dangerous.")
+	janitor.check_danger()
+	TEST_ASSERT(!istype(janitor.current_task, /datum/amas_task/flee), "The janitor ran from a voidwalker it could not see.")
+	TEST_ASSERT(isnull(SSamas.monster_callouts[REF(walker)]), "A voidwalker nobody could see was called in.")
+
+	// In plain sight: the janitor runs and calls it in, and the core raises blue
+	walker.alpha = 255
+	TEST_ASSERT(amas_is_dangerous_wildlife(walker), "A voidwalker in plain sight did not count as dangerous.")
+	janitor.check_danger()
+	var/datum/amas_task/flee/flee = janitor.current_task
+	TEST_ASSERT(istype(flee), "The janitor did not run from a voidwalker, it was [janitor.current_task ? janitor.current_task.describe() : "idle"].")
+	TEST_ASSERT_EQUAL(flee.threat_ref?.resolve(), walker, "The janitor ran from something other than the voidwalker.")
+	TEST_ASSERT(flee.still_needed(), "The janitor stopped running straight away.")
+	TEST_ASSERT_NOTNULL(SSamas.monster_callouts[REF(walker)], "The janitor did not call in the voidwalker.")
+	TEST_ASSERT(SSsecurity_level.get_current_level_as_number() >= SEC_LEVEL_BLUE || SSamas.pending_alert_level >= SEC_LEVEL_BLUE, "Nobody asked for blue alert after a voidwalker was sighted.")
+
+	// Security goes after it
+	var/datum/job/officer_job = SSjob.get_job_type(/datum/job/security_officer)
+	var/turf/post = locate(run_loc_floor_bottom_left.x, run_loc_floor_bottom_left.y + 2, run_loc_floor_bottom_left.z)
+	var/mob/living/carbon/human/officer_body = create_amas_automaton(post, officer_job)
+	allocated += officer_body
+	var/datum/amas_brain/security/officer = new(officer_body, post, null, officer_job)
+	STOP_PROCESSING(SSprocessing, officer)
+	officer.check_danger()
+	TEST_ASSERT(istype(officer.current_task, /datum/amas_task/cull_wildlife), "The officer did not go after the voidwalker, it was [officer.current_task ? officer.current_task.describe() : "idle"].")
+	TEST_ASSERT_EQUAL(officer.current_task.target, walker, "The officer went after the wrong thing.")
+
+	// It takes someone with an AMAS unit watching: red alert
+	SSamas.manual_alert_at = null
+	SSamas.clear_pending_alert()
+	SSsecurity_level.set_level(SEC_LEVEL_BLUE, FALSE)
+	SSamas.manual_alert_at = null
+	SSamas.monster_struck(walker, janitor_body, "took")
+	TEST_ASSERT(SSsecurity_level.get_current_level_as_number() >= SEC_LEVEL_RED || SSamas.pending_alert_level >= SEC_LEVEL_RED, "Nobody asked for red alert after a voidwalker took someone in sight of AMAS.")
+
+/datum/unit_test/amas_monster_sighting/Destroy()
+	SSamas.ai_core = old_core
+	SSamas.clear_pending_alert()
+	SSamas.manual_alert_at = null
+	SSamas.monster_callouts.Cut()
+	SSsecurity_level.set_level(SEC_LEVEL_GREEN, FALSE)
+	SSamas.manual_alert_at = null
+	amas_test_reset_wanted()
+	return ..()
+
+/// The voidwalker the game runs by itself picks someone near space, drags them out through a window once they are down, and takes them
+/datum/unit_test/amas_wild_voidwalker
+	/// Turfs the test made into space, to put back
+	var/list/spaced = list()
+
+/datum/unit_test/amas_wild_voidwalker/proc/make_space(dx, dy)
+	var/turf/spot = locate(run_loc_floor_bottom_left.x + dx, run_loc_floor_bottom_left.y + dy, run_loc_floor_bottom_left.z)
+	spaced[spot] = spot.type
+	return spot.ChangeTurf(/turf/open/space)
+
+/datum/unit_test/amas_wild_voidwalker/proc/floor_at(dx, dy)
+	return locate(run_loc_floor_bottom_left.x + dx, run_loc_floor_bottom_left.y + dy, run_loc_floor_bottom_left.z)
+
+/// Sets the walker on someone, as if it had just picked them
+/datum/unit_test/amas_wild_voidwalker/proc/hunt(datum/ai_controller/basic_controller/wild_monster/voidwalker/brain, mob/living/carbon/human/prey)
+	brain.prey_ref = WEAKREF(prey)
+	brain.hunting_since = world.time
+	brain.next_prey_scan = world.time + 1 MINUTES
+
+/// Thinks, with its attack ready as if time had passed
+/datum/unit_test/amas_wild_voidwalker/proc/think(datum/ai_controller/basic_controller/wild_monster/voidwalker/brain)
+	var/mob/living/walker = brain.pawn
+	walker.next_move = 0
+	brain.think()
+
+/// Thinks, then takes steps until the walk ends or runs long
+/datum/unit_test/amas_wild_voidwalker/proc/walk(datum/ai_controller/basic_controller/wild_monster/voidwalker/brain)
+	think(brain)
+	var/steps = 0
+	while(length(brain.path) && steps++ < 10)
+		brain.take_step()
+
+/datum/unit_test/amas_wild_voidwalker/Run()
+	// Row 0: a victim on the floor, open floor, then space
+	var/turf/open/space/first_space = make_space(3, 0)
+	make_space(4, 0)
+	var/mob/living/carbon/human/victim = allocate(/mob/living/carbon/human/consistent, floor_at(0, 0))
+	var/mob/living/basic/voidwalker/wild/walker = allocate(/mob/living/basic/voidwalker/wild, floor_at(1, 0))
+	var/datum/ai_controller/basic_controller/wild_monster/voidwalker/brain = walker.ai_controller
+	TEST_ASSERT(istype(brain), "The wild voidwalker has no controller of its own.")
+
+	// It picks someone with space close by
+	TEST_ASSERT(brain.is_prey(victim), "Someone next to a voidwalker did not count as prey.")
+	TEST_ASSERT_EQUAL(brain.space_near(get_turf(victim), AMAS_VOIDWALKER_EXIT_RANGE), first_space, "The voidwalker did not find the space next to its prey.")
+	TEST_ASSERT_NOTNULL(brain.pick_prey(), "The voidwalker picked nobody with prey right next to it.")
+
+	// Awake and next to it: it swings
+	hunt(brain, victim)
+	var/oxy_before = victim.get_oxy_loss()
+	think(brain)
+	TEST_ASSERT(victim.get_oxy_loss() > oxy_before, "The voidwalker did not hit someone awake next to it.")
+
+	// Down, but on the floor: it drags them out to space, one step past them
+	victim.set_oxy_loss(0)
+	victim.Unconscious(2 MINUTES)
+	TEST_ASSERT(IS_UNCONSCIOUS_OR_CRIT(victim), "The test could not knock the victim out.")
+	think(brain)
+	TEST_ASSERT_EQUAL(walker.pulling, victim, "The voidwalker did not grab someone knocked out next to it.")
+	walk(brain)
+	TEST_ASSERT(isspaceturf(get_turf(walker)), "The voidwalker did not head out to space with its prey.")
+	walk(brain)
+	TEST_ASSERT(isspaceturf(get_turf(victim)), "The voidwalker did not pull its prey out into space, they are at [get_turf(victim)].")
+
+	// Out in space: it lets go and takes them
+	think(brain)
+	TEST_ASSERT(isnull(walker.pulling), "The voidwalker kept dragging someone it could take.")
+	TEST_ASSERT(walker.kidnapping, "The voidwalker did not take someone out in space.")
+	walker.kidnapping = FALSE
+
+	// Row 2: a window between the prey and space. It pulls them through.
+	victim.forceMove(floor_at(0, 2))
+	walker.forceMove(floor_at(1, 2))
+	allocate(/obj/structure/grille, floor_at(2, 2))
+	allocate(/obj/structure/window/fulltile, floor_at(2, 2))
+	make_space(3, 2)
+	make_space(4, 2)
+	brain.drop_prey()
+	hunt(brain, victim)
+	think(brain)
+	TEST_ASSERT_EQUAL(walker.pulling, victim, "The voidwalker did not grab someone knocked out next to it by a window.")
+	walk(brain)
+	walk(brain)
+	TEST_ASSERT(isspaceturf(get_turf(victim)), "The voidwalker did not pull its prey out through the window, they are at [get_turf(victim)].")
+
+	// Badly hurt, it drops everything and goes back to space
+	victim.forceMove(floor_at(0, 4))
+	walker.forceMove(floor_at(1, 4))
+	brain.drop_prey()
+	hunt(brain, victim)
+	walker.apply_damage(walker.maxHealth * 0.8, BRUTE)
+	think(brain)
+	TEST_ASSERT(brain.retreating, "A badly hurt voidwalker did not fall back.")
+	TEST_ASSERT_NULL(brain.prey_ref, "A badly hurt voidwalker kept after its prey.")
+	TEST_ASSERT(length(brain.path), "A badly hurt voidwalker did not head for space.")
+
+/datum/unit_test/amas_wild_voidwalker/Destroy()
+	for(var/turf/spot as anything in spaced)
+		spot.ChangeTurf(spaced[spot])
+	spaced = null
+	return ..()

@@ -1,0 +1,150 @@
+/**
+ * A monster the game runs by itself when no ghost takes the role: the AI side of an antagonist creature.
+ *
+ * It plans every tick from what it sees, with no behavior tree, so a subtype only writes think(). The base gives it a
+ * walk that follows the monster's own rules for what it can pass (a voidwalker walks through windows), one step at a time
+ * at a set pace, and drags whatever it pulls along with it.
+ *
+ * It keeps running far from any player, since a monster lurking out in space should still be hunting when someone
+ * finally walks by. A player taking the body over switches it off, as with any basic mob.
+ */
+/datum/ai_controller/basic_controller/wild_monster
+	behavior_tree_json = null
+	ai_traits = DEFAULT_AI_FLAGS | RUN_WHILE_UNWATCHED | ALWAYS_HIGH_PRIORITY
+	/// Turfs still to walk, next one first
+	var/list/path = list()
+	/// Where the path leads
+	var/datum/weakref/path_goal_ref
+	/// Whether the path ends next to the goal instead of on it
+	var/path_adjacent = FALSE
+	/// When we may take the next step
+	var/next_step = 0
+	/// Time between steps. About a person's walking pace, so nobody gets outrun by something they never saw coming.
+	var/step_delay = 2.5
+	/// Steps that failed in a row. A few and we plan the path again.
+	var/failed_steps = 0
+	/// Creatures we gave up on, by weakref, with the world.time we may try them again
+	var/list/given_up = list()
+
+/datum/ai_controller/basic_controller/wild_monster/SelectBehaviors(seconds_per_tick)
+	cancelled_during_tick = FALSE
+	var/mob/living/monster = pawn
+	if(QDELETED(monster) || monster.stat != STABLE)
+		return
+	think()
+	if(length(path) && world.time >= next_step)
+		take_step()
+
+/// What the monster does this tick. Subtypes fill this in.
+/datum/ai_controller/basic_controller/wild_monster/proc/think()
+	return
+
+/// Whether the monster can step from one turf onto the next
+/datum/ai_controller/basic_controller/wild_monster/proc/can_pass(turf/from, turf/into)
+	if(isclosedturf(into))
+		return FALSE
+	var/towards = get_dir(from, into)
+	for(var/obj/thing in from)
+		if(thing.density && (thing.flags_1 & ON_BORDER_1) && thing.dir == towards && !thing.CanPass(pawn, towards))
+			return FALSE
+	var/back = REVERSE_DIR(towards)
+	for(var/obj/thing in into)
+		if(thing.density && !thing.CanPass(pawn, back))
+			return FALSE
+	return TRUE
+
+/**
+ * Walks the turfs the monster can pass, nearest first, from a start turf, and returns the first that the check accepts,
+ * or null. With path_to set it returns the path to that turf instead, start left out.
+ */
+/datum/ai_controller/basic_controller/wild_monster/proc/search(turf/start, datum/callback/is_goal, max_dist = 20, path_to = FALSE)
+	if(isnull(start))
+		return null
+	var/list/came_from = list()
+	came_from[start] = start
+	var/list/queue = list(start)
+	var/index = 1
+	while(index <= length(queue) && index <= AMAS_WILD_SEARCH_LIMIT)
+		var/turf/here = queue[index++]
+		if(is_goal.Invoke(here))
+			if(!path_to)
+				return here
+			var/list/route = list()
+			while(here != start)
+				route.Insert(1, here)
+				here = came_from[here]
+			return route
+		for(var/direction in GLOB.cardinals)
+			var/turf/next = get_step(here, direction)
+			if(isnull(next) || came_from[next] || get_dist(start, next) > max_dist || !can_pass(here, next))
+				continue
+			came_from[next] = here
+			queue += next
+	return null
+
+/datum/ai_controller/basic_controller/wild_monster/proc/is_turf(turf/wanted, turf/spot)
+	return spot == wanted
+
+/datum/ai_controller/basic_controller/wild_monster/proc/is_beside(turf/wanted, turf/spot)
+	return get_dist(spot, wanted) == 1 && (get_dir(spot, wanted) in GLOB.cardinals)
+
+/**
+ * Heads for something, on it or next to it. Keeps the path we have if it still leads there.
+ * Returns TRUE if we are there already or have a way there.
+ */
+/datum/ai_controller/basic_controller/wild_monster/proc/go_to(atom/goal, adjacent = FALSE, max_dist = 20)
+	var/turf/here = get_turf(pawn)
+	var/turf/goal_turf = get_turf(goal)
+	if(isnull(goal_turf) || goal_turf.z != here.z)
+		return FALSE
+	if(adjacent ? is_beside(goal_turf, here) : here == goal_turf)
+		stop_walking()
+		return TRUE
+	if(length(path) && path_goal_ref?.resolve() == goal && path_adjacent == adjacent)
+		var/turf/last = path[length(path)]
+		if(adjacent ? is_beside(goal_turf, last) : last == goal_turf)
+			return TRUE
+	var/datum/callback/check = CALLBACK(src, adjacent ? PROC_REF(is_beside) : PROC_REF(is_turf), goal_turf)
+	var/list/route = search(here, check, max_dist, path_to = TRUE)
+	if(!length(route))
+		stop_walking()
+		return FALSE
+	path = route
+	path_goal_ref = WEAKREF(goal)
+	path_adjacent = adjacent
+	failed_steps = 0
+	return TRUE
+
+/datum/ai_controller/basic_controller/wild_monster/proc/stop_walking()
+	path.Cut()
+	path_goal_ref = null
+
+/datum/ai_controller/basic_controller/wild_monster/proc/take_step()
+	var/mob/living/monster = pawn
+	next_step = world.time + step_delay
+	var/turf/next = path[1]
+	var/turf/here = get_turf(monster)
+	if(get_dist(here, next) != 1)
+		stop_walking()
+		return
+	if(monster.Move(next, get_dir(here, next)) && get_turf(monster) == next)
+		path.Cut(1, 2)
+		failed_steps = 0
+		return
+	if(++failed_steps >= 3)
+		stop_walking()
+
+/// Leaves a creature alone for a while
+/datum/ai_controller/basic_controller/wild_monster/proc/give_up_on(mob/living/creature, time = 30 SECONDS)
+	given_up[WEAKREF(creature)] = world.time + time
+
+/datum/ai_controller/basic_controller/wild_monster/proc/gave_up_on(mob/living/creature)
+	var/datum/weakref/creature_ref = WEAKREF(creature)
+	if(world.time < given_up[creature_ref])
+		return TRUE
+	given_up -= creature_ref
+	return FALSE
+
+/// A swing at something next to us, the way a player clicks on it
+/datum/ai_controller/basic_controller/wild_monster/proc/swing_at(atom/target)
+	return ai_interact(target, TRUE, list(LEFT_CLICK = "1"))

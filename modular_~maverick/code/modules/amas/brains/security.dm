@@ -142,6 +142,7 @@
 	cull.set_creature(creature)
 	give_task(cull)
 	log_activity("Going after [creature].")
+	SSamas.monster_seen(src, creature)
 	body.say(amas_line("critter"), forced = "AMAS security")
 
 /// How badly we want someone: their stars, or three for someone who attacked us
