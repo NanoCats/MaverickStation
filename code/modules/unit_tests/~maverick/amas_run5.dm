@@ -166,6 +166,41 @@
 	TEST_ASSERT(!(SEND_SIGNAL(janitor.body, COMSIG_BEING_STRIPPED, thief, kit) & COMPONENT_CANT_STRIP), "A unit that was down still stopped the strip.")
 	amas_test_reset_wanted()
 
+/// A unit undressed on the table waits until it is up and nobody is working on it, then puts its things back on
+/datum/unit_test/amas_regear
+
+/datum/unit_test/amas_regear/Run()
+	amas_test_reset_wanted()
+	var/turf/start = run_loc_floor_bottom_left
+	var/datum/amas_brain/janitor/janitor = amas_test_responder(start, /datum/job/janitor, /datum/amas_brain/janitor)
+	allocated += janitor.body
+	janitor.paused = TRUE
+	janitor.end_task()
+	var/mob/living/carbon/human/doctor = amas_test_person(get_step(start, EAST), "Regear Test")
+	allocated += doctor
+	var/mob/living/carbon/human/body = janitor.body
+	var/obj/item/shoes = body.shoes
+	if(isnull(shoes))
+		shoes = new /obj/item/clothing/shoes/sneakers/black(body)
+		body.equip_to_slot_or_del(shoes, ITEM_SLOT_FEET)
+	TEST_ASSERT_EQUAL(body.shoes, shoes, "The janitor has no shoes to take off.")
+
+	body.set_resting(TRUE, silent = TRUE, instant = TRUE)
+	TEST_ASSERT(!(SEND_SIGNAL(body, COMSIG_BEING_STRIPPED, doctor, shoes) & COMPONENT_CANT_STRIP), "A unit lying down stopped the doctor.")
+	body.dropItemToGround(shoes)
+	TEST_ASSERT(isturf(shoes.loc), "The shoes did not come off.")
+	TEST_ASSERT(length(janitor.stripped_gear), "The unit did not note what came off it.")
+
+	janitor.last_stripped_at = world.time - AMAS_REGEAR_DELAY
+	TEST_ASSERT(!janitor.check_regear(), "The unit got up to dress while still lying on the table.")
+	body.set_resting(FALSE, silent = TRUE, instant = TRUE)
+	TEST_ASSERT(janitor.check_regear(), "The unit did not go for its shoes once it was up.")
+	TEST_ASSERT(istype(janitor.current_task, /datum/amas_task/regear), "The unit is not getting dressed.")
+	janitor.current_task.do_job(body)
+	TEST_ASSERT_EQUAL(body.shoes, shoes, "The unit did not put its shoes back on.")
+	TEST_ASSERT(!length(janitor.stripped_gear), "The unit still thinks its shoes are off.")
+	amas_test_reset_wanted()
+
 /// The stars over a wanted person's head are for observers. The wanted person sees their own on the screen, not over their head.
 /datum/unit_test/amas_stars_hidden_from_self
 

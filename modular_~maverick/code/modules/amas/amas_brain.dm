@@ -382,6 +382,10 @@
 	// The emergency shuttle is docked: get aboard
 	check_evac()
 
+	// Clothes taken off us on the operating table go back on before we find work
+	if(isnull(current_task) || istype(current_task, /datum/amas_task/patrol))
+		check_regear()
+
 	if(isnull(current_task))
 		current_task = find_task()
 		if(isnull(current_task))
