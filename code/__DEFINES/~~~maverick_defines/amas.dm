@@ -27,6 +27,10 @@
 #define AMAS_RECALL_DELAY (15 MINUTES)
 /// How far away a janitor automaton notices a mess, in tiles
 #define AMAS_JANITOR_NOTICE_RANGE 12
+/// How far away an engineer spots a cable a mouse chewed through, in tiles
+#define AMAS_CHEWED_CABLE_SIGHT 7
+/// Loose cable this short by a splice is a chewed off scrap, not someone's coil
+#define AMAS_CABLE_SCRAP_LENGTH 3
 /// How far a janitor sees litter and messes outside the room it is cleaning
 #define AMAS_JANITOR_SIGHT 7
 /// How long a room cleaned by a janitor waits before it is due another visit
@@ -131,6 +135,8 @@
 #define AMAS_BOTANY_KEEP_SEEDS 2
 /// Produce a botanist automaton carries before it takes it to the kitchen even with trays still to see to
 #define AMAS_BOTANY_FULL_BAG 15
+/// Free room a plant bag needs before a ripe tray gets picked, so a whole harvest fits
+#define AMAS_BOTANY_HARVEST_ROOM 10
 
 // AMAS wanted system and security units
 
