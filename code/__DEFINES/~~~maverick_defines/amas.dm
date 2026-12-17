@@ -560,6 +560,10 @@
 #define AMAS_BREACH_COST 30
 /// The stars for being seen overriding the emergency shuttle console
 #define AMAS_HIJACK_STARS 5
+/// How often the core checks on a bolted door it opened for someone
+#define AMAS_DOOR_ESCORT_CHECK (2 SECONDS)
+/// How long the core holds a bolted door open for someone who has not gone through yet
+#define AMAS_DOOR_ESCORT_WAIT (30 SECONDS)
 
 /// A long text value in UI data, like an inventory icon sent as base64, is cut down to this many characters
 #define AMAS_MACRO_TEXT_CAP 160
