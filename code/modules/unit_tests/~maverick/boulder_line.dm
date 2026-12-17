@@ -19,9 +19,9 @@
 	TEST_ASSERT_EQUAL(console.line_points(), 0, "Repeated swipes duplicated points.")
 	TEST_ASSERT_EQUAL(smelter.points_held, 0, "A direct swipe could still pay out.")
 
-	// Match the four-tile separation between the GPS relay and the southbound smelter.
+	// Match the four-tile separation between the GPS relay and the southbound smelter. North, so it stays inside the smallest test room.
 	var/obj/machinery/ore_silo/silo = allocate(/obj/machinery/ore_silo, get_step(spot, WEST))
-	var/obj/machinery/bluespace_material_relay/relay = allocate(/obj/machinery/bluespace_material_relay, locate(smelter.x + 4, smelter.y, smelter.z))
+	var/obj/machinery/bluespace_material_relay/relay = allocate(/obj/machinery/bluespace_material_relay, locate(smelter.x, smelter.y + 4, smelter.z))
 	if(relay.link.silo)
 		relay.link.disconnect()
 	silo.connect_receptacle(relay.link, relay)
