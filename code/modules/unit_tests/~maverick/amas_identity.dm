@@ -106,6 +106,7 @@
 
 /datum/unit_test/amas_death_warrant/Run()
 	amas_test_reset_wanted()
+	SSsecurity_level.set_level(SEC_LEVEL_GREEN, FALSE)
 	old_core = SSamas.ai_core
 	SSamas.ai_core = allocate(/obj/machinery/amas_ai_core, run_loc_floor_top_right)
 	allocate(/obj/machinery/camera, get_step(run_loc_floor_bottom_left, NORTH))
@@ -126,7 +127,12 @@
 	TEST_ASSERT_EQUAL(SSamas.find_wanted(killer), entry, "AMAS did not recognize the unmasked killer.")
 	var/datum/record/crew/killer_record = find_record("Killer Warrant Test")
 	TEST_ASSERT_NOTNULL(killer_record, "The core did not file a record on the unmasked killer.")
-	TEST_ASSERT_EQUAL(killer_record.wanted_status, WANTED_EXECUTE, "A locked-on suspect did not get a death warrant once identified.")
+	TEST_ASSERT_NOTEQUAL(killer_record.wanted_status, WANTED_EXECUTE, "AMAS filed a death warrant at green alert.")
+
+	// Amber alert: the next round of paperwork files the warrant
+	SSsecurity_level.set_level(SEC_LEVEL_AMBER, FALSE)
+	SSamas.core_paperwork(entry, force = TRUE)
+	TEST_ASSERT_EQUAL(killer_record.wanted_status, WANTED_EXECUTE, "A locked-on suspect did not get a death warrant once identified at amber alert.")
 	TEST_ASSERT_NOTNULL(killer_record.death_warrant_reason, "The death warrant has no reason on it.")
 	TEST_ASSERT_NOTEQUAL(warden_record.wanted_status, WANTED_EXECUTE, "The warden got a death warrant for a killer wearing their card.")
 
@@ -138,6 +144,8 @@
 	qdel(killer_record)
 
 /datum/unit_test/amas_death_warrant/Destroy()
+	SSsecurity_level.set_level(SEC_LEVEL_GREEN, FALSE)
+	SSamas.manual_alert_at = null
 	SSamas.ai_core = old_core
 	old_core = null
 	return ..()

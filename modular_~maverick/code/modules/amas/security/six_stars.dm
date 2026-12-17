@@ -33,11 +33,11 @@
 	entry.active = TRUE
 	entry.reinforcements_sent = TRUE
 	START_PROCESSING(SSprocessing, entry)
-	file_death_warrant(entry)
 	priority_announce("WARNING: [entry.announced_name()] LOCKED ON BY JUSTICE ENFORCER TEAM, PLEASE REMAIN CLEAR", "Automated Management And Staffing", ANNOUNCER_INTERCEPT, has_important_message = TRUE)
 	log_game("AMAS: six stars on [entry.name]. Justice Enforcer Team locked on.")
 	message_admins("AMAS: six stars on [entry.name]. The Justice Enforcer Team is locked on. Clear their stars from the AMAS panel to call it off.")
 	request_alert(SEC_LEVEL_RED, "the Justice Enforcer Team locked on to [entry.name]")
+	file_death_warrant(entry)
 	after_muster(entry, AMAS_MUSTER_ENFORCERS_MIN, AMAS_MUSTER_ENFORCERS_MAX, CALLBACK(src, PROC_REF(drop_squad_if_locked), entry, AMAS_ENFORCER_TEAM_SIZE))
 	entry.update_stars()
 	update_banner()

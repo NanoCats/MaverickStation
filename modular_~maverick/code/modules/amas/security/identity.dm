@@ -9,7 +9,7 @@
  * The AMAS core files paperwork the way a records officer would: it opens a security record for a suspect with none
  * when one of the station's cameras can see their face, with the camera's picture of them, and flags a suspect whose
  * face it cannot read as a person of interest instead. A suspect locked on by the Justice Enforcer Team gets a death
- * warrant, but only under a name AMAS has put a face to.
+ * warrant, but only under a name AMAS has put a face to, and only at amber alert or higher, like a hand-set one.
  */
 
 /// How often the core looks for a suspect on the cameras to file paperwork on them
@@ -72,11 +72,13 @@
 	if(entry.name == "Unknown")
 		flag_person_of_interest(entry, person)
 		return
-	if(entry.get_record() || amas_seen_name(person) != entry.name)
-		return
-	var/obj/machinery/camera/camera = amas_camera_on(person)
-	if(camera)
-		core_file_record(entry, person, camera)
+	if(!entry.get_record() && amas_seen_name(person) == entry.name)
+		var/obj/machinery/camera/camera = amas_camera_on(person)
+		if(camera)
+			core_file_record(entry, person, camera)
+	// A lock-on that came before amber alert, or before a face, gets its warrant once both are there
+	if(entry.locked_on)
+		file_death_warrant(entry)
 
 /**
  * Opens a security record for a named suspect seen on a camera, with the camera's picture of them as the photo.
@@ -139,6 +141,7 @@
 /**
  * Files a death warrant on a locked-on suspect's record and puts out the wanted order.
  * Only under a name AMAS put a face to: an unidentified suspect gets none, whatever ID card they carry.
+ * Only at amber alert or higher, the same rule as a death warrant set by hand. Tried again with the paperwork until then.
  */
 /datum/controller/subsystem/amas/proc/file_death_warrant(datum/amas_wanted/entry)
 #ifdef WANTED_EXECUTE
@@ -151,6 +154,9 @@
 		if(camera)
 			record = core_file_record(entry, person, camera)
 	if(isnull(record) || record.wanted_status == WANTED_EXECUTE)
+		return FALSE
+	// The same rule as a death warrant set by hand: amber alert or higher. The core can raise the alert on a mass casualty incident.
+	if(!death_warrants_active(record))
 		return FALSE
 	var/reason = "Locked on by the Justice Enforcer Team"
 	record.wanted_status = WANTED_EXECUTE
