@@ -61,6 +61,8 @@
 
 /datum/amas_wanted/Destroy()
 	STOP_PROCESSING(SSprocessing, src)
+	deltimer(muster_timer)
+	muster_timer = null
 	hide_stars()
 	update_observer_marker(null)
 	person_ref = null
