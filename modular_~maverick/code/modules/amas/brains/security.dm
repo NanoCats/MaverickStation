@@ -994,4 +994,4 @@
 	var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(taker)
 	entry.add_charge(crime, 3, body.real_name, taker)
 	entry.seen(taker)
-	SSamas.security_radio(body, "[entry.name] took my [item.name]!")
+	SSamas.security_radio(body, "[entry.spoken_name()] took my [item.name]!")

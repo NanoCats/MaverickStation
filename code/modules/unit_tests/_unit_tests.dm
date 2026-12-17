@@ -383,6 +383,7 @@
 #include "~maverick\amas_brig_medical.dm"
 #include "~maverick\amas_engine.dm"
 #include "~maverick\amas_figure.dm"
+#include "~maverick\amas_identity.dm"
 #include "~maverick\amas_maxtac_squad.dm"
 #include "~maverick\amas_mining.dm"
 #include "~maverick\amas_obstructions.dm"
