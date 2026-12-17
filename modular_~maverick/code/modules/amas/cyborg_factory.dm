@@ -150,5 +150,4 @@ GLOBAL_LIST_EMPTY(cyborg_factory_fallbacks)
 	return
 
 /obj/effect/particle_effect/sparks/cosmetic/sparks_touched(datum/source, atom/singed)
-	SIGNAL_HANDLER
 	return
