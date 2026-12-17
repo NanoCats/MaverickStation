@@ -496,11 +496,17 @@ GLOBAL_LIST_EMPTY(amas_macros)
 	animate(alpha = 255, time = 0.8 SECONDS)
 	move_timer = addtimer(CALLBACK(src, PROC_REF(make_room)), 1 SECONDS, TIMER_STOPPABLE | TIMER_LOOP | TIMER_DELETE_ME)
 
-/// Moves the light down a row while the recorder's screen shows wanted stars or the security banner, and back up after
+/**
+ * Moves the light down a row while the recorder's screen shows wanted stars or the security banner, and back up after.
+ * Also puts it back when the HUD was rebuilt, as on a change of body, a HUD style change or a hidden HUD, which clears
+ * the whole screen and would take the light, and with it the stop button, away.
+ */
 /atom/movable/screen/amas_rec/proc/make_room()
 	var/client/viewer = macro?.owner
-	if(isnull(viewer))
+	if(isnull(viewer) || macro.stopped)
 		return
+	if(!(src in viewer.screen))
+		viewer.screen += src
 	var/crowded = (locate(/atom/movable/screen/amas_wanted_star) in viewer.screen) || (SSamas.banner && (SSamas.banner in viewer.screen))
 	var/wanted_loc = crowded ? AMAS_REC_SCREEN_LOC_LOW : AMAS_REC_SCREEN_LOC
 	if(screen_loc != wanted_loc)

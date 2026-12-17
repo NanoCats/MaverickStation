@@ -92,7 +92,7 @@ SUBSYSTEM_DEF(amas)
  * Nothing is sent if one is already working on that function. If nothing could be sent, the watchdog tries again on the next check.
  */
 /datum/controller/subsystem/amas/proc/report_shortfall(datum/amas_watchdog/watchdog)
-	if(watchdog.shortfall_reported && (watchdog.max_bodies <= 1 || world.time < watchdog.next_extra_dispatch))
+	if(watchdog.shortfall_answered())
 		return
 	if(!can_dispatch_for(watchdog.get_department()))
 		return
@@ -130,10 +130,51 @@ SUBSYSTEM_DEF(amas)
 			continue
 		log_game("AMAS: no [LOWER_TEXT(job.title)]s or anyone else in their department at roundstart, staffing [watchdog.name] now.")
 		for(var/i in 1 to watchdog.roundstart_bodies)
-			if(!dispatch_body(watchdog))
+			if(!place_roundstart_body(watchdog, job))
 				break
 			watchdog.shortfall_reported = TRUE
 			watchdog.next_extra_dispatch = world.time + watchdog.grace_period
+
+/**
+ * Starts one body for a function at its department as the shift begins, where crew in its job would start, so it
+ * goes to work at once instead of being built at the factory or shipped in at arrivals and walking over.
+ * A cyborg or an automaton by the watchdog's odds, falling back to the other. With nowhere free in the department,
+ * it is dispatched the usual way. Returns the body, or null.
+ */
+/datum/controller/subsystem/amas/proc/place_roundstart_body(datum/amas_watchdog/watchdog, datum/job/job)
+	var/turf/spot = amas_roundstart_spot(job)
+	if(isnull(spot))
+		return dispatch_body(watchdog)
+	if(prob(watchdog.unit_chance))
+		return place_roundstart_unit(watchdog, spot) || place_roundstart_automaton(watchdog, job, spot) || dispatch_body(watchdog)
+	return place_roundstart_automaton(watchdog, job, spot) || place_roundstart_unit(watchdog, spot) || dispatch_body(watchdog)
+
+/// A cyborg for the watchdog, started at the spot. Its factory is its home. Null with no model or no working factory.
+/datum/controller/subsystem/amas/proc/place_roundstart_unit(datum/amas_watchdog/watchdog, turf/spot)
+	if(isnull(watchdog.dispatch_unit_model) || !watchdog.has_room())
+		return null
+	var/obj/machinery/cyborg_factory/factory = pick_factory()
+	if(isnull(factory))
+		return null
+	return factory.build_amas_unit(watchdog.dispatch_unit_model, watchdog.dispatch_brain, watchdog, spot)
+
+/// An automaton in the watchdog's job, started at the spot like crew in that job
+/datum/controller/subsystem/amas/proc/place_roundstart_automaton(datum/amas_watchdog/watchdog, datum/job/job, turf/spot)
+	if(isnull(watchdog.dispatch_automaton_brain) || !watchdog.has_room())
+		return null
+	return hire_automaton(job, spot, watchdog, watchdog.dispatch_automaton_brain)
+
+/// Where crew in this job start the shift: a free job spawn point, or null if every one is taken
+/proc/amas_roundstart_spot(datum/job/job)
+	var/list/free = list()
+	for(var/obj/effect/landmark/start/landmark as anything in GLOB.start_landmarks_list)
+		if(landmark.name != job.title || !is_station_level(landmark.z))
+			continue
+		var/turf/spot = get_turf(landmark)
+		if(isnull(spot) || (locate(/mob/living) in spot))
+			continue
+		free += spot
+	return length(free) ? pick(free) : null
 
 /**
  * Players in a function's department get the first stretch of the round to do the work themselves, and AMAS keeps out
@@ -269,6 +310,7 @@ SUBSYSTEM_DEF(amas)
 /datum/controller/subsystem/amas/proc/on_automaton_deleted(mob/living/carbon/human/automaton)
 	SIGNAL_HANDLER
 	automatons -= automaton
+	drop_objective_mind(automaton)
 
 /// Takes a deleted brain off its body's roster entry, so the body shows as having no brain
 /datum/controller/subsystem/amas/proc/unregister_brain(datum/amas_brain/brain)

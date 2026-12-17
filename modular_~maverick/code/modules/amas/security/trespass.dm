@@ -185,16 +185,21 @@
 	SSamas.area_entry_cache[place] = doors
 	return doors
 
-/// Whether someone stands in a room their ID could not have let them into
+/// Whether someone stands in a room their ID could not have let them into, or on the shuttle's flight deck without command access
 /proc/amas_is_trespassing(mob/living/person)
-	if(!ishuman(person) || person.stat == DEAD || !is_station_level(person.z))
+	if(!ishuman(person) || person.stat == DEAD)
 		return FALSE
-	var/area/place = get_area(person)
-	if(isnull(place) || SSamas.is_never_restricted(place))
-		return FALSE
-	var/list/entries = amas_area_entries(place)
-	if(!islist(entries) || !length(entries))
-		return FALSE
+	var/datum/amas_flight_deck/deck = amas_flight_deck_under(person)
+	var/list/entries
+	if(isnull(deck))
+		if(!is_station_level(person.z))
+			return FALSE
+		var/area/place = get_area(person)
+		if(isnull(place) || SSamas.is_never_restricted(place))
+			return FALSE
+		entries = amas_area_entries(place)
+		if(!islist(entries) || !length(entries))
+			return FALSE
 	if(iscarbon(person))
 		var/mob/living/carbon/carbon_person = person
 		if(carbon_person.handcuffed)
@@ -207,6 +212,8 @@
 		return FALSE
 	var/obj/item/card/id/card = person.get_idcard(hand_first = TRUE)
 	var/list/access = card?.GetAccess()
+	if(deck)
+		return !deck.allows(access)
 	for(var/datum/weakref/door_ref as anything in entries)
 		var/obj/machinery/door/door = door_ref.resolve()
 		// A door that is gone leaves a hole anyone could have walked through
@@ -226,6 +233,10 @@
 	var/told_at
 	/// Whether they already got the fine, so the next step is the arrest
 	var/fined = FALSE
+	/// What we call the place when we tell them to leave: the room's name, or the flight deck
+	var/place_name
+	/// Only looks for people on the shuttle's flight deck, for an officer aboard the shuttle
+	var/deck_only = FALSE
 
 /datum/amas_task/trespass_check/Destroy()
 	restricted_area = null
@@ -233,17 +244,25 @@
 
 /datum/amas_task/trespass_check/pick_target()
 	var/datum/amas_brain/security/officer = brain
-	if(SSamas.wanted_frozen || amas_weapons_free())
+	if(SSamas.wanted_frozen)
+		return FALSE
+	// At red alert anyone goes anywhere on the station. The flight deck stays locked.
+	var/weapons_free = amas_weapons_free()
+	if(weapons_free && isnull(amas_flight_deck(amas_evac_shuttle())))
 		return FALSE
 	for(var/mob/living/person in view(AMAS_WITNESS_RANGE, officer.body))
 		if(person == officer.body || !amas_is_lawful_subject(person) || SSamas.brain_of(person))
 			continue
 		if(SSamas.stars_on(person) >= 2 || amas_trespass_handled(person))
 			continue
+		var/on_deck = !isnull(amas_flight_deck_under(person))
+		if((deck_only || weapons_free) && !on_deck)
+			continue
 		if(!amas_is_trespassing(person))
 			continue
 		target = person
 		restricted_area = get_area(person)
+		place_name = on_deck ? "the flight deck" : restricted_area.name
 		return TRUE
 	return FALSE
 
@@ -257,7 +276,9 @@
 
 /datum/amas_task/trespass_check/still_needed()
 	var/mob/living/person = target
-	if(QDELETED(person) || person.stat == DEAD || SSamas.stars_on(person) >= 2 || amas_weapons_free())
+	if(QDELETED(person) || person.stat == DEAD || SSamas.stars_on(person) >= 2)
+		return FALSE
+	if(amas_weapons_free() && isnull(amas_flight_deck_under(person)))
 		return FALSE
 	var/datum/amas_brain/security/officer = brain
 	if(!amas_is_trespassing(person) || get_area(person) != restricted_area)
@@ -266,7 +287,7 @@
 		return FALSE
 	// Out of sight, out of mind. Coming back soon after still earns the fine.
 	if(told_at && !(person in view(AMAS_WITNESS_RANGE, officer.body)))
-		officer.log_activity("Lost sight of [person] in [restricted_area.name].")
+		officer.log_activity("Lost sight of [person] in [place_name].")
 		return FALSE
 	if(told_at && world.time - told_at >= AMAS_TRESPASS_LEAVE_TIME)
 		if(fined)
@@ -286,8 +307,18 @@
 		return
 	told_at = world.time
 	SSamas.trespass_warned[WEAKREF(person)] = world.time
-	worker.say(brain.amas_line("trespass_ask", list("%AREA%" = restricted_area.name)), forced = "AMAS security")
-	brain.log_activity("Asked [person] to leave [restricted_area.name].")
+	worker.say(capitalize(brain.amas_line("trespass_ask", list("%AREA%" = place_name))), forced = "AMAS security")
+	brain.log_activity("Asked [person] to leave [place_name].")
+
+/// Telling someone to leave carries across a room, and through a cockpit door we have no access to
+/datum/amas_task/trespass_check/act_from_range(mob/living/worker)
+	var/mob/living/person = target
+	if(get_dist(worker, person) > AMAS_TRESPASS_ASK_RANGE || !(person in view(AMAS_TRESPASS_ASK_RANGE, worker)))
+		return FALSE
+	brain.stop_moving()
+	worker.face_atom(person)
+	do_job(worker)
+	return TRUE
 
 /// A fine and a star, and one last chance to leave
 /datum/amas_task/trespass_check/proc/fine(mob/living/person, repeat = FALSE)
@@ -297,29 +328,29 @@
 	fined = TRUE
 	SSamas.trespass_warned[WEAKREF(person)] = world.time
 	var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(person)
-	entry.add_charge("Trespassing", 1, worker.real_name)
+	entry.add_charge("Trespassing", 1, worker.real_name, person)
 	entry.seen(person)
-	var/datum/crime/citation/citation = SSamas.issue_citation(person, "Trespassing in [restricted_area.name]", AMAS_TRESPASS_FINE, worker)
+	var/datum/crime/citation/citation = SSamas.issue_citation(person, "Trespassing in [place_name]", AMAS_TRESPASS_FINE, worker)
 	var/fine_text = citation ? "That's a [AMAS_TRESPASS_FINE] credit fine. " : ""
 	var/opener = repeat ? "I told you before, you can't be in here. " : "I asked you to leave. "
 	worker.say("[opener][fine_text]Leave now, or you're under arrest.", forced = "AMAS security")
-	officer.log_activity("Fined [person] for trespassing in [restricted_area.name][repeat ? " again" : ""].")
+	officer.log_activity("Fined [person] for trespassing in [place_name][repeat ? " again" : ""].")
 
 /// They walked out. A trespass with a star and nothing worse is settled by the fine.
 /datum/amas_task/trespass_check/proc/left(mob/living/person)
 	var/datum/amas_brain/security/officer = brain
 	var/datum/amas_wanted/entry = SSamas.find_wanted(person)
 	if(entry && entry.stars <= 1)
-		entry.clear("[entry.name] left [restricted_area.name] when told")
+		entry.clear("[entry.name] left [place_name] when told")
 	officer.body.say(officer.amas_line("trespass_thanks"), forced = "AMAS security")
-	officer.log_activity("[person] left [restricted_area.name].")
+	officer.log_activity("[person] left [place_name].")
 
 /datum/amas_task/trespass_check/proc/refuse(mob/living/person)
 	var/datum/amas_brain/security/officer = brain
 	var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(person)
-	entry.add_charge("Refusing to leave a restricted area", 2, officer.body.real_name)
+	entry.add_charge("Refusing to leave a restricted area", 2, officer.body.real_name, person)
 	entry.seen(person)
-	officer.log_activity("[person] would not leave [restricted_area.name]. Arresting.")
+	officer.log_activity("[person] would not leave [place_name]. Arresting.")
 
 /datum/amas_task/trespass_check/describe()
-	return "asking [target] to leave [restricted_area?.name]"
+	return "asking [target] to leave [place_name]"

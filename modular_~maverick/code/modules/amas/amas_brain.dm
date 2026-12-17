@@ -269,9 +269,28 @@
 		return "admin order"
 	if(leaving)
 		return "recalled"
+	if(istype(current_task, /datum/amas_task/board_evac))
+		return "evacuation"
 	if(assignment)
-		return "[assignment.name] at [round(assignment.health * 100)]%: [assignment.status_text]"
+		var/reason = "[assignment.name] at [round(assignment.health * 100)]%: [assignment.status_text]"
+		if(assignment.health < 1 && (isnull(current_task) || istype(current_task, /datum/amas_task/patrol)))
+			reason += ". [shortfall_owner()]"
+		return reason
 	return "standing duty"
+
+/**
+ * Who is working the rest of a shortfall while this body patrols, in plain words.
+ * A unit that patrols with work left says so, rather than looking like it walked away from the job.
+ */
+/datum/amas_brain/proc/shortfall_owner()
+	for(var/datum/amas_brain/other as anything in SSamas.all_brains())
+		if(other == src || other.assignment != assignment || isnull(other.current_task))
+			continue
+		if(istype(other.current_task, /datum/amas_task/patrol))
+			continue
+		return "[other.body.real_name] is on it: [LOWER_TEXT(other.current_task.name)]"
+	return "Nothing left that I can fix"
+
 
 /// Whether the body can work right now. Cyborgs need charge in their cell.
 /datum/amas_brain/proc/can_work()
@@ -359,6 +378,13 @@
 	if(!check_knocked_loose())
 		check_danger()
 		check_urgent()
+
+	// The emergency shuttle is docked: get aboard
+	check_evac()
+
+	// Clothes taken off us on the operating table go back on before we find work
+	if(isnull(current_task) || istype(current_task, /datum/amas_task/patrol))
+		check_regear()
 
 	if(isnull(current_task))
 		current_task = find_task()
@@ -784,6 +810,9 @@
 /proc/amas_remove_body(mob/living/body)
 	if(QDELETED(body))
 		return
+	// Leaving alive puts it out of reach, so objectives aimed at it look for someone else
+	if(ishuman(body) && body.stat != DEAD)
+		SSamas.objective_target_left(body)
 	if(body.key)
 		body.ghostize(FALSE)
 	qdel(body)

@@ -75,14 +75,14 @@
 /datum/amas_brain/security/warden/proc/camera_saw(mob/living/offender, crime, crime_stars, callout)
 	var/obj/machinery/camera/camera = current_camera()
 	var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(offender)
-	entry.add_charge(crime, crime_stars, "[body.real_name] on camera")
+	entry.add_charge(crime, crime_stars, "[body.real_name] on camera", offender)
 	entry.seen(offender)
 	var/place = get_area_name(offender, TRUE)
 	if(callout)
 		SSamas.security_radio(body, "[callout] on camera in [place]!")
 		SSamas.threat_called_in(callout, offender)
 	else
-		SSamas.security_radio(body, "On camera: [LOWER_TEXT(crime)] in [place]. Suspect: [amas_seen_name(offender)].")
+		SSamas.security_radio(body, "On camera: [LOWER_TEXT(crime)] in [place]. Suspect: [entry.spoken_name()].")
 	add_incident(AMAS_INCIDENT_VIOLENCE, get_turf(offender), offender)
 	log_activity("Saw [offender] commit [LOWER_TEXT(crime)] on [camera?.c_tag || "a camera"].")
 

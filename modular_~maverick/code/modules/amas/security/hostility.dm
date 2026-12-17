@@ -87,13 +87,23 @@
  * Someone is taking things off us. A body that can fight it does, the way a player would: it keeps hold of its things,
  * tells them off, and it counts like a shove, so someone who keeps at it ends up reported. A body that is down,
  * cuffed or stunned cannot stop it.
+ *
+ * Putting things on a body is never refused: that is someone dressing a patient after surgery, not taking its kit.
+ * A body lying down or strapped to a bed or table lets people take its clothes off, the way a patient lets a doctor.
+ * Whatever comes off a body that could not stop it gets put back on later (see regear.dm).
  */
 /datum/amas_brain/proc/on_body_stripped(datum/source, mob/living/stripper, obj/item/item)
 	SIGNAL_HANDLER
 	wake_up()
 	if(!isliving(stripper) || stripper == body || SSamas.brain_of(stripper) || emag_master_ref?.resolve() == stripper)
 		return NONE
+	if(isnull(item) || (item.loc != body && !(item in body.get_all_gear())))
+		return NONE // Being dressed or handed something, not robbed
 	if(body.stat != STABLE || body.incapacitated || HAS_TRAIT(body, TRAIT_RESTRAINED) || body.IsStun() || body.IsParalyzed() || body.IsKnockdown())
+		remember_stripped(item)
+		return NONE
+	if(body.body_position == LYING_DOWN || body.buckled)
+		remember_stripped(item)
 		return NONE
 	INVOKE_ASYNC(src, PROC_REF(refuse_strip), stripper)
 	return COMPONENT_CANT_STRIP
@@ -117,7 +127,7 @@
 /datum/amas_brain/proc/handle_attack(mob/living/offender, attack_flags)
 	if(QDELETED(offender) || QDELETED(body))
 		return
-	if(amas_is_wildlife(offender) || SSamas.brain_of(offender))
+	if(amas_is_creature(offender) || SSamas.brain_of(offender))
 		return
 	if(emag_master_ref?.resolve() == offender)
 		return
@@ -165,7 +175,7 @@
 	for(var/mob/living/other in view(5, body))
 		if(other == body || other == offender || other.stat == DEAD)
 			continue
-		if(amas_is_wildlife(other) || SSamas.stars_on(other) >= 2 || is_hostile_to(other))
+		if(amas_is_creature(other) || SSamas.stars_on(other) >= 2 || is_hostile_to(other))
 			return TRUE
 	return FALSE
 
@@ -249,7 +259,7 @@
 		return
 	if(officer && !emag_master_ref)
 		var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(offender)
-		entry.add_charge(crime, crime_stars, body.real_name)
+		entry.add_charge(crime, crime_stars, body.real_name, offender)
 		entry.seen(offender)
 		return
 	if(can_work())
@@ -278,6 +288,8 @@
 		check_emag()
 		return
 	if(current_task?.ordered || istype(current_task, /datum/amas_task/defend))
+		return
+	if(react_to_monster())
 		return
 	var/mob/living/threat = closest_hostile() || closest_dangerous_wildlife(5)
 	if(isnull(threat))
@@ -474,7 +486,12 @@
  * Vermin like mice never count: nobody runs from a mouse or calls security on one. The janitor deals with them.
  */
 /proc/amas_is_dangerous_wildlife(mob/living/creature)
-	if(QDELETED(creature) || creature.stat == DEAD || !amas_is_wildlife(creature) || amas_is_vermin(creature))
+	if(QDELETED(creature) || creature.stat == DEAD)
+		return FALSE
+	// A monster is a danger the moment it shows itself, whoever runs it
+	if(amas_monster_of(creature))
+		return !isnull(amas_monster_on_show(creature))
+	if(!amas_is_wildlife(creature) || amas_is_vermin(creature))
 		return FALSE
 	// Every monkey is born neutral, so its mood decides it, not its faction
 	if(ismonkey(creature))
@@ -543,7 +560,8 @@
 		brain.skip_until[REF(creature)] = world.time + AMAS_CULL_GIVE_UP_TIME
 		brain.log_activity("Spent [attacks] shots and blows on [creature] and it is still up. Leaving it for [DisplayTimeText(AMAS_CULL_GIVE_UP_TIME)].")
 		return FALSE
-	if(creature in view(AMAS_WITNESS_RANGE, brain.body))
+	// A monster that fades from sight, like a voidwalker slipping back into space, is lost from view even if it is still there
+	if((creature in view(AMAS_WITNESS_RANGE, brain.body)) && (isnull(amas_monster_of(creature)) || amas_monster_on_show(creature)))
 		last_seen_at = world.time
 	return world.time - last_seen_at <= AMAS_PURSUIT_MEMORY
 

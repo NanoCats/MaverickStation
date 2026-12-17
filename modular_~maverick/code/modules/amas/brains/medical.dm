@@ -108,7 +108,9 @@
 		return FALSE
 	if(patient.stat >= SOFT_CRIT)
 		return TRUE
-	if(!istype(get_area(patient), /area/station/medical))
+	// In medbay, or aboard the emergency shuttle where its medics stand by, a lesser injury is worth patching up too
+	var/area/where = get_area(patient)
+	if(!istype(where, /area/station/medical) && !istype(where, /area/shuttle/escape))
 		return FALSE
 	return patient.get_brute_loss() + patient.get_fire_loss() + patient.get_tox_loss() >= AMAS_MEDBAY_TREATMENT_DAMAGE || patient.is_bleeding()
 

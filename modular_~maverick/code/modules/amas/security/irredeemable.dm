@@ -6,7 +6,7 @@
  * The murder count is set by MAVERICK_AMAS_IRREDEEMABLE_KILLS in the config.
  */
 /datum/controller/subsystem/amas
-	/// Everyone marked irredeemable this round, by name, to why
+	/// People without a mind marked irredeemable this round, by their real name, to why. Anyone with a mind is marked on the mind.
 	var/list/irredeemable_names = list()
 
 /datum/mind
@@ -17,17 +17,21 @@
 /proc/amas_irredeemable_kills()
 	return CONFIG_GET(number/maverick_amas_irredeemable_kills)
 
-/// Whether this person has been marked irredeemable this round
+/**
+ * Whether this person has been marked irredeemable this round.
+ * The mark sits on the character's mind, so someone wearing a killer's ID or face is not mistaken for the killer.
+ * Only people with no mind at all are known by name.
+ */
 /proc/amas_is_irredeemable(mob/living/person)
-	if(isnull(person))
-		return FALSE
-	if(person.mind?.amas_irredeemable)
-		return TRUE
-	return !isnull(SSamas.irredeemable_names[person.real_name])
+	return !isnull(amas_irredeemable_reason(person))
 
 /// Why this person is irredeemable, or null
 /proc/amas_irredeemable_reason(mob/living/person)
-	return person?.mind?.amas_irredeemable || SSamas.irredeemable_names[person?.real_name]
+	if(isnull(person))
+		return null
+	if(person.mind)
+		return person.mind.amas_irredeemable
+	return SSamas.irredeemable_names[person.real_name]
 
 /// Marks someone irredeemable if their charges now call for it
 /datum/controller/subsystem/amas/proc/check_irredeemable(datum/amas_wanted/entry)
@@ -41,21 +45,33 @@
 	if(kills > 0 && murders >= kills)
 		mark_irredeemable(entry, "charged with [murders] murders")
 
-/// Marks the person behind a wanted entry irredeemable for the rest of the round. Returns TRUE if they were not already.
+/**
+ * Marks the person behind a wanted entry irredeemable for the rest of the round. Returns TRUE if they were not already.
+ *
+ * The entry's name is only who AMAS thinks it saw, and an ID or a disguise can put an innocent face to it. So the mark
+ * goes on whoever actually committed the last charged crime, and failing that on the person AMAS last saw. Never on a name.
+ */
 /datum/controller/subsystem/amas/proc/mark_irredeemable(datum/amas_wanted/entry, reason)
-	var/mob/living/person = entry.get_person()
-	if(amas_is_irredeemable(person) || (entry.name != "Unknown" && irredeemable_names[entry.name]))
+	var/mob/living/person = entry.get_culprit()
+	if(isnull(person) || amas_is_irredeemable(person))
 		return FALSE
-	if(entry.name != "Unknown")
-		irredeemable_names[entry.name] = reason
-	if(person)
+	if(person.mind)
+		person.mind.amas_irredeemable = reason
+	else
 		irredeemable_names[person.real_name] = reason
-		if(person.mind)
-			person.mind.amas_irredeemable = reason
-	log_game("AMAS: [entry.name] marked irredeemable ([reason]).")
-	message_admins("AMAS: [entry.name] is now irredeemable ([reason]). AMAS medics will leave them dead for the rest of the round.")
+	log_game("AMAS: [key_name(person)], known to AMAS as [entry.name], marked irredeemable ([reason]).")
+	message_admins("AMAS: [ADMIN_LOOKUPFLW(person)], known to AMAS as [entry.name], is now irredeemable ([reason]). AMAS medics will leave them dead for the rest of the round. Lift it with AMAS Lift Irredeemable.")
 	if(ai_core)
-		security_radio(ai_core, "[entry.name] is irredeemable. Do not revive.")
+		security_radio(ai_core, "[entry.spoken_name()] is irredeemable. Do not revive.")
+	return TRUE
+
+/// Lifts the irredeemable mark, for admins putting right a mistake. Returns TRUE if there was one.
+/datum/controller/subsystem/amas/proc/lift_irredeemable(mob/living/person)
+	if(!amas_is_irredeemable(person))
+		return FALSE
+	if(person.mind)
+		person.mind.amas_irredeemable = null
+	irredeemable_names -= person.real_name
 	return TRUE
 
 /// How many murders a wanted entry charges

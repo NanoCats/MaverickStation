@@ -37,8 +37,8 @@
 #define AMAS_ACTIVITY_LOG_LENGTH 40
 /// How long a body leaves a target alone after an admin cancels its task there
 #define AMAS_CANCEL_SKIP_TIME (5 MINUTES)
-/// How long after the round starts AMAS checks for vital jobs nobody took, so the roundstart crew has spawned
-#define AMAS_ROUNDSTART_STAFFING_DELAY (30 SECONDS)
+/// How long after the round starts AMAS checks for vital jobs nobody took. The crew has spawned by then, so this is just a moment.
+#define AMAS_ROUNDSTART_STAFFING_DELAY (1 SECONDS)
 /// How long AMAS stays out of a department that has players in it at the start of the round, so they get the first go at the work
 #define AMAS_PLAYER_HEAD_START (10 MINUTES)
 /// A cyborg below this cell charge looks for a charger when it picks its next job
@@ -204,6 +204,10 @@
 #define AMAS_KNOCKED_LOOSE_MEMORY (30 SECONDS)
 /// How far a body goes to pick up something knocked out of its hands
 #define AMAS_KNOCKED_LOOSE_RANGE 4
+/// How far a unit looks for clothes and gear taken off it, to put them back on
+#define AMAS_REGEAR_RANGE 5
+/// How long after the last thing was taken off a unit it waits before dressing again, so it does not grab clothes mid-job
+#define AMAS_REGEAR_DELAY (5 SECONDS)
 /// How long someone has to put an unpermitted weapon away after a warning
 #define AMAS_WEAPON_WARN_TIME (10 SECONDS)
 /// How long before the same unit warns the same person about a weapon again
@@ -327,6 +331,10 @@
 #define AMAS_THREAT_SCAN_INTERVAL (3 SECONDS)
 /// How long before the same person is called in again for the same kind of threat
 #define AMAS_THREAT_CALLOUT_COOLDOWN (2 MINUTES)
+/// How long before the same monster is called in on the radio again
+#define AMAS_MONSTER_CALLOUT_COOLDOWN (1 MINUTES)
+/// How long before a body screams at a monster again
+#define AMAS_MONSTER_SCREAM_COOLDOWN (20 SECONDS)
 /// The double take on top of a unit's reaction time before an obvious threat in view sinks in
 /// How long before a unit calls out the same job on its radio again
 #define AMAS_CALLOUT_REPEAT (5 MINUTES)
@@ -386,6 +394,8 @@
 #define AMAS_TRESPASS_MEMORY (10 MINUTES)
 /// The fine for staying in, or coming back to, a room someone has no access to
 #define AMAS_TRESPASS_FINE 50
+/// How far off an officer tells a trespasser to leave, rather than walking right up to them (or into a room it cannot open)
+#define AMAS_TRESPASS_ASK_RANGE 4
 
 // Combat skill. Each unit rolls how good a fighter it is, from a sluggish newbie up to a very robust human player.
 /// A target we have not gone for in this long is noticed afresh, and we have to react to it again
@@ -527,6 +537,10 @@
 #define AMAS_CALLOUT_RANGE 9
 /// How far a unit stranded outside will climb along catwalks to get back inside
 #define AMAS_WAY_IN_MAX 60
+/// How far from the boulder retrieval matrix a miner looks for the switch of its conveyor
+#define AMAS_BOULDER_SWITCH_RANGE 6
+/// How many floor tiles a station room has to reach without crossing space to count as part of the station proper
+#define AMAS_MAINLAND_SIZE 300
 
 /// What a unit may do about things in its way
 #define AMAS_CLEAR_SHOVE (1<<0)
@@ -546,8 +560,57 @@
 #define AMAS_BREACH_STARS 3
 /// Breaching charges each security unit carries
 #define AMAS_BREACH_CHARGES 2
+/// What going through a wall or window costs in the search for a way past, against one clear step, so a unit blows a hole only when the way round is much longer
+#define AMAS_BREACH_COST 30
+/// The stars for being seen overriding the emergency shuttle console
+#define AMAS_HIJACK_STARS 5
+/// How often the core checks on a bolted door it opened for someone
+#define AMAS_DOOR_ESCORT_CHECK (2 SECONDS)
+/// How long the core holds a bolted door open for someone who has not gone through yet
+#define AMAS_DOOR_ESCORT_WAIT (30 SECONDS)
+/// Percent chance the AMAS core opens a maintenance or EVA door for someone whose ID lacks the access
+#define AMAS_DOOR_FAVOR_MAINT 75
+/// Percent chance the AMAS core opens an ordinary department door for someone whose ID lacks the access
+#define AMAS_DOOR_FAVOR_DEPARTMENT 40
+/// The chance above is divided by this when players are working in the department behind the door. They can let people in themselves.
+#define AMAS_DOOR_FAVOR_STAFFED_DIVISOR 4
+/// How long the core sticks to its answer for one person at one door, so asking again does not roll again
+#define AMAS_DOOR_FAVOR_MEMORY (5 MINUTES)
 
 /// A long text value in UI data, like an inventory icon sent as base64, is cut down to this many characters
 #define AMAS_MACRO_TEXT_CAP 160
 /// Most characters kept of one incoming chat message
 #define AMAS_MACRO_MESSAGE_CAP 300
+
+/// Evacuation roles: where a unit goes when the emergency shuttle docks
+/// Any free seat aboard
+#define AMAS_EVAC_SEAT "seat"
+/// Beside the beds of the shuttle infirmary, treating the injured who come aboard
+#define AMAS_EVAC_INFIRMARY "infirmary"
+/// Holding the shuttle brig and stopping fights
+#define AMAS_EVAC_BRIG "brig"
+
+/// The stages of an AMAS arrest
+/// Bringing the suspect down
+#define ARREST_SUBDUE 1
+/// Putting the cuffs on
+#define ARREST_CUFF 2
+/// Taking them to a cell
+#define ARREST_ESCORT 3
+
+// Monsters the game runs when no ghost takes the role
+
+/// How many turfs a wild monster looks through when it plans a path
+#define AMAS_WILD_SEARCH_LIMIT 2500
+/// How far a wild voidwalker looks for someone to take. It sees people through walls.
+#define AMAS_VOIDWALKER_HUNT_RANGE 14
+/// How far from space someone can be for a wild voidwalker to bother dragging them out
+#define AMAS_VOIDWALKER_EXIT_RANGE 7
+/// How often a wild voidwalker with nobody in mind looks around
+#define AMAS_VOIDWALKER_SCAN_INTERVAL (3 SECONDS)
+/// How long a wild voidwalker keeps after one person before it gives up on them for a while
+#define AMAS_VOIDWALKER_HUNT_TIME (2 MINUTES)
+/// Below this share of its health, a wild voidwalker goes back to space to heal
+#define AMAS_VOIDWALKER_RETREAT_HEALTH 0.4
+/// At this share of its health, a healing wild voidwalker hunts again
+#define AMAS_VOIDWALKER_HEALED_HEALTH 0.9
