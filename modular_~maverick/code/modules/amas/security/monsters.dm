@@ -44,7 +44,7 @@
 	callout = "VOIDWALKER"
 	mob_types = list(/mob/living/basic/voidwalker)
 	raises_alert = SEC_LEVEL_BLUE
-	harm_alert = SEC_LEVEL_RED
+	harm_alert = SEC_LEVEL_AMBER
 
 /// Every kind of monster AMAS knows on sight
 GLOBAL_LIST_INIT(amas_monsters, init_amas_monsters())

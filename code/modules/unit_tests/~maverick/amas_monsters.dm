@@ -82,13 +82,14 @@
 	TEST_ASSERT(istype(officer.current_task, /datum/amas_task/cull_wildlife), "The officer did not go after the voidwalker, it was [officer.current_task ? officer.current_task.describe() : "idle"].")
 	TEST_ASSERT_EQUAL(officer.current_task.target, walker, "The officer went after the wrong thing.")
 
-	// It takes someone with an AMAS unit watching: red alert
+	// It takes someone with an AMAS unit watching: amber alert, never red
 	SSamas.manual_alert_at = null
 	SSamas.clear_pending_alert()
 	SSsecurity_level.set_level(SEC_LEVEL_BLUE, FALSE)
 	SSamas.manual_alert_at = null
 	SSamas.monster_struck(walker, janitor_body, "took")
-	TEST_ASSERT(SSsecurity_level.get_current_level_as_number() >= SEC_LEVEL_RED || SSamas.pending_alert_level >= SEC_LEVEL_RED, "Nobody asked for red alert after a voidwalker took someone in sight of AMAS.")
+	TEST_ASSERT(SSsecurity_level.get_current_level_as_number() >= SEC_LEVEL_AMBER || SSamas.pending_alert_level >= SEC_LEVEL_AMBER, "Nobody asked for amber alert after a voidwalker took someone in sight of AMAS.")
+	TEST_ASSERT(SSsecurity_level.get_current_level_as_number() < SEC_LEVEL_RED && !(SSamas.pending_alert_level >= SEC_LEVEL_RED), "A voidwalker taking someone went all the way to red alert.")
 
 /datum/unit_test/amas_monster_sighting/Destroy()
 	SSamas.ai_core = old_core
