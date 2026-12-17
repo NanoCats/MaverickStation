@@ -52,7 +52,7 @@
 			continue
 		if(!camera.can_use() || !(CAMERANET_NETWORK_SS13 in camera.network))
 			continue
-		if(spot in camera.can_see())
+		if(length(camera.can_see() & list(spot)))
 			return camera
 	return null
 
