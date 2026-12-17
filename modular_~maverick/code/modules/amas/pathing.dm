@@ -401,7 +401,7 @@
 		var/turf/current = queue[index++]
 		for(var/direction in GLOB.cardinals)
 			var/turf/next = get_step(current, direction)
-			if(isnull(next) || came_from[next] || !amas_eva_walkable(next, unbolt = unbolt))
+			if(isnull(next) || came_from[next] || !amas_eva_walkable(next, unbolt = unbolt, from = current))
 				continue
 			came_from[next] = current
 			depth[next] = depth[current] + 1

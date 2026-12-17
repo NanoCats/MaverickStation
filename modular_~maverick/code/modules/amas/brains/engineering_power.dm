@@ -68,7 +68,7 @@
 					// Out at an array, cable goes along the catwalks over open space, or across the array's own bare
 					// ground where it stands on plating or a planet's surface, but never through the station proper
 					var/open_space = bridge && amas_needs_lattice(next)
-					if(!(open_space || amas_outdoor_cable_spot(next)) || !amas_eva_walkable(next, build = bridge) || amas_touches_other_net(next, from_net, to_nets))
+					if(!(open_space || amas_outdoor_cable_spot(next)) || !amas_eva_walkable(next, build = bridge, from = current) || amas_touches_other_net(next, from_net, to_nets))
 						continue
 				else if(!next.can_have_cabling())
 					continue
@@ -133,18 +133,36 @@
 	return isspaceturf(spot) && isnull(locate(/obj/structure/lattice/catwalk) in spot)
 /// Whether a unit can stand on a tile out on a job in space: floor, a door it can open, or open space with lattice to hold on to.
 /// With build, open space counts too, since the unit can lay lattice there first. With unbolt, a bolted airlock counts
-/// when a cyborg could lift its bolts.
-/proc/amas_eva_walkable(turf/spot, build = FALSE, unbolt = FALSE)
+/// when a cyborg could lift its bolts. A railing or other edge piece only blocks its own edge, so with from given, the step
+/// from there is checked against the edges it crosses, the way a walkway lined with railings is walked along but not across.
+/proc/amas_eva_walkable(turf/spot, build = FALSE, unbolt = FALSE, turf/from)
 	if(isnull(spot) || !isopenturf(spot))
 		return FALSE
 	if(!build && isspaceturf(spot) && isnull(locate(/obj/structure/lattice) in spot))
 		return FALSE
-	var/list/doors = list()
+	var/list/passable = list()
 	for(var/obj/machinery/door/door in spot)
 		if(door.welded || (door.locked && !(unbolt && amas_can_unbolt(door))))
 			return FALSE
-		doors += door
-	return !spot.is_blocked_turf(exclude_mobs = TRUE, ignore_atoms = doors)
+		passable += door
+	for(var/obj/thing in spot)
+		if(thing.flags_1 & ON_BORDER_1)
+			passable += thing
+	if(spot.is_blocked_turf(exclude_mobs = TRUE, ignore_atoms = passable))
+		return FALSE
+	return isnull(from) || !amas_edge_blocked(from, spot)
+
+/// Whether a railing, a directional window or the like stands on the edge between two neighbouring tiles
+/proc/amas_edge_blocked(turf/start, turf/finish)
+	var/direction = get_dir(start, finish)
+	for(var/obj/thing in start)
+		if((thing.flags_1 & ON_BORDER_1) && thing.density && (thing.dir & direction) && !istype(thing, /obj/machinery/door))
+			return TRUE
+	var/reverse = REVERSE_DIR(direction)
+	for(var/obj/thing in finish)
+		if((thing.flags_1 & ON_BORDER_1) && thing.density && (thing.dir & reverse) && !istype(thing, /obj/machinery/door))
+			return TRUE
+	return FALSE
 
 /// Whether a cyborg can lift a door's bolts from a distance: a powered airlock with its bolt wire intact
 /proc/amas_can_unbolt(obj/machinery/door/door)
@@ -211,7 +229,7 @@
 		var/turf/current = queue[index++]
 		for(var/direction in GLOB.cardinals)
 			var/turf/next = get_step(current, direction)
-			if(isnull(next) || came_from[next] || !amas_eva_walkable(next, unbolt = unbolt))
+			if(isnull(next) || came_from[next] || !amas_eva_walkable(next, unbolt = unbolt, from = current))
 				continue
 			came_from[next] = current
 			depth[next] = depth[current] + 1
@@ -246,11 +264,11 @@
 		var/turf/current = queue[index++]
 		for(var/direction in GLOB.cardinals)
 			var/turf/next = get_step(current, direction)
-			if(isnull(next) || came_from[next] || next == destination || !amas_eva_walkable(next, build, unbolt))
+			if(isnull(next) || came_from[next] || next == destination || !amas_eva_walkable(next, build, unbolt, current))
 				continue
 			came_from[next] = current
 			depth[next] = depth[current] + 1
-			if(get_dist(next, destination) == 1 && (get_dir(next, destination) in GLOB.cardinals))
+			if(get_dist(next, destination) == 1 && (get_dir(next, destination) in GLOB.cardinals) && !amas_edge_blocked(next, destination))
 				var/list/path = list()
 				var/turf/step_back = next
 				while(step_back != from)
