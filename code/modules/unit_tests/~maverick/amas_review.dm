@@ -48,7 +48,7 @@
 	watchdog.shortfall_reported = TRUE
 	watchdog.next_extra_dispatch = 0
 
-	var/mob/living/silicon/robot/model/engineering/unit = allocate(/mob/living/silicon/robot/model/engineering)
+	var/mob/living/silicon/robot/unit = allocate(/mob/living/silicon/robot)
 	var/datum/amas_brain/brain = new /datum/amas_brain/engineering(unit, get_turf(unit), watchdog)
 	TEST_ASSERT(watchdog.shortfall_answered(), "A job with its unit at work did not count as answered.")
 	unit.death()
