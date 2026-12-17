@@ -123,6 +123,7 @@
 /datum/unit_test/amas_wild_voidwalker/proc/think(datum/ai_controller/basic_controller/wild_monster/voidwalker/brain)
 	var/mob/living/walker = brain.pawn
 	walker.next_move = 0
+	walker.next_click = 0
 	brain.think()
 
 /// Thinks, then takes steps until the walk ends or runs long
@@ -166,7 +167,7 @@
 	// Out in space: it lets go and takes them
 	think(brain)
 	TEST_ASSERT(isnull(walker.pulling), "The voidwalker kept dragging someone it could take.")
-	TEST_ASSERT(walker.kidnapping, "The voidwalker did not take someone out in space. Walker at [get_turf(walker)] ([walker.x],[walker.y]), victim at ([victim.x],[victim.y]) stat [victim.stat], adjacent [walker.Adjacent(victim)], paralyzed [victim.IsParalyzed()], prey [brain.prey_ref?.resolve()], next_move [walker.next_move] time [world.time], hands blocked [HAS_TRAIT(walker, TRAIT_HANDS_BLOCKED)], chomped [!!victim.has_status_effect(/datum/status_effect/void_chomped)].")
+	TEST_ASSERT(walker.kidnapping, "The voidwalker did not take someone out in space.")
 	walker.kidnapping = FALSE
 
 	// Row 2: a window between the prey and space. It pulls them through.
