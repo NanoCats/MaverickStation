@@ -134,10 +134,15 @@
 /// Areas whose SMES run one machine off the grid. They come charged and set up, and turning them up does nothing for the station.
 GLOBAL_LIST_INIT(amas_standalone_smes_areas, typecacheof(list(/area/station/engineering/gravity_generator, /area/station/engineering/atmos, /area/station/tcommsat, /area/station/ai, /area/station/maintenance/disposal/incinerator)))
 
-/// Whether this SMES feeds the station grid, as opposed to a standalone backup for one machine
+/**
+ * Whether this SMES feeds the station grid, as opposed to a standalone backup for one machine.
+ * One with no cable on its input terminal is a spare: nothing could ever charge it, so it is no shortfall and no job.
+ */
 /proc/amas_smes_feeds_grid(obj/machinery/power/smes/smes)
 	var/area/smes_area = get_area(smes)
 	if(is_type_in_typecache(smes_area, GLOB.amas_standalone_smes_areas))
+		return FALSE
+	if(isnull(smes.terminal?.powernet))
 		return FALSE
 	return amas_net_powers_rooms(smes.powernet)
 
