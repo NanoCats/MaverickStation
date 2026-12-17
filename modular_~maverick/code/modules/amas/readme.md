@@ -33,6 +33,7 @@ Automatons get a name from the common name lists, so no alien sounding names. Ea
 - Engineering unit (cyborg): recharge at a cyborg charger, solar tracking, SMES setup, replace broken or burnt out lights, patrol.
 - Station engineer (automaton): same as the cyborg minus recharging. It starts with a light replacer and glass.
 - Janitor (automaton or cyborg): mops messes within 12 tiles, otherwise patrols. The cyborg also recharges.
+- Cargo technician (automaton): drags arrived departmental crates (and sealed crates whose manifest names a single department) to a free custom MULEbot, loads them and presses Auto Deliver. Carries private order cases to the cargo lobby. The logistics watchdog sends one when crates or order cases pile up.
 - Medical doctor (automaton): treats crew in crit anywhere on the station, and hurt or bleeding crew who are in medbay. Treatment takes 5 seconds and heals a fixed amount, like a pack of gauze and a kit would. It treats organic crew only. The medical cyborg does the same and recharges.
 - Paramedic (automaton): fetches dead crew. A body that can still be saved is dragged to a bed in medbay (stasis first), patched up until a defibrillator can work, and shocked back with the compact defibrillator it carries. A body past saving goes to a free morgue tray. Synths, androids and automatons are dragged to Robotics and left for the roboticists, never to medbay. Between bodies it treats patients like the doctor.
 - Mining unit (cyborg) and shaft miner (automaton): the cyborg charges to 60% or more first. It takes the mining shuttle to lavaland through the shuttle consoles, digs ore within 20 tiles of the outpost (tunnelling through plain rock toward buried ore, never gibtonite, never within 4 tiles of live wildlife), and comes home when it carries 30 ore, its cell drops below 35%, its health drops below 70%, a storm is coming, or it has been down there 15 minutes. It never sets out while a storm is on lavaland. It is a slow, careful miner: it fights only wildlife that hit it in the last 30 seconds or has picked it as a target, shooting with its kinetic accelerator once the threat is within 3 tiles, and backs away while the accelerator recharges or when something hits it from out of range. A hit stops a dig at once. The automaton carries its own accelerator in hand on lavaland. Ore goes to the ore redemption machine. No path that crosses lava or a chasm is ever taken.
@@ -48,6 +49,10 @@ Automatons get a name from the common name lists, so no alien sounding names. Ea
 Every brain keeps a short activity log and a "doing" line with the reason behind it. Ghosts and admins see the doing line when they examine a body. A target a body could not reach is given up on after a few tries, and a cancelled target is left alone for 5 minutes.
 
 To add a job: write its tasks, a brain that lists them, add the job to `GLOB.amas_job_brains`, and if AMAS should send it by itself, a watchdog that measures the function and names the brain in `dispatch_automaton_brain` (or `dispatch_unit_model` and `dispatch_brain` for a cyborg).
+
+### MULEbots
+
+The MULE itself is not AMAS. It is the custom MULEbot (`modular_~maverick/code/modules/mulebot_custom/`), which drives itself once its Auto Deliver button is pressed. The cargo automaton only loads it: a free MULE is idle, on, powered, empty, not emagged and has no player or pAI. Two automatons never pick the same MULE (`GLOB.amas_reserved_mules`).
 
 ### Security
 
