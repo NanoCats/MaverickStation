@@ -17,7 +17,7 @@
 	allocate(/obj/machinery/camera, get_step(run_loc_floor_bottom_left, NORTH))
 	var/mob/living/carbon/human/captain = amas_test_person(tile(1, 2), "Door Captain")
 	allocated += captain
-	captain.equip_to_slot_or_del(new /obj/item/card/id/advanced/gold/captains_spare(captain), ITEM_SLOT_ID)
+	captain.put_in_active_hand(new /obj/item/card/id/advanced/gold/captains_spare(captain))
 	var/mob/living/carbon/human/stranger = amas_test_person(tile(3, 2), "Door Stranger")
 	allocated += stranger
 
