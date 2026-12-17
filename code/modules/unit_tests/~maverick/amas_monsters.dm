@@ -126,7 +126,7 @@
 	brain.think()
 
 /// Thinks, then takes steps until the walk ends or runs long
-/datum/unit_test/amas_wild_voidwalker/proc/walk(datum/ai_controller/basic_controller/wild_monster/voidwalker/brain)
+/datum/unit_test/amas_wild_voidwalker/proc/walk_out(datum/ai_controller/basic_controller/wild_monster/voidwalker/brain)
 	think(brain)
 	var/steps = 0
 	while(length(brain.path) && steps++ < 10)
@@ -158,9 +158,9 @@
 	TEST_ASSERT(IS_UNCONSCIOUS_OR_CRIT(victim), "The test could not knock the victim out.")
 	think(brain)
 	TEST_ASSERT_EQUAL(walker.pulling, victim, "The voidwalker did not grab someone knocked out next to it.")
-	walk(brain)
+	walk_out(brain)
 	TEST_ASSERT(isspaceturf(get_turf(walker)), "The voidwalker did not head out to space with its prey.")
-	walk(brain)
+	walk_out(brain)
 	TEST_ASSERT(isspaceturf(get_turf(victim)), "The voidwalker did not pull its prey out into space, they are at [get_turf(victim)].")
 
 	// Out in space: it lets go and takes them
@@ -180,8 +180,8 @@
 	hunt(brain, victim)
 	think(brain)
 	TEST_ASSERT_EQUAL(walker.pulling, victim, "The voidwalker did not grab someone knocked out next to it by a window.")
-	walk(brain)
-	walk(brain)
+	walk_out(brain)
+	walk_out(brain)
 	TEST_ASSERT(isspaceturf(get_turf(victim)), "The voidwalker did not pull its prey out through the window, they are at [get_turf(victim)].")
 
 	// Badly hurt, it drops everything and goes back to space
