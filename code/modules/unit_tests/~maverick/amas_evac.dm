@@ -115,3 +115,38 @@
 		janitor_body.buckled.unbuckle_mob(janitor_body, force = TRUE)
 	amas_test_undock_evac(came_from)
 	TEST_ASSERT_NULL(amas_evac_shuttle(), "AMAS still saw an evacuation once the shuttle was away.")
+
+/// Roundstart staffing starts a body at its job's spawn point in the department, like crew, not at the factory or arrivals
+/datum/unit_test/amas_roundstart_in_department
+
+/datum/unit_test/amas_roundstart_in_department/Run()
+	var/datum/job/engineer_job = SSjob.get_job_type(/datum/job/station_engineer)
+	var/turf/spot = amas_roundstart_spot(engineer_job)
+	if(isnull(spot))
+		return // This map has no free engineer spawn point
+	TEST_ASSERT(istype(get_area(spot), /area/station/engineering), "The engineer spawn point picked is outside engineering: [get_area_name(spot, TRUE)].")
+	var/datum/amas_watchdog/power/watchdog = SSamas.watchdogs[/datum/amas_watchdog/power]
+	if(isnull(SSamas.pick_factory()))
+		return // No factory to make a cyborg for this map
+	var/mob/living/silicon/robot/unit = SSamas.place_roundstart_unit(watchdog, spot)
+	TEST_ASSERT(istype(unit), "No engineering cyborg was started for roundstart staffing.")
+	allocated += unit
+	TEST_ASSERT_EQUAL(get_turf(unit), spot, "The roundstart cyborg did not start at the engineer spawn point.")
+	var/datum/amas_brain/brain = SSamas.units[unit]
+	TEST_ASSERT_NOTNULL(brain, "The roundstart cyborg has no brain.")
+	STOP_PROCESSING(SSprocessing, brain)
+	TEST_ASSERT(istype(brain.home, /obj/machinery/cyborg_factory), "The roundstart cyborg's home is not its factory.")
+	TEST_ASSERT_EQUAL(brain.assignment, watchdog, "The roundstart cyborg is not assigned to power.")
+	// The spot is taken now, so the next body gets another one, or none
+	TEST_ASSERT_NOTEQUAL(amas_roundstart_spot(engineer_job), spot, "A taken spawn point was handed out again.")
+
+	var/turf/automaton_spot = amas_roundstart_spot(engineer_job)
+	if(isnull(automaton_spot))
+		return
+	var/mob/living/carbon/human/automaton = SSamas.place_roundstart_automaton(watchdog, engineer_job, automaton_spot)
+	if(isnull(automaton)) // The watchdog has no room left for a second body
+		return
+	allocated += automaton
+	TEST_ASSERT_EQUAL(get_turf(automaton), automaton_spot, "The roundstart automaton did not start at the engineer spawn point.")
+	var/datum/amas_brain/automaton_brain = SSamas.automatons[automaton]
+	STOP_PROCESSING(SSprocessing, automaton_brain)
