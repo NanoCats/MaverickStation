@@ -20,6 +20,9 @@
 /datum/amas_brain/proc/has_real_work()
 	if(emag_master_ref || leaving || tube_trip)
 		return TRUE
+	// Boarding the emergency shuttle
+	if(evac_shuttle())
+		return TRUE
 	if(isnull(current_task))
 		return FALSE
 	return current_task.ordered || !istype(current_task, /datum/amas_task/patrol)

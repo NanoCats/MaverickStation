@@ -37,8 +37,8 @@
 #define AMAS_ACTIVITY_LOG_LENGTH 40
 /// How long a body leaves a target alone after an admin cancels its task there
 #define AMAS_CANCEL_SKIP_TIME (5 MINUTES)
-/// How long after the round starts AMAS checks for vital jobs nobody took, so the roundstart crew has spawned
-#define AMAS_ROUNDSTART_STAFFING_DELAY (30 SECONDS)
+/// How long after the round starts AMAS checks for vital jobs nobody took. The crew has spawned by then, so this is just a moment.
+#define AMAS_ROUNDSTART_STAFFING_DELAY (1 SECONDS)
 /// How long AMAS stays out of a department that has players in it at the start of the round, so they get the first go at the work
 #define AMAS_PLAYER_HEAD_START (10 MINUTES)
 /// A cyborg below this cell charge looks for a charger when it picks its next job
@@ -386,6 +386,8 @@
 #define AMAS_TRESPASS_MEMORY (10 MINUTES)
 /// The fine for staying in, or coming back to, a room someone has no access to
 #define AMAS_TRESPASS_FINE 50
+/// How far off an officer tells a trespasser to leave, rather than walking right up to them (or into a room it cannot open)
+#define AMAS_TRESPASS_ASK_RANGE 4
 
 // Combat skill. Each unit rolls how good a fighter it is, from a sluggish newbie up to a very robust human player.
 /// A target we have not gone for in this long is noticed afresh, and we have to react to it again
@@ -555,3 +557,19 @@
 #define AMAS_MACRO_TEXT_CAP 160
 /// Most characters kept of one incoming chat message
 #define AMAS_MACRO_MESSAGE_CAP 300
+
+/// Evacuation roles: where a unit goes when the emergency shuttle docks
+/// Any free seat aboard
+#define AMAS_EVAC_SEAT "seat"
+/// Beside the beds of the shuttle infirmary, treating the injured who come aboard
+#define AMAS_EVAC_INFIRMARY "infirmary"
+/// Holding the shuttle brig and stopping fights
+#define AMAS_EVAC_BRIG "brig"
+
+/// The stages of an AMAS arrest
+/// Bringing the suspect down
+#define ARREST_SUBDUE 1
+/// Putting the cuffs on
+#define ARREST_CUFF 2
+/// Taking them to a cell
+#define ARREST_ESCORT 3

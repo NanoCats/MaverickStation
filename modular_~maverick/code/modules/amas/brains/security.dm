@@ -1,6 +1,3 @@
-#define ARREST_SUBDUE 1
-#define ARREST_CUFF 2
-#define ARREST_ESCORT 3
 
 /**
  * AMAS security: officer automatons and security cyborgs.
@@ -954,9 +951,6 @@
 /datum/amas_task/recharge_gun/describe()
 	return "recharging a gun at [get_area_name(target, TRUE)]"
 
-#undef ARREST_SUBDUE
-#undef ARREST_CUFF
-#undef ARREST_ESCORT
 
 /**
  * An officer's sidearm is not up for grabs. Taking it out of their hands, off their belt, or off the floor after

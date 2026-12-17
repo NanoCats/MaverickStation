@@ -269,6 +269,8 @@
 		return "admin order"
 	if(leaving)
 		return "recalled"
+	if(istype(current_task, /datum/amas_task/board_evac))
+		return "evacuation"
 	if(assignment)
 		var/reason = "[assignment.name] at [round(assignment.health * 100)]%: [assignment.status_text]"
 		if(assignment.health < 1 && (isnull(current_task) || istype(current_task, /datum/amas_task/patrol)))
@@ -376,6 +378,9 @@
 	if(!check_knocked_loose())
 		check_danger()
 		check_urgent()
+
+	// The emergency shuttle is docked: get aboard
+	check_evac()
 
 	if(isnull(current_task))
 		current_task = find_task()

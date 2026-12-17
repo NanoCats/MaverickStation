@@ -60,13 +60,16 @@ GLOBAL_LIST_EMPTY(cyborg_factory_fallbacks)
  *
  * AMAS units are plain cyborgs with no AI link and the default lawset. No player controls them.
  */
-/obj/machinery/cyborg_factory/proc/build_amas_unit(model_type, datum/amas_brain/brain_type, datum/amas_watchdog/assignment)
-	var/mob/living/silicon/robot/unit = new model_type(loc, null, null, FALSE, FALSE)
+/obj/machinery/cyborg_factory/proc/build_amas_unit(model_type, datum/amas_brain/brain_type, datum/amas_watchdog/assignment, turf/spot)
+	// A unit staffed at roundstart starts the shift at its post, the way crew do, rather than rolling off the line.
+	// The factory is still its home to go back to.
+	var/mob/living/silicon/robot/unit = new model_type(spot || loc, null, null, FALSE, FALSE)
 	unit.fully_replace_character_name(unit.real_name, "AMAS [amas_unit_tag(unit.model)]-[rand(100, 999)]")
 	unit.custom_name = unit.real_name
 	new brain_type(unit, src, assignment)
-	show_assembly(unit)
-	log_game("AMAS: built [unit.real_name] at [AREACOORD(src)].")
+	if(isnull(spot))
+		show_assembly(unit)
+	log_game("AMAS: [spot ? "started" : "built"] [unit.real_name] at [AREACOORD(unit)].")
 	return unit
 
 /// The short tag in an AMAS unit's name, like ENG or MINE. Models not listed take the first three letters of their name.
@@ -109,3 +112,28 @@ GLOBAL_LIST_EMPTY(cyborg_factory_fallbacks)
 	if(get_turf(spawned) != get_turf(factory))
 		spawned.forceMove(get_turf(factory))
 	factory.show_assembly(spawned)
+
+// A cyborg's model change plays a few seconds of animation after the cyborg is made. A cyborg that is
+// destroyed in that time (a unit scrapped as soon as it is built, or one blown up on the line) finished
+// the animation with no model and no tablet, and the last steps ran on nothing. They now stop there.
+/mob/living/silicon/robot/updatehealth()
+	if(QDELETED(src) || isnull(model))
+		return
+	return ..()
+
+/mob/living/silicon/robot/update_icons()
+	if(QDELETED(src) || isnull(model))
+		return
+	return ..()
+
+/mob/living/silicon/robot/logevent(string = "")
+	if(QDELETED(src))
+		return
+	return ..()
+
+// A cyborg being deleted drops its model before it drops its tools, so a security cyborg gibbed with its gun out
+// asked a missing model which sprite to use. A cyborg with no model has no held item sprites.
+/mob/living/silicon/robot/check_held_item_sprites(obj/item/O)
+	if(isnull(model))
+		return FALSE
+	return ..()
