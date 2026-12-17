@@ -87,13 +87,20 @@
  * Someone is taking things off us. A body that can fight it does, the way a player would: it keeps hold of its things,
  * tells them off, and it counts like a shove, so someone who keeps at it ends up reported. A body that is down,
  * cuffed or stunned cannot stop it.
+ *
+ * Putting things on a body is never refused: that is someone dressing a patient after surgery, not taking its kit.
+ * A body lying down or strapped to a bed or table lets people take its clothes off, the way a patient lets a doctor.
  */
 /datum/amas_brain/proc/on_body_stripped(datum/source, mob/living/stripper, obj/item/item)
 	SIGNAL_HANDLER
 	wake_up()
 	if(!isliving(stripper) || stripper == body || SSamas.brain_of(stripper) || emag_master_ref?.resolve() == stripper)
 		return NONE
+	if(isnull(item) || (item.loc != body && !(item in body.get_all_gear())))
+		return NONE // Being dressed or handed something, not robbed
 	if(body.stat != STABLE || body.incapacitated || HAS_TRAIT(body, TRAIT_RESTRAINED) || body.IsStun() || body.IsParalyzed() || body.IsKnockdown())
+		return NONE
+	if(body.body_position == LYING_DOWN || body.buckled)
 		return NONE
 	INVOKE_ASYNC(src, PROC_REF(refuse_strip), stripper)
 	return COMPONENT_CANT_STRIP

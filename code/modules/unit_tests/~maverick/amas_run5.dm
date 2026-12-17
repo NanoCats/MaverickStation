@@ -143,7 +143,7 @@
 	qdel(task)
 	qdel(unit)
 
-/// A unit standing up and alert will not let someone strip its kit. One that is down or cuffed can be stripped.
+/// A unit standing up and alert will not let someone strip its kit. One that is down, cuffed or lying down can be stripped, and anyone can dress one.
 /datum/unit_test/amas_strip_refusal
 
 /datum/unit_test/amas_strip_refusal/Run()
@@ -157,6 +157,11 @@
 	var/obj/item/kit = janitor.body.get_item_by_slot(ITEM_SLOT_ICLOTHING) || janitor.body.get_item_by_slot(ITEM_SLOT_FEET)
 	TEST_ASSERT_NOTNULL(kit, "The janitor had nothing on to strip.")
 	TEST_ASSERT(SEND_SIGNAL(janitor.body, COMSIG_BEING_STRIPPED, thief, kit) & COMPONENT_CANT_STRIP, "An alert unit let itself be stripped.")
+	var/obj/item/clothing/gloves/color/black/gloves = allocate(/obj/item/clothing/gloves/color/black)
+	TEST_ASSERT(!(SEND_SIGNAL(janitor.body, COMSIG_BEING_STRIPPED, thief, gloves) & COMPONENT_CANT_STRIP), "An alert unit would not let someone dress it.")
+	janitor.body.set_resting(TRUE, silent = TRUE, instant = TRUE)
+	TEST_ASSERT(!(SEND_SIGNAL(janitor.body, COMSIG_BEING_STRIPPED, thief, kit) & COMPONENT_CANT_STRIP), "A unit lying down, like a patient, still stopped the strip.")
+	janitor.body.set_resting(FALSE, silent = TRUE, instant = TRUE)
 	janitor.body.Paralyze(10 SECONDS)
 	TEST_ASSERT(!(SEND_SIGNAL(janitor.body, COMSIG_BEING_STRIPPED, thief, kit) & COMPONENT_CANT_STRIP), "A unit that was down still stopped the strip.")
 	amas_test_reset_wanted()
