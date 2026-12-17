@@ -233,8 +233,9 @@
 				continue
 			came_from[next] = current
 			depth[next] = depth[current] + 1
-			// Station floor only: a patch of plating out in space, like the one off Delta's aft solars, is no way inside
-			if(!isspaceturf(next) && istype(get_area(next), /area/station) && isnull(locate(/obj/machinery/door) in next))
+			// Station floor only: a patch of plating out in space, like the one off Delta's aft solars, is no way inside,
+			// and neither is a hut that only a catwalk joins to the station, like Delta's Space Observatory
+			if(!isspaceturf(next) && isnull(locate(/obj/machinery/door) in next) && amas_station_mainland(next))
 				var/list/approach = list()
 				var/turf/step_back = next
 				while(step_back != gap_start)
