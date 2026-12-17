@@ -1,4 +1,4 @@
-/// The AMAS core answers "request the AI open this door": it opens for someone with access, turns away the wanted and the unauthorised, and bolts a bolted door again once they are done
+/// The AMAS core answers "request the AI open this door": it opens for someone with access, turns away the wanted, uses judgment for those without access, and bolts a bolted door again once they are done
 /datum/unit_test/amas_doors
 	var/obj/machinery/amas_ai_core/old_core
 
@@ -27,6 +27,29 @@
 	entry.add_charge("Door test", 1, "test", captain)
 	TEST_ASSERT_EQUAL(SSamas.door_request_refusal(door, captain), "you are wanted by security", "The core would open a door for someone wanted by security.")
 	amas_test_reset_wanted()
+
+	// Without access, the core uses judgment: maintenance often, department doors sometimes, secure doors never
+	TEST_ASSERT_EQUAL(SSamas.door_favor_chance(door), 0, "The core would open a vault door for someone without access.")
+	var/obj/machinery/door/airlock/side_door = allocate(/obj/machinery/door/airlock, tile(4, 4))
+	side_door.req_access = list(ACCESS_MAINT_TUNNELS)
+	TEST_ASSERT_EQUAL(SSamas.door_favor_chance(side_door), AMAS_DOOR_FAVOR_MAINT, "Maintenance doors do not get the maintenance chance.")
+	TEST_ASSERT(SSamas.door_favor_chance(side_door, staffed = TRUE) < AMAS_DOOR_FAVOR_MAINT, "Players in the department do not make the core less willing.")
+	side_door.req_access = list(ACCESS_ENGINEERING)
+	TEST_ASSERT_EQUAL(SSamas.door_favor_chance(side_door), AMAS_DOOR_FAVOR_DEPARTMENT, "Department doors do not get the department chance.")
+	side_door.req_access = list(ACCESS_ARMORY)
+	TEST_ASSERT_EQUAL(SSamas.door_favor_chance(side_door), 0, "The core would open the armory for someone without access.")
+	side_door.req_access = null
+	side_door.req_one_access = list(ACCESS_SECURITY, ACCESS_BRIG)
+	TEST_ASSERT_EQUAL(SSamas.door_favor_chance(side_door), 0, "The core would open a security door for someone without access.")
+	side_door.req_one_access = list(ACCESS_MAINT_TUNNELS, ACCESS_ENGINEERING)
+	TEST_ASSERT_EQUAL(SSamas.door_favor_chance(side_door), AMAS_DOOR_FAVOR_MAINT, "A maintenance door any of several IDs open is not treated as maintenance.")
+	// Asking again gets the same answer
+	var/first_answer = SSamas.door_favor_refusal(side_door, stranger)
+	for(var/i in 1 to 5)
+		TEST_ASSERT_EQUAL(SSamas.door_favor_refusal(side_door, stranger), first_answer, "Asking again rolled the core's answer again.")
+	for(var/area/station/medical/place in GLOB.areas)
+		TEST_ASSERT_EQUAL(amas_area_department(place), DEPARTMENT_MEDICAL, "A medical area is not seen as medical.")
+		break
 
 	// Offline, the core answers nothing
 	var/obj/machinery/amas_ai_core/core = SSamas.ai_core

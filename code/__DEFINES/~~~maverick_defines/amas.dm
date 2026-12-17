@@ -564,6 +564,14 @@
 #define AMAS_DOOR_ESCORT_CHECK (2 SECONDS)
 /// How long the core holds a bolted door open for someone who has not gone through yet
 #define AMAS_DOOR_ESCORT_WAIT (30 SECONDS)
+/// Percent chance the AMAS core opens a maintenance door for someone whose ID lacks the access
+#define AMAS_DOOR_FAVOR_MAINT 75
+/// Percent chance the AMAS core opens an ordinary department door for someone whose ID lacks the access
+#define AMAS_DOOR_FAVOR_DEPARTMENT 40
+/// The chance above is divided by this when players are working in the department behind the door. They can let people in themselves.
+#define AMAS_DOOR_FAVOR_STAFFED_DIVISOR 4
+/// How long the core sticks to its answer for one person at one door, so asking again does not roll again
+#define AMAS_DOOR_FAVOR_MEMORY (5 MINUTES)
 
 /// A long text value in UI data, like an inventory icon sent as base64, is cut down to this many characters
 #define AMAS_MACRO_TEXT_CAP 160

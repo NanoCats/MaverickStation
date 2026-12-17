@@ -3,7 +3,12 @@
  *
  * It answers only while no player AI is aboard to do it. Like a player AI, it has to see the person on a camera, and it
  * can only work an airlock whose AI control wire is intact. It opens the door for anyone whose ID the door would accept,
- * and turns away anyone wanted by security or without access, saying why through the door's speaker.
+ * and turns away anyone wanted by security, saying why through the door's speaker.
+ *
+ * Someone without access gets judgment, the way a fair station AI would use it. Maintenance doors open most of the time,
+ * ordinary department doors less often, and secure doors (command, security, dangerous labs, storage of anything worth
+ * stealing) never. When players are working in the department behind the door, the core is much less willing: those
+ * people can let the visitor in themselves. It sticks to its answer for a few minutes, so asking again does not help.
  *
  * A bolted door, like the vault, gets unbolted and opened. Once the person has gone through and come back out, or
  * never went in, the core closes and bolts it again.
@@ -17,6 +22,8 @@
 /datum/controller/subsystem/amas
 	/// Bolted doors the core opened for someone, to bolt again once they are done
 	var/list/datum/amas_door_escort/door_escorts = list()
+	/// The core's recent answers to people without access, keyed by door and person, as list(expires at, opened)
+	var/list/door_favors = list()
 
 /// Whether a player AI is aboard to answer door requests itself
 /datum/controller/subsystem/amas/proc/player_ai_on_duty()
@@ -47,8 +54,114 @@
 	if(stars_on(requester) > 0)
 		return "you are wanted by security"
 	if(!door.allowed(requester))
-		return "your ID does not have access here"
+		return door_favor_refusal(door, requester)
 	return null
+
+/// Station accesses the core never opens a door for without the ID to match: security, dangerous labs, and stores worth stealing from
+GLOBAL_LIST_INIT(amas_door_guarded_access, list(
+	ACCESS_ARMORY,
+	ACCESS_BRIG,
+	ACCESS_BRIG_ENTRANCE,
+	ACCESS_DETECTIVE,
+	ACCESS_EVA,
+	ACCESS_EXTERNAL_AIRLOCKS,
+	ACCESS_GATEWAY,
+	ACCESS_MECH_SECURITY,
+	ACCESS_MORGUE_SECURE,
+	ACCESS_ORDNANCE,
+	ACCESS_ORDNANCE_STORAGE,
+	ACCESS_PHARMACY,
+	ACCESS_SECURITY,
+	ACCESS_TECH_STORAGE,
+	ACCESS_VIROLOGY,
+	ACCESS_WEAPONS,
+	ACCESS_XENOBIOLOGY,
+))
+
+/// Whether the core would ever open a door needing this access for someone without it
+/proc/amas_door_access_lenient(access)
+	return (access in COMMON_ACCESS) && !(access in GLOB.amas_door_guarded_access)
+
+/**
+ * The percent chance the core opens this door for someone whose ID lacks the access. Zero for secure doors.
+ * With staffed set, players work in the department behind the door, and the chance drops.
+ */
+/datum/controller/subsystem/amas/proc/door_favor_chance(obj/machinery/door/airlock/door, staffed = FALSE)
+	var/list/needs_all = door.req_access || list()
+	var/list/needs_one = door.req_one_access || list()
+	for(var/access in needs_all)
+		if(!amas_door_access_lenient(access))
+			return 0
+	if(length(needs_one))
+		var/any_lenient = FALSE
+		for(var/access in needs_one)
+			if(amas_door_access_lenient(access))
+				any_lenient = TRUE
+				break
+		if(!any_lenient)
+			return 0
+	var/maintenance = (ACCESS_MAINT_TUNNELS in needs_all) || (ACCESS_MAINT_TUNNELS in needs_one)
+	if(maintenance)
+		for(var/access in needs_all)
+			if(access != ACCESS_MAINT_TUNNELS)
+				maintenance = FALSE
+				break
+	var/chance = maintenance ? AMAS_DOOR_FAVOR_MAINT : AMAS_DOOR_FAVOR_DEPARTMENT
+	if(staffed)
+		chance = round(chance / AMAS_DOOR_FAVOR_STAFFED_DIVISOR)
+	return chance
+
+/// The department whose rooms this area is part of, or null for halls, maintenance and anywhere else
+/proc/amas_area_department(area/place)
+	if(isnull(place))
+		return null
+	for(var/department in list(DEPARTMENT_ENGINEERING, DEPARTMENT_MEDICAL, DEPARTMENT_SCIENCE, DEPARTMENT_CARGO, DEPARTMENT_SECURITY, DEPARTMENT_SERVICE, DEPARTMENT_COMMAND))
+		for(var/root in amas_department_area_roots(department))
+			if(istype(place, root))
+				return department
+	return null
+
+/// Whether a living player works in the department behind this door, as seen from where the requester stands
+/datum/controller/subsystem/amas/proc/door_department_staffed(obj/machinery/door/airlock/door, mob/living/requester)
+	var/list/departments = list()
+	var/area/door_area = get_area(door)
+	var/area/far_area = get_area(get_step(door, get_dir(requester, door)))
+	for(var/area/place in list(door_area, far_area))
+		if(place == get_area(requester))
+			continue
+		var/department = amas_area_department(place)
+		if(department)
+			departments |= department
+	if(!length(departments))
+		return FALSE
+	for(var/mob/living/player in GLOB.player_list)
+		if(player.stat == DEAD || (player in automatons) || isnull(player.mind?.assigned_role))
+			continue
+		if(amas_job_department(player.mind.assigned_role) in departments)
+			return TRUE
+	return FALSE
+
+/// Why the core will not open this door for someone without access, or null when it decides to let them in anyway
+/datum/controller/subsystem/amas/proc/door_favor_refusal(obj/machinery/door/airlock/door, mob/living/requester)
+	var/key = "[REF(door)]|[REF(requester)]"
+	var/list/answer = door_favors[key]
+	if(isnull(answer) || world.time > answer[1])
+		var/staffed = door_department_staffed(door, requester)
+		var/chance = door_favor_chance(door, staffed)
+		var/reason = null
+		if(!prob(chance))
+			reason = (staffed && chance) ? "the staff inside can let you in" : "your ID does not have access here"
+		answer = list(world.time + AMAS_DOOR_FAVOR_MEMORY, reason)
+		door_favors[key] = answer
+		if(length(door_favors) > 200)
+			prune_door_favors()
+	return answer[2]
+
+/// Forgets answers that have run out
+/datum/controller/subsystem/amas/proc/prune_door_favors()
+	for(var/key in door_favors)
+		if(world.time > door_favors[key][1])
+			door_favors -= key
 
 /datum/controller/subsystem/amas/proc/answer_door_request(datum/weakref/door_ref, datum/weakref/requester_ref)
 	var/obj/machinery/door/airlock/door = door_ref?.resolve()
@@ -70,7 +183,8 @@
 		new /datum/amas_door_escort(door, requester)
 	INVOKE_ASYNC(door, TYPE_PROC_REF(/obj/machinery/door/airlock, open))
 	playsound(door, 'sound/machines/ping.ogg', 50, FALSE, SILENCED_SOUND_EXTRARANGE, ignore_walls = FALSE)
-	log_game("AMAS: the core opened [was_bolted ? "and unbolted " : ""][door] at [AREACOORD(door)] for [key_name(requester)].")
+	var/favor = door.allowed(requester) ? "" : ", who had no access"
+	log_game("AMAS: the core opened [was_bolted ? "and unbolted " : ""][door] at [AREACOORD(door)] for [key_name(requester)][favor].")
 	return TRUE
 
 /**
