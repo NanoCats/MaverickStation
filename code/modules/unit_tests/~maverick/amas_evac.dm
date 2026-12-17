@@ -157,9 +157,9 @@
 		TEST_ASSERT_EQUAL(check.place_name, "the flight deck", "The flight deck watch called the place something else.")
 		TEST_ASSERT(check.evac_ok(shuttle), "Clearing the flight deck made way for boarding.")
 		// Command crew belong there
-		var/obj/item/card/id/advanced/card = new(stowaway)
+		var/obj/item/card/id/advanced/card = new(on_deck)
 		card.access = list(ACCESS_COMMAND)
-		stowaway.equip_to_slot_or_del(card, ITEM_SLOT_ID)
+		TEST_ASSERT(stowaway.put_in_hands(card), "The test could not hand the stowaway a command ID.")
 		TEST_ASSERT(!amas_is_trespassing(stowaway), "Command crew on the flight deck counted as trespassing.")
 		amas_test_reset_wanted()
 
