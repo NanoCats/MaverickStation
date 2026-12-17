@@ -57,22 +57,7 @@
 	TEST_ASSERT_EQUAL(officer.current_task.target, mauler, "Security went after the wrong monkey.")
 	officer.end_task()
 
-/// Charging a named suspect with no records entry writes one up, so the charges show on the security records
-/datum/unit_test/amas_new_record
-
-/datum/unit_test/amas_new_record/Run()
-	amas_test_reset_wanted()
-	var/mob/living/carbon/human/stranger = allocate(/mob/living/carbon/human/consistent)
-	stranger.fully_replace_character_name(stranger.real_name, "Testy Stranger [rand(1000, 9999)]")
-	var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(stranger)
-	TEST_ASSERT_NULL(find_record(entry.name), "The stranger already had a record, so this test proves nothing.")
-	entry.add_charge("Test trespass", 2, "test")
-	var/datum/record/crew/record = find_record(entry.name)
-	TEST_ASSERT_NOTNULL(record, "No record was written up for a suspect who had none.")
-	TEST_ASSERT_EQUAL(record.wanted_status, WANTED_ARREST, "The new record is not marked for arrest.")
-	TEST_ASSERT(length(record.crimes), "The charge did not go on the new record.")
-	qdel(record)
-	amas_test_reset_wanted()
+// Records for suspects with none are filed by the AMAS core from a camera now: see amas_camera_record in amas_identity.dm
 
 /// A grievance weighs the damage a hit did, and how believably it was meant for someone else
 /datum/unit_test/amas_grievance_damage
