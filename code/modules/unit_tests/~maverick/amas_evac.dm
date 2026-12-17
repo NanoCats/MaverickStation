@@ -111,6 +111,57 @@
 		if(prisoner.buckled)
 			prisoner.buckled.unbuckle_mob(prisoner, force = TRUE)
 
+	// The flight deck is for command: nobody else sits there, an officer watches its door, and anyone else inside is trespassing
+	var/datum/amas_flight_deck/deck = amas_flight_deck(shuttle)
+	if(deck)
+		TEST_ASSERT(!deck.turfs[get_turf(seat)], "The janitor picked a seat on the flight deck.")
+		var/turf/guarded_door
+		for(var/datum/weakref/door_ref as anything in deck.command_doors)
+			var/obj/machinery/door/door = door_ref.resolve()
+			if(door)
+				guarded_door = get_turf(door)
+				break
+		TEST_ASSERT_NOTNULL(guarded_door, "The flight deck has no cockpit door.")
+		// The first officer holds the brig again, so the next one takes the watch
+		if(length(brig))
+			officer.check_evac()
+		var/datum/amas_brain/security/watch_officer = officer
+		var/datum/amas_task/board_evac/watch = officer.current_task
+		if(length(brig))
+			var/mob/living/carbon/human/second_body = create_amas_automaton(aboard, officer_job)
+			allocated += second_body
+			watch_officer = new(second_body, aboard, null, officer_job)
+			STOP_PROCESSING(SSprocessing, watch_officer)
+			watch_officer.check_evac()
+			watch = watch_officer.current_task
+		TEST_ASSERT(istype(watch), "The officer meant to watch the flight deck did not board.")
+		TEST_ASSERT(watch.guarding, "No officer kept watch on the flight deck: [watch.describe()].")
+		TEST_ASSERT(!deck.turfs[get_turf(watch.target)], "The flight deck watch stands on the flight deck.")
+		watch_officer.body.forceMove(get_turf(watch.target))
+		// Someone with no access steps onto the flight deck, by the door
+		var/turf/on_deck
+		var/closest = INFINITY
+		for(var/turf/open/spot as anything in deck.turfs)
+			if(amas_free_standing_spot(spot) && get_dist(spot, guarded_door) < closest)
+				closest = get_dist(spot, guarded_door)
+				on_deck = spot
+		TEST_ASSERT_NOTNULL(on_deck, "The flight deck has no floor to stand on.")
+		var/mob/living/carbon/human/stowaway = amas_test_person(on_deck, "Stowaway Test")
+		allocated += stowaway
+		TEST_ASSERT(amas_is_trespassing(stowaway), "Someone with no access on the flight deck was not trespassing.")
+		watch.look_for_deck_trespass()
+		var/datum/amas_task/trespass_check/check = watch_officer.current_task
+		TEST_ASSERT(istype(check), "The flight deck watch did nothing about someone on the flight deck.")
+		TEST_ASSERT_EQUAL(check.target, stowaway, "The flight deck watch went after someone else.")
+		TEST_ASSERT_EQUAL(check.place_name, "the flight deck", "The flight deck watch called the place something else.")
+		TEST_ASSERT(check.evac_ok(shuttle), "Clearing the flight deck made way for boarding.")
+		// Command crew belong there
+		var/obj/item/card/id/advanced/card = new(stowaway)
+		card.access = list(ACCESS_COMMAND)
+		stowaway.equip_to_slot_or_del(card, ITEM_SLOT_ID)
+		TEST_ASSERT(!amas_is_trespassing(stowaway), "Command crew on the flight deck counted as trespassing.")
+		amas_test_reset_wanted()
+
 	if(janitor_body.buckled)
 		janitor_body.buckled.unbuckle_mob(janitor_body, force = TRUE)
 	amas_test_undock_evac(came_from)

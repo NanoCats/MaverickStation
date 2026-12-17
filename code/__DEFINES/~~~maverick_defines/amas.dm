@@ -386,6 +386,8 @@
 #define AMAS_TRESPASS_MEMORY (10 MINUTES)
 /// The fine for staying in, or coming back to, a room someone has no access to
 #define AMAS_TRESPASS_FINE 50
+/// How far off an officer tells a trespasser to leave, rather than walking right up to them (or into a room it cannot open)
+#define AMAS_TRESPASS_ASK_RANGE 4
 
 // Combat skill. Each unit rolls how good a fighter it is, from a sluggish newbie up to a very robust human player.
 /// A target we have not gone for in this long is noticed afresh, and we have to react to it again
