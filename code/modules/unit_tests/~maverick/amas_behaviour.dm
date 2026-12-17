@@ -56,8 +56,6 @@
 
 /datum/unit_test/amas_admin_controls/Run()
 	var/datum/job/janitor = SSjob.get_job_type(/datum/job/janitor)
-	// Roundstart staffing may already have janitors on the station
-	var/already_working = watchdog.active_body_count()
 	var/mob/living/carbon/human/automaton = create_amas_automaton(run_loc_floor_bottom_left, janitor)
 	allocated += automaton
 	var/datum/amas_brain/janitor/brain = new(automaton, run_loc_floor_bottom_left, null, janitor)
@@ -102,6 +100,8 @@
 /datum/unit_test/amas_recall/Run()
 	var/datum/amas_watchdog/cleanliness/watchdog = SSamas.watchdogs[/datum/amas_watchdog/cleanliness]
 	var/datum/job/janitor = SSjob.get_job_type(/datum/job/janitor)
+	// Roundstart staffing may already have janitors on the station
+	var/already_working = watchdog.active_body_count()
 	var/mob/living/carbon/human/automaton = create_amas_automaton(run_loc_floor_bottom_left, janitor)
 	allocated += automaton
 	var/datum/amas_brain/janitor/brain = new(automaton, run_loc_floor_bottom_left, watchdog, janitor)
