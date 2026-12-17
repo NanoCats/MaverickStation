@@ -128,7 +128,12 @@
 	var/datum/amas_watchdog/power/watchdog = SSamas.watchdogs[/datum/amas_watchdog/power]
 	if(isnull(SSamas.pick_factory()))
 		return // No factory to make a cyborg for this map
+	// The real roundstart staffing may already have filled power, so make room for the bodies started here
+	var/old_max = watchdog.max_bodies
+	watchdog.max_bodies = 100
 	var/mob/living/silicon/robot/unit = SSamas.place_roundstart_unit(watchdog, spot)
+	if(!istype(unit))
+		watchdog.max_bodies = old_max
 	TEST_ASSERT(istype(unit), "No engineering cyborg was started for roundstart staffing.")
 	allocated += unit
 	TEST_ASSERT_EQUAL(get_turf(unit), spot, "The roundstart cyborg did not start at the engineer spawn point.")
@@ -141,11 +146,13 @@
 	TEST_ASSERT_NOTEQUAL(amas_roundstart_spot(engineer_job), spot, "A taken spawn point was handed out again.")
 
 	var/turf/automaton_spot = amas_roundstart_spot(engineer_job)
-	if(isnull(automaton_spot))
+	// Power sends only cyborgs. A function that also sends automatons starts them the same way.
+	if(isnull(automaton_spot) || isnull(watchdog.dispatch_automaton_brain))
+		watchdog.max_bodies = old_max
 		return
 	var/mob/living/carbon/human/automaton = SSamas.place_roundstart_automaton(watchdog, engineer_job, automaton_spot)
-	if(isnull(automaton)) // The watchdog has no room left for a second body
-		return
+	watchdog.max_bodies = old_max
+	TEST_ASSERT(istype(automaton), "No engineer automaton was started for roundstart staffing.")
 	allocated += automaton
 	TEST_ASSERT_EQUAL(get_turf(automaton), automaton_spot, "The roundstart automaton did not start at the engineer spawn point.")
 	var/datum/amas_brain/automaton_brain = SSamas.automatons[automaton]
