@@ -417,6 +417,7 @@
 #include "~maverick\macro_build_version.dm"
 #include "~maverick\marked_cargo_bays.dm"
 #include "~maverick\maxtac.dm"
+#include "~maverick\mob_rename_case_key.dm"
 #include "~maverick\mod_gags.dm"
 #include "~maverick\mod_overslot.dm"
 #include "~maverick\multilayer_cable_mapload.dm"
