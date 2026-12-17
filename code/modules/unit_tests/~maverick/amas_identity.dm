@@ -1,6 +1,8 @@
 /// A test human in a gas mask, wearing an ID card made out to someone else
 /proc/amas_test_masked_with_id(turf/spot, real_name, card_name)
 	var/mob/living/carbon/human/person = amas_test_person(spot, real_name)
+	var/obj/item/clothing/under/color/grey/jumpsuit = new(person) // The ID slot needs a uniform
+	person.equip_to_slot_or_del(jumpsuit, ITEM_SLOT_ICLOTHING)
 	var/obj/item/clothing/mask/gas/mask = new(person)
 	person.equip_to_slot_or_del(mask, ITEM_SLOT_MASK)
 	var/obj/item/card/id/advanced/card = new(person)
