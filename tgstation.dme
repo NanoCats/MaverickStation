@@ -10904,6 +10904,7 @@
 #include "modular_~maverick\code\modules\amas\security\emag.dm"
 #include "modular_~maverick\code\modules\amas\security\enforcer.dm"
 #include "modular_~maverick\code\modules\amas\security\evac_brig.dm"
+#include "modular_~maverick\code\modules\amas\security\hijack.dm"
 #include "modular_~maverick\code\modules\amas\security\hostility.dm"
 #include "modular_~maverick\code\modules\amas\security\hud.dm"
 #include "modular_~maverick\code\modules\amas\security\identity.dm"
