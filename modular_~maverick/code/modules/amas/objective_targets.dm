@@ -63,7 +63,7 @@
 				to_chat(owner.current, "<BR>[span_userdanger("Your target is no longer within reach. Objective removed!")]")
 				owner.announce_objectives()
 			continue
-		objective.update_explanation_text()
+		// find_target already rewrote the explanation for the new target
 		for(var/datum/mind/owner as anything in owners)
 			to_chat(owner.current, "<BR>[span_userdanger("You get the feeling your target is no longer within reach. Time for Plan [pick("A","B","C","D","X","Y","Z")]. Objectives updated!")]")
 			owner.announce_objectives()
