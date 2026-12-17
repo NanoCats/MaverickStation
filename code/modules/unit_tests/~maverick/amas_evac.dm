@@ -138,14 +138,15 @@
 		TEST_ASSERT(watch.guarding, "No officer kept watch on the flight deck: [watch.describe()].")
 		TEST_ASSERT(!deck.turfs[get_turf(watch.target)], "The flight deck watch stands on the flight deck.")
 		watch_officer.body.forceMove(get_turf(watch.target))
-		// Someone with no access steps onto the flight deck, by the door
+		// Someone with no access steps onto the flight deck, where the watch can see them
 		var/turf/on_deck
 		var/closest = INFINITY
+		var/list/in_sight = view(AMAS_WITNESS_RANGE, watch_officer.body)
 		for(var/turf/open/spot as anything in deck.turfs)
-			if(amas_free_standing_spot(spot) && get_dist(spot, guarded_door) < closest)
-				closest = get_dist(spot, guarded_door)
+			if(amas_free_standing_spot(spot) && (spot in in_sight) && get_dist(spot, watch.target) < closest)
+				closest = get_dist(spot, watch.target)
 				on_deck = spot
-		TEST_ASSERT_NOTNULL(on_deck, "The flight deck has no floor to stand on.")
+		TEST_ASSERT_NOTNULL(on_deck, "The flight deck watch cannot see any of the flight deck.")
 		var/mob/living/carbon/human/stowaway = amas_test_person(on_deck, "Stowaway Test")
 		allocated += stowaway
 		TEST_ASSERT(amas_is_trespassing(stowaway), "Someone with no access on the flight deck was not trespassing.")
