@@ -32,10 +32,10 @@
 	/// Evil organs we can put in people
 	var/static/list/grantable_organs = list(
 		/obj/item/organ/appendix/corrupt,
-		// /obj/item/organ/eyes/corrupt, // BUBBER EDIT REMOVAL
+		/obj/item/organ/eyes/corrupt, // MAVERICK EDIT - restore TG heretic
 		/obj/item/organ/heart/corrupt,
 		/obj/item/organ/liver/corrupt,
-		// /obj/item/organ/lungs/corrupt, // BUBBER EDIT REMOVAL
+		/obj/item/organ/lungs/corrupt, // MAVERICK EDIT - restore TG heretic
 		/obj/item/organ/stomach/corrupt,
 		/obj/item/organ/tongue/corrupt,
 	)
@@ -73,12 +73,6 @@
 	if(heretic_datum.has_living_heart() != HERETIC_HAS_LIVING_HEART)
 		loc.balloon_alert(user, "ritual failed, no living heart!")
 		return FALSE
-
-	// BUBBER EDIT ADDITION BEGIN - cant sacrifice if youve fulfilled your obj
-	if (heretic_datum.wildcard_obj.completed)
-		loc.balloon_alert(user, "your patrons are already satisfied...")
-		return FALSE
-	// BUBBER EDIT ADDITION END
 
 	// We've got no targets set, let's try to set some.
 	// If we recently failed to acquire targets, we will be unable to acquire any.
@@ -282,10 +276,6 @@
 		return
 
 	sacrifice.apply_status_effect(/datum/status_effect/heretic_curse, user)
-	// BUBBER EDIT ADDITION BEGIN - wildcard objs
-	if (istype(heretic_datum.wildcard_obj, /datum/objective/heretic_wildcard/sacrifice))
-		heretic_datum.wildcard_obj.increment_progress(heretic_datum, sacrifice)
-	// BUBBER EDIT END
 
 
 /datum/heretic_knowledge/hunt_and_sacrifice/proc/grant_reward(mob/living/user, mob/living/sacrifice, turf/loc)

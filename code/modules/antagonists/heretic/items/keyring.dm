@@ -208,12 +208,6 @@
 	if(reference_resolved == target)
 		return ITEM_INTERACT_BLOCKING
 
-	// BUBBER EDIT ADDITION BEGIN - cant use it for insta escapes
-	user.balloon_alert_to_viewers("linking...")
-	if (!do_after(user, 5 SECONDS, user, IGNORE_HELD_ITEM))
-		return ITEM_INTERACT_BLOCKING
-	// BUBBER EDIT ADDITION END
-
 	if(reference_resolved)
 		make_portal(user, reference_resolved, target)
 		to_chat(user, span_notice("You use [src], to link [reference_resolved] and [target] together."))

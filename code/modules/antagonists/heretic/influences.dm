@@ -1,6 +1,6 @@
 
 /// The number of influences spawned per heretic
-#define NUM_INFLUENCES_PER_HERETIC 10 // BUBBER EDIT CHANGE - was 5
+#define NUM_INFLUENCES_PER_HERETIC 5 // MAVERICK EDIT - restore TG heretic
 
 /**
  * #Reality smash tracker
@@ -237,19 +237,15 @@
 	if (HAS_TRAIT(user, TRAIT_MANSUS_INHIBITION))
 		user.balloon_alert(user, "inhibited! cant drain!")
 		return
-
-	var/datum/antagonist/heretic/our_heretic = GET_HERETIC(user)
-	if (our_heretic.has_living_heart() != HERETIC_HAS_LIVING_HEART)
-		user.balloon_alert(user, "no living heart!")
-		return
 	// BUBBER EDIT ADDITION END
+	// MAVERICK EDIT - Bubber's living heart requirement removed, the collar check stays
 
 	being_drained = TRUE
 	loc.balloon_alert(user, "draining influence...")
 
 	// Only gives you the dripping eye effect if you have faster drain speed than default
 	var/mutable_appearance/draining_overlay = mutable_appearance('icons/mob/effects/heretic_aura.dmi', "heretic_eye_dripping")
-	if(drain_speed >= 0) // BUBBER EDIT CAHNGE - was HERETIC_RIFT_DEFAULT_DRAIN_SPEED - now always displays it
+	if(drain_speed < HERETIC_RIFT_DEFAULT_DRAIN_SPEED) // MAVERICK EDIT - restore TG heretic
 		draining_overlay.pixel_y = 16
 		user.add_overlay(draining_overlay)
 
