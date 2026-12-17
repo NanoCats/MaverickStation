@@ -97,7 +97,6 @@
 	SSamas.monster_callouts.Cut()
 	SSsecurity_level.set_level(SEC_LEVEL_GREEN, FALSE)
 	SSamas.manual_alert_at = null
-	amas_test_reset_wanted()
 	return ..()
 
 /// The voidwalker the game runs by itself picks someone near space, drags them out through a window once they are down, and takes them
