@@ -150,6 +150,8 @@
 		var/new_type = replacements[slot_text]
 		var/obj/item/old_item = holder.get_item_by_slot(slot)
 		if(istype(old_item, new_type) || (old_item && (!can_transform(old_item) || is_thematic_piece(old_item))))
+			if(slot == ITEM_SLOT_NECK)
+				lock_kept_collar(old_item)
 			continue
 		transform_worn(old_item, new new_type(holder.drop_location()), slot)
 
@@ -165,6 +167,20 @@
 		if(holder.temporarilyRemoveItemFromInventory(old_item, force = TRUE, idrop = FALSE))
 			spill_contents(old_item)
 			qdel(old_item)
+
+/// A collar the overwrite leaves on gets locked on for good, the same as the slut collar it would have become.
+/datum/component/bimbo/proc/lock_kept_collar(obj/item/worn)
+	if(!is_bimbo_lockable_collar(worn))
+		return FALSE
+	ADD_TRAIT(worn, TRAIT_NODROP, BIMBO_TRAIT_SOURCE)
+	worn.resistance_flags |= INDESTRUCTIBLE | LAVA_PROOF | FIRE_PROOF | UNACIDABLE | ACID_PROOF
+	return TRUE
+
+/// Any neck piece that is a collar: pet, kink, LustWish, or just named one.
+/proc/is_bimbo_lockable_collar(obj/item/worn)
+	if(!istype(worn, /obj/item/clothing/neck))
+		return FALSE
+	return worn.kink_collar || findtext(LOWER_TEXT(worn.name), "collar")
 
 /// A MODsuit is never taken off you, but a GAGS one gets repainted in LustWish colors.
 /datum/component/bimbo/proc/repaint_modsuit()

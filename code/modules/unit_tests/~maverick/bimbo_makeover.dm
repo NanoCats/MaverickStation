@@ -160,3 +160,24 @@
 	for(var/path in list(/obj/item/clothing/under/rank/security/officer, /obj/item/clothing/suit/costume/bunnysuit, /obj/item/clothing/shoes/jackboots))
 		var/obj/item/piece = allocate(path)
 		TEST_ASSERT(!is_thematic_piece(piece), "[path] is kept by the Bimbo overwrite but should not be")
+
+/// A collar the overwrite leaves on gets locked on, like the slut collar. Other neck pieces still get swapped.
+/datum/unit_test/bimbo_overwrite_locks_kept_collar
+
+/datum/unit_test/bimbo_overwrite_locks_kept_collar/Run()
+	var/mob/living/carbon/human/consistent/target = allocate(/mob/living/carbon/human/consistent)
+	var/obj/item/clothing/neck/kink_collar/collar = new(target)
+	TEST_ASSERT(target.equip_to_slot_if_possible(collar, ITEM_SLOT_NECK, disable_warning = TRUE), "Could not put on the kink collar")
+	var/datum/component/bimbo/bimbo = target.AddComponent(/datum/component/bimbo)
+	bimbo.reality_overwrite()
+	TEST_ASSERT_EQUAL(target.wear_neck, collar, "The kink collar was replaced")
+	TEST_ASSERT(HAS_TRAIT(collar, TRAIT_NODROP), "The kept collar can still be taken off")
+	TEST_ASSERT(collar.resistance_flags & INDESTRUCTIBLE, "The kept collar can still be destroyed")
+
+	var/mob/living/carbon/human/consistent/scarfed = allocate(/mob/living/carbon/human/consistent)
+	var/obj/item/clothing/neck/scarf/scarf = new(scarfed)
+	TEST_ASSERT(scarfed.equip_to_slot_if_possible(scarf, ITEM_SLOT_NECK, disable_warning = TRUE), "Could not put on the scarf")
+	var/datum/component/bimbo/scarf_bimbo = scarfed.AddComponent(/datum/component/bimbo)
+	scarf_bimbo.reality_overwrite()
+	TEST_ASSERT(istype(scarfed.wear_neck, /obj/item/clothing/neck/human_petcollar/bimbo), "The scarf did not become the slut collar")
+	TEST_ASSERT(!is_bimbo_lockable_collar(scarf), "A scarf counts as a collar")
