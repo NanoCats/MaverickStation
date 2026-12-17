@@ -14,7 +14,7 @@
 	var/obj/machinery/door/airlock/door = allocate(/obj/machinery/door/airlock, tile(2, 2))
 	door.req_access = list(ACCESS_VAULT)
 	door.bolt()
-	allocate(/obj/machinery/camera, tile(0, 0))
+	allocate(/obj/machinery/camera, get_step(run_loc_floor_bottom_left, NORTH))
 	var/mob/living/carbon/human/captain = amas_test_person(tile(1, 2), "Door Captain")
 	allocated += captain
 	captain.equip_to_slot_or_del(new /obj/item/card/id/advanced/gold/captains_spare(captain), ITEM_SLOT_ID)

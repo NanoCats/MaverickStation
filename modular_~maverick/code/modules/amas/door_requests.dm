@@ -42,7 +42,7 @@
 		return "the airlock is not answering"
 	if(door.welded)
 		return "the airlock is welded shut"
-	if(!requester.can_track())
+	if(requester.invisibility || requester.alpha <= 50 || !isturf(requester.loc) || isnull(amas_camera_on(requester)))
 		return "you are not on camera"
 	if(stars_on(requester) > 0)
 		return "you are wanted by security"
