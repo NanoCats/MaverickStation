@@ -20,6 +20,7 @@
 /obj/item/bot_personality_chip/pingsky
 	name = "Pingsky personality chip"
 	desc = "Install it in a finished securitron to make it Officer Pingsky, guard of the AI satellite. It reports on the AI channel and stays at its post."
+	custom_materials = list(/datum/material/iron = HALF_SHEET_MATERIAL_AMOUNT, /datum/material/glass = HALF_SHEET_MATERIAL_AMOUNT)
 	base_bot_type = /mob/living/basic/bot/secbot
 	result_bot_type = /mob/living/basic/bot/secbot/pingsky
 
@@ -53,8 +54,8 @@
 	build_type = MECHFAB
 	build_path = /obj/item/bot_personality_chip/pingsky
 	materials = list(
-		/datum/material/iron = SMALL_MATERIAL_AMOUNT * 5,
-		/datum/material/glass = SMALL_MATERIAL_AMOUNT * 5,
+		/datum/material/iron = HALF_SHEET_MATERIAL_AMOUNT,
+		/datum/material/glass = HALF_SHEET_MATERIAL_AMOUNT,
 	)
 	construction_time = 5 SECONDS
 	category = list(
