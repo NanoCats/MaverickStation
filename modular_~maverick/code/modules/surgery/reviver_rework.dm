@@ -17,6 +17,8 @@
 /obj/item/organ/cyberimp/chest/reviver
 	/// Health, as a share of max health, it patches its owner back up to before it lets them wake
 	var/wake_at_health = 0.5
+	/// Whether this save already brought its owner back from death. It only does that once a save.
+	var/revived_this_save = FALSE
 	COOLDOWN_DECLARE(next_patch)
 
 /obj/item/organ/cyberimp/chest/reviver/try_heal()
@@ -26,6 +28,11 @@
 		if(!COOLDOWN_FINISHED(src, next_patch))
 			return
 		COOLDOWN_START(src, next_patch, REVIVER_PATCH_INTERVAL)
+		if(owner.stat == DEAD && revived_this_save)
+			// Killed again while it worked: bringing them back the first time spent its charge
+			revive_cost = REVIVER_MAX_RECHARGE
+			finish_save()
+			return
 		var/work = heal()
 		// Done, or nothing left it can do: a body it cannot bring back, or damage it does not mend
 		if(patched_up() || (!work && (owner.stat != DEAD || owner.can_defib() != DEFIB_POSSIBLE)))
@@ -36,6 +43,7 @@
 	if(!IS_UNCONSCIOUS_OR_CRIT(owner))
 		return
 	revive_cost = 0
+	revived_this_save = FALSE
 	reviving = TRUE
 	to_chat(owner, span_notice("You feel a faint buzzing as your reviver implant starts patching your wounds..."))
 	COOLDOWN_START(src, defib_cooldown, 8 SECONDS)
@@ -72,8 +80,10 @@
  * Each thing it fixes costs recharge time: a point of brute or burn a second, a closed wound twenty seconds a level of severity.
  */
 /obj/item/organ/cyberimp/chest/reviver/heal()
-	if(COOLDOWN_FINISHED(src, defib_cooldown))
+	if(COOLDOWN_FINISHED(src, defib_cooldown) && owner.stat == DEAD)
 		revive_dead()
+		if(owner.stat != DEAD)
+			revived_this_save = TRUE
 	var/work = 0
 	var/list/problems = lethal_problems()
 	if("fire" in problems)
