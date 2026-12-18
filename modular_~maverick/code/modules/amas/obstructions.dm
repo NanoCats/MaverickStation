@@ -491,8 +491,8 @@
  * interlock will not fire where the hole would let air out.
  */
 /obj/item/breaching_charge
-	name = "breaching charge"
-	desc = "A small orange shaped charge. It knocks a hole through a plain wall, a window or a barricade, and little else. Its interlock needs a security ID, and it will not fire with vacuum behind the target."
+	name = "S-4"
+	desc = "An S-4 breaching charge: a small orange shaped charge. It knocks a hole through a plain wall, a window or a barricade, and little else. Its interlock needs a security ID, and it will not fire with vacuum behind the target."
 	icon = 'modular_~maverick/icons/obj/weapons/breaching_charge.dmi'
 	icon_state = "charge"
 	inhand_icon_state = "breaching_charge"
@@ -562,7 +562,7 @@
 	qdel(src)
 
 /datum/design/breaching_charge
-	name = "Breaching Charge"
+	name = "S-4 Breaching Charge"
 	desc = "A small orange shaped charge for breaching plain walls, windows and barricades. Only a security ID arms it."
 	build_type = PROTOLATHE
 	materials = list(/datum/material/plasma = SHEET_MATERIAL_AMOUNT, /datum/material/titanium = HALF_SHEET_MATERIAL_AMOUNT)

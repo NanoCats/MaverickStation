@@ -862,6 +862,7 @@ GLOBAL_LIST_INIT(amas_strip_mining_finds, list(
 			// Matches SHUTTLE_CONSOLE_SUCCESS, which is local to the shuttle console file
 			if(result == "success")
 				playsound(console, 'sound/machines/terminal/terminal_button07.ogg', 45, TRUE)
+				worker.visible_message(span_notice("[worker] sends the mining shuttle [send_to == AMAS_MINING_HOME_DOCK ? "to the station" : "to the outpost"] from [console]."), span_notice("You send the mining shuttle from [console]."))
 				if(send_to == AMAS_MINING_AWAY_DOCK)
 					worker.say(brain.amas_line("mining_depart"))
 				brain.log_activity("Sent the mining shuttle toward [send_to == AMAS_MINING_HOME_DOCK ? "the station" : "the lavaland outpost"].")
@@ -899,6 +900,10 @@ GLOBAL_LIST_INIT(amas_strip_mining_finds, list(
 			lever.attack_robot(worker)
 		else
 			lever.attack_hand(worker)
+		if(!lever.position)
+			return
+		// Only what really happened is shown to whoever is watching
+		worker.visible_message(span_notice("[worker] pulls [lever]."), span_notice("You pull [lever]."))
 	else if(istype(machine, /obj/machinery/brm))
 		var/obj/machinery/brm/matrix = machine
 		if(matrix.toggled_on)
@@ -909,6 +914,7 @@ GLOBAL_LIST_INIT(amas_strip_mining_finds, list(
 			matrix.attack_hand_secondary(worker)
 		if(!matrix.toggled_on)
 			return
+		worker.visible_message(span_notice("[worker] switches on [matrix]."), span_notice("You switch on [matrix]."))
 	brain.log_activity("Switched on [machine] at [get_area_name(machine, TRUE)].")
 	log_game("AMAS: [worker.real_name] switched on [machine] at [AREACOORD(machine)].")
 

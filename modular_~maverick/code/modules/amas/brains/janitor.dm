@@ -7,6 +7,7 @@
 		/datum/amas_task/empty_trash,
 		/datum/amas_task/pick_up_trash,
 		/datum/amas_task/clean_mess,
+		/datum/amas_task/clear_cobweb,
 		/datum/amas_task/patrol/sweep,
 	)
 	/// The room we are cleaning now. We finish it before we go anywhere else.
@@ -32,6 +33,7 @@
 		/datum/amas_task/empty_trash,
 		/datum/amas_task/pick_up_trash,
 		/datum/amas_task/clean_mess,
+		/datum/amas_task/clear_cobweb,
 		/datum/amas_task/patrol/sweep,
 	)
 
@@ -145,6 +147,38 @@
 	if(mop.reagents.total_volume >= 1)
 		mop.reagents.expose(messy, TOUCH, 10)
 		mop.reagents.remove_all(1)
+
+/**
+ * Brushes down cobwebs the janitor sees on its rounds. A mop does not lift them off the wall, so the janitor reaches
+ * up and wipes each one away by hand, mapped ones included: nobody leaves a cobweb up on purpose.
+ */
+/datum/amas_task/clear_cobweb
+	name = "Clearing a cobweb"
+	work_time = 2 SECONDS
+
+/datum/amas_task/clear_cobweb/get_candidates()
+	var/list/found = list()
+	for(var/obj/effect/decal/cleanable/cobweb/web in view(AMAS_JANITOR_SIGHT, brain.body))
+		if(isturf(web.loc) && amas_is_kept_area(get_area(web)))
+			found += web
+	return found
+
+/datum/amas_task/clear_cobweb/needs_job(obj/effect/decal/cleanable/cobweb/web)
+	return !QDELETED(web) && isturf(web.loc)
+
+/datum/amas_task/clear_cobweb/describe()
+	return "clearing a cobweb in [get_area_name(target, TRUE)]"
+
+/datum/amas_task/clear_cobweb/start_job(mob/living/worker)
+	worker.visible_message(span_notice("[worker] reaches up to brush away [target]."))
+
+/datum/amas_task/clear_cobweb/do_job(mob/living/worker)
+	var/obj/effect/decal/cleanable/cobweb/web = target
+	if(QDELETED(web))
+		return
+	worker.visible_message(span_notice("[worker] wipes [web] away."))
+	playsound(web, 'sound/effects/shovel_dig.ogg', 15, TRUE)
+	qdel(web)
 
 /**
  * Deals with mice and other vermin the janitor sees on its rounds, the way a janitor would: a stomp, and the remains go in the bin.

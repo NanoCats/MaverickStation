@@ -46,7 +46,7 @@
 		state = AMAS_STATUS_DISABLED
 		reason = AMAS_REASON_DESTROYED
 	else if(body.client)
-		state = AMAS_STATUS_DISABLED
+		state = AMAS_STATUS_REMOTE
 		reason = AMAS_REASON_PLAYER
 	else if(!can_work())
 		state = AMAS_STATUS_DISABLED
@@ -131,6 +131,8 @@
 			return status_reason == AMAS_REASON_TOO_DANGEROUS ? "Too dangerous" : "Needs help"
 		if(AMAS_STATUS_DISABLED)
 			return "Disabled"
+		if(AMAS_STATUS_REMOTE)
+			return "Remote control"
 	return "Standby"
 
 /// The colour of the status light for a state
@@ -148,6 +150,8 @@
 			return "#ff2a2a"
 		if(AMAS_STATUS_DISABLED)
 			return "#8a8a8a"
+		if(AMAS_STATUS_REMOTE)
+			return "#1aa39a"
 	return "#e8e8e8"
 
 /**

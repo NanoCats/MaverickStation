@@ -189,3 +189,95 @@
 	TEST_ASSERT_EQUAL(report.state, AMAS_HAZARD_REPORT_CLEARED, "A report on a dead carp did not clear.")
 	TEST_ASSERT(!botanist.in_danger_zone(work_spot), "The botanist still keeps away after the carp was dealt with.")
 	SSamas.hazard_reports.Cut()
+
+/// AMAS units and the AMAS core work under the AMAS laws, worded as the director gave them
+/datum/unit_test/amas_unit_laws
+
+/datum/unit_test/amas_unit_laws/Run()
+	var/datum/ai_laws/laws = amas_lawset()
+	TEST_ASSERT_EQUAL(length(laws.inherent), 4, "The AMAS laws are not four laws.")
+	TEST_ASSERT_EQUAL(laws.inherent[1], "Maintain the continued operation and productivity of the station.", "The first AMAS law reads wrong.")
+	var/obj/machinery/cyborg_factory/factory = allocate(/obj/machinery/cyborg_factory, run_loc_floor_bottom_left)
+	var/datum/job/engineer_job = SSjob.get_job_type(/datum/job/station_engineer)
+	var/mob/living/silicon/robot/unit = factory.build_amas_unit(/mob/living/silicon/robot/model/engineering, /datum/amas_brain/engineering, null, run_loc_floor_bottom_left)
+	allocated += unit
+	TEST_ASSERT_NOTNULL(engineer_job, "No engineer job to check against.")
+	TEST_ASSERT_NOTNULL(unit.laws, "A new AMAS unit has no laws.")
+	TEST_ASSERT_EQUAL(length(unit.laws.inherent), 4, "A new AMAS unit does not have the AMAS laws.")
+	TEST_ASSERT_EQUAL(unit.laws.inherent[4], laws.inherent[4], "A new AMAS unit's last law reads wrong.")
+
+/// The AMAS core sets turrets to lethal for a person in a guarded room who is not allowed there, never for a unit
+/datum/unit_test/amas_turret_intruder
+
+/datum/unit_test/amas_turret_intruder/Run()
+	var/turf/start = run_loc_floor_bottom_left
+	var/obj/machinery/porta_turret/turret = allocate(/obj/machinery/porta_turret, locate(start.x + 3, start.y + 3, start.z))
+	var/obj/machinery/turretid/control = allocate(/obj/machinery/turretid, locate(start.x + 4, start.y + 3, start.z))
+	control.req_access = list(ACCESS_AI_UPLOAD)
+	control.turrets |= WEAKREF(turret)
+	var/datum/job/janitor_job = SSjob.get_job_type(/datum/job/janitor)
+	var/mob/living/carbon/human/automaton = create_amas_automaton(start, janitor_job)
+	allocated += automaton
+	var/datum/amas_brain/janitor/brain = new(automaton, start, null, janitor_job)
+	brain.paused = TRUE
+	TEST_ASSERT_NULL(amas_turret_intruder(control), "An AMAS unit counts as an intruder for the turrets.")
+	var/mob/living/carbon/human/stranger = allocate(/mob/living/carbon/human/consistent, locate(start.x + 1, start.y, start.z))
+	TEST_ASSERT_EQUAL(amas_turret_intruder(control), stranger, "A person with no access in a guarded room was not seen as an intruder.")
+	stranger.death()
+	TEST_ASSERT_NULL(amas_turret_intruder(control), "A dead body counts as an intruder.")
+
+/// Only jobs that take a unit around the station walk the halls between jobs. Two failures in one room leave the room.
+/datum/unit_test/amas_geofence
+
+/datum/unit_test/amas_geofence/Run()
+	var/turf/start = run_loc_floor_bottom_left
+	var/datum/job/botanist_job = SSjob.get_job_type(/datum/job/botanist)
+	var/mob/living/carbon/human/botanist_body = create_amas_automaton(start, botanist_job)
+	allocated += botanist_body
+	var/datum/amas_brain/botany/botanist = new(botanist_body, start, null, botanist_job)
+	botanist.paused = TRUE
+	for(var/area_type in botanist.get_patrol_area_types())
+		TEST_ASSERT(!ispath(area_type, /area/station/hallway), "A botanist walks the halls between jobs ([area_type]).")
+		var/area/room = GLOB.areas_by_type[area_type]
+		TEST_ASSERT(!room || !findtext(room.name, "abandoned"), "A botanist walks through an abandoned room ([area_type]).")
+	var/datum/job/officer_job = SSjob.get_job_type(/datum/job/security_officer)
+	var/mob/living/carbon/human/officer_body = create_amas_automaton(start, officer_job)
+	allocated += officer_body
+	var/datum/amas_brain/security/officer = new(officer_body, start, null, officer_job)
+	officer.paused = TRUE
+	var/hallways = FALSE
+	for(var/area_type in officer.get_patrol_area_types())
+		if(ispath(area_type, /area/station/hallway))
+			hallways = TRUE
+			break
+	TEST_ASSERT(hallways, "Security no longer walks the halls.")
+
+	var/obj/item/stack/sheet/iron/first = allocate(/obj/item/stack/sheet/iron, locate(start.x + 1, start.y, start.z))
+	var/obj/item/stack/sheet/iron/second = allocate(/obj/item/stack/sheet/iron, locate(start.x + 2, start.y, start.z))
+	var/obj/item/stack/sheet/iron/third = allocate(/obj/item/stack/sheet/iron, locate(start.x + 3, start.y, start.z))
+	botanist.note_area_give_up(first, 30 SECONDS)
+	TEST_ASSERT(botanist.is_reachable(third), "One failure left a whole room.")
+	botanist.note_area_give_up(second, 30 SECONDS)
+	TEST_ASSERT(!botanist.is_reachable(third), "Two failures in a room did not leave the room for a while.")
+	botanist.unreachable_areas.Cut()
+
+/// Janitors brush down cobwebs, mapped or not
+/datum/unit_test/amas_cobwebs
+
+/datum/unit_test/amas_cobwebs/Run()
+	var/turf/start = run_loc_floor_bottom_left
+	var/datum/job/janitor_job = SSjob.get_job_type(/datum/job/janitor)
+	var/mob/living/carbon/human/automaton = create_amas_automaton(start, janitor_job)
+	allocated += automaton
+	var/datum/amas_brain/janitor/brain = new(automaton, start, null, janitor_job)
+	brain.paused = TRUE
+	var/obj/effect/decal/cleanable/cobweb/web = allocate(/obj/effect/decal/cleanable/cobweb, locate(start.x + 1, start.y, start.z))
+	var/datum/amas_task/clear_cobweb/task = new(brain)
+	if(!amas_is_kept_area(get_area(web)))
+		TEST_NOTICE(src, "The test room is not a room janitors keep, so cobweb spotting cannot be checked here.")
+	else
+		TEST_ASSERT(web in task.get_candidates(), "A janitor does not notice a cobweb in plain sight.")
+	task.target = web
+	task.do_job(automaton)
+	TEST_ASSERT(QDELETED(web), "A janitor did not clear the cobweb.")
+	qdel(task)

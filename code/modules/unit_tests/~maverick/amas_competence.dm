@@ -370,9 +370,11 @@
 	SSamas.paused = was_all_paused
 	TEST_ASSERT_EQUAL(brain.status_state, AMAS_STATUS_DANGER, "A unit that left unsafe work does not show red.")
 
-	// Once the wait is over it looks again
+	// Once the wait is over, and security has closed the report on the carp, it looks again
 	brain.danger_until = world.time - 1
 	brain.skip_until.Cut()
+	TEST_ASSERT(brain.in_danger_zone(work_spot), "The janitor forgot a carp nobody had dealt with yet.")
+	SSamas.hazard_reports.Cut()
 	TEST_ASSERT(!brain.in_danger_zone(work_spot), "The danger was remembered past its time.")
 
 	// Security puts up with creatures
