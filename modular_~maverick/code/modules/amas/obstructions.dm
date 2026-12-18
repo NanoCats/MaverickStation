@@ -4,7 +4,7 @@
  * When the route to a job fails, the unit looks for the way it would have taken if loose junk were not in it: crates,
  * closets, tables, racks, barricades and the like. If that way exists, the first blocked tile on it is the obstruction,
  * and the unit deals with it the way its job lets it:
- * - anyone drags something loose out of the way;
+ * - anyone drags something loose out of the way, and climbs over a table or a rack, the way a person would;
  * - engineers take anchored furniture and barricades apart with their tools;
  * - security, when it is cleared to, blows a simple barricade with a breaching charge. Chasing a suspect with
  *   enough stars, security also blows a hole through a plain wall, window or grille when there is no other way in.
@@ -31,6 +31,8 @@
 	var/obstruction_work_until = 0
 	/// Blockages we already failed on, keyed by what was there, with when we may try them again
 	var/list/obstruction_failed = list()
+	/// The tile we are climbing onto, while the climb takes its time
+	var/turf/climbing_onto
 
 /datum/amas_brain/engineering
 	obstruction_skills = AMAS_CLEAR_SHOVE | AMAS_CLEAR_DECONSTRUCT
@@ -260,7 +262,10 @@
 		if(world.time < obstruction_work_until)
 			return TRUE
 		obstruction_work_until = 0
-		finish_obstruction_work(blockers[1])
+		if(climbing_onto)
+			finish_climbing()
+		else
+			finish_obstruction_work(blockers[1])
 		return TRUE
 	if(!at_obstruction(blockers))
 		head_to(obstruction_from || obstruction)
@@ -270,6 +275,9 @@
 	// Walls and windows only ever come down with a charge
 	var/station_part = isturf(blocker) || amas_breachable_pane(blocker)
 	if(!station_part && (obstruction_skills & AMAS_CLEAR_SHOVE) && !blocker.anchored && shove_aside(blocker))
+		return TRUE
+	// Climbing over a table costs a couple of seconds and breaks nothing, so it comes before tools and charges
+	if(!station_part && start_climbing(blockers))
 		return TRUE
 	if(!station_part && (obstruction_skills & AMAS_CLEAR_DECONSTRUCT) && start_taking_apart(blocker))
 		return TRUE
@@ -292,6 +300,40 @@
 		log_activity("Dragged [blocker] out of the way at [get_area_name(spot, TRUE)].")
 		return TRUE
 	return FALSE
+
+/// Starts climbing onto a tile whose blockers can all be climbed, like a table or a rack. Not while dragging something, which would stay behind.
+/datum/amas_brain/proc/start_climbing(list/blockers)
+	if(body.pulling || !isliving(body))
+		return FALSE
+	for(var/atom/movable/blocker as anything in blockers)
+		if(!HAS_TRAIT(blocker, TRAIT_CLIMBABLE) || (blocker.flags_1 & ON_BORDER_1))
+			return FALSE
+	body.visible_message(span_notice("[body] starts climbing onto [blockers[1]]."))
+	climbing_onto = obstruction
+	obstruction_work_until = world.time + AMAS_CLIMB_TIME
+	return TRUE
+
+/// Finishes a climb: steps onto the tile over what is on it, the way the climbable element does it for a person
+/datum/amas_brain/proc/finish_climbing()
+	var/turf/onto = climbing_onto
+	climbing_onto = null
+	if(isnull(onto) || !body.Adjacent(onto))
+		return
+	var/list/climbed = list()
+	for(var/atom/movable/blocker in onto)
+		if(blocker.density && HAS_TRAIT(blocker, TRAIT_CLIMBABLE))
+			blocker.set_density(FALSE)
+			climbed += blocker
+	var/moved = body.Move(onto, get_dir(body, onto))
+	for(var/atom/movable/blocker as anything in climbed)
+		if(!QDELETED(blocker))
+			blocker.set_density(TRUE)
+	if(!moved || get_turf(body) != onto)
+		return
+	var/atom/first = length(climbed) ? climbed[1] : onto
+	body.visible_message(span_notice("[body] climbs onto [first]."))
+	log_activity("Climbed over [first] at [get_area_name(onto, TRUE)].")
+	obstruction_cleared()
 
 /// Starts taking something apart with tools, the way an engineer clears a table or a barricade
 /datum/amas_brain/proc/start_taking_apart(atom/movable/blocker)
@@ -319,8 +361,8 @@
 	thing.deconstruct(TRUE)
 
 /**
- * Security's last resort for a barricaded way: a breaching charge. Only when cleared to, which means the station is
- * at red alert or higher or we are after someone with three stars or more, and only where the blast cannot open the
+ * Security's last resort for a barricaded way: a breaching charge. Only when cleared to, which means we are after
+ * someone wanted (see breach_authorized()), only once nothing cheaper got us past, and only where the blast cannot open the
  * station to space or catch a bystander. A wall or window comes down only for a suspect with the stars, never just
  * for the alert level: see may_breach_walls_for(). The suspect may stand by the wall and catch the bang.
  */
@@ -343,11 +385,19 @@
 		body.Move(back, get_dir(body, back))
 	return TRUE
 
+/**
+ * Whether we may blow something in the way. Only on a live response: the way has to lead to a person we are after.
+ * Three stars clears it at any alert. At red alert or higher, any wanted person does. Walking a beat, heading for a
+ * job or hauling someone to the brig never does, however high the alert.
+ */
 /datum/amas_brain/proc/breach_authorized()
-	if(SSsecurity_level.get_current_level_as_number() >= SEC_LEVEL_RED)
-		return TRUE
 	var/mob/living/quarry = obstruction_for?.resolve()
-	return istype(quarry) && SSamas.stars_on(quarry) >= AMAS_BREACH_STARS
+	if(!istype(quarry) || quarry == body)
+		return FALSE
+	var/stars = SSamas.stars_on(quarry)
+	if(stars >= AMAS_BREACH_STARS)
+		return TRUE
+	return stars > 0 && SSsecurity_level.get_current_level_as_number() >= SEC_LEVEL_RED
 
 /// Whether a blast on a tile would hurt no bystander and let out no air. The one we are after does not count as a bystander.
 /proc/amas_safe_to_breach(turf/spot, mob/living/planter, mob/living/quarry)
@@ -376,12 +426,14 @@
 	obstruction_for = null
 	obstruction_from = null
 	obstruction_work_until = 0
+	climbing_onto = null
 	// The way changed: forget the failures that came from it and plan a new route
 	if(heading_for)
 		unreachable -= REF(heading_for)
 	stop_moving()
 
 /datum/amas_brain/proc/drop_obstruction(reason)
+	climbing_onto = null
 	obstruction_failed[amas_obstruction_signature(obstruction)] = world.time + AMAS_OBSTRUCTION_RETRY
 	log_activity("Left the blockage at [get_area_name(obstruction, TRUE)]: [reason].")
 	var/atom/heading_for = obstruction_for?.resolve()

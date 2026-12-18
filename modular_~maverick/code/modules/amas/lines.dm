@@ -387,18 +387,18 @@ GLOBAL_LIST_INIT(amas_lines, list(
 	if(iscyborg(body))
 		pool = GLOB.amas_lines["[key]_borg"]
 	if(!pool)
-		pool = list()
-		if(department)
-			pool += GLOB.amas_lines["[key]_[LOWER_TEXT(department)]"]
-		if(!length(pool))
-			pool += GLOB.amas_lines[key]
+		// Adding a missing pool would add a null, so each one is looked up first
+		var/list/base = department ? GLOB.amas_lines["[key]_[LOWER_TEXT(department)]"] : null
+		pool = (base || GLOB.amas_lines[key])?.Copy() || list()
 		if(!iscyborg(body))
-			if(specific)
-				pool += GLOB.amas_lines["[key]_[LOWER_TEXT(specific)]"]
+			var/list/for_what = specific ? GLOB.amas_lines["[key]_[LOWER_TEXT(specific)]"] : null
+			if(for_what)
+				pool += for_what
 			if(isnull(rough_talker))
 				rough_talker = prob(AMAS_ROUGH_TALKER_CHANCE)
-			if(rough_talker)
-				pool += GLOB.amas_lines["[key]_rough"]
+			var/list/rough = rough_talker ? GLOB.amas_lines["[key]_rough"] : null
+			if(rough)
+				pool += rough
 	if(!length(pool))
 		CRASH("AMAS line pool [key] is empty")
 	return amas_fill_line(pick(pool), fill)

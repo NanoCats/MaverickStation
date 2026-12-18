@@ -30,9 +30,16 @@
 			patrol_area_types += area_type
 	return length(patrol_area_types) ? patrol_area_types : ..()
 
-/// Brute and burn on a machine's frame, the damage a roboticist can fix
+/// Brute and burn on a machine's frame, the damage a roboticist can fix. On a body with limbs, only what is on its robotic limbs: a welder does nothing for flesh.
 /proc/amas_frame_damage(mob/living/machine)
-	return machine.get_brute_loss() + machine.get_fire_loss()
+	if(!iscarbon(machine))
+		return machine.get_brute_loss() + machine.get_fire_loss()
+	var/mob/living/carbon/body = machine
+	var/damage = 0
+	for(var/obj/item/bodypart/limb as anything in body.bodyparts)
+		if(limb.bodytype & BODYTYPE_ROBOTIC)
+			damage += limb.brute_dam + limb.burn_dam
+	return damage
 
 /// Whether a dead machine could come back once its frame is fixed
 /proc/amas_can_reboot(mob/living/machine)
@@ -105,6 +112,8 @@
 	var/obj/item/bodypart/working_on
 	/// Reboots tried that did not take
 	var/failed_reboots = 0
+	/// Welds and rewires in a row that fixed nothing, so a scratch the tools cannot reach does not keep us at it forever
+	var/wasted_passes = 0
 
 /datum/amas_task/repair_machine/Destroy()
 	machine = null
@@ -126,7 +135,7 @@
 /datum/amas_task/repair_machine/still_needed()
 	if(isnull(machine))
 		machine = target
-	if(QDELETED(machine) || failed_reboots >= AMAS_REPAIR_MAX_REBOOTS)
+	if(QDELETED(machine) || failed_reboots >= AMAS_REPAIR_MAX_REBOOTS || wasted_passes >= AMAS_REPAIR_MAX_WASTED)
 		return FALSE
 	if(step == REPAIR_GET_DEFIB && (QDELETED(target) || !amas_defib_available(target)))
 		plan_step()
@@ -190,7 +199,7 @@
 	var/obj/item/bodypart/worst
 	for(var/obj/item/bodypart/limb as anything in body.bodyparts)
 		var/damage = damage_type == BRUTE ? limb.brute_dam : limb.burn_dam
-		if(damage <= 0)
+		if(damage <= 0 || !(limb.bodytype & BODYTYPE_ROBOTIC))
 			continue
 		if(isnull(worst) || damage > (damage_type == BRUTE ? worst.brute_dam : worst.burn_dam))
 			worst = limb
@@ -247,12 +256,20 @@
 			var/report = diagnosis()
 			worker.visible_message(span_notice("[worker] reads the fault list off [machine]: [report]."))
 			brain.log_activity("Diagnosed [machine]: [report].")
-		if(REPAIR_WELD)
-			heal(AMAS_REPAIR_HEAL, 0)
-			worker.visible_message(span_notice("[worker] finishes welding [part_name()]."))
-		if(REPAIR_WIRE)
-			heal(0, AMAS_REPAIR_HEAL)
-			worker.visible_message(span_notice("[worker] splices fresh wiring into [part_name()]."))
+		if(REPAIR_WELD, REPAIR_WIRE)
+			var/before = amas_frame_damage(machine)
+			if(step == REPAIR_WELD)
+				heal(AMAS_REPAIR_HEAL, 0)
+				worker.visible_message(span_notice("[worker] finishes welding [part_name()]."))
+			else
+				heal(0, AMAS_REPAIR_HEAL)
+				worker.visible_message(span_notice("[worker] splices fresh wiring into [part_name()]."))
+			if(amas_frame_damage(machine) < before)
+				wasted_passes = 0
+			else if(++wasted_passes >= AMAS_REPAIR_MAX_WASTED)
+				brain.log_activity("Stopped working on [machine]: the tools are not fixing what is left.")
+				brain.skip_until[REF(machine)] = world.time + AMAS_REPAIR_WAIT_LIMIT
+				return
 		if(REPAIR_FLUSH)
 			machine.adjust_oxy_loss(-AMAS_REPAIR_HEAL, updating_health = FALSE)
 			machine.adjust_tox_loss(-AMAS_REPAIR_HEAL, updating_health = FALSE, forced = TRUE)

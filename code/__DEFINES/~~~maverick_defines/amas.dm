@@ -121,6 +121,8 @@
 #define AMAS_REPAIR_REBOOT_TIME (4 SECONDS)
 /// Reboots a roboticist tries on one machine before leaving it for crew
 #define AMAS_REPAIR_MAX_REBOOTS 2
+/// Welds or rewires in a row that fix nothing before a roboticist leaves a machine as fixed as it gets
+#define AMAS_REPAIR_MAX_WASTED 2
 /// How far a roboticist looks for a loose defibrillator
 #define AMAS_REPAIR_DEFIB_SEARCH_RANGE 30
 /// How long a botanist automaton takes to water, feed and weed one tray
@@ -578,6 +580,8 @@
 #define AMAS_OBSTRUCTION_COST 12
 /// How long a unit keeps at a blockage it cannot get to
 #define AMAS_OBSTRUCTION_TIMEOUT (1 MINUTES)
+/// How long climbing over a table or rack in the way takes
+#define AMAS_CLIMB_TIME (2 SECONDS)
 /// How long taking a blocker apart takes
 #define AMAS_OBSTRUCTION_WORK_TIME (4 SECONDS)
 /// How long before a unit tries a blockage it failed on again, or asks for help with it again
