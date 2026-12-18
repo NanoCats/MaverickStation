@@ -375,11 +375,13 @@
 		var/mutable_appearance/star = mutable_appearance('modular_~maverick/icons/hud/amas_wanted.dmi', "star_small_[state]")
 		// Half size, in a tight row, so they read as a tag over the name and not a crown on the head
 		star.transform = matrix(0.5, 0, 0, 0, 0.5, 0)
-		star.pixel_w = (position - 1) * 8 - (stars - 1) * 4
+		// Each star is 7 pixels wide once halved, so 6 apart leaves them just touching (Aeri: they were spread too far)
+		star.pixel_w = (position - 1) * 6 - (stars - 1) * 3
 		star.mouse_opacity = MOUSE_OPACITY_TRANSPARENT
 		marker.add_overlay(star)
-	// High enough to clear the head, just under where speech floats
-	marker.pixel_z = 38
+	// The star sits in the top half of its icon, so halving it leaves its middle 20 pixels up the icon. This puts the row just over
+	// the head and the health bar, not a tile above it (Aeri).
+	marker.pixel_z = 20
 	marker.appearance_flags = RESET_COLOR | RESET_ALPHA | RESET_TRANSFORM | KEEP_APART
 	// Never part of what you click on: the stars sit over the person, and must not catch a click meant for them
 	marker.mouse_opacity = MOUSE_OPACITY_TRANSPARENT
