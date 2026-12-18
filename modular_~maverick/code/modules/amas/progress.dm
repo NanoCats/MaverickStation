@@ -101,6 +101,7 @@
 	if(stall_best_for != REF(task))
 		stall_best_for = REF(task)
 		stall_bests = list()
+		stall_best_at = 0
 	// A target new to this job, like the next leg of a trip, starts its own count
 	var/key = REF(target)
 	var/best = stall_bests[key]
@@ -133,7 +134,9 @@
 		// Waiting, riding or being carried does not count against it
 		task_started_at = max(task_started_at, world.time - AMAS_STALL_TIME / 2)
 		return FALSE
-	var/since = max(last_progress_at, task_started_at, stall_best_at)
+	var/since = max(last_progress_at, task_started_at)
+	if(stall_best_at)
+		since = max(since, stall_best_at)
 	if(since != stall_clock_from)
 		stall_clock_from = since
 		stall_credit = 0

@@ -66,7 +66,10 @@
 
 	// Badly hurt itself, it goes back to ordinary caution
 	var/old_health = medic_body.health
-	medic_body.adjust_brute_loss(medic_body.maxHealth * 0.6)
+	for(var/i in 1 to 20)
+		if(medic_body.health < medic_body.maxHealth * 0.45)
+			break
+		medic_body.adjust_brute_loss(10)
 	TEST_ASSERT_EQUAL(medic.medical_urgency(), AMAS_URGENCY_ROUTINE, "A badly hurt medic kept taking risks for a patient ([medic_body.health] of [old_health]).")
 	medic_body.fully_heal()
 
@@ -105,7 +108,10 @@
 	medic.hazard_checked_at = 0
 	TEST_ASSERT(!medic.check_workplace(), "A medic left a call for an idle carp.")
 	var/list/before = GLOB.amas_medical_watch.incidents.Copy()
-	medic_body.adjust_brute_loss(medic_body.maxHealth * 0.6)
+	for(var/i in 1 to 20)
+		if(medic_body.health < medic_body.maxHealth * 0.45)
+			break
+		medic_body.adjust_brute_loss(10)
 	medic.hazard_checked_at = 0
 	TEST_ASSERT(medic.check_workplace(), "A badly hurt medic kept answering a call next to a carp.")
 	var/datum/amas_incident/requeued
