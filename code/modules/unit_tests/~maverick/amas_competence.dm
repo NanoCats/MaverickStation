@@ -194,6 +194,16 @@
 	for(var/turf/closed/wall/candidate as anything in SSamas.blueprint_walls)
 		if(SSamas.blueprint_walls[candidate] != /turf/closed/wall || candidate.type != /turf/closed/wall || !istype(candidate.loc, /area/station/hallway))
 			continue
+		// Nothing already broken or alarmed around it, left by an earlier test
+		if(length(amas_blast_alarms(candidate, AMAS_METEOR_DAMAGE_REACH)))
+			continue
+		var/already_damaged = FALSE
+		for(var/turf/near as anything in RANGE_TURFS(AMAS_METEOR_DAMAGE_REACH, candidate))
+			if(amas_hull_fault(near, refit = TRUE))
+				already_damaged = TRUE
+				break
+		if(already_damaged)
+			continue
 		for(var/turf/open/floor/next in get_adjacent_open_turfs(candidate))
 			if(istype(next.loc, /area/station/hallway) && !next.is_blocked_turf())
 				floor_spot = next
