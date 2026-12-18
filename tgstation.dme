@@ -10952,6 +10952,7 @@
 #include "modular_~maverick\code\modules\mob\dead\new_player\admin_rejoin_character.dm"
 #include "modular_~maverick\code\modules\mob\living\basic\anthro_troopers.dm"
 #include "modular_~maverick\code\modules\mob\silicon\janitor_buffer_gc.dm"
+#include "modular_~maverick\code\modules\mob\silicon\robot_model_gc.dm"
 #include "modular_~maverick\code\modules\mob\silicon\security_borg_egun.dm"
 #include "modular_~maverick\code\modules\mod\combat_suit_storage.dm"
 #include "modular_~maverick\code\modules\mod\freelance_policing.dm"
