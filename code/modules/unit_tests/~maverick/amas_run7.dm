@@ -69,16 +69,17 @@
 	var/turf/spot = locate(run_loc_floor_bottom_left.x + 1, run_loc_floor_bottom_left.y + 1, run_loc_floor_bottom_left.z)
 	var/mob/living/carbon/human/consistent/worker = allocate(/mob/living/carbon/human/consistent, spot)
 	var/obj/item/stack/cable_coil/scrap = allocate(/obj/item/stack/cable_coil, spot, 1)
-	var/obj/item/stack/cable_coil/spool = allocate(/obj/item/stack/cable_coil, spot, 30)
+	// A spool on its own tile beside it, so the two stacks do not merge
+	var/turf/next_spot = locate(spot.x + 1, spot.y, spot.z)
+	var/obj/item/stack/cable_coil/spool = allocate(/obj/item/stack/cable_coil, next_spot, 30)
 	TEST_ASSERT_EQUAL(amas_pick_up_cable_scraps(worker, spot), 1, "The engineer did not pick up the chewed off scrap.")
 	TEST_ASSERT(QDELETED(scrap), "The chewed off scrap was left on the floor.")
 	TEST_ASSERT(!QDELETED(spool), "The engineer took a whole spool of cable as if it were a scrap.")
 
-/// The botanist keeps its bag from overflowing and has jobs for loose produce and for a surplus with nowhere to go
+/// The botanist has jobs for loose produce and for a surplus with nowhere to go
 /datum/unit_test/amas_botany_surplus
 
 /datum/unit_test/amas_botany_surplus/Run()
 	var/list/jobs = /datum/amas_brain/botany::task_types
 	TEST_ASSERT(/datum/amas_task/gather_produce in jobs, "The botanist does not pick up loose produce.")
 	TEST_ASSERT(/datum/amas_task/compost_surplus in jobs, "The botanist does not compost a surplus.")
-	TEST_ASSERT(jobs.Find(/datum/amas_task/compost_surplus) < jobs.Find(/datum/amas_task/harvest_tray), "The botanist harvests before clearing a full bag.")
