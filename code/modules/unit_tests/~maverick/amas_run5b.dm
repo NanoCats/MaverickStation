@@ -513,22 +513,23 @@
 
 	// A gun put down on the floor gets picked back up before going home (Aeri)
 	var/mob/living/carbon/human/first_body = crew[1]
-	var/datum/amas_brain/security/reinforcement/first = SSamas.brain_of(first_body)
-	first.paused = TRUE
-	var/obj/item/gun/energy/laser/rifle = allocate(/obj/item/gun/energy/laser, get_turf(first_body))
-	first_body.put_in_hands(rifle)
-	first_body.dropItemToGround(rifle)
-	TEST_ASSERT(isturf(rifle.loc), "The test could not put the gun on the floor.")
-	TEST_ASSERT_EQUAL(first.dropped_kit_item(), rifle, "A team member lost track of a gun it put down.")
-	TEST_ASSERT(first.fetch_dropped_kit(), "A team member left a gun it put down lying there.")
-	TEST_ASSERT(rifle.loc && !isturf(rifle.loc), "The gun was not picked back up.")
+	var/datum/amas_brain/security/reinforcement/first_brain = SSamas.brain_of(first_body)
+	first_brain.paused = TRUE
+	var/obj/item/gun/energy/laser/dropped_gun = new(get_turf(first_body))
+	allocated += dropped_gun
+	first_body.put_in_hands(dropped_gun)
+	first_body.dropItemToGround(dropped_gun)
+	TEST_ASSERT(isturf(dropped_gun.loc), "The test could not put the gun on the floor.")
+	TEST_ASSERT_EQUAL(first_brain.dropped_kit_item(), dropped_gun, "A team member lost track of a gun it put down.")
+	TEST_ASSERT(first_brain.fetch_dropped_kit(), "A team member left a gun it put down lying there.")
+	TEST_ASSERT(dropped_gun.loc && !isturf(dropped_gun.loc), "The gun was not picked back up.")
 
 	// Back in a seat for the ride out
 	if(seat_count >= 2)
-		var/obj/structure/chair/chair = get_closest_atom(/obj/structure/chair, run.free_seats(first_body), first_body)
-		first_body.forceMove(get_turf(chair))
-		first.leaving = TRUE
-		TEST_ASSERT(first.board_strike_shuttle(), "A team member next to a free seat did not take it.")
+		var/obj/structure/chair/free_chair = get_closest_atom(/obj/structure/chair, run.free_seats(first_body), first_body)
+		first_body.forceMove(get_turf(free_chair))
+		first_brain.leaving = TRUE
+		TEST_ASSERT(first_brain.board_strike_shuttle(), "A team member next to a free seat did not take it.")
 		TEST_ASSERT(istype(first_body.buckled, /obj/structure/chair), "A team member did not strap in for the ride out.")
 
 	for(var/mob/living/member as anything in crew)
