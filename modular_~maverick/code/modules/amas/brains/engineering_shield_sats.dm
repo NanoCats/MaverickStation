@@ -192,6 +192,8 @@
 	var/tries = 0
 	/// Set while the push out through the airlock is under way
 	var/launching = FALSE
+	/// Which step of the last push out went wrong, for the logs
+	var/fail_reason
 
 /datum/amas_task/deploy_shield_sat/Destroy()
 	sat = null
@@ -317,8 +319,8 @@
 		target = null // Done: still_needed lets go of the task
 		return
 	if(++tries > AMAS_SHIELD_SAT_TRIES)
-		brain.log_activity("Could not get [sat] out through [door]. Leaving it there.")
-		amas_note("SAT STUCK [amas_note_who(worker)] could not get a shield satellite out through [amas_note_where(door)]")
+		brain.log_activity("Could not get [sat] out through [door] ([fail_reason]). Leaving it there.")
+		amas_note("SAT STUCK [amas_note_who(worker)] could not get a shield satellite out through [amas_note_where(door)]: [fail_reason]")
 		brain.skip_until[REF(sat)] = world.time + AMAS_GIVE_UP_BACKOFF
 		worker.stop_pulling()
 
@@ -327,14 +329,14 @@
 	// Stand in the chamber next to the outer door with the satellite behind us
 	if(get_turf(worker) != chamber)
 		worker.Move(chamber, get_dir(worker, chamber))
-		return FALSE
+		return push_fail("not in the chamber yet")
 	if(worker.pulling != sat && !worker.start_pulling(sat, supress_message = TRUE))
-		return FALSE
+		return push_fail("could not take hold of it")
 	if(get_turf(sat) != behind)
 		if(sat.Adjacent(worker))
 			worker.Move_Pulled(behind)
 		if(get_turf(sat) != behind)
-			return FALSE
+			return push_fail("it is not behind")
 	// The airlock cycles: the inner door shuts before the outer one opens, so only the chamber vents
 	var/inward = get_dir(chamber, behind)
 	var/turf/past = get_step(behind, inward)
@@ -343,38 +345,38 @@
 		inner.close()
 		sleep(1 SECONDS)
 		if(QDELETED(inner) || !inner.density)
-			return FALSE
+			return push_fail("inner door would not shut")
 	if(door.density)
 		if(!door.try_to_activate_door(worker))
-			return FALSE
+			return push_fail("outer door would not open")
 		for(var/i in 1 to 16)
 			if(QDELETED(door) || !door.density)
 				break
 			sleep(0.5 SECONDS)
 		if(QDELETED(door) || door.density)
-			return FALSE
+			return push_fail("outer door did not open")
 	// Squeeze past it, so it is between us and the open door
 	worker.visible_message(span_notice("[worker] squeezes past [sat] and gets behind it."))
 	worker.stop_pulling()
 	worker.forceMove(behind)
 	sat.forceMove(chamber)
 	if(!worker.start_pulling(sat, supress_message = TRUE))
-		return FALSE
+		return push_fail("could not take hold again")
 	sleep(0.5 SECONDS)
 	// Push it into the doorway, follow it, push it out
 	if(!worker.Move_Pulled(get_turf(door)) || get_turf(sat) != get_turf(door))
-		return FALSE
+		return push_fail("could not push it into the doorway")
 	sleep(0.3 SECONDS)
 	worker.Move(chamber, get_dir(worker, chamber))
 	if(get_turf(worker) != chamber || !worker.Move_Pulled(space) || get_turf(sat) != space)
-		return FALSE
+		return push_fail("could not push it out")
 	worker.stop_pulling()
 	worker.visible_message(span_notice("[worker] pushes [sat] out through [door]."))
 	sleep(0.3 SECONDS)
 	// Switch it on from the doorway
 	worker.Move(get_turf(door), get_dir(worker, door))
 	if(get_turf(worker) != get_turf(door) || !sat.toggle(worker) || !sat.active)
-		return FALSE
+		return push_fail("could not switch it on")
 	brain.log_activity("Put [sat] up outside [get_area_name(chamber, TRUE)].")
 	log_game("AMAS: [worker.real_name] put up a meteor shield satellite at [AREACOORD(space)].")
 	// Back in, and shut the outer door
@@ -382,6 +384,10 @@
 	if(!door.density)
 		door.close()
 	return TRUE
+
+/datum/amas_task/deploy_shield_sat/proc/push_fail(reason)
+	fail_reason = reason
+	return FALSE
 
 /datum/amas_task/deploy_shield_sat/on_end(mob/living/worker)
 	if(!QDELETED(sat) && worker?.pulling == sat)
