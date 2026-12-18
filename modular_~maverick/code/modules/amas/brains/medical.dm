@@ -480,18 +480,23 @@
 /datum/amas_task/recover_body/proc/find_bed(mob/living/worker, in_brig = FALSE)
 	var/atom/best
 	var/best_distance = INFINITY
-	for(var/obj/candidate in world)
-		if(!istype(candidate, /obj/machinery/stasis) && !istype(candidate, /obj/structure/bed) && !istype(candidate, /obj/structure/table/optable))
+	// Look through medbay or the brig infirmary only. Searching every object in the world stalls the server.
+	for(var/area/station/place in GLOB.areas)
+		if(!(in_brig ? amas_in_brig_infirmary(place) : amas_in_medbay(place)))
 			continue
-		if(candidate.z != worker.z || !(in_brig ? amas_in_brig_infirmary(candidate) : amas_in_medbay(candidate)) || !brain.is_reachable(candidate) || amas_spot_taken(candidate, worker, patient))
-			continue
-		var/distance = get_dist(worker, candidate)
-		// Stasis beds first: they stop the body rotting while we work
-		if(istype(candidate, /obj/machinery/stasis))
-			distance -= 50
-		if(distance < best_distance)
-			best_distance = distance
-			best = candidate
+		for(var/turf/open/spot in place.get_turfs_by_zlevel(worker.z))
+			for(var/obj/candidate in spot)
+				if(!istype(candidate, /obj/machinery/stasis) && !istype(candidate, /obj/structure/bed) && !istype(candidate, /obj/structure/table/optable))
+					continue
+				if(!brain.is_reachable(candidate) || amas_spot_taken(candidate, worker, patient))
+					continue
+				var/distance = get_dist(worker, candidate)
+				// Stasis beds first: they stop the body rotting while we work
+				if(istype(candidate, /obj/machinery/stasis))
+					distance -= 50
+				if(distance < best_distance)
+					best_distance = distance
+					best = candidate
 	return best
 
 /// A free operating table or bed in Robotics, or failing that any open floor there
