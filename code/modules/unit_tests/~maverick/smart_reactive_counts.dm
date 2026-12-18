@@ -2,9 +2,16 @@
 /datum/unit_test/smart_reactive_split_counts
 
 /datum/unit_test/smart_reactive_split_counts/Run()
-	var/turf/here = run_loc_floor_bottom_left
-	if(!is_station_level(here.z))
-		return // The test area is off the station on this map, so the station check would fail for everyone
+	// The test room is on its own level, off the station, so this test works on a real station floor outside the dorms
+	var/turf/open/here
+	for(var/i in 1 to 20)
+		var/turf/open/candidate = get_safe_random_station_turf_equal_weight()
+		if(candidate && !engaged_role_play_check(candidate, station = TRUE, dorms = TRUE))
+			here = candidate
+			break
+	if(isnull(here))
+		TEST_NOTICE(src, "This map has no safe station floor, so the split counts were not checked.")
+		return
 	var/datum/job/janitor_job = SSjob.get_job_type(/datum/job/janitor)
 	var/mob/living/carbon/human/automaton = create_amas_automaton(here, janitor_job)
 	allocated += automaton
