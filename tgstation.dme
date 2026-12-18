@@ -10858,6 +10858,7 @@
 #include "modular_~maverick\code\modules\amas\door_requests.dm"
 #include "modular_~maverick\code\modules\amas\evac.dm"
 #include "modular_~maverick\code\modules\amas\examine.dm"
+#include "modular_~maverick\code\modules\amas\hazard_reports.dm"
 #include "modular_~maverick\code\modules\amas\light_tracking.dm"
 #include "modular_~maverick\code\modules\amas\lines.dm"
 #include "modular_~maverick\code\modules\amas\macro_recorder.dm"

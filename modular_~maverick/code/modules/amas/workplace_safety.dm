@@ -227,13 +227,13 @@
 	var/list/hazard = workplace_hazard(work_spot)
 	if(isnull(hazard))
 		return FALSE
-	leave_unsafe_work(hazard[1], hazard[2], hazard[3], hazard[4], hazard[5])
+	leave_unsafe_work(hazard[1], hazard[2], hazard[3], hazard[4], hazard[5], hazard[6])
 	return TRUE
 
 /**
  * What makes a spot unsafe to work at, as seen from where the body stands, or null if it looks safe. A list of the
- * reason, the words, the turf the trouble is at, a key that stays the same while it is the same trouble, and what to
- * call it out loud.
+ * reason, the words, the turf the trouble is at, a key that stays the same while it is the same trouble, what to
+ * call it out loud, and the creature if it is one.
  */
 /datum/amas_brain/proc/workplace_hazard(turf/work_spot)
 	var/tolerance = current_hazard_tolerance()
@@ -242,7 +242,7 @@
 	if(!(tolerance & AMAS_HAZARD_HEAT) && !iscyborg(body))
 		var/datum/gas_mixture/air = here?.return_air()
 		if(air && air.temperature > AMAS_HAZARD_HEAT_LIMIT)
-			return list(AMAS_REASON_HEAT, "The air at [get_area_name(here, TRUE)] is too hot to work in", here, "[AMAS_REASON_HEAT]:[REF(get_area(here))]", null)
+			return list(AMAS_REASON_HEAT, "The air at [get_area_name(here, TRUE)] is too hot to work in", here, "[AMAS_REASON_HEAT]:[REF(get_area(here))]", null, null)
 	var/list/seen = view(AMAS_HAZARD_SIGHT, body)
 	if(!(work_spot in seen) && get_dist(body, work_spot) > 1)
 		return null
@@ -251,7 +251,7 @@
 			if(!(near in seen))
 				continue
 			if(locate(/obj/effect/hotspot) in near)
-				return list(AMAS_REASON_FIRE, "Fire at [get_area_name(work_spot, TRUE)]", near, "[AMAS_REASON_FIRE]:[REF(get_area(near))]", null)
+				return list(AMAS_REASON_FIRE, "Fire at [get_area_name(work_spot, TRUE)]", near, "[AMAS_REASON_FIRE]:[REF(get_area(near))]", null, null)
 	if((tolerance & AMAS_HAZARD_CREATURES) == AMAS_HAZARD_CREATURES)
 		return null
 	for(var/mob/living/creature in seen)
@@ -259,7 +259,7 @@
 			continue
 		var/kind = amas_is_dangerous_wildlife(creature) ? AMAS_HAZARD_HOSTILES : (amas_is_workplace_hazard(creature) ? AMAS_HAZARD_WILDLIFE : NONE)
 		if(kind && !(tolerance & kind))
-			return list(AMAS_REASON_TOO_DANGEROUS, "[capitalize(creature.name)] near the work at [get_area_name(work_spot, TRUE)]", get_turf(creature), "[AMAS_REASON_TOO_DANGEROUS]:[REF(creature)]", "\the [creature]")
+			return list(AMAS_REASON_TOO_DANGEROUS, "[capitalize(creature.name)] near the work at [get_area_name(work_spot, TRUE)]", get_turf(creature), "[AMAS_REASON_TOO_DANGEROUS]:[REF(creature)]", "\the [creature]", creature)
 	return null
 
 /**
@@ -278,10 +278,12 @@
 	return creature.melee_damage_upper >= AMAS_HAZARD_MIN_BITE
 
 /// Drops the current work as too dangerous and keeps away from the spot for a while
-/datum/amas_brain/proc/leave_unsafe_work(reason, text, turf/trouble, hazard_key, what)
+/datum/amas_brain/proc/leave_unsafe_work(reason, text, turf/trouble, hazard_key, what, mob/living/creature)
 	var/datum/amas_task/task = current_task
 	note_danger(reason, text, trouble)
 	announce_hazard(reason, hazard_key, trouble, what)
+	if(creature)
+		SSamas.report_hazard(src, creature)
 	var/wait = set_work_aside(task)
 	log_activity("Too dangerous: [text]. Leaving [task.describe()] for [DisplayTimeText(wait)].")
 	cancel_task(wait)
@@ -348,6 +350,9 @@
 
 /// Whether a spot is near somewhere this unit is keeping away from right now
 /datum/amas_brain/proc/in_danger_zone(atom/spot)
+	// A creature reported near there and not yet dealt with keeps everyone who does not fight creatures away
+	if(!(hazard_tolerance & AMAS_HAZARD_CREATURES) && SSamas.hazard_reported_near(spot))
+		return TRUE
 	if(world.time >= danger_until || isnull(danger_spot))
 		return FALSE
 	var/turf/there = get_turf(spot)
@@ -367,4 +372,6 @@
 	if(!routine || isnull(threat))
 		return
 	note_danger(AMAS_REASON_TOO_DANGEROUS, "[capitalize(threat.name)] at [get_area_name(threat, TRUE)]", get_turf(threat))
+	if(amas_is_wildlife(threat) && !(hazard_tolerance & AMAS_HAZARD_CREATURES))
+		SSamas.report_hazard(src, threat)
 

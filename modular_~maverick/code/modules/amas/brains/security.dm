@@ -135,9 +135,15 @@
 		return
 	if(istype(current_task, /datum/amas_task/recharge) && get_charge_percent() < AMAS_RECHARGE_URGENT)
 		return
-	var/mob/living/creature = closest_dangerous_wildlife()
+	// A creature someone reported counts even while it minds its own business
+	var/mob/living/creature = closest_dangerous_wildlife() || reported_creature_in_sight()
 	if(isnull(creature))
+		take_hazard_report()
 		return
+	var/datum/amas_hazard_report/report = SSamas.hazard_report_on(creature)
+	if(report)
+		report.officer_ref = WEAKREF(body)
+		report.state = AMAS_HAZARD_REPORT_INVESTIGATING
 	var/datum/amas_task/cull_wildlife/cull = new(src)
 	cull.set_creature(creature)
 	give_task(cull)

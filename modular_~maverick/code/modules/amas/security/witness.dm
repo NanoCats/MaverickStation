@@ -158,16 +158,46 @@
 /datum/controller/subsystem/amas/proc/security_radio(atom/movable/speaker, message)
 	dispatch_radio(speaker, message, RADIO_CHANNEL_SECURITY)
 
-/// Says something over the AMAS radio on a channel: security, medical, or null for the common channel
+/**
+ * Says something over the radio on a channel: security, medical, engineering, or null for the common channel.
+ *
+ * A unit of the crew talks on the radio it carries, like anyone: its headset, or a cyborg's built in radio. A channel
+ * its radio does not have goes out on the common channel instead, which is how a botanist calls security, and with no
+ * radio at all the unit says it out loud. Only AMAS itself, like the AI core's station announcements, talks on the
+ * dispatch radio, which carries the security, medical and engineering channels.
+ */
 /datum/controller/subsystem/amas/proc/dispatch_radio(atom/movable/speaker, message, channel)
+	var/mob/living/talker = speaker
+	if(isliving(talker) && brain_of(talker))
+		var/obj/item/radio/own = amas_own_radio(talker)
+		if(isnull(own))
+			talker.say(message, forced = "AMAS radio")
+			return
+		if(channel && !own.channels[channel])
+			channel = null
+		own.talk_into(talker, message, channel)
+		return
 	if(QDELETED(radio))
 		radio = new /obj/item/radio/amas_security
 	radio.forceMove(speaker)
 	radio.talk_into(speaker, message, channel)
 	radio.moveToNullspace()
 
+/// The radio a unit carries and can talk into: a cyborg's own, or a headset or radio on a person
+/proc/amas_own_radio(mob/living/talker)
+	if(iscyborg(talker))
+		var/mob/living/silicon/robot/unit = talker
+		return unit.radio
+	if(ishuman(talker))
+		var/mob/living/carbon/human/person = talker
+		if(istype(person.ears, /obj/item/radio))
+			return person.ears
+		for(var/obj/item/radio/carried in person.held_items)
+			return carried
+	return null
+
 /datum/controller/subsystem/amas
-	/// The radio witnesses, officers and the warden talk on
+	/// The radio AMAS itself talks on
 	var/obj/item/radio/amas_security/radio
 
 /obj/item/radio/amas_security

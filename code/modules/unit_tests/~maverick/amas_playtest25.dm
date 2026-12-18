@@ -109,3 +109,83 @@
 	TEST_ASSERT(!cycling.CanAStarPass(EAST, crew_pass), "Routes for anyone else changed at cycling airlocks.")
 	cycling.unbolt()
 	hand_bolted.unbolt()
+
+/// Snapshot 25: a carp paid an automaton botanist no mind. Hostile wildlife sees AMAS crew as crew to go after.
+/datum/unit_test/amas_wildlife_targets_units
+
+/datum/unit_test/amas_wildlife_targets_units/Run()
+	var/turf/start = run_loc_floor_bottom_left
+	var/datum/job/botanist_job = SSjob.get_job_type(/datum/job/botanist)
+	var/mob/living/carbon/human/automaton = create_amas_automaton(locate(start.x + 2, start.y, start.z), botanist_job)
+	allocated += automaton
+	var/mob/living/basic/carp/carp = allocate(/mob/living/basic/carp, start)
+	var/datum/targeting_strategy/strategy = GET_TARGETING_STRATEGY(carp.ai_controller.blackboard[BB_TARGETING_STRATEGY])
+	TEST_ASSERT_NOTNULL(strategy, "The carp has no way of picking targets.")
+	TEST_ASSERT(strategy.is_valid_target(carp, automaton, 9), "A carp does not see an automaton as something to attack (automaton factions: [jointext(automaton.faction, ", ")]).")
+
+/**
+ * Snapshot 25: a botanist and a janitor both left their work over a carp in Fore Primary Hallway, and security,
+ * though free, never heard of it. A worker now reports the creature, once however many see it, a free officer takes
+ * it, and workers keep away until it is dealt with.
+ */
+/datum/unit_test/amas_hazard_report
+
+/datum/unit_test/amas_hazard_report/Run()
+	var/turf/start = run_loc_floor_bottom_left
+	var/turf/work_spot = locate(start.x + 2, start.y, start.z)
+	var/turf/creature_spot = locate(start.x + 4, start.y, start.z)
+	SSamas.hazard_reports.Cut()
+	var/datum/job/botanist_job = SSjob.get_job_type(/datum/job/botanist)
+	var/mob/living/carbon/human/botanist_body = create_amas_automaton(start, botanist_job)
+	allocated += botanist_body
+	var/datum/amas_brain/botany/botanist = new(botanist_body, start, null, botanist_job)
+	botanist.paused = TRUE
+	var/mob/living/basic/carp/carp = allocate(/mob/living/basic/carp, creature_spot)
+	carp.ai_controller?.set_ai_status(AI_STATUS_OFF)
+
+	// The botanist's own radio has no security channel, so the report goes out on the common one
+	var/obj/item/radio/headset = amas_own_radio(botanist_body)
+	if(headset)
+		TEST_ASSERT(!headset.channels[RADIO_CHANNEL_SECURITY], "A botanist's headset carries the security channel.")
+
+	var/obj/item/stack/sheet/iron/thing = allocate(/obj/item/stack/sheet/iron, work_spot)
+	var/datum/amas_task/test_stall/task = new(botanist)
+	task.target = thing
+	botanist.give_task(task)
+	TEST_ASSERT(botanist.check_workplace(), "The botanist kept working next to the carp.")
+	TEST_ASSERT_EQUAL(length(SSamas.hazard_reports), 1, "Leaving work over a carp did not report it to security.")
+	var/datum/amas_hazard_report/report = SSamas.hazard_reports[1]
+	TEST_ASSERT_EQUAL(report.state, AMAS_HAZARD_REPORT_UNASSIGNED, "A new report is not waiting for an officer.")
+
+	// A second witness adds to the report, it does not make another
+	var/datum/job/janitor_job = SSjob.get_job_type(/datum/job/janitor)
+	var/mob/living/carbon/human/janitor_body = create_amas_automaton(start, janitor_job)
+	allocated += janitor_body
+	var/datum/amas_brain/janitor/janitor = new(janitor_body, start, null, janitor_job)
+	janitor.paused = TRUE
+	SSamas.report_hazard(janitor, carp)
+	TEST_ASSERT_EQUAL(length(SSamas.hazard_reports), 1, "A second witness made a second report.")
+	TEST_ASSERT_EQUAL(length(report.witnesses), 2, "The second witness was not noted on the report.")
+
+	// The work stays off limits after the first wait, while the carp is still about
+	botanist.danger_until = 0
+	TEST_ASSERT(botanist.in_danger_zone(work_spot), "The botanist forgot the carp once its wait was over.")
+
+	// A free officer takes it
+	var/datum/job/officer_job = SSjob.get_job_type(/datum/job/security_officer)
+	var/mob/living/carbon/human/officer_body = create_amas_automaton(locate(start.x, start.y + 2, start.z), officer_job)
+	allocated += officer_body
+	var/datum/amas_brain/security/officer = new(officer_body, start, null, officer_job)
+	officer.paused = TRUE
+	TEST_ASSERT(!officer.in_danger_zone(work_spot), "Security keeps away from a reported creature.")
+	TEST_ASSERT(officer.take_hazard_report(), "A free officer did not take the report.")
+	TEST_ASSERT(istype(officer.current_task, /datum/amas_task/check_hazard_report), "The officer was not sent to check the report.")
+	TEST_ASSERT_EQUAL(report.state, AMAS_HAZARD_REPORT_ACKNOWLEDGED, "The report was not marked as taken.")
+	TEST_ASSERT_EQUAL(officer.reported_creature_in_sight(), carp, "The officer does not go after a reported carp in sight.")
+
+	// Once the carp is dead the report clears and work resumes
+	carp.death()
+	SSamas.prune_hazard_reports()
+	TEST_ASSERT_EQUAL(report.state, AMAS_HAZARD_REPORT_CLEARED, "A report on a dead carp did not clear.")
+	TEST_ASSERT(!botanist.in_danger_zone(work_spot), "The botanist still keeps away after the carp was dealt with.")
+	SSamas.hazard_reports.Cut()

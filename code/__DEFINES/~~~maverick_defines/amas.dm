@@ -815,3 +815,17 @@
 #define AMAS_HAZARD_MIN_BITE 10
 /// How far from where it stands aboard a miner looks for floor to step off the docked shuttle onto
 #define AMAS_MINER_EXIT_RANGE 6
+// What became of a report of a dangerous creature at work
+#define AMAS_HAZARD_REPORT_UNASSIGNED "Unassigned"
+#define AMAS_HAZARD_REPORT_ACKNOWLEDGED "Acknowledged"
+#define AMAS_HAZARD_REPORT_INVESTIGATING "Investigating"
+#define AMAS_HAZARD_REPORT_UNRESOLVED "Unresolved"
+#define AMAS_HAZARD_REPORT_CLEARED "Cleared"
+/// A report nobody has seen the creature for this long lapses
+#define AMAS_HAZARD_REPORT_LAPSE (8 MINUTES)
+/// How long a closed report stays on the panel
+#define AMAS_HAZARD_REPORT_KEEP (2 MINUTES)
+/// How long after a look that found nothing an officer looks again
+#define AMAS_HAZARD_REPORT_RELOOK (1 MINUTES)
+/// How often a free officer looks at the open reports
+#define AMAS_HAZARD_REPORT_POLL (5 SECONDS)

@@ -43,6 +43,11 @@
 			driven += "[entry[1]]x, [DisplayTimeText(world.time - entry[2], 1)] ago"
 	if(length(driven))
 		lines += list(list("Driven off work", jointext(driven, "; ")))
+	var/list/reports = list()
+	for(var/datum/amas_hazard_report/report as anything in SSamas.hazard_reports)
+		reports += report.describe()
+	if(length(reports))
+		lines += list(list("Creature reports", jointext(reports, "; ")))
 	return lines
 
 /datum/amas_brain/engineering/debug_lines()
