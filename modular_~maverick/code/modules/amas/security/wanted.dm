@@ -16,6 +16,8 @@
 	var/description
 	/// From 0 to 6
 	var/stars = 0
+	/// Killings charged to this person, which set how high the stars climb
+	var/kills = 0
 	/// Every charge AMAS laid, newest last
 	var/list/charges = list()
 	/// The person, once AMAS has laid eyes on them. Whoever AMAS last saw under this name, so it can be the wrong person.
@@ -99,8 +101,12 @@
 	if(offender)
 		culprit_ref = WEAKREF(offender)
 	var/old_stars = stars
-	if(crime_stars >= 2 && stars >= 3 && active && (amas_is_killing_charge(crime) || stars < AMAS_ASSAULT_STARS_MAX))
-		stars = min(stars + 1, AMAS_STARS_MAX)
+	if(crime_stars >= 2 && amas_is_killing_charge(crime))
+		// Killings climb by count, not one star each: a handful of murders is not yet a MaxTac job
+		kills++
+		crime_stars = max(crime_stars, amas_stars_for_kills(kills))
+	else if(crime_stars >= 2 && stars >= 3 && active && stars < AMAS_ASSAULT_STARS_MAX)
+		stars++
 	stars = clamp(max(stars, crime_stars), 0, AMAS_STARS_MAX)
 	charges += "[round_timestamp()] [crime] ([reported_by])"
 	// Only a record under a name AMAS put a face to. The core files a new one when a camera sees them.
@@ -114,7 +120,7 @@
 	log_game("AMAS: [name] charged with [crime] by [reported_by], [old_stars] to [stars] stars.")
 	SSamas.check_irredeemable(src)
 	activate()
-	SSamas.on_stars_changed(src, old_stars)
+	SSamas.on_stars_changed(src, old_stars, from_crime = TRUE)
 	SSamas.core_paperwork(src, force = TRUE)
 
 /// Sets the stars by hand, for admins. 0 clears them.
@@ -471,10 +477,11 @@
 	return entry ? entry.stars : 0
 
 /// Called whenever someone's stars change. Sets off outside help and the six-star lock-on.
-/datum/controller/subsystem/amas/proc/on_stars_changed(datum/amas_wanted/entry, old_stars)
+/datum/controller/subsystem/amas/proc/on_stars_changed(datum/amas_wanted/entry, old_stars, from_crime = FALSE)
 	if(QDELETED(entry))
 		return
-	if(entry.stars >= AMAS_STARS_LOCK_ON && !entry.locked_on)
+	// Crimes alone never bring MaxTac: it locks on once a response team is lost, or when an admin sets six stars
+	if(entry.stars >= AMAS_STARS_LOCK_ON && !entry.locked_on && (!from_crime || entry.response_team_lost))
 		lock_on(entry)
 	else if(entry.stars >= AMAS_STARS_REINFORCEMENTS && !entry.reinforcements_sent)
 		send_reinforcements(entry)
@@ -489,6 +496,14 @@
 	var/mob/living/carbon/carbon_person = person
 	var/obj/item/organ/brain/protean/core = carbon_person.get_organ_slot(ORGAN_SLOT_BRAIN)
 	return istype(core) && core.dead
+
+/// The stars a run of killings is worth: four for the first, five from the third, six from the sixth
+/proc/amas_stars_for_kills(kills)
+	if(kills >= AMAS_KILLS_FOR_SIX_STARS)
+		return AMAS_STARS_LOCK_ON
+	if(kills >= AMAS_KILLS_FOR_FIVE_STARS)
+		return AMAS_STARS_REINFORCEMENTS
+	return AMAS_ASSAULT_STARS_MAX
 
 /// Whether a charge is for a killing: a murder, or destroying an AMAS unit
 /proc/amas_is_killing_charge(crime)

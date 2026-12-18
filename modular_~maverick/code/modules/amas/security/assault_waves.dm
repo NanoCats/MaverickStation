@@ -13,6 +13,8 @@
 	var/wave = AMAS_WAVE_NONE
 	/// Weak references to everyone sent in the current wave
 	var/list/datum/weakref/wave_team = list()
+	/// Whether a response team sent for this person was wiped out. Only then do crimes bring MaxTac.
+	var/response_team_lost = FALSE
 
 /datum/controller/subsystem/amas
 	/// How many Deathsquads a round may see. -1 means no limit, 0 means never.
@@ -68,6 +70,7 @@ GLOBAL_LIST_INIT(amas_wave_kits, list(
 			send_response_team(entry, "Contact has been lost with the security officers pursuing [announced_name]. The suspect is to be considered EXTREMELY DANGEROUS. Crew are advised to stay clear.")
 		if(AMAS_WAVE_RESPONSE)
 			priority_announce("The response team pursuing [announced_name] has been lost. The suspect is EXTREMELY DANGEROUS. Lethal force is authorized. A Justice Enforcer Team is being deployed.", "Central Command Security Directive", has_important_message = TRUE)
+			entry.response_team_lost = TRUE
 			entry.set_stars(AMAS_STARS_LOCK_ON, "a response team was lost")
 		else
 			if(deathsquad_limit < 0 || deathsquads_sent < deathsquad_limit)

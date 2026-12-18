@@ -90,7 +90,7 @@
 	if(interaction_log_path && !QDELETED(offender))
 		amas_note("CRIME [amas_note_who(offender)] at [amas_note_where(offender)]: [crime] ([crime_stars] stars)[victim ? " against [victim]" : ""], [. ? "on record" : "not seen or not charged"]")
 
-/datum/controller/subsystem/amas/on_stars_changed(datum/amas_wanted/entry, old_stars)
+/datum/controller/subsystem/amas/on_stars_changed(datum/amas_wanted/entry, old_stars, from_crime = FALSE)
 	if(interaction_log_path && !QDELETED(entry))
 		amas_note("STARS [entry.name]: [old_stars] to [entry.stars][entry.locked_on ? ", locked on" : ""]")
 	return ..()

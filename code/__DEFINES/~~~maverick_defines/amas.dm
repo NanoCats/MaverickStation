@@ -144,6 +144,10 @@
 #define AMAS_STARS_MAX 6
 /// Repeated assaults on top of a violent record climb no higher than this. Only kills take someone past it.
 #define AMAS_ASSAULT_STARS_MAX 4
+/// Killings it takes for five stars and the SWAT pair
+#define AMAS_KILLS_FOR_FIVE_STARS 3
+/// Killings it takes for six stars. MaxTac still waits for a response team to be lost.
+#define AMAS_KILLS_FOR_SIX_STARS 6
 /// Stars at which AMAS security may use lethal force
 #define AMAS_STARS_LETHAL 4
 /// Stars at which AMAS calls in outside help
