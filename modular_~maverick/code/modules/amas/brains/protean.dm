@@ -220,8 +220,9 @@
 	var/mob/living/body = brain.body
 	var/atom/best
 	var/best_distance = INFINITY
-	for(var/obj/item/organ/stomach/protean/part in world)
-		if(!isturf(part.loc) || part.z != body.z || !brain.is_reachable(part))
+	// Every refactory registers itself, so there is no need to search the whole world
+	for(var/obj/item/organ/stomach/protean/part as anything in GLOB.amas_protean_refactories)
+		if(QDELETED(part) || !isturf(part.loc) || part.z != body.z || !brain.is_reachable(part))
 			continue
 		var/distance = get_dist(body, part)
 		if(distance < best_distance)
@@ -320,3 +321,14 @@
 #undef RECORE_CARRY
 #undef RECORE_GET_PART
 #undef RECORE_FIT
+
+/// Every protean refactory in the round, so units looking for a spare do not search the whole world
+GLOBAL_LIST_EMPTY(amas_protean_refactories)
+
+/obj/item/organ/stomach/protean/Initialize(mapload)
+	. = ..()
+	GLOB.amas_protean_refactories += src
+
+/obj/item/organ/stomach/protean/Destroy()
+	GLOB.amas_protean_refactories -= src
+	return ..()
