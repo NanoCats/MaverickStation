@@ -345,23 +345,29 @@ GLOBAL_LIST_INIT(amas_infirmary_fittings, typecacheof(list(
 	if(isnull(shuttle))
 		return FALSE
 	var/list/claimed = SSamas.claimed_targets(type, brain)
-	var/list/candidates = get_spots(shuttle)
-	var/closest_distance = INFINITY
-	for(var/atom/candidate as anything in candidates)
-		if(claimed[candidate] || !brain.is_reachable(candidate))
-			continue
-		var/distance = get_dist(brain.body, candidate)
-		if(distance < closest_distance)
-			closest_distance = distance
-			target = candidate
-	return !isnull(target)
+	// Take the best kind of spot that still has one free for us. A kind whose spots are all claimed or out of reach falls through to the next.
+	for(var/list/tier as anything in get_spot_tiers(shuttle))
+		var/closest_distance = INFINITY
+		for(var/atom/candidate as anything in tier[2])
+			if(claimed[candidate] || !brain.is_reachable(candidate))
+				continue
+			var/distance = get_dist(brain.body, candidate)
+			if(distance < closest_distance)
+				closest_distance = distance
+				target = candidate
+		if(!isnull(target))
+			guarding = tier[1]
+			return TRUE
+	guarding = FALSE
+	return FALSE
 
 /**
- * Where we could go, best kind first. A medic stands by the infirmary's beds and a security officer in the brig.
- * Without either, or with every spot there taken, they find a seat like anyone else.
+ * Where we could go, best kind first, as a list of list(guarding, spots).
+ * A medic stands by the infirmary's beds and a security officer in the brig, or keeps watch on the flight deck.
+ * After those, a person sits down, and failing a free seat stands anywhere aboard. A cyborg has nowhere to sit.
  */
-/datum/amas_task/board_evac/proc/get_spots(obj/docking_port/mobile/emergency/shuttle)
-	guarding = FALSE
+/datum/amas_task/board_evac/proc/get_spot_tiers(obj/docking_port/mobile/emergency/shuttle)
+	var/list/tiers = list()
 	var/list/floor = amas_shuttle_floor(shuttle)
 	// The flight deck is for command
 	var/datum/amas_flight_deck/deck = amas_flight_deck(shuttle)
@@ -375,37 +381,38 @@ GLOBAL_LIST_INIT(amas_infirmary_fittings, typecacheof(list(
 				if((spot in floor) && amas_free_standing_spot(spot))
 					by_beds |= spot
 		if(length(by_beds))
-			return by_beds
+			tiers += list(list(FALSE, by_beds))
 	if(role == AMAS_EVAC_BRIG)
 		var/list/brig = amas_shuttle_brig_floor(shuttle)
 		// Once the brig is held, or straight away on a shuttle with no brig, one officer keeps watch on the flight deck
 		if(deck && !amas_flight_deck_guarded(brain) && (!length(brig) || amas_shuttle_brig_held(brain)))
 			var/list/watch = amas_flight_deck_guard_spots(deck, shuttle)
 			if(length(watch))
-				guarding = TRUE
-				return watch
+				tiers += list(list(TRUE, watch))
 		var/list/in_brig = list()
 		for(var/turf/open/spot as anything in brig)
 			if(amas_free_standing_spot(spot))
 				in_brig += spot
 		if(length(in_brig))
-			return in_brig
-	// A person sits down. A cyborg has nowhere to sit, so it finds a corner of the floor.
-	var/list/spots = list()
+			tiers += list(list(FALSE, in_brig))
 	if(ishuman(brain.body))
+		var/list/seats = list()
 		for(var/turf/open/spot as anything in floor)
 			// The brig's seats are for prisoners
 			if(istype(spot.loc, /area/shuttle/escape/brig))
 				continue
 			for(var/obj/structure/chair/seat in spot)
 				if(amas_free_seat(seat))
-					spots += seat
-		if(length(spots))
-			return spots
+					seats += seat
+		if(length(seats))
+			tiers += list(list(FALSE, seats))
+	var/list/standing = list()
 	for(var/turf/open/spot as anything in floor)
 		if(!istype(spot.loc, /area/shuttle/escape/brig) && amas_free_standing_spot(spot))
-			spots += spot
-	return spots
+			standing += spot
+	if(length(standing))
+		tiers += list(list(FALSE, standing))
+	return tiers
 
 /datum/amas_task/board_evac/still_needed()
 	if(isnull(brain.evac_shuttle()))

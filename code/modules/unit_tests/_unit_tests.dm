@@ -386,6 +386,7 @@
 #include "~maverick\amas_doors.dm"
 #include "~maverick\amas_engine.dm"
 #include "~maverick\amas_evac.dm"
+#include "~maverick\amas_evac_fallback.dm"
 #include "~maverick\amas_figure.dm"
 #include "~maverick\amas_identity.dm"
 #include "~maverick\amas_maxtac_squad.dm"
