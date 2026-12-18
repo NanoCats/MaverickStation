@@ -4,7 +4,7 @@ Read `maverick/notes/known-issues.md` first. It lists the failures that are not 
 
 ## Versions
 
-`dependencies.sh` pins the tools: BYOND 516.1690, rust-g 6.2.0, dreamluau 0.1.2, SpacemanDMM suite-1.11. CI and the install scripts read it.
+`dependencies.sh` pins the tools: BYOND 516.1692, rust-g 6.2.0, dreamluau 0.1.2, SpacemanDMM suite-1.11. CI and the install scripts read it.
 
 ## Build
 

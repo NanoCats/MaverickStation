@@ -14,6 +14,12 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-18 claude/project-thread-di9g8o BYOND 516.1692 retest
+Done: pin moved to 516.1692 in `dependencies.sh` and `.tgs.yml`. The version guard in `byond_version.dm` now stops anything older than 516.1692. Known-issues, build-and-ci, pitfalls and alternate_byond_versions updated.
+Checked: full CI on 516.1692 is green. It compiles with 0 errors in about 30 seconds, and all 19 maps boot and pass their integration tests, so the 516.1690 energy gun crash is gone. A 516.1691 alternate build hung the compiler past CI's 5 minute limit, so 1691 is skipped. No `continue <label>` is left in the code (only `break <label>`), so the open BYOND labeled-loop bug report does not hit Maverick.
+Not checked: a local compile or a live round. The TGS test fails on master too.
+Waiting on: leadership's live round and sign-off. PR 147 stays a draft until then.
+
 ## 2026-12-16 claude/project-thread-di9g8o BYOND 516.1690 pin, BF-3 workaround removed
 Done: BYOND pin moved to 516.1690 in `dependencies.sh` and `.tgs.yml`. Deleted the BF-3 spare vars (`bf3_spare_vars.dm` and two vars in `guncase_lock.dm`). Added `modular_~maverick/code/__HELPERS/byond_version.dm`, which stops a compile on anything older than 516.1690 with a clear error. Updated known-issues, build-and-ci, pitfalls, backlog and alternate_byond_versions. 516.1690 also compiles a phantom null key into `global.vars`, which broke Master at boot with `bad index`; all six loops over `global.vars` now skip null keys (MAVERICK EDITs). Codex's investigation notes and reproducer came over from `codex/byond-1690-boot`. 516.1690 refuses `continue <label>` aimed at an outer loop from inside an inner loop ("label must be associated with a loop"); `break <label>` still works. Rewrote the four upstream uses (gas_mixture.dm, ruins.dm, puzzgrid.dm, technologists_lectern.dm) as MAVERICK EDITs with a flag and a plain `continue`, and dropped the labels that became unused (unused labels are a warning, and CI builds with -Werror).
 Checked: CI compiles clean on 516.1690 with no spare vars. With the null guards the bad index is gone, but DreamDaemon 516.1690 segfaults in SSatoms on every map (traced to the first energy gun, see known-issues). Include order checker passes. BYOND downloads are blocked in Claude sandboxes, so CI is the only compile.

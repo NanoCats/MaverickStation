@@ -6,7 +6,7 @@
 # Example:
 # 500.1337: runtimestation
 # 516.1638: runtimestation;516
-# No alternate versions. 516.1691 hangs the compiler on this codebase, so it is skipped.
-# 516.1690 is the lowest version that can compile this codebase:
+# No alternate versions. 516.1692 is the lowest version that works with this codebase:
+# 516.1691's compiler hangs, the 516.1690 server crashes during atom setup,
 # 516.1689 hits a false "invalid variable" error (BF-3), and older builds crash at startup
 # once the game has more than about 65,500 types.
