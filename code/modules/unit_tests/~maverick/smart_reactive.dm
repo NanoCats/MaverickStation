@@ -179,3 +179,27 @@
 	TEST_ASSERT(!scheduled.smart_reactive_held, "A held event stayed marked as held after the new warning.")
 	SSgamemode.remove_scheduled_event(scheduled)
 	SSgamemode.storyteller_halted = was_halted
+
+/// Meteor waves are used sparingly, and a family just picked is left alone for a while so big gaps get a mix
+/datum/unit_test/smart_reactive_event_families
+
+/datum/unit_test/smart_reactive_event_families/Run()
+	var/datum/storyteller/smart_reactive/director = new
+	var/datum/round_event_control/normal_wave = locate(/datum/round_event_control/meteor_wave) in SSgamemode.control
+	var/datum/round_event_control/threatening_wave = locate(/datum/round_event_control/meteor_wave/threatening) in SSgamemode.control
+	TEST_ASSERT_NOTNULL(normal_wave, "No meteor wave event to test with.")
+	TEST_ASSERT_NOTNULL(threatening_wave, "No threatening meteor wave event to test with.")
+	TEST_ASSERT_EQUAL(director.event_family(normal_wave), director.event_family(threatening_wave), "Two meteor waves are not one family.")
+	TEST_ASSERT(director.family_weight(normal_wave) < 1, "Meteor waves are not weighted down.")
+	TEST_ASSERT(director.family_ready(threatening_wave), "A meteor wave was on cooldown before any was picked.")
+
+	var/weight_before = director.family_weight(threatening_wave)
+	director.family_picks[director.event_family(normal_wave)] = list(world.time)
+	TEST_ASSERT(!director.family_ready(threatening_wave), "A threatening wave was ready right after a normal one was picked.")
+	TEST_ASSERT(director.family_weight(threatening_wave) < weight_before, "A recent meteor pick did not lower the family's weight.")
+	director.family_picks[director.event_family(normal_wave)] = list(world.time - SMART_REACTIVE_METEOR_COOLDOWN)
+	TEST_ASSERT(director.family_ready(threatening_wave), "A meteor wave was still on cooldown after the cooldown ended.")
+
+	var/datum/round_event_control/made_up = smart_reactive_test_event("made up", EVENT_TRACK_MODERATE)
+	var/datum/round_event_control/other_made_up = smart_reactive_test_event("other made up", EVENT_TRACK_MODERATE)
+	TEST_ASSERT(director.event_family(made_up) != director.event_family(other_made_up), "Two bare event controls shared a family.")

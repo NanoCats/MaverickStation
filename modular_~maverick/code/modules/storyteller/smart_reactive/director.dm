@@ -47,6 +47,8 @@
 	var/list/residuals = list()
 	/// Event control -> world.time it may be picked again, after nobody took it
 	var/list/declined_until = list()
+	/// Event family -> times we picked an event of that family, so big gaps get a mix instead of the same thing again
+	var/list/family_picks = list()
 	/// The decision log, newest last
 	var/list/decisions = list()
 	/// Events bought this round, roundstart included
@@ -213,6 +215,30 @@
 		weight -= event.reoccurence_penalty_multiplier * weight * (1 - (event_repetition_multiplier ** occurences))
 	return max(weight, 0)
 
+/// The family an event belongs to: every meteor wave is one family, every anomaly another, and so on
+/datum/storyteller/smart_reactive/proc/event_family(datum/round_event_control/event)
+	var/list/parts = splittext("[event.type]", "/")
+	// "", "datum", "round_event_control", family, variant...
+	return length(parts) >= 4 ? parts[4] : REF(event) // A bare control (made up by a test or an admin) is its own family
+
+/datum/storyteller/smart_reactive/proc/is_meteor_event(datum/round_event_control/event)
+	return istype(event, /datum/round_event_control/meteor_wave)
+
+/// FALSE while the event's family is still cooling down from our last pick of it
+/datum/storyteller/smart_reactive/proc/family_ready(datum/round_event_control/event)
+	var/list/picks = family_picks[event_family(event)]
+	if(!length(picks))
+		return TRUE
+	var/cooldown = is_meteor_event(event) ? SMART_REACTIVE_METEOR_COOLDOWN : SMART_REACTIVE_FAMILY_COOLDOWN
+	return world.time - picks[length(picks)] >= cooldown
+
+/// Weight multiplier for the event's family: halved for each recent pick of it, and lower still for meteors
+/datum/storyteller/smart_reactive/proc/family_weight(datum/round_event_control/event)
+	. = is_meteor_event(event) ? SMART_REACTIVE_METEOR_WEIGHT : 1
+	for(var/picked_at in family_picks[event_family(event)])
+		if(world.time - picked_at < SMART_REACTIVE_FAMILY_MEMORY)
+			. *= 0.5
+
 /datum/storyteller/smart_reactive/proc/is_antag_event(datum/round_event_control/event)
 	return event.track == EVENT_TRACK_CREWSET || event.track == EVENT_TRACK_GHOSTSET || (TAG_CREW_ANTAG in event.tags) || (TAG_TEAM_ANTAG in event.tags)
 
@@ -234,6 +260,8 @@
 	if(declined_until[event] && world.time < declined_until[event])
 		return FALSE
 	if(!ghost_role_takeable(event))
+		return FALSE
+	if(!family_ready(event))
 		return FALSE
 	return event.can_spawn_event(pop)
 
@@ -276,10 +304,11 @@
 			if(!can_pick(event, pop))
 				continue
 			if(size >= low)
-				var/weight = repetition_weight(event)
+				var/weight = repetition_weight(event) * family_weight(event)
 				if(TAG_COMBAT in event.tags)
 					weight *= clamp(appetite, 0.25, 2)
-				in_window[event] = max(weight, 1)
+				// pick_weight rolls whole numbers, so scale up to keep fractional weights apart
+				in_window[event] = max(round(weight * 100), 1)
 			else if(size > best_under_size)
 				best_under = event
 				best_under_size = size
@@ -295,6 +324,8 @@
 	var/size = event_size(event)
 	bought_count++
 	var/list/entry
+	var/family = event_family(event)
+	LAZYADD(family_picks[family], world.time)
 	if(!is_ambient(event))
 		entry = list("size" = size, "at" = world.time, "event" = event, "antags_before" = length(GLOB.current_living_antags), "checked" = !is_antag_event(event))
 		residuals += list(entry)
@@ -369,6 +400,13 @@
 	residuals -= list(entry)
 	if(event)
 		declined_until[event] = world.time + SMART_REACTIVE_DECLINED_TIME
+		// It never really happened, so it does not count against its family
+		var/family = event_family(event)
+		var/list/picks = family_picks[family]
+		if(length(picks))
+			picks.len--
+			if(!length(picks))
+				family_picks -= family
 	refill_size = max(refill_size, entry["size"])
 	refill_for = event ? event.name : "an event"
 	pressure_ready_at = world.time

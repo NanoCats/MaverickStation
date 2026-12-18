@@ -33,6 +33,13 @@
 /// An event fits the wanted size if it is between these shares of it
 #define SMART_REACTIVE_WINDOW_LOW 0.6
 #define SMART_REACTIVE_WINDOW_HIGH 1.25
+/// After an event family (all meteor waves, all anomalies...) is picked, no other event of that family for this long
+#define SMART_REACTIVE_FAMILY_COOLDOWN (20 MINUTES)
+/// Meteor waves are used sparingly: a longer cooldown and a lower weight
+#define SMART_REACTIVE_METEOR_COOLDOWN (45 MINUTES)
+#define SMART_REACTIVE_METEOR_WEIGHT 0.4
+/// Each pick of a family within this time halves the family's weight
+#define SMART_REACTIVE_FAMILY_MEMORY (60 MINUTES)
 /// Time between a pick and the event firing, so admins can see and cancel it
 #define SMART_REACTIVE_FIRE_DELAY (30 SECONDS)
 /// How long after an antagonist event fires before we check whether anyone took it
