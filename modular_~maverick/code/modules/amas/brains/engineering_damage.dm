@@ -84,4 +84,8 @@
 	return null
 
 /datum/amas_brain/engineering/work_on_hold()
-	return hull_holdups()
+	var/hull = hull_holdups()
+	var/engine = engine_holdup()
+	if(hull && engine)
+		return "[hull]; [engine]"
+	return hull || engine

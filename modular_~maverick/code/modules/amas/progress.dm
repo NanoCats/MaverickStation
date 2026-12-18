@@ -11,6 +11,16 @@
  * 3. Head back to its post and tell the admins it keeps getting stuck, with what it was trying to do.
  *
  * Any real progress puts it back at the first step.
+ *
+ * Some things look like no progress but are not a loop, and do not count against the unit:
+ * - Waiting on something that takes time: a shuttle, a charger, a storm (the task's is_waiting()).
+ * - Being moved: riding a transit tube or a moving shuttle, being carried, dragged or buckled.
+ * - A long walk: getting closer to the work than it has been yet on this job holds the clock, so a walk across the
+ *   station is never cut off. A loop cannot keep doing that, so a real loop is still caught.
+ * - Not thinking: a stun, a pause or a lag spike. Time it spent not thinking is taken off.
+ *
+ * A job dropped this way is only left alone by this unit, for a while. Its claim goes with it, so any other unit can
+ * take it at once, and this one can take it again once the wait is over.
  */
 
 /datum/amas_brain
@@ -31,6 +41,19 @@
 	var/last_stall_at = 0
 	/// The last time it was stuck, in plain words, for the panel
 	var/last_stall_text
+	/// The closest it has been to each target of the current job, by ref, and when it last got closer to any of
+	/// them: a long walk is not a stall. Kept per target, so a job that flips between two targets cannot keep
+	/// earning time by walking back and forth.
+	var/list/stall_bests = list()
+	var/stall_best_at = 0
+	/// The task the closest distances are for
+	var/stall_best_for
+	/// When it last looked at its progress, to take off time it spent not thinking
+	var/stall_checked_at = 0
+	/// Time taken off the clock since the job last moved forward
+	var/stall_credit = 0
+	/// What the clock was counting from at the last look, so credit is only kept for the same stretch
+	var/stall_clock_from = 0
 
 /// Notes that the unit got something done that counts toward its job
 /datum/amas_brain/proc/note_progress(text)
@@ -55,22 +78,69 @@
 /datum/amas_task/proc/is_waiting()
 	return FALSE
 
+/// Whether the body is being moved, or held where it is, by something other than its own feet
+/datum/amas_brain/proc/being_moved()
+	if(!isturf(body.loc) || body.buckled || body.pulledby || body.throwing)
+		return TRUE
+	if(tube_trip?.boarded_at)
+		return TRUE
+	// Transit space, where a shuttle in flight sits
+	return is_reserved_level(body.z)
+
+/**
+ * Notes how close the body is to its job's target. Returns TRUE when it is closer to that target than it has been yet
+ * on this job, or nearer its level, which counts as getting somewhere.
+ */
+/datum/amas_brain/proc/note_travel(datum/amas_task/task)
+	var/atom/target = task.target
+	var/turf/there = get_turf(target)
+	if(isnull(there))
+		return FALSE
+	// Another level counts as far away, a little closer with each level change
+	var/distance = there.z == body.z ? get_dist(body, there) : 1000 + abs(there.z - body.z)
+	if(stall_best_for != REF(task))
+		stall_best_for = REF(task)
+		stall_bests = list()
+		stall_best_at = 0
+	// A target new to this job, like the next leg of a trip, starts its own count
+	var/key = REF(target)
+	var/best = stall_bests[key]
+	if(isnull(best))
+		stall_bests[key] = distance
+		return FALSE
+	if(distance >= best)
+		return FALSE
+	stall_bests[key] = distance
+	stall_best_at = world.time
+	return TRUE
+
 /**
  * Called each think with a current task. Returns TRUE if the unit stepped back from a stuck task this tick.
  */
 /datum/amas_brain/proc/check_stall()
 	var/datum/amas_task/task = current_task
 	if(!watch_progress || isnull(task) || working || task.ordered || !task.watches_progress())
+		stall_checked_at = 0
 		return FALSE
+	// Time spent not thinking, stunned or paused or lagged out, comes off the clock
+	if(stall_checked_at && world.time - stall_checked_at > AMAS_STALL_GAP)
+		stall_credit += world.time - stall_checked_at
+	stall_checked_at = world.time
 	// A step back wears off after a long while of nothing going wrong
 	if(stall_stage && world.time > last_stall_at + AMAS_STALL_FORGIVE_TIME)
 		stall_stage = 0
-	if(task.is_waiting())
-		// Waiting does not count against it
+	note_travel(task)
+	if(task.is_waiting() || being_moved())
+		// Waiting, riding or being carried does not count against it
 		task_started_at = max(task_started_at, world.time - AMAS_STALL_TIME / 2)
 		return FALSE
 	var/since = max(last_progress_at, task_started_at)
-	if(world.time - since < AMAS_STALL_TIME)
+	if(stall_best_at)
+		since = max(since, stall_best_at)
+	if(since != stall_clock_from)
+		stall_clock_from = since
+		stall_credit = 0
+	if(world.time - since - stall_credit < AMAS_STALL_TIME)
 		return FALSE
 	stall_stage = min(stall_stage + 1, AMAS_STALL_REPORT)
 	last_stall_at = world.time

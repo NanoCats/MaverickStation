@@ -6,8 +6,12 @@
  *
  * A unit only judges what it can see: once it gets within sight of its work, it looks the place over every couple of
  * seconds. A creature out for blood near the work, fire there, or air too hot to stand in makes the work unsafe. The
- * unit drops it, leaves that spot alone for AMAS_HAZARD_DEFER_TIME, says once that it is too dangerous, and looks for
- * other work. When the wait is over, it may pick the work again and look again.
+ * unit drops it, leaves that spot alone for AMAS_HAZARD_DEFER_TIME, says so out loud, and looks for other work. When the
+ * wait is over, it may pick the work again and look again. Each time the same work turns it away, it waits longer, up
+ * to AMAS_HAZARD_DEFER_MAX, so it does not keep walking back into something it cannot deal with.
+ *
+ * It says so once per hazard. The same carp or the same fire seen again keeps it quiet, and so does another unit nearby
+ * that just said it about the same kind of trouble, so a hallway of units does not all say the same thing in turn.
  *
  * Running from a creature or a monster counts too: the work it was doing when it ran is left alone for a while, so it
  * does not walk straight back into the same trouble.
@@ -15,6 +19,12 @@
  * Each kind of unit puts up with what its job is about. Security fights creatures. Miners already deal with fauna in
  * their own way. Cyborgs do not mind heat. Jobs that are about the danger itself, like running or fighting, are never
  * dropped for it.
+ *
+ * Medics put up with more when a life is at stake, going by the patient in front of them, not by their department:
+ * a body that can still be brought back is worth working next to an idle creature, and someone dying in front of them
+ * is worth working through fire and creatures alike. Routine work and bodies past saving get the ordinary caution.
+ * They still keep themselves alive: a medic that is badly hurt, or that has been driven off the same patient twice
+ * lately, goes back to ordinary caution for that patient.
  */
 /datum/amas_brain
 	/// AMAS_HAZARD_ flags for what this unit keeps working through
@@ -31,6 +41,19 @@
 	var/danger_text
 	/// When it may say aloud again that a place is too dangerous
 	var/next_danger_say = 0
+	/// The hazard it last saw at work, as a key, and when, so the same continuing hazard is only announced once
+	var/last_hazard_key
+	var/last_hazard_at = 0
+	/// How often each piece of work drove it off lately, by ref: a list of the count and when it last happened
+	var/list/driven_off = list()
+	/// Set for medics, who take more risk for a patient whose life is at stake
+	var/urgent_medic = FALSE
+
+/datum/amas_brain/medical
+	urgent_medic = TRUE
+
+/datum/amas_brain/paramedic
+	urgent_medic = TRUE
 
 /datum/amas_brain/security
 	hazard_tolerance = AMAS_HAZARD_CREATURES
@@ -69,9 +92,6 @@
 /datum/amas_task/arrest
 	hazard_exempt = TRUE
 
-/datum/amas_task/respond
-	hazard_exempt = TRUE
-
 /datum/amas_task/recharge
 	hazard_exempt = TRUE
 
@@ -81,51 +101,165 @@
 /datum/amas_task/move_to
 	hazard_exempt = TRUE
 
+/// Whether this job is never dropped for danger
+/datum/amas_task/proc/exempt_from_hazards()
+	return hazard_exempt
+
+/// Where the work is, for judging whether it is safe
+/datum/amas_task/proc/hazard_spot()
+	return target
+
+/// The patient this job is for, if it is a medic's job for someone
+/datum/amas_task/proc/hazard_patient()
+	return null
+
+/// How urgent this job's patient is, an AMAS_URGENCY_ define
+/datum/amas_task/proc/patient_urgency()
+	return amas_patient_urgency(hazard_patient())
+
+/datum/amas_task/treat_patient/hazard_patient()
+	return target
+
+/datum/amas_task/recover_body/hazard_patient()
+	return patient
+
+// Answering a report of violence is security's job and is about the danger. A call for a medic is a medic's job like any other.
+/datum/amas_task/respond/exempt_from_hazards()
+	return kind != AMAS_INCIDENT_CALL_FOR_MEDIC
+
+/datum/amas_task/respond/hazard_spot()
+	return patient || target
+
+/datum/amas_task/respond/hazard_patient()
+	return patient
+
+/datum/amas_task/respond/patient_urgency()
+	// Somebody asked for a medic and nobody has seen how bad it is yet
+	if(isnull(patient))
+		return kind == AMAS_INCIDENT_CALL_FOR_MEDIC ? AMAS_URGENCY_REVIVABLE : AMAS_URGENCY_ROUTINE
+	return ..()
+
+/**
+ * How much a patient's condition is worth risking: someone alive and in critical condition the most, a body that can
+ * still be brought back less, anyone else and any machine (which waits for Robotics) nothing beyond the ordinary.
+ */
+/proc/amas_patient_urgency(mob/living/carbon/human/patient)
+	if(!istype(patient) || QDELETED(patient) || amas_is_robotic(patient))
+		return AMAS_URGENCY_ROUTINE
+	if(patient.stat == DEAD)
+		return amas_can_revive(patient) ? AMAS_URGENCY_REVIVABLE : AMAS_URGENCY_ROUTINE
+	if(patient.stat >= SOFT_CRIT)
+		return AMAS_URGENCY_CRITICAL
+	return AMAS_URGENCY_ROUTINE
+
+/// How urgent the medic's current job is, after looking after itself first
+/datum/amas_brain/proc/medical_urgency()
+	var/datum/amas_task/task = current_task
+	if(!urgent_medic || isnull(task))
+		return AMAS_URGENCY_ROUTINE
+	var/urgency = task.patient_urgency()
+	if(urgency == AMAS_URGENCY_ROUTINE)
+		return urgency
+	if(body.health < body.maxHealth * AMAS_MEDIC_SELF_HEALTH)
+		return AMAS_URGENCY_ROUTINE
+	var/atom/patient = task.hazard_patient()
+	if(patient && driven_off_count(patient) >= AMAS_MEDIC_RISK_TRIES)
+		return AMAS_URGENCY_ROUTINE
+	return urgency
+
+/// The hazards this unit works through right now: what its job always puts up with, and more for a life at stake
+/datum/amas_brain/proc/current_hazard_tolerance()
+	. = hazard_tolerance
+	switch(medical_urgency())
+		if(AMAS_URGENCY_REVIVABLE)
+			. |= AMAS_HAZARD_WILDLIFE
+		if(AMAS_URGENCY_CRITICAL)
+			. |= AMAS_HAZARD_WILDLIFE | AMAS_HAZARD_HOSTILES | AMAS_HAZARD_FIRE
+
+/// How close dangerous wildlife may come before the unit gets away from it. A medic with someone dying in front of it stays until it is right there.
+/datum/amas_brain/proc/danger_flee_range()
+	return medical_urgency() == AMAS_URGENCY_CRITICAL ? AMAS_URGENT_FLEE_RANGE : AMAS_DANGER_FLEE_RANGE
+
+/// How many times a piece of work drove this unit off lately
+/datum/amas_brain/proc/driven_off_count(atom/work)
+	var/list/entry = driven_off[REF(work)]
+	if(isnull(entry))
+		return 0
+	if(world.time > entry[2] + AMAS_HAZARD_MEMORY)
+		driven_off -= REF(work)
+		return 0
+	return entry[1]
+
+/// Notes that a piece of work drove this unit off, and returns how long to leave it: longer each time
+/datum/amas_brain/proc/note_driven_off(atom/work)
+	var/count = driven_off_count(work) + 1
+	driven_off[REF(work)] = list(count, world.time)
+	return min(AMAS_HAZARD_DEFER_TIME * (2 ** (count - 1)), AMAS_HAZARD_DEFER_MAX)
+
+/**
+ * Leaves a job for later because of danger: the work, and the patient if there is one, are left alone for a while,
+ * longer each time. A call for a medic goes back on the medical board for whoever is free once the wait is over,
+ * since nobody else knows about it.
+ */
+/datum/amas_brain/proc/set_work_aside(datum/amas_task/task)
+	var/atom/work = task.hazard_patient() || task.target
+	var/wait = work ? note_driven_off(work) : AMAS_HAZARD_DEFER_TIME
+	for(var/atom/thing in list(task.target, task.hazard_patient()))
+		skip_until[REF(thing)] = max(skip_until[REF(thing)], world.time + wait)
+	var/datum/amas_task/respond/answering = task
+	if(istype(answering) && answering.kind == AMAS_INCIDENT_CALL_FOR_MEDIC)
+		GLOB.amas_medical_watch.requeue_call(get_turf(answering.hazard_spot()), answering.call_expires_at, world.time + wait)
+	return wait
+
 /**
  * Called each think with a current task. Returns TRUE if the unit left its work as too dangerous this tick.
  */
 /datum/amas_brain/proc/check_workplace()
 	var/datum/amas_task/task = current_task
-	if(isnull(task) || task.hazard_exempt || task.ordered || working)
+	if(isnull(task) || task.exempt_from_hazards() || task.ordered || working)
 		return FALSE
 	if(world.time < hazard_checked_at + AMAS_HAZARD_CHECK_TIME)
 		return FALSE
 	hazard_checked_at = world.time
-	var/turf/work_spot = get_turf(task.target)
+	var/turf/work_spot = get_turf(task.hazard_spot())
 	if(isnull(work_spot) || work_spot.z != body.z || get_dist(body, work_spot) > AMAS_HAZARD_SIGHT)
 		return FALSE
 	var/list/hazard = workplace_hazard(work_spot)
 	if(isnull(hazard))
 		return FALSE
-	leave_unsafe_work(hazard[1], hazard[2], hazard[3])
+	leave_unsafe_work(hazard[1], hazard[2], hazard[3], hazard[4], hazard[5])
 	return TRUE
 
 /**
- * What makes a spot unsafe to work at, as seen from where the body stands: a list of the reason, the words and the
- * turf the trouble is at, or null if it looks safe.
+ * What makes a spot unsafe to work at, as seen from where the body stands, or null if it looks safe. A list of the
+ * reason, the words, the turf the trouble is at, a key that stays the same while it is the same trouble, and what to
+ * call it out loud.
  */
 /datum/amas_brain/proc/workplace_hazard(turf/work_spot)
+	var/tolerance = current_hazard_tolerance()
 	var/turf/here = get_turf(body)
-	// The air the body stands in, which it can feel. Only automatons mind it.
-	if(!(hazard_tolerance & AMAS_HAZARD_HEAT) && !iscyborg(body))
+	// The air the body stands in, which it can feel. Only automatons mind it, and nobody stands in it for anyone.
+	if(!(tolerance & AMAS_HAZARD_HEAT) && !iscyborg(body))
 		var/datum/gas_mixture/air = here?.return_air()
 		if(air && air.temperature > AMAS_HAZARD_HEAT_LIMIT)
-			return list(AMAS_REASON_HEAT, "The air at [get_area_name(here, TRUE)] is too hot to work in", here)
+			return list(AMAS_REASON_HEAT, "The air at [get_area_name(here, TRUE)] is too hot to work in", here, "[AMAS_REASON_HEAT]:[REF(get_area(here))]", null)
 	var/list/seen = view(AMAS_HAZARD_SIGHT, body)
 	if(!(work_spot in seen) && get_dist(body, work_spot) > 1)
 		return null
-	if(!(hazard_tolerance & AMAS_HAZARD_FIRE))
+	if(!(tolerance & AMAS_HAZARD_FIRE))
 		for(var/turf/near in RANGE_TURFS(1, work_spot))
 			if(!(near in seen))
 				continue
 			if(locate(/obj/effect/hotspot) in near)
-				return list(AMAS_REASON_FIRE, "Fire at [get_area_name(work_spot, TRUE)]", near)
-	if(!(hazard_tolerance & AMAS_HAZARD_CREATURES))
-		for(var/mob/living/creature in seen)
-			if(creature == body || get_dist(creature, work_spot) > AMAS_HAZARD_RADIUS)
-				continue
-			if(amas_is_workplace_hazard(creature))
-				return list(AMAS_REASON_TOO_DANGEROUS, "[capitalize(creature.name)] near the work at [get_area_name(work_spot, TRUE)]", get_turf(creature))
+				return list(AMAS_REASON_FIRE, "Fire at [get_area_name(work_spot, TRUE)]", near, "[AMAS_REASON_FIRE]:[REF(get_area(near))]", null)
+	if((tolerance & AMAS_HAZARD_CREATURES) == AMAS_HAZARD_CREATURES)
+		return null
+	for(var/mob/living/creature in seen)
+		if(creature == body || get_dist(creature, work_spot) > AMAS_HAZARD_RADIUS)
+			continue
+		var/kind = amas_is_dangerous_wildlife(creature) ? AMAS_HAZARD_HOSTILES : (amas_is_workplace_hazard(creature) ? AMAS_HAZARD_WILDLIFE : NONE)
+		if(kind && !(tolerance & kind))
+			return list(AMAS_REASON_TOO_DANGEROUS, "[capitalize(creature.name)] near the work at [get_area_name(work_spot, TRUE)]", get_turf(creature), "[AMAS_REASON_TOO_DANGEROUS]:[REF(creature)]", "\the [creature]")
 	return null
 
 /**
@@ -144,20 +278,66 @@
 	return creature.melee_damage_upper >= AMAS_HAZARD_MIN_BITE
 
 /// Drops the current work as too dangerous and keeps away from the spot for a while
-/datum/amas_brain/proc/leave_unsafe_work(reason, text, turf/trouble)
+/datum/amas_brain/proc/leave_unsafe_work(reason, text, turf/trouble, hazard_key, what)
 	var/datum/amas_task/task = current_task
 	note_danger(reason, text, trouble)
-	if(world.time >= next_danger_say && body.stat == STABLE)
-		next_danger_say = world.time + AMAS_HAZARD_SAY_COOLDOWN
-		body.say("Too dangerous to work here. Standing by.")
-	log_activity("Too dangerous: [text]. Leaving [task.describe()] for [DisplayTimeText(AMAS_HAZARD_DEFER_TIME)].")
-	var/atom/work = task.target
-	if(work)
-		skip_until[REF(work)] = max(skip_until[REF(work)], world.time + AMAS_HAZARD_DEFER_TIME)
-	cancel_task(AMAS_HAZARD_DEFER_TIME)
+	announce_hazard(reason, hazard_key, trouble, what)
+	var/wait = set_work_aside(task)
+	log_activity("Too dangerous: [text]. Leaving [task.describe()] for [DisplayTimeText(wait)].")
+	cancel_task(wait)
 	// Standing in the trouble: get clear of it, home if home is clear of it too
 	if(trouble && get_dist(body, trouble) <= AMAS_HAZARD_RADIUS && !QDELETED(home) && get_dist(home, trouble) > AMAS_HAZARD_RADIUS)
 		head_to(home)
+
+/// The line pool for each kind of hazard
+/proc/amas_hazard_line_key(reason)
+	switch(reason)
+		if(AMAS_REASON_FIRE)
+			return "unsafe_fire"
+		if(AMAS_REASON_HEAT)
+			return "unsafe_heat"
+	return "unsafe_creature"
+
+/**
+ * Says out loud, to whoever is near, that the unit is leaving its work. Once per hazard: the same trouble seen again
+ * keeps it quiet for AMAS_HAZARD_QUIET_TIME after it last saw it. It also keeps quiet when another unit nearby just
+ * said it about the same kind of trouble. Returns TRUE if it spoke.
+ */
+/datum/amas_brain/proc/announce_hazard(reason, hazard_key, turf/trouble, what)
+	var/same_hazard = hazard_key && hazard_key == last_hazard_key && world.time < last_hazard_at + AMAS_HAZARD_QUIET_TIME
+	last_hazard_key = hazard_key
+	last_hazard_at = world.time
+	if(same_hazard || world.time < next_danger_say || body.stat != STABLE)
+		return FALSE
+	var/turf/where = trouble || get_turf(body)
+	if(SSamas.hazard_just_called(where, reason))
+		return FALSE
+	next_danger_say = world.time + AMAS_HAZARD_SAY_COOLDOWN
+	SSamas.note_hazard_call(where, reason)
+	var/list/fill = list("%place%" = get_area_name(where, TRUE))
+	if(what)
+		fill["%what%"] = what
+		fill["%What%"] = capitalize(what)
+	body.say(amas_line(amas_hazard_line_key(reason), fill))
+	return TRUE
+
+/datum/controller/subsystem/amas
+	/// Where units said lately that a place is too dangerous: lists of the turf, the reason and when
+	var/list/hazard_calls = list()
+
+/// Whether a unit near this spot just said the same kind of thing about it, so another unit can keep quiet
+/datum/controller/subsystem/amas/proc/hazard_just_called(turf/where, reason)
+	for(var/list/hazard_call as anything in hazard_calls.Copy())
+		if(world.time > hazard_call[3] + AMAS_HAZARD_CHORUS_TIME)
+			hazard_calls -= list(hazard_call)
+			continue
+		var/turf/there = hazard_call[1]
+		if(hazard_call[2] == reason && there?.z == where.z && get_dist(there, where) <= AMAS_HAZARD_CHORUS_RANGE)
+			return TRUE
+	return FALSE
+
+/datum/controller/subsystem/amas/proc/note_hazard_call(turf/where, reason)
+	hazard_calls += list(list(where, reason, world.time))
 
 /// Remembers a dangerous spot to keep away from
 /datum/amas_brain/proc/note_danger(reason, text, turf/trouble)
@@ -177,15 +357,14 @@
 /datum/amas_brain/give_task(datum/amas_task/task, ordered = FALSE)
 	var/datum/amas_task/was_doing = current_task
 	var/atom/work = was_doing?.target
-	var/routine = was_doing && !was_doing.hazard_exempt && !was_doing.ordered
-	. = ..()
+	var/routine = was_doing && !was_doing.exempt_from_hazards() && !was_doing.ordered
 	var/datum/amas_task/flee/flee = task
-	if(!routine || !istype(flee))
-		return
-	var/mob/living/threat = flee.threat_ref?.resolve()
-	if(isnull(threat))
+	var/mob/living/threat = istype(flee) ? flee.threat_ref?.resolve() : null
+	// Noted before the old job is gone: what it was for, and how often it has been driven off it
+	if(routine && threat && work)
+		set_work_aside(was_doing)
+	. = ..()
+	if(!routine || isnull(threat))
 		return
 	note_danger(AMAS_REASON_TOO_DANGEROUS, "[capitalize(threat.name)] at [get_area_name(threat, TRUE)]", get_turf(threat))
-	if(work)
-		skip_until[REF(work)] = max(skip_until[REF(work)], world.time + AMAS_HAZARD_DEFER_TIME)
 

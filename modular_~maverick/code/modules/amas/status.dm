@@ -132,18 +132,18 @@
 /proc/amas_status_color(state)
 	switch(state)
 		if(AMAS_STATUS_WORKING)
-			return "#4fd45a"
+			return "#33cc00"
 		if(AMAS_STATUS_TRAVELLING)
-			return "#4f8fff"
+			return "#3388ff"
 		if(AMAS_STATUS_WAITING)
-			return "#ffd84a"
+			return "#ffcc00"
 		if(AMAS_STATUS_BLOCKED)
-			return "#ff9a2e"
+			return "#ff8800"
 		if(AMAS_STATUS_DANGER)
-			return "#ff4040"
+			return "#ff2a2a"
 		if(AMAS_STATUS_DISABLED)
 			return "#8a8a8a"
-	return "#ffffff"
+	return "#e8e8e8"
 
 /**
  * The status in full, a line at a time, for examine, the panel and the behaviour report.
@@ -212,29 +212,35 @@
 	status_image = null
 	return ..()
 
-/// Puts the status light on the body
+/**
+ * Puts the status light on the body. It sits in the top right slot of the diagnostic HUD, the one mechs use for their
+ * camera light, which cyborgs and automatons leave empty. Its health and charge bars run down the left, and the
+ * status and tracking lights take the rest of the top row. The light is drawn in the same style as theirs: a seven
+ * pixel square with a darker rim and a symbol, one icon state per status.
+ */
 /datum/amas_brain/proc/setup_status_hud()
 	if(QDELETED(body) || status_image)
 		return
-	status_image = image('modular_~maverick/icons/mob/huds/amas_status.dmi', body, "pip")
+	status_image = image(AMAS_STATUS_HUD_DMI, body, "amas_[status_state]")
 	status_image.appearance_flags = RESET_COLOR|PIXEL_SCALE|KEEP_APART
-	status_image.maptext_width = 96
+	status_image.maptext_width = 160
 	status_image.maptext_height = 16
-	status_image.maptext_x = -32
+	status_image.maptext_x = -64
 	status_image.maptext_y = -12
 	LAZYINITLIST(body.hud_list)
 	body.hud_list[AMAS_STATUS_HUD] = status_image
 	body.set_hud_image_active(AMAS_STATUS_HUD)
 	update_status_hud()
 
-/// Recolours the status light and rewrites its words. Called only when the status changes.
+/// Redraws the status light and rewrites its words. Called only when the status changes.
 /datum/amas_brain/proc/update_status_hud()
-	if(isnull(status_image))
+	if(isnull(status_image) || QDELETED(body))
 		return
-	status_image.color = amas_status_color(status_state)
+	// Sets the icon state and lifts the light with the body on tall characters, the way the other HUD lights are
+	body.set_hud_image_state(AMAS_STATUS_HUD, AMAS_STATUS_HUD_DMI, "amas_[status_state]")
 	var/show_words = SSamas.status_hud_expanded || status_state == AMAS_STATUS_BLOCKED || status_state == AMAS_STATUS_DANGER
 	var/words = status_reason || status_words()
-	status_image.maptext = show_words ? MAPTEXT_TINY_UNICODE("<span style='text-align:center'>[words]</span>") : null
+	status_image.maptext = show_words ? MAPTEXT_TINY_UNICODE("<span style='text-align:center;color:[amas_status_color(status_state)]'>[words]</span>") : null
 
 /// Shows or hides the words under every unit's status light
 /datum/controller/subsystem/amas/proc/set_status_hud_expanded(expanded)

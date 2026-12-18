@@ -23,14 +23,26 @@
 		lines += list(list("On hold", hold_reason))
 	if(world.time < stranded_until)
 		lines += list(list("Cut off", "For [DisplayTimeText(stranded_until - world.time, 1)] more"))
+	var/tolerance = current_hazard_tolerance()
 	var/tolerates = list()
-	if(hazard_tolerance & AMAS_HAZARD_CREATURES)
-		tolerates += "creatures"
-	if(hazard_tolerance & AMAS_HAZARD_FIRE)
+	if(tolerance & AMAS_HAZARD_HOSTILES)
+		tolerates += "hostile creatures"
+	if(tolerance & AMAS_HAZARD_WILDLIFE)
+		tolerates += "idle wildlife"
+	if(tolerance & AMAS_HAZARD_FIRE)
 		tolerates += "fire"
-	if((hazard_tolerance & AMAS_HAZARD_HEAT) || iscyborg(body))
+	if((tolerance & AMAS_HAZARD_HEAT) || iscyborg(body))
 		tolerates += "heat"
-	lines += list(list("Works through", length(tolerates) ? english_list(tolerates) : "nothing dangerous"))
+	var/urgency = medical_urgency()
+	var/why = urgency == AMAS_URGENCY_CRITICAL ? " (patient in critical condition)" : (urgency == AMAS_URGENCY_REVIVABLE ? " (patient can still be revived)" : "")
+	lines += list(list("Works through", "[length(tolerates) ? english_list(tolerates) : "nothing dangerous"][why]"))
+	var/list/driven = list()
+	for(var/key in driven_off)
+		var/list/entry = driven_off[key]
+		if(world.time <= entry[2] + AMAS_HAZARD_MEMORY)
+			driven += "[entry[1]]x, [DisplayTimeText(world.time - entry[2], 1)] ago"
+	if(length(driven))
+		lines += list(list("Driven off work", jointext(driven, "; ")))
 	return lines
 
 /datum/amas_brain/engineering/debug_lines()
@@ -41,6 +53,8 @@
 	if(length(SSamas.engine_layout))
 		. += list(list("Emitter layout", "Worked out [DisplayTimeText(world.time - SSamas.engine_layout_at, 1)] ago, best first: [jointext(SSamas.engine_layout, "; ")]"))
 	. += list(list("Blast zones", "[length(SSamas.blast_zones)] remembered"))
+	if(SSamas.engine_workspace_unknown_at)
+		. += list(list("Engine", "[AMAS_REASON_WORKSPACE_UNIDENTIFIED], found [DisplayTimeText(world.time - SSamas.engine_workspace_unknown_at, 1)] ago. Startup waits for an emitter room or an emitter aimed at the crystal."))
 
 /datum/amas_brain/mining/debug_lines()
 	. = ..()

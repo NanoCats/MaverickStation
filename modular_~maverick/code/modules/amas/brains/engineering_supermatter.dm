@@ -256,6 +256,26 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 /// What AMAS worked out about each chamber's emitter room, by chamber area: an /datum/amas_emitter_room
 GLOBAL_LIST_EMPTY(amas_emitter_rooms)
 
+/datum/controller/subsystem/amas
+	/// When an engineer last found the engine waiting on an unidentified emitter workspace, or 0
+	var/engine_workspace_unknown_at = 0
+
+/**
+ * Engine work on hold because the emitter workspace was not identified and nothing is aimed at the crystal. The
+ * engineers report it and get on with everything else.
+ */
+/datum/amas_brain/engineering/proc/engine_holdup()
+	if(!SSamas.engine_workspace_unknown_at || world.time > SSamas.engine_workspace_unknown_at + AMAS_EMITTER_ROOM_RECHECK * 2)
+		return null
+	var/obj/machinery/power/supermatter_crystal/crystal = GLOB.main_supermatter_engine
+	if(QDELETED(crystal) || !amas_may_run_engine())
+		return null
+	var/datum/amas_emitter_room/room = amas_emitter_room(get_area(crystal))
+	if(room?.status != AMAS_EMITTER_ROOM_FAILED)
+		return null
+	hold_code ||= AMAS_REASON_WORKSPACE_UNIDENTIFIED
+	return "engine startup on hold: no emitter room identified and no emitter aimed at the crystal"
+
 /**
  * Where the map keeps an engine's emitters, worked out once, at round start, before anyone moves them.
  *
@@ -267,7 +287,12 @@ GLOBAL_LIST_EMPTY(amas_emitter_rooms)
  * - Open plan: every emitter stands in a space too big to be an emitter room, like a big open engine hall.
  *   Anywhere in the engine areas will do, the same as before.
  * - Failed: no mapped emitter to go by. AMAS then plans no new emitter or reflector positions at all, and only works
- *   with emitters already aimed at the crystal, so a bad guess never puts emitters out in a hallway.
+ *   with emitters already aimed at the crystal, so a bad guess never puts emitters out in a hallway. When that leaves
+ *   the engine with nothing to start it, engineers report Workspace Unidentified and get on with their other work.
+ *
+ * A failed room is looked at again every AMAS_EMITTER_ROOM_RECHECK, and only worked out again when the emitters
+ * wrenched down near the crystal have changed since the last look. The second look only takes bounded rooms: an
+ * emitter someone left in a hallway is no reason to plan anywhere in the engine.
  *
  * An emitter standing in the open next to bounded rooms is left out, and the rooms are used.
  */
@@ -283,19 +308,22 @@ GLOBAL_LIST_EMPTY(amas_emitter_rooms)
 	/// Mapped emitters looked at, and how many of them stood in the open
 	var/emitters = 0
 	var/open_emitters = 0
-	/// When it was worked out
+	/// When it was worked out, or last looked at again
 	var/noted_at = 0
+	/// The crystal and the emitters wrenched down near it at the last look, to tell when they change
+	var/signature
 
 /datum/amas_emitter_room/New(area/new_chamber)
 	chamber = new_chamber
 	classify()
+	signature = layout_signature()
 
 /datum/amas_emitter_room/Destroy()
 	chamber = null
 	tiles = null
 	return ..()
 
-/datum/amas_emitter_room/proc/classify()
+/datum/amas_emitter_room/proc/classify(anchored_only = FALSE)
 	noted_at = world.time
 	tiles = list()
 	rooms = 0
@@ -312,6 +340,8 @@ GLOBAL_LIST_EMPTY(amas_emitter_rooms)
 	for(var/obj/machinery/power/emitter/emitter as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/emitter))
 		var/turf/spot = get_turf(emitter)
 		if(isnull(spot) || get_area(spot) == chamber || !amas_in_engine(spot) || core.z != spot.z || get_dist(spot, core) > AMAS_ENGINE_FIRING_RANGE * 2)
+			continue
+		if(anchored_only && !emitter.anchored)
 			continue
 		emitters++
 		if(seen[spot])
@@ -334,6 +364,35 @@ GLOBAL_LIST_EMPTY(amas_emitter_rooms)
 	else
 		status = AMAS_EMITTER_ROOM_FAILED
 	log_game("AMAS: emitter room for [chamber]: [describe()].")
+
+/// The crystal and the emitters wrenched down near it, as text that changes when they do. Cheap: no flood fill.
+/datum/amas_emitter_room/proc/layout_signature()
+	var/atom/core = amas_engine_core(chamber)
+	if(isnull(core))
+		return "none"
+	var/list/parts = list(REF(core))
+	for(var/obj/machinery/power/emitter/emitter as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/emitter))
+		var/turf/spot = get_turf(emitter)
+		if(emitter.anchored && spot?.z == core.z && get_dist(spot, core) <= AMAS_ENGINE_FIRING_RANGE * 2 && get_area(spot) != chamber)
+			parts += "[spot.x],[spot.y]"
+	return jointext(sort_list(parts), ";")
+
+/**
+ * A second look at a failed room, when something may have changed: a crystal ordered in, emitters built and wrenched
+ * down. Works the room out again only if the crystal or those emitters changed, and only takes bounded rooms.
+ */
+/datum/amas_emitter_room/proc/recheck()
+	noted_at = world.time
+	var/new_signature = layout_signature()
+	if(new_signature == signature)
+		return FALSE
+	signature = new_signature
+	classify(anchored_only = TRUE)
+	if(status == AMAS_EMITTER_ROOM_OPEN)
+		status = AMAS_EMITTER_ROOM_FAILED
+		tiles = list()
+		log_game("AMAS: emitter room for [chamber]: second look found only emitters in the open, still not identified.")
+	return status != AMAS_EMITTER_ROOM_FAILED
 
 /// Whether an emitter or a reflector may go on this tile
 /datum/amas_emitter_room/proc/allows(turf/spot)
@@ -390,6 +449,8 @@ GLOBAL_LIST_EMPTY(amas_emitter_rooms)
 		return null
 	var/datum/amas_emitter_room/known = GLOB.amas_emitter_rooms[chamber]
 	if(known)
+		if(known.status == AMAS_EMITTER_ROOM_FAILED && world.time >= known.noted_at + AMAS_EMITTER_ROOM_RECHECK)
+			known.recheck()
 		return known
 	known = new(chamber)
 	GLOB.amas_emitter_rooms[chamber] = known
@@ -874,7 +935,11 @@ GLOBAL_LIST_EMPTY(amas_emitter_rooms)
 			return set_step(ENGINE_STEP_WIRE, run[length(run)])
 		return set_step(ENGINE_STEP_WELD, emitter)
 	if(!length(ready))
-		return plan_haul_step(aimed)
+		. = plan_haul_step(aimed)
+		// Nothing aimed, and nowhere it may put an emitter: the engine waits for someone to set up its workspace
+		var/datum/amas_emitter_room/room = amas_emitter_room(get_area(crystal))
+		SSamas.engine_workspace_unknown_at = (isnull(.) && room?.status == AMAS_EMITTER_ROOM_FAILED) ? world.time : 0
+		return
 	// Solars first, so power keeps coming in if the engine has to be shut down
 	if(amas_solars_waiting(crystal.z))
 		return null

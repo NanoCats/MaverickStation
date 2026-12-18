@@ -369,6 +369,38 @@ GLOBAL_LIST_INIT(amas_lines, list(
 		"Target's off this level. Pulling out.", "Lost them here. Heading for extraction.",
 		"They slipped the net. Exfil.", "Trail's cold on this deck. Pulling back.",
 	),
+	// Leaving work because a creature is too close to it. %what% is the creature, %place% the room.
+	"unsafe_creature" = list(
+		"Too dangerous to work here. Standing by.", "Not with %what% around. I'll come back later.",
+		"Nope. Not working next to %what%.", "%What% is too close to the job. Backing off.",
+		"I'm leaving this one until someone deals with %what%.", "Somebody want to handle %what%? I'll wait.",
+	),
+	"unsafe_creature_borg" = list(
+		"Hazard near work site: %what%. Task deferred.", "Workplace unsafe. Standing by.",
+		"Hostile fauna in work area. Withdrawing.", "Task suspended pending removal of %what%.",
+	),
+	"unsafe_creature_medical" = list(
+		"I can't help anyone if %what% gets me too. Backing off.", "Not with %what% there. Someone clear it and I'll go back in.",
+		"Too dangerous to treat anyone here right now.",
+	),
+	// Leaving work because of fire at it
+	"unsafe_fire" = list(
+		"Fire at the work site. Backing off.", "Not going near that fire. I'll come back when it's out.",
+		"It's on fire over there. Leaving it for now.", "Fire! Pulling back from this job.",
+		"I'll come back once someone puts that out.",
+	),
+	"unsafe_fire_borg" = list(
+		"Fire detected at work site. Withdrawing.", "Combustion in work area. Task deferred.",
+		"Work site on fire. Standing by.",
+	),
+	// Leaving work because the air is too hot to stand in
+	"unsafe_heat" = list(
+		"It's way too hot in here to work.", "Too hot to work here. Backing off.",
+		"This air is cooking me. Leaving the job for now.", "I'm not working in this heat. I'll be back.",
+	),
+	"unsafe_heat_borg" = list(
+		"Ambient temperature exceeds safe limits. Task deferred.", "Thermal hazard. Withdrawing from work site.",
+	),
 ))
 
 /// Out of a hundred, how many human-shaped bodies swear when things get hairy
