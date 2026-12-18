@@ -27,7 +27,7 @@
 	TEST_ASSERT(first.announce_hazard(AMAS_REASON_TOO_DANGEROUS, "carp three", trouble, "the carp"), "A new hazard was kept quiet.")
 
 	for(var/key in list("unsafe_creature", "unsafe_fire", "unsafe_heat"))
-		var/line = amas_line(key, list("%place%" = "the bar", "%what%" = "the carp", "%What%" = "The carp"))
+		var/line = first.amas_line(key, list("%place%" = "the bar", "%what%" = "the carp", "%What%" = "The carp"))
 		TEST_ASSERT(length(line), "There is no line for [key].")
 		TEST_ASSERT(!findtext(line, "%"), "A [key] line was left with a blank in it: [line]")
 	SSamas.hazard_calls.Cut()
@@ -66,7 +66,7 @@
 
 	// Badly hurt itself, it goes back to ordinary caution
 	var/old_health = medic_body.health
-	medic_body.adjustBruteLoss(medic_body.maxHealth * 0.6)
+	medic_body.adjust_brute_loss(medic_body.maxHealth * 0.6)
 	TEST_ASSERT_EQUAL(medic.medical_urgency(), AMAS_URGENCY_ROUTINE, "A badly hurt medic kept taking risks for a patient ([medic_body.health] of [old_health]).")
 	medic_body.fully_heal()
 
@@ -78,7 +78,7 @@
 	medic.driven_off.Cut()
 
 	// Someone awake and only a little hurt is routine work, and routine work defers
-	patient.set_stat(CONSCIOUS)
+	patient.set_stat(STABLE)
 	TEST_ASSERT_EQUAL(amas_patient_urgency(patient), AMAS_URGENCY_ROUTINE, "A conscious patient counts as urgent.")
 	medic.hazard_checked_at = 0
 	TEST_ASSERT(medic.check_workplace(), "A medic kept routine work next to a carp.")
@@ -105,7 +105,7 @@
 	medic.hazard_checked_at = 0
 	TEST_ASSERT(!medic.check_workplace(), "A medic left a call for an idle carp.")
 	var/list/before = GLOB.amas_medical_watch.incidents.Copy()
-	medic_body.adjustBruteLoss(medic_body.maxHealth * 0.6)
+	medic_body.adjust_brute_loss(medic_body.maxHealth * 0.6)
 	medic.hazard_checked_at = 0
 	TEST_ASSERT(medic.check_workplace(), "A badly hurt medic kept answering a call next to a carp.")
 	var/datum/amas_incident/requeued

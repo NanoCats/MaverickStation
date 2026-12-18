@@ -223,9 +223,9 @@
 		return
 	status_image = image(AMAS_STATUS_HUD_DMI, body, "amas_[status_state]")
 	status_image.appearance_flags = RESET_COLOR|PIXEL_SCALE|KEEP_APART
-	status_image.maptext_width = 96
+	status_image.maptext_width = 160
 	status_image.maptext_height = 16
-	status_image.maptext_x = -32
+	status_image.maptext_x = -64
 	status_image.maptext_y = -12
 	LAZYINITLIST(body.hud_list)
 	body.hud_list[AMAS_STATUS_HUD] = status_image
