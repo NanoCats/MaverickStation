@@ -401,6 +401,35 @@ GLOBAL_LIST_INIT(amas_lines, list(
 	"unsafe_heat_borg" = list(
 		"Ambient temperature exceeds safe limits. Task deferred.", "Thermal hazard. Withdrawing from work site.",
 	),
+	// Telling security about a creature at work, on the radio
+	"hazard_report" = list(
+		"Security, there's %what% in %place%. I've stepped away from my work there.",
+		"Security, %what% loose in %place%. Can someone deal with it?",
+		"%What% in %place%. I'm keeping clear until security sorts it out.",
+	),
+	"hazard_report_borg" = list(
+		"Security: hostile fauna, %what%, in %place%. Work suspended pending removal.",
+		"Requesting security: %what% in %place%. This unit has withdrawn.",
+	),
+	// An officer taking such a report, and how it ended
+	"hazard_ack" = list(
+		"Copy, on my way to %place% for %what%.", "Got it, checking %place% for %what%.", "Heading to %place%. I'll take care of %what%.",
+	),
+	"hazard_ack_borg" = list(
+		"Acknowledged. Proceeding to %place% to remove %what%.", "Report received. En route to %place%.",
+	),
+	"hazard_clear" = list(
+		"%What% in %place% is dealt with. Safe to go back to work.", "%place% is clear. %What% is down.",
+	),
+	"hazard_clear_borg" = list(
+		"Hazard removed from %place%. Work may resume.",
+	),
+	"hazard_unresolved" = list(
+		"No sign of %what% in %place%. Keep your eyes open.", "Checked %place%, %what% is gone for now. I'll look again.",
+	),
+	"hazard_unresolved_borg" = list(
+		"No contact with %what% in %place%. Report remains open.",
+	),
 ))
 
 /// Out of a hundred, how many human-shaped bodies swear when things get hairy

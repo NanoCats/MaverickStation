@@ -58,12 +58,12 @@ GLOBAL_LIST_EMPTY(cyborg_factory_fallbacks)
 /**
  * Builds an AMAS unit of the given model on this pad and starts its brain.
  *
- * AMAS units are plain cyborgs with no AI link and the default lawset. No player controls them.
+ * AMAS units are plain cyborgs with no AI link, under the AMAS laws. No player controls them.
  */
 /obj/machinery/cyborg_factory/proc/build_amas_unit(model_type, datum/amas_brain/brain_type, datum/amas_watchdog/assignment, turf/spot)
 	// A unit staffed at roundstart starts the shift at its post, the way crew do, rather than rolling off the line.
 	// The factory is still its home to go back to.
-	var/mob/living/silicon/robot/unit = new model_type(spot || loc, null, null, FALSE, FALSE)
+	var/mob/living/silicon/robot/unit = new model_type(spot || loc, amas_lawset(), null, FALSE, FALSE)
 	unit.fully_replace_character_name(unit.real_name, "AMAS [amas_unit_tag(unit.model)]-[rand(100, 999)]")
 	unit.custom_name = unit.real_name
 	new brain_type(unit, src, assignment)

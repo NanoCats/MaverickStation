@@ -203,11 +203,21 @@
 /datum/amas_brain/proc/on_body_examined(datum/source, mob/user, list/examine_list)
 	SIGNAL_HANDLER
 	wake_up()
-	if(body.stat == DEAD || body.client)
+	if(body.stat == DEAD)
+		return
+	if(body.client)
+		examine_list += span_notice("[body.p_Their()] status light shows the teal of a remote link. A Central Command technician is driving [body.p_them()] from afar.")
 		return
 	examine_list += span_notice(examine_line())
 	if(reads_diagnostics(user))
 		examine_list += span_notice("<b>Diagnostic readout:</b> [doing_now()].<br>[status_report_text("<br>")]")
+		// A cyborg shows its laws the usual way. An automaton has them in its readout.
+		if(!iscyborg(body))
+			var/datum/ai_laws/laws = amas_lawset()
+			var/list/numbered = list()
+			for(var/index in 1 to length(laws.inherent))
+				numbered += "[index]. [laws.inherent[index]]"
+			examine_list += span_notice("<b>Laws:</b><br>[jointext(numbered, "<br>")]")
 
 /// Whether someone examining the body can read what its program is doing: a diagnostic HUD, a silicon, or an observer
 /datum/amas_brain/proc/reads_diagnostics(mob/user)
@@ -329,6 +339,9 @@
 
 /datum/amas_brain/process(seconds_per_tick)
 	if(working)
+		// A live beam is no place to finish a job: stepping out breaks off the work, as it would for anyone
+		if(SSamas.beam_hazards[get_turf(body)])
+			check_beam()
 		return
 	if(move_loop)
 		if(waiting_on_path())
@@ -373,6 +386,9 @@
 		return
 
 	if(put_out_fire())
+		return
+
+	if(check_beam())
 		return
 
 	if(climb_in())
@@ -793,6 +809,7 @@
 	unreachable -= key
 	tube_trips_tried -= key
 	log_game("AMAS: [body.real_name] could not reach [target] at [AREACOORD(target)] and gave up on it for [DisplayTimeText(wait)].")
+	note_area_give_up(target, wait)
 	log_activity("Gave up: could not reach [target] at [get_area_name(target, TRUE)]. Trying again in [DisplayTimeText(wait)].")
 	give_up_times += world.time
 	if(length(give_up_times) > 20)
@@ -803,6 +820,30 @@
 	give_ups_in_a_row++
 	if(give_ups_in_a_row >= AMAS_STRANDED_GIVE_UPS)
 		become_stranded()
+
+/datum/amas_brain
+	/// Rooms skipped whole for now, by area, with when that ends
+	var/list/unreachable_areas = list()
+	/// Recent give-ups by area: a list of the count and when the last one was
+	var/list/area_give_ups = list()
+
+/**
+ * Giving up on a second target in the same room soon after the first means the room itself is out of reach, like one
+ * behind a barricade or a door we have no access to. The whole room is skipped for as long as the target was, so the
+ * unit does not try each tile behind the same blocked way in, one after another.
+ */
+/datum/amas_brain/proc/note_area_give_up(atom/target, wait)
+	var/area/place = get_area(target)
+	if(isnull(place))
+		return
+	var/list/entry = area_give_ups[place]
+	var/count = (entry && world.time - entry[2] <= AMAS_AREA_GIVE_UP_WINDOW) ? entry[1] + 1 : 1
+	area_give_ups[place] = list(count, world.time)
+	if(count < AMAS_AREA_GIVE_UPS)
+		return
+	unreachable_areas[place] = max(unreachable_areas[place], world.time + wait)
+	log_activity("Could not get into [get_area_name(place, TRUE)] twice running. Leaving the whole room for [DisplayTimeText(wait)].")
+	log_game("AMAS: [body.real_name] could not get into [place] at [AREACOORD(target)] and leaves the whole room for [DisplayTimeText(wait)].")
 
 /// How many times we gave up on something in the last 30 seconds
 /datum/amas_brain/proc/recent_give_ups()
@@ -828,6 +869,11 @@
 /datum/amas_brain/proc/is_reachable(atom/target)
 	if(unreachable[REF(target)] >= AMAS_MAX_PATH_FAILURES)
 		return FALSE
+	// A room whose way in we could not get through, like one barricaded shut, is skipped whole for a while
+	if(length(unreachable_areas))
+		var/area/place = get_area(target)
+		if(place && unreachable_areas[place] > world.time)
+			return FALSE
 	var/skip_time = skip_until[REF(target)]
 	return isnull(skip_time) || world.time >= skip_time
 
@@ -1061,6 +1107,10 @@
 	var/blocked_side = FALSE
 	for(var/turf/spot as anything in RANGE_TURFS(1, target_turf))
 		if(spot == target_turf || !isopenturf(spot) || spot.is_blocked_turf(exclude_mobs = TRUE))
+			continue
+		// Nobody stands in a live emitter beam to work
+		if(SSamas.beam_hazards[spot])
+			blocked_side = TRUE
 			continue
 		if(spot.Adjacent(target))
 			good += spot

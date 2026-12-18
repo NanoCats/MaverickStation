@@ -46,7 +46,7 @@
 		state = AMAS_STATUS_DISABLED
 		reason = AMAS_REASON_DESTROYED
 	else if(body.client)
-		state = AMAS_STATUS_DISABLED
+		state = AMAS_STATUS_REMOTE
 		reason = AMAS_REASON_PLAYER
 	else if(!can_work())
 		state = AMAS_STATUS_DISABLED
@@ -68,6 +68,11 @@
 		reason = AMAS_REASON_NO_ROUTE
 		detail = "Nothing in reach from [get_area_name(body, TRUE)]"
 		next = "Trying again in [DisplayTimeText(stranded_until - world.time, 1)]"
+	else if(evac_problem && (isnull(task) || istype(task, /datum/amas_task/patrol)))
+		state = AMAS_STATUS_BLOCKED
+		reason = AMAS_REASON_NO_BOARDING
+		detail = evac_problem
+		next = "Looking again in [DisplayTimeText(max(next_evac_search - world.time, 0), 1)]"
 	else if(task)
 		var/wait = task.waiting_reason()
 		if(wait)
@@ -126,6 +131,8 @@
 			return status_reason == AMAS_REASON_TOO_DANGEROUS ? "Too dangerous" : "Needs help"
 		if(AMAS_STATUS_DISABLED)
 			return "Disabled"
+		if(AMAS_STATUS_REMOTE)
+			return "Remote control"
 	return "Standby"
 
 /// The colour of the status light for a state
@@ -143,6 +150,8 @@
 			return "#ff2a2a"
 		if(AMAS_STATUS_DISABLED)
 			return "#8a8a8a"
+		if(AMAS_STATUS_REMOTE)
+			return "#1aa39a"
 	return "#e8e8e8"
 
 /**

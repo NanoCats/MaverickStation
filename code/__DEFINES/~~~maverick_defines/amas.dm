@@ -486,6 +486,16 @@
 #define AMAS_LAYOUT_TURN_COST 6
 /// How many tiles AMAS follows an emitter beam, reflectors and all, looking for the crystal
 #define AMAS_ENGINE_BEAM_REACH 30
+/// How often AMAS traces live emitter beams to keep units out of them
+#define AMAS_BEAM_WATCH_TIME (2 SECONDS)
+/// How often the AMAS core looks at the rooms its turrets guard
+#define AMAS_TURRET_WATCH_TIME (5 SECONDS)
+/// How long those rooms stay clear before the turrets go back to stun
+#define AMAS_TURRET_CALM_TIME (1 MINUTES)
+/// Layout cost of each walkable tile outside the chamber a planned beam would cross
+#define AMAS_LAYOUT_WALKWAY_COST 2
+/// Layout cost of each tile of the engine rooms a planned beam would cut off from the way in
+#define AMAS_LAYOUT_CUTOFF_COST 3
 /// How many reflectors AMAS follows a beam off before it gives up on it
 #define AMAS_ENGINE_MAX_BOUNCES 4
 /// How close to the crystal AMAS will set a reflector down, so it stays out of the chamber walls
@@ -726,6 +736,8 @@
 #define AMAS_STATUS_BLOCKED "blocked"
 #define AMAS_STATUS_DANGER "danger"
 #define AMAS_STATUS_DISABLED "disabled"
+/// A person is driving the unit, a Central Command technician by its lore
+#define AMAS_STATUS_REMOTE "remote"
 
 // Navigation
 #define AMAS_REASON_NO_ROUTE "No Route"
@@ -742,13 +754,14 @@
 #define AMAS_REASON_CLAIMED "Claimed by Another Unit"
 #define AMAS_REASON_TRANSPORT "Waiting for Transport"
 #define AMAS_REASON_EVACUATING "Evacuating"
+#define AMAS_REASON_NO_BOARDING "Cannot Board Shuttle"
 // Planning and recovery
 #define AMAS_REASON_NO_PROGRESS "No Progress"
 #define AMAS_REASON_ON_HOLD "Work on Hold"
 #define AMAS_REASON_WORKSPACE_UNIDENTIFIED "Workspace Unidentified"
 // Unit condition and control
 #define AMAS_REASON_PAUSED "Administratively Paused"
-#define AMAS_REASON_PLAYER "Under Player Control"
+#define AMAS_REASON_PLAYER "Central Command Remote Control"
 #define AMAS_REASON_INCAPACITATED "Incapacitated"
 #define AMAS_REASON_NO_CHARGE "Insufficient Charge"
 #define AMAS_REASON_DESTROYED "Destroyed"
@@ -805,4 +818,23 @@
 /// Air hotter than this, in kelvin, is too hot for an automaton to stand in. Cyborgs do not mind.
 #define AMAS_HAZARD_HEAT_LIMIT (BODYTEMP_HEAT_DAMAGE_LIMIT + 20)
 /// A creature that hits for less than this is not worth leaving work over
-#define AMAS_HAZARD_MIN_BITE 5
+#define AMAS_HAZARD_MIN_BITE 10
+/// How far from where it stands aboard a miner looks for floor to step off the docked shuttle onto
+#define AMAS_MINER_EXIT_RANGE 6
+/// Giving up on this many targets in one room within AMAS_AREA_GIVE_UP_WINDOW leaves the whole room for a while
+#define AMAS_AREA_GIVE_UPS 2
+#define AMAS_AREA_GIVE_UP_WINDOW (2 MINUTES)
+// What became of a report of a dangerous creature at work
+#define AMAS_HAZARD_REPORT_UNASSIGNED "Unassigned"
+#define AMAS_HAZARD_REPORT_ACKNOWLEDGED "Acknowledged"
+#define AMAS_HAZARD_REPORT_INVESTIGATING "Investigating"
+#define AMAS_HAZARD_REPORT_UNRESOLVED "Unresolved"
+#define AMAS_HAZARD_REPORT_CLEARED "Cleared"
+/// A report nobody has seen the creature for this long lapses
+#define AMAS_HAZARD_REPORT_LAPSE (8 MINUTES)
+/// How long a closed report stays on the panel
+#define AMAS_HAZARD_REPORT_KEEP (2 MINUTES)
+/// How long after a look that found nothing an officer looks again
+#define AMAS_HAZARD_REPORT_RELOOK (1 MINUTES)
+/// How often a free officer looks at the open reports
+#define AMAS_HAZARD_REPORT_POLL (5 SECONDS)

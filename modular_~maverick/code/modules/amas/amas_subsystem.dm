@@ -53,6 +53,8 @@ SUBSYSTEM_DEF(amas)
 	RegisterSignal(SSsecurity_level, COMSIG_SECURITY_LEVEL_CHANGED, PROC_REF(on_alert_changed))
 	watch_station_alarms()
 	start_canary()
+	addtimer(CALLBACK(src, PROC_REF(watch_beams)), AMAS_BEAM_WATCH_TIME, TIMER_LOOP)
+	addtimer(CALLBACK(src, PROC_REF(watch_turrets)), AMAS_TURRET_WATCH_TIME, TIMER_LOOP)
 	return SS_INIT_SUCCESS
 
 /datum/controller/subsystem/amas/proc/on_round_starting()
@@ -148,9 +150,10 @@ SUBSYSTEM_DEF(amas)
 	var/turf/spot = amas_roundstart_spot(job)
 	if(isnull(spot))
 		return dispatch_body(watchdog)
-	if(prob(watchdog.unit_chance))
-		return place_roundstart_unit(watchdog, spot) || place_roundstart_automaton(watchdog, job, spot) || dispatch_body(watchdog)
-	return place_roundstart_automaton(watchdog, job, spot) || place_roundstart_unit(watchdog, spot) || dispatch_body(watchdog)
+	var/want_unit = prob(watchdog.unit_chance)
+	var/mob/living/body = want_unit ? (place_roundstart_unit(watchdog, spot) || place_roundstart_automaton(watchdog, job, spot)) : (place_roundstart_automaton(watchdog, job, spot) || place_roundstart_unit(watchdog, spot))
+	note_body_choice(watchdog, want_unit, body)
+	return body || dispatch_body(watchdog)
 
 /// A cyborg for the watchdog, started at the spot. Its factory is its home. Null with no model or no working factory.
 /datum/controller/subsystem/amas/proc/place_roundstart_unit(datum/amas_watchdog/watchdog, turf/spot)
@@ -324,9 +327,27 @@ SUBSYSTEM_DEF(amas)
 
 /// Sends a cyborg or an automaton for the watchdog, picking by its unit_chance and falling back to the other. Returns the body, or null.
 /datum/controller/subsystem/amas/proc/dispatch_body(datum/amas_watchdog/watchdog)
-	if(prob(watchdog.unit_chance))
-		return dispatch_unit(watchdog, wait = TRUE) || dispatch_automaton(watchdog)
-	return dispatch_automaton(watchdog) || dispatch_unit(watchdog, wait = TRUE)
+	var/want_unit = prob(watchdog.unit_chance)
+	var/mob/living/body = want_unit ? (dispatch_unit(watchdog, wait = TRUE) || dispatch_automaton(watchdog)) : (dispatch_automaton(watchdog) || dispatch_unit(watchdog, wait = TRUE))
+	note_body_choice(watchdog, want_unit, body)
+	return body
+
+/**
+ * Logs which kind of body a watchdog got and why: the roll against its cyborg odds, and when that kind was not to be
+ * had, the other kind instead.
+ */
+/datum/controller/subsystem/amas/proc/note_body_choice(datum/amas_watchdog/watchdog, want_unit, mob/living/body)
+	var/wanted = want_unit ? "a cyborg" : "an automaton"
+	var/odds = "[watchdog.unit_chance]% cyborg odds"
+	if(isnull(body))
+		log_game("AMAS: [watchdog.name] rolled for [wanted] ([odds]) and could get neither.")
+		return
+	var/got_unit = iscyborg(body)
+	if(got_unit == want_unit)
+		log_game("AMAS: [watchdog.name] rolled for [wanted] ([odds]) and got one: [body.real_name].")
+		return
+	var/why = want_unit ? (isnull(watchdog.dispatch_unit_model) ? "this job has no cyborg model" : (isnull(pick_factory()) ? "no working cyborg factory" : "no room for another cyborg")) : (isnull(watchdog.dispatch_automaton_brain) ? "this job has no automaton" : "no room for another automaton")
+	log_game("AMAS: [watchdog.name] rolled for [wanted] ([odds]) but [why], so it got [body.real_name] instead.")
 
 /// Builds a patrol cyborg of any station model at an AMAS factory. Returns the unit, or null with no working factory.
 /datum/controller/subsystem/amas/proc/build_patrol_unit(model_type)

@@ -114,7 +114,27 @@
 	return guns
 
 /datum/amas_task/draw_armory_gun/needs_job(obj/item/gun/gun)
-	return isturf(gun.loc) && !gun.anchored && amas_is_real_gun(gun) && amas_is_armory(gun.loc)
+	if(!isturf(gun.loc) || gun.anchored || !amas_is_real_gun(gun) || !amas_is_armory(gun.loc))
+		return FALSE
+	// A firearm with nothing to fire is dead weight: it has to be loaded, or have magazines for it in the armory
+	var/obj/item/gun/ballistic/firearm = gun
+	if(istype(firearm) && !firearm.can_shoot() && !length(amas_armory_magazines_for(firearm, 1)))
+		return FALSE
+	return TRUE
+
+/// Loaded magazines for a firearm lying in the armory, up to the count asked for
+/proc/amas_armory_magazines_for(obj/item/gun/ballistic/firearm, count)
+	. = list()
+	if(isnull(firearm.accepted_magazine_type) || firearm.internal_magazine)
+		return
+	var/turf/gun_turf = get_turf(firearm)
+	var/area/armory = get_area(gun_turf)
+	for(var/turf/spot as anything in armory.get_turfs_by_zlevel(gun_turf.z))
+		for(var/obj/item/ammo_box/magazine/mag in spot)
+			if(istype(mag, firearm.accepted_magazine_type) && mag.ammo_count())
+				. += mag
+				if(length(.) >= count)
+					return
 
 /datum/amas_task/draw_armory_gun/still_needed()
 	var/datum/amas_brain/security/officer = brain
@@ -133,11 +153,16 @@
 	if(istype(gun, /obj/item/gun/ballistic))
 		var/obj/item/gun/ballistic/firearm = gun
 		var/spares = 0
+		// The spares sit on the same racks and tables as the guns, not always right beside this one
+		var/list/mags = list()
 		for(var/obj/item/ammo_box/magazine/mag in range(1, get_turf(worker)))
+			if(isturf(mag.loc) && amas_is_armory(mag.loc) && firearm.accepted_magazine_type && istype(mag, firearm.accepted_magazine_type) && mag.ammo_count())
+				mags += mag
+		if(length(mags) < 2)
+			mags |= amas_armory_magazines_for(firearm, 2)
+		for(var/obj/item/ammo_box/magazine/mag as anything in mags)
 			if(spares >= 2)
 				break
-			if(!isturf(mag.loc) || !amas_is_armory(mag.loc) || !firearm.accepted_magazine_type || !istype(mag, firearm.accepted_magazine_type))
-				continue
 			if(officer.stow(mag))
 				spares++
 		if(spares)

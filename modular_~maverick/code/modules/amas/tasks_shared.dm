@@ -62,20 +62,53 @@
 /datum/amas_task/patrol/brief()
 	return "Patrolling ([get_area_name(target, TRUE)])"
 
-/// The station area types this body walks through when it has nothing to do: its work site if it has one, otherwise halls, common rooms and its own department
+/**
+ * The station area types this body walks through when it has nothing to do: its work site if it has one, otherwise
+ * its own department. A unit whose job takes it around the station, like security or a janitor, walks the halls and
+ * common rooms too. Everyone else stays at their workplace between jobs, the way a botanist stays in hydroponics.
+ * Abandoned rooms are nobody's workplace.
+ */
 /datum/amas_brain/proc/get_patrol_area_types()
 	if(length(work_site_roots))
 		var/list/site_areas = amas_station_areas_under(work_site_roots)
 		if(length(site_areas))
 			return site_areas
-	var/list/roots = list(/area/station/hallway, /area/station/commons) + amas_department_area_roots(department)
+	var/list/roots = amas_department_area_roots(department)
+	if(roams || !length(roots))
+		roots = roots + list(/area/station/hallway, /area/station/commons)
 	var/list/patrol_area_types = list()
 	for(var/area_type in GLOB.the_station_areas)
+		if(amas_abandoned_area(area_type))
+			continue
 		for(var/root in roots)
 			if(ispath(area_type, root))
 				patrol_area_types += area_type
 				break
 	return patrol_area_types
+
+/// Whether a station area is an abandoned room, like the abandoned kitchen: nobody's workplace, often boarded up
+/proc/amas_abandoned_area(area_type)
+	var/area/room = GLOB.areas_by_type[area_type]
+	return !isnull(room) && findtext(room.name, "abandoned")
+
+/datum/amas_brain
+	/// Set for jobs that take the unit around the station. Others stay at their workplace between jobs.
+	var/roams = FALSE
+
+/datum/amas_brain/security
+	roams = TRUE
+
+/datum/amas_brain/patrol_unit
+	roams = TRUE
+
+/datum/amas_brain/janitor
+	roams = TRUE
+
+/datum/amas_brain/paramedic
+	roams = TRUE
+
+/datum/amas_brain/clown
+	roams = TRUE
 
 /**
  * Walks to an admin's chosen spot and waits there.
