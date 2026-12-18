@@ -419,10 +419,13 @@
 	var/obj/item/bodypart/flesh_arm = person.get_bodypart(BODY_ZONE_L_ARM)
 	flesh_arm.receive_damage(30)
 	TEST_ASSERT_EQUAL(amas_frame_damage(person), 0, "Damage on a flesh limb counted as frame damage.")
-	var/frame_before = amas_frame_damage(broken)
 	var/obj/item/bodypart/metal_arm = broken.get_bodypart(BODY_ZONE_L_ARM)
-	metal_arm.receive_damage(30)
-	TEST_ASSERT(amas_frame_damage(broken) >= frame_before + 30, "Damage on a robotic limb did not count as frame damage.")
+	TEST_ASSERT(metal_arm.bodytype & BODYTYPE_ROBOTIC, "An automaton's arm is not robotic.")
+	// The repairs above may leave the arm at its damage cap, so start it clean
+	metal_arm.heal_damage(metal_arm.brute_dam, metal_arm.burn_dam, required_bodytype = NONE)
+	var/frame_before = amas_frame_damage(broken)
+	metal_arm.receive_damage(10, forced = TRUE)
+	TEST_ASSERT(amas_frame_damage(broken) > frame_before, "Damage on a robotic limb did not count as frame damage. Before [frame_before], after [amas_frame_damage(broken)], arm [metal_arm.brute_dam] of [metal_arm.max_damage].")
 	ADD_TRAIT(broken, TRAIT_SUICIDED, TRAIT_GENERIC)
 	broken.death()
 	TEST_ASSERT(!amas_can_reboot(broken), "A machine that suicided counted as rebootable.")
@@ -447,3 +450,26 @@
 	TEST_ASSERT_EQUAL(length(SSamas.get_units_of_model(model)), before + 1, "A new engineering cyborg did not count toward the headcount.")
 	SSamas.set_unit_headcount(model, 0)
 	TEST_ASSERT_NULL(SSamas.unit_headcount_targets[model], "Setting the headcount to 0 did not clear it.")
+
+/// A burning automaton stops, drops and rolls instead of carrying on with its job
+/datum/unit_test/amas_fire_roll
+
+/datum/unit_test/amas_fire_roll/Run()
+	var/datum/job/janitor = SSjob.get_job_type(/datum/job/janitor)
+	var/mob/living/carbon/human/automaton = create_amas_automaton(run_loc_floor_bottom_left, janitor)
+	allocated += automaton
+	var/datum/amas_brain/brain = new /datum/amas_brain/janitor(automaton, run_loc_floor_bottom_left, null, janitor)
+	brain.paused = TRUE // Driven by hand below
+
+	TEST_ASSERT(!brain.put_out_fire(), "An automaton that is not burning tried to put itself out.")
+	automaton.adjust_fire_stacks(5)
+	automaton.ignite_mob()
+	TEST_ASSERT(automaton.on_fire, "The automaton did not catch fire.")
+	TEST_ASSERT(!brain.put_out_fire(), "A burning automaton rolled before its reflexes allowed.")
+	brain.burning_since = world.time - 10 SECONDS
+	TEST_ASSERT(brain.put_out_fire(), "A burning automaton did not stop, drop and roll.")
+	TEST_ASSERT(automaton.has_status_effect(/datum/status_effect/stop_drop_roll), "The automaton is not rolling.")
+	TEST_ASSERT_EQUAL(automaton.body_position, LYING_DOWN, "The rolling automaton is not on the floor.")
+	TEST_ASSERT(brain.put_out_fire(), "A rolling automaton got up to do something else.")
+	automaton.extinguish_mob()
+	TEST_ASSERT(!brain.put_out_fire(), "An automaton that was put out still thinks it is burning.")

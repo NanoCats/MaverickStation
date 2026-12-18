@@ -364,6 +364,9 @@
 	if(check_adrift())
 		return
 
+	if(put_out_fire())
+		return
+
 	if(climb_in())
 		return
 
@@ -1021,3 +1024,33 @@
 	if(here in good)
 		return here
 	return get_closest_atom(/turf, good, body)
+
+/datum/amas_brain
+	/// world.time we may try to stop, drop and roll again
+	var/next_fire_roll = 0
+	/// world.time we first noticed we were burning, so the roll waits on our reflexes like a player's would
+	var/burning_since = 0
+
+/**
+ * Stop, drop and roll when we catch fire, as a player would. Returns TRUE while we are putting ourselves out,
+ * so no job, path or fight moves us off the floor and cancels the roll.
+ */
+/datum/amas_brain/proc/put_out_fire()
+	if(!iscarbon(body) || !body.on_fire)
+		burning_since = 0
+		return FALSE
+	var/mob/living/carbon/person = body
+	if(person.has_status_effect(/datum/status_effect/stop_drop_roll))
+		stop_moving()
+		return TRUE
+	if(!burning_since)
+		burning_since = world.time
+	if(world.time < burning_since + reaction_time() || world.time < next_fire_roll)
+		return FALSE
+	next_fire_roll = world.time + AMAS_FIRE_ROLL_RETRY
+	stop_moving()
+	if(!person.resist_fire())
+		return FALSE
+	set_doing("Stopping, dropping and rolling")
+	log_activity("Caught fire at [amas_note_where(body)]. Stopping, dropping and rolling.")
+	return TRUE

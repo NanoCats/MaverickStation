@@ -123,6 +123,8 @@
 #define AMAS_REPAIR_MAX_REBOOTS 2
 /// Welds or rewires in a row that fix nothing before a roboticist leaves a machine as fixed as it gets
 #define AMAS_REPAIR_MAX_WASTED 2
+/// How long a burning AMAS unit waits before trying to stop, drop and roll again after a roll fails or ends
+#define AMAS_FIRE_ROLL_RETRY (3 SECONDS)
 /// How far a roboticist looks for a loose defibrillator
 #define AMAS_REPAIR_DEFIB_SEARCH_RANGE 30
 /// How long a botanist automaton takes to water, feed and weed one tray
@@ -627,6 +629,12 @@
 #define ARREST_CUFF 2
 /// Taking them to a cell
 #define ARREST_ESCORT 3
+/// Walking out of a timed cell before its timer shuts the door
+#define ARREST_LEAVE 4
+/// Tries an officer gets to walk a prisoner into a cell, or to walk out of one, before AMAS moves them there
+#define AMAS_CELL_PLACE_TRIES 12
+/// How long a prisoner stays down after the cuffs come off in the cell, so they cannot follow the officer out
+#define AMAS_CELL_PIN_TIME (4 SECONDS)
 
 // Monsters the game runs when no ghost takes the role
 
