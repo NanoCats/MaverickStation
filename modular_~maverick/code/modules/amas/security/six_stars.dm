@@ -220,6 +220,7 @@
 			"style" = enforcer ? /datum/pod_style/deathsquad : /datum/pod_style/centcom,
 			"spawn" = member,
 		))
+	tell_ghosts_team_sent(entry, team, brain_type, roles)
 	return team
 
 /**

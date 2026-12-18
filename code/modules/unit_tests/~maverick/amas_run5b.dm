@@ -460,6 +460,7 @@
 		TEST_ASSERT(!(locate(/obj/machinery/computer/shuttle) in spot), "The strike shuttle kept a flight console anyone could use.")
 
 	var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(amas_test_person(run_loc_floor_bottom_left, "Shuttle Target"))
+	var/seat_count = length(run.free_seats())
 	run.board_team(entry, 2, /datum/amas_brain/security/reinforcement, AMAS_MAXTAC_SQUAD_ROLES)
 	var/list/crew = run.crew_bodies()
 	TEST_ASSERT_EQUAL(length(crew), 2, "The team did not board.")
@@ -468,6 +469,12 @@
 		TEST_ASSERT(run.is_aboard(member), "A team member is not aboard.")
 		var/datum/amas_brain/brain = SSamas.brain_of(member)
 		TEST_ASSERT(brain.check_doze(), "A team member did not sit tight on the way in.")
+	// They ride in strapped into the seats (Aeri)
+	if(seat_count >= 2)
+		for(var/mob/living/member as anything in crew)
+			TEST_ASSERT(istype(member.buckled, /obj/structure/chair), "A team member rode in standing with seats free.")
+	else
+		TEST_NOTICE(src, "This ferry has fewer than two seats, so the seating was not checked.")
 
 	var/list/floors = run.free_floors()
 	var/mob/living/carbon/human/stowaway = allocate(/mob/living/carbon/human/consistent, pick(floors))
@@ -475,6 +482,30 @@
 	TEST_ASSERT(!run.is_aboard(stowaway), "A rider stayed aboard the strike shuttle.")
 
 	run.state = AMAS_STRIKE_DOCKED
+	run.deploy_all()
+	for(var/mob/living/member as anything in crew)
+		TEST_ASSERT_NULL(member.buckled, "A team member stayed strapped in after the shuttle docked.")
+
+	// A gun put down on the floor gets picked back up before going home (Aeri)
+	var/mob/living/carbon/human/first_body = crew[1]
+	var/datum/amas_brain/security/reinforcement/first = SSamas.brain_of(first_body)
+	first.paused = TRUE
+	var/obj/item/gun/energy/laser/rifle = allocate(/obj/item/gun/energy/laser, get_turf(first_body))
+	first_body.put_in_hands(rifle)
+	first_body.dropItemToGround(rifle)
+	TEST_ASSERT(isturf(rifle.loc), "The test could not put the gun on the floor.")
+	TEST_ASSERT_EQUAL(first.dropped_kit_item(), rifle, "A team member lost track of a gun it put down.")
+	TEST_ASSERT(first.fetch_dropped_kit(), "A team member left a gun it put down lying there.")
+	TEST_ASSERT(rifle.loc && !isturf(rifle.loc), "The gun was not picked back up.")
+
+	// Back in a seat for the ride out
+	if(seat_count >= 2)
+		var/obj/structure/chair/chair = get_closest_atom(/obj/structure/chair, run.free_seats(first_body), first_body)
+		first_body.forceMove(get_turf(chair))
+		first.leaving = TRUE
+		TEST_ASSERT(first.board_strike_shuttle(), "A team member next to a free seat did not take it.")
+		TEST_ASSERT(istype(first_body.buckled, /obj/structure/chair), "A team member did not strap in for the ride out.")
+
 	for(var/mob/living/member as anything in crew)
 		var/datum/amas_brain/security/reinforcement/brain = SSamas.brain_of(member)
 		brain.leaving = TRUE

@@ -81,6 +81,30 @@
 	var/turf/spot = get_turf(thing)
 	return spot && (spot in shuttle_turfs())
 
+/// Seats aboard with nobody in them or standing on them, but for the one asking
+/datum/amas_strike_shuttle/proc/free_seats(mob/living/for_whom)
+	var/list/seats = list()
+	for(var/turf/spot as anything in shuttle_turfs())
+		var/taken = FALSE
+		for(var/mob/living/someone in spot)
+			if(someone != for_whom)
+				taken = TRUE
+				break
+		if(taken)
+			continue
+		for(var/obj/structure/chair/seat in spot)
+			if(!length(seat.buckled_mobs))
+				seats += seat
+	return seats
+
+/// Sits a member down and straps them in, the way a team rides in and out (Aeri)
+/proc/amas_strap_in(mob/living/member, obj/structure/chair/seat)
+	if(QDELETED(seat) || length(seat.buckled_mobs))
+		return FALSE
+	if(member.loc != seat.loc)
+		member.forceMove(seat.loc)
+	return seat.buckle_mob(member, force = TRUE, check_loc = FALSE)
+
 /// Free floor aboard for the team to stand on
 /datum/amas_strike_shuttle/proc/free_floors()
 	var/list/floors = list()
@@ -197,17 +221,23 @@
 
 /// Puts a team aboard. Each member waits until the shuttle docks.
 /datum/amas_strike_shuttle/proc/board_team(datum/amas_wanted/entry, count, brain_type, list/roles, datum/callback/on_arrival)
+	var/list/seats = free_seats()
 	var/list/floors = free_floors()
 	var/list/team = list()
 	for(var/i in 1 to count)
-		var/turf/spot = length(floors) ? pick_n_take(floors) : pick(shuttle_turfs())
+		var/obj/structure/chair/seat = length(seats) ? pick_n_take(seats) : null
+		var/turf/spot = seat ? get_turf(seat) : (length(floors) ? pick_n_take(floors) : pick(shuttle_turfs()))
+		floors -= spot
 		var/mob/living/carbon/human/member = SSamas.make_team_member(spot, entry, brain_type, roles[(i - 1) % length(roles) + 1])
+		if(seat)
+			amas_strap_in(member, seat)
 		var/datum/amas_brain/brain = SSamas.brain_of(member)
 		brain.riding_shuttle = src
 		brain.home = dock
 		crew += WEAKREF(member)
 		team += member
 	log_game("AMAS: [count] [ispath(brain_type, /datum/amas_brain/security/enforcer) ? "enforcers" : "officers"] for [entry.name] boarded the strike shuttle.")
+	SSamas.tell_ghosts_team_sent(entry, team, brain_type, roles)
 	on_arrival?.Invoke(team)
 
 /// Sets off for the station
@@ -233,6 +263,7 @@
 				// The flight never came: the team pods in where the shuttle should have docked
 				log_game("AMAS: the strike shuttle never reached the station. The team is podding in.")
 				for(var/mob/living/member in crew_bodies())
+					member.buckled?.unbuckle_mob(member)
 					podspawn(list("target" = amas_arrivals_turf() || get_turf(dock), "style" = /datum/pod_style/deathsquad, "spawn" = member))
 				deploy_all()
 				qdel(src)
@@ -269,6 +300,7 @@
 	for(var/mob/living/member in crew_bodies())
 		var/datum/amas_brain/brain = SSamas.brain_of(member)
 		if(brain?.riding_shuttle == src)
+			member.buckled?.unbuckle_mob(member)
 			brain.wake_up()
 			brain.log_activity("Off the strike shuttle.")
 			// The search clock starts once the team is on the ground
@@ -366,14 +398,26 @@
 	var/datum/amas_strike_shuttle/run = riding_shuttle
 	if(QDELETED(run) || run.state != AMAS_STRIKE_DOCKED)
 		return FALSE
-	if(run.is_aboard(body))
+	if(istype(body.buckled, /obj/structure/chair) && run.is_aboard(body))
+		stop_moving()
+		set_doing("Strapped in on the strike shuttle, waiting to leave")
+		return TRUE
+	// Back in a seat for the ride out (Aeri). Standing room only when the seats are taken.
+	var/obj/structure/chair/chair = get_closest_atom(/obj/structure/chair, run.free_seats(body), body)
+	if(chair && get_dist(body, chair) <= 1 && amas_strap_in(body, chair))
+		stop_moving()
+		set_doing("Strapped in on the strike shuttle, waiting to leave")
+		return TRUE
+	if(isnull(chair) && run.is_aboard(body))
 		stop_moving()
 		set_doing("Aboard the strike shuttle, waiting to leave")
 		return TRUE
-	var/list/floors = run.free_floors()
-	if(!length(floors))
-		floors = run.shuttle_turfs()
-	var/turf/seat = get_closest_atom(/turf, floors, body)
+	var/turf/seat = chair ? get_turf(chair) : null
+	if(isnull(seat))
+		var/list/floors = run.free_floors()
+		if(!length(floors))
+			floors = run.shuttle_turfs()
+		seat = get_closest_atom(/turf, floors, body)
 	if(isnull(seat) || seat.z != body.z)
 		return FALSE
 	set_doing("Heading back to the strike shuttle")
@@ -381,12 +425,12 @@
 	return TRUE
 
 /datum/amas_brain/security/enforcer/leave_station()
-	if(board_strike_shuttle())
+	if(fetch_dropped_kit() || board_strike_shuttle())
 		return
 	return ..()
 
 /datum/amas_brain/security/reinforcement/leave_station()
-	if(board_strike_shuttle())
+	if(fetch_dropped_kit() || board_strike_shuttle())
 		return
 	return ..()
 

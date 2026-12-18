@@ -50,6 +50,8 @@
 	SSid_access.apply_trim_to_card(badge, /datum/id_trim/job/security_officer)
 	if(person.wear_id)
 		qdel(person.wear_id)
+	if(isnull(person.w_uniform))
+		person.equip_to_slot_if_possible(allocate(/obj/item/clothing/under/color/grey), ITEM_SLOT_ICLOTHING)
 	person.equip_to_slot_if_possible(badge, ITEM_SLOT_ID)
 	TEST_ASSERT_EQUAL(person.wear_id, badge, "The test could not put the ID card on.")
 	TEST_ASSERT_EQUAL(badge.get_trim_assignment(), JOB_SECURITY_OFFICER, "The test ID card did not read as a Security Officer.")

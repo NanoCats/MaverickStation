@@ -672,11 +672,20 @@
 	// A station window with plain station floor near it
 	var/turf/open/window_spot
 	var/turf/open/floor/floor_spot
+	var/turf/open/floor/by_breach
 	for(var/turf/open/candidate as anything in SSamas.blueprint_windows)
 		if(!istype(candidate.loc, /area/station) || !(locate(/obj/structure/window) in candidate))
 			continue
+		by_breach = null
+		for(var/turf/open/floor/near in get_adjacent_open_turfs(candidate))
+			if(istype(near.loc, /area/station) && !near.is_blocked_turf())
+				by_breach = near
+				break
+		if(isnull(by_breach))
+			continue
+		floor_spot = null
 		for(var/turf/open/floor/near in RANGE_TURFS(3, candidate))
-			if(near != candidate && SSamas.blueprint_floors[near] && istype(near.loc, /area/station) && !near.is_blocked_turf())
+			if(near != candidate && near != by_breach && SSamas.blueprint_floors[near] && near.loc == by_breach.loc && !near.is_blocked_turf())
 				floor_spot = near
 				break
 		if(floor_spot)
@@ -705,12 +714,6 @@
 	first.paused = TRUE
 	second.paused = TRUE
 	// Stand them by the breach so it is reachable, off the tiles they will build on
-	var/turf/open/floor/by_breach
-	for(var/turf/open/floor/near in get_adjacent_open_turfs(window_spot))
-		if(near != hole && !near.is_blocked_turf())
-			by_breach = near
-			break
-	TEST_ASSERT_NOTNULL(by_breach, "No floor to stand the engineers on by the window.")
 	first_body.forceMove(by_breach)
 	second_body.forceMove(by_breach)
 	var/datum/amas_task/seal_hull/first_job = new(first)
