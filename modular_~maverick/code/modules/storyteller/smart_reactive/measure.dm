@@ -58,7 +58,10 @@
 	if(!here || !is_station_level(here.z))
 		return FALSE
 	var/datum/job/role = body.mind?.assigned_role
-	return !isnull(role) && (role.job_flags & JOB_CREW_MEMBER)
+	// Someone with no job, like an admin who spawned themselves in, is still a person on the station
+	if(isnull(role) || istype(role, /datum/job/unassigned))
+		return ishuman(body) || issilicon(body)
+	return !!(role.job_flags & JOB_CREW_MEMBER)
 
 /// Takes a fresh look at the station
 /datum/smart_reactive_reading/proc/take(datum/storyteller/smart_reactive/director)

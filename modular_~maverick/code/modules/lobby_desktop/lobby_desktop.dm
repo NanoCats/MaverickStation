@@ -81,6 +81,7 @@ GLOBAL_LIST_INIT(maverick_lobby_files, list(
 	"mav_wordmark.png" = 'modular_~maverick/html/lobby_desktop/mav_wordmark.png',
 	"mav_icon_cheats.png" = 'modular_~maverick/html/lobby_desktop/mav_icon_cheats.png',
 	"mav_icon_clown.png" = 'modular_~maverick/html/lobby_desktop/mav_icon_clown.png',
+	"mav_icon_fight.png" = 'modular_~maverick/html/lobby_desktop/mav_icon_fight.png',
 	"mav_icon_directory.png" = 'modular_~maverick/html/lobby_desktop/mav_icon_directory.png',
 	"mav_icon_horn.png" = 'modular_~maverick/html/lobby_desktop/mav_icon_horn.png',
 	"mav_icon_manifest.png" = 'modular_~maverick/html/lobby_desktop/mav_icon_manifest.png',
@@ -360,6 +361,7 @@ GLOBAL_LIST_INIT(maverick_lobby_files, list(
 	links += "<a href='byond://?src=[ref];observe=1'>Observe</a>"
 	links += "<a href='byond://?src=[ref];character_setup=1'>Setup Character</a>"
 	links += "<a href='byond://?src=[ref];game_options=1'>Game Options</a>"
+	links += "<a href='byond://?src=[ref];fight_settings=1'>Fight Settings</a>"
 	links += "<a href='byond://?src=[ref];character_directory=1'>Character Directory</a>"
 	var/link_style = "display:block;color:#ffe066;margin:6px 0;font-size:18px;"
 	return {"<div id="mav_fallback" style="display:none;position:fixed;inset:0;z-index:5000;background:#05081a;color:#cde;font-family:sans-serif;padding:24px;">

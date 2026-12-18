@@ -25,3 +25,20 @@
 /client/proc/combat_appetite()
 	var/static/list/appetites = COMBAT_PREF_APPETITES
 	return appetites[combat_appetite_answer()]
+
+/// A quick way to answer "How much do you like fighting?" without digging through Game Preferences.
+/// The lobby desktop's Fight Settings icon and the OOC verb both open it.
+/client/proc/maverick_fight_menu()
+	if(!prefs)
+		return
+	var/current = combat_appetite_answer()
+	var/static/list/answers = list(COMBAT_PREF_DISLIKE, COMBAT_PREF_AVOID, COMBAT_PREF_NEUTRAL, COMBAT_PREF_ENGAGE, COMBAT_PREF_CRAVE)
+	var/answer = tgui_input_list(src, "How much do you like fighting? The station's event director sends more trouble when the crew wants it, and less when nobody does. You can change this any time, also under Game Preferences > Gameplay.", "Fight Settings", answers, current)
+	if(isnull(answer) || !(answer in answers) || !prefs)
+		return
+	prefs.write_preference(GLOB.preference_entries[/datum/preference/choiced/maverick_combat_appetite], answer)
+	prefs.save_preferences()
+	to_chat(src, span_notice("Fight preference set to: [answer]."))
+
+GAME_VERB_DESC(/client, maverick_fight_settings, "Fight Settings", "Tell the event director how much you like fighting.", "OOC")
+	maverick_fight_menu()
