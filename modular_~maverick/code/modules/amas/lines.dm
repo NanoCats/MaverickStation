@@ -389,7 +389,8 @@ GLOBAL_LIST_INIT(amas_lines, list(
 	if(!pool)
 		// Adding a missing pool would add a null, so each one is looked up first
 		var/list/base = department ? GLOB.amas_lines["[key]_[LOWER_TEXT(department)]"] : null
-		pool = (base || GLOB.amas_lines[key])?.Copy() || list()
+		var/list/plain = base || GLOB.amas_lines[key]
+		pool = plain ? plain.Copy() : list()
 		if(!iscyborg(body))
 			var/list/for_what = specific ? GLOB.amas_lines["[key]_[LOWER_TEXT(specific)]"] : null
 			if(for_what)

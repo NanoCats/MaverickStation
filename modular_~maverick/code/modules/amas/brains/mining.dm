@@ -105,7 +105,7 @@
 /datum/amas_brain/mining/proc/is_prey(mob/living/creature)
 	if(creature.stat == DEAD || !amas_is_wildlife(creature) || !is_mining_level(body.z))
 		return FALSE
-	if(!(FACTION_MINING in creature.faction) || istype(creature, /mob/living/simple_animal/hostile/megafauna))
+	if(!creature.has_faction(FACTION_MINING) || istype(creature, /mob/living/simple_animal/hostile/megafauna))
 		return FALSE
 	return get_dist(body, creature) <= AMAS_MINER_HUNT_RANGE
 
