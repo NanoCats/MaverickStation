@@ -501,11 +501,6 @@
 	else
 		TEST_NOTICE(src, "This ferry has fewer than two seats, so the seating was not checked.")
 
-	var/list/floors = run.free_floors()
-	var/mob/living/carbon/human/stowaway = allocate(/mob/living/carbon/human/consistent, pick(floors))
-	run.keep_riders_off(TRUE)
-	TEST_ASSERT(!run.is_aboard(stowaway), "A rider stayed aboard the strike shuttle.")
-
 	run.state = AMAS_STRIKE_DOCKED
 	run.deploy_all()
 	for(var/mob/living/member as anything in crew)
@@ -535,6 +530,34 @@
 	for(var/mob/living/member as anything in crew)
 		var/datum/amas_brain/security/reinforcement/brain = SSamas.brain_of(member)
 		brain.leaving = TRUE
+
+	// Someone who walks aboard is not teleported off: the crew aboard grab them and drag them out, and the shuttle waits (Aeri)
+	var/turf/stow_spot
+	var/turf/grab_spot
+	var/list/floors = run.free_floors()
+	for(var/turf/floor as anything in floors)
+		for(var/turf/next as anything in floors)
+			if(next != floor && get_dist(floor, next) == 1)
+				stow_spot = floor
+				grab_spot = next
+				break
+		if(stow_spot)
+			break
+	TEST_ASSERT_NOTNULL(stow_spot, "The strike shuttle has no two free floors side by side for the stowaway check.")
+	var/mob/living/carbon/human/stowaway = allocate(/mob/living/carbon/human/consistent, stow_spot)
+	first_body.buckled?.unbuckle_mob(first_body)
+	first_body.forceMove(grab_spot)
+	TEST_ASSERT(!run.ready_to_leave(), "The shuttle would leave with a stowaway aboard.")
+	TEST_ASSERT(first_brain.board_strike_shuttle(), "A team member aboard ignored a stowaway.")
+	TEST_ASSERT_EQUAL(first_body.pulling, stowaway, "A team member did not grab the stowaway.")
+	TEST_ASSERT(run.is_aboard(stowaway), "The stowaway was moved off without being dragged.")
+	// Once out on the dock they are let go, and the shuttle may leave
+	var/turf/dock_spot = run.find_spot_off(stowaway, run.shuttle_turfs())
+	TEST_ASSERT_NOTNULL(dock_spot, "There is no floor off the strike shuttle to put a stowaway on.")
+	stowaway.forceMove(dock_spot)
+	first_brain.board_strike_shuttle()
+	TEST_ASSERT(first_body.pulling != stowaway, "A team member kept hold of a stowaway already off the shuttle.")
+	TEST_ASSERT_NULL(first_brain.evicting, "A team member did not let go of the stowaway it put off.")
 	TEST_ASSERT(run.ready_to_leave(), "The shuttle would not leave with its whole team aboard.")
 	qdel(run)
 	TEST_ASSERT(isnull(SSamas.strike_shuttle), "The strike shuttle was not cleared.")
