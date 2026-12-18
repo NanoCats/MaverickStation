@@ -18,6 +18,10 @@
 	var/player_count = 0
 	/// AMAS units among the headcount
 	var/amas_count = 0
+	/// Of those, how many are automatons
+	var/automaton_count = 0
+	/// Of those, how many are cyborgs
+	var/cyborg_count = 0
 	/// Answer -> how many players gave it
 	var/list/pref_counts = list()
 	/// Mean appetite of the players. 1 when nobody is playing.
@@ -142,6 +146,10 @@
 		var/datum/amas_brain/brain = amas_bodies[body]
 		headcount++
 		amas_count++
+		if(iscyborg(body))
+			cyborg_count++
+		else
+			automaton_count++
 		combat_weight += 1
 		read_gear(body, 1)
 		count_department(brain.job)
@@ -211,23 +219,11 @@
 
 /// Everything going wrong on the station right now
 /datum/smart_reactive_reading/proc/read_chaos(list/amas_bodies, datum/storyteller/smart_reactive/director)
-	// People: dead recently, down, badly hurt
+	// Crew: dead recently, down, badly hurt. People, automatons and cyborgs alike, player or AMAS.
 	for(var/mob/living/carbon/human/person as anything in GLOB.human_list)
-		if(QDELETED(person))
-			continue
-		var/turf/here = get_turf(person)
-		if(!here || !is_station_level(here.z))
-			continue
-		if(!person.client && !amas_bodies[person] && !person.mind)
-			continue
-		if(person.stat == DEAD)
-			if(person.timeofdeath && world.time - person.timeofdeath < SMART_REACTIVE_DEATH_MEMORY)
-				recent_deaths++
-			continue
-		if(person.stat >= SOFT_CRIT)
-			downed++
-		else if(person.health < person.maxHealth * 0.5)
-			hurt++
+		read_casualty(person, amas_bodies)
+	for(var/mob/living/silicon/robot/borg in GLOB.silicon_mobs)
+		read_casualty(borg, amas_bodies)
 
 	// Antagonists still alive
 	for(var/mob/living/antag as anything in GLOB.current_living_antags)
@@ -267,6 +263,24 @@
 	for(var/part in chaos_parts)
 		chaos_parts[part] = round(chaos_parts[part], 0.1)
 		chaos += chaos_parts[part]
+
+/// Counts one crew member who died recently, is down or is badly hurt
+/datum/smart_reactive_reading/proc/read_casualty(mob/living/body, list/amas_bodies)
+	if(QDELETED(body))
+		return
+	var/turf/here = get_turf(body)
+	if(!here || !is_station_level(here.z))
+		return
+	if(!body.client && !amas_bodies[body] && !body.mind)
+		return
+	if(body.stat == DEAD)
+		if(body.timeofdeath && world.time - body.timeofdeath < SMART_REACTIVE_DEATH_MEMORY)
+			recent_deaths++
+		return
+	if(body.stat >= SOFT_CRIT)
+		downed++
+	else if(body.health < body.maxHealth * 0.5)
+		hurt++
 
 /// Blue is the baseline. Amber means a real problem, red means full mobilization.
 /proc/smart_reactive_alert_chaos(level)
@@ -321,6 +335,11 @@
 		"headcount" = headcount,
 		"players" = player_count,
 		"amas" = amas_count,
+		"automatons" = automaton_count,
+		"cyborgs" = cyborg_count,
+		"event_population" = SSgamemode.active_crew,
+		"event_automatons" = SSgamemode.amas_automaton_crew,
+		"event_cyborgs" = SSgamemode.amas_cyborg_crew,
 		"prefs" = prefs,
 		"appetite" = round(appetite, 0.01),
 		"fighter_present" = fighter_present,

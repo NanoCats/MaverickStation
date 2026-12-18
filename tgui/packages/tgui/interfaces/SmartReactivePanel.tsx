@@ -27,6 +27,11 @@ type Reading = {
   headcount: number;
   players: number;
   amas: number;
+  automatons: number;
+  cyborgs: number;
+  event_population: number;
+  event_automatons: number;
+  event_cyborgs: number;
   prefs: PrefCount[];
   appetite: number;
   fighter_present: boolean;
@@ -208,7 +213,16 @@ const Crew = (props: { reading: Reading }) => {
     <Section title={`Crew (read ${reading.taken_ago}s ago)`}>
       <LabeledList>
         <LabeledList.Item label="Headcount">
-          {reading.headcount} ({reading.players} players, {reading.amas} AMAS)
+          {reading.headcount} ({reading.players} players,{' '}
+          {reading.automatons} automatons, {reading.cyborgs} cyborgs)
+        </LabeledList.Item>
+        <LabeledList.Item label="Event population">
+          {reading.event_population} (
+          {reading.event_population -
+            reading.event_automatons -
+            reading.event_cyborgs}{' '}
+          players, {reading.event_automatons} automatons,{' '}
+          {reading.event_cyborgs} cyborgs)
         </LabeledList.Item>
         <LabeledList.Item label="Appetite">
           {reading.appetite}

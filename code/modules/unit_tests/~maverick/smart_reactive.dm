@@ -130,9 +130,11 @@
 /datum/unit_test/smart_reactive_counts_jobless
 
 /datum/unit_test/smart_reactive_counts_jobless/Run()
-	var/turf/here = run_loc_floor_bottom_left
-	if(!is_station_level(here.z))
-		return // The test area is off the station on this map, so the station check would fail for everyone
+	// The test room is on its own level, off the station, so this test works on a real station floor
+	var/turf/open/here = get_safe_random_station_turf_equal_weight()
+	if(isnull(here))
+		TEST_NOTICE(src, "This map has no safe station floor, so the jobless headcount was not checked.")
+		return
 	var/mob/living/carbon/human/consistent/jobless = allocate(/mob/living/carbon/human/consistent, here)
 	TEST_ASSERT(smart_reactive_is_crew(jobless), "A person with no mind was left out of the headcount.")
 	jobless.mind_initialize()
