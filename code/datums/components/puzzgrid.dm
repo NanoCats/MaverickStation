@@ -107,21 +107,27 @@
 	var/list/current_selected_answers = selected_answers
 	selected_answers = list()
 
-	search_group:
-		for (var/datum/puzzgrid_group/puzzgrid_group in (puzzgrid.groups - solved_groups))
-			for (var/selected_answer in current_selected_answers)
-				if (!(selected_answer in puzzgrid_group.answers))
-					continue search_group
+	// MAVERICK EDIT - BYOND 516.1690 rejects continue to an outer loop label; the "search_group" label went with it, so this loop sits one tab left
+	for (var/datum/puzzgrid_group/puzzgrid_group in (puzzgrid.groups - solved_groups))
+		// MAVERICK EDIT BEGIN - BYOND 516.1690 rejects continue to an outer loop label
+		var/group_matches = TRUE
+		for (var/selected_answer in current_selected_answers)
+			if (!(selected_answer in puzzgrid_group.answers))
+				group_matches = FALSE
+				break
+		if (!group_matches)
+			continue
+		// MAVERICK EDIT END
 
-			// This group has the right answers
-			solved_groups += puzzgrid_group
+		// This group has the right answers
+		solved_groups += puzzgrid_group
 
-			if (solved_groups.len == puzzgrid.groups.len - 1)
-				on_victory()
-			else
-				update_static_data_for_all_viewers()
+		if (solved_groups.len == puzzgrid.groups.len - 1)
+			on_victory()
+		else
+			update_static_data_for_all_viewers()
 
-			return TRUE
+		return TRUE
 
 	COOLDOWN_START(src, wrong_group_select_cooldown, 0.2 SECONDS)
 

@@ -154,14 +154,20 @@
 				if(forced_z)
 					target_z = forced_z
 				if(current_pick.always_spawn_with) //If the ruin has part below, make sure that z exists.
+					var/retry_placement = FALSE // MAVERICK EDIT - BYOND 516.1690 rejects continue to an outer loop label
 					for(var/v in current_pick.always_spawn_with)
 						if(current_pick.always_spawn_with[v] == PLACE_BELOW)
 							var/turf/T = locate(1,1,target_z)
 							if(!GET_TURF_BELOW(T))
 								if(forced_z)
-									continue outer
+									// MAVERICK EDIT BEGIN - BYOND 516.1690 rejects continue to an outer loop label
+									retry_placement = TRUE
+									break
+									// MAVERICK EDIT END
 								else
 									break outer
+					if(retry_placement) // MAVERICK EDIT - BYOND 516.1690 rejects continue to an outer loop label
+						continue
 
 				placed_turf = current_pick.try_to_place(target_z,whitelist_typecache,forced_turf,clear_below)
 				if(!placed_turf)

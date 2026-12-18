@@ -12,7 +12,7 @@ Traps that cost earlier sessions time. Each line says what to do instead.
 - **Mob stat names changed upstream.** `stat` is `STABLE`, `SOFT_CRIT`, `HARD_CRIT` or `DEAD` (`code/__DEFINES/stat.dm`). `CONSCIOUS` does not exist as a stat value. Using an old name in a behaviour tree JSON caused the bileworm runtime (PR #108).
 - **List operators work on elements.** `a += b` adds b's elements when b is a list. To store a list inside a list, write `a += list(b)`, and remove it with `a -= list(b)` (see `watchdogs/materials.dm` on the playtest branch).
 - **`as anything` skips the type filter** in a `for` loop. Use it only when every element is the right type. Lint rejects it on typeless loops and on built-in procs.
-- **`var/static/list/x`**, not `var/list/static/x` (lint). A static list built from `NAMEOF_STATIC` hit the BYOND 516 miscompile; see BF-3 in `maverick/notes/known-issues.md`.
+- **`var/static/list/x`**, not `var/list/static/x` (lint). The false "invalid variable" errors once blamed on `NAMEOF_STATIC` were BF-3, a BYOND 516.1689 bug fixed in 516.1690 (Maverick pins 516.1692); see `maverick/notes/known-issues.md`.
 
 ## Signals, references and deletion
 
