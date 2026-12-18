@@ -219,16 +219,28 @@
 
 /// Cable AMAS lays on a tiled floor goes under the tiles, and only shows on bare plating
 /datum/unit_test/amas_cable_under_tiles
+	/// Turfs this test changed, with the type to put back.
+	var/list/changed_turfs = list()
+
+/datum/unit_test/amas_cable_under_tiles/Destroy()
+	for(var/turf/changed as anything in changed_turfs)
+		changed.ChangeTurf(changed_turfs[changed])
+	changed_turfs.Cut()
+	return ..()
+
+/// Swaps a turf for the test and remembers what to put back.
+/datum/unit_test/amas_cable_under_tiles/proc/swap_turf(turf/target, new_type)
+	if(!(target in changed_turfs))
+		changed_turfs[target] = target.type
+	return target.ChangeTurf(new_type)
 
 /datum/unit_test/amas_cable_under_tiles/Run()
-	var/turf/open/floor/tiled = run_loc_floor_bottom_left
-	if(tiled.underfloor_accessibility >= UNDERFLOOR_VISIBLE)
-		tiled = tiled.ChangeTurf(/turf/open/floor/iron)
+	var/turf/open/floor/tiled = get_step(run_loc_floor_bottom_left, NORTH)
+	tiled = swap_turf(tiled, /turf/open/floor/iron)
 	var/obj/structure/cable/hidden = amas_lay_cable(tiled, CABLE_LAYER_2)
 	allocated += hidden
 	TEST_ASSERT(hidden.invisibility >= INVISIBILITY_MAXIMUM, "Cable laid on a tiled floor sat on top of the tiles.")
-	var/turf/open/floor/bare = run_loc_floor_top_right.ChangeTurf(/turf/open/floor/plating)
+	var/turf/open/floor/bare = swap_turf(get_step(run_loc_floor_bottom_left, EAST), /turf/open/floor/plating)
 	var/obj/structure/cable/shown = amas_lay_cable(bare, CABLE_LAYER_2)
 	allocated += shown
 	TEST_ASSERT(shown.invisibility < INVISIBILITY_MAXIMUM, "Cable laid on bare plating was hidden.")
-	bare.ChangeTurf(/turf/open/floor/iron)
