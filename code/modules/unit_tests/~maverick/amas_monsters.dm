@@ -153,6 +153,15 @@
 	think(brain)
 	TEST_ASSERT(victim.get_oxy_loss() > oxy_before, "The voidwalker did not hit someone awake next to it.")
 
+	// Someone who does not breathe, like a synth, gets hit for real instead of choked
+	ADD_TRAIT(victim, TRAIT_NOBREATH, TRAIT_SOURCE_UNIT_TESTS)
+	TEST_ASSERT(!amas_can_be_choked(victim), "Someone who does not breathe still counted as someone the voidwalker could choke.")
+	var/brute_before = victim.get_brute_loss()
+	think(brain)
+	TEST_ASSERT(victim.get_brute_loss() > brute_before, "The voidwalker did not hit someone who does not breathe for real damage.")
+	REMOVE_TRAIT(victim, TRAIT_NOBREATH, TRAIT_SOURCE_UNIT_TESTS)
+	victim.set_brute_loss(0)
+
 	// Down, but on the floor: it drags them out to space, one step past them
 	victim.set_oxy_loss(0)
 	victim.Unconscious(2 MINUTES)
@@ -196,10 +205,89 @@
 	TEST_ASSERT_NULL(brain.prey_ref, "A badly hurt voidwalker kept after its prey.")
 	TEST_ASSERT(length(brain.path), "A badly hurt voidwalker did not head for space.")
 
+	// Out in space, it looks for somewhere well away from the fight, and a spot by the station or close by will not do
+	TEST_ASSERT(!brain.is_hideout(floor_at(0, 4), 1, floor_at(4, 2)), "A spot a few tiles from the fight counted as a place to hide and heal.")
+	TEST_ASSERT(!brain.is_hideout(floor_at(4, 4), 1, floor_at(0, 0)), "A spot on the station floor counted as a place to hide and heal.")
+
+	// Ghosts can find and follow it, though nobody plays it
+	var/datum/orbit_menu/menu = new
+	var/datum/point_of_interest/mob_poi/poi = new(walker)
+	TEST_ASSERT(menu.validate_mob_poi(poi), "Ghosts could not find the wild voidwalker in the orbit menu.")
+	qdel(poi)
+	qdel(menu)
+
 /datum/unit_test/amas_wild_voidwalker/Destroy()
 	for(var/turf/spot as anything in spaced)
 		spot.ChangeTurf(spaced[spot])
 	spaced = null
+	return ..()
+
+/// A wild voidwalker with nobody by a window turns the hull next to them into glass, and the windows it passed through
+/// firm up again even if it dies before they do
+/datum/unit_test/amas_wild_voidwalker_breach
+	/// Turfs the test changed, to put back
+	var/list/changed = list()
+
+/datum/unit_test/amas_wild_voidwalker_breach/proc/floor_at(dx, dy)
+	return locate(run_loc_floor_bottom_left.x + dx, run_loc_floor_bottom_left.y + dy, run_loc_floor_bottom_left.z)
+
+/datum/unit_test/amas_wild_voidwalker_breach/proc/change(dx, dy, new_type)
+	var/turf/spot = floor_at(dx, dy)
+	if(!changed[spot])
+		changed[spot] = spot.type
+	return spot.ChangeTurf(new_type)
+
+/datum/unit_test/amas_wild_voidwalker_breach/Run()
+	// A wall down column 3 with space outside it in column 4
+	for(var/dy in 0 to 4)
+		change(3, dy, /turf/closed/wall)
+		change(4, dy, /turf/open/space)
+	var/mob/living/carbon/human/victim = allocate(/mob/living/carbon/human/consistent, floor_at(2, 2))
+	var/mob/living/basic/voidwalker/wild/walker = allocate(/mob/living/basic/voidwalker/wild, floor_at(2, 1))
+	var/datum/ai_controller/basic_controller/wild_monster/voidwalker/brain = walker.ai_controller
+	walker.can_do_abductions = TRUE
+	walker.conversions_remaining = 1
+	COOLDOWN_RESET(walker, wall_conversion)
+
+	// Nobody is by a window, but it can break through the hull next to them
+	TEST_ASSERT(brain.can_breach(), "The test could not ready the voidwalker to turn a wall into glass.")
+	TEST_ASSERT_NULL(brain.space_near(get_turf(victim), AMAS_VOIDWALKER_EXIT_RANGE), "The test room let the voidwalker reach space without breaking a wall.")
+	TEST_ASSERT_EQUAL(brain.pick_prey(), victim, "The voidwalker did not pick someone it could reach by breaking the hull.")
+	TEST_ASSERT(istype(brain.breach_wall, /turf/closed/wall) && brain.outside_of(brain.breach_wall), "The voidwalker did not pick a hull wall to break through, it picked [brain.breach_wall].")
+
+	// Beside the wall, it turns it to glass
+	var/turf/closed/wall/target = floor_at(3, 1)
+	brain.breach_wall = target
+	brain.prey_ref = WEAKREF(victim)
+	brain.hunting_since = world.time
+	brain.next_prey_scan = world.time + 1 MINUTES
+	walker.next_move = 0
+	brain.think()
+	TEST_ASSERT(brain.converting, "A voidwalker beside the hull wall did not start turning it into glass.")
+	var/waited = 0
+	while(brain.converting && waited++ < 150)
+		sleep(1)
+	TEST_ASSERT(!brain.converting, "The voidwalker never finished turning the wall into glass.")
+	TEST_ASSERT(locate(/obj/structure/window) in floor_at(3, 1), "The voidwalker did not leave a window where the wall was.")
+	TEST_ASSERT_NULL(brain.breach_wall, "The voidwalker kept the wall it already broke as its target.")
+
+	// It passes through a window, which goes soft, then dies before it firms up. The window still firms up.
+	var/obj/structure/window/window = locate(/obj/structure/window) in floor_at(3, 1)
+	var/datum/component/glass_passer/passer = walker.GetComponent(/datum/component/glass_passer)
+	TEST_ASSERT_NOTNULL(passer, "The voidwalker cannot pass through glass.")
+	passer.blomperize(window)
+	TEST_ASSERT(!window.density, "A window the voidwalker passed through did not go soft.")
+	qdel(walker)
+	maverick_firm_up_glass_ref(REF(window))
+	TEST_ASSERT(window.density, "A window stayed soft after the voidwalker that passed through it was gone.")
+
+/datum/unit_test/amas_wild_voidwalker_breach/Destroy()
+	for(var/turf/spot as anything in changed)
+		for(var/obj/structure/thing in spot)
+			if(istype(thing, /obj/structure/window) || istype(thing, /obj/structure/grille))
+				qdel(thing)
+		spot.ChangeTurf(changed[spot])
+	changed = null
 	return ..()
 
 /// The cheat panel's standby box halts the storyteller and holds scheduled events, and unticking it rearms them
