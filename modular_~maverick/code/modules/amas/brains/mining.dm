@@ -45,6 +45,12 @@
 	var/mining_points = 0
 	/// world.time we may set out for lavaland again after a trip that ended badly
 	var/next_trip_at = 0
+	/// Ore handed in at the redemption machine this round
+	var/ore_delivered = 0
+	/// Trips to lavaland and back this round
+	var/trips_done = 0
+	/// Why the last trip ended
+	var/last_return_reason
 	/// The last creature we logged going after, so it is logged once
 	var/datum/weakref/last_logged_prey
 
@@ -267,9 +273,12 @@
 		return
 	worker.visible_message(span_notice("[worker] empties [worker.p_their()] ore satchel into [redemption]."))
 	brain.log_activity("Delivered [delivered] ore to [get_area_name(redemption, TRUE)].")
+	brain.note_progress("Delivered [delivered] ore")
 	// Claim the points our own ore earned, the way a miner swipes their ID, to spend on accelerator upgrades
 	var/datum/amas_brain/mining/miner = brain
 	var/earned = round(redemption.points - points_before)
+	if(istype(miner))
+		miner.ore_delivered += delivered
 	if(istype(miner) && earned > 0)
 		redemption.points -= earned
 		miner.mining_points += earned
@@ -371,6 +380,8 @@ GLOBAL_LIST_INIT(amas_miner_modkits, list(
 	var/send_to
 	/// The rock we are drilling, kept until it is gone so a timed dig always works on the same rock
 	var/turf/closed/mineral/dig_spot
+	/// The floor tile we drill dig_spot from
+	var/turf/dig_stand
 	/// When we reached lavaland
 	var/arrived_at
 	/// Set once the satchel refused more ore
@@ -390,6 +401,7 @@ GLOBAL_LIST_INIT(amas_miner_modkits, list(
 
 /datum/amas_task/mining_trip/Destroy()
 	dig_spot = null
+	dig_stand = null
 	line_tried = null
 	retreat_spot = null
 	return ..()
@@ -440,6 +452,17 @@ GLOBAL_LIST_INIT(amas_miner_modkits, list(
 	if(!istype(miner))
 		return TRUE
 	return world.time - miner.last_hit_at > 1 SECONDS
+
+/// A trip runs long by design, but a trip that digs nothing and gets nowhere is stuck
+/datum/amas_task/mining_trip/watches_progress()
+	return TRUE
+
+/// Riding or waiting for the shuttle and sitting out a storm take as long as they take
+/datum/amas_task/mining_trip/is_waiting()
+	return sheltering || (leg != TRIP_MINING && travel_action == TRAVEL_WAIT)
+
+/datum/amas_task/mining_trip/action_key()
+	return "[leg]|[travel_action]|[send_to]|[REF(target)]"
 
 /// When this lavaland stay began. Only mining brains remember it across tasks.
 /datum/amas_task/mining_trip/proc/get_lavaland_since()
@@ -524,6 +547,7 @@ GLOBAL_LIST_INIT(amas_miner_modkits, list(
 			miner.lavaland_since = null
 		arrived_at = get_lavaland_since()
 		brain.log_activity("Arrived at the lavaland outpost.")
+		brain.note_progress("Arrived at the lavaland outpost")
 	if(leg == TRIP_MINING)
 		var/reason = get_return_reason()
 		if(isnull(reason) && shelter_from_storm())
@@ -546,14 +570,14 @@ GLOBAL_LIST_INIT(amas_miner_modkits, list(
 				target = dig_spot
 				work_time = AMAS_MINER_DIG_TIME
 				return
-			reason = "no rock left to drill near the outpost"
+			reason = "no rock left in reach of the outpost"
 		return_reason = reason
 		brain.log_activity("Heading home: [reason].")
 		dig_spot = null
 		var/datum/amas_brain/mining/miner = brain
 		if(istype(miner))
 			miner.digging_at = null
-			if(reason == "damaged" || reason == "no rock left to drill near the outpost")
+			if(reason == "damaged" || reason == "no rock left in reach of the outpost")
 				miner.next_trip_at = world.time + AMAS_MINER_TRIP_COOLDOWN
 		leg = TRIP_INBOUND
 	if(leg == TRIP_INBOUND)
@@ -565,9 +589,12 @@ GLOBAL_LIST_INIT(amas_miner_modkits, list(
 					set_travel(get_turf(outpost), TRAVEL_WAIT, null, "Waiting at the outpost dock for a ride home")
 			return
 		brain.log_activity("Back on the station with [brain.get_ore_load()] ore.")
+		brain.note_progress("Back on the station with [brain.get_ore_load()] ore")
 		var/datum/amas_brain/mining/miner = brain
 		if(istype(miner))
 			miner.lavaland_since = null
+			miner.trips_done++
+			miner.last_return_reason = return_reason
 		leg = TRIP_DONE
 		target = null
 
@@ -734,43 +761,30 @@ GLOBAL_LIST_INIT(amas_miner_modkits, list(
 	return null
 
 /**
- * The next rock to drill near the outpost: the closest one we can stand next to, ore or not, the way a miner strip mines.
- * Rock with ore showing wins a tie. Gibtonite and reinforced rock are left alone, and so is rock near another miner,
- * so two miners never work the same tunnel and block each other in it.
+ * The next rock to drill: the best one on the mining frontier, the rock a miner can stand next to from the outpost.
+ * Also notes the floor tile to drill it from, which is where the miner walks to.
  */
 /datum/amas_task/mining_trip/proc/pick_dig_spot()
+	dig_stand = null
 	var/obj/docking_port/stationary/outpost = amas_find_dock(AMAS_MINING_AWAY_DOCK)
 	var/mob/living/body = brain.body
 	if(isnull(outpost) || outpost.z != body.z)
 		return null
+	var/datum/amas_mining_frontier/frontier = SSamas.mining_frontier(body.z, get_turf(outpost))
+	if(isnull(frontier))
+		return null
 	var/datum/amas_brain/mining/miner = brain
 	var/list/others = istype(miner) ? miner.other_miner_spots() : list()
-	var/list/candidates = list()
-	for(var/turf/closed/mineral/rock in RANGE_TURFS(AMAS_MINER_RANGE, get_turf(outpost)))
-		if(istype(rock, /turf/closed/mineral/gibtonite) || istype(rock, /turf/closed/mineral/strong))
-			continue
-		if(brain.skip_until[REF(rock)] > world.time)
-			continue
-		var/crowded = FALSE
-		for(var/turf/other_spot as anything in others)
-			if(get_dist(other_spot, rock) <= AMAS_MINER_SPACING)
-				crowded = TRUE
-				break
-		if(crowded || !amas_rock_is_exposed(rock, body))
-			continue
-		var/score = get_dist(body, rock) * 2
-		if(rock.mineral_type && rock.mineral_amt > 0)
-			score--
-		candidates[rock] = score
-	// Closest first, and only the closest few get the costly reachability check
-	sortTim(candidates, GLOBAL_PROC_REF(cmp_numeric_asc), associative = TRUE)
-	var/checked = 0
-	for(var/turf/closed/mineral/rock as anything in candidates)
-		if(brain.is_reachable(rock))
-			return rock
-		brain.skip_until[REF(rock)] = world.time + 1 MINUTES
-		if(++checked >= 10)
-			break
+	var/list/choice = frontier.pick_for(brain, others)
+	if(isnull(choice))
+		return null
+	dig_stand = choice[2]
+	return choice[1]
+
+/// The miner walks to the floor it drills from, not to whichever side of the rock its path happens to reach first
+/datum/amas_task/mining_trip/interaction_spot(atom/thing)
+	if(thing == dig_spot && dig_stand)
+		return dig_stand
 	return null
 
 /// Ore that plain rock sometimes turns up while a mining unit strip mines, by weight. Lavaland's own ore spread, less gibtonite.
@@ -808,8 +822,10 @@ GLOBAL_LIST_INIT(amas_strip_mining_finds, list(
 		return
 	switch(travel_action)
 		if(TRAVEL_BOARD)
-			if(get_turf(worker) != target)
-				worker.Move(target, get_dir(worker, target))
+			if(get_turf(worker) != target && !worker.Move(target, get_dir(worker, target)))
+				// Someone or something is on that spot: try another one aboard instead of walking into it again
+				brain.skip_until[REF(target)] = world.time + 20 SECONDS
+				brain.log_activity("Could not step aboard at [AREACOORD(target)], trying another spot.")
 		if(TRAVEL_SEND)
 			var/obj/machinery/computer/shuttle/console = target
 			var/result = console.send_shuttle(send_to, worker)
@@ -819,6 +835,7 @@ GLOBAL_LIST_INIT(amas_strip_mining_finds, list(
 				if(send_to == AMAS_MINING_AWAY_DOCK)
 					worker.say(brain.amas_line("mining_depart"))
 				brain.log_activity("Sent the mining shuttle toward [send_to == AMAS_MINING_HOME_DOCK ? "the station" : "the lavaland outpost"].")
+				brain.note_progress("Sent the mining shuttle")
 				log_game("AMAS: [worker.real_name] sent the mining shuttle toward [send_to] using [console] at [AREACOORD(console)].")
 			travel_action = TRAVEL_WAIT
 
@@ -879,7 +896,13 @@ GLOBAL_LIST_INIT(amas_strip_mining_finds, list(
 		var/obj/item/stack/ore/found_type = pick_weight(GLOB.amas_strip_mining_finds)
 		var/obj/item/stack/ore/found = new found_type(rock, rand(1, 3))
 		brain.log_activity("Turned up [found.amount] [found.name] in plain rock.")
+	var/turf/rock_turf = rock
 	rock.gets_drilled(worker)
+	var/datum/amas_mining_frontier/frontier = SSamas.mining_frontiers["[rock_turf.z]"]
+	if(frontier)
+		frontier.opened(rock_turf)
+		frontier.dug++
+	brain.note_progress("Drilled rock at [rock_turf.x], [rock_turf.y]")
 	if(iscyborg(worker))
 		var/mob/living/silicon/robot/unit = worker
 		unit.cell?.use(unit.cell.maxcharge * 0.005)

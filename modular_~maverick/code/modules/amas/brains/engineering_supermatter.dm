@@ -644,6 +644,9 @@ GLOBAL_LIST_EMPTY(amas_emitter_rooms)
 /datum/amas_task/start_engine/can_keep_working()
 	return !QDELETED(crystal)
 
+/datum/amas_task/start_engine/action_key()
+	return "[step]|[REF(target)]|[REF(firing_spot)]|[firing_dir]|[REF(reflector_spot)]|[turn_to]|[REF(port_for_canister)]"
+
 /datum/amas_task/start_engine/describe()
 	switch(step)
 		if(ENGINE_STEP_FETCH_EMITTER, ENGINE_STEP_PLACE_EMITTER)

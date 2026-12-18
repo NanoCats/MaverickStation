@@ -406,6 +406,9 @@
 		finish_task()
 		return
 
+	if(check_stall())
+		return
+
 	check_pending_callout()
 
 	if(check_better_task())
@@ -438,15 +441,23 @@
 /// Works a job that takes time. A person walking off, a shove or a stun cuts it short and the task is tried again later.
 /datum/amas_brain/proc/do_timed_job(datum/amas_task/task)
 	working = TRUE
+	// What this wait is for. Checking the task afterwards can plan its next step, and that step gets its own wait.
+	var/action = task.action_key()
 	task.start_job(body)
 	var/finished = do_after(body, task.work_time, task.target, timed_action_flags = IGNORE_HELD_ITEM, extra_checks = CALLBACK(task, TYPE_PROC_REF(/datum/amas_task, can_keep_working)))
 	working = FALSE
 	if(QDELETED(src) || QDELETED(task) || task != current_task)
 		return
 	if(finished && task.still_needed())
+		if(task.action_key() != action)
+			log_activity("Plan changed while working: now [task.describe()].")
+			return
 		task.do_job(body)
 		// A job in stages, like carrying a body, keeps going until it is no longer needed
 		if(task.continuous && task.still_needed())
+			// Moving on to a new stage is progress for a job made of different stages, never the same stage again
+			if(task.steps_count_as_progress && task.action_key() != action)
+				note_progress("[capitalize(task.describe())]")
 			return
 	finish_task()
 
@@ -608,6 +619,7 @@
 	end_task()
 	task.ordered = ordered
 	current_task = task
+	task_started_at = world.time
 	reported_idle = FALSE
 	set_doing("[capitalize(task.describe())] ([get_reason()])")
 
@@ -641,6 +653,8 @@
 /datum/amas_brain/proc/finish_task()
 	if(current_task)
 		log_activity("Done: [current_task.describe()].")
+		if(current_task.watches_progress())
+			note_progress("Done: [current_task.describe()]")
 		give_ups_in_a_row = 0
 		times_stranded = 0
 		note_finished(current_task)
@@ -696,7 +710,7 @@
 		return
 	stop_moving()
 	// A machine behind a window or a desk: walk to a side we can work it from, not just any tile next to it
-	var/turf/reach_from = amas_reach_spot(target, body)
+	var/turf/reach_from = current_task?.interaction_spot(target) || amas_reach_spot(target, body)
 	path_for = target
 	move_loop = GLOB.move_manager.jps_move(body,
 		reach_from || target,
@@ -926,6 +940,18 @@
 /datum/amas_task/proc/can_keep_working()
 	return TRUE
 
+/**
+ * What the body is about to do, as a key: the target, plus the step for a task in stages.
+ * A timed job is done only if this is the same after the wait as before it, so a task that plans a new step while
+ * it checks itself never finishes that new step on the old step's wait.
+ */
+/datum/amas_task/proc/action_key()
+	return REF(target)
+
+/// The tile the body should stand on to work this target, when the job cares which side it works from. Null lets the path pick.
+/datum/amas_task/proc/interaction_spot(atom/thing)
+	return null
+
 /// Called every tick before the body walks to the target. Return TRUE if the task acted from where the body stands, so it does not walk this tick.
 /datum/amas_task/proc/act_from_range(mob/living/worker)
 	return FALSE
@@ -967,6 +993,7 @@
 /// Called when we take a job on our own. A big job is called out on the department radio, once per job, the way an engineer says "I've got the SM".
 /datum/amas_brain/proc/took_task(datum/amas_task/task)
 	pending_callout = null
+	task_started_at = world.time
 	if(isnull(task.callout_line()))
 		return
 	// Said on arrival, not from across the station, so the radio call means someone is actually there

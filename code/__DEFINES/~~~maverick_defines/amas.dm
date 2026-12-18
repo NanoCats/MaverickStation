@@ -97,6 +97,14 @@
 #define AMAS_MINER_GRUDGE_TIME (30 SECONDS)
 /// A mining unit heads home once its health drops below this share of its maximum
 #define AMAS_MINER_RETURN_HEALTH 0.7
+/// How many steps from the outpost dock the mining frontier reaches. Keeps the walk home short enough for a damaged or drained miner.
+#define AMAS_MINER_FRONTIER_STEPS 60
+/// The most floor tiles the mining frontier keeps track of, so the spread over open plains stays cheap
+#define AMAS_MINER_FRONTIER_TILES 6000
+/// How often the mining frontier is worked out from scratch, to catch rock dug or floor built by anyone else
+#define AMAS_MINER_FRONTIER_REFRESH (10 MINUTES)
+/// How many steps further a miner walks for rock with ore showing over plain rock
+#define AMAS_MINER_ORE_PREFERENCE 8
 /// How long fitting a new refactory into a downed protean's suit takes
 #define AMAS_RECORE_TIME (10 SECONDS)
 /// How long AMAS waits before looking for a refactory again after finding none
@@ -677,3 +685,12 @@
 #define AMAS_SHIELD_SAT_AIRLOCK_REFRESH (10 MINUTES)
 /// How many steps the launch at an airlock may fail before the engineer gives up on that satellite for a while
 #define AMAS_SHIELD_SAT_TRIES 8
+
+/// How long a unit may hold a job with nothing to show for it before it counts as stuck
+#define AMAS_STALL_TIME (3 MINUTES)
+/// How long a unit leaves a job alone after getting stuck on it, four times that the second time
+#define AMAS_STALL_SKIP_TIME (2 MINUTES)
+/// How long without getting stuck before a unit's step back wears off
+#define AMAS_STALL_FORGIVE_TIME (10 MINUTES)
+/// The step back at which a stuck unit heads to its post and tells the admins
+#define AMAS_STALL_REPORT 3
