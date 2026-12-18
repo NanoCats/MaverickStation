@@ -329,6 +329,9 @@
 
 /datum/amas_brain/process(seconds_per_tick)
 	if(working)
+		// A live beam is no place to finish a job: stepping out breaks off the work, as it would for anyone
+		if(SSamas.beam_hazards[get_turf(body)])
+			check_beam()
 		return
 	if(move_loop)
 		if(waiting_on_path())
@@ -373,6 +376,9 @@
 		return
 
 	if(put_out_fire())
+		return
+
+	if(check_beam())
 		return
 
 	if(climb_in())
@@ -1061,6 +1067,10 @@
 	var/blocked_side = FALSE
 	for(var/turf/spot as anything in RANGE_TURFS(1, target_turf))
 		if(spot == target_turf || !isopenturf(spot) || spot.is_blocked_turf(exclude_mobs = TRUE))
+			continue
+		// Nobody stands in a live emitter beam to work
+		if(SSamas.beam_hazards[spot])
+			blocked_side = TRUE
 			continue
 		if(spot.Adjacent(target))
 			good += spot

@@ -395,6 +395,7 @@
 #include "~maverick\amas_objectives.dm"
 #include "~maverick\amas_obstructions.dm"
 #include "~maverick\amas_off_duty.dm"
+#include "~maverick\amas_playtest25.dm"
 #include "~maverick\amas_response.dm"
 #include "~maverick\amas_review.dm"
 #include "~maverick\amas_run5.dm"

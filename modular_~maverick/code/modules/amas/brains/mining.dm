@@ -6,6 +6,7 @@
 #define TRAVEL_WAIT 1
 #define TRAVEL_BOARD 2
 #define TRAVEL_SEND 3
+#define TRAVEL_DISEMBARK 4
 
 /// The shuttle id and dock ids mining units travel with
 #define AMAS_MINING_SHUTTLE "mining"
@@ -662,8 +663,18 @@ GLOBAL_LIST_INIT(amas_miner_modkits, list(
 	var/shuttle_idle = shuttle.mode == SHUTTLE_IDLE
 	var/aboard = (get_area(body) in shuttle.shuttle_areas)
 
-	if(body.z == destination.z && (!aboard || docked_at == dock_id))
+	if(body.z == destination.z && !aboard)
 		return TRUE
+
+	// Docked where we are going: arriving is not the same as getting off. Step off before the trip counts as done.
+	if(aboard && body.z == destination.z && docked_at == dock_id)
+		var/turf/exit = find_exit(shuttle, destination)
+		if(exit)
+			set_travel(exit, TRAVEL_DISEMBARK, null, "Getting off the mining shuttle")
+		else
+			// The dock's airlock is still cycling, or someone stands in the way: wait aboard and look again
+			set_travel(get_turf(body), TRAVEL_WAIT, null, "Waiting to get off the mining shuttle")
+		return FALSE
 
 	if(aboard)
 		if(shuttle_idle && docked_at != dock_id)
@@ -746,6 +757,25 @@ GLOBAL_LIST_INIT(amas_miner_modkits, list(
 				closest = floor
 	return closest
 
+/**
+ * Where to step off the docked shuttle: the closest open floor off it near the dock that we can reach. Its airlock
+ * may still be cycling, in which case the route waits on the door like anyone would.
+ */
+/datum/amas_task/mining_trip/proc/find_exit(obj/docking_port/mobile/shuttle, obj/docking_port/stationary/dock)
+	var/mob/living/body = brain.body
+	var/turf/closest
+	var/closest_distance = INFINITY
+	for(var/turf/open/floor in RANGE_TURFS(AMAS_MINER_EXIT_RANGE, get_turf(body)))
+		if(isspaceturf(floor) || (get_area(floor) in shuttle.shuttle_areas))
+			continue
+		if(floor.is_blocked_turf(exclude_mobs = FALSE) || !amas_turf_is_safe(floor, body) || !brain.is_reachable(floor))
+			continue
+		var/distance = get_dist(body, floor)
+		if(distance < closest_distance)
+			closest_distance = distance
+			closest = floor
+	return closest
+
 /// Why the unit should stop mining and head home, or null to keep going
 /datum/amas_task/mining_trip/proc/get_return_reason()
 	var/mob/living/body = brain.body
@@ -821,11 +851,11 @@ GLOBAL_LIST_INIT(amas_strip_mining_finds, list(
 		dig(worker)
 		return
 	switch(travel_action)
-		if(TRAVEL_BOARD)
+		if(TRAVEL_BOARD, TRAVEL_DISEMBARK)
 			if(get_turf(worker) != target && !worker.Move(target, get_dir(worker, target)))
 				// Someone or something is on that spot: try another one aboard instead of walking into it again
 				brain.skip_until[REF(target)] = world.time + 20 SECONDS
-				brain.log_activity("Could not step aboard at [AREACOORD(target)], trying another spot.")
+				brain.log_activity("Could not step [travel_action == TRAVEL_DISEMBARK ? "off the shuttle" : "aboard"] at [AREACOORD(target)], trying another spot.")
 		if(TRAVEL_SEND)
 			var/obj/machinery/computer/shuttle/console = target
 			var/result = console.send_shuttle(send_to, worker)
@@ -928,6 +958,7 @@ GLOBAL_LIST_INIT(amas_strip_mining_finds, list(
 #undef TRAVEL_WAIT
 #undef TRAVEL_BOARD
 #undef TRAVEL_SEND
+#undef TRAVEL_DISEMBARK
 #undef AMAS_MINING_SHUTTLE
 #undef AMAS_MINING_HOME_DOCK
 #undef AMAS_MINING_AWAY_DOCK

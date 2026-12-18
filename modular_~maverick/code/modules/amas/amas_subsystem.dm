@@ -53,6 +53,7 @@ SUBSYSTEM_DEF(amas)
 	RegisterSignal(SSsecurity_level, COMSIG_SECURITY_LEVEL_CHANGED, PROC_REF(on_alert_changed))
 	watch_station_alarms()
 	start_canary()
+	addtimer(CALLBACK(src, PROC_REF(watch_beams)), AMAS_BEAM_WATCH_TIME, TIMER_LOOP)
 	return SS_INIT_SUCCESS
 
 /datum/controller/subsystem/amas/proc/on_round_starting()

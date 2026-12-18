@@ -31,8 +31,9 @@
 		if(SHUTTLE_ESCAPE)
 			return shuttle
 		if(SHUTTLE_DOCKED, SHUTTLE_IGNITING)
-			var/obj/docking_port/stationary/dock = shuttle.get_docked()
-			if(dock?.shuttle_id == "emergency_home")
+			// Landed at the station, wherever on it. Some shuttles land somewhere of their own choosing and hand the
+			// station's dock back once they are down, so the dock is no guide to where the shuttle is.
+			if(is_station_level(shuttle.z) && !is_reserved_level(shuttle.z))
 				return shuttle
 	return null
 
@@ -266,6 +267,10 @@ GLOBAL_LIST_INIT(amas_infirmary_fittings, typecacheof(list(
 			patients += patient
 	return patients
 
+/datum/amas_brain
+	/// Why this unit could not get aboard the docked shuttle, for its status, or null
+	var/evac_problem
+
 /**
  * Called every tick after the danger scans. While the shuttle is docked, anything we were doing that can wait
  * makes way for getting aboard. A fight, an arrest or a patient on the shuttle carries on.
@@ -273,6 +278,7 @@ GLOBAL_LIST_INIT(amas_infirmary_fittings, typecacheof(list(
 /datum/amas_brain/proc/check_evac()
 	var/obj/docking_port/mobile/emergency/shuttle = evac_shuttle()
 	if(isnull(shuttle))
+		evac_problem = null
 		return
 	if(current_task?.evac_ok(shuttle) || world.time < next_evac_search)
 		return
@@ -280,7 +286,13 @@ GLOBAL_LIST_INIT(amas_infirmary_fittings, typecacheof(list(
 	if(!boarding.pick_target())
 		qdel(boarding)
 		next_evac_search = world.time + AMAS_EVAC_SEARCH_WAIT
+		var/problem = length(amas_shuttle_floor(shuttle)) ? "No free spot aboard [shuttle.name] that this unit can reach" : "[capitalize(shuttle.name)] has no floor to stand on"
+		if(problem != evac_problem)
+			evac_problem = problem
+			log_activity("Cannot board the shuttle: [problem].")
+			log_game("AMAS: [body.real_name] cannot board [shuttle.name] at [AREACOORD(shuttle)]: [problem].")
 		return
+	evac_problem = null
 	if(current_task)
 		log_activity("Dropped [current_task.describe()] to board the shuttle.")
 	end_task()

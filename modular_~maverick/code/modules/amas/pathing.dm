@@ -17,7 +17,26 @@
 /obj/machinery/door/airlock/CanAStarPass(to_dir, datum/can_pass_info/pass_info)
 	if(density && welded)
 		return FALSE
+	if(density && amas_cycles_for(pass_info))
+		return TRUE
 	return ..()
+
+/**
+ * A cycling airlock, like the ones at the mining dock, sits bolted until someone walks up to it and its pump cycles
+ * the air. To a person it is a door: they walk up, wait for the cycle and go through. The pathfinder sees a bolted
+ * door and gives up, so units planned no route on or off a docked shuttle. For an AMAS unit with access, such an
+ * airlock counts as a way through. Walking into it starts the cycle, the way it does for anyone.
+ * A door bolted by hand, welded, sealed or without power is still no way through.
+ */
+/obj/machinery/door/airlock/proc/amas_cycles_for(datum/can_pass_info/pass_info)
+	if(!locked || welded || seal || isnull(cycle_pump) || !hasPower() || pass_info.no_id)
+		return FALSE
+	if(!cycle_pump.cycling_set_up || !cycle_pump.is_operational)
+		return FALSE
+	var/mob/living/walker = pass_info.requester_ref?.resolve()
+	if(!isliving(walker) || isnull(SSamas.brain_of(walker)))
+		return FALSE
+	return check_access_list(pass_info.access)
 
 /**
  * Getting past each other.

@@ -58,11 +58,14 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 	return nitrogen / total >= AMAS_ENGINE_MIN_NITROGEN
 
 /// Whether a beam passes this tile: only grilles and windows in the way, which an emitter beam shoots through
-/proc/amas_beam_passes(turf/spot)
+/proc/amas_beam_passes(turf/spot, ignore_mobs = FALSE)
 	if(isnull(spot) || spot.density)
 		return FALSE
 	for(var/atom/movable/thing as anything in spot)
 		if(!thing.density || istype(thing, /obj/structure/grille) || istype(thing, /obj/structure/window))
+			continue
+		// Someone standing in a live beam takes the shot, and the beam goes on once they step out
+		if(ignore_mobs && ismob(thing))
 			continue
 		return FALSE
 	return TRUE
@@ -119,8 +122,10 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
  * * goal - the tile it should end on
  * * turns - reflector to angle, to trace as if those reflectors were turned that way
  * * reflectors_hit - if passed, gets every reflector the beam bounces off
+ * * crossed - if passed, gets every tile the beam crosses, whether or not it gets to the goal
+ * * ignore_mobs - trace on through anyone standing in the way, as a live beam does once they move
  */
-/proc/amas_trace_beam(turf/start, beam_angle, projectile_type, turf/goal, list/turns, list/reflectors_hit)
+/proc/amas_trace_beam(turf/start, beam_angle, projectile_type, turf/goal, list/turns, list/reflectors_hit, list/crossed, ignore_mobs = FALSE)
 	if(isnull(start) || isnull(goal) || start.z != goal.z)
 		return null
 	var/list/path = list()
@@ -154,10 +159,11 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 			return null
 		var/over_corner = shift_x && shift_y
 		// Over a corner, both tiles beside it have to let the beam by too
-		if(over_corner && (!amas_beam_passes(locate(current.x + shift_x, current.y, current.z)) || !amas_beam_passes(locate(current.x, current.y + shift_y, current.z))))
+		if(over_corner && (!amas_beam_passes(locate(current.x + shift_x, current.y, current.z), ignore_mobs) || !amas_beam_passes(locate(current.x, current.y + shift_y, current.z), ignore_mobs)))
 			return null
 		current = next
 		path += current
+		crossed?.Add(current)
 		if(current == goal)
 			return path
 		var/obj/structure/reflector/reflector = amas_beam_reflector(current, projectile_type)
@@ -175,7 +181,7 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 			bounces++
 			travelled = 0
 			continue
-		if(!amas_beam_passes(current))
+		if(!amas_beam_passes(current, ignore_mobs))
 			return null
 	return null
 
@@ -1013,12 +1019,22 @@ GLOBAL_LIST_EMPTY(amas_emitter_rooms)
 /**
  * Every free firing spot that can be wired in, best first, and notes the whole layout for the control panel.
  * A spot costs the cable to lay to it, the haul from where the emitter is now, and the beam's length to the crystal.
+ * It also costs each walkway tile its beam would cross and each tile of the engine rooms the beam would cut off from the way in.
+ * A spot whose beam would leave an emitter with nowhere reachable and safe to stand and work it is rejected outright.
  * A spot fed through a reflector costs a little more, and more again when the reflector must be turned first.
  * The search is bounded by the firing spots the engine has, a handful on any map, so it runs in full every time.
  */
 /proc/amas_plan_emitter_layout(obj/machinery/power/supermatter_crystal/crystal, list/spots, list/bounced, obj/machinery/power/emitter/hauled)
 	var/list/scores = list()
 	var/list/notes = list()
+	// The beams already planned, and the floor around the chamber that people walk and work on
+	var/list/aimed = amas_aimed_emitters(crystal)
+	var/list/beams = amas_beam_tiles(aimed, crystal, list())
+	var/list/floor = amas_engine_walkway(crystal)
+	var/list/emitter_turfs = list()
+	for(var/obj/machinery/power/emitter/emitter as anything in aimed)
+		emitter_turfs += get_turf(emitter)
+	var/list/baseline = amas_engine_access(floor, beams, emitter_turfs)
 	for(var/turf/spot as anything in spots)
 		var/list/run = amas_cable_run_to(spot)
 		if(isnull(run))
@@ -1030,14 +1046,96 @@ GLOBAL_LIST_EMPTY(amas_emitter_rooms)
 			score += get_dist(hauled, spot)
 		if(via)
 			score += isnull(via[3]) ? AMAS_LAYOUT_BOUNCE_COST : AMAS_LAYOUT_TURN_COST
+		// Where its beam would go, and what that leaves for the people working the engine
+		var/list/turns
+		if(via && !isnull(via[3]))
+			turns = list()
+			turns[via[2]] = via[3]
+		var/list/path = amas_trace_beam(spot, dir2angle(spots[spot]), AMAS_EMITTER_BEAM, get_turf(crystal), turns)
+		var/list/with_beam = beams.Copy()
+		var/walkway = 0
+		for(var/turf/crossed as anything in path)
+			with_beam[crossed] = TRUE
+			if(floor[crossed])
+				walkway++
+		with_beam[spot] = TRUE
+		var/list/access = amas_engine_access(floor, with_beam, emitter_turfs + spot)
+		// An emitter nobody could get to before is not this spot's fault
+		var/list/stranded = access[2] - baseline[2]
+		if(length(stranded))
+			var/list/where = list()
+			for(var/turf/emitter_turf as anything in stranded)
+				where += "[emitter_turf.x],[emitter_turf.y]"
+			notes += "[spot.x],[spot.y] facing [dir2text(spots[spot])]: rejected, its beam leaves nowhere safe to stand and work the emitter at [jointext(where, ", ")]"
+			continue
+		var/cut_off = max(access[1] - baseline[1], 0)
+		score += walkway * AMAS_LAYOUT_WALKWAY_COST + cut_off * AMAS_LAYOUT_CUTOFF_COST
 		scores[spot] = score
-		notes += "[spot.x],[spot.y] facing [dir2text(spots[spot])]: score [score] ([length(run)] cable[via ? ", off a reflector[isnull(via[3]) ? "" : " to turn"]" : ", straight"])"
+		notes += "[spot.x],[spot.y] facing [dir2text(spots[spot])]: score [score] ([length(run)] cable[via ? ", off a reflector[isnull(via[3]) ? "" : " to turn"]" : ", straight"], beam over [walkway] walkway tile[walkway == 1 ? "" : "s"][cut_off ? ", cuts off [cut_off]" : ""])"
 	sortTim(scores, GLOBAL_PROC_REF(cmp_numeric_asc), associative = TRUE)
 	. = list()
 	for(var/turf/spot as anything in scores)
 		. += spot
 	SSamas.engine_layout = notes
 	SSamas.engine_layout_at = world.time
+
+/// Whether people can walk over a tile, for judging an engine layout: open floor with nothing solid on it but a door or a person
+/proc/amas_layout_walkable(turf/spot)
+	if(isnull(spot) || spot.density || isspaceturf(spot))
+		return FALSE
+	for(var/atom/movable/thing as anything in spot)
+		if(thing.density && !istype(thing, /obj/machinery/door) && !ismob(thing))
+			return FALSE
+	return TRUE
+
+/// The walkable engine floor around the crystal, outside its chamber: where the crew walk and work the emitters
+/proc/amas_engine_walkway(obj/machinery/power/supermatter_crystal/crystal)
+	. = list()
+	var/area/chamber = get_area(crystal)
+	for(var/turf/open/spot in RANGE_TURFS(AMAS_ENGINE_FIRING_RANGE * 2, get_turf(crystal)))
+		if(get_area(spot) != chamber && amas_in_engine(spot) && amas_layout_walkable(spot))
+			.[spot] = TRUE
+
+/**
+ * What a set of beams leaves the people working the engine. Spreads over the engine's walkway from wherever it meets
+ * the rest of the station, never crossing a beam. Returns how many walkway tiles that cannot reach, and the emitters
+ * left with no reachable tile beside them to stand on and work them.
+ */
+/proc/amas_engine_access(list/floor, list/beams, list/emitter_turfs)
+	var/list/reached = list()
+	var/list/queue = list()
+	for(var/turf/spot as anything in floor)
+		if(beams[spot])
+			continue
+		for(var/direction in GLOB.cardinals)
+			var/turf/out = get_step(spot, direction)
+			if(!floor[out] && !beams[out] && !amas_in_engine(out) && amas_layout_walkable(out))
+				reached[spot] = TRUE
+				queue += spot
+				break
+	var/index = 1
+	while(index <= length(queue))
+		var/turf/spot = queue[index]
+		index++
+		for(var/direction in GLOB.cardinals)
+			var/turf/next = get_step(spot, direction)
+			if(floor[next] && !beams[next] && !reached[next])
+				reached[next] = TRUE
+				queue += next
+	var/cut_off = 0
+	for(var/turf/spot as anything in floor)
+		if(!beams[spot] && !reached[spot])
+			cut_off++
+	var/list/stranded = list()
+	for(var/turf/emitter_turf as anything in emitter_turfs)
+		var/can_reach = FALSE
+		for(var/direction in GLOB.cardinals)
+			if(reached[get_step(emitter_turf, direction)])
+				can_reach = TRUE
+				break
+		if(!can_reach)
+			stranded += emitter_turf
+	return list(cut_off, stranded)
 
 /datum/controller/subsystem/amas
 	/// The last emitter layout worked out, one line per firing spot, for the control panel and the behaviour report

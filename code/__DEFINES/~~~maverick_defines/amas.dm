@@ -486,6 +486,12 @@
 #define AMAS_LAYOUT_TURN_COST 6
 /// How many tiles AMAS follows an emitter beam, reflectors and all, looking for the crystal
 #define AMAS_ENGINE_BEAM_REACH 30
+/// How often AMAS traces live emitter beams to keep units out of them
+#define AMAS_BEAM_WATCH_TIME (2 SECONDS)
+/// Layout cost of each walkable tile outside the chamber a planned beam would cross
+#define AMAS_LAYOUT_WALKWAY_COST 2
+/// Layout cost of each tile of the engine rooms a planned beam would cut off from the way in
+#define AMAS_LAYOUT_CUTOFF_COST 3
 /// How many reflectors AMAS follows a beam off before it gives up on it
 #define AMAS_ENGINE_MAX_BOUNCES 4
 /// How close to the crystal AMAS will set a reflector down, so it stays out of the chamber walls
@@ -742,6 +748,7 @@
 #define AMAS_REASON_CLAIMED "Claimed by Another Unit"
 #define AMAS_REASON_TRANSPORT "Waiting for Transport"
 #define AMAS_REASON_EVACUATING "Evacuating"
+#define AMAS_REASON_NO_BOARDING "Cannot Board Shuttle"
 // Planning and recovery
 #define AMAS_REASON_NO_PROGRESS "No Progress"
 #define AMAS_REASON_ON_HOLD "Work on Hold"
@@ -805,4 +812,6 @@
 /// Air hotter than this, in kelvin, is too hot for an automaton to stand in. Cyborgs do not mind.
 #define AMAS_HAZARD_HEAT_LIMIT (BODYTEMP_HEAT_DAMAGE_LIMIT + 20)
 /// A creature that hits for less than this is not worth leaving work over
-#define AMAS_HAZARD_MIN_BITE 5
+#define AMAS_HAZARD_MIN_BITE 10
+/// How far from where it stands aboard a miner looks for floor to step off the docked shuttle onto
+#define AMAS_MINER_EXIT_RANGE 6

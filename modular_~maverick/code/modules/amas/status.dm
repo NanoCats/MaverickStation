@@ -68,6 +68,11 @@
 		reason = AMAS_REASON_NO_ROUTE
 		detail = "Nothing in reach from [get_area_name(body, TRUE)]"
 		next = "Trying again in [DisplayTimeText(stranded_until - world.time, 1)]"
+	else if(evac_problem && (isnull(task) || istype(task, /datum/amas_task/patrol)))
+		state = AMAS_STATUS_BLOCKED
+		reason = AMAS_REASON_NO_BOARDING
+		detail = evac_problem
+		next = "Looking again in [DisplayTimeText(max(next_evac_search - world.time, 0), 1)]"
 	else if(task)
 		var/wait = task.waiting_reason()
 		if(wait)
