@@ -54,8 +54,30 @@
 	if(stars_on(requester) > 0)
 		return "you are wanted by security"
 	if(!door.allowed(requester))
+		// Someone shut in a department is let out, the way a crew AI would, unless the door keeps prisoners in
+		if(amas_door_leads_out(get_area(requester), get_area(get_step(door, get_dir(requester, door)))) && !amas_door_holds_prisoners(door))
+			return null
 		return door_favor_refusal(door, requester)
 	return null
+
+/// Accesses on a door that keeps people in, not out: the core never opens one of these for someone without the ID, from either side
+GLOBAL_LIST_INIT(amas_door_prisoner_access, list(
+	ACCESS_ARMORY,
+	ACCESS_BRIG,
+	ACCESS_BRIG_ENTRANCE,
+	ACCESS_SECURITY,
+))
+
+/// Whether a door needs a security access to open, so the people behind it may be prisoners
+/proc/amas_door_holds_prisoners(obj/machinery/door/airlock/door)
+	return length((door.req_access || list()) & GLOB.amas_door_prisoner_access) || length((door.req_one_access || list()) & GLOB.amas_door_prisoner_access)
+
+/// Whether walking from one area into another leaves a department's rooms, for someone asking to be let out
+/proc/amas_door_leads_out(area/from, area/to_area)
+	if(isnull(from) || isnull(to_area) || from == to_area)
+		return FALSE
+	var/department = amas_area_department(from)
+	return !isnull(department) && amas_area_department(to_area) != department
 
 /// Station accesses the core never opens a door for without the ID to match: security, dangerous labs, and stores worth stealing from
 GLOBAL_LIST_INIT(amas_door_guarded_access, list(

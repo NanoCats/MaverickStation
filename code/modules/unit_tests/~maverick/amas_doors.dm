@@ -53,6 +53,17 @@
 		TEST_ASSERT_EQUAL(amas_area_department(place), DEPARTMENT_MEDICAL, "A medical area is not seen as medical.")
 		break
 
+	// Shut inside a department, the core lets you out, but a security door keeps its prisoners
+	var/area/station/service/hydroponics/garden = GLOB.areas_by_type[/area/station/service/hydroponics] || new /area/station/service/hydroponics
+	var/area/station/hallway/hall = GLOB.areas_by_type[/area/station/hallway/primary/central] || new /area/station/hallway/primary/central
+	TEST_ASSERT(amas_door_leads_out(garden, hall), "Leaving hydroponics for the hall did not count as leaving.")
+	TEST_ASSERT(!amas_door_leads_out(hall, garden), "Walking into hydroponics counted as leaving.")
+	side_door.req_one_access = null
+	side_door.req_access = list(ACCESS_HYDROPONICS)
+	TEST_ASSERT(!amas_door_holds_prisoners(side_door), "The hydroponics door counted as keeping prisoners.")
+	side_door.req_access = list(ACCESS_BRIG)
+	TEST_ASSERT(amas_door_holds_prisoners(side_door), "A brig door did not count as keeping prisoners.")
+
 	// Offline, the core answers nothing
 	var/obj/machinery/amas_ai_core/core = SSamas.ai_core
 	SSamas.ai_core = null
