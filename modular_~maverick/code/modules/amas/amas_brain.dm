@@ -207,7 +207,7 @@
 		return
 	examine_list += span_notice(examine_line())
 	if(reads_diagnostics(user))
-		examine_list += span_notice("<b>Diagnostic readout:</b> [doing_now()].")
+		examine_list += span_notice("<b>Diagnostic readout:</b> [doing_now()].<br>[status_report_text("<br>")]")
 
 /// Whether someone examining the body can read what its program is doing: a diagnostic HUD, a silicon, or an observer
 /datum/amas_brain/proc/reads_diagnostics(mob/user)
@@ -337,12 +337,16 @@
 			SSamas.path_walking_seen++
 	if(!can_work())
 		stop_moving()
+		// Destroyed or taken over: let go of the job, so its claim does not keep other units off it
+		if(current_task && (body.stat == DEAD || body.client))
+			end_task()
 		set_doing(body.stat == DEAD ? "Destroyed" : (body.client ? "Under player control" : "Out of action"))
 		return
 	if(is_paused())
 		if(!was_paused)
 			was_paused = TRUE
 			stop_moving()
+			end_task()
 			set_doing("Paused by an admin")
 		return
 	was_paused = FALSE
@@ -411,6 +415,9 @@
 		return
 
 	if(check_stall())
+		return
+
+	if(check_workplace())
 		return
 
 	check_pending_callout()
@@ -846,6 +853,7 @@
 /datum/amas_brain/proc/go_home()
 	if(!reported_idle)
 		reported_idle = TRUE
+		hold_code = null
 		hold_reason = work_on_hold()
 		hold_checked_at = world.time
 		if(abandoned_tasks)
@@ -857,6 +865,7 @@
 			body.say("All assigned tasks complete. Returning to standby.")
 		abandoned_tasks = 0
 	else if(world.time > hold_checked_at + AMAS_HOLD_RECHECK_TIME)
+		hold_code = null
 		hold_reason = work_on_hold()
 		hold_checked_at = world.time
 	if(QDELETED(home) || get_turf(body) == get_turf(home))
@@ -909,7 +918,7 @@
 	var/closest_distance = INFINITY
 	var/list/claimed = shared_target ? list() : SSamas.claimed_targets(type, brain)
 	for(var/atom/candidate as anything in get_candidates())
-		if(claimed[candidate] || !is_station_level(candidate.z) || candidate.z != brain.body.z || !brain.is_reachable(candidate) || !needs_job(candidate))
+		if(claimed[candidate] || !is_station_level(candidate.z) || candidate.z != brain.body.z || !brain.is_reachable(candidate) || brain.in_danger_zone(candidate) || !needs_job(candidate))
 			continue
 		var/distance = get_dist(brain.body, candidate)
 		if(distance < closest_distance)

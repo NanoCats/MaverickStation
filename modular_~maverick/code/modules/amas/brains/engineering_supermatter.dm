@@ -1371,6 +1371,15 @@ GLOBAL_LIST_EMPTY(amas_emitter_rooms)
 	/// Raises the power alarm when AMAS shuts the engine off
 	var/datum/alarm_handler/engine_alarm
 
+/// Clears the power alarm AMAS raised over a crystal and lets go of the crystal
+/datum/controller/subsystem/amas/proc/drop_engine_alarm()
+	SIGNAL_HANDLER
+	if(isnull(engine_alarm))
+		return
+	if(engine_alarm.source_atom)
+		UnregisterSignal(engine_alarm.source_atom, COMSIG_QDELETING)
+	QDEL_NULL(engine_alarm)
+
 /// Whether AMAS may turn the emitters on for this crystal: not too soon after shutting it off, and not after shutting it off too often
 /datum/controller/subsystem/amas/proc/engine_may_start(obj/machinery/power/supermatter_crystal/crystal)
 	if(engine_trips >= AMAS_ENGINE_MAX_TRIPS)
@@ -1415,8 +1424,11 @@ GLOBAL_LIST_EMPTY(amas_emitter_rooms)
 	engine_ref = null
 	var/integrity = round(crystal.get_integrity_percent(), 0.1)
 	var/why = crystal.damage > 0 ? "it is at [integrity]% integrity" : "the chamber is running hot"
-	if(isnull(engine_alarm))
+	if(engine_alarm?.source_atom != crystal)
+		drop_engine_alarm()
 		engine_alarm = new(crystal)
+		// The alarm holds on to its crystal, so it goes when the crystal does
+		RegisterSignal(crystal, COMSIG_QDELETING, PROC_REF(drop_engine_alarm))
 	engine_alarm.send_alarm(ALARM_POWER, crystal)
 	dispatch_radio(ai_core || stopped[1], "Supermatter shut down: [why]. Emitters are off. An engineer needs to check the engine before it is restarted.", RADIO_CHANNEL_ENGINEERING)
 	log_game("AMAS: shut the supermatter at [AREACOORD(crystal)] down ([why]), [length(stopped)] emitters off.")

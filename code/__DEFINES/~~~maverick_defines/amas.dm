@@ -712,3 +712,62 @@
 #define AMAS_STALL_FORGIVE_TIME (10 MINUTES)
 /// The step back at which a stuck unit heads to its post and tells the admins
 #define AMAS_STALL_REPORT 3
+
+// Unit status, one set shared by examine, the diagnostic HUD and the control panel.
+// The state is the colour of the light over the unit. The reason says why, in a few words a player can read.
+#define AMAS_STATUS_WORKING "working"
+#define AMAS_STATUS_TRAVELLING "travelling"
+#define AMAS_STATUS_STANDBY "standby"
+#define AMAS_STATUS_WAITING "waiting"
+#define AMAS_STATUS_BLOCKED "blocked"
+#define AMAS_STATUS_DANGER "danger"
+#define AMAS_STATUS_DISABLED "disabled"
+
+// Navigation
+#define AMAS_REASON_NO_ROUTE "No Route"
+#define AMAS_REASON_UNREACHABLE "Temporarily Unreachable"
+#define AMAS_REASON_OBSTRUCTED "Path Obstructed"
+// Environment
+#define AMAS_REASON_TOO_DANGEROUS "Too Dangerous"
+#define AMAS_REASON_FIRE "Fire Present"
+#define AMAS_REASON_HEAT "Extreme Temperature"
+#define AMAS_REASON_STORM "Storm Ongoing"
+// Materials
+#define AMAS_REASON_NO_MATERIALS "No Materials"
+// Coordination
+#define AMAS_REASON_CLAIMED "Claimed by Another Unit"
+#define AMAS_REASON_TRANSPORT "Waiting for Transport"
+#define AMAS_REASON_EVACUATING "Evacuating"
+// Planning and recovery
+#define AMAS_REASON_NO_PROGRESS "No Progress"
+#define AMAS_REASON_ON_HOLD "Work on Hold"
+// Unit condition and control
+#define AMAS_REASON_PAUSED "Administratively Paused"
+#define AMAS_REASON_PLAYER "Under Player Control"
+#define AMAS_REASON_INCAPACITATED "Incapacitated"
+#define AMAS_REASON_NO_CHARGE "Insufficient Charge"
+#define AMAS_REASON_DESTROYED "Destroyed"
+
+/// The diagnostic HUD image over an AMAS unit that shows its status light
+#define AMAS_STATUS_HUD "amas_status"
+/// How long a status light holds after a stuck unit stepped back from its job
+#define AMAS_STATUS_STALL_SHOW (30 SECONDS)
+
+// Hazards a unit can put up with at work. Anything it cannot, near the work, makes it leave the work for later.
+#define AMAS_HAZARD_CREATURES (1<<0)
+#define AMAS_HAZARD_FIRE (1<<1)
+#define AMAS_HAZARD_HEAT (1<<2)
+/// How often a unit near its work looks the place over for hazards
+#define AMAS_HAZARD_CHECK_TIME (2 SECONDS)
+/// How close to its work a unit must be to see what is going on there
+#define AMAS_HAZARD_SIGHT 7
+/// How close to the work a hazard must be to make it unsafe
+#define AMAS_HAZARD_RADIUS 4
+/// How long a unit leaves unsafe work before it looks again
+#define AMAS_HAZARD_DEFER_TIME (30 SECONDS)
+/// How long before a unit says aloud again that a place is too dangerous
+#define AMAS_HAZARD_SAY_COOLDOWN (1 MINUTES)
+/// Air hotter than this, in kelvin, is too hot for an automaton to stand in. Cyborgs do not mind.
+#define AMAS_HAZARD_HEAT_LIMIT (BODYTEMP_HEAT_DAMAGE_LIMIT + 20)
+/// A creature that hits for less than this is not worth leaving work over
+#define AMAS_HAZARD_MIN_BITE 5

@@ -32,26 +32,40 @@
 		return null
 	var/list/claimed = SSamas.claimed_targets(/datum/amas_task/seal_hull, src)
 	var/list/reasons = list()
+	var/list/codes = list()
 	var/checked = 0
 	for(var/turf/spot as anything in faults)
 		if(++checked > AMAS_HOLDUP_SCAN_LIMIT)
 			break
 		var/fault = faults[spot]
 		var/why
+		var/code
 		if(claimed[spot])
 			why = "another engineer has it in hand"
+			code = AMAS_REASON_CLAIMED
 		else if(!is_reachable(spot))
 			why = "no route there for now"
+			code = AMAS_REASON_UNREACHABLE
 		else if(!amas_hull_spot_clear(spot, fault))
 			why = "something is in the way"
+			code = AMAS_REASON_OBSTRUCTED
 		else if(!amas_silo_has(amas_hull_cost(fault, spot)))
 			why = "not enough [amas_hull_cost_words(fault, spot)] in the ore silo"
+			code = AMAS_REASON_NO_MATERIALS
 		else if(!is_station_level(spot.z) || spot.z != body.z)
 			why = "on another level"
+			code = AMAS_REASON_UNREACHABLE
 		if(why)
 			reasons[why] += 1
+			codes[code] += 1
 	if(!length(reasons))
 		return null
+	// The reason that holds up the most repairs is the one the status light shows
+	var/most = 0
+	for(var/code in codes)
+		if(codes[code] > most)
+			most = codes[code]
+			hold_code = code
 	var/list/parts = list()
 	for(var/why in reasons)
 		parts += "[reasons[why]] [why]"
