@@ -63,6 +63,39 @@
 		return ishuman(body) || issilicon(body)
 	return !!(role.job_flags & JOB_CREW_MEMBER)
 
+/// Observers the ghost poll would actually ask about a role.
+/// Mirrors the silent filters in SSpolling.poll_candidates and is_eligible, so a ghost
+/// who never ticked the role, or has ghost roles turned off, does not count.
+/proc/smart_reactive_ghost_count(role)
+	. = 0
+	if(!(GLOB.ghost_role_flags & GHOSTROLE_STATION_SENTIENCE))
+		return
+	for(var/mob/dead/observer/ghost in GLOB.player_list)
+		if(smart_reactive_would_poll(ghost, role))
+			.++
+
+/// TRUE if the ghost poll would offer this observer the role
+/proc/smart_reactive_would_poll(mob/dead/observer/ghost, role)
+	var/client/player = ghost.client
+	if(isnull(player) || isnull(ghost.key))
+		return FALSE
+	var/datum/preferences/prefs = player.prefs
+	if(!prefs.read_preference(/datum/preference/toggle/ghost_roles))
+		return FALSE
+	if(player.holder && !prefs.read_preference(/datum/preference/toggle/ghost_roles_as_admin))
+		return FALSE
+	if(is_banned_from(ghost.ckey, BAN_ANTAGONIST) || is_banned_from(ghost.ckey, BAN_GHOST_TAKEOVER))
+		return FALSE
+	// Only roles with an Antagonists tab checkbox are gated by it
+	if(role && (role in get_all_antag_flags()))
+		if(!(role in prefs.be_special))
+			return FALSE
+		if(player.get_days_to_play_antag(role) > 0)
+			return FALSE
+		if(is_banned_from(ghost.ckey, list(ROLE_SYNDICATE, role)))
+			return FALSE
+	return TRUE
+
 /// Takes a fresh look at the station
 /datum/smart_reactive_reading/proc/take(datum/storyteller/smart_reactive/director)
 	taken_at = world.time

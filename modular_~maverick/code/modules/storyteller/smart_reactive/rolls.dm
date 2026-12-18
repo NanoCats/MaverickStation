@@ -44,11 +44,26 @@
 	var/list/smart_reactive_entry
 	/// Set while the event tries to fire, so a refund from a failed run is told apart from an admin's refund
 	var/smart_reactive_firing = FALSE
+	/// Set when the director standby held this event past its start time
+	var/smart_reactive_held = FALSE
 
 /datum/scheduled_event/try_fire()
+	if(maverick_director_on_standby())
+		smart_reactive_held = TRUE
+		return
+	// Held past its warning by the standby: warn again and give admins a fresh window to cancel
+	if(smart_reactive_held)
+		smart_reactive_held = FALSE
+		start_time = world.time + SMART_REACTIVE_FIRE_DELAY
+		message_admins("Event: [event] was held by the director standby and now runs in [SMART_REACTIVE_FIRE_DELAY / (1 SECONDS)] seconds. [smart_reactive_admin_links(src)]")
+		return
 	smart_reactive_firing = TRUE
 	. = ..()
 	smart_reactive_firing = FALSE
+
+/// The usual cancel and refund links for a scheduled event
+/proc/smart_reactive_admin_links(datum/scheduled_event/scheduled)
+	return "(<a href='byond://?src=[REF(scheduled)];action=cancel'>CANCEL</a>) (<a href='byond://?src=[REF(scheduled)];action=refund'>REFUND</a>)"
 
 /**
  * A scheduled event checks again whether it can run when it fires. If it can't (too few crew, a map without the

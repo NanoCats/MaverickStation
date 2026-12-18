@@ -141,3 +141,65 @@
 	TEST_ASSERT(!smart_reactive_is_crew(jobless), "A space pirate was counted as crew.")
 	jobless.mind.set_assigned_role(SSjob.get_job_type(/datum/job/assistant))
 	TEST_ASSERT(smart_reactive_is_crew(jobless), "An assistant was left out of the headcount.")
+
+/// With no ghosts to offer the role to, ghost role events are skipped unless the game can run an AI version
+/datum/unit_test/smart_reactive_ghost_roles
+
+/datum/unit_test/smart_reactive_ghost_roles/Run()
+	// The boarder is opt-in on the Antagonists tab, so only ghosts who ticked it can count as takers
+	TEST_ASSERT(ROLE_SYNDICATE_BOARDER in get_all_antag_flags(), "The Syndicate Boarder has no Antagonists tab checkbox, so the ghost count would not check it.")
+	if(smart_reactive_ghost_count())
+		return // Someone is watching, so every ghost role could find a taker
+	var/datum/storyteller/smart_reactive/director = new
+	var/datum/round_event_control/ghost_only = smart_reactive_test_event("ghost only", EVENT_TRACK_GHOSTSET)
+	ghost_only.typepath = /datum/round_event/ghost_role/syndicate_boarder
+	var/datum/round_event_control/has_ai_version = smart_reactive_test_event("has an AI version", EVENT_TRACK_GHOSTSET)
+	has_ai_version.typepath = /datum/round_event/ghost_role/void_walker
+	var/datum/round_event_control/not_a_ghost_role = smart_reactive_test_event("not a ghost role", EVENT_TRACK_MODERATE)
+	TEST_ASSERT(!director.ghost_role_takeable(ghost_only), "A ghost role with no ghosts and no AI version was still pickable.")
+	TEST_ASSERT(director.ghost_role_takeable(has_ai_version), "A ghost role with an AI version was skipped.")
+	TEST_ASSERT(director.ghost_role_takeable(not_a_ghost_role), "An ordinary event was skipped as a ghost role.")
+
+/// An event the director standby held past its start time warns admins again and waits, instead of firing at once
+/datum/unit_test/smart_reactive_standby_rewarn
+
+/datum/unit_test/smart_reactive_standby_rewarn/Run()
+	var/datum/maverick_cheats/cheats = GLOB.maverick_cheats
+	var/was_halted = SSgamemode.storyteller_halted
+	var/datum/round_event_control/held_event = smart_reactive_test_event("held", EVENT_TRACK_MODERATE)
+	var/datum/scheduled_event/scheduled = new(held_event, world.time, 0)
+	SSgamemode.scheduled_events += scheduled
+	cheats.enable("director")
+	scheduled.try_fire()
+	TEST_ASSERT(scheduled.smart_reactive_held, "The standby did not mark the event as held.")
+	cheats.disable("director")
+	scheduled.try_fire()
+	TEST_ASSERT(scheduled in SSgamemode.scheduled_events, "A held event fired at once when the standby was lifted.")
+	TEST_ASSERT(scheduled.start_time > world.time, "A held event was not given a fresh window to cancel.")
+	TEST_ASSERT(!scheduled.smart_reactive_held, "A held event stayed marked as held after the new warning.")
+	SSgamemode.remove_scheduled_event(scheduled)
+	SSgamemode.storyteller_halted = was_halted
+
+/// Meteor waves are used sparingly, and a family just picked is left alone for a while so big gaps get a mix
+/datum/unit_test/smart_reactive_event_families
+
+/datum/unit_test/smart_reactive_event_families/Run()
+	var/datum/storyteller/smart_reactive/director = new
+	var/datum/round_event_control/normal_wave = locate(/datum/round_event_control/meteor_wave) in SSgamemode.control
+	var/datum/round_event_control/threatening_wave = locate(/datum/round_event_control/meteor_wave/threatening) in SSgamemode.control
+	TEST_ASSERT_NOTNULL(normal_wave, "No meteor wave event to test with.")
+	TEST_ASSERT_NOTNULL(threatening_wave, "No threatening meteor wave event to test with.")
+	TEST_ASSERT_EQUAL(director.event_family(normal_wave), director.event_family(threatening_wave), "Two meteor waves are not one family.")
+	TEST_ASSERT(director.family_weight(normal_wave) < 1, "Meteor waves are not weighted down.")
+	TEST_ASSERT(director.family_ready(threatening_wave), "A meteor wave was on cooldown before any was picked.")
+
+	var/weight_before = director.family_weight(threatening_wave)
+	director.family_picks[director.event_family(normal_wave)] = list(world.time)
+	TEST_ASSERT(!director.family_ready(threatening_wave), "A threatening wave was ready right after a normal one was picked.")
+	TEST_ASSERT(director.family_weight(threatening_wave) < weight_before, "A recent meteor pick did not lower the family's weight.")
+	director.family_picks[director.event_family(normal_wave)] = list(world.time - SMART_REACTIVE_METEOR_COOLDOWN)
+	TEST_ASSERT(director.family_ready(threatening_wave), "A meteor wave was still on cooldown after the cooldown ended.")
+
+	var/datum/round_event_control/made_up = smart_reactive_test_event("made up", EVENT_TRACK_MODERATE)
+	var/datum/round_event_control/other_made_up = smart_reactive_test_event("other made up", EVENT_TRACK_MODERATE)
+	TEST_ASSERT(director.event_family(made_up) != director.event_family(other_made_up), "Two bare event controls shared a family.")
