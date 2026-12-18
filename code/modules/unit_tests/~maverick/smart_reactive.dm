@@ -125,3 +125,19 @@
 	TEST_ASSERT_EQUAL(director.refill_size, 6, "The refunded pick was not queued for a replacement of the same size.")
 	TEST_ASSERT(director.next_assessment <= world.time, "The replacement waits for the next scheduled look.")
 	TEST_ASSERT(director.pressure_ready_at <= world.time, "The replacement still waits out the cooldown.")
+
+/// Players with no job (an admin who spawned themselves in) count as crew, players in a ghost role do not
+/datum/unit_test/smart_reactive_counts_jobless
+
+/datum/unit_test/smart_reactive_counts_jobless/Run()
+	var/turf/here = run_loc_floor_bottom_left
+	if(!is_station_level(here.z))
+		return // The test area is off the station on this map, so the station check would fail for everyone
+	var/mob/living/carbon/human/consistent/jobless = allocate(/mob/living/carbon/human/consistent, here)
+	TEST_ASSERT(smart_reactive_is_crew(jobless), "A person with no mind was left out of the headcount.")
+	jobless.mind_initialize()
+	TEST_ASSERT(smart_reactive_is_crew(jobless), "A person with no job was left out of the headcount.")
+	jobless.mind.set_assigned_role(SSjob.get_job_type(/datum/job/space_pirate))
+	TEST_ASSERT(!smart_reactive_is_crew(jobless), "A space pirate was counted as crew.")
+	jobless.mind.set_assigned_role(SSjob.get_job_type(/datum/job/assistant))
+	TEST_ASSERT(smart_reactive_is_crew(jobless), "An assistant was left out of the headcount.")
