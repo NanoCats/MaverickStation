@@ -369,7 +369,7 @@
 /datum/amas_brain/proc/plant_breaching_charge(atom/movable/blocker)
 	var/obj/item/breaching_charge/charge = locate() in body.get_all_contents()
 	var/mob/living/quarry = obstruction_for?.resolve()
-	if(isnull(charge) || !breach_authorized() || !amas_safe_to_breach(obstruction, body, quarry))
+	if(isnull(charge) || !charge.allowed(body) || !breach_authorized() || !amas_safe_to_breach(obstruction, body, quarry))
 		return FALSE
 	var/station_part = isturf(blocker) || amas_breachable_pane(blocker)
 	if(station_part && !may_breach_walls_for(quarry))
