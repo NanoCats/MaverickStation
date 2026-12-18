@@ -216,3 +216,19 @@
 	TEST_ASSERT(!SSamas.cable_breaks[left], "A tile that still had its cable stayed on the list of breaks.")
 	qdel(check)
 	qdel(coil)
+
+/// Cable AMAS lays on a tiled floor goes under the tiles, and only shows on bare plating
+/datum/unit_test/amas_cable_under_tiles
+
+/datum/unit_test/amas_cable_under_tiles/Run()
+	var/turf/open/floor/tiled = run_loc_floor_bottom_left
+	if(tiled.underfloor_accessibility >= UNDERFLOOR_VISIBLE)
+		tiled = tiled.ChangeTurf(/turf/open/floor/iron)
+	var/obj/structure/cable/hidden = amas_lay_cable(tiled, CABLE_LAYER_2)
+	allocated += hidden
+	TEST_ASSERT(hidden.invisibility >= INVISIBILITY_MAXIMUM, "Cable laid on a tiled floor sat on top of the tiles.")
+	var/turf/open/floor/bare = run_loc_floor_top_right.ChangeTurf(/turf/open/floor/plating)
+	var/obj/structure/cable/shown = amas_lay_cable(bare, CABLE_LAYER_2)
+	allocated += shown
+	TEST_ASSERT(shown.invisibility < INVISIBILITY_MAXIMUM, "Cable laid on bare plating was hidden.")
+	bare.ChangeTurf(/turf/open/floor/iron)
