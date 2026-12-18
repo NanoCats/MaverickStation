@@ -74,3 +74,20 @@ MAVERICK_AMAS_WANTED_MUSIC_TRIM_LOW 0
 MAVERICK_AMAS_WANTED_MUSIC_TRIM_MID 0
 MAVERICK_AMAS_WANTED_MUSIC_TRIM_HIGH 0
 MAVERICK_AMAS_WANTED_MUSIC_TRIM_LOCKON 0
+
+## Smart Reactive, the event director. How much trouble it aims for, on top of what the crew wants and can take. 1 is normal,
+## 0.5 is half as much, 2 is twice as much.
+MAVERICK_DIRECTOR_INTENSITY 1
+
+## Seconds between Smart Reactive's looks at the station.
+MAVERICK_DIRECTOR_ASSESSMENT_SECONDS 60
+
+## Minutes into the shift before Smart Reactive sends its first threat. Roundstart antagonists are not held back by this.
+MAVERICK_DIRECTOR_GRACE_MINUTES 10
+
+## Minutes Smart Reactive waits after a medium sized threat before the next. Big threats wait up to twice as long.
+MAVERICK_DIRECTOR_COOLDOWN_MINUTES 6
+
+## Shortest and longest gap in minutes between harmless background events (broken lights and the like).
+MAVERICK_DIRECTOR_AMBIENT_MIN_MINUTES 12
+MAVERICK_DIRECTOR_AMBIENT_MAX_MINUTES 20

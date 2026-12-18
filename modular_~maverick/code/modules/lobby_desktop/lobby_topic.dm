@@ -72,6 +72,11 @@
 		maverick_desktop_sfx(href_list["lobby_sfx"])
 		return TRUE
 
+	// The Fight Settings desktop icon: "How much do you like fighting?" in one click
+	if(href_list["fight_settings"])
+		client.maverick_fight_menu()
+		return TRUE
+
 	// The Cheat Engine desktop icon. The panel checks admin rights itself too.
 	if(href_list["open_cheats"])
 		if(check_rights_for(client, R_DEBUG))

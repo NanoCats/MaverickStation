@@ -1,7 +1,7 @@
 ## Default Storyteller. Comment out to enable voting.
-## MAVERICK EDIT BEGIN - Random events are on for Maverick. Extended runs no events at all.
+## MAVERICK EDIT BEGIN - Smart Reactive replaces the storytellers on Maverick. Extended runs no events at all.
 #DEFAULT_STORYTELLER /datum/storyteller/extended
-DEFAULT_STORYTELLER /datum/storyteller/default
+DEFAULT_STORYTELLER /datum/storyteller/smart_reactive
 ## MAVERICK EDIT END
 
 ## Gamemode configurations
