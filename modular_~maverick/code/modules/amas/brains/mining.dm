@@ -16,8 +16,10 @@
  * The mining cyborg: rides the mining shuttle to lavaland, digs ore near the outpost and brings it home to the ore redemption machine.
  *
  * It recharges before every trip, since there are no chargers on lavaland, and comes home early when its cell runs low,
- * when it is hurt or when its satchel is full, and it waits out ash storms indoors at the outpost. It is a slow, careful miner: it leaves rock near
- * live fauna alone, and only fights what hits it or comes for it, backing off while its kinetic accelerator recharges.
+ * when it is hurt or when its satchel is full, and it waits out ash storms indoors at the outpost. It strip mines: it drills the
+ * closest rock, and plain rock sometimes turns up ore as well. It keeps its distance from other miners so two never share a tunnel.
+ * It hunts lavaland fauna that comes near, shooting from range and backing off while its kinetic accelerator recharges,
+ * and spends the mining points its ore earns on modkits for that accelerator at the mining order console.
  *
  * Shaft miner automatons run the same brain and carry a kinetic accelerator of their own.
  */
@@ -27,6 +29,7 @@
 	task_types = list(
 		/datum/amas_task/recharge/before_trip,
 		/datum/amas_task/deliver_ore,
+		/datum/amas_task/upgrade_kinetic_gun,
 		/datum/amas_task/mining_trip,
 		/datum/amas_task/patrol,
 	)
@@ -36,10 +39,20 @@
 	var/lavaland_since
 	/// The last creature we logged backing off from, so it is logged once
 	var/datum/weakref/last_logged_threat
+	/// The rock we are drilling now, so other miners keep away from it
+	var/turf/closed/mineral/digging_at
+	/// Mining points our delivered ore earned, waiting to be spent on modkits
+	var/mining_points = 0
+	/// world.time we may set out for lavaland again after a trip that ended badly
+	var/next_trip_at = 0
+	/// The last creature we logged going after, so it is logged once
+	var/datum/weakref/last_logged_prey
 
 /datum/amas_brain/mining/Destroy()
 	grudges = null
 	last_logged_threat = null
+	last_logged_prey = null
+	digging_at = null
 	return ..()
 
 /datum/amas_brain/mining/setup_body()
@@ -77,14 +90,34 @@
 /proc/amas_is_creature(mob/living/creature)
 	return amas_is_wildlife(creature) || !isnull(amas_monster_of(creature))
 
-/// Whether this wildlife means us harm: it hit us lately, or it has picked us as its target
+/// Whether we fight this wildlife: it hit us lately, it has picked us as its target, or it is lavaland fauna close enough to hunt
 /datum/amas_brain/mining/proc/is_threat(mob/living/creature)
 	if(creature.stat == DEAD || !amas_is_wildlife(creature))
 		return FALSE
 	var/hit_at = grudges[WEAKREF(creature)]
 	if(hit_at && world.time - hit_at < AMAS_MINER_GRUDGE_TIME)
 		return TRUE
-	return creature.ai_controller?.blackboard[BB_CURRENT_TARGET] == body
+	if(creature.ai_controller?.blackboard[BB_CURRENT_TARGET] == body)
+		return TRUE
+	return is_prey(creature)
+
+/// Whether a creature is lavaland fauna we go after before it comes for us: mining wildlife close by on lavaland, but never a megafauna
+/datum/amas_brain/mining/proc/is_prey(mob/living/creature)
+	if(creature.stat == DEAD || !amas_is_wildlife(creature) || !is_mining_level(body.z))
+		return FALSE
+	if(!(FACTION_MINING in creature.faction) || istype(creature, /mob/living/simple_animal/hostile/megafauna))
+		return FALSE
+	return get_dist(body, creature) <= AMAS_MINER_HUNT_RANGE
+
+/// Where the other miners on our level are and the rocks they are drilling, so we dig somewhere else
+/datum/amas_brain/mining/proc/other_miner_spots()
+	. = list()
+	for(var/datum/amas_brain/mining/other in SSamas.all_brains())
+		if(other == src || QDELETED(other.body) || other.body.stat == DEAD || other.body.z != body.z)
+			continue
+		. += get_turf(other.body)
+		if(other.digging_at)
+			. += other.digging_at
 
 /// Whether a creature hit us in the last few seconds
 /datum/amas_brain/mining/proc/hit_us_just_now(mob/living/creature)
@@ -119,7 +152,9 @@
 
 /// Fires the kinetic accelerator at a threat once our reflexes allow. Returns TRUE if it fires now or very soon.
 /datum/amas_brain/mining/proc/shoot_at(mob/living/threat)
-	return shoot_with(get_kinetic_gun(), threat, "(AMAS mining unit defending itself)")
+	var/hit_at = grudges[WEAKREF(threat)]
+	var/defending = (hit_at && world.time - hit_at < AMAS_MINER_GRUDGE_TIME) || threat.ai_controller?.blackboard[BB_CURRENT_TARGET] == body
+	return shoot_with(get_kinetic_gun(), threat, defending ? "(AMAS mining unit defending itself)" : "(AMAS mining unit hunting fauna)")
 
 /// A safer tile nearby to back off to: away from the threat and, where we can, toward the outpost
 /datum/amas_brain/mining/proc/find_retreat_spot(mob/living/threat)
@@ -138,14 +173,6 @@
 			best_score = score
 			best = spot
 	return best
-
-/// Live wildlife on a level within range of a spot, so we can leave rock near it alone
-/proc/amas_wildlife_around(turf/spot, range)
-	. = list()
-	for(var/mob/living/creature as anything in GLOB.mob_living_list)
-		if(creature.z != spot.z || creature.stat == DEAD || get_dist(creature, spot) > range || !amas_is_wildlife(creature))
-			continue
-		. += creature
 
 /// A storm that hurts anyone caught outside, coming or raging on a level, or null
 /proc/amas_storm_on_level(z_level)
@@ -233,13 +260,96 @@
 	if(isnull(satchel))
 		return
 	var/load = brain.get_ore_load()
+	var/points_before = redemption.points
 	satchel.melee_attack_chain(worker, redemption)
 	var/delivered = load - brain.get_ore_load()
 	if(delivered <= 0)
 		return
 	worker.visible_message(span_notice("[worker] empties [worker.p_their()] ore satchel into [redemption]."))
 	brain.log_activity("Delivered [delivered] ore to [get_area_name(redemption, TRUE)].")
+	// Claim the points our own ore earned, the way a miner swipes their ID, to spend on accelerator upgrades
+	var/datum/amas_brain/mining/miner = brain
+	var/earned = round(redemption.points - points_before)
+	if(istype(miner) && earned > 0)
+		redemption.points -= earned
+		miner.mining_points += earned
+		brain.log_activity("Claimed [earned] mining points, [miner.mining_points] saved.")
 	log_game("AMAS: [worker.real_name] delivered [delivered] ore to [redemption] at [AREACOORD(redemption)].")
+
+/// The modkits a mining unit buys for its accelerator, in order, each with what it costs at the mining order console. It goes round again while there is room.
+GLOBAL_LIST_INIT(amas_miner_modkits, list(
+	/obj/item/borg/upgrade/modkit/damage = /datum/orderable_item/accelerator/damage::cost_per_order,
+	/obj/item/borg/upgrade/modkit/cooldown = /datum/orderable_item/accelerator/cooldown::cost_per_order,
+	/obj/item/borg/upgrade/modkit/range = /datum/orderable_item/accelerator/range::cost_per_order,
+))
+
+/// The next modkit this accelerator takes from the shopping list, or null when it has no room left for any
+/proc/amas_next_modkit(obj/item/gun/energy/recharge/kinetic_accelerator/gun)
+	if(isnull(gun))
+		return null
+	var/list/counts = list()
+	for(var/obj/item/borg/upgrade/modkit/kit as anything in gun.modkits)
+		counts[kit.type] = (counts[kit.type] || 0) + 1
+	// The kind we have fewest of comes next, in list order on a tie
+	var/best_type
+	var/best_count = INFINITY
+	for(var/kit_type in GLOB.amas_miner_modkits)
+		var/obj/item/borg/upgrade/modkit/kit_path = kit_type
+		if(gun.get_remaining_mod_capacity() < initial(kit_path.cost) || is_type_in_list(kit_type, gun.disabled_modkits))
+			continue
+		var/have = counts[kit_type] || 0
+		if(have < best_count)
+			best_count = have
+			best_type = kit_type
+	return best_type
+
+/**
+ * Spends saved mining points on a modkit at the mining order console and fits it to the kinetic accelerator.
+ * The console normally ships its orders; the unit is only seen buying at the console and fitting the kit, and the points are really spent.
+ */
+/datum/amas_task/upgrade_kinetic_gun
+	name = "Upgrading the kinetic accelerator"
+	work_time = 4 SECONDS
+	shared_target = TRUE
+
+/datum/amas_task/upgrade_kinetic_gun/get_candidates()
+	var/datum/amas_brain/mining/miner = brain
+	if(!istype(miner))
+		return list()
+	var/kit_type = amas_next_modkit(miner.get_kinetic_gun())
+	if(isnull(kit_type) || miner.mining_points < GLOB.amas_miner_modkits[kit_type])
+		return list()
+	return SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/computer/order_console/mining)
+
+/datum/amas_task/upgrade_kinetic_gun/needs_job(obj/machinery/computer/order_console/mining/console)
+	return console.is_operational
+
+/datum/amas_task/upgrade_kinetic_gun/describe()
+	return "buying an accelerator modkit in [get_area_name(target, TRUE)]"
+
+/datum/amas_task/upgrade_kinetic_gun/start_job(mob/living/worker)
+	worker.visible_message(span_notice("[worker] taps through [target]."))
+
+/datum/amas_task/upgrade_kinetic_gun/do_job(mob/living/worker)
+	var/datum/amas_brain/mining/miner = brain
+	var/obj/item/gun/energy/recharge/kinetic_accelerator/gun = miner.get_kinetic_gun()
+	var/kit_type = amas_next_modkit(gun)
+	if(isnull(kit_type))
+		return
+	var/cost = GLOB.amas_miner_modkits[kit_type]
+	if(miner.mining_points < cost)
+		return
+	var/obj/item/borg/upgrade/modkit/kit = new kit_type(get_turf(worker))
+	if(!kit.install(gun, null, TRUE))
+		qdel(kit)
+		brain.log_activity("Could not fit [initial(kit.name)] to [gun].")
+		return
+	miner.mining_points -= cost
+	gun.update_appearance()
+	playsound(worker, 'sound/items/tools/screwdriver.ogg', 50, TRUE)
+	worker.visible_message(span_notice("[worker] buys \a [kit] at [target] and fits it to [gun]."))
+	brain.log_activity("Spent [cost] mining points on \a [kit] for [gun], [miner.mining_points] left.")
+	log_game("AMAS: [worker.real_name] bought [kit] for [cost] mining points at [AREACOORD(target)] and fitted it to [gun].")
 
 /**
  * One trip to lavaland and back, in three legs.
@@ -294,6 +404,12 @@
 		var/charge = brain.get_charge_percent()
 		if(!isnull(charge) && charge < AMAS_MINER_START_CHARGE)
 			return FALSE
+		// Setting out hurt would only bring us straight back, and so would going again right after a trip that found nothing
+		if(body.health < body.maxHealth * AMAS_MINER_RETURN_HEALTH)
+			return FALSE
+		var/datum/amas_brain/mining/miner = brain
+		if(istype(miner) && world.time < miner.next_trip_at)
+			return FALSE
 		// A storm is no reason to stay home: the trip takes a while and the outpost has a roof
 		leg = TRIP_OUTBOUND
 	else if(is_mining_level(body.z))
@@ -312,6 +428,11 @@
 	if(leg != TRIP_DONE && is_mining_level(brain.body.z))
 		stay_safe()
 	return !isnull(target) && leg != TRIP_DONE
+
+/datum/amas_task/mining_trip/on_end(mob/living/worker)
+	var/datum/amas_brain/mining/miner = brain
+	if(istype(miner))
+		miner.digging_at = null
 
 /// A dig stops the moment anything hits us
 /datum/amas_task/mining_trip/can_keep_working()
@@ -369,6 +490,15 @@
 			miner.log_activity("Backing off from [threat].")
 		miner.set_doing("Backing off from [threat] near the lavaland outpost ([miner.get_reason()])")
 		return
+	// Out of reach: go after fauna we are hunting, while it is not hitting us from where it stands
+	if(distance > AMAS_MINER_FIRE_RANGE && !miner.hit_us_just_now(threat))
+		target = get_turf(threat)
+		var/datum/weakref/prey_ref = WEAKREF(threat)
+		if(miner.last_logged_prey != prey_ref)
+			miner.last_logged_prey = prey_ref
+			miner.log_activity("Going after [threat].")
+		miner.set_doing("Hunting [threat] near the lavaland outpost ([miner.get_reason()])")
+		return
 	// Hold our ground and face it
 	target = get_turf(miner.body)
 	miner.set_doing("Holding off [threat] near the lavaland outpost ([miner.get_reason()])")
@@ -409,14 +539,22 @@
 		if(isnull(reason))
 			if(QDELETED(dig_spot) || !istype(dig_spot))
 				dig_spot = pick_dig_spot()
+				var/datum/amas_brain/mining/digger = brain
+				if(istype(digger))
+					digger.digging_at = dig_spot
 			if(dig_spot)
 				target = dig_spot
 				work_time = AMAS_MINER_DIG_TIME
 				return
-			reason = "no reachable ore left near the outpost"
+			reason = "no rock left to drill near the outpost"
 		return_reason = reason
 		brain.log_activity("Heading home: [reason].")
 		dig_spot = null
+		var/datum/amas_brain/mining/miner = brain
+		if(istype(miner))
+			miner.digging_at = null
+			if(reason == "damaged" || reason == "no rock left to drill near the outpost")
+				miner.next_trip_at = world.time + AMAS_MINER_TRIP_COOLDOWN
 		leg = TRIP_INBOUND
 	if(leg == TRIP_INBOUND)
 		if(!travel_toward(AMAS_MINING_HOME_DOCK))
@@ -596,68 +734,56 @@
 	return null
 
 /**
- * The next rock to drill near the outpost.
- *
- * Ore we can reach comes first. When all the ore nearby is buried, we drill the reachable rock closest to the nearest ore and tunnel in.
- * Gibtonite and reinforced rock are left alone.
+ * The next rock to drill near the outpost: the closest one we can stand next to, ore or not, the way a miner strip mines.
+ * Rock with ore showing wins a tie. Gibtonite and reinforced rock are left alone, and so is rock near another miner,
+ * so two miners never work the same tunnel and block each other in it.
  */
 /datum/amas_task/mining_trip/proc/pick_dig_spot()
 	var/obj/docking_port/stationary/outpost = amas_find_dock(AMAS_MINING_AWAY_DOCK)
 	var/mob/living/body = brain.body
 	if(isnull(outpost) || outpost.z != body.z)
 		return null
-	var/list/ore_rocks = list()
-	var/list/exposed_rocks = list()
-	var/list/wildlife = amas_wildlife_around(get_turf(outpost), AMAS_MINER_RANGE + AMAS_MINER_FAUNA_BUFFER)
+	var/datum/amas_brain/mining/miner = brain
+	var/list/others = istype(miner) ? miner.other_miner_spots() : list()
+	var/list/candidates = list()
 	for(var/turf/closed/mineral/rock in RANGE_TURFS(AMAS_MINER_RANGE, get_turf(outpost)))
-		if(istype(rock, /turf/closed/mineral/gibtonite) || istype(rock, /turf/closed/mineral/strong) || !brain.is_reachable(rock))
+		if(istype(rock, /turf/closed/mineral/gibtonite) || istype(rock, /turf/closed/mineral/strong))
 			continue
-		// A careful miner leaves rock near live wildlife alone
-		var/too_close = FALSE
-		for(var/mob/living/creature as anything in wildlife)
-			if(get_dist(creature, rock) <= AMAS_MINER_FAUNA_BUFFER)
-				too_close = TRUE
+		if(brain.skip_until[REF(rock)] > world.time)
+			continue
+		var/crowded = FALSE
+		for(var/turf/other_spot as anything in others)
+			if(get_dist(other_spot, rock) <= AMAS_MINER_SPACING)
+				crowded = TRUE
 				break
-		if(too_close)
+		if(crowded || !amas_rock_is_exposed(rock, body))
 			continue
-		var/has_ore = rock.mineral_type && rock.mineral_amt > 0
-		if(has_ore)
-			ore_rocks += rock
-		if(!amas_rock_is_exposed(rock, body))
-			continue
-		exposed_rocks += rock
-		if(has_ore)
-			exposed_rocks[rock] = TRUE
+		var/score = get_dist(body, rock) * 2
+		if(rock.mineral_type && rock.mineral_amt > 0)
+			score--
+		candidates[rock] = score
+	// Closest first, and only the closest few get the costly reachability check
+	sortTim(candidates, GLOBAL_PROC_REF(cmp_numeric_asc), associative = TRUE)
+	var/checked = 0
+	for(var/turf/closed/mineral/rock as anything in candidates)
+		if(brain.is_reachable(rock))
+			return rock
+		brain.skip_until[REF(rock)] = world.time + 1 MINUTES
+		if(++checked >= 10)
+			break
+	return null
 
-	var/turf/closed/mineral/best
-	var/best_distance = INFINITY
-	for(var/turf/closed/mineral/rock as anything in exposed_rocks)
-		if(!exposed_rocks[rock])
-			continue
-		var/distance = get_dist(body, rock)
-		if(distance < best_distance)
-			best_distance = distance
-			best = rock
-	if(best)
-		return best
-
-	// Tunnel toward the closest buried ore
-	var/turf/closed/mineral/goal
-	best_distance = INFINITY
-	for(var/turf/closed/mineral/rock as anything in ore_rocks)
-		var/distance = get_dist(body, rock)
-		if(distance < best_distance)
-			best_distance = distance
-			goal = rock
-	if(isnull(goal))
-		return null
-	best_distance = INFINITY
-	for(var/turf/closed/mineral/rock as anything in exposed_rocks)
-		var/distance = get_dist(rock, goal) * 100 + get_dist(body, rock)
-		if(distance < best_distance)
-			best_distance = distance
-			best = rock
-	return best
+/// Ore that plain rock sometimes turns up while a mining unit strip mines, by weight. Lavaland's own ore spread, less gibtonite.
+GLOBAL_LIST_INIT(amas_strip_mining_finds, list(
+	/obj/item/stack/ore/bluespace_crystal = 1,
+	/obj/item/stack/ore/diamond = 2,
+	/obj/item/stack/ore/gold = 8,
+	/obj/item/stack/ore/iron = 16,
+	/obj/item/stack/ore/plasma = 10,
+	/obj/item/stack/ore/silver = 8,
+	/obj/item/stack/ore/titanium = 11,
+	/obj/item/stack/ore/uranium = 7,
+))
 
 /// Whether a rock has a safe open tile next to it to stand on while drilling
 /proc/amas_rock_is_exposed(turf/closed/mineral/rock, mob/living/miner)
@@ -745,6 +871,14 @@
 		return
 	var/turf/closed/mineral/rock = dig_spot
 	dig_spot = null
+	var/datum/amas_brain/mining/miner = brain
+	if(istype(miner))
+		miner.digging_at = null
+	// Plain rock turns up a little ore now and then, so strip mining pays as it goes
+	if(!(rock.mineral_type && rock.mineral_amt > 0) && prob(AMAS_MINER_ORE_CHANCE))
+		var/obj/item/stack/ore/found_type = pick_weight(GLOB.amas_strip_mining_finds)
+		var/obj/item/stack/ore/found = new found_type(rock, rand(1, 3))
+		brain.log_activity("Turned up [found.amount] [found.name] in plain rock.")
 	rock.gets_drilled(worker)
 	if(iscyborg(worker))
 		var/mob/living/silicon/robot/unit = worker

@@ -83,8 +83,14 @@
 #define AMAS_MINER_BACKOFF_RANGE 2
 /// How far a mining unit looks for a safer tile to back off to
 #define AMAS_MINER_RETREAT_RANGE 5
-/// A mining unit leaves rock this close to live fauna alone
-#define AMAS_MINER_FAUNA_BUFFER 4
+/// How close lavaland fauna has to come before a mining unit goes after it, in tiles
+#define AMAS_MINER_HUNT_RANGE 6
+/// A mining unit leaves rock this close to another miner, or to the rock that miner is on, so two never share a tunnel
+#define AMAS_MINER_SPACING 3
+/// Percent chance that drilling plain rock turns up some ore anyway (Aeri: strip mining pays a little as it goes)
+#define AMAS_MINER_ORE_CHANCE 10
+/// A mining unit that came home hurt or found nothing to dig waits this long before it sets out again
+#define AMAS_MINER_TRIP_COOLDOWN (5 MINUTES)
 /// How long a mining unit remembers a creature that hit it
 #define AMAS_MINER_GRUDGE_TIME (30 SECONDS)
 /// A mining unit heads home once its health drops below this share of its maximum
