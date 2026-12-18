@@ -10913,6 +10913,7 @@
 #include "modular_~maverick\code\modules\customization\species\proteans\protean_modsuit_pins.dm"
 #include "modular_~maverick\code\modules\emotes\cat_screams.dm"
 #include "modular_~maverick\code\modules\emotes\vibe.dm"
+#include "modular_~maverick\code\modules\events\assassination_attempt.dm"
 #include "modular_~maverick\code\modules\events\heretic_events.dm"
 #include "modular_~maverick\code\modules\events\ghostset\wild_fallback.dm"
 #include "modular_~maverick\code\modules\holodeck\holodeck_power_list.dm"
