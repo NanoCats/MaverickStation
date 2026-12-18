@@ -154,7 +154,15 @@
 	if(isnull(killer) || SSamas.brain_of(killer))
 		return
 	var/security = istype(src, /datum/amas_brain/security)
-	SSamas.crime_seen(killer, security ? "Destroying a security unit" : "Destroying an AMAS unit", security ? 4 : 3, body)
+	var/crime = security ? "Destroying a security unit" : "Destroying an AMAS unit"
+	var/crime_stars = security ? 4 : 3
+	if(SSamas.crime_seen(killer, crime, crime_stars, body))
+		return
+	// Nobody else saw it, but an officer's body camera saw who shot it down
+	if(security && !emag_master_ref && (killer in view(AMAS_WITNESS_RANGE, get_turf(body))))
+		var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(killer)
+		entry.add_charge(crime, crime_stars, "[body.real_name]'s body camera", killer)
+		entry.seen(killer)
 
 /// Grievance points against someone, after fading for the time since they last hit us
 /datum/amas_brain/proc/grievance_against(mob/living/offender)
