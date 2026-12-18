@@ -652,3 +652,12 @@
 #define AMAS_VOIDWALKER_RETREAT_HEALTH 0.4
 /// At this share of its health, a healing wild voidwalker hunts again
 #define AMAS_VOIDWALKER_HEALED_HEALTH 0.9
+
+/// How far apart engineers put up meteor shield satellites, in tiles. A satellite guards 14 tiles around it, so this keeps them from overlapping much.
+#define AMAS_SHIELD_SAT_SPACING 15
+/// How many crates of shield satellites engineers request in one shift
+#define AMAS_SHIELD_SAT_REQUESTS 2
+/// How often engineers rebuild their list of airlocks that open onto space
+#define AMAS_SHIELD_SAT_AIRLOCK_REFRESH (10 MINUTES)
+/// How many steps the launch at an airlock may fail before the engineer gives up on that satellite for a while
+#define AMAS_SHIELD_SAT_TRIES 8
