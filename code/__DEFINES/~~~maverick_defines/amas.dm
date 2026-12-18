@@ -456,6 +456,8 @@
 #define AMAS_ENGINE_RANGE 14
 /// How far out from the crystal an emitter's firing spot is looked for
 #define AMAS_ENGINE_FIRING_RANGE 8
+/// The most tiles the engine's emitter room can have. A bigger space is open floor, not a room, and AMAS puts emitters anywhere in the engine.
+#define AMAS_EMITTER_ROOM_MAX 150
 /// How many tiles AMAS follows an emitter beam, reflectors and all, looking for the crystal
 #define AMAS_ENGINE_BEAM_REACH 30
 /// How many reflectors AMAS follows a beam off before it gives up on it

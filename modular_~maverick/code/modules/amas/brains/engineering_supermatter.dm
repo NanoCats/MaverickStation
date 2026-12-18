@@ -239,17 +239,71 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 /proc/amas_engine_firing_spots(obj/machinery/power/supermatter_crystal/crystal)
 	. = list()
 	var/area/chamber = get_area(crystal)
+	var/list/room = amas_emitter_room(chamber)
 	for(var/direction in GLOB.cardinals)
 		var/turf/check = get_turf(crystal)
 		for(var/i in 1 to AMAS_ENGINE_FIRING_RANGE)
 			check = get_step(check, direction)
 			if(isnull(check) || !amas_in_engine(check))
 				break
-			if(get_area(check) != chamber && amas_emitter_spot_clear(check))
+			// Past the hallway on Delta, say, to the emitter room behind it, where the map keeps its emitters
+			if(get_area(check) != chamber && amas_emitter_spot_clear(check) && (!length(room) || room[check]))
 				.[check] = REVERSE_DIR(direction)
 				break
 			if(!amas_beam_passes(check))
 				break
+
+/// The rooms the engine's emitters were mapped in, found once per chamber: each maps to a list of its tiles
+GLOBAL_LIST_EMPTY(amas_emitter_rooms)
+
+/**
+ * The tiles of the room the map keeps the engine's emitters in, as an assoc list, or an empty list when the engine has no such room.
+ * Found the first time it is asked, before AMAS moves anything: every emitter in the engine outside the chamber, and every tile
+ * reached from them without going through a wall, a window, a door or into the chamber. AMAS puts its emitters and reflectors only
+ * in there when there is one, so the beams start where the map's designer meant them to, not in a hallway.
+ */
+/proc/amas_emitter_room(area/chamber)
+	if(isnull(chamber))
+		return list()
+	var/list/cached = GLOB.amas_emitter_rooms[chamber]
+	if(cached)
+		return cached
+	var/list/room = list()
+	var/list/queue = list()
+	for(var/obj/machinery/power/emitter/emitter as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/emitter))
+		var/turf/spot = get_turf(emitter)
+		if(isnull(spot) || get_area(spot) == chamber || !amas_in_engine(spot) || chamber.z != spot.z)
+			continue
+		if(!(locate(/obj/machinery/power/supermatter_crystal) in range(AMAS_ENGINE_FIRING_RANGE * 2, spot)))
+			continue
+		room[spot] = TRUE
+		queue += spot
+	while(length(queue))
+		var/turf/current = queue[queue.len]
+		queue.len--
+		for(var/direction in GLOB.cardinals)
+			var/turf/next = get_step(current, direction)
+			if(isnull(next) || room[next] || isclosedturf(next) || get_area(next) == chamber || !amas_in_engine(next))
+				continue
+			if(locate(/obj/machinery/door) in next)
+				continue
+			if(locate(/obj/structure/grille) in next)
+				continue
+			if(amas_edge_closed_on(current, direction) || amas_edge_closed_on(next, REVERSE_DIR(direction)))
+				continue
+			room[next] = TRUE
+			queue += next
+		// No room in the map is this big: the emitters stand out in the open, so there is nothing to keep to
+		if(length(room) > AMAS_EMITTER_ROOM_MAX)
+			room = list()
+			break
+	GLOB.amas_emitter_rooms[chamber] = room
+	return room
+
+/// Whether a tile is somewhere AMAS may put an emitter or a reflector: in the emitter room, if the engine has one
+/proc/amas_in_emitter_room(turf/spot, area/chamber)
+	var/list/room = amas_emitter_room(chamber)
+	return !length(room) || room[spot]
 
 /// What AMAS plans its emitters around: the beam the engine's emitters fire as built
 #define AMAS_EMITTER_BEAM (/obj/machinery/power/emitter::projectile_type)
@@ -286,7 +340,7 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 			return there.dir == travel ? check : null
 		if(locate(/obj/structure/reflector) in check)
 			return null
-		if(get_area(check) != chamber && amas_emitter_spot_clear(check))
+		if(get_area(check) != chamber && amas_emitter_spot_clear(check) && amas_in_emitter_room(check, chamber))
 			return check
 		if(!amas_beam_passes(check))
 			return null
@@ -403,7 +457,7 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 
 /// Whether a tile is free for a reflector or a new emitter: clear floor in the engine room, outside the chamber, off every beam
 /proc/amas_reflector_spot_free(turf/spot, area/chamber, list/busy)
-	if((spot in busy) || get_area(spot) == chamber || !amas_in_engine(spot) || !amas_emitter_spot_clear(spot))
+	if((spot in busy) || get_area(spot) == chamber || !amas_in_engine(spot) || !amas_emitter_spot_clear(spot) || !amas_in_emitter_room(spot, chamber))
 		return FALSE
 	return !(locate(/obj/machinery/power/emitter) in spot) && !(locate(/obj/structure/reflector) in spot)
 
