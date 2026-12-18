@@ -34,7 +34,12 @@ type Unit = {
   leaving: boolean;
   ordered: boolean;
   charge: number | null;
+  status: string;
+  status_reason: string | null;
+  status_color: string;
 };
+
+type ReportLine = [string, string];
 
 type TaskEntry = {
   type: string;
@@ -54,6 +59,8 @@ type Details = Unit & {
   assignment: string | null;
   skill: string;
   log: string[];
+  status_report: ReportLine[];
+  debug: ReportLine[];
 };
 
 type Watchdog = {
@@ -116,6 +123,7 @@ type Data = {
   departments: Department[];
   tools: ToolGroup[];
   selected: Details | null;
+  status_words: boolean;
 };
 
 const ALL_DEPARTMENTS = 'All departments';
@@ -135,6 +143,21 @@ export const AmasPanel = (props) => {
                 <>
                   <Button icon="route" tooltip={data.pathing}>
                     Pathing
+                  </Button>
+                  <Button
+                    icon="comment-dots"
+                    selected={data.status_words}
+                    tooltip="Show the status words under every unit's light on the diagnostic HUD, not only blocked or endangered ones"
+                    onClick={() => act('status_words')}
+                  >
+                    Status words
+                  </Button>
+                  <Button
+                    icon="file-export"
+                    tooltip="Save a behaviour report for every unit"
+                    onClick={() => act('export_report', { all: true })}
+                  >
+                    Export all
                   </Button>
                   <Button
                     icon="layer-group"
@@ -231,6 +254,7 @@ const Roster = (props) => {
               <Table.Cell>Job</Table.Cell>
               <Table.Cell>Location</Table.Cell>
               <Table.Cell>Health</Table.Cell>
+              <Table.Cell>Status</Table.Cell>
               <Table.Cell>Doing</Table.Cell>
             </Table.Row>
             {units.map((unit) => (
@@ -264,6 +288,13 @@ const Roster = (props) => {
                       {unit.charge !== null ? `, cell ${unit.charge}%` : ''}
                     </ProgressBar>
                   )}
+                </Table.Cell>
+                <Table.Cell>
+                  <Box inline color={unit.status_color}>
+                    {'\u25A0 '}
+                  </Box>
+                  {unit.status}
+                  {unit.status_reason ? `: ${unit.status_reason}` : ''}
                 </Table.Cell>
                 <Table.Cell color={unit.paused ? 'average' : undefined}>
                   {unit.doing}
@@ -302,6 +333,12 @@ const UnitDetails = (props: { unit: Details }) => {
           <Button icon="location-arrow" onClick={() => act('jump', { ref })}>
             Jump
           </Button>
+          <Button
+            icon="file-export"
+            onClick={() => act('export_report', { ref })}
+          >
+            Export Behaviour Report
+          </Button>
         </>
       }
     >
@@ -319,6 +356,19 @@ const UnitDetails = (props: { unit: Details }) => {
         </LabeledList.Item>
         <LabeledList.Item label="Home">{unit.home}</LabeledList.Item>
       </LabeledList>
+      <Section title="Status">
+        <LabeledList>
+          {unit.status_report.map(([label, text]) => (
+            <LabeledList.Item
+              key={label}
+              label={label}
+              color={label === 'Status' ? unit.status_color : undefined}
+            >
+              {text}
+            </LabeledList.Item>
+          ))}
+        </LabeledList>
+      </Section>
       <Section title="Orders">
         <Stack wrap>
           <Stack.Item>
@@ -413,6 +463,11 @@ const UnitDetails = (props: { unit: Details }) => {
             {unit.skipped} targets
           </LabeledList.Item>
           <LabeledList.Item label="Combat skill">{unit.skill}</LabeledList.Item>
+          {unit.debug.map(([label, text]) => (
+            <LabeledList.Item key={label} label={label}>
+              {text}
+            </LabeledList.Item>
+          ))}
         </LabeledList>
         <Box mt={1} mb={0.5} color="label">
           Activity log (select all and copy)

@@ -383,6 +383,7 @@
 #include "~maverick\amas_breach.dm"
 #include "~maverick\amas_brig_medical.dm"
 #include "~maverick\amas_cargo.dm"
+#include "~maverick\amas_competence.dm"
 #include "~maverick\amas_doors.dm"
 #include "~maverick\amas_engine.dm"
 #include "~maverick\amas_evac.dm"

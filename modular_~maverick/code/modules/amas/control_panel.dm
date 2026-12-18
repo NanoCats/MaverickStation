@@ -100,6 +100,7 @@ ADMIN_VERB(amas_control_panel, R_DEBUG, "AMAS Control Panel", "See every AMAS bo
 
 	var/datum/amas_brain/selected = get_selected_brain()
 	data["selected"] = selected ? brain_details(selected) : null
+	data["status_words"] = SSamas.status_hud_expanded
 	return data
 
 /**
@@ -171,6 +172,9 @@ ADMIN_VERB(amas_control_panel, R_DEBUG, "AMAS Control Panel", "See every AMAS bo
 		"leaving" = brain.leaving,
 		"ordered" = !!brain.current_task?.ordered,
 		"charge" = brain.get_charge_percent(),
+		"status" = brain.status_words(),
+		"status_reason" = brain.status_reason,
+		"status_color" = amas_status_color(brain.status_state),
 	)
 
 /// The detail view for one body: its task list, path and recent decisions
@@ -197,6 +201,8 @@ ADMIN_VERB(amas_control_panel, R_DEBUG, "AMAS Control Panel", "See every AMAS bo
 		"assignment" = brain.assignment?.name,
 		"skill" = brain.describe_skill(),
 		"log" = brain.activity_log.Copy(),
+		"status_report" = brain.status_report(),
+		"debug" = brain.debug_lines(),
 	)
 	return details
 
@@ -231,6 +237,22 @@ ADMIN_VERB(amas_control_panel, R_DEBUG, "AMAS Control Panel", "See every AMAS bo
 	switch(action)
 		if("select")
 			selected_ref = params["ref"]
+			return TRUE
+		if("status_words")
+			SSamas.set_status_hud_expanded(!SSamas.status_hud_expanded)
+			admin_log(user, "[SSamas.status_hud_expanded ? "showed" : "hid"] the status words over every AMAS unit")
+			return TRUE
+		if("export_report")
+			var/list/brains = list()
+			if(params["all"])
+				brains = SSamas.all_brains()
+			else
+				var/datum/amas_brain/brain = brain_from_ref(params["ref"])
+				if(brain)
+					brains += brain
+			if(!length(brains))
+				return FALSE
+			INVOKE_ASYNC(GLOBAL_PROC, GLOBAL_PROC_REF(amas_export_behaviour_report), user.client, brains.Copy())
 			return TRUE
 		if("verb")
 			var/verb_type = text2path(params["verb"])

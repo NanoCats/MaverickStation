@@ -97,6 +97,14 @@
 #define AMAS_MINER_GRUDGE_TIME (30 SECONDS)
 /// A mining unit heads home once its health drops below this share of its maximum
 #define AMAS_MINER_RETURN_HEALTH 0.7
+/// How many steps from the outpost dock the mining frontier reaches. Keeps the walk home short enough for a damaged or drained miner.
+#define AMAS_MINER_FRONTIER_STEPS 60
+/// The most floor tiles the mining frontier keeps track of, so the spread over open plains stays cheap
+#define AMAS_MINER_FRONTIER_TILES 6000
+/// How often the mining frontier is worked out from scratch, to catch rock dug or floor built by anyone else
+#define AMAS_MINER_FRONTIER_REFRESH (10 MINUTES)
+/// How many steps further a miner walks for rock with ore showing over plain rock
+#define AMAS_MINER_ORE_PREFERENCE 8
 /// How long fitting a new refactory into a downed protean's suit takes
 #define AMAS_RECORE_TIME (10 SECONDS)
 /// How long AMAS waits before looking for a refactory again after finding none
@@ -464,6 +472,16 @@
 #define AMAS_ENGINE_FIRING_RANGE 8
 /// The most tiles the engine's emitter room can have. A bigger space is open floor, not a room, and AMAS puts emitters anywhere in the engine.
 #define AMAS_EMITTER_ROOM_MAX 150
+/// What AMAS found out about where the map keeps the engine's emitters, see /datum/amas_emitter_room
+#define AMAS_EMITTER_ROOM_IDENTIFIED "identified"
+#define AMAS_EMITTER_ROOM_SEVERAL "several"
+#define AMAS_EMITTER_ROOM_OPEN "open"
+#define AMAS_EMITTER_ROOM_FAILED "failed"
+/// What each tile of cable to lay counts for when AMAS weighs up where an emitter goes, against tiles hauled and beam length
+#define AMAS_LAYOUT_WIRE_COST 3
+/// Extra weight for a firing spot fed through a reflector set right, and one that must be turned first
+#define AMAS_LAYOUT_BOUNCE_COST 3
+#define AMAS_LAYOUT_TURN_COST 6
 /// How many tiles AMAS follows an emitter beam, reflectors and all, looking for the crystal
 #define AMAS_ENGINE_BEAM_REACH 30
 /// How many reflectors AMAS follows a beam off before it gives up on it
@@ -542,6 +560,14 @@
 #define AMAS_HULL_ALARM "alarm"
 /// How far from an explosion units look for hull damage, at most
 #define AMAS_HULL_MAX_REACH 12
+/// How far round a meteor strike the engineers check for damage
+#define AMAS_METEOR_DAMAGE_REACH 1
+/// How long a damage zone with nothing found in it is kept, so the damage behind it has time to land
+#define AMAS_BLAST_ZONE_GRACE (15 SECONDS)
+/// The most hull jobs a unit looks through to say why its known work is on hold
+#define AMAS_HOLDUP_SCAN_LIMIT 300
+/// How often a unit on standby works out again why its known work is on hold
+#define AMAS_HOLD_RECHECK_TIME (10 SECONDS)
 /// The air pressure a room needs before a unit clears its fire alarm
 #define AMAS_HULL_SAFE_PRESSURE (ONE_ATMOSPHERE * 0.8)
 /// Hull fault: plating where the blueprints had a tiled floor. Refit work, done once the room holds air.
@@ -677,3 +703,71 @@
 #define AMAS_SHIELD_SAT_AIRLOCK_REFRESH (10 MINUTES)
 /// How many steps the launch at an airlock may fail before the engineer gives up on that satellite for a while
 #define AMAS_SHIELD_SAT_TRIES 8
+
+/// How long a unit may hold a job with nothing to show for it before it counts as stuck
+#define AMAS_STALL_TIME (3 MINUTES)
+/// How long a unit leaves a job alone after getting stuck on it, four times that the second time
+#define AMAS_STALL_SKIP_TIME (2 MINUTES)
+/// How long without getting stuck before a unit's step back wears off
+#define AMAS_STALL_FORGIVE_TIME (10 MINUTES)
+/// The step back at which a stuck unit heads to its post and tells the admins
+#define AMAS_STALL_REPORT 3
+
+// Unit status, one set shared by examine, the diagnostic HUD and the control panel.
+// The state is the colour of the light over the unit. The reason says why, in a few words a player can read.
+#define AMAS_STATUS_WORKING "working"
+#define AMAS_STATUS_TRAVELLING "travelling"
+#define AMAS_STATUS_STANDBY "standby"
+#define AMAS_STATUS_WAITING "waiting"
+#define AMAS_STATUS_BLOCKED "blocked"
+#define AMAS_STATUS_DANGER "danger"
+#define AMAS_STATUS_DISABLED "disabled"
+
+// Navigation
+#define AMAS_REASON_NO_ROUTE "No Route"
+#define AMAS_REASON_UNREACHABLE "Temporarily Unreachable"
+#define AMAS_REASON_OBSTRUCTED "Path Obstructed"
+// Environment
+#define AMAS_REASON_TOO_DANGEROUS "Too Dangerous"
+#define AMAS_REASON_FIRE "Fire Present"
+#define AMAS_REASON_HEAT "Extreme Temperature"
+#define AMAS_REASON_STORM "Storm Ongoing"
+// Materials
+#define AMAS_REASON_NO_MATERIALS "No Materials"
+// Coordination
+#define AMAS_REASON_CLAIMED "Claimed by Another Unit"
+#define AMAS_REASON_TRANSPORT "Waiting for Transport"
+#define AMAS_REASON_EVACUATING "Evacuating"
+// Planning and recovery
+#define AMAS_REASON_NO_PROGRESS "No Progress"
+#define AMAS_REASON_ON_HOLD "Work on Hold"
+// Unit condition and control
+#define AMAS_REASON_PAUSED "Administratively Paused"
+#define AMAS_REASON_PLAYER "Under Player Control"
+#define AMAS_REASON_INCAPACITATED "Incapacitated"
+#define AMAS_REASON_NO_CHARGE "Insufficient Charge"
+#define AMAS_REASON_DESTROYED "Destroyed"
+
+/// The diagnostic HUD image over an AMAS unit that shows its status light
+#define AMAS_STATUS_HUD "amas_status"
+/// How long a status light holds after a stuck unit stepped back from its job
+#define AMAS_STATUS_STALL_SHOW (30 SECONDS)
+
+// Hazards a unit can put up with at work. Anything it cannot, near the work, makes it leave the work for later.
+#define AMAS_HAZARD_CREATURES (1<<0)
+#define AMAS_HAZARD_FIRE (1<<1)
+#define AMAS_HAZARD_HEAT (1<<2)
+/// How often a unit near its work looks the place over for hazards
+#define AMAS_HAZARD_CHECK_TIME (2 SECONDS)
+/// How close to its work a unit must be to see what is going on there
+#define AMAS_HAZARD_SIGHT 7
+/// How close to the work a hazard must be to make it unsafe
+#define AMAS_HAZARD_RADIUS 4
+/// How long a unit leaves unsafe work before it looks again
+#define AMAS_HAZARD_DEFER_TIME (30 SECONDS)
+/// How long before a unit says aloud again that a place is too dangerous
+#define AMAS_HAZARD_SAY_COOLDOWN (1 MINUTES)
+/// Air hotter than this, in kelvin, is too hot for an automaton to stand in. Cyborgs do not mind.
+#define AMAS_HAZARD_HEAT_LIMIT (BODYTEMP_HEAT_DAMAGE_LIMIT + 20)
+/// A creature that hits for less than this is not worth leaving work over
+#define AMAS_HAZARD_MIN_BITE 5

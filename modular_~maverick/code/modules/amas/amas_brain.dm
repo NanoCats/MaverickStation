@@ -34,6 +34,10 @@
 	var/datum/move_loop/has_target/jps/move_loop
 	/// Set once we reported that there is nothing left to do, so the radio is not spammed
 	var/reported_idle = FALSE
+	/// Known work this unit cannot get on with, in plain words, as of hold_checked_at. Shown on standby and in the panel.
+	var/hold_reason
+	/// When hold_reason was last worked out
+	var/hold_checked_at = 0
 	/// Set while a timed job is in progress, so the next tick does not start another one
 	var/working = FALSE
 	/// The watchdog this body was sent for. Null for bodies an admin hired by hand.
@@ -203,7 +207,7 @@
 		return
 	examine_list += span_notice(examine_line())
 	if(reads_diagnostics(user))
-		examine_list += span_notice("<b>Diagnostic readout:</b> [doing_now()].")
+		examine_list += span_notice("<b>Diagnostic readout:</b> [doing_now()].<br>[status_report_text("<br>")]")
 
 /// Whether someone examining the body can read what its program is doing: a diagnostic HUD, a silicon, or an observer
 /datum/amas_brain/proc/reads_diagnostics(mob/user)
@@ -333,12 +337,16 @@
 			SSamas.path_walking_seen++
 	if(!can_work())
 		stop_moving()
+		// Destroyed or taken over: let go of the job, so its claim does not keep other units off it
+		if(current_task && (body.stat == DEAD || body.client))
+			end_task()
 		set_doing(body.stat == DEAD ? "Destroyed" : (body.client ? "Under player control" : "Out of action"))
 		return
 	if(is_paused())
 		if(!was_paused)
 			was_paused = TRUE
 			stop_moving()
+			end_task()
 			set_doing("Paused by an admin")
 		return
 	was_paused = FALSE
@@ -406,6 +414,12 @@
 		finish_task()
 		return
 
+	if(check_stall())
+		return
+
+	if(check_workplace())
+		return
+
 	check_pending_callout()
 
 	if(check_better_task())
@@ -438,15 +452,23 @@
 /// Works a job that takes time. A person walking off, a shove or a stun cuts it short and the task is tried again later.
 /datum/amas_brain/proc/do_timed_job(datum/amas_task/task)
 	working = TRUE
+	// What this wait is for. Checking the task afterwards can plan its next step, and that step gets its own wait.
+	var/action = task.action_key()
 	task.start_job(body)
 	var/finished = do_after(body, task.work_time, task.target, timed_action_flags = IGNORE_HELD_ITEM, extra_checks = CALLBACK(task, TYPE_PROC_REF(/datum/amas_task, can_keep_working)))
 	working = FALSE
 	if(QDELETED(src) || QDELETED(task) || task != current_task)
 		return
 	if(finished && task.still_needed())
+		if(task.action_key() != action)
+			log_activity("Plan changed while working: now [task.describe()].")
+			return
 		task.do_job(body)
 		// A job in stages, like carrying a body, keeps going until it is no longer needed
 		if(task.continuous && task.still_needed())
+			// Moving on to a new stage is progress for a job made of different stages, never the same stage again
+			if(task.steps_count_as_progress && task.action_key() != action)
+				note_progress("[capitalize(task.describe())]")
 			return
 	finish_task()
 
@@ -608,6 +630,7 @@
 	end_task()
 	task.ordered = ordered
 	current_task = task
+	task_started_at = world.time
 	reported_idle = FALSE
 	set_doing("[capitalize(task.describe())] ([get_reason()])")
 
@@ -641,6 +664,8 @@
 /datum/amas_brain/proc/finish_task()
 	if(current_task)
 		log_activity("Done: [current_task.describe()].")
+		if(current_task.watches_progress())
+			note_progress("Done: [current_task.describe()]")
 		give_ups_in_a_row = 0
 		times_stranded = 0
 		note_finished(current_task)
@@ -696,7 +721,7 @@
 		return
 	stop_moving()
 	// A machine behind a window or a desk: walk to a side we can work it from, not just any tile next to it
-	var/turf/reach_from = amas_reach_spot(target, body)
+	var/turf/reach_from = current_task?.interaction_spot(target) || amas_reach_spot(target, body)
 	path_for = target
 	move_loop = GLOB.move_manager.jps_move(body,
 		reach_from || target,
@@ -828,14 +853,24 @@
 /datum/amas_brain/proc/go_home()
 	if(!reported_idle)
 		reported_idle = TRUE
+		hold_code = null
+		hold_reason = work_on_hold()
+		hold_checked_at = world.time
 		if(abandoned_tasks)
 			body.say("[abandoned_tasks] assigned [abandoned_tasks == 1 ? "task" : "tasks"] unreachable. Returning to standby.")
+		else if(hold_reason)
+			body.say("Known work on hold. Returning to standby.")
+			log_activity("Standing by with work on hold: [hold_reason].")
 		else
 			body.say("All assigned tasks complete. Returning to standby.")
 		abandoned_tasks = 0
+	else if(world.time > hold_checked_at + AMAS_HOLD_RECHECK_TIME)
+		hold_code = null
+		hold_reason = work_on_hold()
+		hold_checked_at = world.time
 	if(QDELETED(home) || get_turf(body) == get_turf(home))
 		stop_moving()
-		set_doing("On standby")
+		set_doing(hold_reason ? "On standby, [hold_reason]" : "On standby")
 		return
 	// Home is out of reach for now: stand by where we are and try the way back later
 	if(!is_reachable(home))
@@ -883,7 +918,7 @@
 	var/closest_distance = INFINITY
 	var/list/claimed = shared_target ? list() : SSamas.claimed_targets(type, brain)
 	for(var/atom/candidate as anything in get_candidates())
-		if(claimed[candidate] || !is_station_level(candidate.z) || candidate.z != brain.body.z || !brain.is_reachable(candidate) || !needs_job(candidate))
+		if(claimed[candidate] || !is_station_level(candidate.z) || candidate.z != brain.body.z || !brain.is_reachable(candidate) || brain.in_danger_zone(candidate) || !needs_job(candidate))
 			continue
 		var/distance = get_dist(brain.body, candidate)
 		if(distance < closest_distance)
@@ -926,6 +961,18 @@
 /datum/amas_task/proc/can_keep_working()
 	return TRUE
 
+/**
+ * What the body is about to do, as a key: the target, plus the step for a task in stages.
+ * A timed job is done only if this is the same after the wait as before it, so a task that plans a new step while
+ * it checks itself never finishes that new step on the old step's wait.
+ */
+/datum/amas_task/proc/action_key()
+	return REF(target)
+
+/// The tile the body should stand on to work this target, when the job cares which side it works from. Null lets the path pick.
+/datum/amas_task/proc/interaction_spot(atom/thing)
+	return null
+
 /// Called every tick before the body walks to the target. Return TRUE if the task acted from where the body stands, so it does not walk this tick.
 /datum/amas_task/proc/act_from_range(mob/living/worker)
 	return FALSE
@@ -967,6 +1014,7 @@
 /// Called when we take a job on our own. A big job is called out on the department radio, once per job, the way an engineer says "I've got the SM".
 /datum/amas_brain/proc/took_task(datum/amas_task/task)
 	pending_callout = null
+	task_started_at = world.time
 	if(isnull(task.callout_line()))
 		return
 	// Said on arrival, not from across the station, so the radio call means someone is actually there

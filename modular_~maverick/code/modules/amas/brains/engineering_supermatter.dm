@@ -239,7 +239,7 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 /proc/amas_engine_firing_spots(obj/machinery/power/supermatter_crystal/crystal)
 	. = list()
 	var/area/chamber = get_area(crystal)
-	var/list/room = amas_emitter_room(chamber)
+	var/datum/amas_emitter_room/room = amas_emitter_room(chamber)
 	for(var/direction in GLOB.cardinals)
 		var/turf/check = get_turf(crystal)
 		for(var/i in 1 to AMAS_ENGINE_FIRING_RANGE)
@@ -247,37 +247,124 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 			if(isnull(check) || !amas_in_engine(check))
 				break
 			// Past the hallway on Delta, say, to the emitter room behind it, where the map keeps its emitters
-			if(get_area(check) != chamber && amas_emitter_spot_clear(check) && (!length(room) || room[check]))
+			if(get_area(check) != chamber && amas_emitter_spot_clear(check) && room?.allows(check))
 				.[check] = REVERSE_DIR(direction)
 				break
 			if(!amas_beam_passes(check))
 				break
 
-/// The rooms the engine's emitters were mapped in, found once per chamber: each maps to a list of its tiles
+/// What AMAS worked out about each chamber's emitter room, by chamber area: an /datum/amas_emitter_room
 GLOBAL_LIST_EMPTY(amas_emitter_rooms)
 
 /**
- * The tiles of the room the map keeps the engine's emitters in, as an assoc list, or an empty list when the engine has no such room.
- * Found the first time it is asked, before AMAS moves anything: every emitter in the engine outside the chamber, and every tile
- * reached from them without going through a wall, a window, a door or into the chamber. AMAS puts its emitters and reflectors only
- * in there when there is one, so the beams start where the map's designer meant them to, not in a hallway.
+ * Where the map keeps an engine's emitters, worked out once, at round start, before anyone moves them.
+ *
+ * Every emitter mapped near the crystal but outside the chamber is a clue. From each one it spreads over the floor it stands
+ * on, stopping at walls, windows, doors and the chamber, to find the room it was put in. The result is one of four:
+ *
+ * - Identified: one bounded room holds the emitters. Emitters and reflectors go only in there.
+ * - Several rooms: the emitters sit in more than one bounded room. Any of them will do.
+ * - Open plan: every emitter stands in a space too big to be an emitter room, like a big open engine hall.
+ *   Anywhere in the engine areas will do, the same as before.
+ * - Failed: no mapped emitter to go by. AMAS then plans no new emitter or reflector positions at all, and only works
+ *   with emitters already aimed at the crystal, so a bad guess never puts emitters out in a hallway.
+ *
+ * An emitter standing in the open next to bounded rooms is left out, and the rooms are used.
  */
-/proc/amas_emitter_room(area/chamber)
+/datum/amas_emitter_room
+	/// The supermatter chamber this is for
+	var/area/chamber
+	/// An AMAS_EMITTER_ROOM_ define
+	var/status
+	/// Tiles emitters and reflectors may go on, for identified and several rooms
+	var/list/turf/tiles = list()
+	/// How many bounded rooms were found
+	var/rooms = 0
+	/// Mapped emitters looked at, and how many of them stood in the open
+	var/emitters = 0
+	var/open_emitters = 0
+	/// When it was worked out
+	var/noted_at = 0
+
+/datum/amas_emitter_room/New(area/new_chamber)
+	chamber = new_chamber
+	classify()
+
+/datum/amas_emitter_room/Destroy()
+	chamber = null
+	tiles = null
+	return ..()
+
+/datum/amas_emitter_room/proc/classify()
+	noted_at = world.time
+	tiles = list()
+	rooms = 0
+	emitters = 0
+	open_emitters = 0
 	if(isnull(chamber))
-		return list()
-	var/list/cached = GLOB.amas_emitter_rooms[chamber]
-	if(cached)
-		return cached
-	var/list/room = list()
-	var/list/queue = list()
+		status = AMAS_EMITTER_ROOM_FAILED
+		return
+	var/atom/core = amas_engine_core(chamber)
+	if(isnull(core))
+		status = AMAS_EMITTER_ROOM_FAILED
+		return
+	var/list/turf/seen = list()
 	for(var/obj/machinery/power/emitter/emitter as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/emitter))
 		var/turf/spot = get_turf(emitter)
-		if(isnull(spot) || get_area(spot) == chamber || !amas_in_engine(spot) || chamber.z != spot.z)
+		if(isnull(spot) || get_area(spot) == chamber || !amas_in_engine(spot) || core.z != spot.z || get_dist(spot, core) > AMAS_ENGINE_FIRING_RANGE * 2)
 			continue
-		if(!(locate(/obj/machinery/power/supermatter_crystal) in range(AMAS_ENGINE_FIRING_RANGE * 2, spot)))
+		emitters++
+		if(seen[spot])
 			continue
-		room[spot] = TRUE
-		queue += spot
+		var/list/turf/room = amas_emitter_room_from(spot, chamber)
+		if(isnull(room))
+			open_emitters++
+			seen[spot] = TRUE
+			continue
+		rooms++
+		for(var/turf/tile as anything in room)
+			seen[tile] = TRUE
+			tiles[tile] = TRUE
+	if(rooms == 1)
+		status = AMAS_EMITTER_ROOM_IDENTIFIED
+	else if(rooms > 1)
+		status = AMAS_EMITTER_ROOM_SEVERAL
+	else if(open_emitters)
+		status = AMAS_EMITTER_ROOM_OPEN
+	else
+		status = AMAS_EMITTER_ROOM_FAILED
+	log_game("AMAS: emitter room for [chamber]: [describe()].")
+
+/// Whether an emitter or a reflector may go on this tile
+/datum/amas_emitter_room/proc/allows(turf/spot)
+	switch(status)
+		if(AMAS_EMITTER_ROOM_IDENTIFIED, AMAS_EMITTER_ROOM_SEVERAL)
+			return !!tiles[spot]
+		if(AMAS_EMITTER_ROOM_OPEN)
+			return TRUE
+	return FALSE
+
+/// In plain words, for the panel and the behaviour report
+/datum/amas_emitter_room/proc/describe()
+	switch(status)
+		if(AMAS_EMITTER_ROOM_IDENTIFIED)
+			. = "identified, [length(tiles)] tiles"
+		if(AMAS_EMITTER_ROOM_SEVERAL)
+			. = "[rooms] rooms, [length(tiles)] tiles"
+		if(AMAS_EMITTER_ROOM_OPEN)
+			. = "open plan, anywhere in the engine"
+		else
+			. = "not found, no new emitter positions planned"
+	. += " ([emitters] mapped [emitters == 1 ? "emitter" : "emitters"][open_emitters && status != AMAS_EMITTER_ROOM_OPEN ? ", [open_emitters] in the open and left out" : ""])"
+
+/**
+ * The bounded room an emitter stands in: the tiles reached from it without going through a wall, a window, a door, a grille
+ * or into the chamber. Null if the space runs past AMAS_EMITTER_ROOM_MAX tiles, which no emitter room is.
+ */
+/proc/amas_emitter_room_from(turf/start, area/chamber)
+	var/list/turf/room = list()
+	room[start] = TRUE
+	var/list/turf/queue = list(start)
 	while(length(queue))
 		var/turf/current = queue[queue.len]
 		queue.len--
@@ -293,17 +380,46 @@ GLOBAL_LIST_EMPTY(amas_emitter_rooms)
 				continue
 			room[next] = TRUE
 			queue += next
-		// No room in the map is this big: the emitters stand out in the open, so there is nothing to keep to
-		if(length(room) > AMAS_EMITTER_ROOM_MAX)
-			room = list()
-			break
-	GLOB.amas_emitter_rooms[chamber] = room
+			if(length(room) > AMAS_EMITTER_ROOM_MAX)
+				return null
 	return room
 
-/// Whether a tile is somewhere AMAS may put an emitter or a reflector: in the emitter room, if the engine has one
+/// What AMAS knows of a chamber's emitter room, worked out the first time it is asked. SSamas asks at round start.
+/proc/amas_emitter_room(area/chamber)
+	if(isnull(chamber))
+		return null
+	var/datum/amas_emitter_room/known = GLOB.amas_emitter_rooms[chamber]
+	if(known)
+		return known
+	known = new(chamber)
+	GLOB.amas_emitter_rooms[chamber] = known
+	return known
+
+/// What sits at the heart of a chamber: the crystal, or the engine choice beacon before one is ordered
+/proc/amas_engine_core(area/chamber)
+	var/obj/machinery/power/supermatter_crystal/crystal = GLOB.main_supermatter_engine
+	if(crystal && get_area(crystal) == chamber)
+		return crystal
+	for(var/obj/machinery/engine_choice/beacon as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/engine_choice))
+		if(get_area(beacon) == chamber)
+			return beacon
+	return null
+
+/// Whether a tile is somewhere AMAS may put an emitter or a reflector, going by the emitter room
 /proc/amas_in_emitter_room(turf/spot, area/chamber)
-	var/list/room = amas_emitter_room(chamber)
-	return !length(room) || room[spot]
+	var/datum/amas_emitter_room/room = amas_emitter_room(chamber)
+	return room?.allows(spot)
+
+/**
+ * Notes the engine's emitter room before anyone has moved its emitters. Called once the round starts, with the blueprints.
+ * On a map with an engine choice beacon there is no crystal yet, so the beacon's room stands in for the chamber.
+ */
+/datum/controller/subsystem/amas/proc/note_engine_room()
+	var/atom/core = GLOB.main_supermatter_engine
+	if(isnull(core))
+		core = locate(/obj/machinery/engine_choice) in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/engine_choice)
+	if(core)
+		amas_emitter_room(get_area(core))
 
 /// What AMAS plans its emitters around: the beam the engine's emitters fire as built
 #define AMAS_EMITTER_BEAM (/obj/machinery/power/emitter::projectile_type)
@@ -644,6 +760,9 @@ GLOBAL_LIST_EMPTY(amas_emitter_rooms)
 /datum/amas_task/start_engine/can_keep_working()
 	return !QDELETED(crystal)
 
+/datum/amas_task/start_engine/action_key()
+	return "[step]|[REF(target)]|[REF(firing_spot)]|[firing_dir]|[REF(reflector_spot)]|[turn_to]|[REF(port_for_canister)]"
+
 /datum/amas_task/start_engine/describe()
 	switch(step)
 		if(ENGINE_STEP_FETCH_EMITTER, ENGINE_STEP_PLACE_EMITTER)
@@ -805,17 +924,17 @@ GLOBAL_LIST_EMPTY(amas_emitter_rooms)
 	for(var/turf/spot as anything in spots)
 		if(locate(/obj/machinery/power/emitter) in spot)
 			spots -= spot
-	if(isnull(firing_spot) || !(firing_spot in spots) || spots[firing_spot] != firing_dir || isnull(amas_cable_run_to(firing_spot)))
-		firing_spot = null
-		for(var/turf/spot as anything in spots)
-			if(!isnull(amas_cable_run_to(spot)))
-				firing_spot = spot
-				firing_dir = spots[spot]
-				break
 	if(QDELETED(hauled) || hauled.welded || !amas_in_engine(hauled) || (hauled in aimed))
 		hauled = find_loose_emitter(aimed)
 	if(isnull(hauled))
 		return null
+	// A spot already chosen is kept while it still works, so the plan does not flip between two near equal spots
+	if(isnull(firing_spot) || !(firing_spot in spots) || spots[firing_spot] != firing_dir || isnull(amas_cable_run_to(firing_spot)))
+		firing_spot = null
+		var/list/layout = amas_plan_emitter_layout(crystal, spots, bounced, hauled)
+		if(length(layout))
+			firing_spot = layout[1]
+			firing_dir = spots[firing_spot]
 	if(isnull(firing_spot))
 		return plan_reflector_haul(aimed)
 	var/list/reflector_plan = bounced[firing_spot]
@@ -825,6 +944,41 @@ GLOBAL_LIST_EMPTY(amas_emitter_rooms)
 	if(brain.body.pulling == hauled)
 		return set_step(ENGINE_STEP_PLACE_EMITTER, firing_spot)
 	return set_step(ENGINE_STEP_FETCH_EMITTER, hauled)
+
+/**
+ * Every free firing spot that can be wired in, best first, and notes the whole layout for the control panel.
+ * A spot costs the cable to lay to it, the haul from where the emitter is now, and the beam's length to the crystal.
+ * A spot fed through a reflector costs a little more, and more again when the reflector must be turned first.
+ * The search is bounded by the firing spots the engine has, a handful on any map, so it runs in full every time.
+ */
+/proc/amas_plan_emitter_layout(obj/machinery/power/supermatter_crystal/crystal, list/spots, list/bounced, obj/machinery/power/emitter/hauled)
+	var/list/scores = list()
+	var/list/notes = list()
+	for(var/turf/spot as anything in spots)
+		var/list/run = amas_cable_run_to(spot)
+		if(isnull(run))
+			notes += "[spot.x],[spot.y]: no live cable in reach"
+			continue
+		var/list/via = bounced[spot]
+		var/score = length(run) * AMAS_LAYOUT_WIRE_COST + get_dist(spot, crystal)
+		if(hauled)
+			score += get_dist(hauled, spot)
+		if(via)
+			score += isnull(via[3]) ? AMAS_LAYOUT_BOUNCE_COST : AMAS_LAYOUT_TURN_COST
+		scores[spot] = score
+		notes += "[spot.x],[spot.y] facing [dir2text(spots[spot])]: score [score] ([length(run)] cable[via ? ", off a reflector[isnull(via[3]) ? "" : " to turn"]" : ", straight"])"
+	sortTim(scores, GLOBAL_PROC_REF(cmp_numeric_asc), associative = TRUE)
+	. = list()
+	for(var/turf/spot as anything in scores)
+		. += spot
+	SSamas.engine_layout = notes
+	SSamas.engine_layout_at = world.time
+
+/datum/controller/subsystem/amas
+	/// The last emitter layout worked out, one line per firing spot, for the control panel and the behaviour report
+	var/list/engine_layout = list()
+	/// When it was worked out
+	var/engine_layout_at = 0
 
 /// Moves a loose reflector to where it gives the emitters a new angle on the crystal
 /datum/amas_task/start_engine/proc/plan_reflector_haul(list/aimed)
@@ -1217,6 +1371,15 @@ GLOBAL_LIST_EMPTY(amas_emitter_rooms)
 	/// Raises the power alarm when AMAS shuts the engine off
 	var/datum/alarm_handler/engine_alarm
 
+/// Clears the power alarm AMAS raised over a crystal and lets go of the crystal
+/datum/controller/subsystem/amas/proc/drop_engine_alarm()
+	SIGNAL_HANDLER
+	if(isnull(engine_alarm))
+		return
+	if(engine_alarm.source_atom)
+		UnregisterSignal(engine_alarm.source_atom, COMSIG_QDELETING)
+	QDEL_NULL(engine_alarm)
+
 /// Whether AMAS may turn the emitters on for this crystal: not too soon after shutting it off, and not after shutting it off too often
 /datum/controller/subsystem/amas/proc/engine_may_start(obj/machinery/power/supermatter_crystal/crystal)
 	if(engine_trips >= AMAS_ENGINE_MAX_TRIPS)
@@ -1261,8 +1424,11 @@ GLOBAL_LIST_EMPTY(amas_emitter_rooms)
 	engine_ref = null
 	var/integrity = round(crystal.get_integrity_percent(), 0.1)
 	var/why = crystal.damage > 0 ? "it is at [integrity]% integrity" : "the chamber is running hot"
-	if(isnull(engine_alarm))
+	if(engine_alarm?.source_atom != crystal)
+		drop_engine_alarm()
 		engine_alarm = new(crystal)
+		// The alarm holds on to its crystal, so it goes when the crystal does
+		RegisterSignal(crystal, COMSIG_QDELETING, PROC_REF(drop_engine_alarm))
 	engine_alarm.send_alarm(ALARM_POWER, crystal)
 	dispatch_radio(ai_core || stopped[1], "Supermatter shut down: [why]. Emitters are off. An engineer needs to check the engine before it is restarted.", RADIO_CHANNEL_ENGINEERING)
 	log_game("AMAS: shut the supermatter at [AREACOORD(crystal)] down ([why]), [length(stopped)] emitters off.")
