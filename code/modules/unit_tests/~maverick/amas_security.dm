@@ -352,3 +352,15 @@
 
 	SSamas.public_areas = old_public
 	SSamas.area_entry_cache[armory] = old_entries
+
+/// Meteors and the engine blowing are accidents: no officers go to them, but a grenade still gets an answer (Aeri)
+/datum/unit_test/amas_accidental_explosions
+
+/datum/unit_test/amas_accidental_explosions/Run()
+	var/turf/floor = run_loc_floor_bottom_left
+	TEST_ASSERT(amas_explosion_is_accident(floor, /obj/effect/meteor/medium), "A meteor hit counted as a crime.")
+	TEST_ASSERT(amas_explosion_is_accident(floor, /obj/effect/meteor/dust), "Space dust counted as a crime.")
+	TEST_ASSERT(amas_explosion_is_accident(floor, /obj/machinery/power/supermatter_crystal), "The supermatter blowing counted as a crime.")
+	var/obj/item/grenade/frag/grenade = allocate(/obj/item/grenade/frag, floor)
+	TEST_ASSERT(!amas_explosion_is_accident(floor, grenade), "A grenade counted as an accident.")
+	TEST_ASSERT(!amas_explosion_is_accident(floor, null), "An explosion with no known cause counted as an accident.")
