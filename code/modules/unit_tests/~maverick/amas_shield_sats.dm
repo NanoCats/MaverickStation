@@ -38,6 +38,10 @@
 	TEST_ASSERT_NOTNULL(amas_shield_goal(), "The Station Shield goal did not count as wanting satellites.")
 
 	// An airlock out to space: inner door, a two tile chamber, outer door, space, all inside the five tile wide test room
+	// Walls seal the chamber and the space tile off from the rest of the room, so only the chamber vents
+	for(var/dx in 1 to 4)
+		swap(dx, 1, /turf/closed/wall)
+		swap(dx, 3, /turf/closed/wall)
 	var/obj/machinery/door/airlock/inner = allocate(/obj/machinery/door/airlock, tile(0, 2))
 	var/turf/behind = tile(1, 2)
 	var/turf/chamber = tile(2, 2)

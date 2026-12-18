@@ -494,3 +494,9 @@
 	convict.SetParalyzed(0)
 	timer.timer_end(forced = TRUE)
 	amas_test_reset_wanted()
+	// A bumped windoor sleeps a few seconds before it shuts itself. Stop that, or it shuts after the door is deleted, in a later test.
+	for(var/i in 1 to 30)
+		if(!door.operating)
+			break
+		sleep(1)
+	door.autoclose = FALSE
