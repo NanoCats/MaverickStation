@@ -85,6 +85,16 @@
 		return "the radio was jammed"
 	return null
 
+/// They did something worse while the call was going: report that instead, without starting the call over
+/datum/amas_witness_call/proc/raise_crime(new_crime, new_stars)
+	if(new_stars < crime_stars && !amas_is_killing_charge(new_crime))
+		return
+	if(amas_is_killing_charge(crime) && !amas_is_killing_charge(new_crime))
+		return
+	crime = new_crime
+	crime_stars = max(crime_stars, new_stars)
+	brain.log_activity("Saw [offender_name] commit [LOWER_TEXT(crime)] as well.")
+
 /datum/amas_witness_call/proc/update_icon(frame)
 	var/mob/living/body = brain.body
 	if(call_icon)

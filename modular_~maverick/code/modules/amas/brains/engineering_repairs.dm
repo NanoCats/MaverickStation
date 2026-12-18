@@ -18,6 +18,33 @@
 		SSamas.lost_cables[spot] |= cable_layer
 	return ..()
 
+/// Tiles where a mouse chewed through cable, with the layers it chewed. Nobody knows until an engineer sees the break.
+/datum/controller/subsystem/amas/var/list/turf/chewed_cables = list()
+
+/mob/living/basic/mouse/try_bite_cable(obj/structure/cable/cable)
+	var/turf/spot = get_turf(cable)
+	var/layer = cable.cable_layer
+	. = ..()
+	if(spot && QDELETED(cable) && SSticker.HasRoundStarted() && is_station_level(spot.z))
+		SSamas.chewed_cables[spot] |= layer
+
+/**
+ * An engineer who walks past a chewed cable sees the break, the way a player spots the cut end and the scrap lying by it.
+ * A break with no dark APC behind it, like a cable out of the engine, is only ever found this way.
+ */
+/datum/controller/subsystem/amas/proc/notice_chewed_cables(mob/living/engineer)
+	if(!length(chewed_cables))
+		return
+	var/list/seen
+	for(var/turf/spot as anything in chewed_cables)
+		if(spot.z != engineer.z || get_dist(spot, engineer) > AMAS_CHEWED_CABLE_SIGHT)
+			continue
+		seen ||= view(AMAS_CHEWED_CABLE_SIGHT, engineer)
+		if(!(spot in seen))
+			continue
+		note_cable_break(spot, chewed_cables[spot])
+		chewed_cables -= spot
+
 /// Marks a tile as missing cable on a layer. Cable layers are flags, so several layers on one tile add up.
 /datum/controller/subsystem/amas/proc/note_cable_break(turf/spot, layer = CABLE_LAYER_2)
 	cable_breaks[spot] |= layer
@@ -115,6 +142,7 @@
 	return ..()
 
 /datum/amas_task/fix_cable/get_candidates()
+	SSamas.notice_chewed_cables(brain.body)
 	return SSamas.cable_breaks
 
 /datum/amas_task/fix_cable/needs_job(turf/spot)
@@ -163,6 +191,7 @@
 	else
 		worker.visible_message(span_notice("[worker] splices new cable into the break."))
 	amas_bin_dead_pests(worker, spot)
+	amas_pick_up_cable_scraps(worker, spot)
 	brain.log_activity("Spliced cable in [get_area_name(spot, TRUE)].")
 	log_game("AMAS: [worker.real_name] spliced cable at [AREACOORD(spot)].")
 
@@ -180,6 +209,25 @@
 	if(binned)
 		worker.visible_message(span_notice("[worker] scoops up the dead [binned == 1 ? "mouse" : "mice"] by the break to bin later."))
 	return binned
+
+/**
+ * A chewed cable leaves its cut length lying by the break. Short scraps by the splice get picked up: a cyborg recycles
+ * them, an automaton winds them onto its coil. A coil of any real length is somebody's and stays where it is.
+ */
+/proc/amas_pick_up_cable_scraps(mob/living/worker, turf/spot)
+	var/picked = 0
+	var/obj/item/stack/cable_coil/own_coil = iscyborg(worker) ? null : amas_carried_coil(worker)
+	for(var/turf/nearby as anything in RANGE_TURFS(1, spot))
+		for(var/obj/item/stack/cable_coil/scrap in nearby)
+			if(scrap.get_amount() > AMAS_CABLE_SCRAP_LENGTH)
+				continue
+			picked += scrap.get_amount()
+			if(own_coil && own_coil.type == scrap.type && own_coil.get_amount() + scrap.get_amount() <= own_coil.max_amount)
+				own_coil.add(scrap.get_amount())
+			qdel(scrap)
+	if(picked)
+		worker.visible_message(span_notice("[worker] picks up the chewed off scrap[picked == 1 ? "" : "s"] of cable."))
+	return picked
 
 /**
  * Answers a power alarm at an APC: flips the breaker back on and puts switched off channels back on auto.

@@ -72,11 +72,11 @@
 			log_activity("Printed an atmos holofan projector at the lathe.")
 	return (rcd.construction_upgrades & RCD_UPGRADE_SILO_LINK) ? AMAS_TOOLS_SILO_RCD : AMAS_TOOLS_RCD
 
-/// Puts a piece of gear in the bag, or in a hand if the bag is full
+/// Puts a piece of gear in the bag, then on the body where it goes (a trash bag on the belt), then in a hand
 /datum/amas_brain/proc/stow_gear(obj/item/gear)
 	var/mob/living/carbon/human/automaton = body
 	if(!istype(automaton) || !automaton.equip_to_storage(gear, ITEM_SLOT_BACK, indirect_action = TRUE))
-		if(!body.put_in_hands(gear))
+		if(!body.equip_to_appropriate_slot(gear, indirect_action = TRUE) && !body.put_in_hands(gear))
 			gear.forceMove(body.drop_location())
 
 /// Whether the engineer can put up a holofan: a cyborg once the station researched it, an automaton carrying one

@@ -145,7 +145,7 @@
 		return FALSE
 	return body.put_in_hands(tool)
 
-/// Makes sure an automaton has a hand free, putting what it holds away in its bag. Only drops something if it has nowhere to put it.
+/// Makes sure an automaton has a hand free, putting what it holds away in its bag or on its belt. Only drops something if it has nowhere to put it.
 /datum/amas_brain/proc/free_a_hand()
 	if(length(body.get_empty_held_indexes()))
 		return TRUE
@@ -153,6 +153,10 @@
 	var/obj/item/pack = istype(person) ? person.back : null
 	for(var/obj/item/held in body.held_items)
 		if(pack?.atom_storage?.attempt_insert(held, body, messages = FALSE))
+			return TRUE
+	// Too big for the bag, like a trash bag: clip it to the belt or wherever else it goes on the body
+	for(var/obj/item/held in body.held_items)
+		if(body.equip_to_appropriate_slot(held, indirect_action = TRUE))
 			return TRUE
 	for(var/obj/item/held in body.held_items)
 		if(body.dropItemToGround(held))

@@ -448,6 +448,26 @@
 	TEST_ASSERT(!implant.reviving, "The small save never finished.")
 	TEST_ASSERT_EQUAL(implant.reviver_cooldown - world.time, 2 MINUTES, "A small save did not cost the two minute floor.")
 
+	// It brings someone back from death once a save, not each time they die during it
+	person.fully_heal()
+	implant.reviver_cooldown = 0
+	person.adjust_brute_loss(80)
+	person.death()
+	implant.try_heal()
+	TEST_ASSERT(implant.reviving, "The reviver did not start on a dead owner.")
+	implant.defib_cooldown = 0
+	implant.next_patch = 0
+	implant.try_heal()
+	TEST_ASSERT_NOTEQUAL(person.stat, DEAD, "The reviver did not bring its owner back the first time.")
+	TEST_ASSERT(implant.reviving, "The save ended before the owner was patched up.")
+	person.death()
+	implant.defib_cooldown = 0
+	implant.next_patch = 0
+	implant.try_heal()
+	TEST_ASSERT_EQUAL(person.stat, DEAD, "The reviver brought its owner back a second time in one save.")
+	TEST_ASSERT(!implant.reviving, "The save went on after its owner died a second time.")
+	TEST_ASSERT_EQUAL(implant.reviver_cooldown - world.time, 15 MINUTES, "A save that ended in a second death did not cost the full recharge.")
+
 /// A unit leaves a job another unit has taken, even when that job has walked on to other targets, and calls its own big jobs out on the radio once
 /datum/unit_test/amas_job_claims
 

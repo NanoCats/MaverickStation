@@ -472,3 +472,21 @@ GLOBAL_VAR_INIT(amas_mainland_since, 0)
 			continue
 		return FALSE
 	return TRUE
+
+// The pathfinder treats lava as floor, so its shortest route on lavaland often ran straight through a lava river.
+// AMAS threw that route away and gave up on the target, though a walk around the river would have got there.
+// Miners stranded themselves this way out in the wastes. Lava now asks whether the walker is an AMAS body that would
+// get hurt, so the pathfinder routes AMAS around it and leaves everyone else's pathing as it was.
+// Chasms need nothing: they are dense to the pathfinder already.
+/turf/open/lava
+	pathing_pass_method = TURF_PATHING_PASS_PROC
+
+/turf/open/lava/CanAStarPass(to_dir, datum/can_pass_info/pass_info)
+	return amas_path_can_cross(src, pass_info) && ..()
+
+/// Whether a path may cross this turf: FALSE only when an AMAS body would come to harm on it
+/proc/amas_path_can_cross(turf/crossed, datum/can_pass_info/pass_info)
+	var/mob/living/walker = pass_info.requester_ref?.resolve()
+	if(!isliving(walker) || !(SSamas.units[walker] || SSamas.automatons[walker]))
+		return TRUE
+	return amas_turf_is_safe(crossed, walker)

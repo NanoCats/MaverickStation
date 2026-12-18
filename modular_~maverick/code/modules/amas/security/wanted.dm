@@ -89,8 +89,8 @@
 	return find_record(name)
 
 /**
- * Lays a charge. Stars go up to the crime's level, and violence on top of violence climbs from there:
- * any new violent crime by someone already at three stars or more adds a star.
+ * Lays a charge. Stars go up to the crime's level, and violence on top of violence climbs from there.
+ * Someone already at three stars or more gets a star for each kill, but more assaults only take them as far as four.
  * The offender is whoever was seen doing it, when anyone was.
  */
 /datum/amas_wanted/proc/add_charge(crime, crime_stars, reported_by, mob/living/offender)
@@ -99,7 +99,7 @@
 	if(offender)
 		culprit_ref = WEAKREF(offender)
 	var/old_stars = stars
-	if(crime_stars >= 2 && stars >= 3 && active)
+	if(crime_stars >= 2 && stars >= 3 && active && (amas_is_killing_charge(crime) || stars < AMAS_ASSAULT_STARS_MAX))
 		stars = min(stars + 1, AMAS_STARS_MAX)
 	stars = clamp(max(stars, crime_stars), 0, AMAS_STARS_MAX)
 	charges += "[round_timestamp()] [crime] ([reported_by])"
@@ -175,6 +175,9 @@
 /datum/amas_wanted/proc/matches(mob/living/person, seen_name)
 	// Security booked this body, so it knows who is in that cell whatever they look like now
 	if(jailed && person && get_person() == person)
+		return TRUE
+	// Units who have eyes on them, or a team locked on, keep track of the body in front of them through a change of clothes or name
+	if(person && get_person() == person && (in_pursuit() || locked_on || hunted))
 		return TRUE
 	if(seen_name != "Unknown")
 		return seen_name == name
@@ -428,6 +431,9 @@
 	seen_name ||= amas_seen_name(person)
 	for(var/datum/amas_wanted/entry as anything in wanted)
 		if(entry.matches(person, seen_name))
+			// Tracked by body while their face was hidden: now the face shows, the charges get a name
+			if(entry.name == "Unknown" && seen_name != "Unknown" && entry.stars && entry.get_culprit() == person)
+				entry.identify(person)
 			return entry
 	if(seen_name == "Unknown")
 		return null
@@ -480,3 +486,7 @@
 	var/mob/living/carbon/carbon_person = person
 	var/obj/item/organ/brain/protean/core = carbon_person.get_organ_slot(ORGAN_SLOT_BRAIN)
 	return istype(core) && core.dead
+
+/// Whether a charge is for a killing: a murder, or destroying an AMAS unit
+/proc/amas_is_killing_charge(crime)
+	return findtext(crime, "Murder") == 1 || findtext(crime, "Destroying") == 1

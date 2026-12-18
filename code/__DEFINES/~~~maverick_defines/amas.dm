@@ -27,6 +27,10 @@
 #define AMAS_RECALL_DELAY (15 MINUTES)
 /// How far away a janitor automaton notices a mess, in tiles
 #define AMAS_JANITOR_NOTICE_RANGE 12
+/// How far away an engineer spots a cable a mouse chewed through, in tiles
+#define AMAS_CHEWED_CABLE_SIGHT 7
+/// Loose cable this short by a splice is a chewed off scrap, not someone's coil
+#define AMAS_CABLE_SCRAP_LENGTH 3
 /// How far a janitor sees litter and messes outside the room it is cleaning
 #define AMAS_JANITOR_SIGHT 7
 /// How long a room cleaned by a janitor waits before it is due another visit
@@ -131,11 +135,15 @@
 #define AMAS_BOTANY_KEEP_SEEDS 2
 /// Produce a botanist automaton carries before it takes it to the kitchen even with trays still to see to
 #define AMAS_BOTANY_FULL_BAG 15
+/// Free room a plant bag needs before a ripe tray gets picked, so a whole harvest fits
+#define AMAS_BOTANY_HARVEST_ROOM 10
 
 // AMAS wanted system and security units
 
 /// The most stars anyone can have
 #define AMAS_STARS_MAX 6
+/// Repeated assaults on top of a violent record climb no higher than this. Only kills take someone past it.
+#define AMAS_ASSAULT_STARS_MAX 4
 /// Stars at which AMAS security may use lethal force
 #define AMAS_STARS_LETHAL 4
 /// Stars at which AMAS calls in outside help
@@ -440,6 +448,10 @@
 #define AMAS_ENGINE_FIRING_RANGE 8
 /// How many tiles AMAS follows an emitter beam, reflectors and all, looking for the crystal
 #define AMAS_ENGINE_BEAM_REACH 30
+/// How many reflectors AMAS follows a beam off before it gives up on it
+#define AMAS_ENGINE_MAX_BOUNCES 4
+/// How close to the crystal AMAS will set a reflector down, so it stays out of the chamber walls
+#define AMAS_ENGINE_REFLECTOR_MIN_RANGE 2
 /// How long the engine settles after one emitter goes on before AMAS adds another
 #define AMAS_ENGINE_RAMP_DELAY (1 MINUTES)
 /// AMAS adds emitters only while the crystal's power is under this share of where power starts doing harm

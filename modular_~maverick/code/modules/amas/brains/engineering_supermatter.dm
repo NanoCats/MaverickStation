@@ -25,6 +25,9 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 #define ENGINE_STEP_PUMP "pump"
 #define ENGINE_STEP_FILTER "filter"
 #define ENGINE_STEP_FREEZER "freezer"
+#define ENGINE_STEP_FETCH_REFLECTOR "fetch reflector"
+#define ENGINE_STEP_PLACE_REFLECTOR "place reflector"
+#define ENGINE_STEP_TURN_REFLECTOR "turn reflector"
 #define ENGINE_STEP_FETCH_EMITTER "fetch emitter"
 #define ENGINE_STEP_PLACE_EMITTER "place emitter"
 #define ENGINE_STEP_WIRE "wire"
@@ -64,42 +67,130 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 		return FALSE
 	return TRUE
 
-/// Which way a reflector turns a laser coming in at this angle, the way the reflector's own code does it. Null if it stops the beam.
-/proc/amas_reflected_angle(obj/structure/reflector/reflector, beam_angle)
+/**
+ * Which way a reflector turns a laser coming in at this angle, the way the reflector's own code does it. Null if it stops the beam.
+ * Pass turned_to to work it out as if the reflector were turned to that angle.
+ */
+/proc/amas_reflected_angle(obj/structure/reflector/reflector, beam_angle, turned_to)
+	var/facing = isnull(turned_to) ? reflector.rotation_angle : turned_to
 	if(istype(reflector, /obj/structure/reflector/box))
-		return reflector.rotation_angle
-	var/incidence = GET_ANGLE_OF_INCIDENCE(reflector.rotation_angle, (beam_angle + 180))
+		return SIMPLIFY_DEGREES(facing)
+	var/incidence = GET_ANGLE_OF_INCIDENCE(facing, (beam_angle + 180))
 	if(istype(reflector, /obj/structure/reflector/single) && abs(incidence) > 90 && abs(incidence) < 270)
 		return null
-	return SIMPLIFY_DEGREES(reflector.rotation_angle + incidence)
+	return SIMPLIFY_DEGREES(facing + incidence)
 
 /**
- * Follows an emitter's beam tile by tile: straight on through windows and grilles, and turned by any finished
- * reflector the way a laser really turns. Returns TRUE if the beam reaches the crystal.
+ * What a reflector has to be turned to, to send a laser coming in at beam_angle off at wanted_angle. Null if it can't.
+ * A box sends everything out its own way. A mirror bounces the beam, so it sits halfway between the two:
+ * out = 2 * facing - in - 180, which puts the facing at (out + in + 180) / 2, or that turned half round.
  */
-/proc/amas_beam_reaches(obj/machinery/power/emitter/emitter, obj/machinery/power/supermatter_crystal/crystal)
-	var/turf/crystal_turf = get_turf(crystal)
-	var/turf/current = get_turf(emitter)
-	var/direction = emitter.dir
-	if(isnull(crystal_turf) || !(direction in GLOB.cardinals))
-		return FALSE
-	for(var/i in 1 to AMAS_ENGINE_BEAM_REACH)
-		current = get_step(current, direction)
-		if(isnull(current))
-			return FALSE
-		if(current == crystal_turf)
-			return TRUE
-		var/obj/structure/reflector/reflector = locate() in current
-		if(reflector?.finished && reflector.allowed_projectile_typecache[emitter.projectile_type])
-			var/new_angle = amas_reflected_angle(reflector, dir2angle(direction))
-			// Reflectors only pass on a beam going straight along the grid
-			if(isnull(new_angle) || round(new_angle) != new_angle || new_angle % 90)
-				return FALSE
-			direction = angle2dir(new_angle)
+/proc/amas_reflector_angle_for(obj/structure/reflector/reflector, beam_angle, wanted_angle)
+	if(istype(reflector, /obj/structure/reflector/box))
+		return round(SIMPLIFY_DEGREES(wanted_angle), 0.1)
+	var/facing = round(SIMPLIFY_DEGREES((wanted_angle + beam_angle + 180) / 2), 0.1)
+	for(var/option in list(facing, SIMPLIFY_DEGREES(facing + 180)))
+		if(!isnull(amas_reflected_angle(reflector, beam_angle, option)))
+			return option
+	return null
+
+/// The angle from one tile's middle to another's, 0 being north and going clockwise, the way projectiles count it
+/proc/amas_angle_between(turf/origin, turf/destination)
+	return delta_to_angle(destination.x - origin.x, destination.y - origin.y)
+
+/// A reflector a laser of this kind bounces off, on this tile
+/proc/amas_beam_reflector(turf/spot, projectile_type)
+	for(var/obj/structure/reflector/reflector in spot)
+		if(reflector.finished && reflector.allowed_projectile_typecache[projectile_type])
+			return reflector
+	return null
+
+/**
+ * Follows a laser from the middle of a tile, at any angle, crossing tiles exactly the way a projectile does: it steps over
+ * whichever tile edge it reaches first, and over a corner only when it hits one dead on. Windows and grilles let it through.
+ * A reflector turns it, but only when the beam comes in straight off a side, not over a corner, because that is all a reflector
+ * takes. The beam then goes on from the reflector's middle, as real ones do.
+ *
+ * Returns every tile the beam crosses, the goal last, or null if it never gets there.
+ * Arguments:
+ * * start - the tile the beam starts in the middle of
+ * * beam_angle - which way it goes, 0 north and clockwise
+ * * projectile_type - what the beam is, because reflectors only take some kinds
+ * * goal - the tile it should end on
+ * * turns - reflector to angle, to trace as if those reflectors were turned that way
+ * * reflectors_hit - if passed, gets every reflector the beam bounces off
+ */
+/proc/amas_trace_beam(turf/start, beam_angle, projectile_type, turf/goal, list/turns, list/reflectors_hit)
+	if(isnull(start) || isnull(goal) || start.z != goal.z)
+		return null
+	var/list/path = list()
+	var/turf/current = start
+	// Where in the tile the beam is, from its bottom left corner, in tiles
+	var/along_x = 0.5
+	var/along_y = 0.5
+	var/bounces = 0
+	var/travelled = 0
+	while(travelled < AMAS_ENGINE_BEAM_REACH)
+		var/step_x = sin(beam_angle)
+		var/step_y = cos(beam_angle)
+		if(abs(step_x) < 0.0001)
+			step_x = 0
+		if(abs(step_y) < 0.0001)
+			step_y = 0
+		var/to_x = INFINITY
+		var/to_y = INFINITY
+		if(step_x)
+			to_x = ((step_x > 0 ? 1 : 0) - along_x) / step_x
+		if(step_y)
+			to_y = ((step_y > 0 ? 1 : 0) - along_y) / step_y
+		var/distance = min(to_x, to_y)
+		var/shift_x = to_x - distance < 0.0001 ? sign(step_x) : 0
+		var/shift_y = to_y - distance < 0.0001 ? sign(step_y) : 0
+		along_x = clamp(along_x + step_x * distance - shift_x, 0, 1)
+		along_y = clamp(along_y + step_y * distance - shift_y, 0, 1)
+		travelled += distance
+		var/turf/next = locate(current.x + shift_x, current.y + shift_y, current.z)
+		if(isnull(next))
+			return null
+		var/over_corner = shift_x && shift_y
+		// Over a corner, both tiles beside it have to let the beam by too
+		if(over_corner && (!amas_beam_passes(locate(current.x + shift_x, current.y, current.z)) || !amas_beam_passes(locate(current.x, current.y + shift_y, current.z))))
+			return null
+		current = next
+		path += current
+		if(current == goal)
+			return path
+		var/obj/structure/reflector/reflector = amas_beam_reflector(current, projectile_type)
+		if(reflector)
+			if(over_corner || bounces >= AMAS_ENGINE_MAX_BOUNCES)
+				return null
+			var/new_angle = amas_reflected_angle(reflector, beam_angle, turns?[reflector])
+			if(isnull(new_angle))
+				return null
+			if(!isnull(reflectors_hit))
+				reflectors_hit[reflector] = beam_angle
+			beam_angle = new_angle
+			along_x = 0.5
+			along_y = 0.5
+			bounces++
+			travelled = 0
 			continue
 		if(!amas_beam_passes(current))
-			return FALSE
-	return FALSE
+			return null
+	return null
+
+/**
+ * Follows an emitter's beam from its muzzle to see whether it reaches the crystal, straight or off reflectors at any angle.
+ * Returns the tiles it crosses, or null if it does not get there.
+ */
+/proc/amas_emitter_beam_path(obj/machinery/power/emitter/emitter, obj/machinery/power/supermatter_crystal/crystal, list/reflectors_hit)
+	if(!(emitter.dir in GLOB.cardinals))
+		return null
+	return amas_trace_beam(get_turf(emitter), dir2angle(emitter.dir), emitter.projectile_type, get_turf(crystal), null, reflectors_hit)
+
+/// Whether an emitter's beam reaches the crystal, straight or off reflectors at any angle
+/proc/amas_beam_reaches(obj/machinery/power/emitter/emitter, obj/machinery/power/supermatter_crystal/crystal)
+	return !isnull(amas_emitter_beam_path(emitter, crystal))
 
 /// Every emitter in the engine whose beam reaches the crystal, straight or off reflectors, closest first
 /proc/amas_aimed_emitters(obj/machinery/power/supermatter_crystal/crystal)
@@ -159,6 +250,162 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 				break
 			if(!amas_beam_passes(check))
 				break
+
+/// What AMAS plans its emitters around: the beam the engine's emitters fire as built
+#define AMAS_EMITTER_BEAM (/obj/machinery/power/emitter::projectile_type)
+
+/**
+ * Every tile the beams of these emitters cross on their way to the crystal, and the emitters' own tiles: nothing new may stand there.
+ * Puts every reflector those beams bounce off into used.
+ */
+/proc/amas_beam_tiles(list/emitters, obj/machinery/power/supermatter_crystal/crystal, list/used)
+	. = list()
+	for(var/obj/machinery/power/emitter/emitter as anything in emitters)
+		var/list/hit = list()
+		var/list/path = amas_emitter_beam_path(emitter, crystal, hit)
+		if(isnull(path))
+			continue
+		. |= path
+		. |= get_turf(emitter)
+		for(var/obj/structure/reflector/reflector as anything in hit)
+			used[reflector] = TRUE
+
+/**
+ * The tile an emitter would stand on to shoot a beam travelling this way into a reflector: back from the reflector, past windows
+ * and grilles, to the first clear floor outside the chamber. A tile with an emitter on it counts if that emitter already faces the right way.
+ */
+/proc/amas_reflector_feed_spot(turf/mirror_turf, travel, area/chamber)
+	var/back = REVERSE_DIR(travel)
+	var/turf/check = mirror_turf
+	for(var/i in 1 to AMAS_ENGINE_FIRING_RANGE)
+		check = get_step(check, back)
+		if(isnull(check) || !amas_in_engine(check))
+			return null
+		var/obj/machinery/power/emitter/there = locate() in check
+		if(there)
+			return there.dir == travel ? check : null
+		if(locate(/obj/structure/reflector) in check)
+			return null
+		if(get_area(check) != chamber && amas_emitter_spot_clear(check))
+			return check
+		if(!amas_beam_passes(check))
+			return null
+	return null
+
+/**
+ * Tiles where an emitter would hit the crystal off a reflector, at whatever angle the reflector has to send it.
+ * Each spot maps to list(which way the emitter faces, the reflector, the angle to turn the reflector to or null if it is set right).
+ * Works out the angle from the reflector to the crystal, then what the reflector must be turned to for a beam coming in from
+ * each side, and traces the whole beam to check nothing is in the way. Reflectors already set right come first.
+ * Only a reflector no other beam to the crystal goes through gets turned, and never one inside the chamber or locked.
+ */
+/proc/amas_reflector_firing_spots(obj/machinery/power/supermatter_crystal/crystal, list/aimed)
+	var/list/set_right = list()
+	var/list/to_turn = list()
+	var/turf/crystal_turf = get_turf(crystal)
+	var/area/chamber = get_area(crystal)
+	var/list/used = list()
+	var/list/busy = amas_beam_tiles(aimed, crystal, used)
+	for(var/obj/structure/reflector/reflector in range(AMAS_ENGINE_FIRING_RANGE, crystal_turf))
+		var/turf/mirror_turf = get_turf(reflector)
+		if(!reflector.finished || mirror_turf == crystal_turf || !amas_in_engine(reflector))
+			continue
+		var/may_turn = reflector.can_rotate && !reflector.admin && get_area(reflector) != chamber && !used[reflector]
+		var/wanted = amas_angle_between(mirror_turf, crystal_turf)
+		for(var/travel in GLOB.cardinals)
+			var/turf/spot = amas_reflector_feed_spot(mirror_turf, travel, chamber)
+			if(isnull(spot) || (spot in busy) || set_right[spot] || to_turn[spot])
+				continue
+			var/beam_angle = dir2angle(travel)
+			var/list/turns = null
+			var/list/hit = list()
+			var/list/path = amas_trace_beam(spot, beam_angle, AMAS_EMITTER_BEAM, crystal_turf, null, hit)
+			if(isnull(path) || !hit[reflector])
+				if(!may_turn)
+					continue
+				var/facing = amas_reflector_angle_for(reflector, beam_angle, wanted)
+				if(isnull(facing))
+					continue
+				turns = list()
+				turns[reflector] = facing
+				hit = list()
+				path = amas_trace_beam(spot, beam_angle, AMAS_EMITTER_BEAM, crystal_turf, turns, hit)
+				if(isnull(path) || !hit[reflector])
+					continue
+			// The beam must not come back round through the emitter's own tile
+			if(spot in path)
+				continue
+			if(turns)
+				to_turn[spot] = list(travel, reflector, turns[reflector])
+			else
+				set_right[spot] = list(travel, reflector, null)
+	return set_right + to_turn
+
+/**
+ * The best tile to set a loose reflector down on, so emitters can bounce beams off it onto the crystal from an angle.
+ * It has to be clear floor in the engine room, off the straight lines the emitters use, with an unbroken line to the crystal,
+ * and a free tile beside it for an emitter to feed it from. Close to the crystal wins, then close to where the reflector is now.
+ */
+/proc/amas_reflector_placement(obj/machinery/power/supermatter_crystal/crystal, list/aimed, obj/structure/reflector/reflector)
+	var/turf/crystal_turf = get_turf(crystal)
+	var/area/chamber = get_area(crystal)
+	var/list/busy = amas_beam_tiles(aimed, crystal, list())
+	var/turf/best
+	var/best_score
+	for(var/turf/spot as anything in RANGE_TURFS(AMAS_ENGINE_FIRING_RANGE, crystal_turf))
+		if(spot.x == crystal_turf.x || spot.y == crystal_turf.y || get_dist(spot, crystal_turf) < AMAS_ENGINE_REFLECTOR_MIN_RANGE)
+			continue
+		var/score = get_dist(spot, crystal_turf) * 2 + get_dist(spot, reflector)
+		if(best && score >= best_score)
+			continue
+		if(!amas_reflector_spot_free(spot, chamber, busy))
+			continue
+		var/wanted = amas_angle_between(spot, crystal_turf)
+		var/list/hit = list()
+		var/list/beam = amas_trace_beam(spot, wanted, AMAS_EMITTER_BEAM, crystal_turf, null, hit)
+		if(isnull(beam) || length(hit))
+			continue
+		var/fed = FALSE
+		for(var/travel in GLOB.cardinals)
+			var/turf/feed = get_step(spot, REVERSE_DIR(travel))
+			if(isnull(feed) || (feed in beam) || !amas_reflector_spot_free(feed, chamber, busy))
+				continue
+			if(isnull(amas_reflector_angle_for(reflector, dir2angle(travel), wanted)) || isnull(amas_cable_run_to(feed)))
+				continue
+			fed = TRUE
+			break
+		if(!fed)
+			continue
+		best = spot
+		best_score = score
+	return best
+
+/**
+ * On an engine with only one way in for a beam, like a single window, the straight firing spot is worth more as a box reflector
+ * than as one emitter: emitters on every side of the box all go through the same window. Returns that spot, or null when
+ * the engine has more ways in, the spot is taken, or fewer than two emitters could feed a box there.
+ */
+/proc/amas_collector_spot(obj/machinery/power/supermatter_crystal/crystal, list/straight_spots)
+	if(length(straight_spots) != 1)
+		return null
+	var/turf/spot = straight_spots[1]
+	var/area/chamber = get_area(crystal)
+	if(!amas_reflector_spot_free(spot, chamber, list()))
+		return null
+	var/feeds = 0
+	for(var/travel in GLOB.cardinals)
+		if(travel == REVERSE_DIR(straight_spots[spot]))
+			continue
+		var/turf/feed = amas_reflector_feed_spot(spot, travel, chamber)
+		if(feed && !isnull(amas_cable_run_to(feed)))
+			feeds++
+	return feeds >= 2 ? spot : null
+
+/// Whether a tile is free for a reflector or a new emitter: clear floor in the engine room, outside the chamber, off every beam
+/proc/amas_reflector_spot_free(turf/spot, area/chamber, list/busy)
+	if((spot in busy) || get_area(spot) == chamber || !amas_in_engine(spot) || !amas_emitter_spot_clear(spot))
+		return FALSE
+	return !(locate(/obj/machinery/power/emitter) in spot) && !(locate(/obj/structure/reflector) in spot)
 
 /// The emitter on a firing spot, set to face the crystal, or null
 /proc/amas_emitter_on_spot(turf/spot, facing)
@@ -285,6 +532,11 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 	var/firing_dir
 	/// The emitter we are moving to the firing spot
 	var/obj/machinery/power/emitter/hauled
+	/// The angle we are turning a reflector to, so it bounces an emitter's beam onto the crystal
+	var/turn_to
+	/// A loose reflector we are moving, and the tile it goes on
+	var/obj/structure/reflector/hauled_reflector
+	var/turf/reflector_spot
 	/// The port the canister we are moving goes on
 	var/obj/machinery/atmospherics/components/unary/portables_connector/port_for_canister
 	/// The engine's atmos machines, gathered once
@@ -296,6 +548,8 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 	crystal = null
 	firing_spot = null
 	hauled = null
+	hauled_reflector = null
+	reflector_spot = null
 	port_for_canister = null
 	engine_atmos = null
 	return ..()
@@ -330,7 +584,7 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 	return !isnull(plan_step())
 
 /datum/amas_task/start_engine/on_end(mob/living/worker)
-	if(hauled && worker?.pulling == hauled)
+	if(worker && ((hauled && worker.pulling == hauled) || (hauled_reflector && worker.pulling == hauled_reflector)))
 		worker.stop_pulling()
 
 /datum/amas_task/start_engine/can_keep_working()
@@ -342,6 +596,10 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 			return "hauling an emitter into place in [get_area_name(crystal, TRUE)]"
 		if(ENGINE_STEP_WIRE)
 			return "wiring an emitter in [get_area_name(crystal, TRUE)]"
+		if(ENGINE_STEP_FETCH_REFLECTOR, ENGINE_STEP_PLACE_REFLECTOR)
+			return "setting a reflector down in [get_area_name(crystal, TRUE)]"
+		if(ENGINE_STEP_TURN_REFLECTOR)
+			return "angling a reflector onto the supermatter"
 		if(ENGINE_STEP_START)
 			return "starting the supermatter"
 	return "setting up the supermatter in [get_area_name(crystal || target, TRUE)]"
@@ -462,28 +720,87 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 		return FALSE
 	return amas_engine_can_take_more(crystal)
 
-/// Brings a loose emitter in the engine to a free firing spot, if there is one and it can be wired in
+/**
+ * Brings a loose emitter in the engine to a free firing spot, if there is one and it can be wired in. Firing spots are the
+ * straight lines on the crystal first, then tiles that feed a reflector which bounces the beam onto the crystal at an angle.
+ * A reflector gets turned to the crystal before its emitter comes. With no spot left, a loose reflector gets set down where
+ * it opens a new angle on the crystal.
+ */
 /datum/amas_task/start_engine/proc/plan_haul_step(list/aimed)
 	var/list/spots = amas_engine_firing_spots(crystal)
+	// One window in: a box reflector goes there first, so several emitters can fire through it
+	var/turf/collector = amas_collector_spot(crystal, spots)
+	if(collector)
+		if(QDELETED(hauled_reflector) || hauled_reflector.anchored || !istype(hauled_reflector, /obj/structure/reflector/box))
+			hauled_reflector = find_loose_reflector(aimed, /obj/structure/reflector/box)
+		if(hauled_reflector)
+			reflector_spot = collector
+			if(brain.body.pulling == hauled_reflector)
+				return set_step(ENGINE_STEP_PLACE_REFLECTOR, reflector_spot)
+			return set_step(ENGINE_STEP_FETCH_REFLECTOR, hauled_reflector)
+	var/list/bounced = amas_reflector_firing_spots(crystal, aimed)
+	for(var/turf/spot as anything in bounced)
+		var/list/plan = bounced[spot]
+		var/obj/machinery/power/emitter/there = amas_emitter_on_spot(spot, plan[1])
+		// An emitter already stands there but its reflector sends the beam elsewhere: turn the reflector onto the crystal
+		if(there && there.anchored && !there.active && !isnull(plan[3]))
+			turn_to = plan[3]
+			return set_step(ENGINE_STEP_TURN_REFLECTOR, plan[2])
+		if(isnull(spots[spot]))
+			spots[spot] = plan[1]
 	for(var/turf/spot as anything in spots)
 		if(locate(/obj/machinery/power/emitter) in spot)
 			spots -= spot
-	if(isnull(firing_spot) || !(firing_spot in spots) || isnull(amas_cable_run_to(firing_spot)))
+	if(isnull(firing_spot) || !(firing_spot in spots) || spots[firing_spot] != firing_dir || isnull(amas_cable_run_to(firing_spot)))
 		firing_spot = null
 		for(var/turf/spot as anything in spots)
 			if(!isnull(amas_cable_run_to(spot)))
 				firing_spot = spot
 				firing_dir = spots[spot]
 				break
-	if(isnull(firing_spot))
-		return null
 	if(QDELETED(hauled) || hauled.welded || !amas_in_engine(hauled) || (hauled in aimed))
 		hauled = find_loose_emitter(aimed)
 	if(isnull(hauled))
 		return null
+	if(isnull(firing_spot))
+		return plan_reflector_haul(aimed)
+	var/list/reflector_plan = bounced[firing_spot]
+	if(reflector_plan && !isnull(reflector_plan[3]))
+		turn_to = reflector_plan[3]
+		return set_step(ENGINE_STEP_TURN_REFLECTOR, reflector_plan[2])
 	if(brain.body.pulling == hauled)
 		return set_step(ENGINE_STEP_PLACE_EMITTER, firing_spot)
 	return set_step(ENGINE_STEP_FETCH_EMITTER, hauled)
+
+/// Moves a loose reflector to where it gives the emitters a new angle on the crystal
+/datum/amas_task/start_engine/proc/plan_reflector_haul(list/aimed)
+	if(QDELETED(hauled_reflector) || hauled_reflector.anchored || !amas_in_engine(hauled_reflector))
+		hauled_reflector = find_loose_reflector(aimed)
+		reflector_spot = null
+	if(isnull(hauled_reflector))
+		return null
+	if(isnull(reflector_spot) || !amas_reflector_spot_free(reflector_spot, get_area(crystal), amas_beam_tiles(aimed, crystal, list())))
+		reflector_spot = amas_reflector_placement(crystal, aimed, hauled_reflector)
+	if(isnull(reflector_spot))
+		return null
+	if(brain.body.pulling == hauled_reflector)
+		return set_step(ENGINE_STEP_PLACE_REFLECTOR, reflector_spot)
+	return set_step(ENGINE_STEP_FETCH_REFLECTOR, hauled_reflector)
+
+/// The closest finished reflector of this type in the engine room that is not bolted down, can be turned and no beam on the crystal uses
+/datum/amas_task/start_engine/proc/find_loose_reflector(list/aimed, reflector_type = /obj/structure/reflector)
+	var/list/used = list()
+	amas_beam_tiles(aimed, crystal, used)
+	var/area/chamber = get_area(crystal)
+	var/obj/structure/reflector/best
+	for(var/obj/structure/reflector/reflector in range(AMAS_ENGINE_RANGE, get_turf(crystal)))
+		if(!istype(reflector, reflector_type) || !reflector.finished || reflector.anchored || !reflector.can_rotate || reflector.admin || used[reflector])
+			continue
+		if(get_area(reflector) == chamber || !amas_in_engine(reflector))
+			continue
+		if(isnull(best) || get_dist(brain.body, reflector) < get_dist(brain.body, best))
+			best = reflector
+	return best
 
 /// The closest emitter in the engine that is not bolted down and not already firing at the crystal
 /datum/amas_task/start_engine/proc/find_loose_emitter(list/aimed)
@@ -502,7 +819,7 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 	port_for_canister = second
 	work_time = new_step == ENGINE_STEP_WIRE ? AMAS_ENGINE_WIRE_TIME : AMAS_ENGINE_STEP_TIME
 	switch(new_step)
-		if(ENGINE_STEP_CANISTER, ENGINE_STEP_FETCH_EMITTER, ENGINE_STEP_PLACE_EMITTER)
+		if(ENGINE_STEP_CANISTER, ENGINE_STEP_FETCH_EMITTER, ENGINE_STEP_PLACE_EMITTER, ENGINE_STEP_PLACE_REFLECTOR)
 			tool_type = /obj/item/wrench
 		if(ENGINE_STEP_SWAP)
 			tool_type = /obj/item/pipe_dispenser
@@ -541,6 +858,14 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 		if(ENGINE_STEP_PLACE_EMITTER)
 			worker.visible_message(span_notice("[worker] lines [hauled] up on the crystal."))
 			hauled.balloon_alert_to_viewers("lining up...")
+		if(ENGINE_STEP_FETCH_REFLECTOR)
+			worker.visible_message(span_notice("[worker] gets a grip on [target]."))
+		if(ENGINE_STEP_PLACE_REFLECTOR)
+			worker.visible_message(span_notice("[worker] sights along [hauled_reflector] toward the crystal."))
+			hauled_reflector.balloon_alert_to_viewers("lining up...")
+		if(ENGINE_STEP_TURN_REFLECTOR)
+			worker.visible_message(span_notice("[worker] sights from [target] to the crystal and works out the angle."))
+			target.balloon_alert_to_viewers("measuring...")
 		if(ENGINE_STEP_WIRE)
 			playsound(target, 'sound/items/deconstruct.ogg', 25, TRUE)
 			worker.visible_message(span_notice("[worker] starts running cable to the emitter."))
@@ -601,6 +926,33 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 				return
 			emitter.set_anchored(FALSE)
 			worker.start_pulling(emitter)
+		if(ENGINE_STEP_FETCH_REFLECTOR)
+			var/obj/structure/reflector/reflector = target
+			if(reflector.anchored)
+				return
+			worker.start_pulling(reflector)
+		if(ENGINE_STEP_PLACE_REFLECTOR)
+			if(QDELETED(hauled_reflector) || hauled_reflector.anchored || !reflector_spot || !amas_reflector_spot_free(reflector_spot, get_area(crystal), list()))
+				return
+			worker.stop_pulling()
+			hauled_reflector.forceMove(reflector_spot)
+			hauled_reflector.set_anchored(TRUE)
+			playsound(hauled_reflector, 'sound/items/tools/ratchet.ogg', 50, TRUE)
+			worker.visible_message(span_notice("[worker] bolts [hauled_reflector] down with a clear line on [crystal]."))
+			brain.log_activity("Set a reflector down on an angle to [crystal] in [get_area_name(hauled_reflector, TRUE)].")
+			hauled_reflector = null
+			reflector_spot = null
+		if(ENGINE_STEP_TURN_REFLECTOR)
+			var/obj/structure/reflector/reflector = target
+			if(QDELETED(reflector) || isnull(turn_to) || !reflector.can_rotate || reflector.admin)
+				return
+			if(!reflector.anchored)
+				reflector.set_anchored(TRUE)
+			reflector.set_angle(turn_to)
+			playsound(reflector, 'sound/items/tools/ratchet.ogg', 40, TRUE)
+			worker.visible_message(span_notice("[worker] turns [reflector] to [turn_to] degrees, square on [crystal]."))
+			brain.log_activity("Turned a reflector to [turn_to] degrees to bounce an emitter onto [crystal].")
+			turn_to = null
 		if(ENGINE_STEP_PLACE_EMITTER)
 			if(QDELETED(hauled) || hauled.welded || !firing_spot || !amas_emitter_spot_clear(firing_spot))
 				return
@@ -874,3 +1226,7 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 #undef ENGINE_STEP_WIRE
 #undef ENGINE_STEP_WELD
 #undef ENGINE_STEP_START
+#undef ENGINE_STEP_TURN_REFLECTOR
+#undef ENGINE_STEP_FETCH_REFLECTOR
+#undef ENGINE_STEP_PLACE_REFLECTOR
+#undef AMAS_EMITTER_BEAM

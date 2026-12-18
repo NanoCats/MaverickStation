@@ -178,7 +178,10 @@
 
 /datum/amas_task/exterminate/do_job(mob/living/worker)
 	var/mob/living/creature = target
-	worker.visible_message(span_warning("[worker] stomps on [creature]!"), span_notice("You stomp on [creature]."))
+	if(iscyborg(worker))
+		worker.visible_message(span_warning("[worker] swats [creature] flat!"), span_notice("You swat [creature] flat."))
+	else
+		worker.visible_message(span_warning("[worker] stomps on [creature]!"), span_notice("You stomp on [creature]."))
 	playsound(creature, 'sound/effects/blob/attackblob.ogg', 40, TRUE)
 	if(istype(creature, /mob/living/basic/mouse))
 		var/mob/living/basic/mouse/mouse = creature

@@ -95,6 +95,7 @@
 	if(role == AMAS_MAXTAC_MANTIS)
 		return null
 	retract_blades()
+	retract_medbeam()
 	var/obj/item/gun/gun = find_ready_gun()
 	if(isnull(gun))
 		return null
@@ -172,6 +173,20 @@
 	for(var/obj/item/organ/cyberimp/arm/toolkit/armblade/kit in operative.organs)
 		if(kit.active_item)
 			kit.Retract()
+
+/// The suit's medbeam module, if the suit is on and has the charge to run it
+/datum/amas_brain/security/enforcer/proc/get_medbeam_module()
+	var/mob/living/carbon/human/operative = body
+	var/obj/item/mod/control/suit = istype(operative) ? operative.back : null
+	if(!istype(suit) || !suit.active || !suit.get_charge())
+		return null
+	return locate(/obj/item/mod/module/medbeam) in suit.modules
+
+/// Puts the suit's medbeam back on the wrist so both hands are free for the gun. The beam drops when it goes back.
+/datum/amas_brain/security/enforcer/proc/retract_medbeam()
+	var/obj/item/mod/module/medbeam/module = get_medbeam_module()
+	if(module?.active)
+		module.deactivate(body, display_message = FALSE)
 
 /// Up close the blade comes out. Mantis operatives fight with nothing else.
 /datum/amas_brain/security/enforcer/strike(mob/living/target)
@@ -292,7 +307,8 @@
 	return "hunting [entry ? entry.name : "a target"] around [get_area_name(target, TRUE)]"
 
 /**
- * The squad medic patches up a hurt squadmate with the combat hypospray, then the medkit.
+ * The squad medic patches up a hurt squadmate: the suit's medbeam from range first, then the combat hypospray, then the medkit.
+ * The hypospray goes back in the kit after each shot, so the medic never ends up fighting with it.
  */
 /datum/amas_task/maxtac_patch_up
 	name = "Patching up a squadmate"
@@ -316,8 +332,12 @@
 		return FALSE
 	return squadmate.health < squadmate.maxHealth * AMAS_MAXTAC_HEAL_BELOW
 
-/// Something in the medic's kit to treat with
+/// What the medic treats with: the suit's medbeam, then something in the kit
 /datum/amas_task/maxtac_patch_up/proc/get_medicine()
+	var/datum/amas_brain/security/enforcer/enforcer = brain
+	var/obj/item/mod/module/medbeam/module = enforcer.get_medbeam_module()
+	if(module)
+		return module
 	for(var/obj/item/reagent_containers/hypospray/hypo in brain.body.get_all_contents())
 		if(hypo.reagents?.total_volume)
 			return hypo
@@ -327,20 +347,42 @@
 	return null
 
 /datum/amas_task/maxtac_patch_up/start_job(mob/living/worker)
+	if(istype(get_medicine(), /obj/item/mod/module/medbeam))
+		return
 	worker.visible_message(span_notice("[worker] kneels by [target] and gets to work."))
 
 /datum/amas_task/maxtac_patch_up/do_job(mob/living/worker)
-	var/obj/item/medicine = get_medicine()
+	var/datum/amas_brain/security/enforcer/enforcer = brain
+	var/medicine = get_medicine()
 	if(isnull(medicine))
 		return
-	if(!(medicine in worker.held_items))
-		var/datum/amas_brain/security/enforcer/enforcer = brain
+	if(istype(medicine, /obj/item/mod/module/medbeam))
+		beam_target(worker, medicine)
+		return
+	var/obj/item/treatment = medicine
+	if(!(treatment in worker.held_items))
 		for(var/obj/item/held in worker.held_items)
 			enforcer.stash(held)
-		if(!worker.put_in_hands(medicine))
+		if(!worker.put_in_hands(treatment))
 			return
-	medicine.melee_attack_chain(worker, target)
+	treatment.melee_attack_chain(worker, target)
+	if(istype(treatment, /obj/item/reagent_containers/hypospray))
+		enforcer.stash(treatment)
 	brain.log_activity("Treated [target].")
+
+/// Puts the suit's medbeam out on the wrist and keeps it on the squadmate. Anything else in hand goes back in the kit for now.
+/datum/amas_task/maxtac_patch_up/proc/beam_target(mob/living/worker, obj/item/mod/module/medbeam/module)
+	var/datum/amas_brain/security/enforcer/enforcer = brain
+	var/obj/item/gun/medbeam/beam = module.device
+	if(!(beam in worker.held_items))
+		if(!length(worker.get_empty_held_indexes()))
+			for(var/obj/item/held in worker.held_items)
+				enforcer.stash(held)
+		if(!module.activate(worker))
+			return
+	if(beam.current_target != target)
+		beam.process_fire(target, worker)
+		brain.log_activity("Put the medbeam on [target].")
 
 /// The pod that takes the squad home. It only picks up AMAS units, never someone who wandered under it.
 /obj/structure/closet/supplypod/amas_extraction

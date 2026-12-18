@@ -43,6 +43,9 @@
 	TEST_ASSERT_NOTNULL(crystal, "The beacon did not deploy a supermatter crystal.")
 	TEST_ASSERT_EQUAL(GLOB.main_supermatter_engine, crystal, "The deployed crystal is not the main engine.")
 
+	// An engine with one window in and a loose box reflector in the room gets a box reflector in that window's line
+	var/collector_expected = !isnull(amas_collector_spot(crystal, amas_engine_firing_spots(crystal))) && (locate(/obj/structure/reflector/box) in range(AMAS_ENGINE_RANGE, center))
+
 	// Setting it up, step by step, until all that is left is waiting for the chamber
 	var/datum/amas_task/start_engine/setup = new(brain)
 	TEST_ASSERT(setup.pick_target(), "The engineer found nothing to do on a fresh supermatter.")
@@ -124,6 +127,15 @@
 	TEST_ASSERT(emitter.active, "The engineer did not turn the emitter on.")
 	TEST_ASSERT_EQUAL(SSamas.engine_ref?.resolve(), crystal, "AMAS is not watching the crystal it started.")
 	TEST_ASSERT(!setup.may_add_emitter(1), "AMAS would add a second emitter straight after the first, before the engine settled.")
+
+	// The emitter's beam reaches the crystal. On an engine with one window in, like Delta, it goes through a box reflector
+	// set in that window's line and turned onto the crystal, so more emitters can feed the same box.
+	var/list/hit = list()
+	TEST_ASSERT_NOTNULL(amas_emitter_beam_path(emitter, crystal, hit), "The emitter that was set up does not hit the crystal.")
+	if(collector_expected)
+		TEST_ASSERT(length(hit), "The engine has one window in, but the emitter's beam goes through no box reflector there.")
+	for(var/obj/structure/reflector/reflector as anything in hit)
+		TEST_ASSERT(reflector.anchored, "[reflector] carries the beam onto the crystal but was not bolted down.")
 	qdel(setup)
 
 	// It runs hot, and AMAS shuts it off and raises a power alarm

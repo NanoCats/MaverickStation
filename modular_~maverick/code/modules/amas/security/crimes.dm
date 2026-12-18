@@ -225,6 +225,7 @@ GLOBAL_LIST_INIT(amas_tool_weapons, typecacheof(list(
 		end_threat_pardons(offender)
 	var/list/witnesses = witnesses_of(offender, list(victim))
 	var/datum/amas_brain/closest
+	var/datum/amas_brain/already_calling
 	for(var/datum/amas_brain/brain as anything in witnesses)
 		if(istype(brain, /datum/amas_brain/security) && !brain.emag_master_ref)
 			var/datum/amas_wanted/entry = get_or_make_wanted(offender)
@@ -235,10 +236,18 @@ GLOBAL_LIST_INIT(amas_tool_weapons, typecacheof(list(
 				threat_called_in(callout, offender)
 			brain.on_crime_witnessed(offender, crime)
 			return TRUE
-		if(brain.emag_master_ref || brain.calling_in)
+		if(brain.emag_master_ref)
+			continue
+		if(brain.calling_in)
+			// Already on the radio about them: the worse crime goes in the same call
+			if(brain.calling_in.offender_ref?.resolve() == offender)
+				already_calling ||= brain
 			continue
 		if(isnull(closest) || get_dist(brain.body, offender) < get_dist(closest.body, offender))
 			closest = brain
+	if(isnull(closest) && already_calling)
+		already_calling.calling_in.raise_crime(crime, crime_stars)
+		return TRUE
 	// Nobody with a radio closer than the warden's camera
 	var/datum/amas_brain/security/warden/watcher = camera_watcher_of(offender)
 	if(watcher)
