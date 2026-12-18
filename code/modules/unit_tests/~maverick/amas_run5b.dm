@@ -17,7 +17,32 @@
 	var/datum/amas_brain/janitor/janitor = amas_test_responder(run_loc_floor_bottom_left, /datum/job/janitor, /datum/amas_brain/janitor)
 	allocated += janitor.body
 	janitor.paused = TRUE
+	janitor.rough_talker = FALSE
 	TEST_ASSERT(janitor.amas_line("witness") in GLOB.amas_lines["witness"], "A janitor's witness line did not come from the plain pool.")
+	// A body that swears mixes the rough lines in (Aeri), and a sighting mixes in lines for what was seen
+	janitor.rough_talker = TRUE
+	var/list/rough_or_plain = GLOB.amas_lines["witness"] + GLOB.amas_lines["witness_rough"]
+	var/list/heard = list()
+	for(var/i in 1 to 60)
+		var/line = janitor.amas_line("witness")
+		TEST_ASSERT(line in rough_or_plain, "A rough talker's witness line came from somewhere else: [line]")
+		heard[line] = TRUE
+	var/swore = FALSE
+	for(var/line in GLOB.amas_lines["witness_rough"])
+		if(heard[line])
+			swore = TRUE
+	TEST_ASSERT(swore, "A rough talker never used a rough line in 60 tries.")
+	janitor.rough_talker = FALSE
+	var/list/nukie_lines = list()
+	for(var/line in GLOB.amas_lines["threat_spot"] + GLOB.amas_lines["threat_spot_nukie"])
+		nukie_lines += amas_fill_line(line, amas_callout_fill("NUKIE"))
+	var/heard_nukie_line = FALSE
+	for(var/i in 1 to 60)
+		var/line = janitor.threat_line("NUKIE")
+		TEST_ASSERT(line in nukie_lines, "A nukie sighting line came from somewhere else: [line]")
+		if(line in GLOB.amas_lines["threat_spot_nukie"])
+			heard_nukie_line = TRUE
+	TEST_ASSERT(heard_nukie_line, "A nukie sighting never used a nukie line in 60 tries.")
 	var/datum/amas_threat/threat = new
 	threat.callout = "NUCLEAR OPERATIVE"
 	var/attack = janitor.threat_attack_line(threat)

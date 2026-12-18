@@ -427,7 +427,7 @@
 
 /// What a body screams when an obvious threat, like a nuclear operative, opens fire on it
 /datum/amas_brain/proc/threat_attack_line(datum/amas_threat/threat)
-	return amas_line("threat_attack", amas_callout_fill(threat.callout, get_area_name(body, TRUE)))
+	return amas_line("threat_attack", amas_callout_fill(threat.callout, get_area_name(body, TRUE)), threat.callout)
 
 /// What a body says when it has had enough
 /datum/amas_brain/proc/hostile_line(mob/living/offender)

@@ -285,6 +285,85 @@ GLOBAL_LIST_INIT(amas_lines, list(
 		"Help! Mime attack!", "Nope! Honk!", "Run away! Honk honk!", "I didn't do it! Honk!", "Exit, stage left!",
 		"Not the face! Not the face!",
 	),
+	// Rough talkers: some bodies swear when it gets hairy, and these mix in with their usual lines (Aeri)
+	"friendly_fire_rough" = list(
+		"Ow, what the hell?!", "Watch it, dumbass!", "Son of a... that hurt!", "Hey! Eyes up, idiot!", "Christ, watch your swing!",
+	),
+	"firm_warning_rough" = list(
+		"Knock it the hell off!", "Do that again. I fucking dare you.", "You're pissing me off, pal.",
+		"Touch me again and you're eating the floor.", "Okay, now I'm mad.",
+	),
+	"hostile_rough" = list(
+		"Alright, you asked for it, asshole!", "That's fucking it!", "You picked the wrong guy!", "Oh, you're DEAD!",
+		"Come on then!", "Somebody get this psycho off me!",
+	),
+	"strip_rough" = list(
+		"Get your goddamn hands off me!", "Hey! Hands off, creep!", "Are you fucking serious?!", "Thief! Somebody grab this jackass!",
+	),
+	"witness_rough" = list(
+		"Holy shit! Security!", "Oh, what the fuck?! SECURITY!", "Jesus Christ! Somebody call security!",
+		"Are you insane?! Security!", "Oh hell no. Security!", "Yeah, I'm calling that in, asshole.",
+	),
+	"threat_spot_rough" = list(
+		"OH SHIT! %CALLOUT%!", "Oh fuck, oh fuck! %CALLOUT%!", "Holy shit, that's a %callout%! SECURITY!",
+		"Nope. Nope nope nope. %CALLOUT%!", "Are you fucking kidding me?! %CALLOUT%!",
+	),
+	"threat_attack_rough" = list(
+		"FUCK! %CALLOUT% IN %PLACE%!", "SHIT, I'M HIT! %CALLOUT%! %PLACE%!", "GET THIS %CALLOUT% OFF ME! %PLACE%!",
+		"OH GOD DAMN IT! %CALLOUT% IN %PLACE%!",
+	),
+	"halt_rough" = list(
+		"Freeze, asshole!", "Don't you fucking move!", "On the ground, now, dirtbag!", "Stop running, damn it!",
+	),
+	// Threat sightings in plain words: these mix in with the general threat lines
+	"threat_spot_nukie" = list(
+		"OH SHIT, IT'S THE FUCKING SYNDICATE!!", "NUCLEAR OPERATIVES! EVERYBODY RUN!", "Red suits! The Syndicate is here!",
+		"Is that... oh no. OH NO. NUKIES!", "Somebody grab the disk! NUKIES!", "Syndicate boarders! Get to cover!",
+	),
+	"threat_attack_nukie" = list(
+		"THE SYNDICATE'S SHOOTING AT ME! %PLACE%!", "NUKIES! THEY'RE IN %PLACE%! THEY'RE KILLING US!",
+		"RED SUITS IN %PLACE%! I'M HIT!", "SYNDICATE OPERATIVES! %PLACE%! HELP!",
+	),
+	"threat_spot_syndie" = list(
+		"Is that a Syndicate agent?!", "That's Syndicate gear! Security!", "Oh hell, that's a traitor! Security!",
+		"Syndie! Syndie! Security!", "Security, there's a Syndicate agent here!",
+	),
+	"threat_attack_syndie" = list(
+		"SYNDICATE AGENT IN %PLACE%! THEY'RE ATTACKING!", "TRAITOR IN %PLACE%! I'M HIT!", "SYNDIE! %PLACE%! HELP ME!",
+	),
+	"threat_spot_wizard" = list(
+		"Is that a WIZARD?!", "Oh no, a Space Wizard! Run!", "Wizard! Duck the fireballs!",
+		"Robes and a beard... WIZARD! Security!", "Magic guy! There's a magic guy!",
+	),
+	"threat_attack_wizard" = list(
+		"THE WIZARD'S CASTING AT ME! %PLACE%!", "WIZARD IN %PLACE%! IT'S MAGIC! HELP!", "I'M ON FIRE! WIZARD! %PLACE%!",
+	),
+	"threat_spot_ninja" = list(
+		"NINJA! There's a ninja!", "Was that a ninja?!", "Space ninja! Watch the shadows!", "Oh hell, a ninja! Security!",
+	),
+	"threat_attack_ninja" = list(
+		"NINJA IN %PLACE%! IT'S CUTTING ME UP!", "I CAN'T SEE IT! NINJA! %PLACE%!", "SWORD! NINJA! %PLACE%! HELP!",
+	),
+	"threat_spot_changeling" = list(
+		"What the hell is that arm?! CHANGELING!", "That's not human! Changeling!", "Oh god, it's a changeling! Security!",
+		"Its arm turned into a blade! CHANGELING!",
+	),
+	"threat_attack_changeling" = list(
+		"CHANGELING IN %PLACE%! IT'S GOT A BLADE!", "IT'S NOT HUMAN! %PLACE%! HELP!", "THE CHANGELING'S ON ME! %PLACE%!",
+	),
+	"threat_spot_cultist" = list(
+		"Cultist! Red robes, glowing sword!", "Blood cult! Somebody get the chaplain!", "Cultist! Security! Chaplain!",
+		"Oh no, the blood cult's here!",
+	),
+	"threat_attack_cultist" = list(
+		"CULTIST IN %PLACE%! GET THE CHAPLAIN!", "BLOOD CULT! %PLACE%! THEY'RE ATTACKING!",
+	),
+	"threat_spot_voidwalker" = list(
+		"Something's in the windows! VOIDWALKER!", "Voidwalker! Stay away from the glass!", "Is that... out in space? VOIDWALKER!",
+	),
+	"threat_attack_voidwalker" = list(
+		"VOIDWALKER IN %PLACE%! IT CAME THROUGH THE GLASS!", "IT'S DRAGGING ME! VOIDWALKER! %PLACE%!",
+	),
 	// MaxTac, target left the level
 	"stand_down_offlevel" = list(
 		"Target's off this level. Pulling out.", "Lost them here. Heading for extraction.",
@@ -292,18 +371,39 @@ GLOBAL_LIST_INIT(amas_lines, list(
 	),
 ))
 
-/// A line for this body out of a pool: the cyborg one for cyborgs, then this department's, then the plain one
-/datum/amas_brain/proc/amas_line(key, list/fill)
+/// Out of a hundred, how many human-shaped bodies swear when things get hairy
+#define AMAS_ROUGH_TALKER_CHANCE 40
+
+/datum/amas_brain
+	/// Whether this body swears when things get hairy. Picked once per body, so the same unit always talks the same way.
+	var/rough_talker
+
+/**
+ * A line for this body out of a pool. Cyborgs get their own pool. Anyone else gets this department's pool, or the plain
+ * one, mixed with the pool for what they are reacting to, like "threat_spot_nukie", and the rough pool if they swear.
+ */
+/datum/amas_brain/proc/amas_line(key, list/fill, specific)
 	var/list/pool
 	if(iscyborg(body))
 		pool = GLOB.amas_lines["[key]_borg"]
-	if(!pool && department)
-		pool = GLOB.amas_lines["[key]_[LOWER_TEXT(department)]"]
 	if(!pool)
-		pool = GLOB.amas_lines[key]
+		pool = list()
+		if(department)
+			pool += GLOB.amas_lines["[key]_[LOWER_TEXT(department)]"]
+		if(!length(pool))
+			pool += GLOB.amas_lines[key]
+		if(!iscyborg(body))
+			if(specific)
+				pool += GLOB.amas_lines["[key]_[LOWER_TEXT(specific)]"]
+			if(isnull(rough_talker))
+				rough_talker = prob(AMAS_ROUGH_TALKER_CHANCE)
+			if(rough_talker)
+				pool += GLOB.amas_lines["[key]_rough"]
 	if(!length(pool))
 		CRASH("AMAS line pool [key] is empty")
 	return amas_fill_line(pick(pool), fill)
+
+#undef AMAS_ROUGH_TALKER_CHANCE
 
 /// Fills a line's placeholders, given as placeholder to text
 /proc/amas_fill_line(line, list/fill)
