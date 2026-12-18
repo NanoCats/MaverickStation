@@ -380,6 +380,27 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 		best_score = score
 	return best
 
+/**
+ * On an engine with only one way in for a beam, like a single window, the straight firing spot is worth more as a box reflector
+ * than as one emitter: emitters on every side of the box all go through the same window. Returns that spot, or null when
+ * the engine has more ways in, the spot is taken, or fewer than two emitters could feed a box there.
+ */
+/proc/amas_collector_spot(obj/machinery/power/supermatter_crystal/crystal, list/straight_spots)
+	if(length(straight_spots) != 1)
+		return null
+	var/turf/spot = straight_spots[1]
+	var/area/chamber = get_area(crystal)
+	if(!amas_reflector_spot_free(spot, chamber, list()))
+		return null
+	var/feeds = 0
+	for(var/travel in GLOB.cardinals)
+		if(travel == REVERSE_DIR(straight_spots[spot]))
+			continue
+		var/turf/feed = amas_reflector_feed_spot(spot, travel, chamber)
+		if(feed && !isnull(amas_cable_run_to(feed)))
+			feeds++
+	return feeds >= 2 ? spot : null
+
 /// Whether a tile is free for a reflector or a new emitter: clear floor in the engine room, outside the chamber, off every beam
 /proc/amas_reflector_spot_free(turf/spot, area/chamber, list/busy)
 	if((spot in busy) || get_area(spot) == chamber || !amas_in_engine(spot) || !amas_emitter_spot_clear(spot))
@@ -707,6 +728,16 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
  */
 /datum/amas_task/start_engine/proc/plan_haul_step(list/aimed)
 	var/list/spots = amas_engine_firing_spots(crystal)
+	// One window in: a box reflector goes there first, so several emitters can fire through it
+	var/turf/collector = amas_collector_spot(crystal, spots)
+	if(collector)
+		if(QDELETED(hauled_reflector) || hauled_reflector.anchored || !istype(hauled_reflector, /obj/structure/reflector/box))
+			hauled_reflector = find_loose_reflector(aimed, /obj/structure/reflector/box)
+		if(hauled_reflector)
+			reflector_spot = collector
+			if(brain.body.pulling == hauled_reflector)
+				return set_step(ENGINE_STEP_PLACE_REFLECTOR, reflector_spot)
+			return set_step(ENGINE_STEP_FETCH_REFLECTOR, hauled_reflector)
 	var/list/bounced = amas_reflector_firing_spots(crystal, aimed)
 	for(var/turf/spot as anything in bounced)
 		var/list/plan = bounced[spot]
@@ -756,14 +787,14 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 		return set_step(ENGINE_STEP_PLACE_REFLECTOR, reflector_spot)
 	return set_step(ENGINE_STEP_FETCH_REFLECTOR, hauled_reflector)
 
-/// The closest finished reflector in the engine room that is not bolted down, can be turned and no beam on the crystal uses
-/datum/amas_task/start_engine/proc/find_loose_reflector(list/aimed)
+/// The closest finished reflector of this type in the engine room that is not bolted down, can be turned and no beam on the crystal uses
+/datum/amas_task/start_engine/proc/find_loose_reflector(list/aimed, reflector_type = /obj/structure/reflector)
 	var/list/used = list()
 	amas_beam_tiles(aimed, crystal, used)
 	var/area/chamber = get_area(crystal)
 	var/obj/structure/reflector/best
 	for(var/obj/structure/reflector/reflector in range(AMAS_ENGINE_RANGE, get_turf(crystal)))
-		if(!reflector.finished || reflector.anchored || !reflector.can_rotate || reflector.admin || used[reflector])
+		if(!istype(reflector, reflector_type) || !reflector.finished || reflector.anchored || !reflector.can_rotate || reflector.admin || used[reflector])
 			continue
 		if(get_area(reflector) == chamber || !amas_in_engine(reflector))
 			continue
