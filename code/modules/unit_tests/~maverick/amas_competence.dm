@@ -313,7 +313,8 @@
 
 	var/mob/living/carbon/human/consistent/viewer = allocate(/mob/living/carbon/human/consistent, run_loc_floor_top_right)
 	ADD_TRAIT(viewer, TRAIT_DIAGNOSTIC_HUD, TRAIT_SOURCE_UNIT_TESTS)
-	var/list/examined = automaton.examine(viewer)
+	var/list/examined = list()
+	brain.on_body_examined(automaton, viewer, examined)
 	TEST_ASSERT(findtext(jointext(examined, ""), "Reason: [AMAS_REASON_NO_MATERIALS]"), "Examine with diagnostic sight does not give the reason: [jointext(examined, " | ")]")
 	TEST_ASSERT(length(brain.debug_lines()), "The behaviour debugger has nothing to say about the unit.")
 	TEST_ASSERT(findtext(brain.behaviour_report(), automaton.real_name), "The behaviour report does not name its unit.")
