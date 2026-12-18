@@ -371,7 +371,10 @@
 		return push_fail("could not push it into the doorway")
 	sleep(0.3 SECONDS)
 	worker.Move(chamber, get_dir(worker, chamber))
-	if(get_turf(worker) != chamber || !worker.Move_Pulled(space) || get_turf(sat) != space)
+	// Shoving it two tiles ahead let go of it, so take hold again from right behind it
+	if(get_turf(worker) == chamber && worker.pulling != sat)
+		worker.start_pulling(sat, supress_message = TRUE)
+	if(get_turf(worker) != chamber || worker.pulling != sat || !worker.Move_Pulled(space) || get_turf(sat) != space)
 		return push_fail("could not push it out")
 	worker.stop_pulling()
 	worker.visible_message(span_notice("[worker] pushes [sat] out through [door]."))
