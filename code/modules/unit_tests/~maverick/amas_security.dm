@@ -318,3 +318,37 @@
 
 	carp.death()
 	TEST_ASSERT(!officer.current_task.still_needed(), "The officer kept after a dead carp.")
+
+/// An officer the warden let into the armory is at work there, though officers carry no armory access (Aeri)
+/datum/unit_test/amas_officer_in_armory
+
+/datum/unit_test/amas_officer_in_armory/Run()
+	var/area/armory = GLOB.areas_by_type[/area/station/security/armory]
+	if(isnull(armory))
+		return
+	var/turf/open/inside
+	for(var/turf/open/spot in armory.get_turfs_from_all_zlevels())
+		if(amas_free_standing_spot(spot))
+			inside = spot
+			break
+	if(isnull(inside))
+		return
+	var/list/old_public = SSamas.public_areas
+	var/old_entries = SSamas.area_entry_cache[armory]
+	SSamas.public_areas = list()
+	var/obj/machinery/door/airlock/vault_door = allocate(/obj/machinery/door/airlock, run_loc_floor_bottom_left)
+	vault_door.req_access = list(ACCESS_ARMORY)
+	SSamas.area_entry_cache[armory] = list(WEAKREF(vault_door))
+
+	var/mob/living/carbon/human/person = amas_test_person(inside, "Armory Test")
+	allocated += person
+	var/obj/item/card/id/advanced/card = allocate(/obj/item/card/id/advanced, inside)
+	SSid_access.apply_trim_to_card(card, /datum/id_trim/job/assistant)
+	TEST_ASSERT(person.put_in_hands(card), "The test could not hand over an ID.")
+	TEST_ASSERT(amas_is_trespassing(person), "An assistant in the armory was not trespassing.")
+	SSid_access.apply_trim_to_card(card, /datum/id_trim/job/security_officer)
+	TEST_ASSERT(!(ACCESS_ARMORY in card.GetAccess()), "The test officer's ID opens the armory, so it proves nothing.")
+	TEST_ASSERT(!amas_is_trespassing(person), "A security officer in the armory counted as trespassing.")
+
+	SSamas.public_areas = old_public
+	SSamas.area_entry_cache[armory] = old_entries

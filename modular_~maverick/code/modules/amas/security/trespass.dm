@@ -214,12 +214,28 @@
 	var/list/access = card?.GetAccess()
 	if(deck)
 		return !deck.allows(access)
+	// Staff are at work anywhere in their own department, the way an officer let into the armory by the warden is.
+	// An officer reads that off the ID, as a sechud shows it.
+	if(amas_card_works_in(card, amas_area_department(get_area(person))))
+		return FALSE
 	for(var/datum/weakref/door_ref as anything in entries)
 		var/obj/machinery/door/door = door_ref.resolve()
 		// A door that is gone leaves a hole anyone could have walked through
 		if(QDELETED(door) || door.check_access_list(access))
 			return FALSE
 	return TRUE
+
+/// Whether an ID card belongs to someone in this department, going by the job printed on it
+/proc/amas_card_works_in(obj/item/card/id/card, department)
+	if(isnull(card) || isnull(department))
+		return FALSE
+	var/datum/job/job = SSjob.get_job(card.get_trim_assignment())
+	if(isnull(job))
+		return FALSE
+	for(var/datum/job_department/job_department as anything in job.departments_list)
+		if(initial(job_department.department_name) == department)
+			return TRUE
+	return FALSE
 
 /**
  * Asks someone to leave a room they have no access to, then fines them, then arrests them.
