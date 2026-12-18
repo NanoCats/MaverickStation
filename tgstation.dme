@@ -10740,6 +10740,7 @@
 #include "modular_~maverick\code\controllers\subsystem\maverick_loot.dm"
 #include "modular_~maverick\code\datums\ai\wild_monster.dm"
 #include "modular_~maverick\code\datums\components\earprotection.dm"
+#include "modular_~maverick\code\datums\components\glass_passer.dm"
 #include "modular_~maverick\code\datums\components\crafting\implant_tools.dm"
 #include "modular_~maverick\code\datums\elements\ai_held_item.dm"
 #include "modular_~maverick\code\datums\greyscale\config_types\carwo_cases.dm"

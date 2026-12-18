@@ -652,6 +652,22 @@
 #define AMAS_VOIDWALKER_RETREAT_HEALTH 0.4
 /// At this share of its health, a healing wild voidwalker hunts again
 #define AMAS_VOIDWALKER_HEALED_HEALTH 0.9
+/// Deciseconds between a wild voidwalker's steps while it drifts with nobody in mind
+#define AMAS_VOIDWALKER_PROWL_STEP 2.5
+/// Deciseconds between a wild voidwalker's steps once it is after someone. Faster than a person walks.
+#define AMAS_VOIDWALKER_HUNT_STEP 1.3
+/// Deciseconds between a wild voidwalker's steps while it gets away hurt
+#define AMAS_VOIDWALKER_FLEE_STEP 1.1
+/// How close to someone a wall must be for a wild voidwalker to turn it into glass to get at them
+#define AMAS_VOIDWALKER_BREACH_RANGE 3
+/// Extra tiles a hunt that needs a wall turned into glass counts for, so someone already by a window comes first
+#define AMAS_VOIDWALKER_BREACH_COST 3
+/// How far a hurt wild voidwalker gets from where it started fleeing
+#define AMAS_VOIDWALKER_HIDE_DIST 12
+/// Tiles of nothing but space all round the spot a hurt wild voidwalker heals in
+#define AMAS_VOIDWALKER_HIDE_CLEARANCE 4
+/// How far a hurt wild voidwalker looks for somewhere to heal
+#define AMAS_VOIDWALKER_HIDE_RANGE 30
 
 /// How far apart engineers put up meteor shield satellites, in tiles. A satellite guards 14 tiles around it, so this keeps them from overlapping much.
 #define AMAS_SHIELD_SAT_SPACING 15

@@ -4,9 +4,11 @@
  * It hunts the way a player voidwalker is meant to:
  * - It lurks in space along the hull, see-through, and picks someone alone near a window. Crew and AMAS automatons are
  *   both fair game.
- * - It stares them down from out of reach with Unsettle, then comes through the glass and beats them down.
+ * - Where nobody stands near a window, it turns a stretch of hull next to someone into glass, while it still can.
+ * - It rushes them through the glass. Someone with a gun out gets stared down with Unsettle first.
+ * - Its usual blows choke. Someone who doesn't breathe, like a synth, gets its other blow instead.
  * - Once they are down it drags them out through a window into space, where it can take them.
- * - Badly hurt, it drops what it is doing and goes back to space to heal.
+ * - Badly hurt, it drops what it is doing and flies off away from the station, out of sight, until it has healed.
  */
 /mob/living/basic/voidwalker/wild
 	ai_controller = /datum/ai_controller/basic_controller/wild_monster/voidwalker
@@ -22,10 +24,16 @@
 	var/retreating = FALSE
 	/// When we next drift somewhere new along the hull
 	var/next_prowl = 0
+	/// A stretch of hull near our prey that we mean to turn into glass
+	var/turf/closed/wall/breach_wall
+	/// Turning a wall into glass right now
+	var/converting = FALSE
+	/// Out in the dark away from the station, where we heal after a fight
+	var/turf/retreat_goal
 
 /datum/ai_controller/basic_controller/wild_monster/voidwalker/think()
 	var/mob/living/basic/voidwalker/walker = pawn
-	if(walker.kidnapping)
+	if(walker.kidnapping || converting)
 		stop_walking()
 		return
 	if(walker.health < walker.maxHealth * AMAS_VOIDWALKER_RETREAT_HEALTH)
@@ -33,10 +41,11 @@
 	if(retreating)
 		if(walker.health >= walker.maxHealth * AMAS_VOIDWALKER_HEALED_HEALTH)
 			retreating = FALSE
+			retreat_goal = null
 		else
 			drop_prey()
-			if(!walker.can_regen())
-				head_to_space()
+			step_delay = AMAS_VOIDWALKER_FLEE_STEP
+			escape()
 			return
 	var/mob/living/carbon/human/prey = prey_ref?.resolve()
 	if(!is_prey(prey) || world.time - hunting_since > AMAS_VOIDWALKER_HUNT_TIME)
@@ -51,8 +60,10 @@
 			prey_ref = WEAKREF(prey)
 			hunting_since = world.time
 	if(isnull(prey))
+		step_delay = AMAS_VOIDWALKER_PROWL_STEP
 		prowl()
 		return
+	step_delay = AMAS_VOIDWALKER_HUNT_STEP
 	hunt(prey)
 
 /// Whether someone is still worth hunting
@@ -79,19 +90,31 @@
 	return search(from, CALLBACK(src, PROC_REF(is_space)), max_dist)
 
 /**
- * Picks someone to take. It sees people through walls, as a player voidwalker does. Someone close to space counts for
- * more, someone with company for less, and someone holding a gun for less again.
+ * Picks someone to take. It sees people through walls, as a player voidwalker does. Someone right by a window counts
+ * for the most, someone it would have to turn a wall into glass to reach for less, someone with company for less again,
+ * and someone holding a gun for less still.
  */
 /datum/ai_controller/basic_controller/wild_monster/voidwalker/proc/pick_prey()
 	var/mob/living/carbon/human/best
+	var/turf/closed/wall/best_wall
 	var/best_score = INFINITY
+	var/can_breach = can_breach()
 	for(var/mob/living/carbon/human/person in range(AMAS_VOIDWALKER_HUNT_RANGE, pawn))
 		if(!is_prey(person))
 			continue
+		var/turf/closed/wall/wall
+		var/exit_dist
 		var/turf/exit = space_near(get_turf(person), AMAS_VOIDWALKER_EXIT_RANGE)
-		if(isnull(exit))
+		if(exit)
+			exit_dist = get_dist(person, exit)
+		else if(can_breach)
+			wall = hull_wall_near(person)
+			if(isnull(wall))
+				continue
+			exit_dist = get_dist(person, wall) + AMAS_VOIDWALKER_BREACH_COST
+		else
 			continue
-		var/score = get_dist(pawn, person) + get_dist(person, exit) * 2
+		var/score = get_dist(pawn, person) + exit_dist * 4
 		for(var/mob/living/carbon/human/other in view(4, person))
 			if(other != person && other.stat == STABLE)
 				score += 6
@@ -100,7 +123,41 @@
 		if(score < best_score)
 			best_score = score
 			best = person
+			best_wall = wall
+	breach_wall = best_wall
 	return best
+
+/// Whether we can turn a wall into glass now
+/datum/ai_controller/basic_controller/wild_monster/voidwalker/proc/can_breach()
+	var/mob/living/basic/voidwalker/walker = pawn
+	return walker.can_do_abductions && walker.conversions_remaining > 0 && COOLDOWN_FINISHED(walker, wall_conversion)
+
+/// A wall on the hull close to someone, with space right outside it for us to work from, or null
+/datum/ai_controller/basic_controller/wild_monster/voidwalker/proc/hull_wall_near(mob/living/person)
+	var/turf/closed/wall/best
+	var/best_dist = INFINITY
+	for(var/turf/closed/wall/wall in RANGE_TURFS(AMAS_VOIDWALKER_BREACH_RANGE, person))
+		var/mob/living/basic/voidwalker/walker = pawn
+		if(!isnull(outside_of(wall)) && walker.check_wall_validity(wall) && get_dist(person, wall) < best_dist)
+			best_dist = get_dist(person, wall)
+			best = wall
+	return best
+
+/// The space turf just outside a hull wall, or null if the wall is inside the station
+/datum/ai_controller/basic_controller/wild_monster/voidwalker/proc/outside_of(turf/closed/wall/wall)
+	for(var/direction in GLOB.cardinals)
+		var/turf/next = get_step(wall, direction)
+		if(next && is_space(next))
+			return next
+	return null
+
+/// Turns a stretch of hull into glass, the way a player voidwalker does with a right click
+/datum/ai_controller/basic_controller/wild_monster/voidwalker/proc/convert_wall(turf/closed/wall/wall)
+	var/mob/living/basic/voidwalker/walker = pawn
+	converting = TRUE
+	walker.try_convert_wall(wall)
+	converting = FALSE
+	breach_wall = null
 
 /datum/ai_controller/basic_controller/wild_monster/voidwalker/proc/drop_prey()
 	var/mob/living/basic/voidwalker/walker = pawn
@@ -116,6 +173,32 @@
 		return TRUE
 	var/turf/exit = space_near(here, AMAS_VOIDWALKER_HUNT_RANGE)
 	return exit && go_to(exit)
+
+/**
+ * Gets away to heal: out into space, then off into the dark well away from the station and from where the fight was,
+ * instead of waiting just outside the window it left through.
+ */
+/datum/ai_controller/basic_controller/wild_monster/voidwalker/proc/escape()
+	var/turf/here = get_turf(pawn)
+	if(!is_space(here))
+		retreat_goal = null
+		head_to_space()
+		return
+	if(isnull(retreat_goal))
+		retreat_goal = search(here, CALLBACK(src, PROC_REF(is_hideout), here, AMAS_VOIDWALKER_HIDE_CLEARANCE), AMAS_VOIDWALKER_HIDE_RANGE)
+		if(isnull(retreat_goal)) // Space crowded with station: settle for somewhere just out of reach
+			retreat_goal = search(here, CALLBACK(src, PROC_REF(is_hideout), here, 1), AMAS_VOIDWALKER_HIDE_RANGE)
+	if(retreat_goal && here != retreat_goal && !go_to(retreat_goal, max_dist = AMAS_VOIDWALKER_HIDE_RANGE))
+		retreat_goal = null
+
+/// Somewhere in space far enough from where we started fleeing, with nothing but space for a few tiles all round
+/datum/ai_controller/basic_controller/wild_monster/voidwalker/proc/is_hideout(turf/fled_from, clearance, turf/spot)
+	if(!is_space(spot) || get_dist(fled_from, spot) < AMAS_VOIDWALKER_HIDE_DIST)
+		return FALSE
+	for(var/turf/near as anything in RANGE_TURFS(clearance, spot))
+		if(!isspaceturf(near))
+			return FALSE
+	return TRUE
 
 /// With nobody to take, drifts along the hull outside the station, out of sight
 /datum/ai_controller/basic_controller/wild_monster/voidwalker/proc/prowl()
@@ -140,8 +223,21 @@
 /datum/ai_controller/basic_controller/wild_monster/voidwalker/proc/hunt(mob/living/carbon/human/prey)
 	var/mob/living/basic/voidwalker/walker = pawn
 	if(!IS_UNCONSCIOUS_OR_CRIT(prey))
-		// Stare them down from out of reach first, then close in
-		if(!walker.Adjacent(prey) && walker.unsettle?.IsAvailable() && get_dist(walker, prey) <= walker.unsettle.cast_range && (walker in view(prey)))
+		// Nobody by a window: make one in the hull next to them first
+		if(breach_wall)
+			if(!isclosedturf(breach_wall) || !can_breach() || isnull(outside_of(breach_wall)))
+				breach_wall = null
+			else if(isnull(space_near(get_turf(prey), AMAS_VOIDWALKER_EXIT_RANGE)))
+				if(is_beside(breach_wall, get_turf(walker)))
+					stop_walking()
+					INVOKE_ASYNC(src, PROC_REF(convert_wall), breach_wall)
+				else if(!go_to(breach_wall, adjacent = TRUE, max_dist = AMAS_VOIDWALKER_HUNT_RANGE * 2))
+					breach_wall = null
+				return
+			else
+				breach_wall = null
+		// Someone with a gun out gets stared down from out of reach first. Anyone else, we just rush.
+		if(amas_has_gun_out(prey) && !walker.Adjacent(prey) && walker.unsettle?.IsAvailable() && get_dist(walker, prey) <= walker.unsettle.cast_range && (walker in view(prey)))
 			stop_walking()
 			INVOKE_ASYNC(walker.unsettle, TYPE_PROC_REF(/datum/action, Trigger), null, NONE, prey)
 			return
@@ -191,3 +287,13 @@
 	if(!go_to(prey, adjacent = TRUE))
 		give_up_on(prey)
 		drop_prey()
+
+/// Our usual blows choke, which does nothing to someone who doesn't breathe. Hit them the other way, as a player would.
+/datum/ai_controller/basic_controller/wild_monster/voidwalker/swing_at(atom/target)
+	if(isliving(target) && !amas_can_be_choked(target))
+		return ai_interact(target, TRUE, list(RIGHT_CLICK = "1"))
+	return ..()
+
+/// Whether choking damage can knock someone out
+/proc/amas_can_be_choked(mob/living/target)
+	return !HAS_TRAIT(target, TRAIT_NOBREATH) && GET_PHYSIOLOGY(target, OXY) > 0
