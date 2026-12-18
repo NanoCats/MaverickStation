@@ -159,3 +159,23 @@
 	TEST_ASSERT(!director.ghost_role_takeable(ghost_only), "A ghost role with no ghosts and no AI version was still pickable.")
 	TEST_ASSERT(director.ghost_role_takeable(has_ai_version), "A ghost role with an AI version was skipped.")
 	TEST_ASSERT(director.ghost_role_takeable(not_a_ghost_role), "An ordinary event was skipped as a ghost role.")
+
+/// An event the director standby held past its start time warns admins again and waits, instead of firing at once
+/datum/unit_test/smart_reactive_standby_rewarn
+
+/datum/unit_test/smart_reactive_standby_rewarn/Run()
+	var/datum/maverick_cheats/cheats = GLOB.maverick_cheats
+	var/was_halted = SSgamemode.storyteller_halted
+	var/datum/round_event_control/held_event = smart_reactive_test_event("held", EVENT_TRACK_MODERATE)
+	var/datum/scheduled_event/scheduled = new(held_event, world.time, 0)
+	SSgamemode.scheduled_events += scheduled
+	cheats.enable("director")
+	scheduled.try_fire()
+	TEST_ASSERT(scheduled.smart_reactive_held, "The standby did not mark the event as held.")
+	cheats.disable("director")
+	scheduled.try_fire()
+	TEST_ASSERT(scheduled in SSgamemode.scheduled_events, "A held event fired at once when the standby was lifted.")
+	TEST_ASSERT(scheduled.start_time > world.time, "A held event was not given a fresh window to cancel.")
+	TEST_ASSERT(!scheduled.smart_reactive_held, "A held event stayed marked as held after the new warning.")
+	SSgamemode.remove_scheduled_event(scheduled)
+	SSgamemode.storyteller_halted = was_halted

@@ -298,6 +298,7 @@
 	if(!is_ambient(event))
 		entry = list("size" = size, "at" = world.time, "event" = event, "antags_before" = length(GLOB.current_living_antags), "checked" = !is_antag_event(event))
 		residuals += list(entry)
+	var/admin_links = ""
 	if(event.roundstart && !SSticker.HasRoundStarted())
 		SSgamemode.TriggerEvent(event)
 	else
@@ -305,10 +306,13 @@
 		// Tag the scheduled event, so a refund when it fails to run can free up its share of the target
 		var/scheduled_count = length(SSgamemode.scheduled_events)
 		var/datum/scheduled_event/scheduled = scheduled_count ? SSgamemode.scheduled_events[scheduled_count] : null
-		if(entry && scheduled?.event == event)
-			scheduled.smart_reactive_entry = entry
+		if(scheduled?.event == event)
+			if(entry)
+				scheduled.smart_reactive_entry = entry
+			// Repeat the cancel links here, since this is the line admins read
+			admin_links = " Runs in [SMART_REACTIVE_FIRE_DELAY / (1 SECONDS)] seconds. [smart_reactive_admin_links(scheduled)]"
 	note("Picked [event.name] (size [size]). [reason].")
-	message_admins("Smart Reactive picked [event.name] (size [size]). [reason].")
+	message_admins("Smart Reactive picked [event.name] (size [size]). [reason].[admin_links]")
 	log_dynamic("Smart Reactive picked [event.name] (size [size]). [reason].")
 
 /// Chaos still expected from events we bought, fading as their effects take over in the measurements
