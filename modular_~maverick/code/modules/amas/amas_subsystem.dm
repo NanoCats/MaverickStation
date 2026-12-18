@@ -72,6 +72,7 @@ SUBSYSTEM_DEF(amas)
 		var/datum/amas_watchdog/watchdog = watchdogs[watchdog_type]
 		watchdog.evaluate()
 	keep_headcounts()
+	keep_unit_headcounts()
 	check_lock_ons()
 	check_waves()
 	prune_hit_ledger()

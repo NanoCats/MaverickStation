@@ -61,6 +61,8 @@
 #define AMAS_TREATMENT_BLEED_REDUCTION 1
 /// The most automatons an admin can keep in one job from the control panel
 #define AMAS_MAX_HEADCOUNT 10
+/// The most cyborgs of one model an admin can have AMAS keep
+#define AMAS_MAX_UNIT_HEADCOUNT 20
 /// Health a revived body is left at, halfway between crit and death, the same as a defibrillator
 #define AMAS_REVIVE_HEALTH ((HEALTH_THRESHOLD_CRIT + HEALTH_THRESHOLD_DEAD) * 0.5)
 /// Ore a mining unit carries before it heads home to deposit it

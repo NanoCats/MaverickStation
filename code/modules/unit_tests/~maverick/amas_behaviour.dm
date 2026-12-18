@@ -420,3 +420,22 @@
 	TEST_ASSERT(!amas_can_reboot(broken), "A machine that suicided counted as rebootable.")
 	qdel(brain)
 	qdel(janitor_brain)
+
+/// Admins can have AMAS keep a number of cyborgs of a model, like ten engineering cyborgs, and those do engineering work (Aeri)
+/datum/unit_test/amas_unit_headcount
+
+/datum/unit_test/amas_unit_headcount/Run()
+	var/model = /mob/living/silicon/robot/model/engineering
+	TEST_ASSERT(model in amas_unit_models(), "Engineering cyborgs cannot be given a headcount.")
+	TEST_ASSERT_EQUAL(amas_unit_model_name(model), "engineering", "The model's name reads wrong.")
+	var/datum/amas_watchdog/watchdog = SSamas.watchdog_for_model(model)
+	TEST_ASSERT_NOTNULL(watchdog, "Engineering cyborgs built for a headcount would only patrol.")
+	SSamas.set_unit_headcount(model, 10)
+	TEST_ASSERT_EQUAL(SSamas.unit_headcount_targets[model], 10, "The cyborg headcount did not stick.")
+	var/before = length(SSamas.get_units_of_model(model))
+	var/mob/living/silicon/robot/unit = allocate(/mob/living/silicon/robot/model/engineering, run_loc_floor_bottom_left)
+	var/datum/amas_brain/brain = new watchdog.dispatch_brain(unit, run_loc_floor_bottom_left, watchdog)
+	brain.paused = TRUE
+	TEST_ASSERT_EQUAL(length(SSamas.get_units_of_model(model)), before + 1, "A new engineering cyborg did not count toward the headcount.")
+	SSamas.set_unit_headcount(model, 0)
+	TEST_ASSERT_NULL(SSamas.unit_headcount_targets[model], "Setting the headcount to 0 did not clear it.")

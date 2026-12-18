@@ -76,6 +76,18 @@ ADMIN_VERB(amas_control_panel, R_DEBUG, "AMAS Control Panel", "See every AMAS bo
 		))
 	data["jobs"] = jobs
 
+	var/list/unit_models = list()
+	for(var/model_type in amas_unit_models())
+		var/datum/amas_watchdog/watchdog = SSamas.watchdog_for_model(model_type)
+		unit_models += list(list(
+			"type" = "[model_type]",
+			"name" = capitalize(amas_unit_model_name(model_type)),
+			"work" = watchdog ? watchdog.name : "Patrol",
+			"staff" = length(SSamas.get_units_of_model(model_type)),
+			"headcount" = SSamas.unit_headcount_targets[model_type] || 0,
+		))
+	data["unit_models"] = unit_models
+
 	var/list/department_data = list()
 	for(var/department in sort_list(departments))
 		department_data += list(list(
@@ -260,6 +272,17 @@ ADMIN_VERB(amas_control_panel, R_DEBUG, "AMAS Control Panel", "See every AMAS bo
 			var/count = clamp(round(text2num(params["count"])), 0, AMAS_MAX_HEADCOUNT)
 			SSamas.set_headcount(job.type, count)
 			admin_log(user, "set the AMAS headcount for [job.title] to [count || "none (staff by need)"]")
+			return TRUE
+		if("set_unit_headcount")
+			if(!check_rights_for(user.client, R_SPAWN))
+				to_chat(user, span_warning("Cyborg headcounts need spawn rights."))
+				return FALSE
+			var/model_type = text2path(params["model"])
+			if(!(model_type in amas_unit_models()))
+				return FALSE
+			var/count = clamp(round(text2num(params["count"])), 0, AMAS_MAX_UNIT_HEADCOUNT)
+			SSamas.set_unit_headcount(model_type, count)
+			admin_log(user, "set the AMAS headcount for [amas_unit_model_name(model_type)] cyborgs to [count || "none (build by need)"]")
 			return TRUE
 		if("hire")
 			if(!check_rights_for(user.client, R_SPAWN))
