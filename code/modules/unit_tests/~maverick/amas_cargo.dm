@@ -3,7 +3,9 @@
 
 /datum/unit_test/amas_cargo/Run()
 	var/area/storage = GLOB.areas_by_type[/area/station/cargo/storage]
-	TEST_ASSERT_NOTNULL(storage, "The test map has no cargo storage.")
+	if(isnull(storage))
+		TEST_NOTICE(src, "This map has no cargo storage, so there is nothing to test.")
+		return
 	// Three free floor tiles in a row: automaton, crate, MULE
 	var/turf/automaton_spot
 	var/turf/crate_spot
