@@ -446,6 +446,10 @@
 #define AMAS_ENGINE_FIRING_RANGE 8
 /// How many tiles AMAS follows an emitter beam, reflectors and all, looking for the crystal
 #define AMAS_ENGINE_BEAM_REACH 30
+/// How many reflectors AMAS follows a beam off before it gives up on it
+#define AMAS_ENGINE_MAX_BOUNCES 4
+/// How close to the crystal AMAS will set a reflector down, so it stays out of the chamber walls
+#define AMAS_ENGINE_REFLECTOR_MIN_RANGE 2
 /// How long the engine settles after one emitter goes on before AMAS adds another
 #define AMAS_ENGINE_RAMP_DELAY (1 MINUTES)
 /// AMAS adds emitters only while the crystal's power is under this share of where power starts doing harm

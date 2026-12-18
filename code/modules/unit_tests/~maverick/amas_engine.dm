@@ -124,6 +124,34 @@
 	TEST_ASSERT(emitter.active, "The engineer did not turn the emitter on.")
 	TEST_ASSERT_EQUAL(SSamas.engine_ref?.resolve(), crystal, "AMAS is not watching the crystal it started.")
 	TEST_ASSERT(!setup.may_add_emitter(1), "AMAS would add a second emitter straight after the first, before the engine settled.")
+
+	// A loose box reflector gets set down off the straight lines, turned onto the crystal, and an emitter feeding it hits the crystal
+	var/list/aimed = amas_aimed_emitters(crystal)
+	var/obj/structure/reflector/box/box = allocate(/obj/structure/reflector/box, start_spot)
+	box.finished = TRUE
+	var/turf/mirror_spot = amas_reflector_placement(crystal, aimed, box)
+	TEST_ASSERT_NOTNULL(mirror_spot, "There was nowhere in the engine room to set a reflector down on an angle to the crystal.")
+	var/turf/crystal_spot = get_turf(crystal)
+	TEST_ASSERT(mirror_spot.x != crystal_spot.x && mirror_spot.y != crystal_spot.y, "A reflector was set down on a straight line the emitters use.")
+	box.forceMove(mirror_spot)
+	box.set_anchored(TRUE)
+	var/list/bounced = amas_reflector_firing_spots(crystal, aimed)
+	var/turf/feed
+	var/list/plan
+	for(var/turf/spot as anything in bounced)
+		var/list/option = bounced[spot]
+		if(option[2] == box)
+			feed = spot
+			plan = option
+			break
+	TEST_ASSERT_NOTNULL(feed, "No emitter spot feeds the reflector that was set down for it.")
+	TEST_ASSERT_NOTNULL(plan[3], "A reflector pointing north counted as already turned onto the crystal.")
+	box.set_angle(plan[3])
+	var/obj/machinery/power/emitter/bounced_emitter = allocate(/obj/machinery/power/emitter, feed)
+	bounced_emitter.setDir(plan[1])
+	TEST_ASSERT(amas_beam_reaches(bounced_emitter, crystal), "An emitter feeding the reflector at [plan[3]] degrees does not hit the crystal.")
+	qdel(bounced_emitter)
+	qdel(box)
 	qdel(setup)
 
 	// It runs hot, and AMAS shuts it off and raises a power alarm
