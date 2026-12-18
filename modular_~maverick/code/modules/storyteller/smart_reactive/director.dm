@@ -233,7 +233,21 @@
 		return FALSE
 	if(declined_until[event] && world.time < declined_until[event])
 		return FALSE
+	if(!ghost_role_takeable(event))
+		return FALSE
 	return event.can_spawn_event(pop)
+
+/**
+ * Whether a ghost role event could find a taker. Ghost roles are only offered to observers, so with nobody watching
+ * the poll finds no one and the event fizzles. Events with an AI-run version (like the voidwalker) still work then.
+ */
+/datum/storyteller/smart_reactive/proc/ghost_role_takeable(datum/round_event_control/event)
+	if(!ispath(event.typepath, /datum/round_event/ghost_role))
+		return TRUE
+	var/datum/round_event/ghost_role/role_path = event.typepath
+	if(initial(role_path.wild_type))
+		return TRUE
+	return smart_reactive_ghost_count() > 0
 
 /**
  * Picks an event of about the wanted size. Only events between SMART_REACTIVE_WINDOW_LOW and _HIGH of the wanted size

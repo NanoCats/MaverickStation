@@ -141,3 +141,19 @@
 	TEST_ASSERT(!smart_reactive_is_crew(jobless), "A space pirate was counted as crew.")
 	jobless.mind.set_assigned_role(SSjob.get_job_type(/datum/job/assistant))
 	TEST_ASSERT(smart_reactive_is_crew(jobless), "An assistant was left out of the headcount.")
+
+/// With no ghosts to offer the role to, ghost role events are skipped unless the game can run an AI version
+/datum/unit_test/smart_reactive_ghost_roles
+
+/datum/unit_test/smart_reactive_ghost_roles/Run()
+	if(smart_reactive_ghost_count())
+		return // Someone is watching, so every ghost role could find a taker
+	var/datum/storyteller/smart_reactive/director = new
+	var/datum/round_event_control/ghost_only = smart_reactive_test_event("ghost only", EVENT_TRACK_GHOSTSET)
+	ghost_only.typepath = /datum/round_event/ghost_role/syndicate_boarder
+	var/datum/round_event_control/has_ai_version = smart_reactive_test_event("has an AI version", EVENT_TRACK_GHOSTSET)
+	has_ai_version.typepath = /datum/round_event/ghost_role/void_walker
+	var/datum/round_event_control/not_a_ghost_role = smart_reactive_test_event("not a ghost role", EVENT_TRACK_MODERATE)
+	TEST_ASSERT(!director.ghost_role_takeable(ghost_only), "A ghost role with no ghosts and no AI version was still pickable.")
+	TEST_ASSERT(director.ghost_role_takeable(has_ai_version), "A ghost role with an AI version was skipped.")
+	TEST_ASSERT(director.ghost_role_takeable(not_a_ghost_role), "An ordinary event was skipped as a ghost role.")

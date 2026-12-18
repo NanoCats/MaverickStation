@@ -63,6 +63,15 @@
 		return ishuman(body) || issilicon(body)
 	return !!(role.job_flags & JOB_CREW_MEMBER)
 
+/// Observers who could be offered a ghost role
+/proc/smart_reactive_ghost_count()
+	. = 0
+	if(!(GLOB.ghost_role_flags & GHOSTROLE_STATION_SENTIENCE))
+		return
+	for(var/mob/dead/observer/ghost in GLOB.player_list)
+		if(ghost.client)
+			.++
+
 /// Takes a fresh look at the station
 /datum/smart_reactive_reading/proc/take(datum/storyteller/smart_reactive/director)
 	taken_at = world.time
