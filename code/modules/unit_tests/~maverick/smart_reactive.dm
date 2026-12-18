@@ -146,6 +146,8 @@
 /datum/unit_test/smart_reactive_ghost_roles
 
 /datum/unit_test/smart_reactive_ghost_roles/Run()
+	// The boarder is opt-in on the Antagonists tab, so only ghosts who ticked it can count as takers
+	TEST_ASSERT(ROLE_SYNDICATE_BOARDER in get_all_antag_flags(), "The Syndicate Boarder has no Antagonists tab checkbox, so the ghost count would not check it.")
 	if(smart_reactive_ghost_count())
 		return // Someone is watching, so every ghost role could find a taker
 	var/datum/storyteller/smart_reactive/director = new

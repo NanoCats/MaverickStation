@@ -247,7 +247,7 @@
 	var/datum/round_event/ghost_role/role_path = event.typepath
 	if(initial(role_path.wild_type))
 		return TRUE
-	return smart_reactive_ghost_count() > 0
+	return smart_reactive_ghost_count(initial(role_path.role_name)) > 0
 
 /**
  * Picks an event of about the wanted size. Only events between SMART_REACTIVE_WINDOW_LOW and _HIGH of the wanted size
