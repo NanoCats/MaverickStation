@@ -3,12 +3,15 @@
  *
  * An officer starts its shift with an energy gun holstered. Once the armory opens at amber alert, each officer walks in
  * and takes a real gun off the racks, with spare magazines if it uses them, and holsters it. That gun is what it fires
- * when lethal force is called for. When the alert drops and the armory shuts, it hands the gun back at the armory desk,
- * where the warden racks it again. Nothing is made from thin air: if the racks are bare, the officer makes do.
+ * when lethal force is called for. Its own lethal energy gun stays on the rack in its place, so it never walks about with
+ * two. When the alert drops and the armory shuts, it hands the gun back at the armory desk, where the warden racks it
+ * again, and takes its own gun back. Nothing is made from thin air: if the racks are bare, the officer makes do.
  */
 /datum/amas_brain/security
 	/// The real gun we took from the armory, if we carry one
 	var/datum/weakref/armory_gun_ref
+	/// Our own lethal gun, left on the armory rack while we carry the armory one
+	var/datum/weakref/deposited_gun_ref
 
 /// A gun that kills: a loaded or loadable firearm, or an energy gun with a harmful shot. Not toys, disablers or ion guns.
 /proc/amas_is_real_gun(obj/item/gun/gun)
@@ -92,6 +95,42 @@
 		return TRUE
 	return officer.equip_to_slot_if_possible(item, ITEM_SLOT_BACK, disable_warning = TRUE)
 
+/// Leaves our own lethal guns on the armory rack we took a gun from. Returns the one we left, or null.
+/datum/amas_brain/security/proc/deposit_own_gun(turf/rack)
+	var/obj/item/gun/drawn = armory_gun()
+	var/obj/item/gun/left
+	for(var/obj/item/gun/own in body.get_all_contents())
+		if(own == drawn || own.loc == drawn || !amas_is_real_gun(own) || istype(own.loc, /obj/machinery/recharger))
+			continue
+		if(!hand_over(own, rack))
+			continue
+		// Left on the rack on purpose: whoever picks it up there did not take it from us
+		stop_guarding_sidearm(WEAKREF(own))
+		own.pixel_x = rand(-6, 6)
+		own.pixel_y = rand(-4, 6)
+		deposited_gun_ref = WEAKREF(own)
+		left = own
+	return left
+
+/**
+ * Takes back our own gun from the armory once we hand the armory gun in. The warden passes it over the desk, so we only
+ * take it while nobody can see it lie in the armory, and only if it still lies loose there.
+ * Returns the gun we took back, or null.
+ */
+/datum/amas_brain/security/proc/take_back_own_gun()
+	var/obj/item/gun/own = deposited_gun_ref?.resolve()
+	if(QDELETED(own) || !isturf(own.loc) || !amas_is_armory(own.loc))
+		deposited_gun_ref = null
+		return null
+	if(amas_is_observed(own))
+		return null
+	deposited_gun_ref = null
+	own.pixel_x = 0
+	own.pixel_y = 0
+	if(!stow(own) && !body.put_in_hands(own))
+		own.forceMove(body.drop_location())
+	return own
+
 /**
  * Takes a real gun off the armory's racks and tables while the armory is open, and a couple of spare magazines for it.
  */
@@ -146,10 +185,15 @@
 /datum/amas_task/draw_armory_gun/do_job(mob/living/worker)
 	var/datum/amas_brain/security/officer = brain
 	var/obj/item/gun/gun = target
+	var/turf/rack = get_turf(gun)
 	if(!istype(gun) || !needs_job(gun) || !officer.free_a_hand() || !worker.put_in_hands(gun))
 		return
 	officer.armory_gun_ref = WEAKREF(gun)
 	var/list/taken = list("\a [gun]")
+	var/obj/item/gun/own_gun = officer.deposit_own_gun(rack)
+	if(own_gun)
+		worker.visible_message(span_notice("[worker] leaves [own_gun] on the rack."))
+		officer.log_activity("Left [own_gun] on the armory rack.")
 	if(istype(gun, /obj/item/gun/ballistic))
 		var/obj/item/gun/ballistic/firearm = gun
 		var/spares = 0
@@ -223,3 +267,7 @@
 	if(length(names))
 		worker.visible_message(span_notice("[worker] sets [english_list(names)] down on [target]."))
 		officer.log_activity("Returned [english_list(names)] to the armory desk.")
+	var/obj/item/gun/own_gun = officer.take_back_own_gun()
+	if(own_gun)
+		worker.visible_message(span_notice("[worker] takes [own_gun] back across [target]."))
+		officer.log_activity("Took [own_gun] back from the armory desk.")

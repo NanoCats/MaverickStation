@@ -75,9 +75,30 @@
 				new /obj/item/breaching_charge(body)
 	if(!ishuman(body))
 		return
+	wear_security_belt()
 	give_gear(/obj/item/melee/baton/security/loaded)
 	if(!locate(/obj/item/gun/energy) in body.get_all_contents())
 		give_gear(/obj/item/gun/energy/e_gun)
+
+/**
+ * Officers wear a stocked security belt, the one every officer's locker holds: baton, cuffs, flash, pepper spray and a
+ * flashbang. Whatever sat in the belt slot, like the PDA, goes in the bag. A belt that already carries things stays on.
+ */
+/datum/amas_brain/security/proc/wear_security_belt()
+	var/mob/living/carbon/human/officer = body
+	if(officer.belt?.atom_storage)
+		return
+	var/obj/item/old_belt = officer.belt
+	if(old_belt && !officer.temporarilyRemoveItemFromInventory(old_belt))
+		return
+	var/obj/item/storage/belt/security/full/belt = new(officer.drop_location())
+	if(!officer.equip_to_slot_if_possible(belt, ITEM_SLOT_BELT, disable_warning = TRUE))
+		qdel(belt)
+		if(old_belt && !officer.equip_to_slot_if_possible(old_belt, ITEM_SLOT_BELT, disable_warning = TRUE))
+			stow_gear(old_belt)
+		return
+	if(old_belt)
+		stow_gear(old_belt)
 
 /// Gives an automaton a piece of kit if it has none: into its bag, its hands, or at its feet
 /datum/amas_brain/security/proc/give_gear(gear_type)
