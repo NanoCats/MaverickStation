@@ -69,7 +69,7 @@ AMAS security keeps a GTA style wanted level, 0 to 6 stars, on anyone it has cha
 
 Threat sightings: some sights put someone straight on the wanted list, without waiting for a crime, with a callout on the security radio ("NUKIE in the Bar!"). Only what a unit can see counts: worn suits and hats, and what is in hand, on the belt, on the back or in suit storage. Costumes and toys do not count. A sighting only raises the stars to its level, and the same person is not called in for the same thing again for 2 minutes. The table lives in `security/threats.dm`:
 
-- 5 stars: NUKIE (a deployed syndicate or elite MODsuit), WIZARD (real robes or hat, or an enchanted MODsuit), NINJA (ninja MODsuit or energy katana).
+- 5 stars: NUKIE (a deployed syndicate or elite MODsuit, unless they wear a station crew ID whose name is on the crew manifest), WIZARD (real robes or hat, or an enchanted MODsuit), NINJA (ninja MODsuit or energy katana).
 - 4 stars: CULTIST (cult robes or blade), CHANGELING (arm blade, tentacle, chitin), ABDUCTOR (abductor vest or baton).
 - 3 stars: HERETIC (eldritch robes or blade, not the void cloak), SYNDIE (red syndicate space suit, C-20r, Bulldog, L6 SAW, lit energy sword).
 
