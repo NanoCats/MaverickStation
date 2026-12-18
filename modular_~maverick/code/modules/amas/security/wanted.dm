@@ -179,6 +179,9 @@
 	// Units who have eyes on them, or a team locked on, keep track of the body in front of them through a change of clothes or name
 	if(person && get_person() == person && (in_pursuit() || locked_on || hunted))
 		return TRUE
+	// The core reads every camera feed, so a suspect it is still looking for is connected to their crimes on camera whatever they wear now
+	if(person && active && get_person() == person && !QDELETED(SSamas.ai_core) && amas_camera_on(person))
+		return TRUE
 	if(seen_name != "Unknown")
 		return seen_name == name
 	if(name != "Unknown")
