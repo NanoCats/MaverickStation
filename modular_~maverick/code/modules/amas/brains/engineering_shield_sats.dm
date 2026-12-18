@@ -260,7 +260,10 @@
 	if(QDELETED(target))
 		return FALSE
 	if(stage == SHIELD_SAT_HAUL)
-		return !QDELETED(sat) && !sat.active && sat.pulledby == brain.body && tries <= AMAS_SHIELD_SAT_TRIES && launch && isspaceturf(launch[2]) && !launch[2].is_blocked_turf()
+		if(QDELETED(sat) || sat.active || sat.pulledby != brain.body || tries > AMAS_SHIELD_SAT_TRIES || !launch)
+			return FALSE
+		var/turf/space = launch[2]
+		return isspaceturf(space) && !space.is_blocked_turf()
 	return !isnull(amas_shield_goal()) && needs_job(target)
 
 /datum/amas_task/deploy_shield_sat/do_job(mob/living/worker)
@@ -387,9 +390,14 @@
 		return push_fail("could not switch it on")
 	brain.log_activity("Put [sat] up outside [get_area_name(chamber, TRUE)].")
 	log_game("AMAS: [worker.real_name] put up a meteor shield satellite at [AREACOORD(space)].")
-	// Back in, and shut the outer door
-	worker.Move(chamber, get_dir(worker, chamber))
-	if(!door.density)
+	// Back in, and shut the outer door. The last of the chamber's air can push us back into the doorway, so keep at it.
+	for(var/i in 1 to 6)
+		if(get_turf(worker) == chamber || QDELETED(worker))
+			break
+		worker.Move(chamber, get_dir(worker, chamber))
+		if(get_turf(worker) != chamber)
+			sleep(0.5 SECONDS)
+	if(!QDELETED(door) && !door.density)
 		door.close()
 	return TRUE
 
