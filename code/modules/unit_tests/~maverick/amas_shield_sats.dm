@@ -4,11 +4,8 @@
 	var/list/changed = list()
 	var/datum/station_goal/station_shield/made_goal
 	var/old_pack_flags
-	var/old_air_fire
 
 /datum/unit_test/amas_shield_sats/Destroy()
-	if(!isnull(old_air_fire))
-		SSair.can_fire = old_air_fire
 	for(var/turf/spot as anything in changed)
 		spot.ChangeTurf(changed[spot])
 	changed.Cut()
@@ -29,9 +26,6 @@
 	return spot.ChangeTurf(new_type)
 
 /datum/unit_test/amas_shield_sats/Run()
-	// The push out takes a few seconds with the airlock open to space. Keep the gas still so it does not blow things around.
-	old_air_fire = SSair.can_fire
-	SSair.can_fire = FALSE
 	// The goal is set and its crate unlocked
 	var/datum/supply_pack/pack = SSshuttle.supply_packs[/datum/supply_pack/engineering/shield_sat]
 	TEST_ASSERT_NOTNULL(pack, "There is no shield satellite crate.")
@@ -48,7 +42,7 @@
 	var/turf/behind = tile(2, 2)
 	var/turf/chamber = tile(3, 2)
 	var/obj/machinery/door/airlock/outer = allocate(/obj/machinery/door/airlock, tile(4, 2))
-	var/turf/space = swap(5, 2, /turf/open/space/basic)
+	var/turf/space = swap(5, 2, /turf/open/space) // Not space/basic, which skips Initialize and has no air
 	var/list/launch = amas_shield_launch_spot(outer)
 	TEST_ASSERT_NOTNULL(launch, "An airlock with a two tile chamber that opens onto space was no good for a satellite.")
 	TEST_ASSERT_EQUAL(launch[2], space, "The satellite would go out somewhere other than the space tile outside the door.")

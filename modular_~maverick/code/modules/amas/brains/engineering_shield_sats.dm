@@ -330,7 +330,9 @@
 	if(get_turf(worker) != chamber)
 		worker.Move(chamber, get_dir(worker, chamber))
 		return push_fail("not in the chamber yet")
-	if(worker.pulling != sat && !worker.start_pulling(sat, supress_message = TRUE))
+	if(worker.pulling != sat)
+		worker.start_pulling(sat, supress_message = TRUE) // Only returns TRUE for mobs, so check pulling instead
+	if(worker.pulling != sat)
 		return push_fail("could not take hold of it")
 	if(get_turf(sat) != behind)
 		if(sat.Adjacent(worker))
@@ -360,7 +362,8 @@
 	worker.stop_pulling()
 	worker.forceMove(behind)
 	sat.forceMove(chamber)
-	if(!worker.start_pulling(sat, supress_message = TRUE))
+	worker.start_pulling(sat, supress_message = TRUE)
+	if(worker.pulling != sat)
 		return push_fail("could not take hold again")
 	sleep(0.5 SECONDS)
 	// Push it into the doorway, follow it, push it out
