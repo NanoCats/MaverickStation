@@ -257,6 +257,8 @@
 	var/datum/weakref/person_ref
 	/// world.time the warden gives up on it
 	var/expires_at
+	/// world.time before which nobody is sent, for a call a medic had to leave because it was too dangerous
+	var/held_until = 0
 
 /datum/amas_incident/New(new_kind, turf/new_location, mob/living/person)
 	kind = new_kind
@@ -315,6 +317,7 @@
 	var/datum/amas_task/respond/respond = new(responder)
 	respond.target = location
 	respond.kind = kind
+	respond.call_expires_at = expires_at
 	return respond
 
 /// What the warden tells the responder over the radio, before " in <place>"
@@ -342,6 +345,8 @@
 	var/sweeps = 0
 	/// The hurt person a medic found, once it found one
 	var/mob/living/carbon/human/patient
+	/// When the call it answers goes stale, so a call set aside for danger is not kept up forever
+	var/call_expires_at = 0
 
 /datum/amas_task/respond/Destroy()
 	patient = null
@@ -409,7 +414,7 @@
 	for(var/datum/amas_brain/brain as anything in SSamas.all_brains())
 		if(!incident.can_respond(brain) || !amas_free_to_respond(brain))
 			continue
-		if(destination.z != brain.body.z || !brain.is_reachable(destination))
+		if(destination.z != brain.body.z || !brain.is_reachable(destination) || brain.in_danger_zone(destination))
 			continue
 		var/distance = get_dist(brain.body, destination)
 		if(distance < best_distance)

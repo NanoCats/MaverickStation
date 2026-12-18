@@ -477,6 +477,8 @@
 #define AMAS_EMITTER_ROOM_SEVERAL "several"
 #define AMAS_EMITTER_ROOM_OPEN "open"
 #define AMAS_EMITTER_ROOM_FAILED "failed"
+/// How often a failed emitter room is looked at again, to see whether emitters were set up since
+#define AMAS_EMITTER_ROOM_RECHECK (2 MINUTES)
 /// What each tile of cable to lay counts for when AMAS weighs up where an emitter goes, against tiles hauled and beam length
 #define AMAS_LAYOUT_WIRE_COST 3
 /// Extra weight for a firing spot fed through a reflector set right, and one that must be turned first
@@ -712,6 +714,8 @@
 #define AMAS_STALL_FORGIVE_TIME (10 MINUTES)
 /// The step back at which a stuck unit heads to its post and tells the admins
 #define AMAS_STALL_REPORT 3
+/// A gap this long between two looks at a unit's progress means it was not thinking (stunned, carried off), and the gap does not count against it
+#define AMAS_STALL_GAP (10 SECONDS)
 
 // Unit status, one set shared by examine, the diagnostic HUD and the control panel.
 // The state is the colour of the light over the unit. The reason says why, in a few words a player can read.
@@ -741,6 +745,7 @@
 // Planning and recovery
 #define AMAS_REASON_NO_PROGRESS "No Progress"
 #define AMAS_REASON_ON_HOLD "Work on Hold"
+#define AMAS_REASON_WORKSPACE_UNIDENTIFIED "Workspace Unidentified"
 // Unit condition and control
 #define AMAS_REASON_PAUSED "Administratively Paused"
 #define AMAS_REASON_PLAYER "Under Player Control"
@@ -750,23 +755,53 @@
 
 /// The diagnostic HUD image over an AMAS unit that shows its status light
 #define AMAS_STATUS_HUD "amas_status"
+/// The icon file of the status light, with one state per status, named amas_<status>
+#define AMAS_STATUS_HUD_DMI 'modular_~maverick/icons/mob/huds/amas_status.dmi'
 /// How long a status light holds after a stuck unit stepped back from its job
 #define AMAS_STATUS_STALL_SHOW (30 SECONDS)
 
 // Hazards a unit can put up with at work. Anything it cannot, near the work, makes it leave the work for later.
-#define AMAS_HAZARD_CREATURES (1<<0)
+/// Wildlife that could do real harm but is not after anyone yet
+#define AMAS_HAZARD_WILDLIFE (1<<0)
 #define AMAS_HAZARD_FIRE (1<<1)
 #define AMAS_HAZARD_HEAT (1<<2)
+/// Creatures out for blood
+#define AMAS_HAZARD_HOSTILES (1<<3)
+#define AMAS_HAZARD_CREATURES (AMAS_HAZARD_WILDLIFE|AMAS_HAZARD_HOSTILES)
 /// How often a unit near its work looks the place over for hazards
 #define AMAS_HAZARD_CHECK_TIME (2 SECONDS)
 /// How close to its work a unit must be to see what is going on there
 #define AMAS_HAZARD_SIGHT 7
 /// How close to the work a hazard must be to make it unsafe
 #define AMAS_HAZARD_RADIUS 4
-/// How long a unit leaves unsafe work before it looks again
+/// How long a unit leaves unsafe work before it looks again, doubled each time the same work turns it away
 #define AMAS_HAZARD_DEFER_TIME (30 SECONDS)
-/// How long before a unit says aloud again that a place is too dangerous
-#define AMAS_HAZARD_SAY_COOLDOWN (1 MINUTES)
+/// The longest a unit leaves unsafe work before it looks again
+#define AMAS_HAZARD_DEFER_MAX (2 MINUTES)
+/// How long a unit remembers being driven off a piece of work
+#define AMAS_HAZARD_MEMORY (5 MINUTES)
+/// The least time between two things a unit says about danger at work
+#define AMAS_HAZARD_SAY_COOLDOWN (30 SECONDS)
+/// How long the same hazard, seen again, keeps a unit quiet about it
+#define AMAS_HAZARD_QUIET_TIME (3 MINUTES)
+/// How close and how recent another unit's call about the same kind of trouble must be to keep a unit quiet
+#define AMAS_HAZARD_CHORUS_RANGE 7
+#define AMAS_HAZARD_CHORUS_TIME (20 SECONDS)
+
+// How much a medic's patient is worth risking
+#define AMAS_URGENCY_ROUTINE 0
+/// A body that can still be brought back
+#define AMAS_URGENCY_REVIVABLE 1
+/// Someone alive and in critical condition
+#define AMAS_URGENCY_CRITICAL 2
+/// A medic hurt below this share of its health takes no extra risk
+#define AMAS_MEDIC_SELF_HEALTH 0.5
+/// A medic driven off the same patient this many times lately takes no extra risk for them
+#define AMAS_MEDIC_RISK_TRIES 2
+/// How close dangerous wildlife may come before a unit gets away from it
+#define AMAS_DANGER_FLEE_RANGE 5
+/// The same, for a medic with someone dying in front of it
+#define AMAS_URGENT_FLEE_RANGE 2
 /// Air hotter than this, in kelvin, is too hot for an automaton to stand in. Cyborgs do not mind.
 #define AMAS_HAZARD_HEAT_LIMIT (BODYTEMP_HEAT_DAMAGE_LIMIT + 20)
 /// A creature that hits for less than this is not worth leaving work over

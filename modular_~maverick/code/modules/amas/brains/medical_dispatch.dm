@@ -73,6 +73,8 @@ GLOBAL_DATUM_INIT(amas_medical_watch, /datum/amas_medical_watch, new)
 			incidents -= incident
 			qdel(incident)
 			continue
+		if(world.time < incident.held_until)
+			continue
 		var/datum/amas_brain/responder = amas_find_responder(incident)
 		if(isnull(responder))
 			continue
@@ -84,6 +86,18 @@ GLOBAL_DATUM_INIT(amas_medical_watch, /datum/amas_medical_watch, new)
 		responder.log_activity("Took [incident.kind] call for [person?.real_name] in [place].")
 		incidents -= incident
 		qdel(incident)
+
+/**
+ * Puts a call for a medic back on the board, for whoever is free after a medic had to leave it as too dangerous.
+ * It keeps the call's first deadline, so a call nobody can get to is not kept up forever.
+ */
+/datum/amas_medical_watch/proc/requeue_call(turf/location, expires_at, held_until)
+	if(isnull(location) || world.time > expires_at)
+		return
+	var/datum/amas_incident/medic_call = new(AMAS_INCIDENT_CALL_FOR_MEDIC, location, null)
+	medic_call.expires_at = expires_at
+	medic_call.held_until = held_until
+	incidents += medic_call
 
 /**
  * A crew member asking for a medic. On the medical channel any word about being hurt counts, and so does "help".

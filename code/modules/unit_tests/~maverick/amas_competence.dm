@@ -283,7 +283,7 @@
 	brain.refresh_status()
 	TEST_ASSERT_EQUAL(brain.status_state, AMAS_STATUS_DISABLED, "A paused unit does not show as disabled.")
 	TEST_ASSERT_EQUAL(brain.status_reason, AMAS_REASON_PAUSED, "A paused unit does not say it was paused by an admin.")
-	TEST_ASSERT_EQUAL(brain.status_image.color, amas_status_color(AMAS_STATUS_DISABLED), "The status light did not turn grey.")
+	TEST_ASSERT_EQUAL(brain.status_image.icon_state, "amas_disabled", "The status light did not turn grey.")
 
 	brain.paused = FALSE
 	var/was_all_paused = SSamas.paused

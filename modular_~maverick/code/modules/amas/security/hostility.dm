@@ -299,7 +299,8 @@
 		return
 	if(react_to_monster())
 		return
-	var/mob/living/threat = closest_hostile() || closest_dangerous_wildlife(5)
+	var/flee_range = danger_flee_range()
+	var/mob/living/threat = closest_hostile() || closest_dangerous_wildlife(flee_range)
 	if(isnull(threat))
 		return
 	// Someone hitting us up close gets hit back while we are in good shape, the way a person would
@@ -309,7 +310,7 @@
 	if(istype(current_task, /datum/amas_task/flee))
 		return
 	// Someone with a gun out is a danger from across the room, not only up close
-	if(get_dist(body, threat) > 5 && !amas_has_gun_out(threat))
+	if(get_dist(body, threat) > flee_range && !amas_has_gun_out(threat))
 		return
 	var/datum/amas_task/flee/flee = new(src)
 	flee.threat_ref = WEAKREF(threat)
