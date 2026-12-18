@@ -477,6 +477,11 @@
 #define AMAS_EMITTER_ROOM_SEVERAL "several"
 #define AMAS_EMITTER_ROOM_OPEN "open"
 #define AMAS_EMITTER_ROOM_FAILED "failed"
+/// What each tile of cable to lay counts for when AMAS weighs up where an emitter goes, against tiles hauled and beam length
+#define AMAS_LAYOUT_WIRE_COST 3
+/// Extra weight for a firing spot fed through a reflector set right, and one that must be turned first
+#define AMAS_LAYOUT_BOUNCE_COST 3
+#define AMAS_LAYOUT_TURN_COST 6
 /// How many tiles AMAS follows an emitter beam, reflectors and all, looking for the crystal
 #define AMAS_ENGINE_BEAM_REACH 30
 /// How many reflectors AMAS follows a beam off before it gives up on it

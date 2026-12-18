@@ -924,17 +924,17 @@ GLOBAL_LIST_EMPTY(amas_emitter_rooms)
 	for(var/turf/spot as anything in spots)
 		if(locate(/obj/machinery/power/emitter) in spot)
 			spots -= spot
-	if(isnull(firing_spot) || !(firing_spot in spots) || spots[firing_spot] != firing_dir || isnull(amas_cable_run_to(firing_spot)))
-		firing_spot = null
-		for(var/turf/spot as anything in spots)
-			if(!isnull(amas_cable_run_to(spot)))
-				firing_spot = spot
-				firing_dir = spots[spot]
-				break
 	if(QDELETED(hauled) || hauled.welded || !amas_in_engine(hauled) || (hauled in aimed))
 		hauled = find_loose_emitter(aimed)
 	if(isnull(hauled))
 		return null
+	// A spot already chosen is kept while it still works, so the plan does not flip between two near equal spots
+	if(isnull(firing_spot) || !(firing_spot in spots) || spots[firing_spot] != firing_dir || isnull(amas_cable_run_to(firing_spot)))
+		firing_spot = null
+		var/list/layout = amas_plan_emitter_layout(crystal, spots, bounced, hauled)
+		if(length(layout))
+			firing_spot = layout[1]
+			firing_dir = spots[firing_spot]
 	if(isnull(firing_spot))
 		return plan_reflector_haul(aimed)
 	var/list/reflector_plan = bounced[firing_spot]
@@ -944,6 +944,41 @@ GLOBAL_LIST_EMPTY(amas_emitter_rooms)
 	if(brain.body.pulling == hauled)
 		return set_step(ENGINE_STEP_PLACE_EMITTER, firing_spot)
 	return set_step(ENGINE_STEP_FETCH_EMITTER, hauled)
+
+/**
+ * Every free firing spot that can be wired in, best first, and notes the whole layout for the control panel.
+ * A spot costs the cable to lay to it, the haul from where the emitter is now, and the beam's length to the crystal.
+ * A spot fed through a reflector costs a little more, and more again when the reflector must be turned first.
+ * The search is bounded by the firing spots the engine has, a handful on any map, so it runs in full every time.
+ */
+/proc/amas_plan_emitter_layout(obj/machinery/power/supermatter_crystal/crystal, list/spots, list/bounced, obj/machinery/power/emitter/hauled)
+	var/list/scores = list()
+	var/list/notes = list()
+	for(var/turf/spot as anything in spots)
+		var/list/run = amas_cable_run_to(spot)
+		if(isnull(run))
+			notes += "[spot.x],[spot.y]: no live cable in reach"
+			continue
+		var/list/via = bounced[spot]
+		var/score = length(run) * AMAS_LAYOUT_WIRE_COST + get_dist(spot, crystal)
+		if(hauled)
+			score += get_dist(hauled, spot)
+		if(via)
+			score += isnull(via[3]) ? AMAS_LAYOUT_BOUNCE_COST : AMAS_LAYOUT_TURN_COST
+		scores[spot] = score
+		notes += "[spot.x],[spot.y] facing [dir2text(spots[spot])]: score [score] ([length(run)] cable[via ? ", off a reflector[isnull(via[3]) ? "" : " to turn"]" : ", straight"])"
+	sortTim(scores, GLOBAL_PROC_REF(cmp_numeric_asc), associative = TRUE)
+	. = list()
+	for(var/turf/spot as anything in scores)
+		. += spot
+	SSamas.engine_layout = notes
+	SSamas.engine_layout_at = world.time
+
+/datum/controller/subsystem/amas
+	/// The last emitter layout worked out, one line per firing spot, for the control panel and the behaviour report
+	var/list/engine_layout = list()
+	/// When it was worked out
+	var/engine_layout_at = 0
 
 /// Moves a loose reflector to where it gives the emitters a new angle on the crystal
 /datum/amas_task/start_engine/proc/plan_reflector_haul(list/aimed)
