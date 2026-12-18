@@ -45,6 +45,8 @@
 					blueprint_windows[spot] = window.type
 					break
 		CHECK_TICK
+	// Where the engine's emitters were mapped, before anyone moves them
+	note_engine_room()
 
 /// Marks where an explosion hit, for the engineers to check over. Called from the explosion alarm.
 /datum/controller/subsystem/amas/proc/note_blast_zone(turf/epicenter, devastation_range, heavy_impact_range, light_impact_range)
@@ -56,6 +58,8 @@
 	if(heavy_impact_range >= AMAS_DAMAGE_BIG_BLAST_HEAVY)
 		big_blast_at = world.time
 	blast_zones[epicenter] = max(blast_zones[epicenter], min(reach, AMAS_HULL_MAX_REACH))
+	// Kept until the damage behind it has had time to land, see engineering_damage.dm
+	blast_zone_times[epicenter] = world.time
 
 /**
  * Every tile that still needs hull work, to what it needs: in the blast zones, and in rooms the Canary shows
@@ -82,8 +86,9 @@
 			found = TRUE
 			if(refit || fault != AMAS_HULL_TILE)
 				faults[spot] = fault
-		if(!found && !length(amas_blast_alarms(epicenter, blast_zones[epicenter])))
+		if(!found && world.time > blast_zone_times[epicenter] + AMAS_BLAST_ZONE_GRACE && !length(amas_blast_alarms(epicenter, blast_zones[epicenter])))
 			blast_zones -= epicenter
+			blast_zone_times -= epicenter
 	for(var/area/station/room as anything in leaking)
 		for(var/turf/spot as anything in room.get_turfs_from_all_zlevels())
 			var/fault = amas_hull_fault(spot, refit)

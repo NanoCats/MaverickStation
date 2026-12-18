@@ -34,6 +34,10 @@
 	var/datum/move_loop/has_target/jps/move_loop
 	/// Set once we reported that there is nothing left to do, so the radio is not spammed
 	var/reported_idle = FALSE
+	/// Known work this unit cannot get on with, in plain words, as of hold_checked_at. Shown on standby and in the panel.
+	var/hold_reason
+	/// When hold_reason was last worked out
+	var/hold_checked_at = 0
 	/// Set while a timed job is in progress, so the next tick does not start another one
 	var/working = FALSE
 	/// The watchdog this body was sent for. Null for bodies an admin hired by hand.
@@ -842,14 +846,22 @@
 /datum/amas_brain/proc/go_home()
 	if(!reported_idle)
 		reported_idle = TRUE
+		hold_reason = work_on_hold()
+		hold_checked_at = world.time
 		if(abandoned_tasks)
 			body.say("[abandoned_tasks] assigned [abandoned_tasks == 1 ? "task" : "tasks"] unreachable. Returning to standby.")
+		else if(hold_reason)
+			body.say("Known work on hold. Returning to standby.")
+			log_activity("Standing by with work on hold: [hold_reason].")
 		else
 			body.say("All assigned tasks complete. Returning to standby.")
 		abandoned_tasks = 0
+	else if(world.time > hold_checked_at + AMAS_HOLD_RECHECK_TIME)
+		hold_reason = work_on_hold()
+		hold_checked_at = world.time
 	if(QDELETED(home) || get_turf(body) == get_turf(home))
 		stop_moving()
-		set_doing("On standby")
+		set_doing(hold_reason ? "On standby, [hold_reason]" : "On standby")
 		return
 	// Home is out of reach for now: stand by where we are and try the way back later
 	if(!is_reachable(home))

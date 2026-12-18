@@ -472,6 +472,11 @@
 #define AMAS_ENGINE_FIRING_RANGE 8
 /// The most tiles the engine's emitter room can have. A bigger space is open floor, not a room, and AMAS puts emitters anywhere in the engine.
 #define AMAS_EMITTER_ROOM_MAX 150
+/// What AMAS found out about where the map keeps the engine's emitters, see /datum/amas_emitter_room
+#define AMAS_EMITTER_ROOM_IDENTIFIED "identified"
+#define AMAS_EMITTER_ROOM_SEVERAL "several"
+#define AMAS_EMITTER_ROOM_OPEN "open"
+#define AMAS_EMITTER_ROOM_FAILED "failed"
 /// How many tiles AMAS follows an emitter beam, reflectors and all, looking for the crystal
 #define AMAS_ENGINE_BEAM_REACH 30
 /// How many reflectors AMAS follows a beam off before it gives up on it
@@ -550,6 +555,14 @@
 #define AMAS_HULL_ALARM "alarm"
 /// How far from an explosion units look for hull damage, at most
 #define AMAS_HULL_MAX_REACH 12
+/// How far round a meteor strike the engineers check for damage
+#define AMAS_METEOR_DAMAGE_REACH 1
+/// How long a damage zone with nothing found in it is kept, so the damage behind it has time to land
+#define AMAS_BLAST_ZONE_GRACE (15 SECONDS)
+/// The most hull jobs a unit looks through to say why its known work is on hold
+#define AMAS_HOLDUP_SCAN_LIMIT 300
+/// How often a unit on standby works out again why its known work is on hold
+#define AMAS_HOLD_RECHECK_TIME (10 SECONDS)
 /// The air pressure a room needs before a unit clears its fire alarm
 #define AMAS_HULL_SAFE_PRESSURE (ONE_ATMOSPHERE * 0.8)
 /// Hull fault: plating where the blueprints had a tiled floor. Refit work, done once the room holds air.

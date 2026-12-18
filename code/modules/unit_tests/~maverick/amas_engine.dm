@@ -137,12 +137,13 @@
 	for(var/obj/structure/reflector/reflector as anything in hit)
 		TEST_ASSERT(reflector.anchored, "[reflector] carries the beam onto the crystal but was not bolted down.")
 	// On a map with an emitter room, like Delta's north of the engine, the emitters and the box stay in it, out of the hallway (Aeri)
-	var/list/emitter_room = amas_emitter_room(chamber)
-	if(length(emitter_room))
+	var/datum/amas_emitter_room/emitter_room = amas_emitter_room(chamber)
+	TEST_ASSERT(emitter_room.status != AMAS_EMITTER_ROOM_FAILED, "AMAS found nowhere the map keeps the engine's emitters: [emitter_room.describe()]")
+	if(emitter_room.status == AMAS_EMITTER_ROOM_IDENTIFIED || emitter_room.status == AMAS_EMITTER_ROOM_SEVERAL)
 		for(var/obj/machinery/power/emitter/aimed as anything in amas_aimed_emitters(crystal))
-			TEST_ASSERT(emitter_room[get_turf(aimed)], "[aimed] fires on the crystal from [AREACOORD(aimed)], outside the emitter room.")
+			TEST_ASSERT(emitter_room.tiles[get_turf(aimed)], "[aimed] fires on the crystal from [AREACOORD(aimed)], outside the emitter room.")
 		for(var/obj/structure/reflector/reflector as anything in hit)
-			TEST_ASSERT(emitter_room[get_turf(reflector)], "[reflector] carries the beam from [AREACOORD(reflector)], outside the emitter room.")
+			TEST_ASSERT(emitter_room.tiles[get_turf(reflector)], "[reflector] carries the beam from [AREACOORD(reflector)], outside the emitter room.")
 	qdel(setup)
 
 	// It runs hot, and AMAS shuts it off and raises a power alarm

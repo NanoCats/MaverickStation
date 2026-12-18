@@ -77,7 +77,8 @@
 	// Waiting on something that takes time does not count against it
 	task.waiting = TRUE
 	brain.task_started_at = world.time - AMAS_STALL_TIME * 2
-	brain.last_progress_at = 0
+	// The test round may be younger than the stall time, so the last progress goes back before it began
+	brain.last_progress_at = world.time - AMAS_STALL_TIME * 10
 	TEST_ASSERT(!brain.check_stall(), "A unit called a job stuck while it was only waiting.")
 	TEST_ASSERT_EQUAL(brain.current_task, task, "Waiting dropped the job.")
 
@@ -170,3 +171,87 @@
 		TEST_ASSERT_EQUAL(frontier.reach[rock_turf], steps, "The drilled tile did not join the reachable floor at its distance from the dock.")
 	qdel(frontier)
 	SSamas.mining_frontiers -= "[dock_turf.z]"
+
+/**
+ * A meteor strike with no explosion still leaves the engineers a damage zone to check, the zone is kept until the damage
+ * has had time to land, and an engineer that knows of hull work it cannot pay for says so instead of "all tasks complete".
+ */
+/datum/unit_test/amas_meteor_damage_memory
+	priority = TEST_LONGER
+
+/datum/unit_test/amas_meteor_damage_memory/Run()
+	SSamas.note_blueprints()
+	var/obj/machinery/ore_silo/silo = GLOB.ore_silo_default
+	if(isnull(silo) || !length(SSamas.blueprint_walls))
+		TEST_NOTICE(src, "This map has no station walls or ore silo for hull repairs.")
+		return
+	var/list/old_zones = SSamas.blast_zones.Copy()
+	SSamas.blast_zones.Cut()
+
+	// A plain hallway wall with clear floor beside it
+	var/turf/closed/wall/wall_spot
+	var/turf/open/floor/floor_spot
+	for(var/turf/closed/wall/candidate as anything in SSamas.blueprint_walls)
+		if(SSamas.blueprint_walls[candidate] != /turf/closed/wall || candidate.type != /turf/closed/wall || !istype(candidate.loc, /area/station/hallway))
+			continue
+		for(var/turf/open/floor/next in get_adjacent_open_turfs(candidate))
+			if(istype(next.loc, /area/station/hallway) && !next.is_blocked_turf())
+				floor_spot = next
+				break
+		if(floor_spot)
+			wall_spot = candidate
+			break
+	if(isnull(wall_spot))
+		TEST_NOTICE(src, "No plain hallway wall with clear floor beside it on this map.")
+		return
+	var/turf/wall_place = wall_spot
+	var/turf/floor_place = floor_spot
+
+	// A meteor slams into the wall: no explosion, but the engineers get a zone to check
+	var/obj/effect/meteor/dust/rock = allocate(/obj/effect/meteor/dust, floor_place)
+	rock.hitpwr = 0 // Only the hook is under test, not the damage itself
+	rock.ram_turf(wall_place)
+	TEST_ASSERT(!isnull(SSamas.blast_zones[wall_place]), "A meteor strike on the station left the engineers nothing to check.")
+
+	// Before the damage lands the zone holds nothing, and it is kept anyway
+	TEST_ASSERT(isnull(SSamas.hull_faults()[wall_place]), "An untouched wall counted as hull work.")
+	TEST_ASSERT(!isnull(SSamas.blast_zones[wall_place]), "A fresh damage zone was dropped before its damage could land.")
+	// Once the grace is over, an empty zone goes
+	SSamas.blast_zone_times[wall_place] = world.time - AMAS_BLAST_ZONE_GRACE - 1
+	SSamas.hull_fault_cache.Cut()
+	SSamas.hull_fault_cache_at = -1
+	SSamas.hull_faults()
+	TEST_ASSERT(isnull(SSamas.blast_zones[wall_place]), "A damage zone with nothing in it was kept long after the strike.")
+
+	// The wall comes down, with no air leaking to give it away, and the silo has no iron
+	wall_spot.ChangeTurf(/turf/open/floor/plating)
+	SSamas.note_blast_zone(wall_place, 0, 0, 1)
+	var/datum/material/iron = SSmaterials.get_material(/datum/material/iron)
+	var/iron_held = silo.materials.get_material_amount(iron)
+	if(iron_held)
+		silo.materials.use_amount_mat(iron_held, iron)
+
+	var/datum/job/engineer_job = SSjob.get_job_type(/datum/job/station_engineer)
+	var/mob/living/carbon/human/engineer = create_amas_automaton(floor_place, engineer_job)
+	allocated += engineer
+	var/datum/amas_brain/engineering/automaton/brain = new(engineer, floor_place, null, engineer_job)
+	brain.paused = TRUE
+	SSamas.hull_fault_cache.Cut()
+	SSamas.hull_fault_cache_at = -1
+	TEST_ASSERT_EQUAL(SSamas.hull_faults()[wall_place], AMAS_HULL_WALL, "The wall a meteor knocked down was not on the hull work list.")
+	var/datum/amas_task/seal_hull/repair = new(brain)
+	TEST_ASSERT(!repair.pick_target(), "An engineer took on a wall with no iron in the silo to build it.")
+	qdel(repair)
+	var/reason = brain.work_on_hold()
+	TEST_ASSERT_NOTNULL(reason, "An engineer with known hull work it cannot pay for saw nothing on hold.")
+	TEST_ASSERT(findtext(reason, "ore silo"), "The engineer did not say the ore silo is what holds the work up: [reason]")
+	brain.go_home()
+	TEST_ASSERT(findtext(brain.doing_text, "on hold"), "An engineer with work on hold stood by as if all its tasks were done: [brain.doing_text]")
+
+	// Leave the station as we found it
+	if(iron_held)
+		silo.materials.insert_amount_mat(iron_held, iron)
+	wall_place.ChangeTurf(/turf/closed/wall)
+	SSamas.blast_zones = old_zones
+	SSamas.hull_fault_cache.Cut()
+	SSamas.hull_fault_cache_at = -1
