@@ -37,12 +37,12 @@
 		made_goal = goal
 	TEST_ASSERT_NOTNULL(amas_shield_goal(), "The Station Shield goal did not count as wanting satellites.")
 
-	// An airlock out to space: inner door, a two tile chamber, outer door, space
-	var/obj/machinery/door/airlock/inner = allocate(/obj/machinery/door/airlock, tile(1, 2))
-	var/turf/behind = tile(2, 2)
-	var/turf/chamber = tile(3, 2)
-	var/obj/machinery/door/airlock/outer = allocate(/obj/machinery/door/airlock, tile(4, 2))
-	var/turf/space = swap(5, 2, /turf/open/space) // Not space/basic, which skips Initialize and has no air
+	// An airlock out to space: inner door, a two tile chamber, outer door, space, all inside the five tile wide test room
+	var/obj/machinery/door/airlock/inner = allocate(/obj/machinery/door/airlock, tile(0, 2))
+	var/turf/behind = tile(1, 2)
+	var/turf/chamber = tile(2, 2)
+	var/obj/machinery/door/airlock/outer = allocate(/obj/machinery/door/airlock, tile(3, 2))
+	var/turf/space = swap(4, 2, /turf/open/space) // Not space/basic, which skips Initialize and has no air
 	var/list/launch = amas_shield_launch_spot(outer)
 	TEST_ASSERT_NOTNULL(launch, "An airlock with a two tile chamber that opens onto space was no good for a satellite.")
 	TEST_ASSERT_EQUAL(launch[2], space, "The satellite would go out somewhere other than the space tile outside the door.")
