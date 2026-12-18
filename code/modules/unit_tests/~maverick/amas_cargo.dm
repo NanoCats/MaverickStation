@@ -65,3 +65,64 @@
 
 	var/obj/item/storage/lockbox/order/order_case = allocate(/obj/item/storage/lockbox/order, crate_spot)
 	TEST_ASSERT(order_case in GLOB.amas_private_orders, "A private order lockbox is not tracked.")
+
+/// The cargo automaton approves the crew's requests it can pay for, and works out when to call or send the supply shuttle
+/datum/unit_test/amas_cargo_console
+
+/datum/unit_test/amas_cargo_console/Run()
+	var/obj/machinery/computer/cargo/console
+	for(var/obj/machinery/computer/cargo/candidate as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/computer/cargo))
+		if(candidate.can_send && candidate.can_approve_requests && is_station_level(candidate.z))
+			console = candidate
+			break
+	if(isnull(console) || isnull(SSshuttle.supply))
+		return
+	var/list/old_requests = SSshuttle.request_list.Copy()
+	var/list/old_shopping = SSshuttle.shopping_list.Copy()
+	var/old_blocked = SSshuttle.supply_blocked
+	var/datum/bank_account/budget = SSeconomy.get_dep_account(ACCOUNT_CAR)
+	var/old_budget = budget.account_balance
+	SSshuttle.request_list.Cut()
+	SSshuttle.shopping_list.Cut()
+	budget.account_balance = 100000
+
+	var/datum/supply_pack/pack = SSshuttle.supply_packs[/datum/supply_pack/medical/medipen_variety]
+	var/datum/supply_order/request = new(pack, "Request Tester", "Assistant", null, "test")
+	var/datum/bank_account/broke = new("Broke Tester", player_account = FALSE)
+	broke.account_balance = 0
+	var/datum/supply_order/unpaid = new(pack, "Broke Tester", "Assistant", null, "test", broke)
+	SSshuttle.request_list += request
+	SSshuttle.request_list += unpaid
+	TEST_ASSERT(amas_request_approvable(request), "A request the cargo budget covers was not approvable.")
+	TEST_ASSERT(!amas_request_approvable(unpaid), "A private request its buyer cannot pay for was approvable.")
+
+	var/datum/job/cargo_tech = SSjob.get_job_type(/datum/job/cargo_technician)
+	var/mob/living/carbon/human/automaton = create_amas_automaton(get_step(console, SOUTH) || run_loc_floor_bottom_left, cargo_tech)
+	allocated += automaton
+	var/datum/amas_brain/brain = new /datum/amas_brain/cargo(automaton, get_turf(automaton), null, cargo_tech)
+	brain.paused = TRUE
+	var/datum/amas_task/run_supply_console/task = new(brain)
+	TEST_ASSERT(console in task.get_candidates(), "The supply console was not a candidate with requests waiting.")
+	TEST_ASSERT(task.needs_job(console), "The cargo automaton saw nothing to do at the console with a request waiting.")
+
+	// Held at CentCom, so the shuttle goes nowhere during the test
+	SSshuttle.supply_blocked = TRUE
+	TEST_ASSERT_NULL(amas_supply_shuttle_action(console), "The cargo automaton would move a blocked supply shuttle.")
+	task.target = console
+	task.do_job(automaton)
+	TEST_ASSERT(request in SSshuttle.shopping_list, "The request was not approved.")
+	TEST_ASSERT(unpaid in SSshuttle.request_list, "A request nobody can pay for was approved.")
+	TEST_ASSERT(!(unpaid in SSshuttle.shopping_list), "A request nobody can pay for went on the order.")
+
+	SSshuttle.supply_blocked = FALSE
+	if(SSshuttle.supply.mode == SHUTTLE_IDLE && SSshuttle.supply.canMove())
+		var/expected = amas_supply_shuttle_home(console) ? (length(amas_supply_shuttle_cargo()) ? null : "send") : "call"
+		TEST_ASSERT_EQUAL(amas_supply_shuttle_action(console), expected, "The cargo automaton would do the wrong thing with the supply shuttle.")
+		SSshuttle.shopping_list.Cut()
+		TEST_ASSERT_NULL(amas_supply_shuttle_action(console), "The cargo automaton would move the supply shuttle with nothing ordered.")
+
+	qdel(task)
+	SSshuttle.request_list = old_requests
+	SSshuttle.shopping_list = old_shopping
+	SSshuttle.supply_blocked = old_blocked
+	budget.account_balance = old_budget
