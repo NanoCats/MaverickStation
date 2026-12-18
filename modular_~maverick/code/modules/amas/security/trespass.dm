@@ -229,7 +229,7 @@
 /proc/amas_card_works_in(obj/item/card/id/card, department)
 	if(isnull(card) || isnull(department))
 		return FALSE
-	var/datum/job/job = SSjob.get_job(card.get_trim_assignment())
+	var/datum/job/job = amas_card_job(card)
 	if(isnull(job))
 		return FALSE
 	for(var/datum/job_department/job_department as anything in job.departments_list)

@@ -59,10 +59,17 @@
 	var/obj/item/card/id/card = person.wear_id?.GetID()
 	if(isnull(card) || !length(card.registered_name))
 		return FALSE
-	var/datum/job/job = SSjob.get_job(card.get_trim_assignment())
+	var/datum/job/job = amas_card_job(card)
 	if(isnull(job) || !(job.job_flags & JOB_CREW_MEMBER))
 		return FALSE
 	return !isnull(find_record(card.registered_name))
+
+/// The job an ID card's trim is for, whatever title is printed on it, or null for a card with no station job behind it
+/proc/amas_card_job(obj/item/card/id/card)
+	var/datum/id_trim/job/trim = card?.trim
+	if(istype(trim) && istype(trim.job))
+		return trim.job
+	return SSjob.get_job(card?.get_trim_assignment())
 
 /**
  * Whether a MODsuit shows on its wearer: switched on, or with any piece out. A protean wears their suit as part of
