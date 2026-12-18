@@ -117,6 +117,8 @@
 	for(var/direction in GLOB.cardinals)
 		new_cable.mergeConnectedNetworks(direction)
 	new_cable.mergeConnectedNetworksOnTurf()
+	// Under the floor tiles, like cable a crew member lays after prying a tile up and putting it back. Only bare plating shows it.
+	SEND_SIGNAL(new_cable, COMSIG_OBJ_HIDE, spot.underfloor_accessibility)
 	coil?.use(1)
 	return new_cable
 

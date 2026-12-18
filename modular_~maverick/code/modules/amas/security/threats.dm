@@ -27,6 +27,8 @@
 	var/list/not_these = list()
 	/// The alert level the AMAS core calls when this goes out on the radio, if it is running the station. Null for none.
 	var/raises_alert
+	/// Whether a station ID on the crew manifest explains the MODsuit away: crew can get these suits too (Aeri)
+	var/crew_badge_clears_suit = FALSE
 
 /datum/amas_threat/New()
 	worn = typecacheof(worn)
@@ -43,8 +45,31 @@
 			return item
 		var/obj/item/mod/control/suit = item
 		if(istype(suit) && is_type_in_list(suit.theme, mod_themes) && amas_mod_on_show(suit, person))
+			if(crew_badge_clears_suit && amas_shows_crew_badge(person))
+				continue
 			return suit
 	return null
+
+/**
+ * Whether someone wears a station crew ID whose name is on the crew manifest, the way a SecHUD shows it. A red suit with
+ * a Security Officer badge and a manifest record reads as crew in odd gear, not a nuclear operative. Their weapons and
+ * anything they do still count as usual.
+ */
+/proc/amas_shows_crew_badge(mob/living/carbon/human/person)
+	var/obj/item/card/id/card = person.wear_id?.GetID()
+	if(isnull(card) || !length(card.registered_name))
+		return FALSE
+	var/datum/job/job = amas_card_job(card)
+	if(isnull(job) || !(job.job_flags & JOB_CREW_MEMBER))
+		return FALSE
+	return !isnull(find_record(card.registered_name))
+
+/// The job an ID card's trim is for, whatever title is printed on it, or null for a card with no station job behind it
+/proc/amas_card_job(obj/item/card/id/card)
+	var/datum/id_trim/job/trim = card?.trim
+	if(istype(trim) && istype(trim.job))
+		return trim.job
+	return SSjob.get_job(card?.get_trim_assignment())
 
 /**
  * Whether a MODsuit shows on its wearer: switched on, or with any piece out. A protean wears their suit as part of
@@ -70,6 +95,7 @@
 	stars = 5
 	raises_alert = SEC_LEVEL_RED
 	mod_themes = list(/datum/mod_theme/syndicate, /datum/mod_theme/elite)
+	crew_badge_clears_suit = TRUE
 
 /datum/amas_threat/wizard
 	name = "Wizard"

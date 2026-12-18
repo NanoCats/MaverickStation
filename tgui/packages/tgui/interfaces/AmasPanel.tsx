@@ -78,6 +78,14 @@ type Job = {
   headcount: number;
 };
 
+type UnitModel = {
+  type: string;
+  name: string;
+  work: string;
+  staff: number;
+  headcount: number;
+};
+
 type Department = {
   name: string;
   paused: boolean;
@@ -104,6 +112,7 @@ type Data = {
   units: Unit[];
   watchdogs: Watchdog[];
   jobs: Job[];
+  unit_models: UnitModel[];
   departments: Department[];
   tools: ToolGroup[];
   selected: Details | null;
@@ -500,6 +509,43 @@ const Staffing = (props) => {
                 >
                   Here
                 </Button>
+              </Table.Cell>
+            </Table.Row>
+          ))}
+        </Table>
+      </Section>
+      <Section title="Cyborgs">
+        <Box color="label" mb={1}>
+          A headcount keeps that many cyborgs of the model, built at the AMAS
+          factory one at a time. Models with station work do it; the rest
+          patrol. Set it to 0 to go back to building by need.
+        </Box>
+        <Table>
+          <Table.Row header>
+            <Table.Cell>Model</Table.Cell>
+            <Table.Cell>Work</Table.Cell>
+            <Table.Cell>On duty</Table.Cell>
+            <Table.Cell>Headcount</Table.Cell>
+          </Table.Row>
+          {data.unit_models.map((model) => (
+            <Table.Row key={model.type} className="candystripe">
+              <Table.Cell>{model.name}</Table.Cell>
+              <Table.Cell>{model.work}</Table.Cell>
+              <Table.Cell>{model.staff}</Table.Cell>
+              <Table.Cell>
+                <NumberInput
+                  step={1}
+                  width="45px"
+                  minValue={0}
+                  maxValue={20}
+                  value={model.headcount}
+                  onChange={(value) =>
+                    act('set_unit_headcount', {
+                      model: model.type,
+                      count: value,
+                    })
+                  }
+                />
               </Table.Cell>
             </Table.Row>
           ))}

@@ -60,7 +60,9 @@ SUBSYSTEM_DEF(amas)
 	amas_place_fallback_factory()
 	install_ai_core()
 	INVOKE_ASYNC(src, PROC_REF(note_blueprints))
+#ifndef UNIT_TESTS // The unit tests run on a live round. Units staffing it would get in their way.
 	addtimer(CALLBACK(src, PROC_REF(roundstart_staffing)), AMAS_ROUNDSTART_STAFFING_DELAY)
+#endif
 
 /datum/controller/subsystem/amas/fire(resumed)
 	track_security_response()
@@ -72,6 +74,7 @@ SUBSYSTEM_DEF(amas)
 		var/datum/amas_watchdog/watchdog = watchdogs[watchdog_type]
 		watchdog.evaluate()
 	keep_headcounts()
+	keep_unit_headcounts()
 	check_lock_ons()
 	check_waves()
 	prune_hit_ledger()

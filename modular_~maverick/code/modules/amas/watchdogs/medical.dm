@@ -24,8 +24,6 @@
 	dispatch_job = /datum/job/paramedic
 	dispatch_automaton_brain = /datum/amas_brain/paramedic
 	grace_period = 2 MINUTES
-	// Nobody is lying out at roundstart
-	roundstart_staffing = FALSE
 
 /datum/amas_watchdog/body_recovery/measure()
 	if(SSamas.job_has_players(list(/datum/job/paramedic)))

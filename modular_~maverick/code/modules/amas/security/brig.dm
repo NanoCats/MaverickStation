@@ -3,7 +3,8 @@
  *
  * Contraband and anything dangerous goes to the evidence locker and stays there. Everything else the prisoner carries
  * (bag, belt, pockets, ID, headset, coat, hat, gloves) goes into a brig locker, which unlocks when the sentence is served.
- * They keep their jumpsuit, shoes, glasses, mask and anything they need to breathe.
+ * They keep their jumpsuit, shoes, glasses, mask and anything they need to breathe. Someone going to the permanent brig
+ * also hands over their jumpsuit and shoes, and changes into prison orange.
  */
 
 /// Things that never go back to a prisoner, whoever they are
@@ -31,13 +32,18 @@ GLOBAL_LIST_INIT(amas_contraband_types, typecacheof(list(
 		return TRUE
 	return amas_is_illegal_weapon(item, owner)
 
-/// What gets taken off a prisoner at booking: everything but the clothes on their back and what keeps them breathing
-/proc/amas_booking_items(mob/living/carbon/human/prisoner)
+/// What gets taken off a prisoner at booking: everything but the clothes on their back and what keeps them breathing.
+/// With prison_clothes, the jumpsuit and shoes go too. They come off last, once the pockets and ID are empty.
+/proc/amas_booking_items(mob/living/carbon/human/prisoner, prison_clothes = FALSE)
 	var/list/taken = list()
 	for(var/obj/item/held in prisoner.held_items)
 		taken += held
 	for(var/obj/item/worn in list(prisoner.back, prisoner.belt, prisoner.s_store, prisoner.l_store, prisoner.r_store, prisoner.wear_id, prisoner.ears, prisoner.wear_suit, prisoner.gloves, prisoner.head))
 		taken += worn
+	if(prison_clothes)
+		for(var/obj/item/worn in list(prisoner.w_uniform, prisoner.shoes))
+			if(!istype(worn, /obj/item/clothing/under/plasmaman))
+				taken += worn
 	// Plasmamen keep their helmet, nobody loses the tank they breathe from, and a protean is its suit, so it keeps that.
 	// Anything stuck to them, like a cursed item or a body part, stays too.
 	for(var/obj/item/kept in taken.Copy())
@@ -88,7 +94,7 @@ GLOBAL_LIST_INIT(amas_contraband_types, typecacheof(list(
  * Takes everything off a prisoner that should not go into the cell with them, and stores it.
  * Returns a short line for the radio, like "2 items to evidence, 6 to a brig locker".
  */
-/proc/amas_book_prisoner(mob/living/carbon/human/prisoner, obj/machinery/status_display/door_timer/timer, turf/cell_turf, datum/amas_wanted/entry)
+/proc/amas_book_prisoner(mob/living/carbon/human/prisoner, obj/machinery/status_display/door_timer/timer, turf/cell_turf, datum/amas_wanted/entry, prison_clothes = FALSE)
 	if(!istype(prisoner))
 		return null
 	var/turf/here = get_turf(prisoner)
@@ -99,7 +105,7 @@ GLOBAL_LIST_INIT(amas_contraband_types, typecacheof(list(
 			storage.close()
 	var/to_evidence = 0
 	var/to_locker = 0
-	for(var/obj/item/item as anything in amas_booking_items(prisoner))
+	for(var/obj/item/item as anything in amas_booking_items(prisoner, prison_clothes))
 		if(!prisoner.temporarilyRemoveItemFromInventory(item, force = TRUE))
 			continue
 		// Search bags and pockets for anything dangerous hidden inside
@@ -123,6 +129,8 @@ GLOBAL_LIST_INIT(amas_contraband_types, typecacheof(list(
 					continue
 				hidden.forceMove(evidence || here)
 				to_evidence++
+	if(prison_clothes)
+		amas_dress_prisoner(prisoner)
 	if(locker && to_locker)
 		var/obj/structure/closet/secure_closet/brig/brig_locker = locker
 		brig_locker.locked = TRUE
@@ -136,6 +144,13 @@ GLOBAL_LIST_INIT(amas_contraband_types, typecacheof(list(
 	if(to_locker)
 		parts += "[to_locker] to [locker ? "a brig locker" : "evidence"]"
 	return length(parts) ? english_list(parts) : null
+
+/// Puts a prisoner into prison orange wherever their own clothes came off
+/proc/amas_dress_prisoner(mob/living/carbon/human/prisoner)
+	if(isnull(prisoner.w_uniform))
+		prisoner.equip_to_slot_or_del(new /obj/item/clothing/under/rank/prisoner(prisoner), ITEM_SLOT_ICLOTHING)
+	if(isnull(prisoner.shoes))
+		prisoner.equip_to_slot_or_del(new /obj/item/clothing/shoes/sneakers/orange(prisoner), ITEM_SLOT_FEET)
 
 /// The sentence is over: the prisoner can collect their things
 /datum/amas_wanted/proc/release_belongings()

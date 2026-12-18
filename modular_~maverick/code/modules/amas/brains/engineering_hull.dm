@@ -205,8 +205,15 @@
 /datum/amas_task/seal_hull/get_candidates()
 	if(!length(SSamas.blast_zones) && !length(SSamas.leaking_rooms()))
 		return list()
+	var/list/stages = candidate_stages()
+	return stages[1]
+
+/**
+ * The hull work in the order it should be done: walls and floor first, which makes everything after so much easier,
+ * then windows, then fire alarms. Each list holds the work left at that stage.
+ */
+/datum/amas_task/seal_hull/proc/candidate_stages()
 	var/list/faults = SSamas.hull_faults()
-	// Walls and floor first. That makes everything after so much easier.
 	var/list/first = list()
 	var/list/later = list()
 	for(var/turf/spot as anything in faults)
@@ -214,14 +221,38 @@
 			later += spot
 		else
 			first += spot
-	if(length(first))
-		return first
-	if(length(later))
-		return later
 	var/list/alarms = list()
 	for(var/turf/epicenter as anything in SSamas.blast_zones)
 		alarms |= amas_blast_alarms(epicenter, SSamas.blast_zones[epicenter])
-	return alarms
+	var/list/stages = list()
+	for(var/list/stage as anything in list(first, later, alarms))
+		if(length(stage))
+			stages[++stages.len] = stage
+	if(!length(stages))
+		stages[++stages.len] = list()
+	return stages
+
+/**
+ * Goes through the stages in order, but a stage another engineer already has in hand does not hold the rest up.
+ * With one hole left and a colleague on it, the next engineer puts the windows back instead of standing by (Aeri).
+ */
+/datum/amas_task/seal_hull/pick_target()
+	if(!length(SSamas.blast_zones) && !length(SSamas.leaking_rooms()))
+		return FALSE
+	var/list/claimed = SSamas.claimed_targets(type, brain)
+	for(var/list/stage as anything in candidate_stages())
+		var/closest_distance = INFINITY
+		for(var/atom/candidate as anything in stage)
+			if(claimed[candidate] || !is_station_level(candidate.z) || candidate.z != brain.body.z || !brain.is_reachable(candidate) || !needs_job(candidate))
+				continue
+			var/distance = get_dist(brain.body, candidate)
+			if(distance < closest_distance)
+				closest_distance = distance
+				target = candidate
+		if(target)
+			fault = istype(target, /obj/machinery/firealarm) ? AMAS_HULL_ALARM : amas_hull_fault(target)
+			return TRUE
+	return FALSE
 
 /datum/amas_task/seal_hull/needs_job(atom/candidate)
 	if(istype(candidate, /obj/machinery/firealarm))
@@ -233,11 +264,6 @@
 	if(!what || !amas_hull_spot_clear(spot, what))
 		return FALSE
 	return amas_silo_has(amas_hull_cost(what, spot))
-
-/datum/amas_task/seal_hull/pick_target()
-	. = ..()
-	if(.)
-		fault = istype(target, /obj/machinery/firealarm) ? AMAS_HULL_ALARM : amas_hull_fault(target)
 
 /datum/amas_task/seal_hull/callout_line()
 	return "Patching the hull in [get_area_name(target, TRUE)]."

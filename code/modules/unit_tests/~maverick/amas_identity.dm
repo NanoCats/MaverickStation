@@ -150,3 +150,34 @@
 	old_core = null
 	return ..()
 #endif
+
+/// A suspect the core is still looking for stays linked to their charges on camera through a change of clothes, but not off camera
+/datum/unit_test/amas_camera_connects_dots
+	var/obj/machinery/amas_ai_core/old_core
+
+/datum/unit_test/amas_camera_connects_dots/Run()
+	amas_test_reset_wanted()
+	old_core = SSamas.ai_core
+	SSamas.ai_core = allocate(/obj/machinery/amas_ai_core, run_loc_floor_top_right)
+	var/mob/living/carbon/human/killer = amas_test_person(run_loc_floor_bottom_left, "Killer Dots Test")
+	allocated += killer
+	var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(killer)
+	entry.add_charge("Murder", 4, "a test", killer)
+	// Out of sight of every unit for a while, then a mask and a new outfit
+	entry.last_seen_at = world.time - AMAS_PURSUIT_MEMORY - 1 SECONDS
+	var/obj/item/clothing/mask/gas/mask = allocate(/obj/item/clothing/mask/gas)
+	killer.equip_to_slot_or_del(mask, ITEM_SLOT_MASK)
+	var/obj/item/clothing/suit/apron/apron = allocate(/obj/item/clothing/suit/apron)
+	killer.equip_to_slot_or_del(apron, ITEM_SLOT_OCLOTHING)
+	TEST_ASSERT(entry.active, "The search ended before the test could look.")
+	if(isnull(amas_camera_on(killer)))
+		TEST_ASSERT_NULL(SSamas.find_wanted(killer), "AMAS knew a disguised suspect with no camera or unit on them.")
+	var/obj/machinery/camera/camera = allocate(/obj/machinery/camera, get_step(run_loc_floor_bottom_left, NORTH))
+	camera.c_tag = "Dots Test Camera"
+	TEST_ASSERT_EQUAL(SSamas.find_wanted(killer), entry, "The core lost a disguised suspect walking under its camera.")
+	amas_test_reset_wanted()
+
+/datum/unit_test/amas_camera_connects_dots/Destroy()
+	SSamas.ai_core = old_core
+	old_core = null
+	return ..()

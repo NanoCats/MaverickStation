@@ -152,7 +152,7 @@
 
 /// What a witness shouts on seeing an obvious threat, like a nuclear operative
 /datum/amas_brain/proc/threat_line(callout)
-	return amas_line("threat_spot", amas_callout_fill(callout))
+	return amas_line("threat_spot", amas_callout_fill(callout), callout)
 
 /// Security's radio, for witnesses and officers. It speaks from where the speaker stands, so a jammer or dead telecomms stops it.
 /datum/controller/subsystem/amas/proc/security_radio(atom/movable/speaker, message)

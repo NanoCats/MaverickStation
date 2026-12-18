@@ -44,6 +44,25 @@
 	modsuit.active = TRUE
 	TEST_ASSERT(istype(amas_threat_on(person), /datum/amas_threat/nuclear_operative), "A deployed syndicate MODsuit did not count as a nuclear operative.")
 
+	// A Security Officer on the crew manifest in the same suit is crew in odd gear, not a nukie (Aeri). An operative's own card is not.
+	var/obj/item/card/id/advanced/badge = allocate(/obj/item/card/id/advanced)
+	badge.registered_name = "Threat Test"
+	SSid_access.apply_trim_to_card(badge, /datum/id_trim/job/security_officer)
+	if(person.wear_id)
+		qdel(person.wear_id)
+	if(isnull(person.w_uniform))
+		person.equip_to_slot_if_possible(allocate(/obj/item/clothing/under/color/grey), ITEM_SLOT_ICLOTHING)
+	person.equip_to_slot_if_possible(badge, ITEM_SLOT_ID)
+	TEST_ASSERT_EQUAL(person.wear_id, badge, "The test could not put the ID card on.")
+	TEST_ASSERT_EQUAL(badge.get_trim_assignment(), JOB_SECURITY_OFFICER, "The test ID card did not read as a Security Officer.")
+	TEST_ASSERT(istype(amas_threat_on(person), /datum/amas_threat/nuclear_operative), "A station ID with no crew record behind it explained away a syndicate MODsuit.")
+	var/datum/record/crew/record = new(name = "Threat Test", rank = "Security Officer")
+	TEST_ASSERT_NULL(amas_threat_on(person), "A Security Officer on the crew manifest counted as a nuclear operative for wearing a syndicate MODsuit.")
+	SSid_access.apply_trim_to_card(badge, /datum/id_trim/chameleon/operative)
+	TEST_ASSERT(istype(amas_threat_on(person), /datum/amas_threat/nuclear_operative), "A Syndicate Operative card explained away a syndicate MODsuit.")
+	qdel(record)
+	qdel(badge)
+
 	// Nobody around to see it: nothing happens
 	var/datum/amas_threat/nukie = amas_threat_on(person)
 	TEST_ASSERT(!SSamas.threat_seen(person, nukie), "A threat with nobody watching was called in.")

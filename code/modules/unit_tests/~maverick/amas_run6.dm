@@ -657,6 +657,84 @@
 	floor_place.ChangeTurf(floor_type)
 	SSamas.blast_zones.Cut()
 
+/// A second engineer on a breach does not stand by while a colleague plates the last hole: it puts the windows back (Aeri)
+/datum/unit_test/amas_hull_second_engineer
+	priority = TEST_LONGER
+
+/datum/unit_test/amas_hull_second_engineer/Run()
+	SSamas.note_blueprints()
+	var/obj/machinery/ore_silo/silo = GLOB.ore_silo_default
+	if(isnull(silo))
+		TEST_NOTICE(src, "This map has no ore silo to pay for hull repairs.")
+		return
+	silo.materials.insert_amount_mat(SHEET_MATERIAL_AMOUNT * 50, SSmaterials.get_material(/datum/material/iron))
+	silo.materials.insert_amount_mat(SHEET_MATERIAL_AMOUNT * 50, SSmaterials.get_material(/datum/material/glass))
+	// A station window with plain station floor near it
+	var/turf/open/window_spot
+	var/turf/open/floor/floor_spot
+	var/turf/open/floor/by_breach
+	for(var/turf/open/candidate as anything in SSamas.blueprint_windows)
+		if(!istype(candidate.loc, /area/station) || !(locate(/obj/structure/window) in candidate))
+			continue
+		by_breach = null
+		for(var/turf/open/floor/near in get_adjacent_open_turfs(candidate))
+			if(istype(near.loc, /area/station) && !near.is_blocked_turf())
+				by_breach = near
+				break
+		if(isnull(by_breach))
+			continue
+		floor_spot = null
+		for(var/turf/open/floor/near in RANGE_TURFS(3, candidate))
+			if(near != candidate && near != by_breach && SSamas.blueprint_floors[near] && near.loc == by_breach.loc && !near.is_blocked_turf())
+				floor_spot = near
+				break
+		if(floor_spot)
+			window_spot = candidate
+			break
+	if(isnull(window_spot))
+		TEST_NOTICE(src, "No station window with clear floor near it on this map.")
+		return
+	var/floor_type = floor_spot.type
+	var/window_type = SSamas.blueprint_windows[window_spot]
+	for(var/obj/structure/window/pane in window_spot)
+		qdel(pane)
+	floor_spot.ChangeTurf(/turf/open/space)
+	var/turf/hole = floor_spot
+	SSamas.note_blast_zone(hole, 0, 1, 2)
+	TEST_ASSERT_EQUAL(amas_hull_fault(window_spot), AMAS_HULL_WINDOW, "A station window knocked out did not count as hull work.")
+
+	var/datum/job/engineer_job = SSjob.get_job_type(/datum/job/station_engineer)
+	var/turf/stand = run_loc_floor_bottom_left
+	var/mob/living/carbon/human/first_body = create_amas_automaton(stand, engineer_job)
+	var/mob/living/carbon/human/second_body = create_amas_automaton(stand, engineer_job)
+	allocated += first_body
+	allocated += second_body
+	var/datum/amas_brain/engineering/automaton/first = new(first_body, stand, null, engineer_job)
+	var/datum/amas_brain/engineering/automaton/second = new(second_body, stand, null, engineer_job)
+	first.paused = TRUE
+	second.paused = TRUE
+	// Stand them by the breach so it is reachable, off the tiles they will build on
+	first_body.forceMove(by_breach)
+	second_body.forceMove(by_breach)
+	var/datum/amas_task/seal_hull/first_job = new(first)
+	TEST_ASSERT(first_job.pick_target(), "The first engineer found no hull work.")
+	TEST_ASSERT_EQUAL(first_job.target, hole, "The first engineer did not start on the hole in the floor.")
+	first.current_task = first_job
+	var/datum/amas_task/seal_hull/second_job = new(second)
+	TEST_ASSERT(second_job.pick_target(), "The second engineer found nothing to do while the first plated the only hole.")
+	TEST_ASSERT_EQUAL(second_job.target, window_spot, "The second engineer did not go for the missing window.")
+	TEST_ASSERT_EQUAL(second_job.fault, AMAS_HULL_WINDOW, "The second engineer did not know the job was a window.")
+
+	first.current_task = null
+	qdel(first_job)
+	qdel(second_job)
+	first_body.forceMove(stand)
+	second_body.forceMove(stand)
+	hole.ChangeTurf(floor_type)
+	if(!(locate(/obj/structure/window) in window_spot))
+		new window_type(window_spot)
+	SSamas.blast_zones.Cut()
+
 /// An engineer who splices a chewed cable bins the dead mouse lying by it
 /datum/unit_test/amas_cable_pests
 

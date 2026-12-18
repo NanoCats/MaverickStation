@@ -4,7 +4,9 @@
  * A MaxTac squad or a reinforcement team flies in on its own shuttle, a fresh copy of the CentCom ferry built from
  * the ferry's template, not the real ferry. It docks where the ferry docks, the team deploys, and when the job is done
  * they walk back aboard. Once everyone is aboard, or stragglers have had long enough, it flies off and is gone.
- * Nobody else rides it: units put anyone who boards back on the dock. "Authorized personnel only!"
+ * Nobody else rides it: before it leaves, the crew aboard grab anyone who boarded and drag them back onto the dock.
+ * "Authorized personnel only!" While the team is out on the job and the shuttle sits empty, nobody minds who walks
+ * around in it. It does not fly off with someone aboard who is not one of ours.
  *
  * When the ferry's dock is taken (the real ferry is there) or the station has none, teams pod into arrivals instead.
  */
@@ -25,6 +27,8 @@
 /datum/amas_brain
 	/// The strike shuttle that brought us, while we ride it in or out
 	var/datum/amas_strike_shuttle/riding_shuttle
+	/// Someone not of ours we are dragging off the strike shuttle
+	var/datum/weakref/evicting
 
 /// The holding spot a strike shuttle starts and ends at, off in a reserved patch of space
 /obj/docking_port/stationary/amas_strike_bay
@@ -80,6 +84,30 @@
 /datum/amas_strike_shuttle/proc/is_aboard(atom/thing)
 	var/turf/spot = get_turf(thing)
 	return spot && (spot in shuttle_turfs())
+
+/// Seats aboard with nobody in them or standing on them, but for the one asking
+/datum/amas_strike_shuttle/proc/free_seats(mob/living/for_whom)
+	var/list/seats = list()
+	for(var/turf/spot as anything in shuttle_turfs())
+		var/taken = FALSE
+		for(var/mob/living/someone in spot)
+			if(someone != for_whom)
+				taken = TRUE
+				break
+		if(taken)
+			continue
+		for(var/obj/structure/chair/seat in spot)
+			if(!length(seat.buckled_mobs))
+				seats += seat
+	return seats
+
+/// Sits a member down and straps them in, the way a team rides in and out (Aeri)
+/proc/amas_strap_in(mob/living/member, obj/structure/chair/seat)
+	if(QDELETED(seat) || length(seat.buckled_mobs))
+		return FALSE
+	if(member.loc != seat.loc)
+		member.forceMove(seat.loc)
+	return seat.buckle_mob(member, force = TRUE, check_loc = FALSE)
 
 /// Free floor aboard for the team to stand on
 /datum/amas_strike_shuttle/proc/free_floors()
@@ -197,17 +225,23 @@
 
 /// Puts a team aboard. Each member waits until the shuttle docks.
 /datum/amas_strike_shuttle/proc/board_team(datum/amas_wanted/entry, count, brain_type, list/roles, datum/callback/on_arrival)
+	var/list/seats = free_seats()
 	var/list/floors = free_floors()
 	var/list/team = list()
 	for(var/i in 1 to count)
-		var/turf/spot = length(floors) ? pick_n_take(floors) : pick(shuttle_turfs())
+		var/obj/structure/chair/seat = length(seats) ? pick_n_take(seats) : null
+		var/turf/spot = seat ? get_turf(seat) : (length(floors) ? pick_n_take(floors) : pick(shuttle_turfs()))
+		floors -= spot
 		var/mob/living/carbon/human/member = SSamas.make_team_member(spot, entry, brain_type, roles[(i - 1) % length(roles) + 1])
+		if(seat)
+			amas_strap_in(member, seat)
 		var/datum/amas_brain/brain = SSamas.brain_of(member)
 		brain.riding_shuttle = src
 		brain.home = dock
 		crew += WEAKREF(member)
 		team += member
 	log_game("AMAS: [count] [ispath(brain_type, /datum/amas_brain/security/enforcer) ? "enforcers" : "officers"] for [entry.name] boarded the strike shuttle.")
+	SSamas.tell_ghosts_team_sent(entry, team, brain_type, roles)
 	on_arrival?.Invoke(team)
 
 /// Sets off for the station
@@ -233,11 +267,11 @@
 				// The flight never came: the team pods in where the shuttle should have docked
 				log_game("AMAS: the strike shuttle never reached the station. The team is podding in.")
 				for(var/mob/living/member in crew_bodies())
+					member.buckled?.unbuckle_mob(member)
 					podspawn(list("target" = amas_arrivals_turf() || get_turf(dock), "style" = /datum/pod_style/deathsquad, "spawn" = member))
 				deploy_all()
 				qdel(src)
 		if(AMAS_STRIKE_DOCKED)
-			keep_riders_off()
 			if(ready_to_leave())
 				depart()
 		if(AMAS_STRIKE_OUTBOUND)
@@ -269,6 +303,7 @@
 	for(var/mob/living/member in crew_bodies())
 		var/datum/amas_brain/brain = SSamas.brain_of(member)
 		if(brain?.riding_shuttle == src)
+			member.buckled?.unbuckle_mob(member)
 			brain.wake_up()
 			brain.log_activity("Off the strike shuttle.")
 			// The search clock starts once the team is on the ground
@@ -279,6 +314,9 @@
 
 /// Whether the shuttle may go: everyone who can walk is aboard, or stragglers had their chance
 /datum/amas_strike_shuttle/proc/ready_to_leave()
+	// Not with a stowaway aboard: the crew drag them off first, and an empty shuttle waits for them to step off
+	if(length(riders_aboard()))
+		return FALSE
 	var/aboard = 0
 	var/out = 0
 	for(var/mob/living/member in crew_bodies())
@@ -299,7 +337,6 @@
 	return first_back_at && world.time - first_back_at > AMAS_STRIKE_SHUTTLE_STRAGGLER_WAIT
 
 /datum/amas_strike_shuttle/proc/depart()
-	keep_riders_off(TRUE)
 	// Anyone of ours left on the station slips away the old way
 	for(var/mob/living/member in crew_bodies())
 		var/datum/amas_brain/brain = SSamas.brain_of(member)
@@ -309,26 +346,14 @@
 	log_game("AMAS: the strike shuttle is leaving.")
 	shuttle.request(bay)
 
-/**
- * Puts anyone who is not one of ours back on the dock. A unit aboard says so, once in a while.
- * With leaving set everyone goes at once, unwarned or not, since the shuttle is about to go.
- */
-/datum/amas_strike_shuttle/proc/keep_riders_off(leaving = FALSE)
-	var/list/turfs = shuttle_turfs()
-	for(var/turf/spot as anything in turfs)
+/// Everyone aboard, living or dead, who is not one of ours
+/datum/amas_strike_shuttle/proc/riders_aboard()
+	var/list/riders = list()
+	for(var/turf/spot as anything in shuttle_turfs())
 		for(var/mob/living/rider in spot)
-			if(SSamas.brain_of(rider) || rider.stat == DEAD && !leaving)
-				continue
-			if(!leaving && world.time < warned[REF(rider)])
-				continue
-			warned[REF(rider)] = world.time + AMAS_STRIKE_SHUTTLE_WARN_COOLDOWN
-			var/mob/living/speaker = closest_crew_to(rider)
-			speaker?.say("Authorized personnel only!", forced = "AMAS strike shuttle")
-			var/turf/off = find_spot_off(rider, turfs)
-			if(off)
-				rider.forceMove(off)
-				to_chat(rider, span_warning("[speaker ? "[speaker] puts" : "You are put"] you back off the shuttle."))
-				amas_note("RIDER [amas_note_who(rider)] put off the strike shuttle")
+			if(!SSamas.brain_of(rider) && !(WEAKREF(rider) in crew))
+				riders += rider
+	return riders
 
 /// The nearest of the crew to someone, to do the talking
 /datum/amas_strike_shuttle/proc/closest_crew_to(atom/thing)
@@ -366,27 +391,106 @@
 	var/datum/amas_strike_shuttle/run = riding_shuttle
 	if(QDELETED(run) || run.state != AMAS_STRIKE_DOCKED)
 		return FALSE
-	if(run.is_aboard(body))
+	if(evict_rider())
+		return TRUE
+	if(istype(body.buckled, /obj/structure/chair) && run.is_aboard(body))
+		stop_moving()
+		set_doing("Strapped in on the strike shuttle, waiting to leave")
+		return TRUE
+	// Back in a seat for the ride out (Aeri). Standing room only when the seats are taken.
+	var/obj/structure/chair/chair = get_closest_atom(/obj/structure/chair, run.free_seats(body), body)
+	if(chair && get_dist(body, chair) <= 1 && amas_strap_in(body, chair))
+		stop_moving()
+		set_doing("Strapped in on the strike shuttle, waiting to leave")
+		return TRUE
+	if(isnull(chair) && run.is_aboard(body))
 		stop_moving()
 		set_doing("Aboard the strike shuttle, waiting to leave")
 		return TRUE
-	var/list/floors = run.free_floors()
-	if(!length(floors))
-		floors = run.shuttle_turfs()
-	var/turf/seat = get_closest_atom(/turf, floors, body)
+	var/turf/seat = chair ? get_turf(chair) : null
+	if(isnull(seat))
+		var/list/floors = run.free_floors()
+		if(!length(floors))
+			floors = run.shuttle_turfs()
+		seat = get_closest_atom(/turf, floors, body)
 	if(isnull(seat) || seat.z != body.z)
 		return FALSE
 	set_doing("Heading back to the strike shuttle")
 	head_to(seat)
 	return TRUE
 
+/**
+ * Grabs someone who boarded the strike shuttle and drags them back out onto the dock, the way a player would.
+ * Only a unit already aboard picks someone, so a unit still walking back does not run ahead of the job.
+ * Returns TRUE while busy with it.
+ */
+/datum/amas_brain/proc/evict_rider()
+	var/datum/amas_strike_shuttle/run = riding_shuttle
+	var/mob/living/rider = evicting?.resolve()
+	if(QDELETED(run) || run.state != AMAS_STRIKE_DOCKED || body.incapacitated)
+		stop_evicting(rider)
+		return FALSE
+	if(QDELETED(rider) || !run.is_aboard(rider))
+		if(!QDELETED(rider) && body.pulling == rider)
+			body.visible_message(span_warning("[body] puts [rider] down on the dock."))
+			amas_note("RIDER [amas_note_who(rider)] dragged off the strike shuttle by [body.real_name]")
+		stop_evicting(rider)
+		if(!run.is_aboard(body))
+			return FALSE
+		rider = null
+		for(var/mob/living/candidate as anything in run.riders_aboard())
+			if(candidate.pulledby && candidate.pulledby != body)
+				continue
+			if(isnull(rider) || get_dist(body, candidate) < get_dist(body, rider))
+				rider = candidate
+		if(isnull(rider))
+			return FALSE
+		evicting = WEAKREF(rider)
+		if(rider.stat != DEAD && world.time >= run.warned[REF(rider)])
+			run.warned[REF(rider)] = world.time + AMAS_STRIKE_SHUTTLE_WARN_COOLDOWN
+			body.say("Authorized personnel only!", forced = "AMAS strike shuttle")
+	if(body.buckled)
+		body.buckled.unbuckle_mob(body)
+	set_doing("Putting [rider] off the strike shuttle")
+	if(body.pulling != rider)
+		if(!body.Adjacent(rider))
+			head_to(rider)
+			return TRUE
+		stop_moving()
+		rider.buckled?.unbuckle_mob(rider, force = TRUE)
+		if(!body.start_pulling(rider))
+			return TRUE
+		body.setGrabState(GRAB_AGGRESSIVE)
+		log_combat(body, rider, "grabbed to drag off the strike shuttle")
+		return TRUE
+	var/list/turfs = run.shuttle_turfs()
+	if(!run.is_aboard(body))
+		// Out the door: pull them the last step onto the dock beside us
+		for(var/turf/open/spot in orange(1, body))
+			if((spot in turfs) || isspaceturf(spot) || !rider.Adjacent(spot) || spot.is_blocked_turf())
+				continue
+			if(rider.Move(spot, get_dir(rider, spot)))
+				return TRUE
+	var/turf/off = run.find_spot_off(body, turfs)
+	if(isnull(off))
+		stop_evicting(rider)
+		return FALSE
+	head_to(off)
+	return TRUE
+
+/// Lets go of whoever we were putting off the shuttle
+/datum/amas_brain/proc/stop_evicting(mob/living/rider)
+	if(!isnull(rider) && body.pulling == rider)
+		body.stop_pulling()
+	evicting = null
+
 /datum/amas_brain/security/enforcer/leave_station()
-	if(board_strike_shuttle())
+	if(fetch_dropped_kit() || board_strike_shuttle())
 		return
 	return ..()
 
 /datum/amas_brain/security/reinforcement/leave_station()
-	if(board_strike_shuttle())
+	if(fetch_dropped_kit() || board_strike_shuttle())
 		return
 	return ..()
 

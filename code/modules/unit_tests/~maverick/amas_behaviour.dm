@@ -145,6 +145,15 @@
 	SSamas.set_headcount(/datum/job/doctor, 0)
 	TEST_ASSERT(!(/datum/job/doctor in SSamas.headcount_targets), "A headcount of 0 was not cleared.")
 
+/// With nobody aboard, AMAS hires every job it has a watchdog for at roundstart, not only the ones with work waiting
+/datum/unit_test/amas_roundstart_hires_everyone
+
+/datum/unit_test/amas_roundstart_hires_everyone/Run()
+	for(var/watchdog_type in list(/datum/amas_watchdog/robotics, /datum/amas_watchdog/body_recovery, /datum/amas_watchdog/brig_medical))
+		var/datum/amas_watchdog/watchdog = SSamas.watchdogs[watchdog_type]
+		TEST_ASSERT_NOTNULL(watchdog, "[watchdog_type] is missing from AMAS.")
+		TEST_ASSERT(watchdog.roundstart_staffing, "[watchdog.name] is not staffed at roundstart with nobody aboard.")
+
 /// A cyborg climbs into a charger and gets out again when the task ends
 /datum/unit_test/amas_recharge
 
@@ -406,8 +415,61 @@
 	var/mob/living/carbon/human/person = allocate(/mob/living/carbon/human/consistent, run_loc_floor_top_right)
 	person.mind_initialize()
 	TEST_ASSERT(!amas_needs_repair(person), "An organic crew member counted as a machine to repair.")
+	// Damage on flesh is not the roboticist's to weld, so it cannot keep one at a machine forever
+	var/obj/item/bodypart/flesh_arm = person.get_bodypart(BODY_ZONE_L_ARM)
+	flesh_arm.receive_damage(30)
+	TEST_ASSERT_EQUAL(amas_frame_damage(person), 0, "Damage on a flesh limb counted as frame damage.")
+	var/obj/item/bodypart/metal_arm = broken.get_bodypart(BODY_ZONE_L_ARM)
+	TEST_ASSERT(metal_arm.bodytype & BODYTYPE_ROBOTIC, "An automaton's arm is not robotic.")
+	// The repairs above may leave the arm at its damage cap, so start it clean
+	metal_arm.heal_damage(metal_arm.brute_dam, metal_arm.burn_dam, required_bodytype = NONE)
+	var/frame_before = amas_frame_damage(broken)
+	metal_arm.receive_damage(10, forced = TRUE)
+	TEST_ASSERT(amas_frame_damage(broken) > frame_before, "Damage on a robotic limb did not count as frame damage. Before [frame_before], after [amas_frame_damage(broken)], arm [metal_arm.brute_dam] of [metal_arm.max_damage].")
 	ADD_TRAIT(broken, TRAIT_SUICIDED, TRAIT_GENERIC)
 	broken.death()
 	TEST_ASSERT(!amas_can_reboot(broken), "A machine that suicided counted as rebootable.")
 	qdel(brain)
 	qdel(janitor_brain)
+
+/// Admins can have AMAS keep a number of cyborgs of a model, like ten engineering cyborgs, and those do engineering work (Aeri)
+/datum/unit_test/amas_unit_headcount
+
+/datum/unit_test/amas_unit_headcount/Run()
+	var/model = /mob/living/silicon/robot/model/engineering
+	TEST_ASSERT(model in amas_unit_models(), "Engineering cyborgs cannot be given a headcount.")
+	TEST_ASSERT_EQUAL(amas_unit_model_name(model), "engineering", "The model's name reads wrong.")
+	var/datum/amas_watchdog/watchdog = SSamas.watchdog_for_model(model)
+	TEST_ASSERT_NOTNULL(watchdog, "Engineering cyborgs built for a headcount would only patrol.")
+	SSamas.set_unit_headcount(model, 10)
+	TEST_ASSERT_EQUAL(SSamas.unit_headcount_targets[model], 10, "The cyborg headcount did not stick.")
+	var/before = length(SSamas.get_units_of_model(model))
+	var/mob/living/silicon/robot/unit = allocate(/mob/living/silicon/robot/model/engineering, run_loc_floor_bottom_left)
+	var/datum/amas_brain/brain = new watchdog.dispatch_brain(unit, run_loc_floor_bottom_left, watchdog)
+	brain.paused = TRUE
+	TEST_ASSERT_EQUAL(length(SSamas.get_units_of_model(model)), before + 1, "A new engineering cyborg did not count toward the headcount.")
+	SSamas.set_unit_headcount(model, 0)
+	TEST_ASSERT_NULL(SSamas.unit_headcount_targets[model], "Setting the headcount to 0 did not clear it.")
+
+/// A burning automaton stops, drops and rolls instead of carrying on with its job
+/datum/unit_test/amas_fire_roll
+
+/datum/unit_test/amas_fire_roll/Run()
+	var/datum/job/janitor = SSjob.get_job_type(/datum/job/janitor)
+	var/mob/living/carbon/human/automaton = create_amas_automaton(run_loc_floor_bottom_left, janitor)
+	allocated += automaton
+	var/datum/amas_brain/brain = new /datum/amas_brain/janitor(automaton, run_loc_floor_bottom_left, null, janitor)
+	brain.paused = TRUE // Driven by hand below
+
+	TEST_ASSERT(!brain.put_out_fire(), "An automaton that is not burning tried to put itself out.")
+	automaton.adjust_fire_stacks(5)
+	automaton.ignite_mob()
+	TEST_ASSERT(automaton.on_fire, "The automaton did not catch fire.")
+	TEST_ASSERT(!brain.put_out_fire(), "A burning automaton rolled before its reflexes allowed.")
+	brain.burning_since = world.time - 10 SECONDS
+	TEST_ASSERT(brain.put_out_fire(), "A burning automaton did not stop, drop and roll.")
+	TEST_ASSERT(automaton.has_status_effect(/datum/status_effect/stop_drop_roll), "The automaton is not rolling.")
+	TEST_ASSERT_EQUAL(automaton.body_position, LYING_DOWN, "The rolling automaton is not on the floor.")
+	TEST_ASSERT(brain.put_out_fire(), "A rolling automaton got up to do something else.")
+	automaton.extinguish_mob()
+	TEST_ASSERT(!brain.put_out_fire(), "An automaton that was put out still thinks it is burning.")

@@ -144,6 +144,9 @@
 	for(var/obj/item/storage_item in list(operative.back, operative.belt))
 		if(storage_item.atom_storage?.attempt_insert(held, body, messages = FALSE))
 			return
+	// A rifle too big for the bag still goes on the back or in suit storage, not on the floor (Aeri)
+	if(operative.equip_to_appropriate_slot(held, indirect_action = TRUE))
+		return
 	body.dropItemToGround(held)
 
 /// Our arm blade, out and in hand, for the fight up close

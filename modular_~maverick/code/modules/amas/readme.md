@@ -74,7 +74,7 @@ AMAS security keeps a GTA style wanted level, 0 to 6 stars, on anyone it has cha
 
 Threat sightings: some sights put someone straight on the wanted list, without waiting for a crime, with a callout on the security radio ("NUKIE in the Bar!"). Only what a unit can see counts: worn suits and hats, and what is in hand, on the belt, on the back or in suit storage. Costumes and toys do not count. A sighting only raises the stars to its level, and the same person is not called in for the same thing again for 2 minutes. The table lives in `security/threats.dm`:
 
-- 5 stars: NUKIE (a deployed syndicate or elite MODsuit), WIZARD (real robes or hat, or an enchanted MODsuit), NINJA (ninja MODsuit or energy katana).
+- 5 stars: NUKIE (a deployed syndicate or elite MODsuit, unless they wear a station crew ID whose name is on the crew manifest), WIZARD (real robes or hat, or an enchanted MODsuit), NINJA (ninja MODsuit or energy katana).
 - 4 stars: CULTIST (cult robes or blade), CHANGELING (arm blade, tentacle, chitin), ABDUCTOR (abductor vest or baton).
 - 3 stars: HERETIC (eldritch robes or blade, not the void cloak), SYNDIE (red syndicate space suit, C-20r, Bulldog, L6 SAW, lit energy sword).
 
@@ -116,7 +116,7 @@ Some shortcuts are fine as long as nobody sees them (Aeri). The planned rule: a 
 
 ### Staffing
 
-- At roundstart, as the shift begins, watchdogs with `roundstart_staffing` get a body if no player in their department joined. The body starts at a free spawn point for its job, like crew, instead of being built at the factory or shipped in at arrivals. With no free spawn point it is dispatched the usual way. Power (engineering cyborg) and materials (mining cyborg) do this.
+- At roundstart, as the shift begins, watchdogs with `roundstart_staffing` get a body if no player in their department joined. The body starts at a free spawn point for its job, like crew, instead of being built at the factory or shipped in at arrivals. With no free spawn point it is dispatched the usual way. Every watchdog does this by default, so with nobody aboard AMAS hires each job it has a brain for, roboticist, paramedic and brig physician included (Aeri). The clown has a brain but no watchdog, so it is not hired.
 - Seats go to players. The security watchdog stands down while any player security is aboard, the dispatch watchdog while there is a player warden, the medical watchdog while there is a player doctor or CMO, and body recovery while there is a player paramedic. An automaton already sent stays until its function has been healthy for 15 minutes.
 - Headcount targets keep a set number of automatons in a job no matter what the station needs. 0 means staff by need. Set them in the control panel.
 - Factories inside the AI satellite are picked last, so a cyborg is not built somewhere it cannot walk out of.

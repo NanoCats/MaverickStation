@@ -96,3 +96,62 @@
 	TEST_ASSERT(!task.sheltering, "The miner kept sheltering after the storm ended.")
 	TEST_ASSERT_NOTNULL(task.dig_spot, "The miner found no rock to dig near the outpost once the storm ended.")
 	qdel(task)
+
+/// A miner spends the points its ore earns on accelerator modkits: damage, then cooldown, then range, until the accelerator is full
+/datum/unit_test/amas_miner_upgrades
+
+/datum/unit_test/amas_miner_upgrades/Run()
+	var/datum/job/miner_job = SSjob.get_job_type(/datum/job/shaft_miner)
+	var/mob/living/carbon/human/automaton = create_amas_automaton(run_loc_floor_bottom_left, miner_job)
+	allocated += automaton
+	var/datum/amas_brain/mining/brain = new(automaton, run_loc_floor_bottom_left, null, miner_job)
+	brain.paused = TRUE // Driven by hand below
+	var/obj/item/gun/energy/recharge/kinetic_accelerator/gun = brain.get_kinetic_gun()
+	TEST_ASSERT_NOTNULL(gun, "The miner has no kinetic accelerator to upgrade.")
+	var/obj/machinery/computer/order_console/mining/console = allocate(/obj/machinery/computer/order_console/mining, get_step(automaton, EAST))
+	var/datum/amas_task/upgrade_kinetic_gun/task = new(brain)
+	task.target = console
+
+	TEST_ASSERT(!length(task.get_candidates()), "A miner with no points went shopping.")
+	var/damage_cost = GLOB.amas_miner_modkits[/obj/item/borg/upgrade/modkit/damage]
+	brain.mining_points = damage_cost + 10
+	TEST_ASSERT(console in task.get_candidates(), "A miner with enough points did not look for the mining order console.")
+	task.do_job(automaton)
+	TEST_ASSERT_EQUAL(length(gun.modkits), 1, "The miner did not fit the modkit it bought.")
+	TEST_ASSERT(istype(gun.modkits[1], /obj/item/borg/upgrade/modkit/damage), "The first modkit was not a damage increase.")
+	TEST_ASSERT_EQUAL(brain.mining_points, 10, "Buying the modkit did not spend its price.")
+	task.do_job(automaton)
+	TEST_ASSERT_EQUAL(length(gun.modkits), 1, "The miner bought a modkit it could not pay for.")
+
+	brain.mining_points = 100000
+	task.do_job(automaton)
+	task.do_job(automaton)
+	TEST_ASSERT(locate(/obj/item/borg/upgrade/modkit/cooldown) in gun.modkits, "The miner never bought a cooldown decrease.")
+	TEST_ASSERT(locate(/obj/item/borg/upgrade/modkit/range) in gun.modkits, "The miner never bought a range increase.")
+	TEST_ASSERT_NULL(amas_next_modkit(gun), "The miner would keep buying modkits for a full accelerator.")
+	var/kits = length(gun.modkits)
+	task.do_job(automaton)
+	TEST_ASSERT_EQUAL(length(gun.modkits), kits, "The miner fitted a modkit with no room for it.")
+	qdel(task)
+
+/// A miner that is hurt, or just came home from a trip that found nothing, does not set straight out again, so it never rides the shuttle up and down
+/datum/unit_test/amas_miner_no_shuttle_loop
+
+/datum/unit_test/amas_miner_no_shuttle_loop/Run()
+	if(isnull(amas_mining_shuttle()) || isnull(amas_find_dock("mining_home")) || isnull(amas_find_dock("mining_away")))
+		return // This map has no working lavaland run
+	var/datum/job/miner_job = SSjob.get_job_type(/datum/job/shaft_miner)
+	var/mob/living/carbon/human/automaton = create_amas_automaton(run_loc_floor_bottom_left, miner_job)
+	allocated += automaton
+	var/datum/amas_brain/mining/brain = new(automaton, run_loc_floor_bottom_left, null, miner_job)
+	brain.paused = TRUE // Driven by hand below
+	var/datum/amas_task/mining_trip/task = new(brain)
+	brain.next_trip_at = world.time + AMAS_MINER_TRIP_COOLDOWN
+	TEST_ASSERT(!task.pick_target(), "A miner set out again right after a trip that found nothing.")
+	brain.next_trip_at = 0
+	for(var/i in 1 to 10)
+		if(automaton.health < automaton.maxHealth * AMAS_MINER_RETURN_HEALTH)
+			break
+		automaton.adjust_brute_loss(10)
+	TEST_ASSERT(!task.pick_target(), "A hurt miner set out for lavaland, only to turn straight back.")
+	qdel(task)

@@ -318,3 +318,185 @@
 
 	carp.death()
 	TEST_ASSERT(!officer.current_task.still_needed(), "The officer kept after a dead carp.")
+
+/// An officer the warden let into the armory is at work there, though officers carry no armory access (Aeri)
+/datum/unit_test/amas_officer_in_armory
+
+/datum/unit_test/amas_officer_in_armory/Run()
+	var/area/armory = GLOB.areas_by_type[/area/station/security/armory]
+	if(isnull(armory))
+		return
+	var/turf/open/inside
+	for(var/turf/open/spot in armory.get_turfs_from_all_zlevels())
+		if(amas_free_standing_spot(spot))
+			inside = spot
+			break
+	if(isnull(inside))
+		return
+	var/list/old_public = SSamas.public_areas
+	var/old_entries = SSamas.area_entry_cache[armory]
+	SSamas.public_areas = list()
+	var/obj/machinery/door/airlock/vault_door = allocate(/obj/machinery/door/airlock, run_loc_floor_bottom_left)
+	vault_door.req_access = list(ACCESS_ARMORY)
+	SSamas.area_entry_cache[armory] = list(WEAKREF(vault_door))
+
+	var/mob/living/carbon/human/person = amas_test_person(inside, "Armory Test")
+	allocated += person
+	var/obj/item/card/id/advanced/card = allocate(/obj/item/card/id/advanced, inside)
+	SSid_access.apply_trim_to_card(card, /datum/id_trim/job/assistant)
+	TEST_ASSERT(person.put_in_hands(card), "The test could not hand over an ID.")
+	TEST_ASSERT(amas_is_trespassing(person), "An assistant in the armory was not trespassing.")
+	SSid_access.apply_trim_to_card(card, /datum/id_trim/job/security_officer)
+	TEST_ASSERT(!(ACCESS_ARMORY in card.GetAccess()), "The test officer's ID opens the armory, so it proves nothing.")
+	TEST_ASSERT(!amas_is_trespassing(person), "A security officer in the armory counted as trespassing.")
+
+	SSamas.public_areas = old_public
+	SSamas.area_entry_cache[armory] = old_entries
+
+/// Meteors and the engine blowing are accidents: no officers go to them, but a grenade still gets an answer (Aeri)
+/datum/unit_test/amas_accidental_explosions
+
+/datum/unit_test/amas_accidental_explosions/Run()
+	var/turf/floor = run_loc_floor_bottom_left
+	TEST_ASSERT(amas_explosion_is_accident(floor, /obj/effect/meteor/medium), "A meteor hit counted as a crime.")
+	TEST_ASSERT(amas_explosion_is_accident(floor, /obj/effect/meteor/dust), "Space dust counted as a crime.")
+	TEST_ASSERT(amas_explosion_is_accident(floor, /obj/machinery/power/supermatter_crystal), "The supermatter blowing counted as a crime.")
+	var/obj/item/grenade/frag/grenade = allocate(/obj/item/grenade/frag, floor)
+	TEST_ASSERT(!amas_explosion_is_accident(floor, grenade), "A grenade counted as an accident.")
+	TEST_ASSERT(!amas_explosion_is_accident(floor, null), "An explosion with no known cause counted as an accident.")
+
+/**
+ * Processing a prisoner the way a player does it. The first officer to reach a downed suspect pins them and cuffs them,
+ * and the rest leave the prisoner to that officer. A prisoner is walked into the cell, never teleported. The permanent
+ * brig means prison orange. A timed cell gets its timer once the officer has walked back out, so the door shuts behind them.
+ */
+/datum/unit_test/amas_arrest_processing
+	/// Turfs the test changed, with what they were, to put back
+	var/list/changed = list()
+
+/datum/unit_test/amas_arrest_processing/proc/tile(dx, dy)
+	return locate(run_loc_floor_bottom_left.x + dx, run_loc_floor_bottom_left.y + dy, run_loc_floor_bottom_left.z)
+
+/datum/unit_test/amas_arrest_processing/proc/wall(dx, dy)
+	var/turf/spot = tile(dx, dy)
+	if(isnull(changed[spot]))
+		changed[spot] = spot.type
+	spot.ChangeTurf(/turf/closed/wall)
+
+/datum/unit_test/amas_arrest_processing/Destroy()
+	for(var/turf/spot as anything in changed)
+		spot.ChangeTurf(changed[spot])
+	changed = null
+	return ..()
+
+/// Runs an arrest's escort and leaving the way the brain does: walk while out of reach, work once next to the target
+/datum/unit_test/amas_arrest_processing/proc/drive(datum/amas_brain/security/officer, datum/amas_task/arrest/arrest)
+	var/most_tries = 0
+	for(var/i in 1 to 60)
+		if(officer.current_task != arrest)
+			break
+		most_tries = max(most_tries, arrest.cell_tries)
+		if(officer.body.Adjacent(arrest.target))
+			arrest.do_job(officer.body)
+		else
+			officer.body.Move(get_step_towards(officer.body, arrest.target), get_dir(officer.body, arrest.target))
+		sleep(2) // Doors take a moment to open
+	return max(most_tries, arrest.cell_tries)
+
+/datum/unit_test/amas_arrest_processing/Run()
+	amas_test_reset_wanted()
+	var/datum/amas_brain/security/first = amas_test_responder(tile(0, 0), /datum/job/security_officer, /datum/amas_brain/security)
+	allocated += first.body
+	var/datum/amas_brain/security/second = amas_test_responder(tile(0, 2), /datum/job/security_officer, /datum/amas_brain/security)
+	allocated += second.body
+	var/mob/living/carbon/human/suspect = amas_test_person(tile(1, 0), "Processing Suspect")
+	allocated += suspect
+	var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(suspect)
+	entry.add_charge("Processing test", 2, "test", suspect)
+
+	// The first officer pins the downed suspect, and the second leaves them to it
+	suspect.Knockdown(30 SECONDS)
+	var/datum/amas_task/arrest/arrest = new(first)
+	arrest.set_suspect(suspect)
+	first.give_task(arrest)
+	arrest.stage = ARREST_CUFF
+	TEST_ASSERT(arrest.pin_down(first.body, suspect), "The officer could not pin the suspect down.")
+	TEST_ASSERT_EQUAL(first.body.pulling, suspect, "The officer is not holding the suspect.")
+	TEST_ASSERT(first.body.grab_state >= GRAB_AGGRESSIVE, "The officer holds the suspect too loosely to stop them crawling off.")
+	TEST_ASSERT_EQUAL(amas_custodian(suspect), first.body, "The pinned suspect does not count as the first officer's.")
+	TEST_ASSERT(first.priority_of(suspect) > 0, "The officer holding the suspect lost interest in them.")
+	TEST_ASSERT_EQUAL(second.priority_of(suspect), 0, "A second officer still went after a suspect a partner holds.")
+	var/datum/amas_task/arrest/second_arrest = new(second)
+	second_arrest.set_suspect(suspect)
+	second.give_task(second_arrest)
+	TEST_ASSERT(!second_arrest.still_needed(), "A second officer kept on an arrest a partner already has in hand.")
+	second.finish_task()
+
+	// The permanent brig: walked in, prison orange, held down while the cuffs come off
+	var/obj/item/clothing/under/color/grey/jumpsuit = new(suspect)
+	suspect.equip_to_slot_or_del(jumpsuit, ITEM_SLOT_ICLOTHING)
+	var/obj/item/clothing/shoes/sneakers/black/shoes = new(suspect)
+	suspect.equip_to_slot_or_del(shoes, ITEM_SLOT_FEET)
+	suspect.set_handcuffed(new /obj/item/restraints/handcuffs(suspect))
+	arrest.stage = ARREST_ESCORT
+	arrest.cell_turf = tile(3, 4)
+	arrest.cell_timer_ref = null
+	arrest.target = arrest.cell_turf
+	drive(first, arrest)
+	TEST_ASSERT_EQUAL(get_turf(suspect), tile(3, 4), "The prisoner never got to the permanent brig spot.")
+	TEST_ASSERT(arrest.cell_tries < AMAS_CELL_PLACE_TRIES, "The prisoner had to be moved into the permanent brig instead of walked in.")
+	TEST_ASSERT(istype(suspect.w_uniform, /obj/item/clothing/under/rank/prisoner), "The permanent brig prisoner is not in a prison jumpsuit.")
+	TEST_ASSERT(istype(suspect.shoes, /obj/item/clothing/shoes/sneakers/orange), "The permanent brig prisoner is not in prison shoes.")
+	TEST_ASSERT_NOTEQUAL(jumpsuit.loc, suspect, "The prisoner kept their own jumpsuit in the permanent brig.")
+	TEST_ASSERT(!suspect.handcuffed, "The prisoner was left cuffed in the brig.")
+	TEST_ASSERT(suspect.IsParalyzed(), "The prisoner was not held down while the cuffs came off.")
+	TEST_ASSERT(entry.jailed, "The prisoner's charges were not marked as jailed.")
+	TEST_ASSERT_NULL(first.body.pulling, "The officer is still holding the prisoner after locking them up.")
+	suspect.SetParalyzed(0)
+	suspect.forceMove(tile(0, 4))
+	amas_test_reset_wanted()
+
+	// A timed cell: a windoor in a wall, the timer outside it
+	for(var/dy in 1 to 4)
+		wall(1, dy)
+	wall(2, 1)
+	wall(4, 1)
+	var/obj/machinery/door/window/brigdoor/door = allocate(/obj/machinery/door/window/brigdoor, tile(3, 1))
+	door.setDir(NORTH)
+	var/obj/machinery/status_display/door_timer/timer = allocate(/obj/machinery/status_display/door_timer, tile(4, 0))
+	timer.doors = list(WEAKREF(door))
+	var/turf/inside = amas_cell_inside(timer)
+	TEST_ASSERT_EQUAL(inside, tile(3, 2), "The cell's inside is on the wrong side of its door.")
+	TEST_ASSERT_EQUAL(amas_cell_outside(timer, inside), tile(3, 1), "The cell's outside is on the wrong side of its door.")
+
+	var/mob/living/carbon/human/convict = amas_test_person(tile(1, 0), "Processing Convict")
+	allocated += convict
+	var/datum/amas_wanted/convict_entry = SSamas.get_or_make_wanted(convict)
+	convict_entry.add_charge("Processing test", 2, "test", convict)
+	convict.set_handcuffed(new /obj/item/restraints/handcuffs(convict))
+	first.body.forceMove(tile(2, 0))
+	var/datum/amas_task/arrest/cell_arrest = new(first)
+	cell_arrest.set_suspect(convict)
+	first.give_task(cell_arrest)
+	first.body.start_pulling(convict)
+	cell_arrest.stage = ARREST_ESCORT
+	cell_arrest.cell_turf = inside
+	cell_arrest.cell_timer_ref = WEAKREF(timer)
+	cell_arrest.target = inside
+	var/tries = drive(first, cell_arrest)
+	TEST_ASSERT_EQUAL(get_turf(convict), inside, "The prisoner never got into the cell.")
+	TEST_ASSERT(tries < AMAS_CELL_PLACE_TRIES, "The prisoner or the officer had to be moved instead of walking.")
+	TEST_ASSERT_NOTEQUAL(first.current_task, cell_arrest, "The officer never finished locking up the cell.")
+	TEST_ASSERT_EQUAL(get_turf(first.body), tile(3, 1), "The officer did not walk back out of the cell.")
+	TEST_ASSERT(!istype(convict.w_uniform, /obj/item/clothing/under/rank/prisoner), "A timed cell prisoner was put in prison orange.")
+	if(!(timer.machine_stat & (NOPOWER|BROKEN)))
+		TEST_ASSERT(timer.timing, "The cell timer never started.")
+	convict.SetParalyzed(0)
+	timer.timer_end(forced = TRUE)
+	amas_test_reset_wanted()
+	// A bumped windoor sleeps a few seconds before it shuts itself. Stop that, or it shuts after the door is deleted, in a later test.
+	for(var/i in 1 to 30)
+		if(!door.operating)
+			break
+		sleep(1)
+	door.autoclose = FALSE

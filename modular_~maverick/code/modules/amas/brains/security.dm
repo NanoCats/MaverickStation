@@ -118,7 +118,7 @@
 	var/datum/amas_task/arrest/arrest = current_task
 	if(istype(arrest))
 		var/mob/living/current_suspect = arrest.get_suspect()
-		if(current_suspect == suspect || arrest.stage == ARREST_ESCORT)
+		if(current_suspect == suspect || arrest.stage >= ARREST_ESCORT)
 			return
 		if(current_suspect && arrest.still_needed() && priority_of(current_suspect) >= priority_of(suspect))
 			return
@@ -147,6 +147,10 @@
 
 /// How badly we want someone: their stars, or three for someone who attacked us
 /datum/amas_brain/security/proc/priority_of(mob/living/person)
+	// A partner already has hold of them: one officer cuffs and escorts, the rest find other work
+	var/mob/living/custodian = amas_custodian(person)
+	if(custodian && custodian != body)
+		return 0
 	var/priority = 0
 	var/datum/amas_wanted/entry = wanted_for(person)
 	if(entry && !entry.jailed && wants_entry(entry))
@@ -473,9 +477,23 @@
 		return TRUE
 	return HAS_TRAIT(person, TRAIT_INCAPACITATED) || person.IsKnockdown() || person.IsParalyzed()
 
+/// The AMAS officer holding someone to cuff them or take them in, or null
+/proc/amas_custodian(mob/living/person)
+	var/mob/living/holder = person?.pulledby
+	if(isnull(holder))
+		return null
+	var/datum/amas_brain/security/officer = SSamas.brain_of(holder)
+	if(!istype(officer))
+		return null
+	var/datum/amas_task/arrest/arrest = officer.current_task
+	if(!istype(arrest) || arrest.stage == ARREST_SUBDUE || arrest.get_suspect() != person)
+		return null
+	return holder
+
 /**
  * Chases someone down and brings them in. One task in stages, so the body never forgets what it was doing halfway:
- * subdue them, cuff them once they are down, then drag them to a brig cell and lock them in.
+ * subdue them, pin them and cuff them once they are down, then drag them to a brig cell, walk them in and lock it.
+ * Only one officer holds a prisoner. The others leave them to that officer and find other work.
  *
  * Officers shoot from range and baton up close. A suspect who gets out of sight for a few seconds is lost, and the
  * search task takes over from where they were last seen.
@@ -495,6 +513,8 @@
 	var/turf/cell_turf
 	/// The cell's timer, or null for the permanent brig
 	var/datum/weakref/cell_timer_ref
+	/// Tries so far at walking the prisoner into the cell, or at walking out of it
+	var/cell_tries = 0
 
 /datum/amas_task/arrest/Destroy()
 	suspect_ref = null
@@ -527,8 +547,14 @@
 
 /datum/amas_task/arrest/still_needed()
 	var/datum/amas_brain/security/officer = brain
+	if(stage == ARREST_LEAVE)
+		return !QDELETED(cell_turf) && !isnull(cell_timer_ref?.resolve())
 	var/mob/living/suspect = get_suspect()
 	if(amas_is_neutralized(suspect) || suspect.z != officer.body.z)
+		return FALSE
+	var/mob/living/custodian = amas_custodian(suspect)
+	if(custodian && custodian != officer.body)
+		officer.log_activity("Left [suspect] to [custodian].")
 		return FALSE
 	var/datum/amas_wanted/entry = get_entry()
 	if(stage == ARREST_ESCORT)
@@ -541,6 +567,9 @@
 			target = suspect
 			officer.body.stop_pulling()
 			return TRUE
+		// We lost hold of them on the way: go back and pick them up
+		if(officer.body.pulling != prisoner && target != prisoner)
+			target = prisoner
 		return !QDELETED(cell_turf)
 	if(officer.can_see(suspect))
 		last_seen_at = world.time
@@ -596,6 +625,8 @@
 			if(!amas_is_subdued(prisoner))
 				stage = ARREST_SUBDUE
 				return
+			// Pin them first, so wriggling away on the floor does not spoil the cuffs
+			pin_down(worker, prisoner)
 			INVOKE_ASYNC(src, PROC_REF(cuff), worker, prisoner)
 		if(ARREST_ESCORT)
 			if(target == suspect)
@@ -604,6 +635,71 @@
 				target = cell_turf
 				return
 			jail(worker)
+		if(ARREST_LEAVE)
+			leave_cell(worker)
+
+/// Grabs a downed suspect hard enough that they cannot crawl off. Returns TRUE once we hold them.
+/datum/amas_task/arrest/proc/pin_down(mob/living/worker, mob/living/carbon/prisoner)
+	if(worker.pulling != prisoner && !worker.start_pulling(prisoner, supress_message = TRUE))
+		return FALSE
+	if(worker.grab_state < GRAB_AGGRESSIVE)
+		worker.setGrabState(GRAB_AGGRESSIVE)
+		prisoner.visible_message(
+			span_danger("[worker] pins [prisoner] down!"),
+			span_userdanger("[worker] pins you down!"),
+		)
+		log_combat(worker, prisoner, "pinned down to cuff")
+	return TRUE
+
+/**
+ * Gets the prisoner onto the cell turf on foot, the way a player does it: drag them in from beside the door, or step
+ * in first and pull them in after us. Returns TRUE once they are on it.
+ */
+/datum/amas_task/arrest/proc/place_in_cell(mob/living/worker, mob/living/carbon/prisoner)
+	var/turf/prisoner_turf = get_turf(prisoner)
+	if(prisoner_turf == cell_turf)
+		return TRUE
+	if(++cell_tries > AMAS_CELL_PLACE_TRIES)
+		brain.log_activity("Could not walk [prisoner] into the cell. Putting them in.")
+		amas_note("CELL STUCK [amas_note_who(worker)] could not walk [amas_note_who(prisoner)] into [amas_note_where(cell_turf)]")
+		prisoner.forceMove(cell_turf)
+		return TRUE
+	if(worker.pulling != prisoner && !worker.start_pulling(prisoner, supress_message = TRUE))
+		return FALSE
+	var/turf/here = get_turf(worker)
+	if(here == cell_turf)
+		// Step aside, as far from them as we can, so they come in after us
+		var/list/spots = list()
+		for(var/turf/open/spot in orange(1, cell_turf))
+			if(spot != prisoner_turf && !spot.is_blocked_turf())
+				spots[spot] = get_dist(spot, prisoner_turf)
+		sortTim(spots, cmp = GLOBAL_PROC_REF(cmp_numeric_dsc), associative = TRUE)
+		for(var/turf/open/spot as anything in spots)
+			if(worker.Move(spot, get_dir(here, spot)))
+				break
+		return get_turf(prisoner) == cell_turf
+	if(prisoner.Adjacent(cell_turf) && worker.Move_Pulled(cell_turf) && get_turf(prisoner) == cell_turf)
+		return TRUE
+	// Walk in first, opening the door, and pull them in on the next step
+	worker.Move(get_step_towards(worker, cell_turf), get_dir(worker, cell_turf))
+	return get_turf(prisoner) == cell_turf
+
+/// Walks out of a timed cell, then starts its timer, which shuts and locks the door behind us
+/datum/amas_task/arrest/proc/leave_cell(mob/living/worker)
+	var/datum/amas_brain/security/officer = brain
+	var/obj/machinery/status_display/door_timer/timer = cell_timer_ref?.resolve()
+	if(get_turf(worker) != target)
+		if(++cell_tries <= AMAS_CELL_PLACE_TRIES)
+			worker.Move(get_step_towards(worker, target), get_dir(worker, target))
+			if(get_turf(worker) != target)
+				return
+		else
+			officer.log_activity("Could not walk out of [timer ? timer.name : "the cell"]. Stepping out.")
+			amas_note("CELL STUCK [amas_note_who(worker)] could not walk out of [amas_note_where(cell_turf)]")
+			worker.forceMove(target)
+	timer?.timer_start()
+	officer.log_activity("Locked [timer ? timer.name : "the cell"].")
+	officer.finish_task()
 
 /datum/amas_task/arrest/proc/cuff(mob/living/worker, mob/living/carbon/prisoner)
 	var/datum/amas_brain/security/officer = brain
@@ -649,21 +745,26 @@
 /datum/amas_task/arrest/proc/jail(mob/living/worker)
 	var/datum/amas_brain/security/officer = brain
 	var/mob/living/carbon/prisoner = get_suspect()
+	if(!place_in_cell(worker, prisoner))
+		return
 	var/datum/amas_wanted/entry = get_entry()
 	worker.stop_pulling()
 	var/obj/machinery/status_display/door_timer/timer = cell_timer_ref?.resolve()
-	// Booking: contraband to evidence, the rest of their things to a brig locker
-	var/booked = amas_book_prisoner(prisoner, timer, cell_turf, entry)
+	// Booking: contraband to evidence, the rest of their things to a brig locker. The permanent brig gets prison clothes.
+	var/booked = amas_book_prisoner(prisoner, timer, cell_turf, entry, prison_clothes = isnull(timer))
 	entry?.identify(prisoner)
 	// Whatever they still wear after booking was seen and dealt with, so it does not set off another sighting
 	SSamas.pardon_threats(prisoner)
-	prisoner.forceMove(cell_turf)
 	prisoner.uncuff()
+	// Held down a moment while the cuffs come off, so they cannot slip out behind us
+	prisoner.Paralyze(AMAS_CELL_PIN_TIME)
 	var/sentence
+	var/turf/outside = timer ? amas_cell_outside(timer, cell_turf) : null
 	if(timer)
 		var/stars = entry ? entry.stars : 1
 		timer.set_timer(stars * AMAS_BRIG_TIME_PER_STAR)
-		timer.timer_start()
+		if(isnull(outside))
+			timer.timer_start()
 		sentence = "[DisplayTimeText(stars * AMAS_BRIG_TIME_PER_STAR)] in [timer.name]"
 	else
 		sentence = "the permanent brig"
@@ -681,6 +782,13 @@
 	officer.log_activity("Jailed [prisoner]: [sentence].")
 	log_game("AMAS: [worker.real_name] jailed [key_name(prisoner)]: [sentence].")
 	SSamas.update_banner()
+	if(outside)
+		// Out of the cell before the timer shuts the door
+		stage = ARREST_LEAVE
+		target = outside
+		cell_tries = 0
+		officer.set_doing("Leaving [timer.name] ([officer.get_reason()])")
+		return
 	officer.finish_task()
 
 /datum/amas_task/arrest/describe()
@@ -690,6 +798,8 @@
 			return "cuffing [suspect]"
 		if(ARREST_ESCORT)
 			return "taking [suspect] to the brig"
+		if(ARREST_LEAVE)
+			return "leaving [suspect]'s cell"
 	return "going after [suspect ? suspect : "a suspect"]"
 
 /// A powered brig cell timer that is not running, closest to the officer, or null
@@ -716,6 +826,23 @@
 		var/turf/inside = get_dist(door_turf, timer) > get_dist(across, timer) ? door_turf : across
 		if(isopenturf(inside) && !inside.is_blocked_turf())
 			return inside
+	return null
+
+/// The turf just outside a timer's cell: across its window door from the inside turf
+/proc/amas_cell_outside(obj/machinery/status_display/door_timer/timer, turf/inside)
+	if(isnull(inside))
+		return null
+	for(var/datum/weakref/door_ref as anything in timer.doors)
+		var/obj/machinery/door/window/brigdoor/door = door_ref.resolve()
+		if(!istype(door))
+			continue
+		var/turf/door_turf = get_turf(door)
+		var/turf/across = get_step(door_turf, door.dir)
+		if(inside != door_turf && inside != across)
+			continue
+		var/turf/outside = inside == door_turf ? across : door_turf
+		if(isopenturf(outside))
+			return outside
 	return null
 
 /// A free spot in the permanent brig, or anywhere in security on maps without one

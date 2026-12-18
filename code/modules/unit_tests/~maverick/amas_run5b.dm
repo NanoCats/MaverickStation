@@ -17,7 +17,32 @@
 	var/datum/amas_brain/janitor/janitor = amas_test_responder(run_loc_floor_bottom_left, /datum/job/janitor, /datum/amas_brain/janitor)
 	allocated += janitor.body
 	janitor.paused = TRUE
+	janitor.rough_talker = FALSE
 	TEST_ASSERT(janitor.amas_line("witness") in GLOB.amas_lines["witness"], "A janitor's witness line did not come from the plain pool.")
+	// A body that swears mixes the rough lines in (Aeri), and a sighting mixes in lines for what was seen
+	janitor.rough_talker = TRUE
+	var/list/rough_or_plain = GLOB.amas_lines["witness"] + GLOB.amas_lines["witness_rough"]
+	var/list/heard = list()
+	for(var/i in 1 to 60)
+		var/line = janitor.amas_line("witness")
+		TEST_ASSERT(line in rough_or_plain, "A rough talker's witness line came from somewhere else: [line]")
+		heard[line] = TRUE
+	var/swore = FALSE
+	for(var/line in GLOB.amas_lines["witness_rough"])
+		if(heard[line])
+			swore = TRUE
+	TEST_ASSERT(swore, "A rough talker never used a rough line in 60 tries.")
+	janitor.rough_talker = FALSE
+	var/list/nukie_lines = list()
+	for(var/line in GLOB.amas_lines["threat_spot"] + GLOB.amas_lines["threat_spot_nukie"])
+		nukie_lines += amas_fill_line(line, amas_callout_fill("NUKIE"))
+	var/heard_nukie_line = FALSE
+	for(var/i in 1 to 60)
+		var/line = janitor.threat_line("NUKIE")
+		TEST_ASSERT(line in nukie_lines, "A nukie sighting line came from somewhere else: [line]")
+		if(line in GLOB.amas_lines["threat_spot_nukie"])
+			heard_nukie_line = TRUE
+	TEST_ASSERT(heard_nukie_line, "A nukie sighting never used a nukie line in 60 tries.")
 	var/datum/amas_threat/threat = new
 	threat.callout = "NUCLEAR OPERATIVE"
 	var/attack = janitor.threat_attack_line(threat)
@@ -460,6 +485,7 @@
 		TEST_ASSERT(!(locate(/obj/machinery/computer/shuttle) in spot), "The strike shuttle kept a flight console anyone could use.")
 
 	var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(amas_test_person(run_loc_floor_bottom_left, "Shuttle Target"))
+	var/seat_count = length(run.free_seats())
 	run.board_team(entry, 2, /datum/amas_brain/security/reinforcement, AMAS_MAXTAC_SQUAD_ROLES)
 	var/list/crew = run.crew_bodies()
 	TEST_ASSERT_EQUAL(length(crew), 2, "The team did not board.")
@@ -468,16 +494,70 @@
 		TEST_ASSERT(run.is_aboard(member), "A team member is not aboard.")
 		var/datum/amas_brain/brain = SSamas.brain_of(member)
 		TEST_ASSERT(brain.check_doze(), "A team member did not sit tight on the way in.")
-
-	var/list/floors = run.free_floors()
-	var/mob/living/carbon/human/stowaway = allocate(/mob/living/carbon/human/consistent, pick(floors))
-	run.keep_riders_off(TRUE)
-	TEST_ASSERT(!run.is_aboard(stowaway), "A rider stayed aboard the strike shuttle.")
+	// They ride in strapped into the seats (Aeri)
+	if(seat_count >= 2)
+		for(var/mob/living/member as anything in crew)
+			TEST_ASSERT(istype(member.buckled, /obj/structure/chair), "A team member rode in standing with seats free.")
+	else
+		TEST_NOTICE(src, "This ferry has fewer than two seats, so the seating was not checked.")
 
 	run.state = AMAS_STRIKE_DOCKED
+	run.deploy_all()
+	for(var/mob/living/member as anything in crew)
+		TEST_ASSERT_NULL(member.buckled, "A team member stayed strapped in after the shuttle docked.")
+
+	// A gun put down on the floor gets picked back up before going home (Aeri)
+	var/mob/living/carbon/human/first_body = crew[1]
+	var/datum/amas_brain/security/reinforcement/first_brain = SSamas.brain_of(first_body)
+	first_brain.paused = TRUE
+	var/obj/item/gun/energy/laser/dropped_gun = new(get_turf(first_body))
+	allocated += dropped_gun
+	first_body.put_in_hands(dropped_gun)
+	first_body.dropItemToGround(dropped_gun)
+	TEST_ASSERT(isturf(dropped_gun.loc), "The test could not put the gun on the floor.")
+	TEST_ASSERT_EQUAL(first_brain.dropped_kit_item(), dropped_gun, "A team member lost track of a gun it put down.")
+	TEST_ASSERT(first_brain.fetch_dropped_kit(), "A team member left a gun it put down lying there.")
+	TEST_ASSERT(dropped_gun.loc && !isturf(dropped_gun.loc), "The gun was not picked back up.")
+
+	// Back in a seat for the ride out
+	if(seat_count >= 2)
+		var/obj/structure/chair/free_chair = get_closest_atom(/obj/structure/chair, run.free_seats(first_body), first_body)
+		first_body.forceMove(get_turf(free_chair))
+		first_brain.leaving = TRUE
+		TEST_ASSERT(first_brain.board_strike_shuttle(), "A team member next to a free seat did not take it.")
+		TEST_ASSERT(istype(first_body.buckled, /obj/structure/chair), "A team member did not strap in for the ride out.")
+
 	for(var/mob/living/member as anything in crew)
 		var/datum/amas_brain/security/reinforcement/brain = SSamas.brain_of(member)
 		brain.leaving = TRUE
+
+	// Someone who walks aboard is not teleported off: the crew aboard grab them and drag them out, and the shuttle waits (Aeri)
+	var/turf/stow_spot
+	var/turf/grab_spot
+	var/list/floors = run.free_floors()
+	for(var/turf/floor as anything in floors)
+		for(var/turf/next as anything in floors)
+			if(next != floor && get_dist(floor, next) == 1)
+				stow_spot = floor
+				grab_spot = next
+				break
+		if(stow_spot)
+			break
+	TEST_ASSERT_NOTNULL(stow_spot, "The strike shuttle has no two free floors side by side for the stowaway check.")
+	var/mob/living/carbon/human/stowaway = allocate(/mob/living/carbon/human/consistent, stow_spot)
+	first_body.buckled?.unbuckle_mob(first_body)
+	first_body.forceMove(grab_spot)
+	TEST_ASSERT(!run.ready_to_leave(), "The shuttle would leave with a stowaway aboard.")
+	TEST_ASSERT(first_brain.board_strike_shuttle(), "A team member aboard ignored a stowaway.")
+	TEST_ASSERT_EQUAL(first_body.pulling, stowaway, "A team member did not grab the stowaway.")
+	TEST_ASSERT(run.is_aboard(stowaway), "The stowaway was moved off without being dragged.")
+	// Once out on the dock they are let go, and the shuttle may leave
+	var/turf/dock_spot = run.find_spot_off(stowaway, run.shuttle_turfs())
+	TEST_ASSERT_NOTNULL(dock_spot, "There is no floor off the strike shuttle to put a stowaway on.")
+	stowaway.forceMove(dock_spot)
+	first_brain.board_strike_shuttle()
+	TEST_ASSERT(first_body.pulling != stowaway, "A team member kept hold of a stowaway already off the shuttle.")
+	TEST_ASSERT_NULL(first_brain.evicting, "A team member did not let go of the stowaway it put off.")
 	TEST_ASSERT(run.ready_to_leave(), "The shuttle would not leave with its whole team aboard.")
 	qdel(run)
 	TEST_ASSERT(isnull(SSamas.strike_shuttle), "The strike shuttle was not cleared.")

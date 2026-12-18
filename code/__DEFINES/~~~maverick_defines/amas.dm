@@ -61,6 +61,8 @@
 #define AMAS_TREATMENT_BLEED_REDUCTION 1
 /// The most automatons an admin can keep in one job from the control panel
 #define AMAS_MAX_HEADCOUNT 10
+/// The most cyborgs of one model an admin can have AMAS keep
+#define AMAS_MAX_UNIT_HEADCOUNT 20
 /// Health a revived body is left at, halfway between crit and death, the same as a defibrillator
 #define AMAS_REVIVE_HEALTH ((HEALTH_THRESHOLD_CRIT + HEALTH_THRESHOLD_DEAD) * 0.5)
 /// Ore a mining unit carries before it heads home to deposit it
@@ -83,8 +85,14 @@
 #define AMAS_MINER_BACKOFF_RANGE 2
 /// How far a mining unit looks for a safer tile to back off to
 #define AMAS_MINER_RETREAT_RANGE 5
-/// A mining unit leaves rock this close to live fauna alone
-#define AMAS_MINER_FAUNA_BUFFER 4
+/// How close lavaland fauna has to come before a mining unit goes after it, in tiles
+#define AMAS_MINER_HUNT_RANGE 6
+/// A mining unit leaves rock this close to another miner, or to the rock that miner is on, so two never share a tunnel
+#define AMAS_MINER_SPACING 3
+/// Percent chance that drilling plain rock turns up some ore anyway (Aeri: strip mining pays a little as it goes)
+#define AMAS_MINER_ORE_CHANCE 10
+/// A mining unit that came home hurt or found nothing to dig waits this long before it sets out again
+#define AMAS_MINER_TRIP_COOLDOWN (5 MINUTES)
 /// How long a mining unit remembers a creature that hit it
 #define AMAS_MINER_GRUDGE_TIME (30 SECONDS)
 /// A mining unit heads home once its health drops below this share of its maximum
@@ -113,6 +121,10 @@
 #define AMAS_REPAIR_REBOOT_TIME (4 SECONDS)
 /// Reboots a roboticist tries on one machine before leaving it for crew
 #define AMAS_REPAIR_MAX_REBOOTS 2
+/// Welds or rewires in a row that fix nothing before a roboticist leaves a machine as fixed as it gets
+#define AMAS_REPAIR_MAX_WASTED 2
+/// How long a burning AMAS unit waits before trying to stop, drop and roll again after a roll fails or ends
+#define AMAS_FIRE_ROLL_RETRY (3 SECONDS)
 /// How far a roboticist looks for a loose defibrillator
 #define AMAS_REPAIR_DEFIB_SEARCH_RANGE 30
 /// How long a botanist automaton takes to water, feed and weed one tray
@@ -144,6 +156,10 @@
 #define AMAS_STARS_MAX 6
 /// Repeated assaults on top of a violent record climb no higher than this. Only kills take someone past it.
 #define AMAS_ASSAULT_STARS_MAX 4
+/// Killings it takes for five stars and the SWAT pair
+#define AMAS_KILLS_FOR_FIVE_STARS 3
+/// Killings it takes for six stars. MaxTac still waits for a response team to be lost.
+#define AMAS_KILLS_FOR_SIX_STARS 6
 /// Stars at which AMAS security may use lethal force
 #define AMAS_STARS_LETHAL 4
 /// Stars at which AMAS calls in outside help
@@ -446,6 +462,8 @@
 #define AMAS_ENGINE_RANGE 14
 /// How far out from the crystal an emitter's firing spot is looked for
 #define AMAS_ENGINE_FIRING_RANGE 8
+/// The most tiles the engine's emitter room can have. A bigger space is open floor, not a room, and AMAS puts emitters anywhere in the engine.
+#define AMAS_EMITTER_ROOM_MAX 150
 /// How many tiles AMAS follows an emitter beam, reflectors and all, looking for the crystal
 #define AMAS_ENGINE_BEAM_REACH 30
 /// How many reflectors AMAS follows a beam off before it gives up on it
@@ -564,6 +582,8 @@
 #define AMAS_OBSTRUCTION_COST 12
 /// How long a unit keeps at a blockage it cannot get to
 #define AMAS_OBSTRUCTION_TIMEOUT (1 MINUTES)
+/// How long climbing over a table or rack in the way takes
+#define AMAS_CLIMB_TIME (2 SECONDS)
 /// How long taking a blocker apart takes
 #define AMAS_OBSTRUCTION_WORK_TIME (4 SECONDS)
 /// How long before a unit tries a blockage it failed on again, or asks for help with it again
@@ -609,6 +629,12 @@
 #define ARREST_CUFF 2
 /// Taking them to a cell
 #define ARREST_ESCORT 3
+/// Walking out of a timed cell before its timer shuts the door
+#define ARREST_LEAVE 4
+/// Tries an officer gets to walk a prisoner into a cell, or to walk out of one, before AMAS moves them there
+#define AMAS_CELL_PLACE_TRIES 12
+/// How long a prisoner stays down after the cuffs come off in the cell, so they cannot follow the officer out
+#define AMAS_CELL_PIN_TIME (4 SECONDS)
 
 // Monsters the game runs when no ghost takes the role
 
@@ -626,3 +652,12 @@
 #define AMAS_VOIDWALKER_RETREAT_HEALTH 0.4
 /// At this share of its health, a healing wild voidwalker hunts again
 #define AMAS_VOIDWALKER_HEALED_HEALTH 0.9
+
+/// How far apart engineers put up meteor shield satellites, in tiles. A satellite guards 14 tiles around it, so this keeps them from overlapping much.
+#define AMAS_SHIELD_SAT_SPACING 15
+/// How many crates of shield satellites engineers request in one shift
+#define AMAS_SHIELD_SAT_REQUESTS 2
+/// How often engineers rebuild their list of airlocks that open onto space
+#define AMAS_SHIELD_SAT_AIRLOCK_REFRESH (10 MINUTES)
+/// How many steps the launch at an airlock may fail before the engineer gives up on that satellite for a while
+#define AMAS_SHIELD_SAT_TRIES 8

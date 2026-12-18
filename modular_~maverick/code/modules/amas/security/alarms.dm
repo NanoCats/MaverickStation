@@ -18,12 +18,16 @@
 	RegisterSignal(SSdcs, COMSIG_GLOB_ALARM_FIRE(ALARM_MOTION), PROC_REF(on_station_alarm))
 	RegisterSignal(SSdcs, COMSIG_GLOB_ALARM_FIRE(ALARM_BURGLAR), PROC_REF(on_station_alarm))
 
-/datum/controller/subsystem/amas/proc/on_explosion(datum/source, turf/epicenter, devastation_range, heavy_impact_range, light_impact_range)
+/datum/controller/subsystem/amas/proc/on_explosion(datum/source, turf/epicenter, devastation_range, heavy_impact_range, light_impact_range, took, orig_dev_range, orig_heavy_range, orig_light_range, atom/explosion_cause)
 	SIGNAL_HANDLER
 	if(isnull(epicenter) || !is_station_level(epicenter.z))
 		return
 	// The first blast also takes the blueprints, which can take a while, so it runs on its own
 	INVOKE_ASYNC(src, PROC_REF(note_blast_zone), epicenter, devastation_range, heavy_impact_range, light_impact_range)
+	// A meteor or the engine blowing is engineering's problem, not a crime: nobody to arrest, no officers sent (Aeri)
+	if(amas_explosion_is_accident(epicenter, explosion_cause))
+		log_game("AMAS: did not send security to an accidental explosion at [AREACOORD(epicenter)] ([explosion_cause || "no cause"]).")
+		return
 	INVOKE_ASYNC(src, PROC_REF(answer_explosion), epicenter)
 
 /datum/controller/subsystem/amas/proc/on_station_alarm(datum/source, datum/alarm_handler/handler, alarm_type, area/where, z_level, obj/machinery/camera/camera)
@@ -38,6 +42,19 @@
 	if(isnull(spot))
 		return
 	INVOKE_ASYNC(src, PROC_REF(answer_alarm), spot, alarm_type, camera)
+
+/// Things that blow up with nobody behind them: meteors and space dust, the supermatter, anomalies
+GLOBAL_LIST_INIT(amas_accidental_blast_causes, typecacheof(list(
+	/obj/effect/meteor,
+	/obj/machinery/power/supermatter_crystal,
+	/obj/effect/anomaly,
+)))
+
+/// Whether an explosion is an accident security has nothing to do with: set off by a meteor or the like, or out in space
+/proc/amas_explosion_is_accident(turf/epicenter, atom/explosion_cause)
+	if(isspaceturf(epicenter) || istype(get_area(epicenter), /area/space))
+		return TRUE
+	return is_type_in_typecache(explosion_cause, GLOB.amas_accidental_blast_causes)
 
 /// Whether to answer this kind of alarm in this place now. Each place and kind gets one answer per cooldown.
 /datum/controller/subsystem/amas/proc/alarm_off_cooldown(turf/spot, kind)

@@ -83,3 +83,26 @@
 	var/list/jobs = /datum/amas_brain/botany::task_types
 	TEST_ASSERT(/datum/amas_task/gather_produce in jobs, "The botanist does not pick up loose produce.")
 	TEST_ASSERT(/datum/amas_task/compost_surplus in jobs, "The botanist does not compost a surplus.")
+
+/// Killings climb by count: four stars at the first, five at the third, six at the sixth, and MaxTac waits for a lost response team
+/datum/unit_test/amas_kill_ladder
+
+/datum/unit_test/amas_kill_ladder/Run()
+	amas_test_reset_wanted()
+	var/mob/living/carbon/human/killer = amas_test_person(run_loc_floor_bottom_left, "Killer Ladder Test")
+	allocated += killer
+	var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(killer)
+	entry.reinforcements_sent = TRUE // No officers in the middle of a test
+	var/list/expected = list(4, 4, 5, 5, 5, 6)
+	for(var/kill in 1 to length(expected))
+		entry.add_charge("Murder", 4, "a test", killer)
+		TEST_ASSERT_EQUAL(entry.stars, expected[kill], "Kill number [kill] left the killer at the wrong stars.")
+	TEST_ASSERT(!entry.locked_on, "Six killings brought MaxTac with no response team lost.")
+	// Assaults alone stop at four
+	var/mob/living/carbon/human/brawler = amas_test_person(get_step(run_loc_floor_bottom_left, EAST), "Brawler Ladder Test")
+	allocated += brawler
+	var/datum/amas_wanted/brawler_entry = SSamas.get_or_make_wanted(brawler)
+	for(var/i in 1 to 6)
+		brawler_entry.add_charge("Assault on an officer", 3, "a test", brawler)
+	TEST_ASSERT_EQUAL(brawler_entry.stars, AMAS_ASSAULT_STARS_MAX, "Assaults alone climbed past four stars.")
+	amas_test_reset_wanted()
