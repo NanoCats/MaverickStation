@@ -450,6 +450,7 @@
 	TEST_ASSERT_EQUAL(length(SSamas.get_units_of_model(model)), before + 1, "A new engineering cyborg did not count toward the headcount.")
 	SSamas.set_unit_headcount(model, 0)
 	TEST_ASSERT_NULL(SSamas.unit_headcount_targets[model], "Setting the headcount to 0 did not clear it.")
+	qdel(brain)
 
 /// A burning automaton stops, drops and rolls instead of carrying on with its job
 /datum/unit_test/amas_fire_roll
