@@ -381,7 +381,9 @@
 	sleep(0.3 SECONDS)
 	// Switch it on from the doorway
 	worker.Move(get_turf(door), get_dir(worker, door))
-	if(get_turf(worker) != get_turf(door) || !sat.toggle(worker) || !sat.active)
+	if(get_turf(worker) == get_turf(door) && !sat.active)
+		sat.toggle(worker) // The meteor shield's toggle returns nothing when it works, so check active instead
+	if(get_turf(worker) != get_turf(door) || !sat.active)
 		return push_fail("could not switch it on")
 	brain.log_activity("Put [sat] up outside [get_area_name(chamber, TRUE)].")
 	log_game("AMAS: [worker.real_name] put up a meteor shield satellite at [AREACOORD(space)].")
