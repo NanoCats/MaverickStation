@@ -431,6 +431,9 @@
 	seen_name ||= amas_seen_name(person)
 	for(var/datum/amas_wanted/entry as anything in wanted)
 		if(entry.matches(person, seen_name))
+			// Tracked by body while their face was hidden: now the face shows, the charges get a name
+			if(entry.name == "Unknown" && seen_name != "Unknown" && entry.stars && entry.get_culprit() == person)
+				entry.identify(person)
 			return entry
 	if(seen_name == "Unknown")
 		return null
