@@ -121,7 +121,7 @@
 	var/mob/living/basic/carp/carp = allocate(/mob/living/basic/carp, start)
 	var/datum/targeting_strategy/strategy = GET_TARGETING_STRATEGY(carp.ai_controller.blackboard[BB_TARGETING_STRATEGY])
 	TEST_ASSERT_NOTNULL(strategy, "The carp has no way of picking targets.")
-	TEST_ASSERT(strategy.is_valid_target(carp, automaton, 9), "A carp does not see an automaton as something to attack (automaton factions: [jointext(automaton.faction, ", ")]).")
+	TEST_ASSERT(strategy.is_valid_target(carp, automaton, 9), "A carp does not see an automaton as something to attack.")
 
 /**
  * Snapshot 25: a botanist and a janitor both left their work over a carp in Fore Primary Hallway, and security,
