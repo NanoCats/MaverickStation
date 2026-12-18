@@ -145,6 +145,15 @@
 	SSamas.set_headcount(/datum/job/doctor, 0)
 	TEST_ASSERT(!(/datum/job/doctor in SSamas.headcount_targets), "A headcount of 0 was not cleared.")
 
+/// With nobody aboard, AMAS hires every job it has a watchdog for at roundstart, not only the ones with work waiting
+/datum/unit_test/amas_roundstart_hires_everyone
+
+/datum/unit_test/amas_roundstart_hires_everyone/Run()
+	for(var/watchdog_type in list(/datum/amas_watchdog/robotics, /datum/amas_watchdog/body_recovery, /datum/amas_watchdog/brig_medical))
+		var/datum/amas_watchdog/watchdog = SSamas.watchdogs[watchdog_type]
+		TEST_ASSERT_NOTNULL(watchdog, "[watchdog_type] is missing from AMAS.")
+		TEST_ASSERT(watchdog.roundstart_staffing, "[watchdog.name] is not staffed at roundstart with nobody aboard.")
+
 /// A cyborg climbs into a charger and gets out again when the task ends
 /datum/unit_test/amas_recharge
 

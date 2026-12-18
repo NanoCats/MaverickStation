@@ -49,8 +49,6 @@
 	dispatch_job = /datum/job/security_medic
 	dispatch_automaton_brain = /datum/amas_brain/paramedic/brig_physician
 	grace_period = 2 MINUTES
-	// Nobody is hurt at roundstart
-	roundstart_staffing = FALSE
 
 /datum/amas_watchdog/brig_medical/measure()
 	if(SSamas.job_has_players(list(/datum/job/security_medic)))

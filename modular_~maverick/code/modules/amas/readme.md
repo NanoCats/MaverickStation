@@ -111,7 +111,7 @@ Some shortcuts are fine as long as nobody sees them (Aeri). The planned rule: a 
 
 ### Staffing
 
-- At roundstart, as the shift begins, watchdogs with `roundstart_staffing` get a body if no player in their department joined. The body starts at a free spawn point for its job, like crew, instead of being built at the factory or shipped in at arrivals. With no free spawn point it is dispatched the usual way. Power (engineering cyborg) and materials (mining cyborg) do this.
+- At roundstart, as the shift begins, watchdogs with `roundstart_staffing` get a body if no player in their department joined. The body starts at a free spawn point for its job, like crew, instead of being built at the factory or shipped in at arrivals. With no free spawn point it is dispatched the usual way. Every watchdog does this by default, so with nobody aboard AMAS hires each job it has a brain for, roboticist, paramedic and brig physician included (Aeri). The clown has a brain but no watchdog, so it is not hired.
 - Seats go to players. The security watchdog stands down while any player security is aboard, the dispatch watchdog while there is a player warden, the medical watchdog while there is a player doctor or CMO, and body recovery while there is a player paramedic. An automaton already sent stays until its function has been healthy for 15 minutes.
 - Headcount targets keep a set number of automatons in a job no matter what the station needs. 0 means staff by need. Set them in the control panel.
 - Factories inside the AI satellite are picked last, so a cyborg is not built somewhere it cannot walk out of.
