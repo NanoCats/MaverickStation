@@ -4,12 +4,16 @@
  * Every candidate gets the same chance, player or automaton. (Aeri)
  */
 /datum/round_event_control/syndicate_assassination_attempt/find_victim()
-	var/list/candidates = list()
-	for(var/mob/living/carbon/human/person in assassination_candidates())
+	var/list/candidates = possible_victims()
+	return length(candidates) ? pick(candidates) : null
+
+/// Everyone the squad could be sent after: anyone on the station who is not on the Syndicate's side
+/datum/round_event_control/syndicate_assassination_attempt/proc/possible_victims()
+	. = list()
+	for(var/mob/living/carbon/human/person as anything in assassination_candidates())
 		if(person.has_faction(ROLE_SYNDICATE) || person.has_faction(ROLE_SYNDICATE_INFILTRATOR) || person.has_faction(ROLE_LONE_OPERATIVE) || person.has_faction(ROLE_OPERATIVE) || person.has_faction(ROLE_TRAITOR))
 			continue
-		candidates += person
-	return length(candidates) ? pick(candidates) : null
+		. += person
 
 /datum/round_event/syndicate_assassination_attempt/pick_fake_victim()
 	var/list/candidates = assassination_candidates()

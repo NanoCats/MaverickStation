@@ -19,9 +19,9 @@
 	var/datum/amas_brain/brain = new /datum/amas_brain/janitor(automaton, here, null, janitor)
 	brain.paused = TRUE
 	TEST_ASSERT(automaton in assassination_candidates(), "An automaton on the station could not be marked for death.")
-	TEST_ASSERT(automaton in control_victims(control), "The assassination squad never picked the automaton.")
+	TEST_ASSERT(automaton in control.possible_victims(), "The assassination squad could not be sent after the automaton.")
 	automaton.add_faction(ROLE_SYNDICATE)
-	TEST_ASSERT(!(automaton in control_victims(control)), "The squad would go after an automaton on the Syndicate's side.")
+	TEST_ASSERT(!(automaton in control.possible_victims()), "The squad would go after an automaton on the Syndicate's side.")
 	automaton.remove_faction(ROLE_SYNDICATE)
 	brain.leaving = TRUE
 	TEST_ASSERT(!(automaton in assassination_candidates()), "An automaton on its way off the station could still be marked for death.")
@@ -29,9 +29,3 @@
 	automaton.death()
 	TEST_ASSERT(!(automaton in assassination_candidates()), "A dead automaton could still be marked for death.")
 	qdel(brain)
-
-/// Every victim the squad could pick, from many tries
-/datum/unit_test/amas_assassination_targets/proc/control_victims(datum/round_event_control/syndicate_assassination_attempt/control)
-	. = list()
-	for(var/i in 1 to 20)
-		. |= control.find_victim()
