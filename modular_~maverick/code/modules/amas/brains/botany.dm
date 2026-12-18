@@ -41,7 +41,7 @@
 /datum/amas_brain/botany/get_patrol_area_types()
 	var/list/patrol_area_types = list()
 	for(var/area_type in GLOB.the_station_areas)
-		if(ispath(area_type, /area/station/service/hydroponics/garden))
+		if(ispath(area_type, /area/station/service/hydroponics/garden) || amas_abandoned_area(area_type))
 			continue
 		if(ispath(area_type, /area/station/service/hydroponics) || ispath(area_type, /area/station/service/kitchen))
 			patrol_area_types += area_type

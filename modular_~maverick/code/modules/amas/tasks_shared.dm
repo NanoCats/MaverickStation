@@ -78,14 +78,18 @@
 		roots = roots + list(/area/station/hallway, /area/station/commons)
 	var/list/patrol_area_types = list()
 	for(var/area_type in GLOB.the_station_areas)
-		var/area/room = GLOB.areas_by_type[area_type]
-		if(room && findtext(room.name, "abandoned"))
+		if(amas_abandoned_area(area_type))
 			continue
 		for(var/root in roots)
 			if(ispath(area_type, root))
 				patrol_area_types += area_type
 				break
 	return patrol_area_types
+
+/// Whether a station area is an abandoned room, like the abandoned kitchen: nobody's workplace, often boarded up
+/proc/amas_abandoned_area(area_type)
+	var/area/room = GLOB.areas_by_type[area_type]
+	return !isnull(room) && findtext(room.name, "abandoned")
 
 /datum/amas_brain
 	/// Set for jobs that take the unit around the station. Others stay at their workplace between jobs.
