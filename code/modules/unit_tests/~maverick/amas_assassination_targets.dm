@@ -2,13 +2,21 @@
 /datum/unit_test/amas_assassination_targets
 
 /datum/unit_test/amas_assassination_targets/Run()
-	if(!is_station_level(run_loc_floor_bottom_left.z))
+	// The test room is on its own level, off the station, so this test works on a real station floor outside the dorms
+	var/turf/open/here
+	for(var/i in 1 to 20)
+		var/turf/open/candidate = get_safe_random_station_turf_equal_weight()
+		if(candidate && !is_type_in_list(get_area(candidate), GLOB.expected_erp_areas))
+			here = candidate
+			break
+	if(isnull(here))
+		TEST_NOTICE(src, "This map has no safe station floor, so assassination targets were not checked.")
 		return
 	var/datum/round_event_control/syndicate_assassination_attempt/control = allocate(/datum/round_event_control/syndicate_assassination_attempt)
 	var/datum/job/janitor = SSjob.get_job_type(/datum/job/janitor)
-	var/mob/living/carbon/human/automaton = create_amas_automaton(run_loc_floor_bottom_left, janitor)
+	var/mob/living/carbon/human/automaton = create_amas_automaton(here, janitor)
 	allocated += automaton
-	var/datum/amas_brain/brain = new /datum/amas_brain/janitor(automaton, run_loc_floor_bottom_left, null, janitor)
+	var/datum/amas_brain/brain = new /datum/amas_brain/janitor(automaton, here, null, janitor)
 	brain.paused = TRUE
 	TEST_ASSERT(automaton in assassination_candidates(), "An automaton on the station could not be marked for death.")
 	TEST_ASSERT(automaton in control_victims(control), "The assassination squad never picked the automaton.")
