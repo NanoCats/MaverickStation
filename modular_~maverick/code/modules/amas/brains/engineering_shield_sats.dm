@@ -389,7 +389,9 @@
 	return TRUE
 
 /datum/amas_task/deploy_shield_sat/proc/push_fail(reason)
-	fail_reason = reason
+	var/mob/living/body = brain?.body
+	var/turf/door_spot = get_turf(launch?[1])
+	fail_reason = "[reason], worker [get_dist(body, door_spot)] and satellite [get_dist(sat, door_spot)] tiles from the door[sat?.pulledby == body ? "" : ", not held"]"
 	return FALSE
 
 /datum/amas_task/deploy_shield_sat/on_end(mob/living/worker)
