@@ -1,11 +1,14 @@
 // TEMPORARY - BYOND 516.1692 soak test for PR 147. CI copies this into the build; it is not in tgstation.dme.
 // Once the server finishes init, every 30 seconds it spawns every energy gun, fires it, cycles its fire
-// modes, drains and refills its cell, and deletes it. After six rounds it shuts the world down.
+// modes, drains and refills its cell, and deletes it. After ten rounds it shuts the world down.
 
-#define SOAK_CYCLES 6
+#define SOAK_CYCLES 10
 
 /datum/controller/subsystem/ticker/Initialize()
 	. = ..()
+	// Without this the world goes to sleep after init when nobody is connected, and nothing ticks.
+	Master.sleep_offline_after_initializations = FALSE
+	world.sleep_offline = FALSE
 	soak_log("SOAK: ticker initialized, harness armed")
 	addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(maverick_soak_cycle), 1), 30 SECONDS)
 
