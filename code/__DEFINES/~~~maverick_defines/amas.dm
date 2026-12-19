@@ -856,3 +856,7 @@
 #define AMAS_MINER_STAND_HEALTH 0.5
 /// Fauna that hits at least this hard in melee gets kited while the accelerator charges, like a goliath
 #define AMAS_MINER_HEAVY_HITTER 20
+/// How far from the lavaland outpost a mining unit goes to destroy a tendril
+#define AMAS_MINER_TENDRIL_RANGE 25
+/// A mining unit only goes after a tendril with at least this fraction of its health
+#define AMAS_MINER_TENDRIL_HEALTH 0.8

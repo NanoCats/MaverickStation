@@ -116,3 +116,25 @@
 	TEST_ASSERT(brain.should_back_off_from(basilisk, 1, FALSE), "A badly hurt mining unit stood its ground.")
 	TEST_ASSERT(!brain.should_back_off_from(grub, 1, FALSE), "A hurt mining unit backed away from a goldworm.")
 	qdel(brain)
+
+/// A mining unit spots a tendril's chest, tows it, and once home drags it to the mining office
+/datum/unit_test/amas_miner_tendril_chest
+
+/datum/unit_test/amas_miner_tendril_chest/Run()
+	var/datum/amas_brain/mining/brain = amas_test_mining_unit(run_loc_floor_bottom_left)
+	var/mob/living/silicon/robot/unit = brain.body
+	var/obj/structure/closet/crate/necropolis/tendril/chest = allocate(/obj/structure/closet/crate/necropolis/tendril, get_step(run_loc_floor_bottom_left, EAST))
+	var/datum/amas_task/mining_trip/trip = new(brain)
+	TEST_ASSERT_EQUAL(trip.find_tendril_chest(), chest, "The mining unit did not spot the tendril's chest next to it.")
+	trip.take_chest(unit, chest)
+	TEST_ASSERT_EQUAL(unit.pulling, chest, "The mining unit did not take the chest in tow.")
+	TEST_ASSERT(GLOB.amas_claimed_chests[chest], "A towed chest is not marked as taken, so another unit could go for it.")
+	qdel(trip)
+	var/datum/amas_task/deliver_chest/deliver = new(brain)
+	if(length(SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/mineral/ore_redemption)))
+		TEST_ASSERT(deliver.pick_target(), "A mining unit home with a chest in tow did not take it to the mining office.")
+		deliver.do_job(unit)
+		TEST_ASSERT_NULL(unit.pulling, "The mining unit kept towing the chest after delivering it.")
+	qdel(deliver)
+	GLOB.amas_claimed_chests -= chest
+	qdel(brain)

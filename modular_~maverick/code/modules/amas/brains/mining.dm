@@ -30,6 +30,7 @@
 	task_types = list(
 		/datum/amas_task/recharge/before_trip,
 		/datum/amas_task/deliver_ore,
+		/datum/amas_task/deliver_chest,
 		/datum/amas_task/upgrade_kinetic_gun,
 		/datum/amas_task/mining_trip,
 		/datum/amas_task/patrol,
@@ -345,6 +346,46 @@
 		brain.log_activity("Claimed [earned] mining points, [miner.mining_points] saved.")
 	log_game("AMAS: [worker.real_name] delivered [delivered] ore to [redemption] at [AREACOORD(redemption)].")
 
+/// Tendril chests a mining unit has taken in tow or brought home, so no other unit goes for them
+GLOBAL_LIST_EMPTY(amas_claimed_chests)
+
+/**
+ * Drags a tendril's chest brought back from lavaland to the mining office, by the ore redemption machine, and leaves
+ * it there unopened for the crew. What is inside is theirs to find.
+ */
+/datum/amas_task/deliver_chest
+	name = "Delivering a necropolis chest"
+	work_time = 1 SECONDS
+	shared_target = TRUE
+
+/datum/amas_task/deliver_chest/get_candidates()
+	return SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/mineral/ore_redemption)
+
+/datum/amas_task/deliver_chest/pick_target()
+	if(!istype(brain.body.pulling, /obj/structure/closet/crate/necropolis) || !is_station_level(brain.body.z))
+		return FALSE
+	return ..()
+
+/datum/amas_task/deliver_chest/needs_job(obj/machinery/mineral/ore_redemption/redemption)
+	return is_station_level(redemption.z) && istype(brain.body.pulling, /obj/structure/closet/crate/necropolis)
+
+/datum/amas_task/deliver_chest/still_needed()
+	return ..() && istype(brain.body.pulling, /obj/structure/closet/crate/necropolis)
+
+/datum/amas_task/deliver_chest/describe()
+	return "bringing a necropolis chest to [get_area_name(target, TRUE)]"
+
+/datum/amas_task/deliver_chest/do_job(mob/living/worker)
+	var/obj/structure/closet/crate/necropolis/chest = worker.pulling
+	if(!istype(chest))
+		return
+	worker.stop_pulling()
+	worker.visible_message(span_notice("[worker] leaves [chest] by [target]."))
+	worker.say("Necropolis chest recovered from lavaland. Left unopened in [get_area_name(target, TRUE)].")
+	brain.log_activity("Brought [chest] home to [get_area_name(target, TRUE)].")
+	brain.note_progress("Brought a necropolis chest home")
+	log_game("AMAS: [worker.real_name] brought [chest] from lavaland to [AREACOORD(chest)].")
+
 /// The modkits a mining unit buys for its accelerator, in order, each with what it costs at the mining order console. It goes round again while there is room.
 GLOBAL_LIST_INIT(amas_miner_modkits, list(
 	/obj/item/borg/upgrade/modkit/damage = /datum/orderable_item/accelerator/damage::cost_per_order,
@@ -614,6 +655,22 @@ GLOBAL_LIST_INIT(amas_miner_modkits, list(
 		var/reason = get_return_reason()
 		if(isnull(reason) && shelter_from_storm())
 			return
+		// A tendril's chest comes home with us, and we head home the moment we have it in tow
+		if(isnull(reason) && istype(brain.body.pulling, /obj/structure/closet/crate/necropolis))
+			reason = "bringing a necropolis chest home"
+		if(isnull(reason))
+			var/obj/structure/closet/crate/necropolis/chest = find_tendril_chest()
+			if(chest)
+				target = chest
+				work_time = 1 SECONDS
+				brain.set_doing("Fetching [chest] near the lavaland outpost ([brain.get_reason()])")
+				return
+			var/mob/living/basic/mining/tendril/tendril = find_tendril()
+			if(tendril)
+				target = get_turf(tendril)
+				work_time = 0
+				brain.set_doing("Going after [tendril] near the lavaland outpost ([brain.get_reason()])")
+				return
 		// The outpost's boulder line runs while we dig, so the boulders it pulls in get refined too
 		if(isnull(reason) && !line_checked)
 			var/obj/machinery/machine = boulder_line_to_start()
@@ -875,6 +932,65 @@ GLOBAL_LIST_INIT(amas_miner_modkits, list(
 	return null
 
 /**
+ * A tendril within reach of the outpost that we can walk to, to go and destroy, the way miners clear them for their
+ * chests. Only while we are in good shape: a hurt or low unit digs instead.
+ */
+/datum/amas_task/mining_trip/proc/find_tendril()
+	var/mob/living/body = brain.body
+	if(body.health < body.maxHealth * AMAS_MINER_TENDRIL_HEALTH)
+		return null
+	var/obj/docking_port/stationary/outpost = amas_find_dock(AMAS_MINING_AWAY_DOCK)
+	if(isnull(outpost) || outpost.z != body.z)
+		return null
+	var/mob/living/basic/mining/tendril/best
+	for(var/mob/living/basic/mining/tendril/tendril in range(AMAS_MINER_TENDRIL_RANGE, get_turf(outpost)))
+		if(tendril.stat == DEAD || brain.skip_until[REF(tendril)] > world.time)
+			continue
+		if(isnull(best) || get_dist(body, tendril) < get_dist(body, best))
+			best = tendril
+	if(best && !brain.is_reachable(get_turf(best)))
+		// Walled off by lava or rock: leave it for a while rather than try to walk there over and over
+		brain.skip_until[REF(best)] = world.time + 5 MINUTES
+		return null
+	return best
+
+/// A tendril's chest lying unopened near us that nobody else is bringing home
+/datum/amas_task/mining_trip/proc/find_tendril_chest()
+	var/mob/living/body = brain.body
+	for(var/obj/structure/closet/crate/necropolis/chest in range(AMAS_MINER_WATCH_RANGE, body))
+		if(chest.opened || chest.pulledby || GLOB.amas_claimed_chests[chest] || brain.skip_until[REF(chest)] > world.time)
+			continue
+		if(!brain.is_reachable(get_turf(chest)))
+			continue
+		return chest
+	return null
+
+/// A chest in tow comes aboard before the shuttle leaves: dragged in behind us onto a free tile of the shuttle next to us
+/datum/amas_task/mining_trip/proc/pull_chest_aboard(mob/living/worker)
+	var/obj/structure/closet/crate/necropolis/chest = worker.pulling
+	var/obj/docking_port/mobile/shuttle = amas_mining_shuttle()
+	if(!istype(chest) || isnull(shuttle) || (get_area(chest) in shuttle.shuttle_areas))
+		return
+	for(var/turf/open/spot in orange(1, worker))
+		if((get_area(spot) in shuttle.shuttle_areas) && !spot.is_blocked_turf(source_atom = chest))
+			chest.forceMove(spot)
+			worker.start_pulling(chest)
+			worker.visible_message(span_notice("[worker] hauls [chest] aboard."))
+			return
+
+/// Takes a tendril's chest in tow, to drag back to the station
+/datum/amas_task/mining_trip/proc/take_chest(mob/living/worker, obj/structure/closet/crate/necropolis/chest)
+	if(QDELETED(chest) || chest.opened || chest.pulledby || !worker.Adjacent(chest))
+		return
+	if(!worker.start_pulling(chest))
+		brain.skip_until[REF(chest)] = world.time + 2 MINUTES
+		return
+	GLOB.amas_claimed_chests[chest] = TRUE
+	worker.visible_message(span_notice("[worker] hooks onto [chest] to tow it home."))
+	brain.log_activity("Took [chest] in tow to bring back to the station.")
+	brain.note_progress("Took a necropolis chest in tow")
+
+/**
  * The next rock to drill: the best one on the mining frontier, the rock a miner can stand next to from the outpost.
  * Also notes the floor tile to drill it from, which is where the miner walks to.
  */
@@ -932,6 +1048,9 @@ GLOBAL_LIST_INIT(amas_strip_mining_finds, list(
 		if(istype(target, /obj/machinery))
 			start_boulder_line(worker, target)
 			return
+		if(istype(target, /obj/structure/closet/crate/necropolis))
+			take_chest(worker, target)
+			return
 		dig(worker)
 		return
 	switch(travel_action)
@@ -941,6 +1060,7 @@ GLOBAL_LIST_INIT(amas_strip_mining_finds, list(
 				brain.skip_until[REF(target)] = world.time + 20 SECONDS
 				brain.log_activity("Could not step [travel_action == TRAVEL_DISEMBARK ? "off the shuttle" : "aboard"] at [AREACOORD(target)], trying another spot.")
 		if(TRAVEL_SEND)
+			pull_chest_aboard(worker)
 			var/obj/machinery/computer/shuttle/console = target
 			var/result = console.send_shuttle(send_to, worker)
 			// Matches SHUTTLE_CONSOLE_SUCCESS, which is local to the shuttle console file
