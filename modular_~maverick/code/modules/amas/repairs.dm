@@ -24,7 +24,7 @@
 		return
 	next_repair_check = world.time + AMAS_REPAIR_CHECK_TIME
 	// A cyborg with a welding tool fixes its own dents where it stands, between jobs, the way its crew can
-	if(!body.pulling && !current_task?.ordered && !istype(current_task, /datum/amas_task/self_weld) && !(current_task && is_type_in_typecache(current_task, GLOB.amas_combat_tasks)))
+	if(!body.pulling && !current_task?.ordered && !istype(current_task, /datum/amas_task/self_weld) && !amas_is_combat_task(current_task))
 		var/datum/amas_task/self_weld/weld = new(src)
 		if(weld.pick_target())
 			log_activity("Dented ([round(health_left * 100)]%). Welding my own plating.")

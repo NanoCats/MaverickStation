@@ -1241,14 +1241,9 @@
 	log_activity("Caught fire at [amas_note_where(body)]. Stopping, dropping and rolling.")
 	return TRUE
 
-/// Tasks where a unit means to fight someone or something
-GLOBAL_LIST_INIT(amas_combat_tasks, typecacheof(list(
-	/datum/amas_task/defend,
-	/datum/amas_task/defend_self,
-	/datum/amas_task/cull_wildlife,
-	/datum/amas_task/hunt,
-	/datum/amas_task/arrest,
-)))
+/// Whether a task is one where a unit means to fight someone or something
+/proc/amas_is_combat_task(datum/amas_task/task)
+	return istype(task, /datum/amas_task/defend) || istype(task, /datum/amas_task/defend_self) || istype(task, /datum/amas_task/cull_wildlife) || istype(task, /datum/amas_task/hunt) || istype(task, /datum/amas_task/arrest)
 
 /datum/amas_brain
 	/// When we were last in a fight, so the combat indicator stays up a little after it
@@ -1261,7 +1256,7 @@ GLOBAL_LIST_INIT(amas_combat_tasks, typecacheof(list(
 /datum/amas_brain/proc/update_combat_indicator()
 	if(body.stat != STABLE || body.client)
 		return
-	if(current_task && is_type_in_typecache(current_task, GLOB.amas_combat_tasks))
+	if(amas_is_combat_task(current_task))
 		last_fight_at = world.time
 	var/want = world.time - last_fight_at < AMAS_COMBAT_INDICATOR_LINGER
 	if(body.combat_indicator != want)

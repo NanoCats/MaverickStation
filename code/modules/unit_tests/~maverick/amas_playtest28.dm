@@ -128,7 +128,7 @@
 	TEST_ASSERT_EQUAL(trip.find_tendril_chest(), chest, "The mining unit did not spot the tendril's chest next to it.")
 	trip.take_chest(unit, chest)
 	TEST_ASSERT_EQUAL(unit.pulling, chest, "The mining unit did not take the chest in tow.")
-	TEST_ASSERT(GLOB.amas_claimed_chests[chest], "A towed chest is not marked as taken, so another unit could go for it.")
+	TEST_ASSERT(chest.amas_claimed, "A towed chest is not marked as taken, so another unit could go for it.")
 	qdel(trip)
 	var/datum/amas_task/deliver_chest/deliver = new(brain)
 	var/list/redemptions = SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/mineral/ore_redemption)
@@ -139,5 +139,4 @@
 		deliver.do_job(unit)
 		TEST_ASSERT_NULL(unit.pulling, "The mining unit kept towing the chest after delivering it.")
 	qdel(deliver)
-	GLOB.amas_claimed_chests -= chest
 	qdel(brain)

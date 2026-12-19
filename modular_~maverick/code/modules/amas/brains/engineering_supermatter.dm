@@ -658,8 +658,9 @@ GLOBAL_LIST_EMPTY(amas_emitter_rooms)
 			return TRUE
 	return FALSE
 
-/// Set by the engine tests to cut the engine's power, the way a station starts some shifts with flat SMES
-GLOBAL_VAR_INIT(amas_test_engine_power_cut, FALSE)
+/datum/controller/subsystem/amas
+	/// Set by the engine tests to cut the engine's power, the way a station starts some shifts with flat SMES
+	var/engine_power_cut_for_test = FALSE
 
 /// For the engine tests, which run many steps in one tick: makes what AMAS remembers about the engine that much older
 /datum/controller/subsystem/amas/proc/engine_test_pass_time(amount)
@@ -669,7 +670,7 @@ GLOBAL_VAR_INIT(amas_test_engine_power_cut, FALSE)
 
 /// Whether a tile's cable reaches a powernet that has power in it
 /proc/amas_has_live_cable(turf/spot)
-	if(GLOB.amas_test_engine_power_cut)
+	if(SSamas.engine_power_cut_for_test)
 		return FALSE
 	for(var/obj/structure/cable/cable in spot)
 		if(!(cable.cable_layer & CABLE_LAYER_2) || isnull(cable.powernet))

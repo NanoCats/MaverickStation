@@ -346,8 +346,9 @@
 		brain.log_activity("Claimed [earned] mining points, [miner.mining_points] saved.")
 	log_game("AMAS: [worker.real_name] delivered [delivered] ore to [redemption] at [AREACOORD(redemption)].")
 
-/// Tendril chests a mining unit has taken in tow or brought home, so no other unit goes for them
-GLOBAL_LIST_EMPTY(amas_claimed_chests)
+/obj/structure/closet/crate/necropolis
+	/// Set once a mining unit has taken this chest in tow or brought it home, so no other unit goes for it
+	var/amas_claimed = FALSE
 
 /**
  * Drags a tendril's chest brought back from lavaland to the mining office, by the ore redemption machine, and leaves
@@ -958,7 +959,7 @@ GLOBAL_LIST_INIT(amas_miner_modkits, list(
 /datum/amas_task/mining_trip/proc/find_tendril_chest()
 	var/mob/living/body = brain.body
 	for(var/obj/structure/closet/crate/necropolis/chest in range(AMAS_MINER_WATCH_RANGE, body))
-		if(chest.opened || chest.pulledby || GLOB.amas_claimed_chests[chest] || brain.skip_until[REF(chest)] > world.time)
+		if(chest.opened || chest.pulledby || chest.amas_claimed || brain.skip_until[REF(chest)] > world.time)
 			continue
 		if(!brain.is_reachable(get_turf(chest)))
 			continue
@@ -986,7 +987,7 @@ GLOBAL_LIST_INIT(amas_miner_modkits, list(
 	if(worker.pulling != chest)
 		brain.skip_until[REF(chest)] = world.time + 2 MINUTES
 		return
-	GLOB.amas_claimed_chests[chest] = TRUE
+	chest.amas_claimed = TRUE
 	worker.visible_message(span_notice("[worker] hooks onto [chest] to tow it home."))
 	brain.log_activity("Took [chest] in tow to bring back to the station.")
 	brain.note_progress("Took a necropolis chest in tow")
