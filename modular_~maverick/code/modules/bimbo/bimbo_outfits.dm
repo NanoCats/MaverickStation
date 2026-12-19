@@ -45,6 +45,8 @@ GLOBAL_LIST_INIT(bimbo_coded_outfits, typecacheof(list(
 	// Gloves
 	/obj/item/clothing/gloves/ba_cheerleader,
 	/obj/item/clothing/gloves/evening,
+	/obj/item/clothing/gloves/cat,
+	/obj/item/clothing/gloves/ring, // rings sit in the glove slot, and a bimbo keeps her jewelry
 	// Shoes
 	/obj/item/clothing/shoes/sneakers/ba_cheerleader,
 	/obj/item/clothing/shoes/fancy_heels,

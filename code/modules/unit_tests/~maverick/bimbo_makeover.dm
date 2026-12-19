@@ -153,6 +153,8 @@
 		/obj/item/clothing/under/costume/seifuku/red,
 		/obj/item/clothing/under/rank/security/security_bunnysuit,
 		/obj/item/clothing/head/playbunnyears/security,
+		/obj/item/clothing/gloves/cat,
+		/obj/item/clothing/gloves/ring/diamond,
 	)
 	for(var/path in kept)
 		var/obj/item/piece = allocate(path)
