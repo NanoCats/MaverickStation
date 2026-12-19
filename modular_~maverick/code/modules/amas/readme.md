@@ -31,6 +31,7 @@ A brain runs one body, a cyborg or an automaton. It has a list of task types in 
 - Engineering unit (cyborg): recharge at a cyborg charger, solar tracking, SMES setup, replace broken or burnt out lights, patrol.
 - Station engineer (automaton): same as the cyborg minus recharging. It starts with a light replacer and glass.
 - Janitor (automaton): mops messes within 12 tiles, otherwise patrols.
+- Cargo technician (automaton): drags arrived departmental crates (and sealed crates whose manifest names a single department) to a free custom MULEbot, loads them and presses Auto Deliver. Carries private order cases to the cargo lobby. The logistics watchdog sends one when crates or order cases pile up.
 - Medical doctor (automaton): treats crew in crit anywhere on the station, and hurt or bleeding crew who are in medbay. Treatment takes 5 seconds and heals a fixed amount, like a pack of gauze and a kit would.
 - Every other job (automaton): patrols its department, the halls and the common rooms.
 
@@ -39,6 +40,10 @@ A brain runs one body, a cyborg or an automaton. It has a list of task types in 
 Every brain keeps a short activity log and a "doing" line with the reason behind it. Ghosts and admins see the doing line when they examine a body. A target a body could not reach is given up on after a few tries, and a cancelled target is left alone for 5 minutes.
 
 To add a job: write its tasks, a brain that lists them, add the job to `GLOB.amas_job_brains`, and if AMAS should send it by itself, a watchdog that measures the function and names the brain in `dispatch_automaton_brain` (or `dispatch_unit_model` and `dispatch_brain` for a cyborg).
+
+### MULEbots
+
+The MULE itself is not AMAS. It is the custom MULEbot (`modular_~maverick/code/modules/mulebot_custom/`), which drives itself once its Auto Deliver button is pressed. The cargo automaton only loads it: a free MULE is idle, on, powered, empty, not emagged and has no player or pAI. Two automatons never pick the same MULE (`GLOB.amas_reserved_mules`).
 
 ### Staffing
 

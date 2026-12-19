@@ -34,3 +34,8 @@
 #define AMAS_TREATMENT_BLEED_REDUCTION 1
 /// The most automatons an admin can keep in one job from the control panel
 #define AMAS_MAX_HEADCOUNT 10
+
+// Where a crate sent off on a MULEbot stands
+#define AMAS_DELIVERY_SENT "Sent"
+#define AMAS_DELIVERY_STRANDED "Stranded"
+#define AMAS_DELIVERY_LEFT "Left for the crew"
