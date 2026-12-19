@@ -72,6 +72,35 @@
 	emitter.update_appearance()
 	TEST_ASSERT(!amas_in_beam(locate(start.x, start.y + 2, start.z)), "A beam was still marked after its emitter went off.")
 
+/// Snapshot 30 review: the beam marks are only traced again when a beam really changes, not every time an emitter is dragged or updates its look
+/datum/unit_test/amas_beam_refresh_cost
+
+/datum/unit_test/amas_beam_refresh_cost/Run()
+	var/turf/start = run_loc_floor_bottom_left
+	var/obj/machinery/power/emitter/emitter = allocate(/obj/machinery/power/emitter, start)
+	var/refreshes = SSamas.beam_refreshes
+	// A loose emitter updates its look every machine tick, and gets dragged around the room
+	for(var/i in 1 to 10)
+		emitter.update_appearance()
+	var/turf/next = locate(start.x + 1, start.y, start.z)
+	emitter.forceMove(next)
+	emitter.forceMove(start)
+	emitter.setDir(NORTH)
+	TEST_ASSERT_EQUAL(SSamas.beam_refreshes, refreshes, "The beam marks were traced again for an emitter with no beam.")
+	emitter.setDir(EAST)
+	emitter.set_anchored(TRUE)
+	emitter.welded = TRUE
+	emitter.active = TRUE
+	emitter.powered = TRUE
+	emitter.update_appearance()
+	TEST_ASSERT_EQUAL(SSamas.beam_refreshes, refreshes + 1, "Switching an emitter on did not trace its beam once.")
+	for(var/i in 1 to 10)
+		emitter.update_appearance()
+	TEST_ASSERT_EQUAL(SSamas.beam_refreshes, refreshes + 1, "A firing emitter that changed nothing had its beam traced again.")
+	TEST_NOTICE(src, "Beam refreshes this shift: [SSamas.beam_refreshes], [round(SSamas.beam_refresh_ms, 0.01)] ms in all. Emitter changes: [SSamas.beam_change_calls], [SSamas.beam_change_skipped] skipped.")
+	emitter.active = FALSE
+	emitter.update_appearance()
+
 /// Snapshot 25: a janitor left its work for an ordinary frog. Only creatures that can do real harm count.
 /datum/unit_test/amas_frog_not_hazard
 

@@ -12,7 +12,8 @@
 	for(var/datum/amas_acquisition/acquisition as anything in SSamas.wanted_acquisitions(DEPARTMENT_ENGINEERING))
 		wanted += acquisition.pack_type
 	TEST_ASSERT(/datum/supply_pack/engineering/colony_starter in wanted, "Engineering does not want the colonization kit with no RCF on the station.")
-	var/obj/machinery/rnd/production/colony_lathe/lathe = allocate(/obj/machinery/rnd/production/colony_lathe, run_loc_floor_bottom_left)
+	// The test floor is not a station level, so the RCF goes on the station
+	var/obj/machinery/rnd/production/colony_lathe/lathe = allocate(/obj/machinery/rnd/production/colony_lathe, get_turf(GLOB.ore_silo_default) || get_safe_random_station_turf())
 	TEST_ASSERT(!length(SSamas.wanted_acquisitions(DEPARTMENT_ENGINEERING)), "Engineering still wants the colonization kit with an RCF on the station.")
 	qdel(lathe)
 	var/list/security_wants = list()
@@ -48,9 +49,16 @@
 	var/obj/item/flatpacked_machine/pack = new(crate)
 	allocated += pack
 	var/datum/job/engineer_job = SSjob.get_job_type(/datum/job/station_engineer)
-	var/mob/living/carbon/human/engineer = create_amas_automaton(kit_spot, engineer_job)
+	// The engineer stands beside the crate, the way it walks up to one
+	var/turf/beside = kit_spot
+	for(var/direction in GLOB.cardinals)
+		var/turf/next = get_step(kit_spot, direction)
+		if(isopenturf(next) && !next.is_blocked_turf(TRUE))
+			beside = next
+			break
+	var/mob/living/carbon/human/engineer = create_amas_automaton(beside, engineer_job)
 	allocated += engineer
-	var/datum/amas_brain/engineering/automaton/brain = new(engineer, kit_spot, null, engineer_job)
+	var/datum/amas_brain/engineering/automaton/brain = new(engineer, beside, null, engineer_job)
 	brain.paused = TRUE
 	var/datum/amas_task/deploy_rcf/task = new(brain)
 	TEST_ASSERT(task.pick_target(), "No engineer goes for the colonization kit delivered to engineering.")
