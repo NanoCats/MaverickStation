@@ -658,17 +658,28 @@ GLOBAL_LIST_EMPTY(amas_emitter_rooms)
 			return TRUE
 	return FALSE
 
+#ifdef UNIT_TESTS
+GLOBAL_VAR_INIT(amas_test_engine_power_cut, FALSE)
+#endif
+
 /// Set by the engine tests to cut the engine's power, the way a station starts some shifts with flat SMES
 GLOBAL_VAR_INIT(amas_test_engine_power_cut, FALSE)
 
 /// For the engine tests, which run many steps in one tick: makes what AMAS remembers about the engine that much older
 /datum/controller/subsystem/amas/proc/engine_test_pass_time(amount)
-	return
+	for(var/thing in engine_fetched)
+		var/list/record = engine_fetched[thing]
+		record[4] -= amount
 
 /// Whether a tile's cable reaches a powernet that has power in it
 /proc/amas_has_live_cable(turf/spot)
 	if(GLOB.amas_test_engine_power_cut)
 		return FALSE
+#ifdef UNIT_TESTS
+	// A test can cut the engine's power, the way a station starts some shifts with flat SMES
+	if(GLOB.amas_test_engine_power_cut)
+		return FALSE
+#endif
 	for(var/obj/structure/cable/cable in spot)
 		if(!(cable.cable_layer & CABLE_LAYER_2) || isnull(cable.powernet))
 			continue
@@ -789,6 +800,8 @@ GLOBAL_VAR_INIT(amas_test_engine_power_cut, FALSE)
 	var/list/engine_atmos
 	/// For a swap step: what the pump we work on gets replaced with
 	var/swap_to
+	/// The emitter or reflector we are hauling is going back where we found it, not into the layout
+	var/putting_back = FALSE
 
 /datum/amas_task/start_engine/Destroy()
 	crystal = null
@@ -837,7 +850,7 @@ GLOBAL_VAR_INIT(amas_test_engine_power_cut, FALSE)
 	return !QDELETED(crystal)
 
 /datum/amas_task/start_engine/action_key()
-	return "[step]|[REF(target)]|[REF(firing_spot)]|[firing_dir]|[REF(reflector_spot)]|[turn_to]|[REF(port_for_canister)]"
+	return "[step]|[REF(target)]|[REF(firing_spot)]|[firing_dir]|[REF(reflector_spot)]|[turn_to]|[REF(port_for_canister)]|[putting_back]"
 
 /datum/amas_task/start_engine/describe()
 	switch(step)
@@ -1004,8 +1017,12 @@ GLOBAL_VAR_INIT(amas_test_engine_power_cut, FALSE)
 	for(var/turf/spot as anything in spots)
 		if(locate(/obj/machinery/power/emitter) in spot)
 			spots -= spot
+	// Anything we moved that no beam on the crystal uses, and no planned firing spot needs, goes back where it was
+	var/atom/movable/stray = SSamas.engine_stray_placement(crystal, aimed, spots, bounced)
+	if(stray)
+		return put_back(stray)
 	if(QDELETED(hauled) || hauled.welded || !amas_in_engine(hauled) || (hauled in aimed))
-		hauled = find_loose_emitter(aimed)
+		hauled = find_loose_emitter(aimed, spots)
 	if(isnull(hauled))
 		return null
 	// A spot already chosen is kept while it still works, so the plan does not flip between two near equal spots
@@ -1016,6 +1033,9 @@ GLOBAL_VAR_INIT(amas_test_engine_power_cut, FALSE)
 			firing_spot = layout[1]
 			firing_dir = spots[firing_spot]
 	if(isnull(firing_spot))
+		// A reflector set down earlier still waits for an emitter: no second one until it is fed or put back
+		if(SSamas.engine_unfed_reflector(crystal, aimed))
+			return null
 		return plan_reflector_haul(aimed)
 	var/list/reflector_plan = bounced[firing_spot]
 	if(reflector_plan && !isnull(reflector_plan[3]))
@@ -1153,6 +1173,51 @@ GLOBAL_VAR_INIT(amas_test_engine_power_cut, FALSE)
 	var/engine_layout_at = 0
 
 /// Moves a loose reflector to where it gives the emitters a new angle on the crystal
+/**
+ * Puts back an emitter or reflector we moved that nothing uses now: fetch it, then set it down where it was, facing the
+ * way it faced, bolted as it was. If that tile is taken, the closest clear one in the emitter room.
+ */
+/datum/amas_task/start_engine/proc/put_back(atom/movable/thing)
+	putting_back = TRUE
+	var/turf/home = SSamas.engine_home_spot(thing, crystal)
+	if(isnull(home))
+		putting_back = FALSE
+		SSamas.engine_placed -= thing
+		return null
+	if(istype(thing, /obj/machinery/power/emitter))
+		hauled = thing
+		firing_spot = home
+		if(brain.body.pulling == thing)
+			return set_step(ENGINE_STEP_PLACE_EMITTER, home)
+		return set_step(ENGINE_STEP_FETCH_EMITTER, thing)
+	hauled_reflector = thing
+	reflector_spot = home
+	if(brain.body.pulling == thing)
+		return set_step(ENGINE_STEP_PLACE_REFLECTOR, home)
+	return set_step(ENGINE_STEP_FETCH_REFLECTOR, thing)
+
+/// Sets something we are putting back down where it came from, as it was
+/datum/amas_task/start_engine/proc/finish_put_back(mob/living/worker, atom/movable/thing)
+	putting_back = FALSE
+	var/list/record = SSamas.engine_placed[thing] || SSamas.engine_fetched[thing]
+	var/turf/home = SSamas.engine_home_spot(thing, crystal)
+	if(QDELETED(thing) || isnull(home) || isnull(record))
+		return
+	worker.stop_pulling()
+	thing.forceMove(home)
+	if(istype(thing, /obj/machinery/power/emitter))
+		thing.setDir(record[2])
+	else
+		var/obj/structure/reflector/reflector = thing
+		reflector.set_angle(record[2])
+	thing.set_anchored(record[3])
+	SSamas.engine_placed -= thing
+	SSamas.engine_fetched -= thing
+	SSamas.engine_put_back[thing] = world.time
+	playsound(thing, 'sound/items/tools/ratchet.ogg', 40, TRUE)
+	worker.visible_message(span_notice("[worker] puts [thing] back where it was. Nothing needs it there."))
+	brain.log_activity("Put [thing] back where it was in [get_area_name(thing, TRUE)]: no beam on [crystal] uses it.")
+
 /datum/amas_task/start_engine/proc/plan_reflector_haul(list/aimed)
 	if(QDELETED(hauled_reflector) || hauled_reflector.anchored || !amas_in_engine(hauled_reflector))
 		hauled_reflector = find_loose_reflector(aimed)
@@ -1176,17 +1241,24 @@ GLOBAL_VAR_INIT(amas_test_engine_power_cut, FALSE)
 	for(var/obj/structure/reflector/reflector in range(AMAS_ENGINE_RANGE, get_turf(crystal)))
 		if(!istype(reflector, reflector_type) || !reflector.finished || reflector.anchored || !reflector.can_rotate || reflector.admin || used[reflector])
 			continue
+		if(SSamas.engine_put_back[reflector] && world.time < SSamas.engine_put_back[reflector] + AMAS_ENGINE_PUT_BACK_WAIT)
+			continue
 		if(get_area(reflector) == chamber || !amas_in_engine(reflector))
 			continue
 		if(isnull(best) || get_dist(brain.body, reflector) < get_dist(brain.body, best))
 			best = reflector
 	return best
 
-/// The closest emitter in the engine that is not bolted down and not already firing at the crystal
-/datum/amas_task/start_engine/proc/find_loose_emitter(list/aimed)
+/**
+ * The closest emitter in the engine that is not bolted down and not already firing at the crystal. One already on a
+ * firing spot and facing the way that spot needs, like one waiting for its reflector to be turned, stays where it is.
+ */
+/datum/amas_task/start_engine/proc/find_loose_emitter(list/aimed, list/spots)
 	var/obj/machinery/power/emitter/best
 	for(var/obj/machinery/power/emitter/emitter as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/emitter))
 		if(emitter.welded || (emitter in aimed) || emitter.z != crystal.z || get_dist(emitter, crystal) > AMAS_ENGINE_RANGE || !amas_in_engine(emitter))
+			continue
+		if(emitter.anchored && spots && amas_on_firing_spot(emitter, spots, crystal))
 			continue
 		if(isnull(best) || get_dist(brain.body, emitter) < get_dist(brain.body, best))
 			best = emitter
@@ -1304,19 +1376,29 @@ GLOBAL_VAR_INIT(amas_test_engine_power_cut, FALSE)
 			var/obj/machinery/power/emitter/emitter = target
 			if(emitter.welded)
 				return
+			SSamas.note_engine_fetch(emitter, emitter.dir)
 			emitter.set_anchored(FALSE)
 			worker.start_pulling(emitter)
 		if(ENGINE_STEP_FETCH_REFLECTOR)
 			var/obj/structure/reflector/reflector = target
-			if(reflector.anchored)
+			// Only one we set down ourselves gets unbolted again, to put it back
+			if(reflector.anchored && !(putting_back && SSamas.engine_placed[reflector]))
 				return
+			SSamas.note_engine_fetch(reflector, reflector.rotation_angle)
+			reflector.set_anchored(FALSE)
 			worker.start_pulling(reflector)
 		if(ENGINE_STEP_PLACE_REFLECTOR)
+			if(putting_back)
+				finish_put_back(worker, hauled_reflector)
+				hauled_reflector = null
+				reflector_spot = null
+				return
 			if(QDELETED(hauled_reflector) || hauled_reflector.anchored || !reflector_spot || !amas_reflector_spot_free(reflector_spot, get_area(crystal), list()))
 				return
 			worker.stop_pulling()
 			hauled_reflector.forceMove(reflector_spot)
 			hauled_reflector.set_anchored(TRUE)
+			SSamas.note_engine_placed(hauled_reflector)
 			playsound(hauled_reflector, 'sound/items/tools/ratchet.ogg', 50, TRUE)
 			worker.visible_message(span_notice("[worker] bolts [hauled_reflector] down with a clear line on [crystal]."))
 			brain.log_activity("Set a reflector down on an angle to [crystal] in [get_area_name(hauled_reflector, TRUE)].")
@@ -1334,12 +1416,18 @@ GLOBAL_VAR_INIT(amas_test_engine_power_cut, FALSE)
 			brain.log_activity("Turned a reflector to [turn_to] degrees to bounce an emitter onto [crystal].")
 			turn_to = null
 		if(ENGINE_STEP_PLACE_EMITTER)
+			if(putting_back)
+				finish_put_back(worker, hauled)
+				hauled = null
+				firing_spot = null
+				return
 			if(QDELETED(hauled) || hauled.welded || !firing_spot || !amas_emitter_spot_clear(firing_spot))
 				return
 			worker.stop_pulling()
 			hauled.forceMove(firing_spot)
 			hauled.setDir(firing_dir)
 			hauled.set_anchored(TRUE)
+			SSamas.note_engine_placed(hauled)
 			playsound(hauled, 'sound/items/tools/ratchet.ogg', 50, TRUE)
 			worker.visible_message(span_notice("[worker] bolts [hauled] down, aimed at [crystal]."))
 			brain.log_activity("Set up an emitter on [crystal] in [get_area_name(hauled, TRUE)].")
@@ -1377,6 +1465,98 @@ GLOBAL_VAR_INIT(amas_test_engine_power_cut, FALSE)
 				return
 			emitter.investigate_log("turned on by AMAS ([worker.real_name]) as emitter [firing + 1] on the supermatter", INVESTIGATE_ENGINE)
 			brain.log_activity("Brought another emitter onto the supermatter: [firing + 1] firing.")
+
+/// Whether an emitter stands on a planned firing spot, facing the way that spot needs
+/proc/amas_on_firing_spot(obj/machinery/power/emitter/emitter, list/spots, obj/machinery/power/supermatter_crystal/crystal)
+	var/turf/spot = get_turf(emitter)
+	return spots[spot] == emitter.dir
+
+/**
+ * What AMAS moved around the engine, so it can put back anything it moved for nothing.
+ * Fetched: where each emitter or reflector stood before we first moved it, as list(turf, facing, anchored).
+ * Placed: the same record, for the ones we then set down in the layout.
+ */
+/datum/controller/subsystem/amas
+	var/list/engine_fetched = list()
+	var/list/engine_placed = list()
+	/// Reflectors we put back because nothing could use them, with when, so we do not set them down again straight away
+	var/list/engine_put_back = list()
+
+/// Notes where something stood before we first moved it. A second move keeps the first record.
+/datum/controller/subsystem/amas/proc/note_engine_fetch(atom/movable/thing, facing)
+	if(engine_fetched[thing] || engine_placed[thing])
+		return
+	engine_fetched[thing] = list(get_turf(thing), facing, thing.anchored, world.time)
+
+/// Notes something we set down in the layout
+/datum/controller/subsystem/amas/proc/note_engine_placed(atom/movable/thing)
+	var/list/record = engine_fetched[thing] || engine_placed[thing]
+	engine_fetched -= thing
+	engine_placed[thing] = record || list(null, istype(thing, /obj/machinery/power/emitter) ? thing.dir : 0, FALSE, world.time)
+
+/// Where something we moved goes back to: where it stood, or the closest clear tile in the emitter room to it
+/datum/controller/subsystem/amas/proc/engine_home_spot(atom/movable/thing, obj/machinery/power/supermatter_crystal/crystal)
+	var/list/record = engine_placed[thing] || engine_fetched[thing]
+	var/turf/home = record?[1]
+	if(isnull(home))
+		return null
+	var/area/chamber = get_area(crystal)
+	if(get_turf(thing) == home)
+		return home
+	if(amas_emitter_spot_clear(home) && !(locate(/obj/machinery/power/emitter) in home) && !(locate(/obj/structure/reflector) in home))
+		return home
+	for(var/turf/spot as anything in RANGE_TURFS(3, home))
+		if(amas_reflector_spot_free(spot, chamber, list()))
+			return spot
+	return null
+
+/**
+ * Something we set down in the layout that no beam on the crystal uses and no planned firing spot needs: a reflector
+ * nobody can feed, or an emitter aimed at nothing. Null if everything we placed is in use or still planned.
+ */
+/datum/controller/subsystem/amas/proc/engine_stray_placement(obj/machinery/power/supermatter_crystal/crystal, list/aimed, list/spots, list/bounced)
+	if(!length(engine_placed))
+		return null
+	var/list/used = list()
+	amas_beam_tiles(aimed, crystal, used)
+	// Reflectors a planned spot still feeds through, and the spots planned
+	var/list/planned_reflectors = list()
+	for(var/turf/spot as anything in bounced)
+		var/list/plan = bounced[spot]
+		var/obj/machinery/power/emitter/there = amas_emitter_on_spot(spot, plan[1])
+		if(there || !isnull(amas_cable_run_to(spot)))
+			planned_reflectors[plan[2]] = TRUE
+	for(var/atom/movable/thing as anything in engine_placed.Copy())
+		if(QDELETED(thing) || !amas_in_engine(thing))
+			engine_placed -= thing
+			continue
+		if(istype(thing, /obj/machinery/power/emitter))
+			var/obj/machinery/power/emitter/emitter = thing
+			if((emitter in aimed) || emitter.welded || amas_on_firing_spot(emitter, spots, crystal) || bounced[get_turf(emitter)])
+				continue
+			return emitter
+		if(used[thing] || planned_reflectors[thing])
+			continue
+		return thing
+	// Something we picked up and never set down in the layout, like when the job was cut short mid-haul
+	for(var/atom/movable/thing as anything in engine_fetched.Copy())
+		var/list/record = engine_fetched[thing]
+		if(QDELETED(thing) || !amas_in_engine(thing) || get_turf(thing) == record[1])
+			engine_fetched -= thing
+			continue
+		if(thing.pulledby || world.time - record[4] < AMAS_ENGINE_HAUL_GRACE || used[thing] || (thing in aimed))
+			continue
+		return thing
+	return null
+
+/// A reflector we set down that no beam on the crystal goes through yet
+/datum/controller/subsystem/amas/proc/engine_unfed_reflector(obj/machinery/power/supermatter_crystal/crystal, list/aimed)
+	var/list/used = list()
+	amas_beam_tiles(aimed, crystal, used)
+	for(var/obj/structure/reflector/reflector in engine_placed)
+		if(!QDELETED(reflector) && !used[reflector])
+			return reflector
+	return null
 
 /// Whether a canister holds nitrogen to cool the engine with
 /proc/amas_is_nitrogen_canister(obj/machinery/portable_atmospherics/canister/canister)
