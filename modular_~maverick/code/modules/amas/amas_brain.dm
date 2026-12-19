@@ -50,6 +50,11 @@
 	var/obj/structure/chair/departure_seat
 	/// Jobs given up on since we last went idle because we could not reach them
 	var/abandoned_tasks = 0
+	/// Shift tallies, for the debugger and test runs: tasks taken, jobs worked, targets given up on, tasks given up on
+	var/tasks_taken = 0
+	var/jobs_done = 0
+	var/give_ups_total = 0
+	var/tasks_abandoned_total = 0
 	/// The department this body works for, by name. Used for department pauses and the panel filter.
 	var/department = DEPARTMENT_UNASSIGNED
 	/// Area types this body keeps to between jobs, like a doctor staying in medbay. Null roams the halls and its department.
@@ -458,6 +463,7 @@
 		INVOKE_ASYNC(src, PROC_REF(do_timed_job), current_task)
 		return
 	current_task.do_job(body)
+	jobs_done++
 	if(!current_task.continuous)
 		finish_task()
 
@@ -480,6 +486,7 @@
 			log_activity("Plan changed while working: now [task.describe()].")
 			return
 		task.do_job(body)
+		jobs_done++
 		// A job in stages, like carrying a body, keeps going until it is no longer needed
 		if(task.continuous && task.still_needed())
 			// Moving on to a new stage is progress for a job made of different stages, never the same stage again
@@ -814,8 +821,10 @@
 	give_up_times += world.time
 	if(length(give_up_times) > 20)
 		give_up_times.Cut(1, 2)
+	give_ups_total++
 	if(current_task?.target == target)
 		abandoned_tasks++
+		tasks_abandoned_total++
 		end_task()
 	give_ups_in_a_row++
 	if(give_ups_in_a_row >= AMAS_STRANDED_GIVE_UPS)
@@ -826,24 +835,101 @@
 	var/list/unreachable_areas = list()
 	/// Recent give-ups by area: a list of the count and when the last one was
 	var/list/area_give_ups = list()
+	/// For a room skipped because every way in is shut: its ways in, as list(outside, inside) pairs, by area
+	var/list/shut_room_entrances = list()
+	/// When to look at a shut room's ways in again, by area
+	var/list/shut_room_recheck_at = list()
 
 /**
- * Giving up on a second target in the same room soon after the first means the room itself is out of reach, like one
- * behind a barricade or a door we have no access to. The whole room is skipped for as long as the target was, so the
- * unit does not try each tile behind the same blocked way in, one after another.
+ * Giving up on a second target in the same room soon after the first asks why. The answer decides what we skip:
+ * - The room has a way in we can use: the targets were the problem, like things behind a window or in a machine, or
+ *   something was in the way for a moment. Only those targets are skipped, as they already are.
+ * - Every way in is shut to us, like bolted, welded, barricaded or out of our access: the room is skipped until one of
+ *   them opens, which we look at every so often.
+ * - The room has no way in at all: it is skipped for as long as the target was.
  */
 /datum/amas_brain/proc/note_area_give_up(atom/target, wait)
 	var/area/place = get_area(target)
-	if(isnull(place))
+	if(isnull(place) || get_area(body) == place)
 		return
 	var/list/entry = area_give_ups[place]
 	var/count = (entry && world.time - entry[2] <= AMAS_AREA_GIVE_UP_WINDOW) ? entry[1] + 1 : 1
 	area_give_ups[place] = list(count, world.time)
 	if(count < AMAS_AREA_GIVE_UPS)
 		return
-	unreachable_areas[place] = max(unreachable_areas[place], world.time + wait)
-	log_activity("Could not get into [get_area_name(place, TRUE)] twice running. Leaving the whole room for [DisplayTimeText(wait)].")
-	log_game("AMAS: [body.real_name] could not get into [place] at [AREACOORD(target)] and leaves the whole room for [DisplayTimeText(wait)].")
+	var/turf/target_turf = get_turf(target)
+	var/list/entrances = amas_room_entrances(place, target_turf.z)
+	if(!length(entrances))
+		unreachable_areas[place] = max(unreachable_areas[place], world.time + wait)
+		log_activity("[get_area_name(place, TRUE)] has no way in. Leaving the whole room for [DisplayTimeText(wait)].")
+		log_game("AMAS: [body.real_name] found no way into [place] at [AREACOORD(target)] and leaves it for [DisplayTimeText(wait)].")
+		return
+	if(room_open_to_us(entrances))
+		log_activity("Gave up on two things in [get_area_name(place, TRUE)], but the room has a way in. Skipping only those.")
+		return
+	unreachable_areas[place] = INFINITY
+	shut_room_entrances[place] = entrances
+	shut_room_recheck_at[place] = world.time + AMAS_SHUT_ROOM_RECHECK
+	log_activity("Every way into [get_area_name(place, TRUE)] is shut to me. Leaving the room until one opens.")
+	log_game("AMAS: [body.real_name] found every way into [place] shut at [AREACOORD(target)] and leaves it until one opens.")
+
+/// Whether we could walk into a room through at least one of its ways in, by the route finder's own rules
+/datum/amas_brain/proc/room_open_to_us(list/entrances)
+	var/datum/can_pass_info/pass_info = new(body, get_path_access())
+	for(var/list/entrance as anything in entrances)
+		var/turf/outside = entrance[1]
+		var/turf/inside = entrance[2]
+		if(outside.density || inside.density || outside.LinkBlockedWithAccess(inside, pass_info))
+			continue
+		// A door on the outside tile has to let us onto that tile too
+		for(var/direction in GLOB.cardinals)
+			var/turf/before = get_step(outside, direction)
+			if(before && before != inside && get_area(before) != get_area(inside) && !before.density && !before.LinkBlockedWithAccess(outside, pass_info))
+				return TRUE
+	return FALSE
+
+/// Whether a skipped room is still skipped. A room skipped because its ways in were shut opens again once one is open.
+/datum/amas_brain/proc/area_still_skipped(area/place)
+	if(unreachable_areas[place] <= world.time)
+		unreachable_areas -= place
+		return FALSE
+	var/list/entrances = shut_room_entrances[place]
+	if(isnull(entrances) || world.time < shut_room_recheck_at[place])
+		return TRUE
+	if(!room_open_to_us(entrances))
+		shut_room_recheck_at[place] = world.time + AMAS_SHUT_ROOM_RECHECK
+		return TRUE
+	unreachable_areas -= place
+	shut_room_entrances -= place
+	shut_room_recheck_at -= place
+	area_give_ups -= place
+	log_activity("A way into [get_area_name(place, TRUE)] is open again.")
+	return FALSE
+
+/// The ways into a room on a level: each pair of a floor tile outside the room and the room tile next to it
+/proc/amas_room_entrances(area/place, z_level)
+	. = list()
+	for(var/turf/inside as anything in place.get_turfs_by_zlevel(z_level))
+		if(inside.density)
+			continue
+		for(var/direction in GLOB.cardinals)
+			var/turf/outside = get_step(inside, direction)
+			if(outside && !outside.density && get_area(outside) != place)
+				. += list(list(outside, inside))
+
+/**
+ * An emergency wipes the slate: an evacuation is no time to keep skipping rooms and things because of a few failed
+ * routes earlier in the shift. Whatever really is out of reach fails again and is skipped again.
+ */
+/datum/amas_brain/proc/forget_routine_skips()
+	unreachable.Cut()
+	skip_until.Cut()
+	unreachable_areas.Cut()
+	area_give_ups.Cut()
+	shut_room_entrances.Cut()
+	shut_room_recheck_at.Cut()
+	give_ups_in_a_row = 0
+	stranded_until = 0
 
 /// How many times we gave up on something in the last 30 seconds
 /datum/amas_brain/proc/recent_give_ups()
@@ -872,7 +958,7 @@
 	// A room whose way in we could not get through, like one barricaded shut, is skipped whole for a while
 	if(length(unreachable_areas))
 		var/area/place = get_area(target)
-		if(place && unreachable_areas[place] > world.time)
+		if(place && unreachable_areas[place] && area_still_skipped(place))
 			return FALSE
 	var/skip_time = skip_until[REF(target)]
 	return isnull(skip_time) || world.time >= skip_time
@@ -1059,6 +1145,7 @@
 
 /// Called when we take a job on our own. A big job is called out on the department radio, once per job, the way an engineer says "I've got the SM".
 /datum/amas_brain/proc/took_task(datum/amas_task/task)
+	tasks_taken++
 	pending_callout = null
 	task_started_at = world.time
 	if(isnull(task.callout_line()))

@@ -275,11 +275,18 @@ GLOBAL_LIST_INIT(amas_infirmary_fittings, typecacheof(list(
  * Called every tick after the danger scans. While the shuttle is docked, anything we were doing that can wait
  * makes way for getting aboard. A fight, an arrest or a patient on the shuttle carries on.
  */
+/datum/amas_brain
+	/// The shuttle whose arrival wiped our routine skips, so it happens once per evacuation
+	var/evac_skips_cleared_for
+
 /datum/amas_brain/proc/check_evac()
 	var/obj/docking_port/mobile/emergency/shuttle = evac_shuttle()
 	if(isnull(shuttle))
 		evac_problem = null
 		return
+	if(evac_skips_cleared_for != REF(shuttle))
+		evac_skips_cleared_for = REF(shuttle)
+		forget_routine_skips()
 	if(current_task?.evac_ok(shuttle) || world.time < next_evac_search)
 		return
 	var/datum/amas_task/board_evac/boarding = new(src)

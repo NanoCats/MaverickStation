@@ -47,6 +47,38 @@
 		if(!beam_hazards[spot])
 			beam_hazards[spot] = new /obj/effect/abstract/amas_beam_hazard(spot)
 
+/**
+ * An emitter changed: turned on or off, gained or lost power, was turned, moved, bolted or unbolted. The marks are
+ * brought up to date at once, so no unit routes through a beam that just went live. The timer in watch_beams() still
+ * runs, for what an emitter cannot tell us, like a wall built across a beam.
+ */
+/datum/controller/subsystem/amas/proc/beams_changed()
+	if(!initialized)
+		return
+	watch_beams()
+
+// Each of these is how an emitter's beam starts, stops or moves. On, off and power all go through update_appearance().
+/obj/machinery/power/emitter/update_appearance(updates)
+	. = ..()
+	SSamas.beams_changed()
+
+/obj/machinery/power/emitter/setDir(newdir)
+	. = ..()
+	SSamas.beams_changed()
+
+/obj/machinery/power/emitter/set_anchored(anchorvalue)
+	. = ..()
+	SSamas.beams_changed()
+
+/obj/machinery/power/emitter/Moved(atom/old_loc, movement_dir, forced, list/old_locs, momentum_change = TRUE)
+	. = ..()
+	SSamas.beams_changed()
+
+/obj/machinery/power/emitter/Destroy()
+	. = ..()
+	// Still listed as a machine until it is gone
+	addtimer(CALLBACK(SSamas, TYPE_PROC_REF(/datum/controller/subsystem/amas, beams_changed)), 1)
+
 /// Whether a live emitter beam crosses this tile
 /proc/amas_in_beam(atom/spot)
 	return !!SSamas.beam_hazards[get_turf(spot)]

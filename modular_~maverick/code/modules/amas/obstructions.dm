@@ -491,8 +491,8 @@
  * interlock will not fire where the hole would let air out.
  */
 /obj/item/breaching_charge
-	name = "S-4"
-	desc = "An S-4 breaching charge: a small orange shaped charge. It knocks a hole through a plain wall, a window or a barricade, and little else. Its interlock needs a security ID, and it will not fire with vacuum behind the target."
+	name = "S-4 charge"
+	desc = "A safety-orange charge colloquially dubbed \"Sec-Four\" by Nanotrasen security personnel and designed with minimum corporate liability in mind. A little bulkier and weaker than its illicit counterparts, it requires security access to arm. All usage is logged by Nanotrasen."
 	icon = 'modular_~maverick/icons/obj/weapons/breaching_charge.dmi'
 	icon_state = "charge"
 	inhand_icon_state = "breaching_charge"
@@ -501,10 +501,19 @@
 	w_class = WEIGHT_CLASS_NORMAL
 	req_access = list(ACCESS_SECURITY)
 	custom_materials = list(/datum/material/plasma = SHEET_MATERIAL_AMOUNT, /datum/material/titanium = HALF_SHEET_MATERIAL_AMOUNT)
+	verb_say = "beeps"
+	verb_ask = "beeps"
+	verb_exclaim = "beeps"
+	verb_yell = "beeps"
 	/// How long from planting to the blast
 	var/fuse = 5 SECONDS
 	/// The tile the blast is aimed at. A charge on a wall or window sits on the tile in front of it.
 	var/turf/breach_spot
+
+/obj/item/breaching_charge/examine(mob/user)
+	. = ..()
+	. += span_notice("A conspicuous sticker depicts a table contained within a not allowed symbol.")
+	. += span_notice("You know what they say. If there's a sign, there's a story.")
 
 /obj/item/breaching_charge/Destroy()
 	breach_spot = null
@@ -533,6 +542,7 @@
 		user.temporarilyRemoveItemFromInventory(src)
 		user.visible_message(span_warning("[user] plants [src] on [isclosedturf(spot) ? spot : "[get_area_name(spot)]"]!"))
 		log_bomber(user, "planted", src, "at [AREACOORD(spot)]")
+		report_arming(user, spot)
 	forceMove(set_on)
 	anchored = TRUE
 	if(set_on != spot)
@@ -542,6 +552,16 @@
 	icon_state = "charge_planted"
 	playsound(src, 'sound/items/weapons/armbomb.ogg', 50, TRUE)
 	addtimer(CALLBACK(src, PROC_REF(detonate)), fuse)
+
+/// Logs the arming with Nanotrasen: the charge beeps on the security channel what it is on, who armed it and when it goes
+/obj/item/breaching_charge/proc/report_arming(mob/living/user, turf/spot)
+	var/who = user.name
+	if(ishuman(user))
+		var/mob/living/carbon/human/person = user
+		who = person.get_authentification_name()
+	var/list/targets = amas_breach_targets(spot)
+	var/atom/on = length(targets) ? targets[1] : spot
+	SSamas.security_radio(src, "Charge planted on \the [on] by [who]. Detonation in [round(fuse / (1 SECONDS))] seconds. Please stand clear.")
 
 /obj/item/breaching_charge/proc/detonate()
 	var/turf/spot = breach_spot || get_turf(src)
@@ -562,8 +582,8 @@
 	qdel(src)
 
 /datum/design/breaching_charge
-	name = "S-4 Breaching Charge"
-	desc = "A small orange shaped charge for breaching plain walls, windows and barricades. Only a security ID arms it."
+	name = "S-4 Charge"
+	desc = "A safety-orange breaching charge for plain walls, windows and barricades. Only a security ID arms it."
 	build_type = PROTOLATHE
 	materials = list(/datum/material/plasma = SHEET_MATERIAL_AMOUNT, /datum/material/titanium = HALF_SHEET_MATERIAL_AMOUNT)
 	build_path = /obj/item/breaching_charge
@@ -575,3 +595,25 @@
 /datum/techweb_node/riot_supression/New()
 	unlocked_designs += /datum/design/breaching_charge
 	return ..()
+
+/// A satchel of S-4 charges, as cargo sells it
+/obj/item/storage/backpack/satchel/eng/breaching_charges
+	name = "S-4 satchel"
+	desc = "A safety-orange satchel packed with S-4 charges. A form on the flap reminds you that all usage is logged by Nanotrasen."
+
+// Ten charges, like the Syndicate's bag of C-4. The S-4 is bulkier, so this satchel holds more than most.
+/obj/item/storage/backpack/satchel/eng/breaching_charges/Initialize(mapload)
+	. = ..()
+	atom_storage.max_total_storage = max(atom_storage.max_total_storage, WEIGHT_CLASS_NORMAL * 10)
+
+/obj/item/storage/backpack/satchel/eng/breaching_charges/PopulateContents()
+	for(var/i in 1 to 10)
+		new /obj/item/breaching_charge(src)
+
+// Priced like the Syndicate's bag of ten C-4: 5 telecrystals, where 3 telecrystals buy a briefcase of 5000 credits
+/datum/supply_pack/security/armory/breaching_charges
+	name = "S-4 Charge Satchel"
+	desc = "Contains a satchel of ten S-4 charges for breaching plain walls, windows and barricades. Each needs security access to arm."
+	cost = CARGO_CRATE_VALUE * 42
+	contains = list(/obj/item/storage/backpack/satchel/eng/breaching_charges)
+	crate_name = "S-4 charge crate"
