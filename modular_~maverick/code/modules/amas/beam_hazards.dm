@@ -20,6 +20,16 @@
 /datum/controller/subsystem/amas
 	/// Tiles a live emitter beam crosses right now, each with its mark
 	var/list/beam_hazards = list()
+	/// How many times the beam marks were worked out this shift, and how long that took in all, in milliseconds
+	var/beam_refreshes = 0
+	var/beam_refresh_ms = 0
+	/// How many emitter changes asked for a refresh, and how many of those changed nothing a beam cares about
+	var/beam_change_calls = 0
+	var/beam_change_skipped = 0
+
+/obj/machinery/power/emitter
+	/// What our beam looked like at the last refresh: where it starts and which way, or null with no beam
+	var/amas_beam_state
 
 /// Every tile a live emitter beam crosses right now
 /proc/amas_live_beam_tiles()
@@ -37,6 +47,8 @@
 
 /// Brings the beam marks up to date. Runs every AMAS_BEAM_WATCH_TIME, and only touches tiles that changed.
 /datum/controller/subsystem/amas/proc/watch_beams()
+	var/started = TICK_USAGE
+	beam_refreshes++
 	var/list/now = amas_live_beam_tiles()
 	for(var/turf/spot as anything in beam_hazards)
 		if(now[spot])
@@ -46,6 +58,9 @@
 	for(var/turf/spot as anything in now)
 		if(!beam_hazards[spot])
 			beam_hazards[spot] = new /obj/effect/abstract/amas_beam_hazard(spot)
+	for(var/obj/machinery/power/emitter/emitter as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/emitter))
+		emitter.amas_beam_state = emitter.amas_current_beam_state()
+	beam_refresh_ms += TICK_USAGE_TO_MS(started)
 
 /**
  * An emitter changed: turned on or off, gained or lost power, was turned, moved, bolted or unbolted. The marks are
@@ -57,22 +72,41 @@
 		return
 	watch_beams()
 
+/// Where our beam starts and which way it goes, or null when we fire no beam
+/obj/machinery/power/emitter/proc/amas_current_beam_state()
+	if(!active || !powered || !anchored || !(dir in GLOB.cardinals) || !isturf(loc))
+		return null
+	return "[dir]|[REF(loc)]"
+
+/**
+ * Something about us changed. The beam marks are only worked out again when our own beam started, stopped or moved,
+ * or when we moved through a live beam, which we might now block or free. An unwelded emitter updates its look on
+ * every machine tick, and dragging one fires this on every step, so without the check the whole station's beams were
+ * traced again each time for nothing.
+ */
+/obj/machinery/power/emitter/proc/amas_beam_check(turf/old_turf)
+	SSamas.beam_change_calls++
+	if(amas_current_beam_state() == amas_beam_state && !SSamas.beam_hazards[get_turf(src)] && !(old_turf && SSamas.beam_hazards[old_turf]))
+		SSamas.beam_change_skipped++
+		return
+	SSamas.beams_changed()
+
 // Each of these is how an emitter's beam starts, stops or moves. On, off and power all go through update_appearance().
 /obj/machinery/power/emitter/update_appearance(updates)
 	. = ..()
-	SSamas.beams_changed()
+	amas_beam_check()
 
 /obj/machinery/power/emitter/setDir(newdir)
 	. = ..()
-	SSamas.beams_changed()
+	amas_beam_check()
 
 /obj/machinery/power/emitter/set_anchored(anchorvalue)
 	. = ..()
-	SSamas.beams_changed()
+	amas_beam_check()
 
 /obj/machinery/power/emitter/Moved(atom/old_loc, movement_dir, forced, list/old_locs, momentum_change = TRUE)
 	. = ..()
-	SSamas.beams_changed()
+	amas_beam_check(isturf(old_loc) ? old_loc : null)
 
 /obj/machinery/power/emitter/Destroy()
 	. = ..()
