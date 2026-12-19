@@ -3,6 +3,8 @@
 	name = "Logistics"
 	dispatch_job = /datum/job/cargo_technician
 	dispatch_automaton_brain = /datum/amas_brain/cargo
+	dispatch_unit_model = /mob/living/silicon/robot/model/cargo
+	dispatch_brain = /datum/amas_brain/cargo/unit
 	/// Waiting orders the bay can hold before it counts as backed up
 	var/allowed_waiting = 2
 

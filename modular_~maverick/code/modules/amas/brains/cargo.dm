@@ -21,6 +21,28 @@
 		/datum/amas_task/patrol,
 	)
 
+/**
+ * The cargo cyborg: the same work as the automaton, pulling crates onto MULEs and off the shuttle, and running the
+ * console. It has no hands for a lockbox, so it leaves the private orders to the crew.
+ */
+/datum/amas_brain/cargo/unit
+	name = "Cargo unit"
+	task_types = list(
+		/datum/amas_task/recharge,
+		/datum/amas_task/recover_delivery,
+		/datum/amas_task/switch_on_mule,
+		/datum/amas_task/load_mule,
+		/datum/amas_task/unload_supply_shuttle,
+		/datum/amas_task/run_supply_console,
+		/datum/amas_task/export_empty_crate,
+		/datum/amas_task/patrol,
+	)
+
+/// A cargo cyborg ready made, the way the other station models have one, so AMAS can build it
+/mob/living/silicon/robot/model/cargo
+	set_model = /obj/item/robot_model/cargo
+	icon_state = "cargo"
+
 /// Every private order lockbox, for the cargo automaton to find.
 /datum/amas_globals/var/list/private_orders = list()
 
