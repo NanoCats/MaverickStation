@@ -34,6 +34,7 @@
 #define ENGINE_STEP_WELD "weld"
 #define ENGINE_STEP_START "start"
 #define ENGINE_STEP_PRINT_EMITTER "print emitter"
+#define ENGINE_STEP_PRINT_BOX "print box"
 
 /// Whether something is part of a supermatter engine
 /proc/amas_in_engine(atom/thing)
@@ -859,6 +860,8 @@
 			return "starting the supermatter"
 		if(ENGINE_STEP_PRINT_EMITTER)
 			return "printing an emitter for the supermatter at [get_area_name(target, TRUE)]"
+		if(ENGINE_STEP_PRINT_BOX)
+			return "building a box reflector for the supermatter at [get_area_name(target, TRUE)]"
 	return "setting up the supermatter in [get_area_name(crystal || target, TRUE)]"
 
 /// Gathers the engine's atmos machines once: everything in the engine areas near the crystal
@@ -1412,6 +1415,7 @@
 			if(!isnull(place_angle) && hauled_reflector.can_rotate && !hauled_reflector.admin)
 				hauled_reflector.set_angle(place_angle)
 			hauled_reflector.set_anchored(TRUE)
+			SSamas.engine_printed -= hauled_reflector
 			SSamas.note_engine_placed(hauled_reflector)
 			playsound(hauled_reflector, 'sound/items/tools/ratchet.ogg', 50, TRUE)
 			worker.visible_message(span_notice("[worker] bolts [hauled_reflector] down with a clear line on [crystal]."))
@@ -1470,6 +1474,8 @@
 			worker.visible_message(span_notice("[worker] welds [emitter] to the floor."))
 		if(ENGINE_STEP_PRINT_EMITTER)
 			print_emitter(worker, target)
+		if(ENGINE_STEP_PRINT_BOX)
+			print_box(worker, target)
 		if(ENGINE_STEP_START)
 			var/obj/machinery/power/emitter/emitter = target
 			if(emitter.active)
@@ -1823,6 +1829,7 @@
 #undef ENGINE_STEP_WELD
 #undef ENGINE_STEP_START
 #undef ENGINE_STEP_PRINT_EMITTER
+#undef ENGINE_STEP_PRINT_BOX
 #undef ENGINE_STEP_TURN_REFLECTOR
 #undef ENGINE_STEP_FETCH_REFLECTOR
 #undef ENGINE_STEP_PLACE_REFLECTOR

@@ -6,6 +6,7 @@
 #define ENGINE_STEP_FETCH_EMITTER "fetch emitter"
 #define ENGINE_STEP_PLACE_EMITTER "place emitter"
 #define ENGINE_STEP_PRINT_EMITTER "print emitter"
+#define ENGINE_STEP_PRINT_BOX "print box"
 #define AMAS_EMITTER_BEAM (/obj/machinery/power/emitter::projectile_type)
 
 /**
@@ -329,6 +330,9 @@
 	for(var/obj/structure/reflector/box/box in range(AMAS_ENGINE_RANGE, get_turf(crystal)))
 		if(!box.admin && amas_in_engine(box))
 			boxes++
+	// With leave to spend diamonds, the plan has room for as many boxes as it takes to reach its emitter cap
+	if(engine_build_boxes)
+		boxes = max(boxes, CEILING((AMAS_ENGINE_PLAN_MAX - 1) / 2, 1))
 	engine_plan = amas_make_engine_plan(crystal, boxes)
 	if(isnull(engine_plan))
 		engine_plan_skipped = TRUE
@@ -376,6 +380,10 @@
 				return store_spare(plan, in_way, slot_spots)
 			var/obj/structure/reflector/box/box = find_plan_box(slot_spots)
 			if(isnull(box))
+				// With leave to spend diamonds, a missing box gets printed
+				var/obj/machinery/rnd/production/box_lathe = SSamas.engine_build_boxes ? plan_lathe(amas_box_reflector_cost()) : null
+				if(box_lathe)
+					return set_step(ENGINE_STEP_PRINT_BOX, box_lathe)
 				continue
 			hauled_reflector = box
 			reflector_spot = slot.spot
@@ -428,7 +436,7 @@
 	amas_beam_tiles(amas_aimed_emitters(crystal), crystal, used)
 	var/obj/structure/reflector/box/best
 	for(var/obj/structure/reflector/box/box in range(AMAS_ENGINE_RANGE, get_turf(crystal)))
-		if(box.admin || !box.can_rotate || !box.finished || used[box] || !amas_in_engine(box))
+		if(box.admin || !box.can_rotate || !box.finished || used[box] || (!amas_in_engine(box) && !SSamas.engine_printed[box]))
 			continue
 		var/datum/amas_engine_slot/slot = slot_spots[get_turf(box)]
 		if(slot?.kind == AMAS_ENGINE_SLOT_BOX)
@@ -507,9 +515,13 @@
 
 /// The lathe an engineer prints a new emitter at once the station has it researched and the silo can pay for it
 /datum/amas_task/start_engine/proc/emitter_lathe()
-	if(!amas_station_researched(/datum/design/board/emitter) || !amas_silo_has(amas_emitter_cost()))
+	if(!amas_station_researched(/datum/design/board/emitter))
 		return null
-	if(world.time < SSamas.engine_print_at)
+	return plan_lathe(amas_emitter_cost())
+
+/// The lathe to print engine parts at, engineering's own first, while the silo can pay and we have not printed lately
+/datum/amas_task/start_engine/proc/plan_lathe(list/cost)
+	if(!amas_silo_has(cost) || world.time < SSamas.engine_print_at)
 		return null
 	var/obj/machinery/rnd/production/best
 	for(var/obj/machinery/rnd/production/lathe as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/rnd/production))
@@ -544,10 +556,30 @@
 	brain.log_activity("Printed and built an emitter at [get_area_name(lathe, TRUE)] for the supermatter's empty slot.")
 	log_game("AMAS: [worker.real_name] printed an emitter at [lathe] ([AREACOORD(lathe)]) for the supermatter.")
 
+/// What a box reflector costs the silo: the frame's iron and the diamond its mirrors are cut from
+/proc/amas_box_reflector_cost()
+	return list(
+		/datum/material/iron = SHEET_MATERIAL_AMOUNT * 10,
+		/datum/material/diamond = SHEET_MATERIAL_AMOUNT,
+	)
+
+/// Prints a box reflector at a lathe for the plan: the silo pays for frame and diamond, and it comes out loose by the lathe
+/datum/amas_task/start_engine/proc/print_box(mob/living/worker, obj/machinery/rnd/production/lathe)
+	if(!amas_silo_pay(amas_box_reflector_cost(), "a box reflector for the supermatter (Engineering)", worker))
+		return
+	SSamas.engine_print_at = world.time + AMAS_ENGINE_PRINT_WAIT
+	var/obj/structure/reflector/box/box = new(get_turf(lathe))
+	SSamas.engine_printed[box] = TRUE
+	playsound(lathe, 'sound/machines/terminal/terminal_button07.ogg', 45, TRUE)
+	worker.visible_message(span_notice("[worker] prints a reflector frame at [lathe] and sets a diamond in it."))
+	brain.log_activity("Built a box reflector at [get_area_name(lathe, TRUE)] for the supermatter's plan.")
+	log_game("AMAS: [worker.real_name] built a box reflector at [lathe] ([AREACOORD(lathe)]) for the supermatter, spending a silo diamond.")
+
 #undef ENGINE_STEP_FETCH_REFLECTOR
 #undef ENGINE_STEP_PLACE_REFLECTOR
 #undef ENGINE_STEP_TURN_REFLECTOR
 #undef ENGINE_STEP_FETCH_EMITTER
 #undef ENGINE_STEP_PLACE_EMITTER
 #undef ENGINE_STEP_PRINT_EMITTER
+#undef ENGINE_STEP_PRINT_BOX
 #undef AMAS_EMITTER_BEAM
