@@ -175,8 +175,8 @@
 	TEST_NOTICE(src, "Mining consoles: [jointext(verdicts, "; ")]")
 	if(length(verdicts))
 		TEST_ASSERT(workable > 0, "Every mining shuttle console counts as shut in: [jointext(verdicts, "; ")]")
-	// A console in a sealed nook: walls on every side but one, and that side leads nowhere
+	// The test room is a small sealed box: a console in it has nowhere to be walked up to from
 	var/turf/nook = locate(run_loc_floor_bottom_left.x + 2, run_loc_floor_bottom_left.y + 2, run_loc_floor_bottom_left.z)
 	var/obj/machinery/computer/shuttle/mining/boxed = allocate(/obj/machinery/computer/shuttle/mining, nook)
-	TEST_ASSERT(brain.can_work_from_open_side(boxed), "A console out in the open counted as shut in.")
+	TEST_ASSERT(!brain.can_work_from_open_side(boxed), "A console in a small sealed room counted as open to the station.")
 	qdel(brain)
