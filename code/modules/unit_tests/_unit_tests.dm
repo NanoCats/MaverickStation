@@ -404,6 +404,7 @@
 #include "~maverick\amas_playtest26.dm"
 #include "~maverick\amas_playtest27.dm"
 #include "~maverick\amas_playtest28.dm"
+#include "~maverick\amas_rcf.dm"
 #include "~maverick\amas_response.dm"
 #include "~maverick\amas_review.dm"
 #include "~maverick\amas_run5.dm"

@@ -260,7 +260,8 @@
 			if(get_area(check) != chamber && amas_emitter_spot_clear(check) && room?.allows(check))
 				.[check] = REVERSE_DIR(direction)
 				break
-			if(!amas_beam_passes(check))
+			// Someone standing in the chamber is no wall: they step out of the way
+			if(!amas_beam_passes(check, ignore_mobs = TRUE))
 				break
 
 /// What AMAS worked out about each chamber's emitter room, by chamber area: an /datum/amas_emitter_room

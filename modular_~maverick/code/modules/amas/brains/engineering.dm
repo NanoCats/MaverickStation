@@ -17,6 +17,7 @@
 		/datum/amas_task/replace_light,
 		/datum/amas_task/refit_hull,
 		/datum/amas_task/deploy_shield_sat,
+		/datum/amas_task/link_silo,
 		/datum/amas_task/patrol,
 	)
 
@@ -38,6 +39,7 @@
 		/datum/amas_task/refit_hull,
 		/datum/amas_task/request_shield_sats,
 		/datum/amas_task/deploy_shield_sat,
+		/datum/amas_task/deploy_rcf,
 		/datum/amas_task/patrol,
 	)
 
