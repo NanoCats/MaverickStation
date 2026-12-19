@@ -866,6 +866,9 @@
 	for(var/obj/machinery/computer/shuttle/mining/console as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/computer/shuttle/mining))
 		if(console.shuttleId != AMAS_MINING_SHUTTLE || console.z != body.z || !console.is_operational || !brain.is_reachable(console))
 			continue
+		// A console behind a counter, like the one in Delta's mining office, is out of reach however close it is
+		if(!brain.can_work_from_open_side(console))
+			continue
 		if((get_area(console) in shuttle.shuttle_areas) != onboard)
 			continue
 		var/distance = get_dist(near || body, console)

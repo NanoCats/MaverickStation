@@ -539,3 +539,43 @@
 			depth[next] = steps + 1
 			queue += next
 	return null
+
+/datum/amas_brain
+	/// For machines we may walk up to: REF to list(whether some side of it opens onto the rest of the station for us, when to look again)
+	var/list/open_side_cache = list()
+
+/**
+ * Whether a machine has a side we could stand on that is not shut in: from some open tile beside it, with our own
+ * access, we can walk to a good number of tiles. A console behind a counter or in a sealed nook has only a few.
+ * Kept for a few minutes, since rooms rarely change.
+ */
+/datum/amas_brain/proc/can_work_from_open_side(atom/machine)
+	var/list/cached = open_side_cache[REF(machine)]
+	if(cached && world.time < cached[2])
+		return cached[1]
+	var/datum/can_pass_info/pass_info = new(body, get_path_access())
+	var/result = FALSE
+	var/turf/machine_turf = get_turf(machine)
+	for(var/turf/side in get_adjacent_open_turfs(machine))
+		if(side.density || side.is_blocked_turf(exclude_mobs = TRUE))
+			continue
+		// Only a side we can step to from the machine's own tile counts: no reaching over a corner of a counter
+		if(side.x != machine_turf.x && side.y != machine_turf.y)
+			continue
+		var/list/seen = list()
+		seen[side] = TRUE
+		var/list/queue = list(side)
+		var/index = 1
+		while(index <= length(queue) && length(seen) < AMAS_OPEN_SIDE_TILES)
+			var/turf/current = queue[index++]
+			for(var/direction in GLOB.cardinals)
+				var/turf/next = get_step(current, direction)
+				if(isnull(next) || seen[next] || next == machine_turf || next.density || current.LinkBlockedWithAccess(next, pass_info))
+					continue
+				seen[next] = TRUE
+				queue += next
+		if(length(seen) >= AMAS_OPEN_SIDE_TILES)
+			result = TRUE
+			break
+	open_side_cache[REF(machine)] = list(result, world.time + AMAS_OPEN_SIDE_RECHECK)
+	return result

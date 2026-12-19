@@ -157,3 +157,26 @@
 	brain.current_task = null
 	qdel(board)
 	qdel(brain)
+
+/// A mining unit never picks a shuttle console it cannot walk up to, like Delta's, behind the mining office counter
+/datum/unit_test/amas_miner_console_behind_counter
+
+/datum/unit_test/amas_miner_console_behind_counter/Run()
+	var/datum/amas_brain/mining/brain = amas_test_mining_unit(run_loc_floor_bottom_left)
+	var/list/verdicts = list()
+	var/workable = 0
+	for(var/obj/machinery/computer/shuttle/mining/console as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/computer/shuttle/mining))
+		if(console.z != run_loc_floor_bottom_left.z || console.shuttleId != AMAS_MINING_SHUTTLE)
+			continue
+		var/open = brain.can_work_from_open_side(console)
+		if(open)
+			workable++
+		verdicts += "[get_area_name(console, TRUE)] [console.x],[console.y]: [open ? "open" : "shut in"]"
+	TEST_NOTICE(src, "Mining consoles: [jointext(verdicts, "; ")]")
+	if(length(verdicts))
+		TEST_ASSERT(workable > 0, "Every mining shuttle console counts as shut in: [jointext(verdicts, "; ")]")
+	// A console in a sealed nook: walls on every side but one, and that side leads nowhere
+	var/turf/nook = locate(run_loc_floor_bottom_left.x + 2, run_loc_floor_bottom_left.y + 2, run_loc_floor_bottom_left.z)
+	var/obj/machinery/computer/shuttle/mining/boxed = allocate(/obj/machinery/computer/shuttle/mining, nook)
+	TEST_ASSERT(brain.can_work_from_open_side(boxed), "A console out in the open counted as shut in.")
+	qdel(brain)
