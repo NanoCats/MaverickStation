@@ -137,6 +137,7 @@
 	for(var/key in steps_seen)
 		step_text += isnull(steps_seen[key]) ? key : "[key]=[steps_seen[key]]"
 	TEST_ASSERT(length(aimed) >= 2, "The engineers got fewer than two emitters onto the crystal: [jointext(aimed_where, "; ")]. Room: [room?.describe()]. Crystal [crystal.x],[crystal.y]. Steps: [jointext(step_text, ", ")]. Layout: [jointext(SSamas.engine_layout, " | ")]. Stray reflectors: [jointext(stray_reflectors, "; ")]. Stray emitters: [jointext(stray_emitters, "; ")]")
+	TEST_NOTICE(src, "Plan before checks: [SSamas.engine_plan?.describe()]. [jointext(SSamas.engine_plan?.notes, " | ")]. Steps: [jointext(step_text, ", ")]")
 	TEST_ASSERT(!length(stray_reflectors), "The engineers moved or turned reflectors that no beam on the crystal uses: [jointext(stray_reflectors, "; ")].")
 	TEST_ASSERT(!length(stray_emitters), "The engineers moved emitters that are not aimed at the crystal: [jointext(stray_emitters, "; ")].")
 

@@ -21,6 +21,8 @@
 /datum/unit_test/amas_science_upgrades_machine/Run()
 	var/obj/machinery/autolathe/lathe = allocate(/obj/machinery/autolathe, locate(run_loc_floor_bottom_left.x + 2, run_loc_floor_bottom_left.y, run_loc_floor_bottom_left.z))
 	var/mob/living/silicon/robot/unit = allocate(/mob/living/silicon/robot/model/sci, run_loc_floor_bottom_left)
+	// The model goes on a moment after the cyborg is made
+	sleep(1)
 	var/datum/amas_brain/science/brain = new(unit, run_loc_floor_bottom_left, null)
 	brain.paused = TRUE
 	var/list/old_best = SSamas.best_stock_parts
