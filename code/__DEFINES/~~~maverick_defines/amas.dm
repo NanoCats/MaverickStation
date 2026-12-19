@@ -852,3 +852,7 @@
 #define AMAS_ENGINE_HAUL_GRACE (1 MINUTES)
 /// How long a reflector put back for want of use is left alone before it may be tried in the layout again
 #define AMAS_ENGINE_PUT_BACK_WAIT (10 MINUTES)
+/// A miner stands its ground against ordinary fauna until its health drops below this fraction
+#define AMAS_MINER_STAND_HEALTH 0.5
+/// Fauna that hits at least this hard in melee gets kited while the accelerator charges, like a goliath
+#define AMAS_MINER_HEAVY_HITTER 20

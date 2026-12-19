@@ -98,3 +98,21 @@
 	TEST_ASSERT(!initial(brain_type.can_doze), "Janitors still go on standby between messes.")
 	var/datum/amas_watchdog/cleanliness/watchdog = SSamas.watchdogs[/datum/amas_watchdog/cleanliness]
 	TEST_ASSERT_EQUAL(watchdog.unit_chance, 100, "Janitor dispatch still sends humanoids, not cyborgs.")
+
+/// A mining unit fights like a miner: it never runs from a goldworm, kites a goliath while its gun charges, stands up to a basilisk while healthy and gives ground once hurt
+/datum/unit_test/amas_miner_fights
+
+/datum/unit_test/amas_miner_fights/Run()
+	var/datum/amas_brain/mining/brain = amas_test_mining_unit(run_loc_floor_bottom_left)
+	var/mob/living/silicon/robot/unit = brain.body
+	var/turf/near = get_step(get_step(run_loc_floor_bottom_left, EAST), EAST)
+	var/mob/living/basic/mining/goldgrub/grub = allocate(/mob/living/basic/mining/goldgrub, near)
+	var/mob/living/basic/mining/goliath/goliath = allocate(/mob/living/basic/mining/goliath, near)
+	var/mob/living/basic/mining/basilisk/basilisk = allocate(/mob/living/basic/mining/basilisk, near)
+	TEST_ASSERT(!brain.should_back_off_from(grub, 1, FALSE), "A mining unit backed away from a goldworm, which cannot hurt it.")
+	TEST_ASSERT(brain.should_back_off_from(goliath, 1, FALSE), "A mining unit stood next to a goliath with its gun still charging.")
+	TEST_ASSERT(!brain.should_back_off_from(basilisk, 1, FALSE), "A healthy mining unit backed away from a basilisk.")
+	unit.adjust_brute_loss(unit.maxHealth * 0.7)
+	TEST_ASSERT(brain.should_back_off_from(basilisk, 1, FALSE), "A badly hurt mining unit stood its ground.")
+	TEST_ASSERT(!brain.should_back_off_from(grub, 1, FALSE), "A hurt mining unit backed away from a goldworm.")
+	qdel(brain)

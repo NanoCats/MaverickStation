@@ -181,6 +181,47 @@
 	var/defending = (hit_at && world.time - hit_at < AMAS_MINER_GRUDGE_TIME) || threat.ai_controller?.blackboard[BB_CURRENT_TARGET] == body
 	return shoot_with(get_kinetic_gun(), threat, defending ? "(AMAS mining unit defending itself)" : "(AMAS mining unit hunting fauna)")
 
+/**
+ * Whether a creature can hurt us at all: something with no attack of its own, like a goldworm, is only ever prey.
+ * A creature that shoots counts, whatever its claws do.
+ */
+/proc/amas_fauna_can_hurt(mob/living/creature)
+	if(creature.GetComponent(/datum/component/ranged_attacks))
+		return TRUE
+	if(isbasicmob(creature))
+		var/mob/living/basic/basic = creature
+		return basic.melee_damage_upper > 0
+	if(istype(creature, /mob/living/simple_animal/hostile))
+		var/mob/living/simple_animal/hostile/hostile = creature
+		return hostile.ranged || hostile.melee_damage_upper > 0
+	return TRUE
+
+/// How hard a creature hits in melee
+/proc/amas_fauna_melee(mob/living/creature)
+	if(isbasicmob(creature))
+		var/mob/living/basic/basic = creature
+		return basic.melee_damage_upper
+	if(isanimal(creature))
+		var/mob/living/simple_animal/animal = creature
+		return animal.melee_damage_upper
+	return 0
+
+/**
+ * Whether we step back from a creature, the way a good miner fights: never from something that cannot hurt us,
+ * and not from an ordinary creature while we are in good shape, since a mining unit is built and allowed to fight.
+ * We kite a heavy hitter like a goliath while the accelerator charges, and give ground to anything once we are hurt.
+ */
+/datum/amas_brain/mining/proc/should_back_off_from(mob/living/threat, distance, fired)
+	if(!amas_fauna_can_hurt(threat))
+		return FALSE
+	var/hurt = body.health < body.maxHealth * AMAS_MINER_STAND_HEALTH
+	if(distance <= AMAS_MINER_BACKOFF_RANGE && !fired)
+		return hurt || amas_fauna_melee(threat) >= AMAS_MINER_HEAVY_HITTER
+	// Shot at from further than we can shoot back: close in, unless we are hurt
+	if(distance > AMAS_MINER_FIRE_RANGE && hit_us_just_now(threat))
+		return hurt
+	return FALSE
+
 /// A safer tile nearby to back off to: away from the threat and, where we can, toward the outpost
 /datum/amas_brain/mining/proc/find_retreat_spot(mob/living/threat)
 	var/obj/docking_port/stationary/outpost = amas_find_dock(AMAS_MINING_AWAY_DOCK)
@@ -509,13 +550,15 @@ GLOBAL_LIST_INIT(amas_miner_modkits, list(
 	if(isnull(threat))
 		return
 	var/distance = get_dist(miner.body, threat)
+	// We are in a fight: the combat indicator goes up
+	miner.last_fight_at = world.time
 	var/fired = FALSE
 	if(distance <= AMAS_MINER_FIRE_RANGE)
 		fired = miner.shoot_at(threat)
 	if(leg != TRIP_MINING)
 		return
 	work_time = 0
-	var/should_back_off = (distance <= AMAS_MINER_BACKOFF_RANGE && !fired) || (distance > AMAS_MINER_FIRE_RANGE && miner.hit_us_just_now(threat))
+	var/should_back_off = miner.should_back_off_from(threat, distance, fired)
 	var/turf/spot
 	if(should_back_off)
 		// Keep heading for the same spot while it still takes us away, so we do not dither
@@ -532,8 +575,8 @@ GLOBAL_LIST_INIT(amas_miner_modkits, list(
 			miner.log_activity("Backing off from [threat].")
 		miner.set_doing("Backing off from [threat] near the lavaland outpost ([miner.get_reason()])")
 		return
-	// Out of reach: go after fauna we are hunting, while it is not hitting us from where it stands
-	if(distance > AMAS_MINER_FIRE_RANGE && !miner.hit_us_just_now(threat))
+	// Out of reach: go after it, whether we hunt it or it shoots at us from where it stands
+	if(distance > AMAS_MINER_FIRE_RANGE)
 		target = get_turf(threat)
 		var/datum/weakref/prey_ref = WEAKREF(threat)
 		if(miner.last_logged_prey != prey_ref)
