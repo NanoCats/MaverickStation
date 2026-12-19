@@ -254,3 +254,18 @@
 		mule.turn_off()
 	qdel(switch_on)
 	qdel(brain)
+
+/// The cargo cyborg comes as a cargo model and does the cargo work it has the hands for
+/datum/unit_test/amas_cargo_unit
+
+/datum/unit_test/amas_cargo_unit/Run()
+	var/mob/living/silicon/robot/unit = allocate(/mob/living/silicon/robot/model/cargo, run_loc_floor_bottom_left)
+	sleep(1)
+	TEST_ASSERT(istype(unit.model, /obj/item/robot_model/cargo), "The cargo cyborg came as [unit.model?.type], not a cargo model.")
+	var/datum/amas_brain/cargo/unit/brain = new(unit, run_loc_floor_bottom_left, null)
+	brain.paused = TRUE
+	TEST_ASSERT(!(/datum/amas_task/private_order_to_lobby in brain.task_types), "The cargo cyborg tries to carry lockboxes it has no hands for.")
+	TEST_ASSERT(/datum/amas_task/load_mule in brain.task_types, "The cargo cyborg does not load MULEs.")
+	var/datum/amas_watchdog/logistics/logistics = SSamas.watchdogs[/datum/amas_watchdog/logistics]
+	TEST_ASSERT_EQUAL(logistics.dispatch_unit_model, /mob/living/silicon/robot/model/cargo, "Logistics never sends a cargo cyborg.")
+	qdel(brain)
