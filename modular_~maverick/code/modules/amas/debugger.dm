@@ -48,6 +48,7 @@
 		reports += report.describe()
 	if(length(reports))
 		lines += list(list("Creature reports", jointext(reports, "; ")))
+	lines += list(list("Shift tally", "[tasks_taken] tasks taken, [jobs_done] jobs worked, [give_ups_total] targets given up, [tasks_abandoned_total] tasks abandoned"))
 	var/list/spent = list()
 	for(var/noun in silo_spending)
 		var/list/entry = silo_spending[noun]

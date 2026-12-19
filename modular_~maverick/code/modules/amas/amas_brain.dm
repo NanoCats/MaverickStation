@@ -50,6 +50,11 @@
 	var/obj/structure/chair/departure_seat
 	/// Jobs given up on since we last went idle because we could not reach them
 	var/abandoned_tasks = 0
+	/// Shift tallies, for the debugger and test runs: tasks taken, jobs worked, targets given up on, tasks given up on
+	var/tasks_taken = 0
+	var/jobs_done = 0
+	var/give_ups_total = 0
+	var/tasks_abandoned_total = 0
 	/// The department this body works for, by name. Used for department pauses and the panel filter.
 	var/department = DEPARTMENT_UNASSIGNED
 	/// Area types this body keeps to between jobs, like a doctor staying in medbay. Null roams the halls and its department.
@@ -458,6 +463,7 @@
 		INVOKE_ASYNC(src, PROC_REF(do_timed_job), current_task)
 		return
 	current_task.do_job(body)
+	jobs_done++
 	if(!current_task.continuous)
 		finish_task()
 
@@ -480,6 +486,7 @@
 			log_activity("Plan changed while working: now [task.describe()].")
 			return
 		task.do_job(body)
+		jobs_done++
 		// A job in stages, like carrying a body, keeps going until it is no longer needed
 		if(task.continuous && task.still_needed())
 			// Moving on to a new stage is progress for a job made of different stages, never the same stage again
@@ -814,8 +821,10 @@
 	give_up_times += world.time
 	if(length(give_up_times) > 20)
 		give_up_times.Cut(1, 2)
+	give_ups_total++
 	if(current_task?.target == target)
 		abandoned_tasks++
+		tasks_abandoned_total++
 		end_task()
 	give_ups_in_a_row++
 	if(give_ups_in_a_row >= AMAS_STRANDED_GIVE_UPS)
@@ -1136,6 +1145,7 @@
 
 /// Called when we take a job on our own. A big job is called out on the department radio, once per job, the way an engineer says "I've got the SM".
 /datum/amas_brain/proc/took_task(datum/amas_task/task)
+	tasks_taken++
 	pending_callout = null
 	task_started_at = world.time
 	if(isnull(task.callout_line()))
