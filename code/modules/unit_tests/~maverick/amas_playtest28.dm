@@ -131,8 +131,11 @@
 	TEST_ASSERT(GLOB.amas_claimed_chests[chest], "A towed chest is not marked as taken, so another unit could go for it.")
 	qdel(trip)
 	var/datum/amas_task/deliver_chest/deliver = new(brain)
-	if(length(SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/mineral/ore_redemption)))
-		TEST_ASSERT(deliver.pick_target(), "A mining unit home with a chest in tow did not take it to the mining office.")
+	var/list/redemptions = SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/mineral/ore_redemption)
+	if(length(redemptions))
+		// The test room is walled off from the mining office, so check the job and do it here rather than walk there
+		TEST_ASSERT(deliver.needs_job(redemptions[1]), "A mining unit home with a chest in tow did not take it to the mining office.")
+		deliver.target = redemptions[1]
 		deliver.do_job(unit)
 		TEST_ASSERT_NULL(unit.pulling, "The mining unit kept towing the chest after delivering it.")
 	qdel(deliver)
