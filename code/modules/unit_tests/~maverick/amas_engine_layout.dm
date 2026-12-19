@@ -50,6 +50,7 @@
 
 	// Take turns, each walking straight to its next job, until neither has anything left to do
 	var/idle_rounds = 0
+	var/list/steps_seen = list()
 	for(var/round in 1 to 400)
 		var/worked = FALSE
 		for(var/datum/amas_task/start_engine/zz_test_driver/driver as anything in drivers)
@@ -58,6 +59,9 @@
 			if(isnull(step) || QDELETED(driver.target))
 				continue
 			worked = TRUE
+			steps_seen["[step]"]++
+			if(length(steps_seen) < 40 && steps_seen["[step]"] <= 3)
+				steps_seen += "[round]:[step]@[driver.target.x],[driver.target.y]"
 			stand_next_to(worker, driver.target)
 			if(step == "start")
 				var/obj/machinery/power/emitter/emitter = driver.target
@@ -92,7 +96,10 @@
 	for(var/obj/machinery/power/emitter/emitter as anything in aimed)
 		aimed_where += "[emitter.x],[emitter.y] facing [dir2text(emitter.dir)]"
 	TEST_NOTICE(src, "Crystal at [crystal.x],[crystal.y]. Aimed: [jointext(aimed_where, "; ")]. Layout notes: [jointext(SSamas.engine_layout, " | ")]")
-	TEST_ASSERT(length(aimed) >= 2, "The engineers got fewer than two emitters onto the crystal: [jointext(aimed_where, "; ")].")
+	var/list/step_text = list()
+	for(var/key in steps_seen)
+		step_text += isnull(steps_seen[key]) ? key : "[key]=[steps_seen[key]]"
+	TEST_ASSERT(length(aimed) >= 2, "The engineers got fewer than two emitters onto the crystal: [jointext(aimed_where, "; ")]. Room: [room?.describe()]. Crystal [crystal.x],[crystal.y]. Steps: [jointext(step_text, ", ")]. Layout: [jointext(SSamas.engine_layout, " | ")]. Stray reflectors: [jointext(stray_reflectors, "; ")]. Stray emitters: [jointext(stray_emitters, "; ")]")
 	TEST_ASSERT(!length(stray_reflectors), "The engineers moved or turned reflectors that no beam on the crystal uses: [jointext(stray_reflectors, "; ")].")
 	TEST_ASSERT(!length(stray_emitters), "The engineers moved emitters that are not aimed at the crystal: [jointext(stray_emitters, "; ")].")
 
