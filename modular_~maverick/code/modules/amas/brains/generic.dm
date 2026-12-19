@@ -10,7 +10,7 @@
 	)
 
 /// Brains for the jobs AMAS can actually work. Every other job gets the generic brain.
-GLOBAL_LIST_INIT(amas_job_brains, list(
+/datum/amas_globals/var/list/job_brains = list(
 	/datum/job/janitor = /datum/amas_brain/janitor,
 	/datum/job/botanist = /datum/amas_brain/botany,
 	/datum/job/cargo_technician = /datum/amas_brain/cargo,
@@ -23,8 +23,8 @@ GLOBAL_LIST_INIT(amas_job_brains, list(
 	/datum/job/shaft_miner = /datum/amas_brain/mining,
 	/datum/job/station_engineer = /datum/amas_brain/engineering/automaton,
 	/datum/job/warden = /datum/amas_brain/security/warden,
-))
+)
 
 /// The brain type an automaton for this job runs
 /proc/amas_brain_for_job(datum/job/job)
-	return GLOB.amas_job_brains[job?.type] || /datum/amas_brain/generic
+	return GLOB.amas.job_brains[job?.type] || /datum/amas_brain/generic

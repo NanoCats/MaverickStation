@@ -19,9 +19,9 @@
 			waiting++
 	var/short = 0
 	if(amas_station_has_cook())
-		var/list/stock = amas_kitchen_stock(GLOB.amas_kitchen_staples)
-		for(var/crop in GLOB.amas_kitchen_staples)
-			if(stock[crop] < GLOB.amas_kitchen_staples[crop] / 2)
+		var/list/stock = amas_kitchen_stock(GLOB.amas.kitchen_staples)
+		for(var/crop in GLOB.amas.kitchen_staples)
+			if(stock[crop] < GLOB.amas.kitchen_staples[crop] / 2)
 				short++
 	var/list/parts = list()
 	parts += waiting ? "[waiting] [waiting == 1 ? "tray needs" : "trays need"] work" : "Trays looked after"

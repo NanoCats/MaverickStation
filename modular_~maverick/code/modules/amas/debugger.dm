@@ -59,8 +59,8 @@
 
 /datum/amas_brain/engineering/debug_lines()
 	. = ..()
-	for(var/area/chamber as anything in GLOB.amas_emitter_rooms)
-		var/datum/amas_emitter_room/room = GLOB.amas_emitter_rooms[chamber]
+	for(var/area/chamber as anything in GLOB.amas.emitter_rooms)
+		var/datum/amas_emitter_room/room = GLOB.amas.emitter_rooms[chamber]
 		. += list(list("Emitter room", "[get_area_name(chamber, TRUE)]: [room.describe()]"))
 	if(length(SSamas.engine_layout))
 		. += list(list("Emitter layout", "Worked out [DisplayTimeText(world.time - SSamas.engine_layout_at, 1)] ago, best first: [jointext(SSamas.engine_layout, "; ")]"))

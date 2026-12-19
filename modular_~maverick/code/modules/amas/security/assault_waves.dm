@@ -25,13 +25,13 @@
 	var/second_wave_choice = AMAS_SECOND_WAVE_RANDOM
 
 /// What each wave role wears and what goes before their name
-GLOBAL_LIST_INIT(amas_wave_kits, list(
+/datum/amas_globals/var/list/wave_kits = list(
 	AMAS_WAVE_ERT_LEAD = list(/datum/outfit/centcom/ert/commander/alert, "ERT Commander"),
 	AMAS_WAVE_ERT_OFFICER = list(/datum/outfit/centcom/ert/security/alert, "ERT Officer"),
 	AMAS_WAVE_MARSHAL = list(/datum/outfit/request_911/police/amas, "Marshal"),
 	AMAS_WAVE_SWAT = list(/datum/outfit/request_911/condom_destroyer/amas, "SWAT"),
 	AMAS_WAVE_COMMANDO = list(/datum/outfit/centcom/death_commando, "Commando"),
-))
+)
 
 /// Whether anyone in the wave sent for this person can still fight
 /datum/controller/subsystem/amas/proc/wave_standing(datum/amas_wanted/entry)

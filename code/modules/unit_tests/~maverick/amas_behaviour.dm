@@ -13,14 +13,14 @@
 
 	var/obj/machinery/light/light = allocate(/obj/machinery/light, run_loc_floor_top_right)
 	light.break_light_tube(skip_sound_and_sparks = TRUE)
-	TEST_ASSERT(light in GLOB.amas_dark_lights, "A light broken during the round was not tracked.")
+	TEST_ASSERT(light in GLOB.amas.dark_lights, "A light broken during the round was not tracked.")
 
 	var/datum/amas_task/replace_light/task = new(brain)
 	task.target = light
 	replacer.uses = 0
 	task.do_job(automaton)
 	TEST_ASSERT_EQUAL(light.status, LIGHT_OK, "The light job did not refit the light, even with glass to refill the replacer.")
-	TEST_ASSERT(!(light in GLOB.amas_dark_lights), "A refitted light stayed on the dark light list.")
+	TEST_ASSERT(!(light in GLOB.amas.dark_lights), "A refitted light stayed on the dark light list.")
 	qdel(task)
 
 /// A medical automaton notices crew in critical condition, treats them, and leaves automatons to the roboticists
@@ -218,7 +218,7 @@
 /datum/unit_test/amas_paramedic_recovery
 
 /datum/unit_test/amas_paramedic_recovery/Run()
-	TEST_ASSERT_EQUAL(GLOB.amas_job_brains[/datum/job/paramedic], /datum/amas_brain/paramedic, "Paramedics do not get the paramedic brain.")
+	TEST_ASSERT_EQUAL(GLOB.amas.job_brains[/datum/job/paramedic], /datum/amas_brain/paramedic, "Paramedics do not get the paramedic brain.")
 	var/datum/job/paramedic = SSjob.get_job_type(/datum/job/paramedic)
 	var/mob/living/carbon/human/automaton = create_amas_automaton(run_loc_floor_bottom_left, paramedic)
 	allocated += automaton
@@ -373,7 +373,7 @@
 /datum/unit_test/amas_roboticist
 
 /datum/unit_test/amas_roboticist/Run()
-	TEST_ASSERT_EQUAL(GLOB.amas_job_brains[/datum/job/roboticist], /datum/amas_brain/robotics, "Roboticists do not get the roboticist brain.")
+	TEST_ASSERT_EQUAL(GLOB.amas.job_brains[/datum/job/roboticist], /datum/amas_brain/robotics, "Roboticists do not get the roboticist brain.")
 	var/datum/job/roboticist = SSjob.get_job_type(/datum/job/roboticist)
 	var/mob/living/carbon/human/automaton = create_amas_automaton(run_loc_floor_bottom_left, roboticist)
 	allocated += automaton

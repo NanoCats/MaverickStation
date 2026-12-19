@@ -6,7 +6,7 @@
 	var/datum/job/job = SSjob.get_job_type(/datum/job/janitor)
 	var/mob/living/carbon/human/janitor_body = create_amas_automaton(run_loc_floor_bottom_left, job)
 	allocated += janitor_body
-	var/brain_type = GLOB.amas_job_brains[job.type] || /datum/amas_brain
+	var/brain_type = GLOB.amas.job_brains[job.type] || /datum/amas_brain
 	var/datum/amas_brain/janitor = new brain_type(janitor_body, run_loc_floor_bottom_left, null, job)
 	janitor.paused = TRUE
 	var/mob/living/carbon/human/attacker = allocate(/mob/living/carbon/human/consistent, get_step(run_loc_floor_bottom_left, EAST))
@@ -354,7 +354,7 @@
 	var/mob/living/carbon/human/recorder = allocate(/mob/living/carbon/human/consistent, start)
 	var/obj/structure/closet/box = allocate(/obj/structure/closet, locate(start.x + 1, start.y, start.z))
 	var/datum/amas_macro/macro = new(null, "Test: extras", recorder)
-	TEST_ASSERT_EQUAL(GLOB.amas_macros.Find(macro) > 0, TRUE, "A running recording was not listed.")
+	TEST_ASSERT_EQUAL(GLOB.amas.macros.Find(macro) > 0, TRUE, "A running recording was not listed.")
 	macro.note_message("You can't reach that.", MESSAGE_TYPE_WARNING)
 	macro.note_message("You can't reach that.", MESSAGE_TYPE_WARNING)
 	macro.note_message("You can't reach that.", MESSAGE_TYPE_WARNING)
@@ -364,7 +364,7 @@
 	TEST_ASSERT_EQUAL(flat["name"], "Shoes", "A short UI value was changed.")
 	TEST_ASSERT(do_after(recorder, 0.5 SECONDS, box), "The test progress bar did not finish.")
 	macro.stop(offer_download = FALSE)
-	TEST_ASSERT(!(macro in GLOB.amas_macros), "A stopped recording was still listed.")
+	TEST_ASSERT(!(macro in GLOB.amas.macros), "A stopped recording was still listed.")
 
 	var/list/kinds = list()
 	var/list/by_kind = list()

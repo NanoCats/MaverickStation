@@ -47,7 +47,7 @@
 	harm_alert = SEC_LEVEL_AMBER
 
 /// Every kind of monster AMAS knows on sight
-GLOBAL_LIST_INIT(amas_monsters, init_amas_monsters())
+/datum/amas_globals/var/list/monsters
 
 /proc/init_amas_monsters()
 	var/list/monsters = list()
@@ -59,7 +59,7 @@ GLOBAL_LIST_INIT(amas_monsters, init_amas_monsters())
 /proc/amas_monster_of(mob/living/creature)
 	if(!isliving(creature))
 		return null
-	for(var/datum/amas_monster/monster as anything in GLOB.amas_monsters)
+	for(var/datum/amas_monster/monster as anything in GLOB.amas.monsters)
 		if(monster.matches(creature))
 			return monster
 	return null
@@ -153,3 +153,7 @@ GLOBAL_LIST_INIT(amas_monsters, init_amas_monsters())
 	log_activity("Running from [monster].")
 	give_task(flee)
 	return TRUE
+
+/datum/amas_globals/New()
+	. = ..()
+	monsters = init_amas_monsters()

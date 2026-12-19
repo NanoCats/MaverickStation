@@ -137,7 +137,7 @@
 	return istype(get_area(smes), /area/station/maintenance/solars)
 
 /// Areas whose SMES run one machine off the grid. They come charged and set up, and turning them up does nothing for the station.
-GLOBAL_LIST_INIT(amas_standalone_smes_areas, typecacheof(list(/area/station/engineering/gravity_generator, /area/station/engineering/atmos, /area/station/tcommsat, /area/station/ai, /area/station/maintenance/disposal/incinerator)))
+/datum/amas_globals/var/list/standalone_smes_areas
 
 /**
  * Whether this SMES feeds the station grid, as opposed to a standalone backup for one machine.
@@ -145,7 +145,7 @@ GLOBAL_LIST_INIT(amas_standalone_smes_areas, typecacheof(list(/area/station/engi
  */
 /proc/amas_smes_feeds_grid(obj/machinery/power/smes/smes)
 	var/area/smes_area = get_area(smes)
-	if(is_type_in_typecache(smes_area, GLOB.amas_standalone_smes_areas))
+	if(is_type_in_typecache(smes_area, GLOB.amas.standalone_smes_areas))
 		return FALSE
 	if(isnull(smes.terminal?.powernet))
 		return FALSE
@@ -180,7 +180,7 @@ GLOBAL_LIST_INIT(amas_standalone_smes_areas, typecacheof(list(/area/station/engi
 	return ..()
 
 /datum/amas_task/replace_light/get_candidates()
-	return GLOB.amas_dark_lights
+	return GLOB.amas.dark_lights
 
 /datum/amas_task/replace_light/needs_job(obj/machinery/light/light)
 	if(light.status == LIGHT_OK)
@@ -206,5 +206,9 @@ GLOBAL_LIST_INIT(amas_standalone_smes_areas, typecacheof(list(/area/station/engi
 		brain.log_activity("Light replacer is empty and there is no glass to refill it.")
 		return
 	if(replacer.replace_light(target, worker))
-		GLOB.amas_dark_lights -= target
+		GLOB.amas.dark_lights -= target
 		worker.visible_message(span_notice("[worker] fits a new tube into [target]."))
+
+/datum/amas_globals/New()
+	. = ..()
+	standalone_smes_areas = typecacheof(list(/area/station/engineering/gravity_generator, /area/station/engineering/atmos, /area/station/tcommsat, /area/station/ai, /area/station/maintenance/disposal/incinerator))

@@ -1,8 +1,8 @@
 /// Jobs whose crew get a themed name in place of a normal one, and the name preference that rolls it
-GLOBAL_LIST_INIT(amas_job_name_preferences, list(
+/datum/amas_globals/var/list/job_name_preferences = list(
 	/datum/job/clown = /datum/preference/name/clown,
 	/datum/job/mime = /datum/preference/name/mime,
-))
+)
 
 /**
  * Builds an AMAS automaton on the given turf, dressed and carded for the given job.
@@ -25,7 +25,7 @@ GLOBAL_LIST_INIT(amas_job_name_preferences, list(
 	automaton.on_job_equipping(job, null)
 
 	// Renamed after equipping so the ID card and PDA pick up the new name
-	var/name_preference = GLOB.amas_job_name_preferences[job.type]
+	var/name_preference = GLOB.amas.job_name_preferences[job.type]
 	if(name_preference)
 		automaton.apply_pref_name(name_preference)
 

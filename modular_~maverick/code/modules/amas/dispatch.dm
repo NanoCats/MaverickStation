@@ -131,7 +131,7 @@
 		var/datum/amas_watchdog/watchdog = SSamas.watchdogs[watchdog_type]
 		if(watchdog.dispatch_unit_model)
 			. |= watchdog.dispatch_unit_model
-	. |= GLOB.amas_patrol_models
+	. |= GLOB.amas.patrol_models
 
 /// A cyborg model's name for people, like "engineering"
 /proc/amas_unit_model_name(model_type)

@@ -388,11 +388,11 @@
 	log_game("AMAS: [worker.real_name] brought [chest] from lavaland to [AREACOORD(chest)].")
 
 /// The modkits a mining unit buys for its accelerator, in order, each with what it costs at the mining order console. It goes round again while there is room.
-GLOBAL_LIST_INIT(amas_miner_modkits, list(
+/datum/amas_globals/var/list/miner_modkits = list(
 	/obj/item/borg/upgrade/modkit/damage = /datum/orderable_item/accelerator/damage::cost_per_order,
 	/obj/item/borg/upgrade/modkit/cooldown = /datum/orderable_item/accelerator/cooldown::cost_per_order,
 	/obj/item/borg/upgrade/modkit/range = /datum/orderable_item/accelerator/range::cost_per_order,
-))
+)
 
 /// The next modkit this accelerator takes from the shopping list, or null when it has no room left for any
 /proc/amas_next_modkit(obj/item/gun/energy/recharge/kinetic_accelerator/gun)
@@ -404,7 +404,7 @@ GLOBAL_LIST_INIT(amas_miner_modkits, list(
 	// The kind we have fewest of comes next, in list order on a tie
 	var/best_type
 	var/best_count = INFINITY
-	for(var/kit_type in GLOB.amas_miner_modkits)
+	for(var/kit_type in GLOB.amas.miner_modkits)
 		var/obj/item/borg/upgrade/modkit/kit_path = kit_type
 		if(gun.get_remaining_mod_capacity() < initial(kit_path.cost) || is_type_in_list(kit_type, gun.disabled_modkits))
 			continue
@@ -428,7 +428,7 @@ GLOBAL_LIST_INIT(amas_miner_modkits, list(
 	if(!istype(miner))
 		return list()
 	var/kit_type = amas_next_modkit(miner.get_kinetic_gun())
-	if(isnull(kit_type) || miner.mining_points < GLOB.amas_miner_modkits[kit_type])
+	if(isnull(kit_type) || miner.mining_points < GLOB.amas.miner_modkits[kit_type])
 		return list()
 	return SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/computer/order_console/mining)
 
@@ -447,7 +447,7 @@ GLOBAL_LIST_INIT(amas_miner_modkits, list(
 	var/kit_type = amas_next_modkit(gun)
 	if(isnull(kit_type))
 		return
-	var/cost = GLOB.amas_miner_modkits[kit_type]
+	var/cost = GLOB.amas.miner_modkits[kit_type]
 	if(miner.mining_points < cost)
 		return
 	var/obj/item/borg/upgrade/modkit/kit = new kit_type(get_turf(worker))
@@ -1020,7 +1020,7 @@ GLOBAL_LIST_INIT(amas_miner_modkits, list(
 	return null
 
 /// Ore that plain rock sometimes turns up while a mining unit strip mines, by weight. Lavaland's own ore spread, less gibtonite.
-GLOBAL_LIST_INIT(amas_strip_mining_finds, list(
+/datum/amas_globals/var/list/strip_mining_finds = list(
 	/obj/item/stack/ore/bluespace_crystal = 1,
 	/obj/item/stack/ore/diamond = 2,
 	/obj/item/stack/ore/gold = 8,
@@ -1029,7 +1029,7 @@ GLOBAL_LIST_INIT(amas_strip_mining_finds, list(
 	/obj/item/stack/ore/silver = 8,
 	/obj/item/stack/ore/titanium = 11,
 	/obj/item/stack/ore/uranium = 7,
-))
+)
 
 /// Whether a rock has a safe open tile next to it to stand on while drilling
 /proc/amas_rock_is_exposed(turf/closed/mineral/rock, mob/living/miner)
@@ -1135,7 +1135,7 @@ GLOBAL_LIST_INIT(amas_strip_mining_finds, list(
 		miner.digging_at = null
 	// Plain rock turns up a little ore now and then, so strip mining pays as it goes
 	if(!(rock.mineral_type && rock.mineral_amt > 0) && prob(AMAS_MINER_ORE_CHANCE))
-		var/obj/item/stack/ore/found_type = pick_weight(GLOB.amas_strip_mining_finds)
+		var/obj/item/stack/ore/found_type = pick_weight(GLOB.amas.strip_mining_finds)
 		var/obj/item/stack/ore/found = new found_type(rock, rand(1, 3))
 		brain.log_activity("Turned up [found.amount] [found.name] in plain rock.")
 	var/turf/rock_turf = rock

@@ -53,21 +53,21 @@
  * Every armory item the map put on a shelf, keyed by its weakref, with the turf it sat on. Taken once at roundstart,
  * so the warden leaves the mapped layout alone and only sorts what was moved or brought in.
  */
-GLOBAL_LIST_EMPTY(amas_armory_mapped_items)
+/datum/amas_globals/var/list/armory_mapped_items = list()
 
 /// Notes where the map put the armory's gear
 /proc/amas_note_armory_layout()
-	GLOB.amas_armory_mapped_items.Cut()
+	GLOB.amas.armory_mapped_items.Cut()
 	for(var/area/station/security/armory/armory in GLOB.areas)
 		for(var/turf/spot as anything in armory.get_turfs_from_all_zlevels())
 			if(!amas_shelf_on(spot))
 				continue
 			for(var/obj/item/item as anything in amas_armory_items_on(spot))
-				GLOB.amas_armory_mapped_items[WEAKREF(item)] = spot
+				GLOB.amas.armory_mapped_items[WEAKREF(item)] = spot
 
 /// Whether an item still sits on the shelf the map put it on
 /proc/amas_armory_where_mapped(obj/item/item)
-	return GLOB.amas_armory_mapped_items[WEAKREF(item)] == item.loc
+	return GLOB.amas.armory_mapped_items[WEAKREF(item)] == item.loc
 
 /**
  * Lays out the items on a shelf the way mapped armories are, with copies of one thing together. On a rack, copies stack

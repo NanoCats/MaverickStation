@@ -18,7 +18,7 @@
 		for(var/obj/structure/closet/crate/crate as anything in amas_cargo_bay_crates(z_level))
 			if(amas_crate_needs_delivery(crate))
 				waiting++
-	for(var/obj/item/storage/lockbox/order/order_case as anything in GLOB.amas_private_orders)
+	for(var/obj/item/storage/lockbox/order/order_case as anything in GLOB.amas.private_orders)
 		if(isturf(order_case.loc) && is_station_level(order_case.z) && amas_in_cargo_bay(order_case))
 			waiting++
 	status_text = "[waiting] order\s waiting in the cargo bay, [allowed_waiting] allowed"

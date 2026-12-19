@@ -440,9 +440,9 @@
 	return null
 
 /// Whether a station floor tile joins up with the rest of the station without crossing space, by tile
-GLOBAL_LIST_EMPTY(amas_mainland_tiles)
+/datum/amas_globals/var/list/mainland_tiles = list()
 /// When the tiles above were last forgotten, since walls and floors change during a round
-GLOBAL_VAR_INIT(amas_mainland_since, 0)
+/datum/amas_globals/var/mainland_since = 0
 
 /**
  * Whether a station floor tile is part of the station proper: it reaches at least AMAS_MAINLAND_SIZE floor tiles
@@ -453,10 +453,10 @@ GLOBAL_VAR_INIT(amas_mainland_since, 0)
 /proc/amas_station_mainland(turf/spot)
 	if(!istype(get_area(spot), /area/station) || isspaceturf(spot) || !isopenturf(spot))
 		return FALSE
-	if(world.time - GLOB.amas_mainland_since > 5 MINUTES)
-		GLOB.amas_mainland_tiles.Cut()
-		GLOB.amas_mainland_since = world.time
-	var/known = GLOB.amas_mainland_tiles[spot]
+	if(world.time - GLOB.amas.mainland_since > 5 MINUTES)
+		GLOB.amas.mainland_tiles.Cut()
+		GLOB.amas.mainland_since = world.time
+	var/known = GLOB.amas.mainland_tiles[spot]
 	if(!isnull(known))
 		return known
 	var/list/seen = list()
@@ -479,7 +479,7 @@ GLOBAL_VAR_INIT(amas_mainland_since, 0)
 				break
 	// Everything the search went through is on the same side of space as where it started
 	for(var/turf/reached as anything in queue)
-		GLOB.amas_mainland_tiles[reached] = mainland
+		GLOB.amas.mainland_tiles[reached] = mainland
 	return mainland
 
 /// Whether a person could get across a tile inside the station: open floor, not space, nothing fixed and solid on it but doors, railings and what can be climbed over

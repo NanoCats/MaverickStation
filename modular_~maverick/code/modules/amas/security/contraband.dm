@@ -9,13 +9,7 @@
  */
 
 /// Guns that cannot hurt anyone, so nobody takes them in
-GLOBAL_LIST_INIT(amas_harmless_guns, typecacheof(list(
-	/obj/item/gun/ballistic/automatic/pistol/toy,
-	/obj/item/gun/ballistic/automatic/toy,
-	/obj/item/gun/ballistic/shotgun/toy,
-	/obj/item/gun/energy/laser/bluetag,
-	/obj/item/gun/energy/laser/redtag,
-)))
+/datum/amas_globals/var/list/harmless_guns
 
 /// Whether an item is where it belongs, like a bomb in science, so officers leave it alone
 /proc/amas_belongs_here(obj/item/item, area/place)
@@ -26,7 +20,7 @@ GLOBAL_LIST_INIT(amas_harmless_guns, typecacheof(list(
 	if(istype(place, /area/station/medical))
 		return istype(item, /obj/item/grenade/chem_grenade) || istype(item, /obj/item/gun/syringe) || istype(item, /obj/item/gun/medbeam)
 	if(istype(place, /area/station/cargo) || istype(place, /area/mine) || istype(place, /area/lavaland) || istype(place, /area/icemoon) || istype(place, /area/shuttle/mining))
-		return is_type_in_typecache(item, GLOB.amas_tool_weapons)
+		return is_type_in_typecache(item, GLOB.amas.tool_weapons)
 	if(istype(place, /area/station/command/heads_quarters))
 		return istype(item, /obj/item/gun)
 	if(istype(place, /area/station/service/bar))
@@ -48,7 +42,7 @@ GLOBAL_LIST_INIT(amas_harmless_guns, typecacheof(list(
 	if(HAS_TRAIT(item, TRAIT_CONTRABAND) || istype(item, /obj/item/card/emag))
 		return TRUE
 	if(istype(item, /obj/item/gun))
-		return !is_type_in_typecache(item, GLOB.amas_harmless_guns)
+		return !is_type_in_typecache(item, GLOB.amas.harmless_guns)
 	return !!(item.item_flags & NEEDS_PERMIT)
 
 /// Takes the trigger and the tanks off a tank bomb so it cannot go off. Returns the trigger, if it had one.
@@ -205,3 +199,13 @@ GLOBAL_LIST_INIT(amas_harmless_guns, typecacheof(list(
 		locker.togglelock(worker, silent = TRUE)
 	if(length(names))
 		officer.log_activity("Put [english_list(names)] in [locker] in [get_area_name(locker, TRUE)] as evidence.")
+
+/datum/amas_globals/New()
+	. = ..()
+	harmless_guns = typecacheof(list(
+	/obj/item/gun/ballistic/automatic/pistol/toy,
+	/obj/item/gun/ballistic/automatic/toy,
+	/obj/item/gun/ballistic/shotgun/toy,
+	/obj/item/gun/energy/laser/bluetag,
+	/obj/item/gun/energy/laser/redtag,
+))

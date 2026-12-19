@@ -21,7 +21,8 @@
 	if(isnull(crystal))
 		TEST_NOTICE(src, "This map has no supermatter, so there is no layout to check.")
 		return
-	GLOB.amas_engine_waits_for_solars = FALSE
+	GLOB.amas.engine_waits_for_solars = FALSE
+	SSamas.forget_engine_plan()
 	var/area/chamber = get_area(crystal)
 	var/datum/amas_emitter_room/room = amas_emitter_room(chamber)
 	TEST_NOTICE(src, "Emitter room: [room?.describe()]")
@@ -112,7 +113,7 @@
 	for(var/obj/structure/reflector/reflector in range(AMAS_ENGINE_RANGE, crystal))
 		var/list/before = start_spots[reflector]
 		var/moved = isnull(before) || before[1] != get_turf(reflector) || before[2] != reflector.rotation_angle
-		if(moved && !used[reflector])
+		if(moved && !used[reflector] && !(SSamas.engine_plan && (get_turf(reflector) in SSamas.engine_plan.storage)))
 			var/turf/spot = get_turf(reflector)
 			stray_reflectors += "[spot.x],[spot.y] at [reflector.rotation_angle]"
 	var/list/stray_emitters = list()
@@ -120,7 +121,7 @@
 		var/list/before = start_spots[emitter]
 		if(isnull(before) || (before[1] == get_turf(emitter) && before[2] == emitter.dir))
 			continue
-		if(!(emitter in aimed))
+		if(!(emitter in aimed) && !(SSamas.engine_plan && (get_turf(emitter) in SSamas.engine_plan.storage)))
 			var/turf/spot = get_turf(emitter)
 			stray_emitters += "[spot.x],[spot.y] facing [dir2text(emitter.dir)]"
 	var/list/aimed_where = list()
@@ -133,6 +134,29 @@
 	TEST_ASSERT(length(aimed) >= 2, "The engineers got fewer than two emitters onto the crystal: [jointext(aimed_where, "; ")]. Room: [room?.describe()]. Crystal [crystal.x],[crystal.y]. Steps: [jointext(step_text, ", ")]. Layout: [jointext(SSamas.engine_layout, " | ")]. Stray reflectors: [jointext(stray_reflectors, "; ")]. Stray emitters: [jointext(stray_emitters, "; ")]")
 	TEST_ASSERT(!length(stray_reflectors), "The engineers moved or turned reflectors that no beam on the crystal uses: [jointext(stray_reflectors, "; ")].")
 	TEST_ASSERT(!length(stray_emitters), "The engineers moved emitters that are not aimed at the crystal: [jointext(stray_emitters, "; ")].")
+
+	// The plan they built to: every box in place and turned, an emitter in a slot for each emitter there was, and every
+	// spare reflector stacked against a wall
+	var/datum/amas_engine_plan/plan = SSamas.engine_plan
+	TEST_ASSERT_NOTNULL(plan, "The engineers set the engine up without a plan for the emitter room.")
+	TEST_NOTICE(src, "Plan: [plan.describe()]. [jointext(plan.notes, " | ")]. Storage: [length(plan.storage)] tiles.")
+	var/list/unbuilt = list()
+	for(var/datum/amas_engine_slot/slot as anything in plan.slots)
+		if(slot.kind == AMAS_ENGINE_SLOT_BOX && !slot.built())
+			unbuilt += "[slot.spot.x],[slot.spot.y]"
+	TEST_ASSERT(!length(unbuilt), "Box reflectors in the plan were never set down: [jointext(unbuilt, "; ")]. Steps: [jointext(step_text, ", ")]")
+	var/emitters_there = 0
+	for(var/obj/machinery/power/emitter/emitter as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/emitter))
+		if(emitter.z == crystal.z && get_dist(emitter, crystal) <= AMAS_ENGINE_RANGE && amas_in_engine(emitter))
+			emitters_there++
+	TEST_ASSERT(plan.emitters_built() >= min(plan.emitter_slots, emitters_there), "Only [plan.emitters_built()] of [plan.emitter_slots] emitter slots were filled, with [emitters_there] emitters in the engine.")
+	TEST_ASSERT_EQUAL(length(aimed), plan.emitters_built(), "Not every emitter in the plan reaches the crystal.")
+	var/list/loose = list()
+	for(var/obj/structure/reflector/reflector in range(AMAS_ENGINE_RANGE, crystal))
+		var/turf/spot = get_turf(reflector)
+		if(amas_in_emitter_room(spot, chamber) && !reflector.admin && !plan.slot_at(spot) && !(spot in plan.storage))
+			loose += "[spot.x],[spot.y]"
+	TEST_ASSERT(!length(loose), "Spare reflectors were left lying about the emitter room: [jointext(loose, "; ")]. Storage tiles: [length(plan.storage)].")
 
 /// Puts a worker on a free tile next to a target, and whatever it drags next to it
 /datum/unit_test/amas_engine_layout_delta/proc/stand_next_to(mob/living/worker, atom/target)
@@ -156,3 +180,51 @@
 /datum/unit_test/amas_engine_layout_delta/Destroy()
 	workers = null
 	return ..()
+
+/// With a slot in the emitter room plan still empty and no emitter to fill it, an engineer prints one once the station has it researched, and the silo pays
+/datum/unit_test/amas_engine_prints_emitter
+
+/datum/unit_test/amas_engine_prints_emitter/Run()
+	var/obj/machinery/ore_silo/silo = GLOB.ore_silo_default
+	var/obj/machinery/power/supermatter_crystal/crystal = GLOB.main_supermatter_engine
+	var/obj/machinery/engine_choice/beacon = locate() in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/engine_choice)
+	if(isnull(crystal) && beacon)
+		beacon.do_deploy(get_turf(beacon), "Supermatter Crystal")
+		crystal = GLOB.main_supermatter_engine
+	if(isnull(silo) || isnull(crystal))
+		TEST_NOTICE(src, "This map has no ore silo or no supermatter, so there is nothing to test.")
+		return
+	var/datum/job/engineer_job = SSjob.get_job_type(/datum/job/station_engineer)
+	var/mob/living/carbon/human/engineer = create_amas_automaton(run_loc_floor_bottom_left, engineer_job)
+	allocated += engineer
+	var/datum/amas_brain/engineering/automaton/brain = new(engineer, run_loc_floor_bottom_left, null, engineer_job)
+	brain.paused = TRUE
+	var/datum/amas_task/start_engine/zz_test_driver/driver = new(brain)
+	driver.crystal = crystal
+	var/datum/techweb/web = locate(/datum/techweb/science) in SSresearch.techwebs
+	var/had_design = web.researched_designs[/datum/design/board/emitter]
+	web.researched_designs -= /datum/design/board/emitter
+	SSamas.engine_print_at = 0
+	TEST_ASSERT_NULL(driver.emitter_lathe(), "An engineer went to print an emitter the station has not researched.")
+	web.add_design(/datum/design/board/emitter)
+	var/datum/material/iron = SSmaterials.get_material(/datum/material/iron)
+	var/datum/material/glass = SSmaterials.get_material(/datum/material/glass)
+	silo.materials.insert_amount_mat(SHEET_MATERIAL_AMOUNT * 10, iron)
+	silo.materials.insert_amount_mat(SHEET_MATERIAL_AMOUNT * 10, glass)
+	var/obj/machinery/rnd/production/lathe = driver.emitter_lathe()
+	TEST_ASSERT_NOTNULL(lathe, "With the emitter researched and the silo stocked, no engineer would print one.")
+	var/iron_before = silo.materials.get_material_amount(iron)
+	driver.print_emitter(engineer, lathe)
+	var/obj/machinery/power/emitter/printed
+	for(var/obj/machinery/power/emitter/emitter as anything in SSamas.engine_printed)
+		printed = emitter
+	TEST_ASSERT_NOTNULL(printed, "Printing made no emitter.")
+	TEST_ASSERT(silo.materials.get_material_amount(iron) < iron_before, "The silo paid nothing for the printed emitter.")
+	TEST_ASSERT_EQUAL(driver.find_plan_emitter(list()), printed, "The engineer does not go and fetch the emitter it printed.")
+	TEST_ASSERT_NULL(driver.emitter_lathe(), "The engineer would print another emitter straight away.")
+	SSamas.engine_printed -= printed
+	qdel(printed)
+	if(!had_design)
+		web.researched_designs -= /datum/design/board/emitter
+	qdel(driver)
+	qdel(brain)

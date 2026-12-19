@@ -62,9 +62,9 @@
 	qdel(task)
 
 	// What the map put on a shelf stays put, even on a shelf of another kind
-	GLOB.amas_armory_mapped_items[WEAKREF(odd_one)] = mixed_shelf
+	GLOB.amas.armory_mapped_items[WEAKREF(odd_one)] = mixed_shelf
 	TEST_ASSERT(!warden.out_of_place(odd_one), "The warden moved a gun the map put on the armor table.")
-	GLOB.amas_armory_mapped_items -= WEAKREF(odd_one)
+	GLOB.amas.armory_mapped_items -= WEAKREF(odd_one)
 
 	// Copies of one gun on a rack stack on a diagonal, like a mapped rack
 	amas_arrange_shelf(gun_shelf)

@@ -10,7 +10,7 @@
 	)
 
 /// The department each station cyborg model walks. Models not listed walk the halls and common rooms only.
-GLOBAL_LIST_INIT(amas_model_departments, list(
+/datum/amas_globals/var/list/model_departments = list(
 	/obj/item/robot_model/cargo = DEPARTMENT_CARGO,
 	/obj/item/robot_model/clown = DEPARTMENT_SERVICE,
 	/obj/item/robot_model/engineering = DEPARTMENT_ENGINEERING,
@@ -20,10 +20,10 @@ GLOBAL_LIST_INIT(amas_model_departments, list(
 	/obj/item/robot_model/sci = DEPARTMENT_SCIENCE,
 	/obj/item/robot_model/security = DEPARTMENT_SECURITY,
 	/obj/item/robot_model/service = DEPARTMENT_SERVICE,
-))
+)
 
 /// Station cyborg models admins can have AMAS build as patrol units. Security cyborgs come from the security watchdog, with a security brain.
-GLOBAL_LIST_INIT(amas_patrol_models, list(
+/datum/amas_globals/var/list/patrol_models = list(
 	/mob/living/silicon/robot/model/clown,
 	/mob/living/silicon/robot/model/engineering,
 	/mob/living/silicon/robot/model/janitor,
@@ -32,9 +32,9 @@ GLOBAL_LIST_INIT(amas_patrol_models, list(
 	/mob/living/silicon/robot/model/peacekeeper,
 	/mob/living/silicon/robot/model/sci,
 	/mob/living/silicon/robot/model/service,
-))
+)
 
 /datum/amas_brain/patrol_unit/setup_body()
 	. = ..()
 	var/mob/living/silicon/robot/unit = body
-	department = GLOB.amas_model_departments[unit.model?.type] || DEPARTMENT_UNASSIGNED
+	department = GLOB.amas.model_departments[unit.model?.type] || DEPARTMENT_UNASSIGNED

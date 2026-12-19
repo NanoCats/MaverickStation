@@ -44,17 +44,13 @@
 	INVOKE_ASYNC(src, PROC_REF(answer_alarm), spot, alarm_type, camera)
 
 /// Things that blow up with nobody behind them: meteors and space dust, the supermatter, anomalies
-GLOBAL_LIST_INIT(amas_accidental_blast_causes, typecacheof(list(
-	/obj/effect/meteor,
-	/obj/machinery/power/supermatter_crystal,
-	/obj/effect/anomaly,
-)))
+/datum/amas_globals/var/list/accidental_blast_causes
 
 /// Whether an explosion is an accident security has nothing to do with: set off by a meteor or the like, or out in space
 /proc/amas_explosion_is_accident(turf/epicenter, atom/explosion_cause)
 	if(isspaceturf(epicenter) || istype(get_area(epicenter), /area/space))
 		return TRUE
-	return is_type_in_typecache(explosion_cause, GLOB.amas_accidental_blast_causes)
+	return is_type_in_typecache(explosion_cause, GLOB.amas.accidental_blast_causes)
 
 /// Whether to answer this kind of alarm in this place now. Each place and kind gets one answer per cooldown.
 /datum/controller/subsystem/amas/proc/alarm_off_cooldown(turf/spot, kind)
@@ -119,3 +115,11 @@ GLOBAL_LIST_INIT(amas_accidental_blast_causes, typecacheof(list(
 	if(place.motion_monitored)
 		return TRUE
 	return istype(place, /area/station/command) || istype(place, /area/station/security/armory) || istype(place, /area/station/ai)
+
+/datum/amas_globals/New()
+	. = ..()
+	accidental_blast_causes = typecacheof(list(
+	/obj/effect/meteor,
+	/obj/machinery/power/supermatter_crystal,
+	/obj/effect/anomaly,
+))

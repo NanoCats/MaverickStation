@@ -62,6 +62,6 @@
 
 /datum/unit_test/amas_refactory_registry/Run()
 	var/obj/item/organ/stomach/protean/part = allocate(/obj/item/organ/stomach/protean, run_loc_floor_bottom_left)
-	TEST_ASSERT(part in GLOB.amas_protean_refactories, "A new refactory did not register.")
+	TEST_ASSERT(part in GLOB.amas.protean_refactories, "A new refactory did not register.")
 	qdel(part)
-	TEST_ASSERT(!(part in GLOB.amas_protean_refactories), "A deleted refactory stayed registered.")
+	TEST_ASSERT(!(part in GLOB.amas.protean_refactories), "A deleted refactory stayed registered.")

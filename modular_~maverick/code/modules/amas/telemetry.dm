@@ -13,20 +13,20 @@
  * - Reaction time leaves out the time spent walking up to someone for a melee attack. That walk is logged as closing time.
  * AMAS units are logged with their skill level, so their numbers sit next to the humans' in the same log.
  */
-GLOBAL_DATUM(amas_telemetry, /datum/amas_telemetry)
+/datum/amas_globals/var/datum/amas_telemetry/telemetry
 
 /// Starts combat telemetry if it is not running
 /proc/amas_telemetry_start()
-	if(!GLOB.amas_telemetry)
-		GLOB.amas_telemetry = new
-	return GLOB.amas_telemetry
+	if(!GLOB.amas.telemetry)
+		GLOB.amas.telemetry = new
+	return GLOB.amas.telemetry
 
 /// Stops combat telemetry, writing a last summary first
 /proc/amas_telemetry_stop()
-	if(!GLOB.amas_telemetry)
+	if(!GLOB.amas.telemetry)
 		return
-	GLOB.amas_telemetry.write_summary()
-	QDEL_NULL(GLOB.amas_telemetry)
+	GLOB.amas.telemetry.write_summary()
+	QDEL_NULL(GLOB.amas.telemetry)
 
 /datum/controller/subsystem/amas/Initialize()
 	if(CONFIG_GET(flag/maverick_amas_combat_telemetry))
@@ -318,20 +318,20 @@ GLOBAL_DATUM(amas_telemetry, /datum/amas_telemetry)
 	return sorted[index]
 
 ADMIN_VERB(amas_combat_telemetry, R_ADMIN, "AMAS Combat Telemetry", "Record how players and AMAS units fight, to tune the AMAS skill range. Shows the numbers so far, or switches it on and off.", ADMIN_CATEGORY_DEBUG)
-	var/list/choices = list(GLOB.amas_telemetry ? "Show the numbers so far" : null, GLOB.amas_telemetry ? "Switch it off" : "Switch it on")
+	var/list/choices = list(GLOB.amas.telemetry ? "Show the numbers so far" : null, GLOB.amas.telemetry ? "Switch it off" : "Switch it on")
 	list_clear_nulls(choices)
-	var/picked = tgui_input_list(user, "Combat telemetry is [GLOB.amas_telemetry ? "on" : "off"]. It writes amas_combat.log in the round's log folder.", "AMAS Combat Telemetry", choices)
+	var/picked = tgui_input_list(user, "Combat telemetry is [GLOB.amas.telemetry ? "on" : "off"]. It writes amas_combat.log in the round's log folder.", "AMAS Combat Telemetry", choices)
 	switch(picked)
 		if("Switch it on")
 			amas_telemetry_start()
 		if("Switch it off")
 			amas_telemetry_stop()
 		if("Show the numbers so far")
-			var/list/lines = GLOB.amas_telemetry?.summary_lines()
+			var/list/lines = GLOB.amas.telemetry?.summary_lines()
 			to_chat(user, boxed_message("<b>AMAS combat telemetry</b><br>[length(lines) ? jointext(lines, "<br>") : "Nobody has fought yet."]"))
 			return
 		else
 			return
-	log_admin("[key_name(user)] switched AMAS combat telemetry [GLOB.amas_telemetry ? "on" : "off"].")
-	message_admins("[key_name_admin(user)] switched AMAS combat telemetry [GLOB.amas_telemetry ? "on" : "off"].")
+	log_admin("[key_name(user)] switched AMAS combat telemetry [GLOB.amas.telemetry ? "on" : "off"].")
+	message_admins("[key_name_admin(user)] switched AMAS combat telemetry [GLOB.amas.telemetry ? "on" : "off"].")
 	BLACKBOX_LOG_ADMIN_VERB("AMAS Combat Telemetry")

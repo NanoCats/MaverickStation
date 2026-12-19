@@ -13,7 +13,7 @@
  */
 
 /// Every area that makes up a supermatter engine: the chamber, the room around it and its waste line
-GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/supermatter))
+/datum/amas_globals/var/list/engine_area_types
 
 /// The engine choice option for the crystal, as the beacon spells it
 #define AMAS_ENGINE_CHOICE_SUPERMATTER "Supermatter Crystal"
@@ -33,11 +33,12 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 #define ENGINE_STEP_WIRE "wire"
 #define ENGINE_STEP_WELD "weld"
 #define ENGINE_STEP_START "start"
+#define ENGINE_STEP_PRINT_EMITTER "print emitter"
 
 /// Whether something is part of a supermatter engine
 /proc/amas_in_engine(atom/thing)
 	var/area/place = get_area(thing)
-	return is_type_in_typecache(place, GLOB.amas_engine_area_types)
+	return is_type_in_typecache(place, GLOB.amas.engine_area_types)
 
 /// Whether AMAS may run the engine: there is nobody in engineering to do it
 /proc/amas_may_run_engine()
@@ -260,7 +261,7 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 				break
 
 /// What AMAS worked out about each chamber's emitter room, by chamber area: an /datum/amas_emitter_room
-GLOBAL_LIST_EMPTY(amas_emitter_rooms)
+/datum/amas_globals/var/list/emitter_rooms = list()
 
 /datum/controller/subsystem/amas
 	/// When an engineer last found the engine waiting on an unidentified emitter workspace, or 0
@@ -453,13 +454,13 @@ GLOBAL_LIST_EMPTY(amas_emitter_rooms)
 /proc/amas_emitter_room(area/chamber)
 	if(isnull(chamber))
 		return null
-	var/datum/amas_emitter_room/known = GLOB.amas_emitter_rooms[chamber]
+	var/datum/amas_emitter_room/known = GLOB.amas.emitter_rooms[chamber]
 	if(known)
 		if(known.status == AMAS_EMITTER_ROOM_FAILED && world.time >= known.noted_at + AMAS_EMITTER_ROOM_RECHECK)
 			known.recheck()
 		return known
 	known = new(chamber)
-	GLOB.amas_emitter_rooms[chamber] = known
+	GLOB.amas.emitter_rooms[chamber] = known
 	return known
 
 /// What sits at the heart of a chamber: the crystal, or the engine choice beacon before one is ordered
@@ -842,7 +843,7 @@ GLOBAL_LIST_EMPTY(amas_emitter_rooms)
 	return !QDELETED(crystal)
 
 /datum/amas_task/start_engine/action_key()
-	return "[step]|[REF(target)]|[REF(firing_spot)]|[firing_dir]|[REF(reflector_spot)]|[turn_to]|[REF(port_for_canister)]|[putting_back]"
+	return "[step]|[REF(target)]|[REF(firing_spot)]|[firing_dir]|[REF(reflector_spot)]|[turn_to]|[REF(port_for_canister)]|[putting_back]|[storing]|[place_angle]"
 
 /datum/amas_task/start_engine/describe()
 	switch(step)
@@ -856,6 +857,8 @@ GLOBAL_LIST_EMPTY(amas_emitter_rooms)
 			return "angling a reflector onto the supermatter"
 		if(ENGINE_STEP_START)
 			return "starting the supermatter"
+		if(ENGINE_STEP_PRINT_EMITTER)
+			return "printing an emitter for the supermatter at [get_area_name(target, TRUE)]"
 	return "setting up the supermatter in [get_area_name(crystal || target, TRUE)]"
 
 /// Gathers the engine's atmos machines once: everything in the engine areas near the crystal
@@ -954,7 +957,13 @@ GLOBAL_LIST_EMPTY(amas_emitter_rooms)
 				continue
 			return set_step(ENGINE_STEP_WIRE, run[length(run)])
 		return set_step(ENGINE_STEP_WELD, emitter)
-	if(!length(ready))
+	// The engineers' plan for the room, when they have one, gets built before anything is switched on
+	var/datum/amas_engine_plan/plan = SSamas.engine_plan_for(crystal, aimed)
+	if(plan)
+		. = plan_build_step(plan, aimed)
+		if(. || !length(ready))
+			return
+	else if(!length(ready))
 		. = plan_haul_step(aimed)
 		// Nothing aimed, and nowhere it may put an emitter: the engine waits for someone to set up its workspace
 		var/datum/amas_emitter_room/room = amas_emitter_room(get_area(crystal))
@@ -968,7 +977,7 @@ GLOBAL_LIST_EMPTY(amas_emitter_rooms)
 	for(var/obj/machinery/power/emitter/emitter as anything in ready)
 		if(!emitter.active)
 			return set_step(ENGINE_STEP_START, emitter)
-	return plan_haul_step(aimed)
+	return plan ? null : plan_haul_step(aimed)
 
 /// Whether another emitter may go on now: the first once the chamber is safe, more once the engine has room and has settled
 /datum/amas_task/start_engine/proc/may_add_emitter(firing)
@@ -1374,7 +1383,7 @@ GLOBAL_LIST_EMPTY(amas_emitter_rooms)
 		if(ENGINE_STEP_FETCH_REFLECTOR)
 			var/obj/structure/reflector/reflector = target
 			// Only one we set down ourselves gets unbolted again, to put it back
-			if(reflector.anchored && !(putting_back && SSamas.engine_placed[reflector]))
+			if(reflector.anchored && !(putting_back && SSamas.engine_placed[reflector]) && !plan_hauling)
 				return
 			SSamas.note_engine_fetch(reflector, reflector.rotation_angle)
 			reflector.set_anchored(FALSE)
@@ -1389,6 +1398,19 @@ GLOBAL_LIST_EMPTY(amas_emitter_rooms)
 				return
 			worker.stop_pulling()
 			hauled_reflector.forceMove(reflector_spot)
+			if(storing)
+				// Onto the stack against the wall, loose, as it was
+				if(!isnull(place_angle) && hauled_reflector.can_rotate)
+					hauled_reflector.set_angle(place_angle)
+				hauled_reflector.set_anchored(FALSE)
+				worker.visible_message(span_notice("[worker] sets [hauled_reflector] down against the wall, out of the way."))
+				brain.log_activity("Put a spare reflector away against the wall in [get_area_name(hauled_reflector, TRUE)].")
+				hauled_reflector = null
+				reflector_spot = null
+				storing = FALSE
+				return
+			if(!isnull(place_angle) && hauled_reflector.can_rotate && !hauled_reflector.admin)
+				hauled_reflector.set_angle(place_angle)
 			hauled_reflector.set_anchored(TRUE)
 			SSamas.note_engine_placed(hauled_reflector)
 			playsound(hauled_reflector, 'sound/items/tools/ratchet.ogg', 50, TRUE)
@@ -1418,7 +1440,15 @@ GLOBAL_LIST_EMPTY(amas_emitter_rooms)
 			worker.stop_pulling()
 			hauled.forceMove(firing_spot)
 			hauled.setDir(firing_dir)
+			if(storing)
+				hauled.set_anchored(FALSE)
+				worker.visible_message(span_notice("[worker] sets [hauled] down against the wall, out of the way."))
+				brain.log_activity("Put a spare emitter away against the wall in [get_area_name(hauled, TRUE)].")
+				hauled = null
+				storing = FALSE
+				return
 			hauled.set_anchored(TRUE)
+			SSamas.engine_printed -= hauled
 			SSamas.note_engine_placed(hauled)
 			playsound(hauled, 'sound/items/tools/ratchet.ogg', 50, TRUE)
 			worker.visible_message(span_notice("[worker] bolts [hauled] down, aimed at [crystal]."))
@@ -1438,6 +1468,8 @@ GLOBAL_LIST_EMPTY(amas_emitter_rooms)
 			emitter.connect_to_network()
 			update_cable_icons_on_turf(get_turf(emitter))
 			worker.visible_message(span_notice("[worker] welds [emitter] to the floor."))
+		if(ENGINE_STEP_PRINT_EMITTER)
+			print_emitter(worker, target)
 		if(ENGINE_STEP_START)
 			var/obj/machinery/power/emitter/emitter = target
 			if(emitter.active)
@@ -1790,7 +1822,12 @@ GLOBAL_LIST_EMPTY(amas_emitter_rooms)
 #undef ENGINE_STEP_WIRE
 #undef ENGINE_STEP_WELD
 #undef ENGINE_STEP_START
+#undef ENGINE_STEP_PRINT_EMITTER
 #undef ENGINE_STEP_TURN_REFLECTOR
 #undef ENGINE_STEP_FETCH_REFLECTOR
 #undef ENGINE_STEP_PLACE_REFLECTOR
 #undef AMAS_EMITTER_BEAM
+
+/datum/amas_globals/New()
+	. = ..()
+	engine_area_types = typecacheof(/area/station/engineering/supermatter)

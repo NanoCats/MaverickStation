@@ -8,14 +8,7 @@
  */
 
 /// Things that never go back to a prisoner, whoever they are
-GLOBAL_LIST_INIT(amas_contraband_types, typecacheof(list(
-	/obj/item/gun,
-	/obj/item/melee,
-	/obj/item/grenade,
-	/obj/item/transfer_valve,
-	/obj/item/card/emag,
-	/obj/item/kinetic_crusher,
-)))
+/datum/amas_globals/var/list/contraband_types
 
 /// How far from the cell AMAS looks for an evidence locker
 #define AMAS_BRIG_SEARCH_RANGE 25
@@ -26,7 +19,7 @@ GLOBAL_LIST_INIT(amas_contraband_types, typecacheof(list(
 
 /// Whether an item is contraband or dangerous enough to keep from a prisoner for good
 /proc/amas_is_contraband(obj/item/item, mob/living/owner)
-	if(HAS_TRAIT(item, TRAIT_CONTRABAND) || is_type_in_typecache(item, GLOB.amas_contraband_types))
+	if(HAS_TRAIT(item, TRAIT_CONTRABAND) || is_type_in_typecache(item, GLOB.amas.contraband_types))
 		return TRUE
 	if(item.force >= AMAS_SEVERE_FORCE || (item.get_sharpness() && item.force >= 10))
 		return TRUE
@@ -161,3 +154,14 @@ GLOBAL_LIST_INIT(amas_contraband_types, typecacheof(list(
 		locker.update_appearance()
 
 #undef AMAS_BRIG_SEARCH_RANGE
+
+/datum/amas_globals/New()
+	. = ..()
+	contraband_types = typecacheof(list(
+	/obj/item/gun,
+	/obj/item/melee,
+	/obj/item/grenade,
+	/obj/item/transfer_valve,
+	/obj/item/card/emag,
+	/obj/item/kinetic_crusher,
+))

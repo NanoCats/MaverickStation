@@ -21,17 +21,17 @@
 	)
 
 /// Every private order lockbox, for the cargo automaton to find.
-GLOBAL_LIST_EMPTY(amas_private_orders)
+/datum/amas_globals/var/list/private_orders = list()
 
 /// MULEbots a cargo automaton is bringing a crate to, so two automatons don't pick the same one. MULE to brain.
-GLOBAL_LIST_EMPTY(amas_reserved_mules)
+/datum/amas_globals/var/list/reserved_mules = list()
 
 /obj/item/storage/lockbox/order/Initialize(mapload, datum/bank_account/_buyer_account)
 	. = ..()
-	GLOB.amas_private_orders += src
+	GLOB.amas.private_orders += src
 
 /obj/item/storage/lockbox/order/Destroy()
-	GLOB.amas_private_orders -= src
+	GLOB.amas.private_orders -= src
 	return ..()
 
 /// TRUE if this spot is where arrived orders wait: the cargo department (not the lobby) or the docked supply shuttle.
@@ -71,7 +71,7 @@ GLOBAL_LIST_EMPTY(amas_reserved_mules)
 		return FALSE
 	if(mule.mode != BOT_IDLE || !(mule.bot_mode_flags & BOT_MODE_ON) || (mule.bot_access_flags & BOT_COVER_EMAGGED) || !mule.has_power())
 		return FALSE
-	var/datum/amas_brain/holder = GLOB.amas_reserved_mules[mule]
+	var/datum/amas_brain/holder = GLOB.amas.reserved_mules[mule]
 	return isnull(holder) || holder == asking || QDELETED(holder)
 
 /// The closest free custom MULEbot to a spot, on its z-level
@@ -158,7 +158,7 @@ GLOBAL_LIST_EMPTY(amas_reserved_mules)
 		mule = null
 		target = null
 		return
-	GLOB.amas_reserved_mules[mule] = brain
+	GLOB.amas.reserved_mules[mule] = brain
 	stage = CARGO_HAUL_CRATE
 	target = mule
 	brain.set_doing("[capitalize(describe())] ([brain.get_reason()])")
@@ -188,8 +188,8 @@ GLOBAL_LIST_EMPTY(amas_reserved_mules)
 	target = null
 
 /datum/amas_task/load_mule/proc/release_mule()
-	if(mule && GLOB.amas_reserved_mules[mule] == brain)
-		GLOB.amas_reserved_mules -= mule
+	if(mule && GLOB.amas.reserved_mules[mule] == brain)
+		GLOB.amas.reserved_mules -= mule
 	mule = null
 
 /datum/amas_task/load_mule/on_end(mob/living/worker)
@@ -218,7 +218,7 @@ GLOBAL_LIST_EMPTY(amas_reserved_mules)
 /datum/amas_task/private_order_to_lobby/get_candidates()
 	if(isnull(GLOB.areas_by_type[/area/station/cargo/lobby]))
 		return list()
-	return GLOB.amas_private_orders
+	return GLOB.amas.private_orders
 
 /datum/amas_task/private_order_to_lobby/needs_job(obj/item/storage/lockbox/order/candidate)
 	return istype(candidate) && isturf(candidate.loc) && amas_in_cargo_bay(candidate) && !istype(get_area(candidate), /area/station/cargo/lobby)
@@ -297,7 +297,7 @@ GLOBAL_LIST_EMPTY(amas_reserved_mules)
 				var/mob/living/aboard = thing
 				if(aboard.stat != DEAD)
 					. += thing
-			else if(GLOB.amas_export_crates[thing])
+			else if(GLOB.amas.export_crates[thing])
 				continue
 			else if(istype(thing, /obj/structure/closet) || istype(thing, /obj/item/storage/lockbox/order))
 				. += thing

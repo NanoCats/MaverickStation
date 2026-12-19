@@ -5,11 +5,11 @@
  * ready for a long while and no one has used it, an automaton from that department walks over and orders something
  * off its department's wishlist, the way a crew member would. Cyborgs carry no ID, so the console turns them away.
  *
- * The wishlists are in GLOB.amas_order_wishlists below. Change them there.
+ * The wishlists are in GLOB.amas.order_wishlists below. Change them there.
  */
 
 /// What each department orders when it is AMAS's turn, by department name. One is picked at random each time.
-GLOBAL_LIST_INIT(amas_order_wishlists, list(
+/datum/amas_globals/var/list/order_wishlists = list(
 	DEPARTMENT_SECURITY = list(
 		/datum/supply_pack/security/supplies,
 		/datum/supply_pack/security/disabler,
@@ -33,7 +33,7 @@ GLOBAL_LIST_INIT(amas_order_wishlists, list(
 		/datum/supply_pack/service/janitor,
 		/datum/supply_pack/service/lightbulbs,
 	),
-))
+)
 
 /datum/amas_brain
 	/// world.time we next look at the department's order console
@@ -58,7 +58,7 @@ GLOBAL_LIST_INIT(amas_order_wishlists, list(
 
 /// Places an order for the first pack on the wishlist this console can order. Returns the pack's name, or null.
 /datum/computer_file/program/department_order/proc/amas_order(mob/living/orderer)
-	var/list/wishlist = GLOB.amas_order_wishlists[amas_department_name()]
+	var/list/wishlist = GLOB.amas.order_wishlists[amas_department_name()]
 	var/datum/job_department/department = SSjob.get_department_type(linked_department)
 	if(!length(wishlist) || isnull(department))
 		return null
@@ -87,7 +87,7 @@ GLOBAL_LIST_INIT(amas_order_wishlists, list(
 	work_time = 4 SECONDS
 
 /datum/amas_task/department_order/get_candidates()
-	if(!ishuman(brain.body) || !GLOB.amas_order_wishlists[brain.department])
+	if(!ishuman(brain.body) || !GLOB.amas.order_wishlists[brain.department])
 		return list()
 	return SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/modular_computer)
 

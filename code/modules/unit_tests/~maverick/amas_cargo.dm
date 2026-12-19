@@ -50,14 +50,14 @@
 	task.do_job(automaton)
 	TEST_ASSERT_EQUAL(automaton.pulling, crate, "The automaton did not start dragging the crate.")
 	TEST_ASSERT_EQUAL(task.target, mule, "The automaton is not heading for the MULE.")
-	TEST_ASSERT_EQUAL(GLOB.amas_reserved_mules[mule], brain, "The MULE was not reserved.")
+	TEST_ASSERT_EQUAL(GLOB.amas.reserved_mules[mule], brain, "The MULE was not reserved.")
 	TEST_ASSERT(!amas_mule_is_free(mule, null), "A reserved MULE counted as free for another automaton.")
 
 	task.do_job(automaton)
 	TEST_ASSERT_EQUAL(mule.load, crate, "The crate was not loaded onto the MULE.")
 	TEST_ASSERT(mule.auto_deliver, "The MULE was not sent off with Auto Deliver.")
 	TEST_ASSERT_EQUAL(mule.mode, BOT_DELIVER, "The MULE is not delivering.")
-	TEST_ASSERT_NULL(GLOB.amas_reserved_mules[mule], "The MULE reservation was not released.")
+	TEST_ASSERT_NULL(GLOB.amas.reserved_mules[mule], "The MULE reservation was not released.")
 	TEST_ASSERT_NULL(automaton.pulling, "The automaton is still dragging something.")
 
 	mule.bot_reset()
@@ -66,7 +66,7 @@
 	qdel(brain)
 
 	var/obj/item/storage/lockbox/order/order_case = allocate(/obj/item/storage/lockbox/order, crate_spot)
-	TEST_ASSERT(order_case in GLOB.amas_private_orders, "A private order lockbox is not tracked.")
+	TEST_ASSERT(order_case in GLOB.amas.private_orders, "A private order lockbox is not tracked.")
 
 /// The cargo automaton approves the crew's requests it can pay for, and works out when to call or send the supply shuttle
 /datum/unit_test/amas_cargo_console
@@ -158,7 +158,7 @@
 		mule_spot = last
 		break
 	TEST_ASSERT_NOTNULL(automaton_spot, "No free row of three tiles in cargo storage.")
-	GLOB.amas_deliveries.Cut()
+	GLOB.amas.deliveries.Cut()
 
 	var/datum/supply_pack/pack = SSshuttle.supply_packs[/datum/supply_pack/medical/medipen_variety]
 	var/datum/supply_order/order = new(pack, "Tester", "Medical Doctor", null, "test", null, /area/station/medical/medbay, manifest_can_fail = FALSE)
