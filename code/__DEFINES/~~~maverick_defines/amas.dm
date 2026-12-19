@@ -878,3 +878,18 @@
 #define AMAS_OPEN_SIDE_RECHECK (5 MINUTES)
 /// How long a miner aboard holds the mining shuttle for another miner on the way to it
 #define AMAS_MINER_HOLD_SHUTTLE (90 SECONDS)
+
+// What an atmos tech reads off an air alarm
+#define AMAS_AIR_THIN (1<<0)
+#define AMAS_AIR_THICK (1<<1)
+#define AMAS_AIR_COLD (1<<2)
+#define AMAS_AIR_HOT (1<<3)
+#define AMAS_AIR_BAD_GAS (1<<4)
+
+// The steps an atmos tech takes at an air alarm
+#define AMAS_AIR_STEP_RESTORE "restore"
+#define AMAS_AIR_STEP_SCRUB "scrub"
+#define AMAS_AIR_STEP_REFILL "refill"
+#define AMAS_AIR_STEP_HEAT_PUMP_ON "heat pump on"
+#define AMAS_AIR_STEP_MOUNT "mount heat pump"
+#define AMAS_AIR_STEP_PRINT "print heat pump"

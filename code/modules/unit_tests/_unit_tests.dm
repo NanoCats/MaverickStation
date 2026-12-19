@@ -378,6 +378,7 @@
 #include "wizard_loadout.dm"
 // MAVERICK EDIT BEGIN - Maverick unit tests
 #include "~maverick\amas_armory.dm"
+#include "~maverick\amas_atmospherics.dm"
 #include "~maverick\amas_behaviour.dm"
 #include "~maverick\amas_botany.dm"
 #include "~maverick\amas_breach.dm"

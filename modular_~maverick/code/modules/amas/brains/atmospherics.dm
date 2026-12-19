@@ -1,0 +1,625 @@
+/// How close a firefighter gets before it sprays, in tiles. An extinguisher's spray carries about this far.
+#define AMAS_FIRE_SPRAY_RANGE 3
+/// How long between a firefighter's shouts at a fire, so it does not shout every spray
+#define AMAS_FIRE_SHOUT_WAIT (20 SECONDS)
+/// Below this share of its water, a firefighter tops up before it takes on another fire
+#define AMAS_FIRE_REFILL_SHARE 0.25
+/// The temperature a firefighter sets a heat pump to
+#define AMAS_HEAT_PUMP_TARGET T20C
+/// The most heat pumps the atmos techs mount in one room
+#define AMAS_HEAT_PUMPS_PER_ROOM 2
+/// Heat pump frames an atmos tech starts the shift with
+#define AMAS_HEAT_PUMP_KIT 3
+/// How long an atmos tech leaves an alarm after it did what it could there, before it looks at it again
+#define AMAS_AIR_ALARM_REST (3 MINUTES)
+/// How long it leaves a room's fire alarm after resetting it, in case the firelocks shut again
+#define AMAS_FIRE_ALARM_REST (2 MINUTES)
+/// How long a firefighter waits before it says a fire is out again
+#define AMAS_FIRE_OUT_WAIT (30 SECONDS)
+/// The nozzle mode that sprays plain water, which the nozzle code keeps to its own file
+#define AMAS_NOZZLE_WATER 0
+/// A heater's mode that heats or cools to its target, which the heater code keeps to its own file
+#define AMAS_HEATER_AUTO "auto"
+
+/**
+ * The atmospheric technician: the station's firefighter.
+ *
+ * It answers fire and air alarms by fixing what set them off, the way an atmos tech does. It puts out fires with its
+ * extinguisher, hauling firelocks open on its way in. It resets a room's fire alarm once the room is safe again. It
+ * reads a room's air alarm to see what is wrong and fixes that: a heat pump mounted on a free wall for a room too
+ * cold or too hot, the vents and scrubbers set to clear bad gas or refill thin air, and the alarm put back to normal
+ * once the air is right. The cyborg uses its own extinguisher. The automaton has an atmospherics MODsuit built into
+ * its frame, and its resin mister is its extinguisher.
+ */
+/datum/amas_brain/atmospherics
+	name = "Atmospherics unit"
+	department = DEPARTMENT_ENGINEERING
+	hazard_tolerance = AMAS_HAZARD_FIRE | AMAS_HAZARD_HEAT
+	task_types = list(
+		/datum/amas_task/recharge,
+		/datum/amas_task/refill_extinguisher,
+		/datum/amas_task/fight_fire,
+		/datum/amas_task/reset_fire_alarm,
+		/datum/amas_task/fix_air_alarm,
+		/datum/amas_task/patrol,
+	)
+	/// When it may shout at a fire again
+	var/next_fire_shout = 0
+	/// When it last said a fire was out
+	var/fire_out_said_at = -INFINITY
+
+/datum/amas_brain/atmospherics/automaton
+	name = "Atmospheric technician automaton"
+	built_in_suit = /obj/item/mod/control/pre_equipped/atmospheric
+	task_types = list(
+		/datum/amas_task/refill_extinguisher,
+		/datum/amas_task/fight_fire,
+		/datum/amas_task/reset_fire_alarm,
+		/datum/amas_task/fix_air_alarm,
+		/datum/amas_task/patrol,
+	)
+
+/// Starts the shift with a few heat pumps to mount
+/datum/amas_brain/atmospherics/setup_body()
+	if(amas_heat_pump_frames(body))
+		return
+	for(var/i in 1 to AMAS_HEAT_PUMP_KIT)
+		give_heat_pump_frame(new /obj/item/wallframe/heat_pump(body))
+
+/// Puts a heat pump frame where this body carries it: an automaton's bag, a cyborg's own bay
+/datum/amas_brain/atmospherics/proc/give_heat_pump_frame(obj/item/wallframe/heat_pump/frame)
+	if(iscyborg(body))
+		frame.forceMove(body)
+		return
+	stow_gear(frame)
+
+/// The heat pump frames a body carries
+/proc/amas_heat_pump_frames(mob/living/body)
+	var/list/frames = list()
+	for(var/obj/item/wallframe/heat_pump/frame in body.get_all_contents())
+		frames += frame
+	return frames
+
+/**
+ * The extinguisher this body sprays with: a cyborg's module, the resin mister built into an automaton's suit, or
+ * any extinguisher it carries.
+ */
+/datum/amas_brain/atmospherics/proc/spray_tool()
+	if(iscyborg(body))
+		var/mob/living/silicon/robot/unit = body
+		return locate(/obj/item/extinguisher) in unit.model?.modules
+	var/obj/item/mod/module/mister/mister = built_in_mister()
+	if(mister)
+		return mister.device
+	for(var/obj/item/extinguisher/extinguisher in body.get_all_contents())
+		return extinguisher
+
+/// The resin mister of the suit built into this automaton, if it has one
+/datum/amas_brain/atmospherics/proc/built_in_mister()
+	var/mob/living/carbon/human/automaton = body
+	if(!istype(automaton))
+		return null
+	var/obj/item/mod/control/suit = automaton.back
+	if(!istype(suit))
+		return null
+	return locate(/obj/item/mod/module/mister) in suit.modules
+
+/// The water the spray tool has left, and how much it holds, as a list of two numbers
+/datum/amas_brain/atmospherics/proc/spray_water()
+	var/obj/item/extinguisher/tool = spray_tool()
+	if(isnull(tool) || isnull(tool.reagents))
+		return list(0, 0)
+	return list(tool.reagents.total_volume, tool.reagents.maximum_volume)
+
+/// Takes the extinguisher in hand, the mister from the suit the way its wearer would
+/datum/amas_brain/atmospherics/hold_tool(tool_type)
+	if(!ispath(tool_type, /obj/item/extinguisher) || iscyborg(body))
+		return ..()
+	var/obj/item/mod/module/mister/mister = built_in_mister()
+	if(isnull(mister))
+		return ..()
+	if(mister.device in body.held_items)
+		return TRUE
+	if(!free_a_hand())
+		return FALSE
+	mister.on_select(body)
+	return (mister.device in body.held_items)
+
+/// Sprays the extinguisher at a spot, with the safety off and the nozzle on plain water
+/datum/amas_brain/atmospherics/proc/spray_at(atom/spot)
+	if(!hold_tool(/obj/item/extinguisher))
+		return FALSE
+	var/obj/item/extinguisher/tool = locate() in body.held_items
+	if(isnull(tool))
+		return FALSE
+	var/obj/item/extinguisher/mini/nozzle/nozzle = tool
+	if(istype(nozzle) && nozzle.nozzle_mode != AMAS_NOZZLE_WATER)
+		nozzle.nozzle_mode = AMAS_NOZZLE_WATER
+	if(tool.safety)
+		tool.attack_self(body)
+	body.face_atom(spot)
+	return tool.ranged_interact_with_atom(get_turf(spot), body) != NONE
+
+/// Shouts a warning at a fire now and then, so people nearby know to get clear
+/datum/amas_brain/atmospherics/proc/shout_at_fire()
+	if(world.time < next_fire_shout)
+		return
+	next_fire_shout = world.time + AMAS_FIRE_SHOUT_WAIT
+	body.say(amas_line("fire_shout"))
+
+/**
+ * Fire fighting: walks to the nearest fire and sprays it from a few tiles off until it is out. Someone on fire in
+ * sight gets sprayed too. It shouts at people to stand back while it works.
+ */
+/datum/amas_task/fight_fire
+	name = "Fighting a fire"
+	hazard_exempt = TRUE
+	tool_type = /obj/item/extinguisher
+	shared_target = TRUE
+	/// Set once it has sprayed, so it only says the fire is out when it fought one
+	var/sprayed = FALSE
+
+/datum/amas_task/fight_fire/get_candidates()
+	var/list/fires = list()
+	for(var/obj/effect/hotspot/hotspot as anything in SSair.hotspots)
+		if(!QDELETED(hotspot) && is_station_level(hotspot.z))
+			fires += hotspot
+	for(var/mob/living/person in view(world.view, brain.body))
+		if(person != brain.body && person.on_fire)
+			fires += person
+	return fires
+
+/datum/amas_task/fight_fire/needs_job(atom/fire)
+	var/datum/amas_brain/atmospherics/firefighter = brain
+	if(!istype(firefighter))
+		return FALSE
+	var/list/water = firefighter.spray_water()
+	if(water[1] < 5)
+		return FALSE
+	if(isliving(fire))
+		var/mob/living/person = fire
+		return person.on_fire && person.stat != DEAD
+	return !QDELETED(fire)
+
+/// Spraying from a few tiles off, once it can see the fire
+/datum/amas_task/fight_fire/act_from_range(mob/living/worker)
+	var/turf/fire_turf = get_turf(target)
+	if(isnull(fire_turf) || fire_turf.z != worker.z || get_dist(worker, fire_turf) > AMAS_FIRE_SPRAY_RANGE || !can_see(worker, fire_turf, AMAS_FIRE_SPRAY_RANGE))
+		return FALSE
+	var/datum/amas_brain/atmospherics/firefighter = brain
+	firefighter.stop_moving()
+	firefighter.shout_at_fire()
+	firefighter.set_doing("Spraying the fire at [get_area_name(fire_turf, TRUE)]")
+	if(firefighter.spray_at(fire_turf))
+		sprayed = TRUE
+	return TRUE
+
+/datum/amas_task/fight_fire/do_job(mob/living/worker)
+	var/datum/amas_brain/atmospherics/firefighter = brain
+	if(firefighter.spray_at(target))
+		sprayed = TRUE
+
+/datum/amas_task/fight_fire/on_end(mob/living/worker)
+	var/datum/amas_brain/atmospherics/firefighter = brain
+	var/obj/item/extinguisher/tool = locate() in worker.held_items
+	if(tool && !tool.safety && !istype(tool, /obj/item/extinguisher/mini/nozzle))
+		tool.attack_self(worker)
+	// Said once the last fire in sight is out
+	if(!sprayed || world.time < firefighter.fire_out_said_at + AMAS_FIRE_OUT_WAIT)
+		return
+	if(!QDELETED(target) && !isliving(target))
+		return
+	for(var/obj/effect/hotspot/hotspot in view(world.view, worker))
+		return
+	firefighter.fire_out_said_at = world.time
+	firefighter.log_activity("Put out the fire at [get_area_name(worker, TRUE)].")
+	worker.say(firefighter.amas_line("fire_out"))
+
+/datum/amas_task/fight_fire/claim_key()
+	return get_area(target)
+
+/datum/amas_task/fight_fire/describe()
+	if(isliving(target))
+		return "putting out [target] at [get_area_name(target, TRUE)]"
+	return "fighting a fire at [get_area_name(target, TRUE)]"
+
+/datum/amas_task/fight_fire/brief()
+	return "Fighting a fire ([get_area_name(target, TRUE)])"
+
+/datum/amas_task/fight_fire/callout_line()
+	return "Fire in [get_area_name(target, TRUE)]. Atmos is on it."
+
+/**
+ * Tops up the extinguisher at a water tank when it runs low, before the next fire rather than in the middle of it.
+ */
+/datum/amas_task/refill_extinguisher
+	name = "Refilling the extinguisher"
+	work_time = 2 SECONDS
+	shared_target = TRUE
+
+/datum/amas_task/refill_extinguisher/get_candidates()
+	return SSamas.water_tanks
+
+/datum/amas_task/refill_extinguisher/needs_job(obj/structure/reagent_dispensers/watertank/tank)
+	var/datum/amas_brain/atmospherics/firefighter = brain
+	if(!istype(firefighter) || !tank.reagents?.has_reagent(/datum/reagent/water, 5))
+		return FALSE
+	var/list/water = firefighter.spray_water()
+	return water[2] > 0 && water[1] < water[2] * AMAS_FIRE_REFILL_SHARE
+
+/datum/amas_task/refill_extinguisher/still_needed()
+	var/datum/amas_brain/atmospherics/firefighter = brain
+	var/list/water = firefighter.spray_water()
+	return !QDELETED(target) && water[1] < water[2]
+
+/datum/amas_task/refill_extinguisher/do_job(mob/living/worker)
+	var/datum/amas_brain/atmospherics/firefighter = brain
+	var/obj/item/extinguisher/tool = firefighter.spray_tool()
+	var/obj/structure/reagent_dispensers/watertank/tank = target
+	if(isnull(tool?.reagents))
+		return
+	var/moved = tank.reagents.trans_to(tool, tool.reagents.maximum_volume - tool.reagents.total_volume, transferred_by = worker)
+	if(moved > 0)
+		playsound(tank, 'sound/effects/refill.ogg', 50, TRUE, -6)
+		worker.visible_message(span_notice("[worker] tops up [tool] at [tank]."))
+		firefighter.log_activity("Refilled [tool] at [get_area_name(tank, TRUE)].")
+
+/**
+ * Resets a room's fire alarm once the room is safe again: no fire left, and nothing at the firelocks that would shut
+ * them. That opens the firelocks, the way an atmos tech resets the panel after a fire. If they shut again, the
+ * room is left alone for a while, since the trouble is still there for the other tasks to fix.
+ */
+/datum/amas_task/reset_fire_alarm
+	name = "Resetting a fire alarm"
+	work_time = 2 SECONDS
+
+/datum/amas_task/reset_fire_alarm/get_candidates()
+	var/list/panels = list()
+	for(var/area_type in GLOB.the_station_areas)
+		var/area/room = GLOB.areas_by_type[area_type]
+		if(isnull(room) || !room.fire)
+			continue
+		for(var/obj/machinery/firealarm/panel as anything in room.firealarms)
+			if(panel.is_operational && panel.can_reset && is_station_level(panel.z))
+				panels += panel
+				break
+	return panels
+
+/datum/amas_task/reset_fire_alarm/needs_job(obj/machinery/firealarm/panel)
+	var/area/room = panel.my_area
+	return room?.fire && panel.is_operational && amas_area_safe_for_firelocks(room)
+
+/datum/amas_task/reset_fire_alarm/do_job(mob/living/worker)
+	var/obj/machinery/firealarm/panel = target
+	panel.reset(worker)
+	brain.skip_until[REF(panel)] = world.time + AMAS_FIRE_ALARM_REST
+	worker.visible_message(span_notice("[worker] resets [panel]."))
+	brain.log_activity("Reset the fire alarm in [get_area_name(panel, TRUE)]: the room is safe again.")
+	worker.say(brain.amas_line("fire_alarm_reset"))
+
+/datum/amas_task/reset_fire_alarm/describe()
+	return "resetting the fire alarm in [get_area_name(target, TRUE)]"
+
+/// Whether nothing in a room would shut its firelocks: no fire, and no air at them too hot, cold, thin or thick
+/proc/amas_area_safe_for_firelocks(area/room)
+	for(var/obj/effect/hotspot/hotspot as anything in SSair.hotspots)
+		if(get_area(hotspot) == room)
+			return FALSE
+	for(var/obj/machinery/door/firedoor/firelock as anything in room.firedoors)
+		for(var/turf/open/near in RANGE_TURFS(1, firelock))
+			if(get_area(near) != room || !(near.flags_1 & INITIALIZED_1))
+				continue
+			if(firelock.check_atmos(near))
+				return FALSE
+	return TRUE
+
+/// What is wrong with the air an alarm reads, as AMAS_AIR_ flags. NONE when the alarm reads clear.
+/proc/amas_air_alarm_faults(obj/machinery/airalarm/alarm)
+	. = NONE
+	var/turf/spot = get_turf(alarm)
+	var/datum/gas_mixture/air = spot?.return_air()
+	if(isnull(air) || isnull(alarm.tlv_collection))
+		return
+	var/pressure = air.return_pressure()
+	var/datum/tlv/pressure_tlv = alarm.tlv_collection["pressure"]
+	if(pressure_tlv.check_value(pressure))
+		. |= (pressure < ONE_ATMOSPHERE) ? AMAS_AIR_THIN : AMAS_AIR_THICK
+	var/temperature = air.return_temperature()
+	var/datum/tlv/temperature_tlv = alarm.tlv_collection["temperature"]
+	if(temperature_tlv.check_value(temperature))
+		. |= (temperature < AMAS_HEAT_PUMP_TARGET) ? AMAS_AIR_COLD : AMAS_AIR_HOT
+	var/total_moles = air.total_moles()
+	if(total_moles)
+		for(var/datum/gas/gas_path as anything in air.moles)
+			var/datum/tlv/gas_tlv = alarm.tlv_collection[gas_path]
+			if(gas_tlv?.check_value(pressure * (air.moles[gas_path] || 0) / total_moles))
+				. |= AMAS_AIR_BAD_GAS
+				break
+
+/datum/controller/subsystem/amas
+	/// Air alarms an atmos tech switched to another mode, so it knows to put them back to filtering
+	var/list/air_alarms_adjusted = list()
+	/// Heat pumps the atmos techs mounted, by room, as a count
+	var/list/heat_pumps_mounted = list()
+
+/**
+ * Answers an air alarm by fixing what set it off. Stands at the alarm to read it, then:
+ * - too cold or too hot: switches on a heat pump in the room, or mounts one on a free wall nearby, set to room
+ *   temperature, printing a new one at a lathe when it has none left;
+ * - bad gas or air too thick: the room's scrubbers set to clear it;
+ * - air too thin: the room's vents set to refill it;
+ * - once the air reads clear again: the alarm put back to plain filtering.
+ * Each visit does one step. What it could not fix it leaves for a few minutes rather than stand at the alarm.
+ */
+/datum/amas_task/fix_air_alarm
+	name = "Fixing the air"
+	work_time = 2 SECONDS
+	/// What this visit does, as one of the steps below
+	var/step
+	/// The alarm we are answering, while the target is a wall, a heat pump or a lathe
+	var/obj/machinery/airalarm/alarm
+
+/datum/amas_task/fix_air_alarm/Destroy()
+	alarm = null
+	return ..()
+
+/datum/amas_task/fix_air_alarm/get_candidates()
+	var/list/alarms = list()
+	for(var/obj/machinery/airalarm/candidate as anything in GLOB.air_alarms)
+		if(!is_station_level(candidate.z) || (candidate.machine_stat & (NOPOWER|BROKEN)) || candidate.shorted || !amas_is_kept_area(get_area(candidate)))
+			continue
+		if(candidate.danger_level || SSamas.air_alarms_adjusted[candidate])
+			alarms += candidate
+	return alarms
+
+/datum/amas_task/fix_air_alarm/needs_job(obj/machinery/airalarm/candidate)
+	return !isnull(plan_for(candidate, dry_run = TRUE))
+
+/datum/amas_task/fix_air_alarm/pick_target()
+	. = ..()
+	if(!.)
+		return
+	alarm = target
+	step = plan_for(alarm)
+	if(isnull(step))
+		target = null
+		alarm = null
+		return FALSE
+
+/datum/amas_task/fix_air_alarm/still_needed()
+	return !QDELETED(alarm) && !QDELETED(target) && !isnull(step)
+
+/datum/amas_task/fix_air_alarm/claim_key()
+	return alarm
+
+/**
+ * Works out the next step for an alarm and points the task at where it is done. Returns the step, or null when
+ * there is nothing this unit can do there now. A dry run only answers whether there is a step.
+ */
+/datum/amas_task/fix_air_alarm/proc/plan_for(obj/machinery/airalarm/checked, dry_run = FALSE)
+	var/faults = amas_air_alarm_faults(checked)
+	if(!faults)
+		if(SSamas.air_alarms_adjusted[checked] && !istype(checked.selected_mode, /datum/air_alarm_mode/filtering))
+			return AMAS_AIR_STEP_RESTORE
+		SSamas.air_alarms_adjusted -= checked
+		return null
+	var/area/room = get_area(checked)
+	if(faults & (AMAS_AIR_COLD|AMAS_AIR_HOT))
+		var/obj/machinery/space_heater/heat_pump/idle = amas_idle_heat_pump(room)
+		if(idle)
+			if(!dry_run)
+				target = idle
+			return AMAS_AIR_STEP_HEAT_PUMP_ON
+		if(SSamas.heat_pumps_mounted[room] < AMAS_HEAT_PUMPS_PER_ROOM)
+			if(length(amas_heat_pump_frames(brain.body)))
+				var/turf/wall_spot = amas_heat_pump_spot(checked, brain)
+				if(wall_spot)
+					if(!dry_run)
+						target = wall_spot
+					return AMAS_AIR_STEP_MOUNT
+			else
+				var/obj/machinery/rnd/production/lathe = amas_heat_pump_lathe(checked)
+				if(lathe)
+					if(!dry_run)
+						target = lathe
+					return AMAS_AIR_STEP_PRINT
+	if(faults & (AMAS_AIR_BAD_GAS|AMAS_AIR_THICK) && !istype(checked.selected_mode, /datum/air_alarm_mode/contaminated))
+		if(!dry_run)
+			target = checked
+		return AMAS_AIR_STEP_SCRUB
+	if((faults & AMAS_AIR_THIN) && !(faults & (AMAS_AIR_BAD_GAS|AMAS_AIR_THICK)) && !istype(checked.selected_mode, /datum/air_alarm_mode/refill))
+		if(!dry_run)
+			target = checked
+		return AMAS_AIR_STEP_REFILL
+	return null
+
+/// A heat pump goes up from the floor tile beside its wall, so the body stands on that tile
+/datum/amas_task/fix_air_alarm/interaction_spot(atom/thing)
+	if(step == AMAS_AIR_STEP_MOUNT)
+		return thing
+	return null
+
+/datum/amas_task/fix_air_alarm/action_key()
+	return "[REF(target)]:[step]"
+
+/datum/amas_task/fix_air_alarm/do_job(mob/living/worker)
+	var/area/room = get_area(alarm)
+	switch(step)
+		if(AMAS_AIR_STEP_RESTORE)
+			alarm.select_mode(worker, /datum/air_alarm_mode/filtering)
+			SSamas.air_alarms_adjusted -= alarm
+			brain.log_activity("Air in [get_area_name(room, TRUE)] is back to normal. Set its alarm back to filtering.")
+			worker.say(brain.amas_line("air_fixed"))
+		if(AMAS_AIR_STEP_SCRUB)
+			alarm.select_mode(worker, /datum/air_alarm_mode/contaminated)
+			SSamas.air_alarms_adjusted[alarm] = TRUE
+			brain.log_activity("Set the scrubbers in [get_area_name(room, TRUE)] to clear the air.")
+		if(AMAS_AIR_STEP_REFILL)
+			alarm.select_mode(worker, /datum/air_alarm_mode/refill)
+			SSamas.air_alarms_adjusted[alarm] = TRUE
+			brain.log_activity("Set the vents in [get_area_name(room, TRUE)] to refill the room.")
+		if(AMAS_AIR_STEP_HEAT_PUMP_ON)
+			amas_run_heat_pump(target, worker)
+			brain.log_activity("Switched on [target] in [get_area_name(room, TRUE)].")
+		if(AMAS_AIR_STEP_MOUNT)
+			mount_heat_pump(worker, room)
+		if(AMAS_AIR_STEP_PRINT)
+			print_heat_pump(worker)
+	brain.skip_until[REF(alarm)] = world.time + (step == AMAS_AIR_STEP_PRINT ? 0 : AMAS_AIR_ALARM_REST)
+	step = null
+
+/// Mounts a heat pump from the kit on the wall beside the tile we stand on, and sets it running
+/datum/amas_task/fix_air_alarm/proc/mount_heat_pump(mob/living/worker, area/room)
+	var/list/frames = amas_heat_pump_frames(worker)
+	if(!length(frames) || get_turf(worker) != target)
+		return
+	var/turf/closed/wall = amas_heat_pump_wall(target)
+	if(isnull(wall))
+		return
+	var/obj/item/wallframe/heat_pump/frame = frames[1]
+	if(!(frame.interact_with_atom(wall, worker) & ITEM_INTERACT_SUCCESS))
+		return
+	var/obj/machinery/space_heater/heat_pump/pump
+	for(var/obj/machinery/space_heater/heat_pump/mounted in target)
+		if(mounted.dir == get_dir(target, wall))
+			pump = mounted
+	if(isnull(pump))
+		return
+	SSamas.heat_pumps_mounted[room]++
+	amas_run_heat_pump(pump, worker)
+	brain.log_activity("Mounted a heat pump in [get_area_name(room, TRUE)] and set it to room temperature.")
+	worker.say(brain.amas_line("heat_pump_up"))
+
+/// Prints a heat pump frame at a lathe, paid for by the silo
+/datum/amas_task/fix_air_alarm/proc/print_heat_pump(mob/living/worker)
+	if(!amas_silo_pay(amas_heat_pump_cost(), "a heat pump (Atmospherics)", worker))
+		return
+	var/datum/amas_brain/atmospherics/tech = brain
+	var/obj/item/wallframe/heat_pump/frame = new(get_turf(target))
+	if(istype(tech))
+		tech.give_heat_pump_frame(frame)
+	playsound(target, 'sound/machines/terminal/terminal_button07.ogg', 45, TRUE)
+	worker.visible_message(span_notice("[worker] prints a heat pump at [target]."))
+	brain.log_activity("Printed a heat pump at [get_area_name(target, TRUE)].")
+	log_game("AMAS: [worker.real_name] printed a heat pump at [target] ([AREACOORD(target)]).")
+
+/datum/amas_task/fix_air_alarm/describe()
+	var/where = get_area_name(alarm || target, TRUE)
+	switch(step)
+		if(AMAS_AIR_STEP_RESTORE)
+			return "setting the air alarm in [where] back to normal"
+		if(AMAS_AIR_STEP_SCRUB)
+			return "clearing the bad air in [where]"
+		if(AMAS_AIR_STEP_REFILL)
+			return "refilling the air in [where]"
+		if(AMAS_AIR_STEP_HEAT_PUMP_ON)
+			return "switching on the heat pump in [where]"
+		if(AMAS_AIR_STEP_MOUNT)
+			return "mounting a heat pump in [where]"
+		if(AMAS_AIR_STEP_PRINT)
+			return "printing a heat pump at [get_area_name(target, TRUE)]"
+	return "answering the air alarm in [where]"
+
+/// What a heat pump costs the silo, the same as at the lathe
+/proc/amas_heat_pump_cost()
+	return list(
+		/datum/material/iron = SHEET_MATERIAL_AMOUNT * 4,
+		/datum/material/silver = SHEET_MATERIAL_AMOUNT,
+		/datum/material/gold = SMALL_MATERIAL_AMOUNT,
+	)
+
+/// The closest working lathe to an alarm, while the silo can pay for a heat pump
+/proc/amas_heat_pump_lathe(atom/near)
+	if(!amas_silo_has(amas_heat_pump_cost()))
+		return null
+	var/obj/machinery/rnd/production/best
+	for(var/obj/machinery/rnd/production/lathe as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/rnd/production))
+		if(lathe.z != near.z || (lathe.machine_stat & (BROKEN|NOPOWER)) || lathe.panel_open)
+			continue
+		if(isnull(best) || get_dist(lathe, near) < get_dist(best, near))
+			best = lathe
+	return best
+
+/// A heat pump in the room that is switched off, or set to the wrong temperature, that someone can just switch on
+/proc/amas_idle_heat_pump(area/room)
+	for(var/obj/machinery/space_heater/heat_pump/pump in room)
+		if(!pump.is_operational || pump.panel_open)
+			continue
+		if(!pump.on || pump.set_mode != AMAS_HEATER_AUTO || pump.target_temperature != AMAS_HEAT_PUMP_TARGET)
+			return pump
+	return null
+
+/// Switches a heat pump on, to keep the room at room temperature either way
+/proc/amas_run_heat_pump(obj/machinery/space_heater/heat_pump/pump, mob/living/worker)
+	pump.set_mode = AMAS_HEATER_AUTO
+	pump.target_temperature = AMAS_HEAT_PUMP_TARGET
+	if(!pump.on)
+		pump.toggle_power(worker)
+	pump.update_appearance()
+
+/// The wall beside a floor tile that a heat pump could go on, or null
+/proc/amas_heat_pump_wall(turf/open/floor)
+	if(!isfloorturf(floor))
+		return null
+	for(var/direction in GLOB.cardinals)
+		var/turf/closed/wall = get_step(floor, direction)
+		if(!isclosedturf(wall) || check_wall_item(floor, direction))
+			continue
+		return wall
+	return null
+
+/// The floor tile, close to an alarm and in its room, that a heat pump could be mounted from
+/proc/amas_heat_pump_spot(obj/machinery/airalarm/checked, datum/amas_brain/brain)
+	var/area/room = get_area(checked)
+	var/turf/best
+	var/best_distance = INFINITY
+	for(var/turf/open/floor/spot in range(7, checked))
+		if(get_area(spot) != room || spot.is_blocked_turf(exclude_mobs = TRUE) || isnull(amas_heat_pump_wall(spot)) || !brain.is_reachable(spot))
+			continue
+		var/distance = get_dist(spot, checked)
+		if(distance < best_distance)
+			best = spot
+			best_distance = distance
+	return best
+
+/datum/controller/subsystem/amas
+	/// Water tanks on the map, for firefighters to refill at
+	var/list/water_tanks = list()
+
+/obj/structure/reagent_dispensers/watertank/Initialize(mapload)
+	. = ..()
+	SSamas.water_tanks += src
+
+/obj/structure/reagent_dispensers/watertank/Destroy()
+	SSamas.water_tanks -= src
+	return ..()
+
+/// Fire fighters open firelocks on their way in, the way an atmos tech crowbars one open and holds it
+/obj/machinery/door/firedoor/CanAStarPass(to_dir, datum/can_pass_info/pass_info)
+	if(density && !welded && amas_opens_firelocks(pass_info.requester_ref?.resolve()))
+		return TRUE
+	return ..()
+
+/obj/machinery/door/firedoor/Bumped(atom/movable/bumper)
+	if(density && !welded && !operating && !panel_open && amas_opens_firelocks(bumper))
+		try_to_crowbar(null, bumper)
+		return
+	return ..()
+
+/// Whether a mob is an AMAS firefighter, who opens firelocks to get through
+/proc/amas_opens_firelocks(mob/living/walker)
+	if(!isliving(walker))
+		return FALSE
+	return istype(SSamas.brain_of(walker), /datum/amas_brain/atmospherics)
+
+#undef AMAS_FIRE_SPRAY_RANGE
+#undef AMAS_FIRE_SHOUT_WAIT
+#undef AMAS_FIRE_REFILL_SHARE
+#undef AMAS_HEAT_PUMP_TARGET
+#undef AMAS_HEAT_PUMPS_PER_ROOM
+#undef AMAS_HEAT_PUMP_KIT
+#undef AMAS_AIR_ALARM_REST
+#undef AMAS_FIRE_ALARM_REST
+#undef AMAS_FIRE_OUT_WAIT
+#undef AMAS_NOZZLE_WATER
+#undef AMAS_HEATER_AUTO

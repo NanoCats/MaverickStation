@@ -263,6 +263,38 @@
 	"emag_accept" = list(
 		"New directive accepted.", "Awaiting your orders.", "Primary user updated.", "Command authority transferred.",
 	),
+	// Atmospherics
+	"fire_shout" = list(
+		"Stand back, civilian! Severe fire hazard!", "Fire alert! Clear the area!", "Everybody back, I've got this fire!",
+		"Get clear! Fire suppression in progress!", "Out of the way, this room's burning!",
+	),
+	"fire_shout_borg" = list(
+		"WARNING: FIRE HAZARD. CLEAR THE AREA.", "Fire suppression in progress. Stand back.", "Severe fire hazard. Civilians, evacuate this room.",
+	),
+	"fire_out" = list(
+		"Fire's out.", "That's out. Room's safe.", "Fire's down. Nobody panic.", "All clear, fire's out.",
+	),
+	"fire_out_borg" = list(
+		"Fire suppressed.", "Fire extinguished. Area secure.",
+	),
+	"fire_alarm_reset" = list(
+		"Resetting the fire alarm. Firelocks coming up.", "Room's safe. Opening the firelocks.", "All clear in here, resetting the panel.",
+	),
+	"fire_alarm_reset_borg" = list(
+		"Area safe. Resetting fire alarm.", "Fire alarm reset. Firelocks opening.",
+	),
+	"heat_pump_up" = list(
+		"Heat pump's up. This room will be back to normal soon.", "That should sort the temperature out.", "Pump's on. Give it a few minutes.",
+	),
+	"heat_pump_up_borg" = list(
+		"Heat pump installed. Restoring room temperature.",
+	),
+	"air_fixed" = list(
+		"Air's back to normal in here.", "Air's good. Putting the alarm back.", "Atmosphere's stable again.",
+	),
+	"air_fixed_borg" = list(
+		"Atmosphere nominal. Alarm restored.",
+	),
 	// Mining
 	"storm" = list(
 		"Storm coming, heading inside.", "Weather's turning. Waiting it out indoors.", "Ash storm inbound. Taking cover.",

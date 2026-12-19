@@ -309,8 +309,8 @@
 	var/datum/amas_engine_plan/engine_plan
 	/// Set when the engine already had emitters on the crystal the first time we looked, so it was set up by hand and we leave it be
 	var/engine_plan_skipped = FALSE
-	/// Whether engineers may spend silo diamonds on new box reflectors to grow the plan
-	var/engine_build_boxes = FALSE
+	/// Whether engineers may spend silo diamonds on new box reflectors to grow the plan. Aeri's call, Dec 19: yes.
+	var/engine_build_boxes = TRUE
 	/// Emitters we printed for the engine, which may still be on their way there from the lathe
 	var/list/engine_printed = list()
 

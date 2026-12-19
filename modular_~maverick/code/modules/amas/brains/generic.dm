@@ -11,6 +11,7 @@
 
 /// Brains for the jobs AMAS can actually work. Every other job gets the generic brain.
 /datum/amas_globals/var/list/job_brains = list(
+	/datum/job/atmospheric_technician = /datum/amas_brain/atmospherics/automaton,
 	/datum/job/janitor = /datum/amas_brain/janitor,
 	/datum/job/botanist = /datum/amas_brain/botany,
 	/datum/job/clown = /datum/amas_brain/clown,
