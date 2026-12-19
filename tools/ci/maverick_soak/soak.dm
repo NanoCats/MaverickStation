@@ -12,7 +12,7 @@
 
 /proc/soak_log(text)
 	world.log << text
-	text2file("[time_stamp()] [text]", "data/soak.txt")
+	text2file("[world.timeofday] [text]", "data/soak.txt")
 
 /proc/maverick_soak_loop()
 	var/waited = 0
