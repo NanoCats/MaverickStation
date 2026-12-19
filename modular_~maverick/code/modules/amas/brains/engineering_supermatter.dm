@@ -658,10 +658,6 @@ GLOBAL_LIST_EMPTY(amas_emitter_rooms)
 			return TRUE
 	return FALSE
 
-#ifdef UNIT_TESTS
-GLOBAL_VAR_INIT(amas_test_engine_power_cut, FALSE)
-#endif
-
 /// Set by the engine tests to cut the engine's power, the way a station starts some shifts with flat SMES
 GLOBAL_VAR_INIT(amas_test_engine_power_cut, FALSE)
 
@@ -675,11 +671,6 @@ GLOBAL_VAR_INIT(amas_test_engine_power_cut, FALSE)
 /proc/amas_has_live_cable(turf/spot)
 	if(GLOB.amas_test_engine_power_cut)
 		return FALSE
-#ifdef UNIT_TESTS
-	// A test can cut the engine's power, the way a station starts some shifts with flat SMES
-	if(GLOB.amas_test_engine_power_cut)
-		return FALSE
-#endif
 	for(var/obj/structure/cable/cable in spot)
 		if(!(cable.cable_layer & CABLE_LAYER_2) || isnull(cable.powernet))
 			continue
