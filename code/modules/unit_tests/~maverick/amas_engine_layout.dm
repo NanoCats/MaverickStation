@@ -16,7 +16,7 @@
 	var/obj/machinery/engine_choice/beacon = locate() in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/engine_choice)
 	var/obj/machinery/power/supermatter_crystal/crystal = GLOB.main_supermatter_engine
 	if(isnull(crystal) && beacon)
-		beacon.do_deploy(get_turf(beacon), AMAS_ENGINE_CHOICE_SUPERMATTER)
+		beacon.do_deploy(get_turf(beacon), "Supermatter Crystal")
 		crystal = GLOB.main_supermatter_engine
 	if(isnull(crystal))
 		TEST_NOTICE(src, "This map has no supermatter, so there is no layout to check.")
