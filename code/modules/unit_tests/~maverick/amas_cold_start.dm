@@ -144,7 +144,14 @@
 
 /// One line on how the trial went
 /datum/amas_engine_trial/proc/report()
-	return "first emitter on at round [first_start_round], after [DisplayTimeText(first_start_time)] of work. Prints: [jointext(prints, ", ")] ([prints_before_start] before the start). Plan: [SSamas.engine_plan?.describe()], box budget [SSamas.engine_plan?.box_budget]. Aimed: [length(amas_aimed_emitters(crystal))], firing [firing()]. Steps: [jointext(steps_seen, ", ")]"
+	var/list/entries = list()
+	var/list/firing_spots = amas_engine_firing_spots(crystal)
+	for(var/turf/spot as anything in firing_spots)
+		var/list/on_it = list()
+		for(var/atom/movable/thing in spot)
+			on_it += "[thing.type]"
+		entries += "[spot.x],[spot.y] [dir2text(firing_spots[spot])] ([jointext(on_it, ",")])"
+	return "skipped [SSamas.engine_plan_skipped], entries [jointext(entries, "; ")], damage [crystal.damage], may start [SSamas.engine_may_start(crystal)]; first emitter on at round [first_start_round], after [DisplayTimeText(first_start_time)] of work. Prints: [jointext(prints, ", ")] ([prints_before_start] before the start). Plan: [SSamas.engine_plan?.describe()], box budget [SSamas.engine_plan?.box_budget]. Aimed: [length(amas_aimed_emitters(crystal))], firing [firing()]. Steps: [jointext(steps_seen, ", ")]"
 
 /datum/amas_engine_trial/proc/stand_next_to(atom/target)
 	var/turf/target_turf = get_turf(target)
