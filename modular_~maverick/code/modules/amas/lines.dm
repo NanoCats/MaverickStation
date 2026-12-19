@@ -263,6 +263,11 @@
 	"emag_accept" = list(
 		"New directive accepted.", "Awaiting your orders.", "Primary user updated.", "Command authority transferred.",
 	),
+	// Service
+	"serve_drink" = list(
+		"One %DRINK% for you, %NAME%.", "Here you go, %NAME%. One %DRINK%, on the house.", "%DRINK% for the customer. Enjoy.",
+		"Order up: one %DRINK%.", "Looked like you could use a %DRINK%, %NAME%.",
+	),
 	// Atmospherics
 	"fire_shout" = list(
 		"Stand back, civilian! Severe fire hazard!", "Fire alert! Clear the area!", "Everybody back, I've got this fire!",
