@@ -214,7 +214,12 @@
 
 	// Emptied, it goes back for export once it has sat a while
 	crate.open(automaton, force = TRUE)
-	TEST_ASSERT(amas_crate_empty(crate), "An open crate did not count as empty.")
+	TEST_ASSERT(!amas_crate_empty(crate), "An open crate with its medipens beside it counts as empty.")
+	// Medbay takes its things, and only the crate and its manifest are left
+	for(var/obj/item/taken in get_turf(crate))
+		if(!istype(taken, /obj/item/paper/fluff/jobs/cargo/manifest))
+			qdel(taken)
+	TEST_ASSERT(amas_crate_empty(crate), "An open crate with nothing left beside it did not count as empty.")
 	var/datum/amas_task/export_empty_crate/export = new(brain)
 	TEST_ASSERT(export.needs_job(crate), "An empty shipped crate is not up for export.")
 	qdel(export)
@@ -318,11 +323,14 @@
 	crate.AddComponent(/datum/component/locked_to_account, account)
 	TEST_ASSERT(HAS_TRAIT(crate, TRAIT_BANNED_FROM_CARGO_SHUTTLE), "An unopened crate order can go on the cargo shuttle.")
 	TEST_ASSERT(!amas_crate_empty(crate), "AMAS would export an unopened crate order.")
-	var/mob/living/carbon/human/consistent/stranger = allocate(/mob/living/carbon/human/consistent, run_loc_floor_bottom_left)
+	// Everyone stands beside the crate, not on it, so closing it does not sweep them in
+	var/turf/beside = get_step(run_loc_floor_bottom_left, EAST)
+	var/mob/living/carbon/human/consistent/stranger = allocate(/mob/living/carbon/human/consistent, beside)
 	crate.open(stranger, force = TRUE)
 	TEST_ASSERT(HAS_TRAIT(crate, TRAIT_BANNED_FROM_CARGO_SHUTTLE), "Someone other than the buyer opening the crate made it sellable.")
 	crate.close()
-	var/mob/living/carbon/human/consistent/buyer = allocate(/mob/living/carbon/human/consistent, run_loc_floor_bottom_left)
+	TEST_ASSERT(!crate.opened, "The crate would not close again for the test.")
+	var/mob/living/carbon/human/consistent/buyer = allocate(/mob/living/carbon/human/consistent, beside)
 	var/obj/item/card/id/advanced/card = allocate(/obj/item/card/id/advanced)
 	card.registered_account = account
 	buyer.put_in_hands(card)
