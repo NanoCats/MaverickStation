@@ -123,10 +123,11 @@
 	var/mob/living/carbon/human/holder = parent
 	if(holder.stat == DEAD)
 		return
+	play_onset_cue('modular_~maverick/sound/bimbo/familiar.ogg')
 	var/job_title = holder.mind?.assigned_role?.title
 	var/list/lines = list(
 		span_userlove(span_bold(span_big("Reality Overwrite"))),
-		span_userlove("Oh, right. Picture day. You made the poor guy take it six times. He liked the first one best, and, okay, he was totally right."),
+		span_userlove("You hum the last note. Of course you know it. That's the little tune the camera plays in the ID booth. Six tries for a decent picture and you picked the first one anyway."),
 		span_userlove("Your ID says <b>[BIMBO_ID_ASSIGNMENT]</b>. Same as the day they hired you. You remember calling home to tell everyone you got the job."),
 	)
 	if(job_title)

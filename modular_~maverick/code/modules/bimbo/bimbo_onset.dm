@@ -17,6 +17,10 @@
 	/// Time between onset stages. A var so tests can run it fast.
 	var/onset_step = BIMBO_HARDCORE_ONSET_STEP
 
+/// Keep the jingle within a few tiles. Use normal hearing, pressure and wall checks.
+/datum/component/bimbo/proc/play_onset_cue(cue)
+	playsound(parent, cue, 24, FALSE, extrarange = 4 - SOUND_RANGE, ignore_walls = FALSE, use_reverb = FALSE)
+
 /datum/component/bimbo/proc/hardcore_onset_step(stage)
 	var/mob/living/carbon/human/holder = parent
 	if(holder.stat == DEAD)
@@ -49,9 +53,10 @@
 				"You know the order by heart. The warmth behind your ears. The shiver. Then about a minute to get somewhere private.",
 				"There's a little crescent in your palm where your nails dug in last time. Your fingers curl into it.",
 			)))
+			play_onset_cue('modular_~maverick/sound/bimbo/tell.ogg')
 			holder.emote("shiver")
 		if(2)
-			to_chat(holder, span_userlove("A second pulse picks up under your skin, a beat behind your heart. You hold your breath. It catches up."))
+			to_chat(holder, span_userlove("Two notes. You know there's a third. You bite your tongue before you can hum it."))
 			holder.adjust_jitter_up_to(4 SECONDS, 10 SECONDS)
 		if(3)
 			if(uniform)
@@ -113,7 +118,7 @@
 			)
 			holder.Knockdown(2 SECONDS)
 			shake_camera(holder, 2 SECONDS, 1)
-			playsound(holder, 'sound/effects/magic.ogg', 40, TRUE)
+			play_onset_cue('modular_~maverick/sound/bimbo/tell.ogg')
 			addtimer(CALLBACK(src, PROC_REF(finish_hardcore_onset)), onset_step)
 			return
 	addtimer(CALLBACK(src, PROC_REF(hardcore_onset_step), stage + 1), onset_step)
@@ -132,7 +137,8 @@
 			span_userlove("Your chest tightens and tingles, and your whole body hums like a limb waking up, everywhere at once."),
 		)
 		return
-	grow_to_floor(breasts, BIMBO_BREAST_FLOOR_MAX, instant = TRUE)
+	if(grow_to_floor(breasts, BIMBO_BREAST_FLOOR_MAX, instant = TRUE))
+		play_onset_cue('modular_~maverick/sound/bimbo/spring.ogg')
 	holder.update_body()
 	if(uniform)
 		holder.visible_message(

@@ -54,10 +54,6 @@ GLOBAL_LIST_INIT(bimbo_accent, list(
 	"okay" = "kay",
 	"ok" = "kay",
 	"sure" = "for sure",
-	"think" = "feel like",
-	"believe" = "feel like",
-	"understand" = "get it",
-	"pretty" = "gorgeous",
 	"beautiful" = "gorgeous",
 	"strange" = "weird",
 	"suspicious" = "sketchy",
@@ -111,11 +107,8 @@ GLOBAL_LIST_INIT(bimbo_contractions, list(
 
 /// Bimbo tier contractions: sound casual, still mean the same thing.
 GLOBAL_LIST_INIT(bimbo_casual_contractions, list(
-	"going to" = "gonna",
-	"Going to" = "Gonna",
 	"want to" = "wanna",
 	"Want to" = "Wanna",
-	"got to" = "gotta",
 	"kind of" = "kinda",
 	"sort of" = "sorta",
 ))
@@ -201,7 +194,9 @@ GLOBAL_LIST_INIT(bimbo_drawn_out, list(
  * Emergencies stop at contractions plus maybe a frightened opener.
  */
 /datum/component/bimbo/proc/bimbofy_message(message, intensity)
-	if(!length(trimtext(message)))
+	// Keep a direct refusal unequivocal, including its punctuation.
+	var/static/regex/firm_answer = new(@"^\s*(no|nope|stop|don't|do not|leave me alone|back off)\b", "i")
+	if(intensity <= 0 || !length(trimtext(message)) || firm_answer.Find(message))
 		return message
 	message = apply_bimbo_contractions(message, GLOB.bimbo_contractions)
 	var/mood = get_bimbo_mood(message)
@@ -210,7 +205,7 @@ GLOBAL_LIST_INIT(bimbo_drawn_out, list(
 			message = add_bimbo_opener(message, mood)
 		return message
 	if(intensity >= BIMBO_BIMBO_INTENSITY)
-		message = apply_bimbo_contractions(message, GLOB.bimbo_casual_contractions)
+		message = bimbo_casual_phrasing(message)
 	if(intensity < BIMBO_AIRHEAD_INTENSITY)
 		return message
 
@@ -229,19 +224,26 @@ GLOBAL_LIST_INIT(bimbo_drawn_out, list(
 		words[i] = new_word
 
 	// One "like," at most, somewhere in the middle, never next to a number or a negation
-	if(intensity >= BIMBO_BIMBO_INTENSITY && length(words) > 3 && prob(intensity / 3))
+	if(intensity >= BIMBO_BIMBO_INTENSITY && length(words) > 3 && !findtext(message, "like,") && prob(intensity / 3))
 		var/spot = rand(2, length(words) - 1)
 		if(bimbo_like_fits(words, spot))
 			words.Insert(spot, "like,")
 	message = jointext(words, " ")
 
-	// An opener, unless the line already has one
+	// Give a line one flourish. A filler already in the sentence counts.
+	if(findtext(message, "like,"))
+		return message
 	if(prob(intensity / 3))
 		message = add_bimbo_opener(message, mood)
-	// A closer on the last sentence
-	if(intensity >= BIMBO_BIMBO_INTENSITY && prob(intensity / 4))
+	else if(intensity >= BIMBO_BIMBO_INTENSITY && prob(intensity / 4))
 		message = add_bimbo_closer(message, mood)
 	return message
+
+/// "Going to fix it" can shorten. "Going to Engineering" and "got to work late" stay intact.
+/proc/bimbo_casual_phrasing(message)
+	var/static/regex/future = new(@"\bgoing to (?=(?:be|do|get|go|take|make|check|see|ask|call|find|fix|try|tell|bring|send|need|have|help|look|start|finish|grab|leave|meet|wear|change|open|close)\b)", "g")
+	message = future.Replace(message, "gonna ")
+	return apply_bimbo_contractions(message, GLOB.bimbo_casual_contractions)
 
 /// Which mood a line is in, so its mannerisms fit. Emergencies win over everything.
 /datum/component/bimbo/proc/get_bimbo_mood(message)
@@ -268,7 +270,7 @@ GLOBAL_LIST_INIT(bimbo_drawn_out, list(
 		return BIMBO_MOOD_QUESTION
 	if(sad > happy)
 		return BIMBO_MOOD_SAD
-	if(happy > 0 || copytext_char(trimtext(message), -1) == "!")
+	if(happy > 0)
 		return BIMBO_MOOD_HAPPY
 	return BIMBO_MOOD_NEUTRAL
 
@@ -293,7 +295,7 @@ GLOBAL_LIST_INIT(bimbo_drawn_out, list(
 	var/static/regex/has_digit = new(@"\d")
 	var/static/list/negations = list("not", "no", "never", "don't", "can't", "won't", "isn't", "aren't", "didn't", "doesn't", "wasn't", "nothing", "nobody")
 	for(var/word in list(words[spot - 1], words[spot]))
-		if(has_digit.Find(word))
+		if(!length(word) || has_digit.Find(word))
 			return FALSE
 		var/bare = LOWER_TEXT(replacetext(word, regex(@"[^A-Za-z']", "g"), ""))
 		if((bare in negations) || bare == "like")
@@ -339,7 +341,7 @@ GLOBAL_LIST_INIT(bimbo_drawn_out, list(
 	if(!opener)
 		return message
 	// Lowercase the old first letter, except for "I" and its contractions, and names (anything capitalised after the first letter of the line is kept)
-	var/keep_capital = first_word == "i" || findtext(words[1], "I'") == 1 || bimbo_looks_like_name(words[1])
+	var/keep_capital = words[1] == uppertext(words[1]) || first_word == "i" || findtext(words[1], "I'") == 1 || bimbo_looks_like_name(words[1])
 	var/rest = keep_capital ? message : "[LOWER_TEXT(copytext_char(message, 1, 2))][copytext_char(message, 2)]"
 	return "[opener] [rest]"
 

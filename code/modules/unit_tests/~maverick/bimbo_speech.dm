@@ -58,3 +58,21 @@
 	TEST_ASSERT_EQUAL(length(kit.contents), 5, "The kit does not hold five things")
 	TEST_ASSERT(locate(/obj/item/condom_pack) in kit, "The kit has no condoms")
 	TEST_ASSERT(locate(/obj/item/clothing/sextoy/vibrator) in kit, "The kit has no vibrator")
+
+/// Direction, boundaries and an ordinary exclamation should survive even at full intensity.
+/datum/unit_test/bimbo_speech_context
+
+/datum/unit_test/bimbo_speech_context/Run()
+	var/mob/living/carbon/human/consistent/speaker = allocate(/mob/living/carbon/human/consistent)
+	var/datum/component/bimbo/bimbo = speaker.AddComponent(/datum/component/bimbo, BIMBO_MAX_INTENSITY)
+	TEST_ASSERT_EQUAL(bimbo_casual_phrasing("I'm going to Engineering."), "I'm going to Engineering.", "Unexpected speech transformation")
+	TEST_ASSERT_EQUAL(bimbo_casual_phrasing("I'm going to fix it."), "I'm gonna fix it.", "Unexpected speech transformation")
+	TEST_ASSERT_EQUAL(bimbo_casual_phrasing("We got to the bar."), "We got to the bar.", "Unexpected speech transformation")
+	TEST_ASSERT_EQUAL(bimbo.get_bimbo_mood("Put it down!"), BIMBO_MOOD_NEUTRAL, "Unexpected speech transformation")
+	TEST_ASSERT_EQUAL(bimbo.bimbofy_message("I am here.", 0), "I am here.", "Unexpected speech transformation")
+	for(var/line in list("No.", "Stop!", "Don't touch me.", "Leave me alone!"))
+		TEST_ASSERT_EQUAL(bimbo.bimbofy_message(line, BIMBO_MAX_INTENSITY), line, "Unexpected speech transformation")
+	for(var/i in 1 to 40)
+		var/result = bimbo.bimbofy_message("APC 47 is, like, totally fine.", BIMBO_MAX_INTENSITY)
+		TEST_ASSERT(findtextEx(result, "APC 47"), "Equipment code changed: [result]")
+		TEST_ASSERT_EQUAL(length(splittext(LOWER_TEXT(result), "like,")), 2, "Unexpected speech transformation")
