@@ -109,7 +109,8 @@
 /proc/amas_engine_stock_movable(atom/movable/thing)
 	if(istype(thing, /obj/machinery/power/emitter))
 		var/obj/machinery/power/emitter/emitter = thing
-		return !emitter.welded
+		// Growing a plan, an emitter we welded down can be cut free again
+		return !emitter.welded || SSamas.engine_planning_growth
 	if(istype(thing, /obj/structure/reflector))
 		var/obj/structure/reflector/reflector = thing
 		return !reflector.admin
@@ -148,7 +149,7 @@
 /proc/amas_make_engine_plan(obj/machinery/power/supermatter_crystal/crystal, boxes, max_emitters = AMAS_ENGINE_PLAN_MAX)
 	var/area/chamber = get_area(crystal)
 	var/turf/crystal_turf = get_turf(crystal)
-	var/list/entries = amas_engine_firing_spots(crystal)
+	var/list/entries = amas_engine_firing_spots(crystal, stock_ok = TRUE)
 	if(!length(entries))
 		return null
 	var/datum/amas_engine_plan/plan = new
@@ -319,6 +320,8 @@
 	var/list/engine_printed = list()
 	/// When the plan was last held up against what the silo can pay for
 	var/engine_plan_checked_at = 0
+	/// Set while a bigger plan is worked out, so emitters already welded down count as stock to move
+	var/engine_planning_growth = FALSE
 
 /// The plan for this crystal, worked out the first time it is asked for. Null when the room was set up by someone else.
 /datum/controller/subsystem/amas/proc/engine_plan_for(obj/machinery/power/supermatter_crystal/crystal, list/aimed)
@@ -383,7 +386,9 @@
 	var/boxes = engine_box_budget(crystal)
 	if(boxes <= engine_plan.box_budget)
 		return
+	engine_planning_growth = TRUE
 	var/datum/amas_engine_plan/bigger = amas_make_engine_plan(crystal, boxes)
+	engine_planning_growth = FALSE
 	if(isnull(bigger) || bigger.emitter_slots <= engine_plan.emitter_slots)
 		qdel(bigger)
 		// Nothing more to gain at this budget, so the same budget is not worked out again

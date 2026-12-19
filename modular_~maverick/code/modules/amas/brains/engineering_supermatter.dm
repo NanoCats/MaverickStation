@@ -234,19 +234,23 @@
 	return air.temperature < crystal.temp_limit - AMAS_ENGINE_RAMP_HEAT_MARGIN
 
 /// Whether an emitter can stand on this tile: open floor, nothing solid on it but maybe an emitter
-/proc/amas_emitter_spot_clear(turf/spot)
+/proc/amas_emitter_spot_clear(turf/spot, stock_ok = FALSE)
 	if(!isfloorturf(spot) || spot.density)
 		return FALSE
 	for(var/atom/movable/thing as anything in spot)
-		if(thing.density && !istype(thing, /obj/machinery/power/emitter))
-			return FALSE
+		if(!thing.density || istype(thing, /obj/machinery/power/emitter))
+			continue
+		// Planning around a room already set up, the reflectors in it are stock that can be moved
+		if(stock_ok && istype(thing, /obj/structure/reflector))
+			continue
+		return FALSE
 	return TRUE
 
 /**
  * Tiles outside the chamber where an emitter would hit the crystal, to which way it would face.
  * Walks out from the crystal in each direction through the chamber and its windows, and takes the first clear floor in the room.
  */
-/proc/amas_engine_firing_spots(obj/machinery/power/supermatter_crystal/crystal)
+/proc/amas_engine_firing_spots(obj/machinery/power/supermatter_crystal/crystal, stock_ok = FALSE)
 	. = list()
 	var/area/chamber = get_area(crystal)
 	var/datum/amas_emitter_room/room = amas_emitter_room(chamber)
@@ -257,7 +261,7 @@
 			if(isnull(check) || !amas_in_engine(check))
 				break
 			// Past the hallway on Delta, say, to the emitter room behind it, where the map keeps its emitters
-			if(get_area(check) != chamber && amas_emitter_spot_clear(check) && room?.allows(check))
+			if(get_area(check) != chamber && amas_emitter_spot_clear(check, stock_ok) && room?.allows(check))
 				.[check] = REVERSE_DIR(direction)
 				break
 			// Someone standing in the chamber is no wall: they step out of the way
@@ -953,11 +957,16 @@
 	var/list/aimed = amas_aimed_emitters(crystal)
 	var/list/ready = list()
 	var/firing = 0
+	var/datum/amas_engine_plan/current_plan = SSamas.engine_plan
 	for(var/obj/machinery/power/emitter/emitter as anything in aimed)
 		if(emitter.anchored && emitter.welded)
 			ready += emitter
 			if(emitter.active)
 				firing++
+			continue
+		// Cut free to make room for a grown plan: it gets moved, not welded back where it stood
+		var/datum/amas_engine_slot/its_slot = current_plan?.crystal == crystal ? current_plan.slot_at(get_turf(emitter)) : null
+		if(its_slot && (its_slot.kind != AMAS_ENGINE_SLOT_EMITTER || its_slot.facing != emitter.dir))
 			continue
 		var/list/run = amas_cable_run_to(get_turf(emitter))
 		if(isnull(run))
