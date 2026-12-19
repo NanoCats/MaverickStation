@@ -67,6 +67,8 @@
 	var/list/steps_seen = list()
 	var/active = 1
 	for(var/round in 1 to 600)
+		// The whole shift passes in this loop, so the lathe wait between prints passes with it
+		SSamas.engine_print_at = 0
 		if(round == 120)
 			SSamas.engine_power_cut_for_test = FALSE
 			idle_rounds = 0
