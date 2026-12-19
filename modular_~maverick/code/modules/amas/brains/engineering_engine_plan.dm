@@ -461,7 +461,10 @@
 		if(!(istype(thing, /obj/structure/reflector) || istype(thing, /obj/machinery/power/emitter)) || !amas_engine_stock_movable(thing))
 			continue
 		var/turf/spot = get_turf(thing)
-		if(!amas_in_emitter_room(spot, chamber) || (spot in plan.storage) || thing.pulledby && thing.pulledby != brain.body)
+		if((spot in plan.storage) || get_area(spot) == chamber || thing.pulledby && thing.pulledby != brain.body)
+			continue
+		// Stock in the emitter room, or anything we moved that got left elsewhere in the engine, like a haul dropped halfway
+		if(!amas_in_emitter_room(spot, chamber) && !(SSamas.engine_fetched[thing] && amas_in_engine(spot)))
 			continue
 		var/datum/amas_engine_slot/slot = slot_spots[spot]
 		if(slot && slot.built())
