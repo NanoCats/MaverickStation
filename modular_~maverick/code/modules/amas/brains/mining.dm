@@ -65,6 +65,7 @@
 /datum/amas_brain/mining/setup_body()
 	. = ..()
 	if(iscyborg(body))
+		tag_gps()
 		return
 	var/mob/living/carbon/human/miner = body
 	if(!istype(miner) || locate(/obj/item/gun/energy/recharge/kinetic_accelerator) in miner.get_all_contents())
@@ -73,6 +74,23 @@
 	var/obj/item/pack = miner.back
 	if(!pack?.atom_storage?.attempt_insert(gun, miner, messages = FALSE) && !miner.put_in_hands(gun))
 		gun.forceMove(miner.drop_location())
+
+/**
+ * A mining cyborg's built in GPS goes on under its own name, like MINE-687, so the crew can find it on the map
+ * the way they find each other.
+ */
+/datum/amas_brain/mining/proc/tag_gps()
+	var/mob/living/silicon/robot/unit = body
+	var/obj/item/gps/gps = locate() in unit.model?.modules
+	if(isnull(gps))
+		return
+	var/datum/component/gps/item/signal = gps.GetComponent(/datum/component/gps/item)
+	if(isnull(signal))
+		return
+	var/tag = replacetext(unit.real_name, "AMAS ", "")
+	signal.gpstag = tag
+	signal.tracking = TRUE
+	gps.name = "[initial(gps.name)] ([tag])"
 
 /// Remembers what hit us, so we fight back and back off from it
 /datum/amas_brain/mining/on_body_attacked(datum/source, atom/attacker, attack_flags)
@@ -641,11 +659,24 @@ GLOBAL_LIST_INIT(amas_miner_modkits, list(
 			continue
 		if(spot.is_blocked_turf() || !amas_turf_is_safe(spot, body) || !brain.is_reachable(spot))
 			continue
+		// Never in a doorway or right by one: a miner standing in an airlock holds it open and lets the outpost's air out
+		if(amas_by_a_door(spot))
+			continue
 		var/distance = get_dist(body, spot)
 		if(distance < best_distance)
 			best_distance = distance
 			best = spot
 	return best
+
+/// Whether a tile has a door on it or next to it
+/proc/amas_by_a_door(turf/spot)
+	if(locate(/obj/machinery/door) in spot)
+		return TRUE
+	for(var/direction in GLOB.cardinals)
+		var/turf/next = get_step(spot, direction)
+		if(next && (locate(/obj/machinery/door/airlock) in next))
+			return TRUE
+	return FALSE
 
 /**
  * Works out the next step toward a dock and points the target at it.
