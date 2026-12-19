@@ -419,6 +419,7 @@
 #include "~maverick\amas_wanted_music.dm"
 #include "~maverick\amas_warden.dm"
 #include "~maverick\elephant_probes.dm"
+#include "~maverick\mail_sorter.dm"
 #include "~maverick\maxtac.dm"
 #include "~maverick\mod_gags.dm"
 #include "~maverick\multilayer_cable_mapload.dm"
