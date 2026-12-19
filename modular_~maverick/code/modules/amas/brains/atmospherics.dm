@@ -213,6 +213,7 @@
 		return
 	firefighter.fire_out_said_at = world.time
 	firefighter.log_activity("Put out the fire at [get_area_name(worker, TRUE)].")
+	SSamas.atmos_incidents["fires put out"]++
 	worker.say(firefighter.amas_line("fire_out"))
 
 /datum/amas_task/fight_fire/claim_key()
@@ -295,6 +296,7 @@
 	brain.skip_until[REF(panel)] = world.time + AMAS_FIRE_ALARM_REST
 	worker.visible_message(span_notice("[worker] resets [panel]."))
 	brain.log_activity("Reset the fire alarm in [get_area_name(panel, TRUE)]: the room is safe again.")
+	SSamas.atmos_incidents["fire alarms reset"]++
 	worker.say(brain.amas_line("fire_alarm_reset"))
 
 /datum/amas_task/reset_fire_alarm/describe()
@@ -462,6 +464,7 @@
 			alarm.select_mode(worker, /datum/air_alarm_mode/filtering)
 			SSamas.air_alarms_adjusted -= alarm
 			brain.log_activity("Air in [get_area_name(room, TRUE)] is back to normal. Set its alarm back to filtering.")
+			SSamas.atmos_incidents["air alarms fixed"]++
 			worker.say(brain.amas_line("air_fixed"))
 		if(AMAS_AIR_STEP_SCRUB)
 			alarm.select_mode(worker, /datum/air_alarm_mode/contaminated)
@@ -639,3 +642,7 @@
 #undef AMAS_FIRE_OUT_WAIT
 #undef AMAS_NOZZLE_WATER
 #undef AMAS_HEATER_AUTO
+
+/datum/controller/subsystem/amas
+	/// Atmospheric problems the atmos techs dealt with this shift, by kind
+	var/list/atmos_incidents = list()

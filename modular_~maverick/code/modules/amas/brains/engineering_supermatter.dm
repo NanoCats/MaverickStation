@@ -957,11 +957,16 @@
 	var/list/aimed = amas_aimed_emitters(crystal)
 	var/list/ready = list()
 	var/firing = 0
+	var/datum/amas_engine_plan/current_plan = SSamas.engine_plan
 	for(var/obj/machinery/power/emitter/emitter as anything in aimed)
 		if(emitter.anchored && emitter.welded)
 			ready += emitter
 			if(emitter.active)
 				firing++
+			continue
+		// Cut free to make room for a grown plan: it gets moved, not welded back where it stood
+		var/datum/amas_engine_slot/its_slot = current_plan?.crystal == crystal ? current_plan.slot_at(get_turf(emitter)) : null
+		if(its_slot && (its_slot.kind != AMAS_ENGINE_SLOT_EMITTER || its_slot.facing != emitter.dir))
 			continue
 		var/list/run = amas_cable_run_to(get_turf(emitter))
 		if(isnull(run))
