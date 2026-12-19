@@ -895,5 +895,5 @@
 #define AMAS_AIR_STEP_PRINT "print heat pump"
 
 // The orders a head of staff gives their units from the AMAS Commander app
-#define AMAS_HEAD_ORDER_FIRST "first"
-#define AMAS_HEAD_ORDER_HANDS_OFF "hands off"
+#define AMAS_HEAD_ORDER_PRIORITY "priority"
+#define AMAS_HEAD_ORDER_RESERVE "reserve"

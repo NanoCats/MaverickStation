@@ -1,148 +1,210 @@
-/// How long a head's order to their units lasts before it lapses on its own
-#define AMAS_HEAD_ORDER_TIME (30 MINUTES)
-/// How long a stood down department keeps AMAS out
-#define AMAS_STAND_DOWN_TIME (30 MINUTES)
-/// How often a unit checks whether a head wants a job done first
+/// How often a unit looks at the orders its department's heads gave
 #define AMAS_HEAD_ORDER_CHECK (5 SECONDS)
+/// How long a unit leaves a reserved machine before it looks at it again, so it picks other work in the meantime
+#define AMAS_RESERVED_SKIP (30 SECONDS)
 
 /**
- * AMAS Commander: the heads of staff's say over their department's units.
+ * AMAS Commander: the heads of staff's say over their department's AMAS work.
  *
- * A head opens the app on their PDA and sees their department's AMAS units and what each is doing. They can tell
- * them to do one kind of job first ("get on the supermatter now"), to keep their hands off one kind of job because
- * the head is doing it ("I've got the supermatter"), or to stand down and leave the department to the crew for a
- * while. The Captain and the Head of Personnel can do this for any department.
+ * A head opens the app on their PDA and sees each of their department's units: what it is assigned to, where it is,
+ * what it is doing, what is holding it up, and the order it is under. They have three orders:
+ * - Priority: one unit does one kind of job first, whenever there is work of that kind. "You, start the supermatter."
+ * - Reserve: a kind of job, or one machine, is left to the crew. No unit in the department touches it, and a unit
+ *   working on it lets it go once the step it is on is done. "Get off the supermatter, I'm doing it."
+ * - Release: the order is lifted and the units go back to working on their own.
  *
- * Orders are kept per department, lapse after half an hour, and can be lifted from the app at any time.
+ * Orders go through the units' normal job picking: a unit still runs from danger, still boards the shuttle at the
+ * evacuation, never breaks off a timed step halfway, and leaves a body a player has taken over alone. An order a unit
+ * cannot follow yet says why, and the unit tries again as things change.
+ *
+ * Reservations belong to the department, not to a unit, so they hold for whoever works there, units sent later
+ * included, until a head releases them or the shift ends. Priorities belong to one unit, and go with it.
+ * The server checks the head's ID for each order, so nobody commands a department that is not theirs.
  */
 /datum/amas_head_order
-	/// AMAS_HEAD_ORDER_FIRST or AMAS_HEAD_ORDER_HANDS_OFF
+	/// AMAS_HEAD_ORDER_PRIORITY or AMAS_HEAD_ORDER_RESERVE
 	var/kind
-	/// The task type the order is about
+	/// The department it applies to
+	var/department
+	/// The kind of job it is about
 	var/datum/amas_task/task_type
-	/// Who gave it, by name
+	/// For a reservation of one machine rather than a kind of job, that machine
+	var/datum/weakref/machine_ref
+	/// The machine's name, kept for when it is gone
+	var/machine_name
+	/// For a priority, the unit it is for
+	var/datum/weakref/unit_ref
+	/// Who gave it, by name and job
 	var/given_by
-	/// When it lapses
-	var/expires_at
+	/// When
+	var/given_at
+	/// Why the unit cannot follow it right now, or null
+	var/blocker
+
+/// What the order says, in a few words
+/datum/amas_head_order/proc/describe()
+	if(kind == AMAS_HEAD_ORDER_PRIORITY)
+		return "[initial(task_type.name)] first"
+	if(machine_ref)
+		return "[machine_name] reserved for the crew"
+	return "[initial(task_type.name)] reserved for the crew"
+
+/// Whether a task falls under this reservation: its kind of job, or the machine it works on
+/datum/amas_head_order/proc/covers(datum/amas_task/task)
+	if(kind != AMAS_HEAD_ORDER_RESERVE)
+		return FALSE
+	if(machine_ref)
+		var/atom/machine = machine_ref.resolve()
+		return machine && (task.target == machine || task.claim_key() == machine)
+	return istype(task, task_type)
 
 /datum/controller/subsystem/amas
-	/// Orders from heads of staff, by department name: lists of /datum/amas_head_order
-	var/list/head_orders = list()
-	/// Departments a head stood down, and until when
-	var/list/stood_down_until = list()
+	/// Every live order from a head of staff
+	var/list/datum/amas_head_order/head_orders = list()
 
-/// The live orders a department's units are under
+/// The orders in force in a department
 /datum/controller/subsystem/amas/proc/orders_for(department)
-	var/list/orders = head_orders[department]
-	if(!length(orders))
-		return list()
-	for(var/datum/amas_head_order/order as anything in orders.Copy())
-		if(world.time >= order.expires_at)
-			orders -= order
-	return orders
+	var/list/found = list()
+	for(var/datum/amas_head_order/order as anything in head_orders)
+		if(order.department == department)
+			found += order
+	return found
 
-/// Whether a head told this department's units to keep their hands off a kind of job
-/datum/controller/subsystem/amas/proc/hands_off(department, task_type)
-	for(var/datum/amas_head_order/order as anything in orders_for(department))
-		if(order.kind == AMAS_HEAD_ORDER_HANDS_OFF && ispath(task_type, order.task_type))
+/// The reservation a task falls under, if any
+/datum/controller/subsystem/amas/proc/reservation_over(department, datum/amas_task/task)
+	for(var/datum/amas_head_order/order as anything in head_orders)
+		if(order.department == department && order.covers(task))
 			return order
 	return null
 
-/// The kinds of job a head told this department to do first, newest first
-/datum/controller/subsystem/amas/proc/jobs_first(department)
-	var/list/first = list()
-	for(var/datum/amas_head_order/order as anything in orders_for(department))
-		if(order.kind == AMAS_HEAD_ORDER_FIRST)
-			first.Insert(1, order.task_type)
-	return first
+/// The priority a unit is under, if any
+/datum/controller/subsystem/amas/proc/priority_for(datum/amas_brain/brain)
+	for(var/datum/amas_head_order/order as anything in head_orders)
+		if(order.kind == AMAS_HEAD_ORDER_PRIORITY && order.unit_ref?.resolve() == brain.body)
+			return order
+	return null
 
-/// Whether a department is stood down
-/datum/controller/subsystem/amas/proc/is_stood_down(department)
-	return world.time < stood_down_until[department]
-
-/// Gives a department's units an order, replacing any order about the same job
-/datum/controller/subsystem/amas/proc/give_head_order(department, kind, datum/amas_task/task_type, given_by)
-	var/list/orders = head_orders[department]
-	if(isnull(orders))
-		orders = list()
-		head_orders[department] = orders
-	for(var/datum/amas_head_order/old as anything in orders.Copy())
-		if(old.task_type == task_type)
-			orders -= old
+/**
+ * Gives an order, after checking the head may command that department. Returns the order, or null when refused.
+ * A unit has one priority at a time, so a new one replaces the old. A reservation of something already reserved
+ * replaces that reservation.
+ */
+/datum/controller/subsystem/amas/proc/issue_head_order(list/access, given_by, department, kind, datum/amas_task/task_type, atom/machine, datum/amas_brain/unit)
+	if(!(department in amas_commanded_departments(access)))
+		log_game("AMAS: [given_by] tried to give [department] units an order without the authority.")
+		return null
+	if(kind == AMAS_HEAD_ORDER_PRIORITY)
+		if(isnull(unit) || unit.department != department || !(task_type in unit.task_types))
+			return null
+	else if(kind != AMAS_HEAD_ORDER_RESERVE || (isnull(task_type) && isnull(machine)))
+		return null
+	for(var/datum/amas_head_order/old as anything in orders_for(department))
+		if(old.kind != kind)
+			continue
+		var/same
+		if(kind == AMAS_HEAD_ORDER_PRIORITY)
+			same = old.unit_ref?.resolve() == unit.body
+		else if(machine)
+			same = old.machine_ref?.resolve() == machine
+		else
+			same = isnull(old.machine_ref) && old.task_type == task_type
+		if(same)
+			head_orders -= old
 	var/datum/amas_head_order/order = new
 	order.kind = kind
+	order.department = department
 	order.task_type = task_type
+	if(machine)
+		order.machine_ref = WEAKREF(machine)
+		order.machine_name = "[machine]"
+	if(unit)
+		order.unit_ref = WEAKREF(unit.body)
 	order.given_by = given_by
-	order.expires_at = world.time + AMAS_HEAD_ORDER_TIME
-	orders += order
-	log_game("AMAS: [given_by] told [department] units [kind == AMAS_HEAD_ORDER_FIRST ? "to do first" : "to keep their hands off"]: [initial(task_type.name)].")
-	// The units nearest the job hear it right away
+	order.given_at = world.time
+	head_orders += order
+	log_game("AMAS: [given_by] ordered [department] units: [order.describe()][unit ? " ([unit.body.real_name])" : ""].")
+	// Units hear a new order straight away
 	for(var/datum/amas_brain/brain as anything in all_brains())
-		if(brain.department == department && !brain.leaving)
+		if(brain.department == department)
 			brain.next_head_order_check = 0
 	return order
 
-/// Lifts an order about a job
-/datum/controller/subsystem/amas/proc/lift_head_order(department, datum/amas_task/task_type, lifted_by)
-	var/list/orders = head_orders[department]
-	for(var/datum/amas_head_order/old as anything in orders?.Copy())
-		if(old.task_type == task_type)
-			orders -= old
-			log_game("AMAS: [lifted_by] lifted the order on [department] units about [initial(task_type.name)].")
-
-/// Stands a department's units down: they leave, and none come back until the time is up or a head calls them back
-/datum/controller/subsystem/amas/proc/stand_down(department, given_by)
-	stood_down_until[department] = world.time + AMAS_STAND_DOWN_TIME
+/// Releases an order, after checking the head may command its department. Returns TRUE if it was released.
+/datum/controller/subsystem/amas/proc/release_head_order(list/access, given_by, datum/amas_head_order/order)
+	if(!(order in head_orders) || !(order.department in amas_commanded_departments(access)))
+		return FALSE
+	head_orders -= order
+	log_game("AMAS: [given_by] released the order on [order.department] units: [order.describe()].")
+	// The machine is free again at once, not after the units' wait on it runs out
+	var/atom/machine = order.machine_ref?.resolve()
 	for(var/datum/amas_brain/brain as anything in all_brains())
-		if(brain.department == department && !brain.leaving && !brain.current_task?.ordered)
-			brain.recall("[given_by] stood [LOWER_TEXT(department)] units down")
-	log_game("AMAS: [given_by] stood [department] units down.")
-
-/// Calls a stood down department's units back in
-/datum/controller/subsystem/amas/proc/call_back(department, given_by)
-	stood_down_until -= department
-	log_game("AMAS: [given_by] called [department] units back in.")
+		if(brain.department == order.department)
+			brain.next_head_order_check = 0
+			if(machine)
+				brain.skip_until -= REF(machine)
+	return TRUE
 
 /datum/amas_brain
-	/// When this unit next checks whether a head wants another job done first
+	/// When this unit next looks at its department's orders
 	var/next_head_order_check = 0
 
+/datum/amas_task
+	/// The head's priority this task is being done for, if any
+	var/datum/amas_head_order/head_order
+
+/datum/amas_task/Destroy()
+	head_order = null
+	return ..()
+
 /**
- * Follows the heads' orders. A job a head has their hands on is dropped. A job a head wants done first is taken up
- * in place of anything else, unless it is already what we are doing. Returns TRUE if we changed what we do.
+ * Follows the heads' orders, at most every few seconds. Called once danger, the evacuation and any timed step have
+ * had their turn, so none of those is broken off for an order. Returns TRUE if we changed what we do.
+ * - A task under a reservation is let go, and its machine left alone for a while so another job gets picked.
+ * - A priority is taken up in place of anything else whenever there is work of that kind we can reach.
  */
 /datum/amas_brain/proc/check_head_orders()
-	if(world.time < next_head_order_check)
+	if(world.time < next_head_order_check || body.client)
 		return FALSE
 	next_head_order_check = world.time + AMAS_HEAD_ORDER_CHECK
 	if(current_task && !current_task.ordered)
-		var/datum/amas_head_order/hands = SSamas.hands_off(department, current_task.type)
-		if(hands)
-			log_activity("Left [current_task.describe()] to [hands.given_by], who has it.")
-			body.say("Understood, [first_name(hands.given_by)]. [capitalize(current_task.name)] is yours.")
+		var/datum/amas_head_order/reserved = SSamas.reservation_over(department, current_task)
+		if(reserved)
+			var/atom/work = current_task.claim_key() || current_task.target
+			if(isatom(work))
+				skip_until[REF(work)] = world.time + AMAS_RESERVED_SKIP
+			log_activity("Let go of [current_task.describe()]: [reserved.describe()] by [reserved.given_by].")
+			body.say("Understood. Leaving [LOWER_TEXT(current_task.name)] to the crew.")
+			if(body.pulling)
+				body.stop_pulling()
 			end_task()
 			return TRUE
-	var/list/first = SSamas.jobs_first(department)
-	if(!length(first) || current_task?.ordered)
+	var/datum/amas_head_order/priority = SSamas.priority_for(src)
+	if(isnull(priority) || current_task?.ordered)
 		return FALSE
-	for(var/task_type in first)
-		if(istype(current_task, task_type))
-			return FALSE
-		if(!(task_type in task_types))
-			continue
-		var/datum/amas_task/task = new task_type(src)
-		if(task.pick_target() && (isnull(task.target) || is_reachable(task.target)))
-			end_task()
-			current_task = task
-			reported_idle = FALSE
-			took_task(task)
-			log_activity("Put [task.describe()] first, on a head of staff's order.")
-			set_doing("[capitalize(task.describe())] (ordered first by a head of staff)")
-			return TRUE
+	if(istype(current_task, priority.task_type))
+		priority.blocker = null
+		return FALSE
+	var/datum/amas_task/task = new priority.task_type(src)
+	if(!task.pick_target() || (task.target && !is_reachable(task.target)))
+		priority.blocker = "No [LOWER_TEXT(task.name)] work it can reach right now. It keeps checking."
 		qdel(task)
-	return FALSE
+		return FALSE
+	var/datum/amas_head_order/reserved = SSamas.reservation_over(department, task)
+	if(reserved)
+		priority.blocker = "Held back: [reserved.describe()] by [reserved.given_by]."
+		qdel(task)
+		return FALSE
+	priority.blocker = null
+	task.head_order = priority
+	end_task()
+	current_task = task
+	reported_idle = FALSE
+	took_task(task)
+	log_activity("Took up [task.describe()] first, on [priority.given_by]'s order.")
+	set_doing("[capitalize(task.describe())] ([get_reason()])")
+	return TRUE
 
-/// The jobs a department's units know how to do, by task type to its name, for the app
+/// The jobs a department's units do, by task type to its name, for the app
 /proc/amas_department_jobs(department)
 	var/list/jobs = list()
 	for(var/datum/amas_brain/brain as anything in SSamas.all_brains())
@@ -154,8 +216,25 @@
 			jobs[task_type] = initial(task_type.name)
 	return jobs
 
-/// The departments an ID's holder may give orders to, by their head's access
+/// The machines a department's units are working on right now, which a head may reserve
+/proc/amas_department_machines(department)
+	var/list/machines = list()
+	for(var/datum/amas_brain/brain as anything in SSamas.all_brains())
+		if(brain.department != department || isnull(brain.current_task))
+			continue
+		var/atom/work = brain.current_task.claim_key()
+		if(isobj(work))
+			machines |= work
+	for(var/datum/amas_head_order/order as anything in SSamas.orders_for(department))
+		var/atom/reserved = order.machine_ref?.resolve()
+		if(reserved)
+			machines |= reserved
+	return machines
+
+/// The departments an ID's holder may command: their own as a head, every one as Captain or Head of Personnel
 /proc/amas_commanded_departments(list/access)
+	if(!length(access))
+		return list()
 	if((ACCESS_CAPTAIN in access) || (ACCESS_HOP in access))
 		return list(DEPARTMENT_ENGINEERING, DEPARTMENT_MEDICAL, DEPARTMENT_SECURITY, DEPARTMENT_SCIENCE, DEPARTMENT_CARGO, DEPARTMENT_SERVICE)
 	var/list/departments = list()
@@ -176,7 +255,7 @@
 	filedesc = "AMAS Commander"
 	downloader_category = PROGRAM_CATEGORY_DEVICE
 	program_open_overlay = "generic"
-	extended_desc = "Lets heads of staff give orders to their department's AMAS units: what to do first, what to leave to the crew, and when to stand down."
+	extended_desc = "Lets heads of staff direct their department's AMAS units: what a unit does first, what is left to the crew, and when they go back to working on their own."
 	program_flags = PROGRAM_ON_NTNET_STORE | PROGRAM_REQUIRES_NTNET
 	download_access = list(ACCESS_COMMAND)
 	size = 3
@@ -185,17 +264,20 @@
 	/// The department shown
 	var/selected_department
 
-/// The name on the inserted ID, and the departments it may command
+/// The inserted ID: its holder's name and job, and its access. Null with no ID.
 /datum/computer_file/program/amas_commander/proc/get_commander()
 	var/obj/item/card/id/card = computer.GetID()
 	if(isnull(card))
 		return null
-	return list(card.registered_name || "Unknown", amas_commanded_departments(card.GetAccess()))
+	var/name = card.registered_name || "Unknown"
+	if(card.assignment)
+		name += " ([card.assignment])"
+	return list(name, card.GetAccess())
 
 /datum/computer_file/program/amas_commander/ui_data(mob/user)
 	var/list/data = list()
 	var/list/commander = get_commander()
-	var/list/departments = commander ? commander[2] : list()
+	var/list/departments = commander ? amas_commanded_departments(commander[2]) : list()
 	data["commander"] = commander ? commander[1] : null
 	data["departments"] = departments
 	if(!(selected_department in departments))
@@ -203,31 +285,44 @@
 	data["department"] = selected_department
 	if(isnull(selected_department))
 		return data
+	var/list/jobs = amas_department_jobs(selected_department)
 	var/list/units = list()
 	for(var/datum/amas_brain/brain as anything in SSamas.all_brains())
 		if(brain.department != selected_department || QDELETED(brain.body))
 			continue
+		var/list/unit_jobs = list()
+		for(var/datum/amas_task/task_type as anything in brain.task_types)
+			if(jobs[task_type])
+				unit_jobs += list(list("path" = "[task_type]", "name" = jobs[task_type]))
+		var/datum/amas_head_order/priority = SSamas.priority_for(brain)
 		units += list(list(
+			"ref" = REF(brain.body),
 			"name" = brain.body.real_name,
 			"kind" = iscyborg(brain.body) ? "Cyborg" : "Automaton",
-			"doing" = brain.leaving ? "Leaving the station" : brain.doing_text,
+			"assignment" = brain.standing_key ? "Standing [brain.standing_key] unit" : (brain.assignment ? brain.assignment.name : "No assignment"),
 			"area" = get_area_name(brain.body, TRUE),
+			"doing" = brain.leaving ? "Leaving the station" : brain.doing_now(),
+			"status" = brain.status_words(),
+			"blocker" = priority?.blocker || brain.status_reason,
+			"order" = priority ? "[priority.describe()], by [priority.given_by]" : null,
+			"order_ref" = priority ? REF(priority) : null,
+			"jobs" = unit_jobs,
 			"down" = brain.body.stat == DEAD,
 		))
 	data["units"] = units
-	var/list/jobs = list()
-	var/list/department_jobs = amas_department_jobs(selected_department)
-	for(var/datum/amas_task/task_type as anything in department_jobs)
-		var/order_kind = null
-		var/given_by = null
-		for(var/datum/amas_head_order/order as anything in SSamas.orders_for(selected_department))
-			if(order.task_type == task_type)
-				order_kind = order.kind
-				given_by = order.given_by
-		jobs += list(list("path" = "[task_type]", "name" = department_jobs[task_type], "order" = order_kind, "given_by" = given_by))
-	data["jobs"] = jobs
-	data["stood_down"] = SSamas.is_stood_down(selected_department)
-	data["stood_down_left"] = SSamas.is_stood_down(selected_department) ? DisplayTimeText(SSamas.stood_down_until[selected_department] - world.time) : null
+	var/list/job_rows = list()
+	for(var/datum/amas_task/task_type as anything in jobs)
+		job_rows += list(list("path" = "[task_type]", "name" = jobs[task_type]))
+	data["jobs"] = job_rows
+	var/list/machine_rows = list()
+	for(var/atom/machine as anything in amas_department_machines(selected_department))
+		machine_rows += list(list("ref" = REF(machine), "name" = "[machine] ([get_area_name(machine, TRUE)])"))
+	data["machines"] = machine_rows
+	var/list/reservations = list()
+	for(var/datum/amas_head_order/order as anything in SSamas.orders_for(selected_department))
+		if(order.kind == AMAS_HEAD_ORDER_RESERVE)
+			reservations += list(list("ref" = REF(order), "what" = order.describe(), "given_by" = order.given_by))
+	data["reservations"] = reservations
 	return data
 
 /datum/computer_file/program/amas_commander/ui_act(action, list/params, datum/tgui/ui, datum/ui_state/state)
@@ -238,28 +333,37 @@
 	if(isnull(commander))
 		return FALSE
 	var/name = commander[1]
-	var/list/departments = commander[2]
-	if(action == "select")
-		if(params["department"] in departments)
-			selected_department = params["department"]
-		return TRUE
-	if(!(selected_department in departments))
-		return FALSE
+	var/list/access = commander[2]
 	switch(action)
-		if("first", "hands_off", "lift")
+		if("select")
+			if(params["department"] in amas_commanded_departments(access))
+				selected_department = params["department"]
+			return TRUE
+		if("prioritise")
+			var/mob/living/body = locate(params["unit"]) in (SSamas.units + SSamas.automatons)
+			var/datum/amas_brain/brain = body ? SSamas.brain_of(body) : null
+			var/datum/amas_task/task_type = text2path(params["path"])
+			if(isnull(brain) || !ispath(task_type, /datum/amas_task))
+				return FALSE
+			SSamas.issue_head_order(access, name, brain.department, AMAS_HEAD_ORDER_PRIORITY, task_type, null, brain)
+			return TRUE
+		if("reserve_job")
 			var/datum/amas_task/task_type = text2path(params["path"])
 			if(!ispath(task_type, /datum/amas_task) || !(task_type in amas_department_jobs(selected_department)))
 				return FALSE
-			if(action == "lift")
-				SSamas.lift_head_order(selected_department, task_type, name)
-			else
-				SSamas.give_head_order(selected_department, action == "first" ? AMAS_HEAD_ORDER_FIRST : AMAS_HEAD_ORDER_HANDS_OFF, task_type, name)
+			SSamas.issue_head_order(access, name, selected_department, AMAS_HEAD_ORDER_RESERVE, task_type)
 			return TRUE
-		if("stand_down")
-			SSamas.stand_down(selected_department, name)
+		if("reserve_machine")
+			var/atom/machine = locate(params["ref"]) in amas_department_machines(selected_department)
+			if(isnull(machine))
+				return FALSE
+			SSamas.issue_head_order(access, name, selected_department, AMAS_HEAD_ORDER_RESERVE, null, machine)
 			return TRUE
-		if("call_back")
-			SSamas.call_back(selected_department, name)
+		if("release")
+			var/datum/amas_head_order/order = locate(params["ref"]) in SSamas.head_orders
+			if(isnull(order))
+				return FALSE
+			SSamas.release_head_order(access, name, order)
 			return TRUE
 	return FALSE
 
@@ -268,6 +372,5 @@
 	. = ..()
 	store_file(new /datum/computer_file/program/amas_commander)
 
-#undef AMAS_HEAD_ORDER_TIME
-#undef AMAS_STAND_DOWN_TIME
 #undef AMAS_HEAD_ORDER_CHECK
+#undef AMAS_RESERVED_SKIP

@@ -1,29 +1,47 @@
+import { useState } from 'react';
 import {
   Box,
   Button,
+  Dropdown,
+  LabeledList,
   NoticeBox,
   Section,
   Stack,
-  Table,
   Tabs,
 } from 'tgui-core/components';
 
 import { useBackend } from '../backend';
 import { NtosWindow } from '../layouts';
 
-type Unit = {
-  name: string;
-  kind: string;
-  doing: string;
-  area: string;
-  down: boolean;
-};
-
 type Job = {
   path: string;
   name: string;
+};
+
+type Unit = {
+  ref: string;
+  name: string;
+  kind: string;
+  assignment: string;
+  area: string;
+  doing: string;
+  status: string;
+  blocker: string | null;
   order: string | null;
-  given_by: string | null;
+  order_ref: string | null;
+  jobs: Job[];
+  down: boolean;
+};
+
+type Machine = {
+  ref: string;
+  name: string;
+};
+
+type Reservation = {
+  ref: string;
+  what: string;
+  given_by: string;
 };
 
 type Data = {
@@ -32,8 +50,73 @@ type Data = {
   department: string | null;
   units: Unit[];
   jobs: Job[];
-  stood_down: boolean;
-  stood_down_left: string | null;
+  machines: Machine[];
+  reservations: Reservation[];
+};
+
+const UnitCard = (props: { unit: Unit }) => {
+  const { act } = useBackend<Data>();
+  const { unit } = props;
+  const [picked, setPicked] = useState<string>('');
+  const pickedJob = unit.jobs.find((job) => job.name === picked);
+  return (
+    <Section
+      title={`${unit.name} (${unit.kind})`}
+      buttons={
+        unit.order_ref && (
+          <Button
+            icon="xmark"
+            onClick={() => act('release', { ref: unit.order_ref })}
+          >
+            Release
+          </Button>
+        )
+      }
+    >
+      <LabeledList>
+        <LabeledList.Item label="Assignment">
+          {unit.assignment}
+        </LabeledList.Item>
+        <LabeledList.Item label="Location">{unit.area}</LabeledList.Item>
+        <LabeledList.Item label="Doing" color={unit.down ? 'bad' : undefined}>
+          {unit.doing}
+        </LabeledList.Item>
+        {!!unit.blocker && (
+          <LabeledList.Item label="Held up" color="average">
+            {unit.blocker}
+          </LabeledList.Item>
+        )}
+        <LabeledList.Item label="Order" color={unit.order ? 'good' : 'label'}>
+          {unit.order || 'None, working on its own'}
+        </LabeledList.Item>
+      </LabeledList>
+      {unit.jobs.length > 0 && (
+        <Stack mt={1}>
+          <Stack.Item grow>
+            <Dropdown
+              width="100%"
+              selected={picked}
+              placeholder="Pick a job to do first"
+              options={unit.jobs.map((job) => job.name)}
+              onSelected={(value) => setPicked(value)}
+            />
+          </Stack.Item>
+          <Stack.Item>
+            <Button
+              icon="angles-up"
+              disabled={!pickedJob}
+              onClick={() =>
+                pickedJob &&
+                act('prioritise', { unit: unit.ref, path: pickedJob.path })
+              }
+            >
+              Prioritise
+            </Button>
+          </Stack.Item>
+        </Stack>
+      )}
+    </Section>
+  );
 };
 
 export const NtosAmasCommander = (props) => {
@@ -44,29 +127,18 @@ export const NtosAmasCommander = (props) => {
     department,
     units = [],
     jobs = [],
-    stood_down,
-    stood_down_left,
+    machines = [],
+    reservations = [],
   } = data;
 
-  if (!commander) {
+  if (!commander || !departments.length) {
     return (
-      <NtosWindow width={520} height={560}>
+      <NtosWindow width={560} height={640}>
         <NtosWindow.Content>
           <NoticeBox>
-            Insert a head of staff's ID to give AMAS orders.
-          </NoticeBox>
-        </NtosWindow.Content>
-      </NtosWindow>
-    );
-  }
-
-  if (!departments.length) {
-    return (
-      <NtosWindow width={520} height={560}>
-        <NtosWindow.Content>
-          <NoticeBox>
-            {commander} is not a head of staff. Only heads of staff can give
-            AMAS units orders.
+            {commander
+              ? `${commander} is not a head of staff. Only heads of staff can direct AMAS units.`
+              : "Insert a head of staff's ID to direct AMAS units."}
           </NoticeBox>
         </NtosWindow.Content>
       </NtosWindow>
@@ -74,7 +146,7 @@ export const NtosAmasCommander = (props) => {
   }
 
   return (
-    <NtosWindow width={520} height={560}>
+    <NtosWindow width={560} height={640}>
       <NtosWindow.Content scrollable>
         {departments.length > 1 && (
           <Tabs>
@@ -89,100 +161,67 @@ export const NtosAmasCommander = (props) => {
             ))}
           </Tabs>
         )}
-        <Section
-          title={`${department} units`}
-          buttons={
-            stood_down ? (
-              <Button icon="bullhorn" onClick={() => act('call_back')}>
-                Call back in
-              </Button>
-            ) : (
-              <Button.Confirm
-                icon="hand"
-                color="bad"
-                confirmContent="Send them all away?"
-                onClick={() => act('stand_down')}
-              >
-                Stand down
-              </Button.Confirm>
-            )
-          }
-        >
-          {stood_down && (
-            <NoticeBox>
-              Stood down. No units come in for {stood_down_left}, unless you
-              call them back.
-            </NoticeBox>
-          )}
-          {units.length === 0 ? (
-            <Box color="label">No AMAS units on duty here.</Box>
+        <Section title="Reserved for the crew">
+          {reservations.length === 0 ? (
+            <Box color="label">Nothing reserved. Units work on their own.</Box>
           ) : (
-            <Table>
-              {units.map((unit) => (
-                <Table.Row key={unit.name} className="candystripe">
-                  <Table.Cell bold color={unit.down ? 'bad' : undefined}>
-                    {unit.name}
-                    <Box color="label" fontSize="0.9em">
-                      {unit.kind}, {unit.area}
-                    </Box>
-                  </Table.Cell>
-                  <Table.Cell>{unit.doing}</Table.Cell>
-                </Table.Row>
-              ))}
-            </Table>
-          )}
-        </Section>
-        <Section title="Orders">
-          {jobs.length === 0 ? (
-            <Box color="label">There are no units here to give orders to.</Box>
-          ) : (
-            <Stack vertical>
-              {jobs.map((job) => (
-                <Stack.Item key={job.path}>
-                  <Stack align="center">
-                    <Stack.Item grow>
-                      {job.name}
-                      {job.order && (
-                        <Box
-                          color={job.order === 'first' ? 'good' : 'average'}
-                          fontSize="0.9em"
-                        >
-                          {job.order === 'first'
-                            ? 'Done first'
-                            : 'Hands off, crew has it'}
-                          {job.given_by ? ` (${job.given_by})` : ''}
-                        </Box>
-                      )}
-                    </Stack.Item>
-                    <Stack.Item>
-                      <Button
-                        icon="angles-up"
-                        selected={job.order === 'first'}
-                        onClick={() => act('first', { path: job.path })}
-                      >
-                        Do first
-                      </Button>
-                      <Button
-                        icon="hand"
-                        selected={job.order === 'hands off'}
-                        onClick={() => act('hands_off', { path: job.path })}
-                      >
-                        I've got it
-                      </Button>
-                      <Button
-                        icon="xmark"
-                        disabled={!job.order}
-                        onClick={() => act('lift', { path: job.path })}
-                      >
-                        Lift
-                      </Button>
-                    </Stack.Item>
-                  </Stack>
+            reservations.map((reservation) => (
+              <Stack key={reservation.ref} align="center" mb={0.5}>
+                <Stack.Item grow>
+                  {reservation.what}
+                  <Box color="label" fontSize="0.9em">
+                    By {reservation.given_by}
+                  </Box>
                 </Stack.Item>
-              ))}
-            </Stack>
+                <Stack.Item>
+                  <Button
+                    icon="xmark"
+                    onClick={() => act('release', { ref: reservation.ref })}
+                  >
+                    Release
+                  </Button>
+                </Stack.Item>
+              </Stack>
+            ))
           )}
+          <Stack mt={1}>
+            <Stack.Item grow>
+              <Dropdown
+                width="100%"
+                selected=""
+                placeholder="Reserve a kind of job"
+                options={jobs.map((job) => job.name)}
+                onSelected={(value) => {
+                  const job = jobs.find((entry) => entry.name === value);
+                  if (job) {
+                    act('reserve_job', { path: job.path });
+                  }
+                }}
+              />
+            </Stack.Item>
+            <Stack.Item grow>
+              <Dropdown
+                width="100%"
+                selected=""
+                placeholder="Reserve a machine"
+                options={machines.map((machine) => machine.name)}
+                onSelected={(value) => {
+                  const machine = machines.find(
+                    (entry) => entry.name === value,
+                  );
+                  if (machine) {
+                    act('reserve_machine', { ref: machine.ref });
+                  }
+                }}
+              />
+            </Stack.Item>
+          </Stack>
         </Section>
+        {units.length === 0 ? (
+          <NoticeBox>No AMAS units on duty in {department}.</NoticeBox>
+        ) : (
+          units.map((unit) => <UnitCard key={unit.ref} unit={unit} />)
+        )}
       </NtosWindow.Content>
     </NtosWindow>
   );

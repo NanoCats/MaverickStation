@@ -89,7 +89,7 @@ SUBSYSTEM_DEF(amas)
 
 /// Whether AMAS may send anyone for this department right now
 /datum/controller/subsystem/amas/proc/can_dispatch_for(department)
-	return can_fire && !paused && !paused_departments[department] && !is_stood_down(department)
+	return can_fire && !paused && !paused_departments[department]
 
 /**
  * Called by a watchdog when its function has been short for longer than its grace period.
