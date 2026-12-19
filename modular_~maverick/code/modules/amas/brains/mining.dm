@@ -492,6 +492,8 @@
 	var/return_reason
 	/// What we last logged while travelling, so waiting is logged once
 	var/last_travel_note
+	/// When we started holding the shuttle for another miner on their way to it, or 0
+	var/holding_since = 0
 	/// Where we are backing off to from a threat
 	var/turf/retreat_spot
 	/// Whether we are waiting out a storm indoors
@@ -810,8 +812,17 @@
 
 	if(aboard)
 		if(shuttle_idle && docked_at != dock_id)
+			// Another miner on its way to catch the same ride: hold the shuttle a little for them, as a crewmate would
+			var/datum/amas_brain/mining/coming = miner_coming_aboard(shuttle, dock_id)
+			if(coming)
+				if(!holding_since)
+					holding_since = world.time
+				if(world.time - holding_since < AMAS_MINER_HOLD_SHUTTLE)
+					set_travel(get_turf(body), TRAVEL_WAIT, null, "Holding the mining shuttle for [coming.body.real_name]")
+					return FALSE
 			var/obj/machinery/computer/shuttle/console = find_console(onboard = TRUE)
 			if(console)
+				holding_since = 0
 				set_travel(console, TRAVEL_SEND, dock_id, "Sending the mining shuttle to [destination.name]")
 				return FALSE
 		// In transit or recharging: sit tight
@@ -858,6 +869,22 @@
  * The closest mining shuttle console on our level, either on the shuttle or off it. Off the shuttle, near is the dock,
  * so we use the console by the dock like the miners do, not one that happens to be closer, like the one in the QM's office.
  */
+/// Another miner on this level, not aboard yet, heading for the same ride as us
+/datum/amas_task/mining_trip/proc/miner_coming_aboard(obj/docking_port/mobile/shuttle, dock_id)
+	for(var/datum/amas_brain/mining/other in SSamas.all_brains())
+		if(other == brain || QDELETED(other.body) || other.body.stat == DEAD || other.body.z != brain.body.z)
+			continue
+		if(get_area(other.body) in shuttle.shuttle_areas)
+			continue
+		var/datum/amas_task/mining_trip/their_trip = other.current_task
+		if(!istype(their_trip))
+			continue
+		// Going the same way we are: out to lavaland, or home
+		var/their_dock = their_trip.leg == TRIP_OUTBOUND ? AMAS_MINING_AWAY_DOCK : (their_trip.leg == TRIP_INBOUND ? AMAS_MINING_HOME_DOCK : null)
+		if(their_dock == dock_id)
+			return other
+	return null
+
 /datum/amas_task/mining_trip/proc/find_console(onboard, atom/near)
 	var/obj/docking_port/mobile/shuttle = amas_mining_shuttle()
 	var/mob/living/body = brain.body

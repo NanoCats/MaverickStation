@@ -881,3 +881,5 @@
 #define AMAS_OPEN_SIDE_TILES 40
 /// How long a unit trusts what it worked out about a machine's open sides
 #define AMAS_OPEN_SIDE_RECHECK (5 MINUTES)
+/// How long a miner aboard holds the mining shuttle for another miner on the way to it
+#define AMAS_MINER_HOLD_SHUTTLE (90 SECONDS)
