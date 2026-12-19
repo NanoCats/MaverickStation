@@ -6,8 +6,8 @@
 
 /**
  * Snapshot 27: two engineers set Delta's supermatter up and left its emitter room full of reflectors no beam used,
- * and emitters aimed at nothing. This sets the engine up on the real map, with two engineers taking turns, and
- * checks that everything they moved ends up feeding the crystal.
+ * and emitters aimed at nothing. This sets the engine up on the real map, with two engineers taking turns and the
+ * power out for the first part of the shift, and checks that everything they moved ends up feeding the crystal.
  */
 /datum/unit_test/amas_engine_layout_delta
 	var/list/workers = list()
@@ -50,13 +50,34 @@
 
 	// One engineer works the engine at a time, as the claim on the crystal makes it. Every so often the one on it is
 	// pulled away mid-job and the other picks the task up fresh, the way a real shift breaks the work up.
+	// The shift starts with the engine's power out, the way Delta often does before anyone charges the SMES. After a
+	// while it comes on. Whoever is pulled off the job drops what it was dragging wherever it got to.
+	GLOB.amas_test_engine_power_cut = TRUE
+	var/list/walkway = amas_engine_walkway(crystal)
+	var/list/drop_spots = list()
+	for(var/turf/spot as anything in walkway)
+		drop_spots += spot
 	var/idle_rounds = 0
 	var/list/steps_seen = list()
 	var/active = 1
 	for(var/round in 1 to 600)
+		if(round == 120)
+			GLOB.amas_test_engine_power_cut = FALSE
+			idle_rounds = 0
 		if(!(round % 15))
 			var/datum/amas_task/start_engine/zz_test_driver/leaving = drivers[active]
-			leaving.on_end(leaving.brain.body)
+			var/mob/living/leaver = leaving.brain.body
+			var/atom/movable/dragged = leaver.pulling
+			if(dragged && length(drop_spots))
+				leaver.stop_pulling()
+				for(var/offset in 0 to length(drop_spots) - 1)
+					var/turf/spot = drop_spots[((round + offset * 7) % length(drop_spots)) + 1]
+					if(!spot.is_blocked_turf(exclude_mobs = TRUE, source_atom = dragged))
+						dragged.forceMove(spot)
+						break
+			leaving.on_end(leaver)
+			// The loop runs within one tick, so let the time a handover stands for pass for anything left lying about
+			SSamas.engine_test_pass_time(AMAS_ENGINE_HAUL_GRACE)
 			var/datum/amas_brain/next_brain = drivers[3 - active].brain
 			var/datum/amas_task/start_engine/zz_test_driver/fresh = new(next_brain)
 			fresh.crystal = crystal
@@ -67,7 +88,7 @@
 		var/step = driver.plan_step()
 		if(isnull(step) || QDELETED(driver.target))
 			idle_rounds++
-			if(idle_rounds >= 30)
+			if(idle_rounds >= 30 && !GLOB.amas_test_engine_power_cut)
 				break
 			continue
 		idle_rounds = 0
@@ -82,6 +103,7 @@
 			continue
 		driver.do_job(worker)
 
+	GLOB.amas_test_engine_power_cut = FALSE
 	// What it came to
 	var/list/aimed = amas_aimed_emitters(crystal)
 	var/list/used = list()
