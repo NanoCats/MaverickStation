@@ -151,7 +151,9 @@
 	return SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/recharge_station)
 
 /datum/amas_task/recharge/pick_target()
-	if(brain.get_charge_percent() >= start_below)
+	// Only a body with a cell to charge: an automaton miner has none, and would sit in a charger all shift
+	var/charge = brain.get_charge_percent()
+	if(isnull(charge) || charge >= start_below)
 		return FALSE
 	return ..()
 
@@ -163,7 +165,8 @@
 	return TRUE
 
 /datum/amas_task/recharge/still_needed()
-	return ..() && brain.get_charge_percent() < AMAS_RECHARGE_STOP
+	var/charge = brain.get_charge_percent()
+	return ..() && !isnull(charge) && charge < AMAS_RECHARGE_STOP
 
 /datum/amas_task/recharge/do_job(mob/living/silicon/robot/worker)
 	var/obj/machinery/recharge_station/charger = target

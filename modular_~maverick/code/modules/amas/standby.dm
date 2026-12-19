@@ -123,3 +123,8 @@
 
 /datum/amas_brain/paramedic
 	doze_search_time = AMAS_DOZE_SEARCH_TIME_FAST
+
+// A janitor's rounds are its work: it keeps walking the station room by room, finding and cleaning messes, until
+// there is nothing left to find. It never stands by, whoever is around.
+/datum/amas_brain/janitor
+	can_doze = FALSE

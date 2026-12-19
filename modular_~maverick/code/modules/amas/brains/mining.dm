@@ -30,6 +30,7 @@
 	task_types = list(
 		/datum/amas_task/recharge/before_trip,
 		/datum/amas_task/deliver_ore,
+		/datum/amas_task/deliver_chest,
 		/datum/amas_task/upgrade_kinetic_gun,
 		/datum/amas_task/mining_trip,
 		/datum/amas_task/patrol,
@@ -65,6 +66,7 @@
 /datum/amas_brain/mining/setup_body()
 	. = ..()
 	if(iscyborg(body))
+		tag_gps()
 		return
 	var/mob/living/carbon/human/miner = body
 	if(!istype(miner) || locate(/obj/item/gun/energy/recharge/kinetic_accelerator) in miner.get_all_contents())
@@ -73,6 +75,23 @@
 	var/obj/item/pack = miner.back
 	if(!pack?.atom_storage?.attempt_insert(gun, miner, messages = FALSE) && !miner.put_in_hands(gun))
 		gun.forceMove(miner.drop_location())
+
+/**
+ * A mining cyborg's built in GPS goes on under its own name, like MINE-687, so the crew can find it on the map
+ * the way they find each other.
+ */
+/datum/amas_brain/mining/proc/tag_gps()
+	var/mob/living/silicon/robot/unit = body
+	var/obj/item/gps/gps = locate() in unit.model?.modules
+	if(isnull(gps))
+		return
+	var/datum/component/gps/item/signal = gps.GetComponent(/datum/component/gps/item)
+	if(isnull(signal))
+		return
+	var/tag = replacetext(unit.real_name, "AMAS ", "")
+	signal.gpstag = tag
+	signal.tracking = TRUE
+	gps.name = "[initial(gps.name)] ([tag])"
 
 /// Remembers what hit us, so we fight back and back off from it
 /datum/amas_brain/mining/on_body_attacked(datum/source, atom/attacker, attack_flags)
@@ -162,6 +181,47 @@
 	var/hit_at = grudges[WEAKREF(threat)]
 	var/defending = (hit_at && world.time - hit_at < AMAS_MINER_GRUDGE_TIME) || threat.ai_controller?.blackboard[BB_CURRENT_TARGET] == body
 	return shoot_with(get_kinetic_gun(), threat, defending ? "(AMAS mining unit defending itself)" : "(AMAS mining unit hunting fauna)")
+
+/**
+ * Whether a creature can hurt us at all: something with no attack of its own, like a goldworm, is only ever prey.
+ * A creature that shoots counts, whatever its claws do.
+ */
+/proc/amas_fauna_can_hurt(mob/living/creature)
+	if(creature.GetComponent(/datum/component/ranged_attacks))
+		return TRUE
+	if(isbasicmob(creature))
+		var/mob/living/basic/basic = creature
+		return basic.melee_damage_upper > 0
+	if(istype(creature, /mob/living/simple_animal/hostile))
+		var/mob/living/simple_animal/hostile/hostile = creature
+		return hostile.ranged || hostile.melee_damage_upper > 0
+	return TRUE
+
+/// How hard a creature hits in melee
+/proc/amas_fauna_melee(mob/living/creature)
+	if(isbasicmob(creature))
+		var/mob/living/basic/basic = creature
+		return basic.melee_damage_upper
+	if(isanimal(creature))
+		var/mob/living/simple_animal/animal = creature
+		return animal.melee_damage_upper
+	return 0
+
+/**
+ * Whether we step back from a creature, the way a good miner fights: never from something that cannot hurt us,
+ * and not from an ordinary creature while we are in good shape, since a mining unit is built and allowed to fight.
+ * We kite a heavy hitter like a goliath while the accelerator charges, and give ground to anything once we are hurt.
+ */
+/datum/amas_brain/mining/proc/should_back_off_from(mob/living/threat, distance, fired)
+	if(!amas_fauna_can_hurt(threat))
+		return FALSE
+	var/hurt = body.health < body.maxHealth * AMAS_MINER_STAND_HEALTH
+	if(distance <= AMAS_MINER_BACKOFF_RANGE && !fired)
+		return hurt || amas_fauna_melee(threat) >= AMAS_MINER_HEAVY_HITTER
+	// Shot at from further than we can shoot back: close in, unless we are hurt
+	if(distance > AMAS_MINER_FIRE_RANGE && hit_us_just_now(threat))
+		return hurt
+	return FALSE
 
 /// A safer tile nearby to back off to: away from the threat and, where we can, toward the outpost
 /datum/amas_brain/mining/proc/find_retreat_spot(mob/living/threat)
@@ -285,6 +345,46 @@
 		miner.mining_points += earned
 		brain.log_activity("Claimed [earned] mining points, [miner.mining_points] saved.")
 	log_game("AMAS: [worker.real_name] delivered [delivered] ore to [redemption] at [AREACOORD(redemption)].")
+
+/// Tendril chests a mining unit has taken in tow or brought home, so no other unit goes for them
+GLOBAL_LIST_EMPTY(amas_claimed_chests)
+
+/**
+ * Drags a tendril's chest brought back from lavaland to the mining office, by the ore redemption machine, and leaves
+ * it there unopened for the crew. What is inside is theirs to find.
+ */
+/datum/amas_task/deliver_chest
+	name = "Delivering a necropolis chest"
+	work_time = 1 SECONDS
+	shared_target = TRUE
+
+/datum/amas_task/deliver_chest/get_candidates()
+	return SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/mineral/ore_redemption)
+
+/datum/amas_task/deliver_chest/pick_target()
+	if(!istype(brain.body.pulling, /obj/structure/closet/crate/necropolis) || !is_station_level(brain.body.z))
+		return FALSE
+	return ..()
+
+/datum/amas_task/deliver_chest/needs_job(obj/machinery/mineral/ore_redemption/redemption)
+	return is_station_level(redemption.z) && istype(brain.body.pulling, /obj/structure/closet/crate/necropolis)
+
+/datum/amas_task/deliver_chest/still_needed()
+	return ..() && istype(brain.body.pulling, /obj/structure/closet/crate/necropolis)
+
+/datum/amas_task/deliver_chest/describe()
+	return "bringing a necropolis chest to [get_area_name(target, TRUE)]"
+
+/datum/amas_task/deliver_chest/do_job(mob/living/worker)
+	var/obj/structure/closet/crate/necropolis/chest = worker.pulling
+	if(!istype(chest))
+		return
+	worker.stop_pulling()
+	worker.visible_message(span_notice("[worker] leaves [chest] by [target]."))
+	worker.say("Necropolis chest recovered from lavaland. Left unopened in [get_area_name(target, TRUE)].")
+	brain.log_activity("Brought [chest] home to [get_area_name(target, TRUE)].")
+	brain.note_progress("Brought a necropolis chest home")
+	log_game("AMAS: [worker.real_name] brought [chest] from lavaland to [AREACOORD(chest)].")
 
 /// The modkits a mining unit buys for its accelerator, in order, each with what it costs at the mining order console. It goes round again while there is room.
 GLOBAL_LIST_INIT(amas_miner_modkits, list(
@@ -491,13 +591,15 @@ GLOBAL_LIST_INIT(amas_miner_modkits, list(
 	if(isnull(threat))
 		return
 	var/distance = get_dist(miner.body, threat)
+	// We are in a fight: the combat indicator goes up
+	miner.last_fight_at = world.time
 	var/fired = FALSE
 	if(distance <= AMAS_MINER_FIRE_RANGE)
 		fired = miner.shoot_at(threat)
 	if(leg != TRIP_MINING)
 		return
 	work_time = 0
-	var/should_back_off = (distance <= AMAS_MINER_BACKOFF_RANGE && !fired) || (distance > AMAS_MINER_FIRE_RANGE && miner.hit_us_just_now(threat))
+	var/should_back_off = miner.should_back_off_from(threat, distance, fired)
 	var/turf/spot
 	if(should_back_off)
 		// Keep heading for the same spot while it still takes us away, so we do not dither
@@ -514,8 +616,8 @@ GLOBAL_LIST_INIT(amas_miner_modkits, list(
 			miner.log_activity("Backing off from [threat].")
 		miner.set_doing("Backing off from [threat] near the lavaland outpost ([miner.get_reason()])")
 		return
-	// Out of reach: go after fauna we are hunting, while it is not hitting us from where it stands
-	if(distance > AMAS_MINER_FIRE_RANGE && !miner.hit_us_just_now(threat))
+	// Out of reach: go after it, whether we hunt it or it shoots at us from where it stands
+	if(distance > AMAS_MINER_FIRE_RANGE)
 		target = get_turf(threat)
 		var/datum/weakref/prey_ref = WEAKREF(threat)
 		if(miner.last_logged_prey != prey_ref)
@@ -553,6 +655,22 @@ GLOBAL_LIST_INIT(amas_miner_modkits, list(
 		var/reason = get_return_reason()
 		if(isnull(reason) && shelter_from_storm())
 			return
+		// A tendril's chest comes home with us, and we head home the moment we have it in tow
+		if(isnull(reason) && istype(brain.body.pulling, /obj/structure/closet/crate/necropolis))
+			reason = "bringing a necropolis chest home"
+		if(isnull(reason))
+			var/obj/structure/closet/crate/necropolis/chest = find_tendril_chest()
+			if(chest)
+				target = chest
+				work_time = 1 SECONDS
+				brain.set_doing("Fetching [chest] near the lavaland outpost ([brain.get_reason()])")
+				return
+			var/mob/living/basic/mining/tendril/tendril = find_tendril()
+			if(tendril)
+				target = get_turf(tendril)
+				work_time = 0
+				brain.set_doing("Going after [tendril] near the lavaland outpost ([brain.get_reason()])")
+				return
 		// The outpost's boulder line runs while we dig, so the boulders it pulls in get refined too
 		if(isnull(reason) && !line_checked)
 			var/obj/machinery/machine = boulder_line_to_start()
@@ -641,11 +759,24 @@ GLOBAL_LIST_INIT(amas_miner_modkits, list(
 			continue
 		if(spot.is_blocked_turf() || !amas_turf_is_safe(spot, body) || !brain.is_reachable(spot))
 			continue
+		// Never in a doorway or right by one: a miner standing in an airlock holds it open and lets the outpost's air out
+		if(amas_by_a_door(spot))
+			continue
 		var/distance = get_dist(body, spot)
 		if(distance < best_distance)
 			best_distance = distance
 			best = spot
 	return best
+
+/// Whether a tile has a door on it or next to it
+/proc/amas_by_a_door(turf/spot)
+	if(locate(/obj/machinery/door) in spot)
+		return TRUE
+	for(var/direction in GLOB.cardinals)
+		var/turf/next = get_step(spot, direction)
+		if(next && (locate(/obj/machinery/door/airlock) in next))
+			return TRUE
+	return FALSE
 
 /**
  * Works out the next step toward a dock and points the target at it.
@@ -801,6 +932,66 @@ GLOBAL_LIST_INIT(amas_miner_modkits, list(
 	return null
 
 /**
+ * A tendril within reach of the outpost that we can walk to, to go and destroy, the way miners clear them for their
+ * chests. Only while we are in good shape: a hurt or low unit digs instead.
+ */
+/datum/amas_task/mining_trip/proc/find_tendril()
+	var/mob/living/body = brain.body
+	if(body.health < body.maxHealth * AMAS_MINER_TENDRIL_HEALTH)
+		return null
+	var/obj/docking_port/stationary/outpost = amas_find_dock(AMAS_MINING_AWAY_DOCK)
+	if(isnull(outpost) || outpost.z != body.z)
+		return null
+	var/mob/living/basic/mining/tendril/best
+	for(var/mob/living/basic/mining/tendril/tendril in range(AMAS_MINER_TENDRIL_RANGE, get_turf(outpost)))
+		if(tendril.stat == DEAD || brain.skip_until[REF(tendril)] > world.time)
+			continue
+		if(isnull(best) || get_dist(body, tendril) < get_dist(body, best))
+			best = tendril
+	if(best && !brain.is_reachable(get_turf(best)))
+		// Walled off by lava or rock: leave it for a while rather than try to walk there over and over
+		brain.skip_until[REF(best)] = world.time + 5 MINUTES
+		return null
+	return best
+
+/// A tendril's chest lying unopened near us that nobody else is bringing home
+/datum/amas_task/mining_trip/proc/find_tendril_chest()
+	var/mob/living/body = brain.body
+	for(var/obj/structure/closet/crate/necropolis/chest in range(AMAS_MINER_WATCH_RANGE, body))
+		if(chest.opened || chest.pulledby || GLOB.amas_claimed_chests[chest] || brain.skip_until[REF(chest)] > world.time)
+			continue
+		if(!brain.is_reachable(get_turf(chest)))
+			continue
+		return chest
+	return null
+
+/// A chest in tow comes aboard before the shuttle leaves: dragged in behind us onto a free tile of the shuttle next to us
+/datum/amas_task/mining_trip/proc/pull_chest_aboard(mob/living/worker)
+	var/obj/structure/closet/crate/necropolis/chest = worker.pulling
+	var/obj/docking_port/mobile/shuttle = amas_mining_shuttle()
+	if(!istype(chest) || isnull(shuttle) || (get_area(chest) in shuttle.shuttle_areas))
+		return
+	for(var/turf/open/spot in orange(1, worker))
+		if((get_area(spot) in shuttle.shuttle_areas) && !spot.is_blocked_turf(source_atom = chest))
+			chest.forceMove(spot)
+			worker.start_pulling(chest)
+			worker.visible_message(span_notice("[worker] hauls [chest] aboard."))
+			return
+
+/// Takes a tendril's chest in tow, to drag back to the station
+/datum/amas_task/mining_trip/proc/take_chest(mob/living/worker, obj/structure/closet/crate/necropolis/chest)
+	if(QDELETED(chest) || chest.opened || chest.pulledby || !worker.Adjacent(chest))
+		return
+	worker.start_pulling(chest)
+	if(worker.pulling != chest)
+		brain.skip_until[REF(chest)] = world.time + 2 MINUTES
+		return
+	GLOB.amas_claimed_chests[chest] = TRUE
+	worker.visible_message(span_notice("[worker] hooks onto [chest] to tow it home."))
+	brain.log_activity("Took [chest] in tow to bring back to the station.")
+	brain.note_progress("Took a necropolis chest in tow")
+
+/**
  * The next rock to drill: the best one on the mining frontier, the rock a miner can stand next to from the outpost.
  * Also notes the floor tile to drill it from, which is where the miner walks to.
  */
@@ -858,6 +1049,9 @@ GLOBAL_LIST_INIT(amas_strip_mining_finds, list(
 		if(istype(target, /obj/machinery))
 			start_boulder_line(worker, target)
 			return
+		if(istype(target, /obj/structure/closet/crate/necropolis))
+			take_chest(worker, target)
+			return
 		dig(worker)
 		return
 	switch(travel_action)
@@ -867,6 +1061,7 @@ GLOBAL_LIST_INIT(amas_strip_mining_finds, list(
 				brain.skip_until[REF(target)] = world.time + 20 SECONDS
 				brain.log_activity("Could not step [travel_action == TRAVEL_DISEMBARK ? "off the shuttle" : "aboard"] at [AREACOORD(target)], trying another spot.")
 		if(TRAVEL_SEND)
+			pull_chest_aboard(worker)
 			var/obj/machinery/computer/shuttle/console = target
 			var/result = console.send_shuttle(send_to, worker)
 			// Matches SHUTTLE_CONSOLE_SUCCESS, which is local to the shuttle console file

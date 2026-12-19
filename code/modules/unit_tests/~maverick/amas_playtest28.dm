@@ -1,0 +1,143 @@
+/// Makes an AMAS mining cyborg the way the cyborg factory does, named first so its brain sees its tag
+/datum/unit_test/proc/amas_test_mining_unit(turf/spot)
+	var/mob/living/silicon/robot/unit = allocate(/mob/living/silicon/robot/model/miner, spot)
+	unit.fully_replace_character_name(unit.real_name, "AMAS MINE-687")
+	var/datum/amas_brain/mining/brain = new /datum/amas_brain/mining(unit, spot, null)
+	brain.paused = TRUE
+	return brain
+
+/// A unit in a fight shows the combat indicator, and drops it a little after the fight ends
+/datum/unit_test/amas_combat_indicator
+
+/datum/unit_test/amas_combat_indicator/Run()
+	var/old_flag = CONFIG_GET(flag/combat_indicator)
+	CONFIG_SET(flag/combat_indicator, TRUE)
+	var/datum/job/officer_job = SSjob.get_job_type(/datum/job/security_officer)
+	var/mob/living/carbon/human/officer = create_amas_automaton(run_loc_floor_bottom_left, officer_job)
+	allocated += officer
+	var/datum/amas_brain/brain = new /datum/amas_brain/security(officer, run_loc_floor_bottom_left, null, officer_job)
+	brain.paused = TRUE
+
+	brain.update_combat_indicator()
+	TEST_ASSERT(!officer.combat_indicator, "An officer with no fight showed the combat indicator.")
+	var/datum/amas_task/defend_self/fight = new(brain)
+	brain.current_task = fight
+	brain.update_combat_indicator()
+	TEST_ASSERT(officer.combat_indicator, "An officer fighting back did not show the combat indicator.")
+	brain.current_task = null
+	qdel(fight)
+	brain.update_combat_indicator()
+	TEST_ASSERT(officer.combat_indicator, "The combat indicator dropped the moment the fight ended.")
+	brain.last_fight_at = world.time - AMAS_COMBAT_INDICATOR_LINGER - 1
+	brain.update_combat_indicator()
+	TEST_ASSERT(!officer.combat_indicator, "The combat indicator stayed up long after the fight.")
+	qdel(brain)
+	CONFIG_SET(flag/combat_indicator, old_flag)
+
+/// A mining cyborg's built in GPS goes on under its own tag
+/datum/unit_test/amas_miner_gps
+
+/datum/unit_test/amas_miner_gps/Run()
+	var/datum/amas_brain/mining/brain = amas_test_mining_unit(run_loc_floor_bottom_left)
+	var/mob/living/silicon/robot/unit = brain.body
+	var/obj/item/gps/gps = locate() in unit.model.modules
+	TEST_ASSERT_NOTNULL(gps, "The mining cyborg has no GPS to switch on.")
+	var/datum/component/gps/item/signal = gps.GetComponent(/datum/component/gps/item)
+	TEST_ASSERT_EQUAL(signal.gpstag, "MINE-687", "The mining cyborg's GPS does not carry its tag.")
+	TEST_ASSERT(signal.tracking, "The mining cyborg's GPS is off.")
+	qdel(brain)
+
+/// A dented cyborg welds its own plating with the welding tool in its kit, using fuel
+/datum/unit_test/amas_self_weld
+
+/datum/unit_test/amas_self_weld/Run()
+	var/datum/amas_brain/mining/brain = amas_test_mining_unit(run_loc_floor_bottom_left)
+	var/mob/living/silicon/robot/unit = brain.body
+	var/datum/amas_task/self_weld/weld = new(brain)
+	TEST_ASSERT(!weld.pick_target(), "A cyborg with no dents tried to weld itself.")
+	unit.adjust_brute_loss(45)
+	TEST_ASSERT(weld.pick_target(), "A dented mining cyborg did not weld its own plating.")
+	var/obj/item/weldingtool/welder = amas_unit_welder(unit)
+	var/fuel_before = welder.get_fuel()
+	var/brute_before = unit.get_brute_loss()
+	weld.do_job(unit)
+	TEST_ASSERT(unit.get_brute_loss() < brute_before, "Welding did not fix any dents.")
+	TEST_ASSERT(welder.get_fuel() < fuel_before, "Welding used no fuel.")
+	qdel(weld)
+	qdel(brain)
+
+/// A miner sheltering from a storm never stands in a doorway or beside an airlock, where it would hold the door open
+/datum/unit_test/amas_shelter_not_in_airlock
+
+/datum/unit_test/amas_shelter_not_in_airlock/Run()
+	var/turf/door_spot = locate(run_loc_floor_bottom_left.x + 2, run_loc_floor_bottom_left.y + 2, run_loc_floor_bottom_left.z)
+	allocate(/obj/machinery/door/airlock, door_spot)
+	TEST_ASSERT(amas_by_a_door(door_spot), "A tile with an airlock on it counted as clear of doors.")
+	TEST_ASSERT(amas_by_a_door(get_step(door_spot, EAST)), "A tile beside an airlock counted as clear of doors.")
+	TEST_ASSERT(!amas_by_a_door(run_loc_floor_bottom_left), "A tile away from the airlock counted as by a door.")
+
+/// An automaton has no cell, so it never goes looking for a charger
+/datum/unit_test/amas_recharge_needs_cell
+
+/datum/unit_test/amas_recharge_needs_cell/Run()
+	var/datum/job/miner_job = SSjob.get_job_type(/datum/job/shaft_miner)
+	var/mob/living/carbon/human/miner = create_amas_automaton(run_loc_floor_bottom_left, miner_job)
+	allocated += miner
+	var/datum/amas_brain/brain = new /datum/amas_brain/mining(miner, run_loc_floor_bottom_left, null, miner_job)
+	brain.paused = TRUE
+	var/datum/amas_task/recharge/charge = new(brain)
+	TEST_ASSERT(!charge.pick_target(), "An automaton miner with no cell went to recharge.")
+	qdel(charge)
+	qdel(brain)
+
+/// Janitors never stand by: their rounds are their work
+/datum/unit_test/amas_janitor_never_dozes
+
+/datum/unit_test/amas_janitor_never_dozes/Run()
+	var/datum/amas_brain/janitor/brain_type = /datum/amas_brain/janitor
+	TEST_ASSERT(!initial(brain_type.can_doze), "Janitors still go on standby between messes.")
+	var/datum/amas_watchdog/cleanliness/watchdog = SSamas.watchdogs[/datum/amas_watchdog/cleanliness]
+	TEST_ASSERT_EQUAL(watchdog.unit_chance, 100, "Janitor dispatch still sends humanoids, not cyborgs.")
+
+/// A mining unit fights like a miner: it never runs from a goldworm, kites a goliath while its gun charges, stands up to a basilisk while healthy and gives ground once hurt
+/datum/unit_test/amas_miner_fights
+
+/datum/unit_test/amas_miner_fights/Run()
+	var/datum/amas_brain/mining/brain = amas_test_mining_unit(run_loc_floor_bottom_left)
+	var/mob/living/silicon/robot/unit = brain.body
+	var/turf/near = get_step(get_step(run_loc_floor_bottom_left, EAST), EAST)
+	var/mob/living/basic/mining/goldgrub/grub = allocate(/mob/living/basic/mining/goldgrub, near)
+	var/mob/living/basic/mining/goliath/goliath = allocate(/mob/living/basic/mining/goliath, near)
+	var/mob/living/basic/mining/basilisk/basilisk = allocate(/mob/living/basic/mining/basilisk, near)
+	TEST_ASSERT(!brain.should_back_off_from(grub, 1, FALSE), "A mining unit backed away from a goldworm, which cannot hurt it.")
+	TEST_ASSERT(brain.should_back_off_from(goliath, 1, FALSE), "A mining unit stood next to a goliath with its gun still charging.")
+	TEST_ASSERT(!brain.should_back_off_from(basilisk, 1, FALSE), "A healthy mining unit backed away from a basilisk.")
+	unit.adjust_brute_loss(unit.maxHealth * 0.7)
+	TEST_ASSERT(brain.should_back_off_from(basilisk, 1, FALSE), "A badly hurt mining unit stood its ground.")
+	TEST_ASSERT(!brain.should_back_off_from(grub, 1, FALSE), "A hurt mining unit backed away from a goldworm.")
+	qdel(brain)
+
+/// A mining unit spots a tendril's chest, tows it, and once home drags it to the mining office
+/datum/unit_test/amas_miner_tendril_chest
+
+/datum/unit_test/amas_miner_tendril_chest/Run()
+	var/datum/amas_brain/mining/brain = amas_test_mining_unit(run_loc_floor_bottom_left)
+	var/mob/living/silicon/robot/unit = brain.body
+	var/obj/structure/closet/crate/necropolis/tendril/chest = allocate(/obj/structure/closet/crate/necropolis/tendril, get_step(run_loc_floor_bottom_left, EAST))
+	var/datum/amas_task/mining_trip/trip = new(brain)
+	TEST_ASSERT_EQUAL(trip.find_tendril_chest(), chest, "The mining unit did not spot the tendril's chest next to it.")
+	trip.take_chest(unit, chest)
+	TEST_ASSERT_EQUAL(unit.pulling, chest, "The mining unit did not take the chest in tow.")
+	TEST_ASSERT(GLOB.amas_claimed_chests[chest], "A towed chest is not marked as taken, so another unit could go for it.")
+	qdel(trip)
+	var/datum/amas_task/deliver_chest/deliver = new(brain)
+	var/list/redemptions = SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/mineral/ore_redemption)
+	if(length(redemptions))
+		// The test room is walled off from the mining office, so check the job and do it here rather than walk there
+		TEST_ASSERT(deliver.needs_job(redemptions[1]), "A mining unit home with a chest in tow did not take it to the mining office.")
+		deliver.target = redemptions[1]
+		deliver.do_job(unit)
+		TEST_ASSERT_NULL(unit.pulling, "The mining unit kept towing the chest after delivering it.")
+	qdel(deliver)
+	GLOB.amas_claimed_chests -= chest
+	qdel(brain)

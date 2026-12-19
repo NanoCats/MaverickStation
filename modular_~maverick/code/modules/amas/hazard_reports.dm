@@ -222,3 +222,10 @@
 /datum/amas_brain/security
 	/// When this officer next looks at the open reports
 	var/next_report_check = 0
+
+/// An open report of a dangerous creature is work: an officer on standby gets up and goes to look
+/datum/amas_brain/security/has_real_work()
+	. = ..()
+	if(. || emag_master_ref)
+		return
+	return !isnull(hazard_report_to_check())
