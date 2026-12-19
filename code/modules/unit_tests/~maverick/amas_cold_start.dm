@@ -151,7 +151,27 @@
 		for(var/atom/movable/thing in spot)
 			on_it += "[thing.type]"
 		entries += "[spot.x],[spot.y] [dir2text(firing_spots[spot])] ([jointext(on_it, ",")])"
-	return "skipped [SSamas.engine_plan_skipped], entries [jointext(entries, "; ")], damage [crystal.damage], may start [SSamas.engine_may_start(crystal)]; first emitter on at round [first_start_round], after [DisplayTimeText(first_start_time)] of work. Prints: [jointext(prints, ", ")] ([prints_before_start] before the start). Plan: [SSamas.engine_plan?.describe()], box budget [SSamas.engine_plan?.box_budget]. Aimed: [length(amas_aimed_emitters(crystal))], firing [firing()]. Steps: [jointext(steps_seen, ", ")]"
+	var/list/walks = list()
+	var/area/chamber = get_area(crystal)
+	var/datum/amas_emitter_room/room = amas_emitter_room(chamber)
+	for(var/direction in GLOB.cardinals)
+		var/turf/check = get_turf(crystal)
+		for(var/i in 1 to AMAS_ENGINE_FIRING_RANGE)
+			check = get_step(check, direction)
+			if(isnull(check) || !amas_in_engine(check))
+				walks += "[dir2text(direction)]: out of engine at [i]"
+				break
+			if(get_area(check) != chamber)
+				var/list/on_it = list()
+				for(var/atom/movable/thing in check)
+					if(thing.density)
+						on_it += "[thing.type]"
+				walks += "[dir2text(direction)]: [check.x],[check.y] clear [amas_emitter_spot_clear(check)] allowed [room?.allows(check)] dense [jointext(on_it, ",")]"
+				break
+			if(!amas_beam_passes(check))
+				walks += "[dir2text(direction)]: beam stops at [check.x],[check.y]"
+				break
+	return "walks [jointext(walks, " | ")], room [room?.describe()], skipped [SSamas.engine_plan_skipped], entries [jointext(entries, "; ")], damage [crystal.damage], may start [SSamas.engine_may_start(crystal)]; first emitter on at round [first_start_round], after [DisplayTimeText(first_start_time)] of work. Prints: [jointext(prints, ", ")] ([prints_before_start] before the start). Plan: [SSamas.engine_plan?.describe()], box budget [SSamas.engine_plan?.box_budget]. Aimed: [length(amas_aimed_emitters(crystal))], firing [firing()]. Steps: [jointext(steps_seen, ", ")]"
 
 /datum/amas_engine_trial/proc/stand_next_to(atom/target)
 	var/turf/target_turf = get_turf(target)
