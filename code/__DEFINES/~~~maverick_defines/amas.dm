@@ -872,6 +872,8 @@
 #define AMAS_ENGINE_STORAGE_MAX 16
 /// How long after printing an emitter for the engine the engineers wait before printing another
 #define AMAS_ENGINE_PRINT_WAIT (5 MINUTES)
+/// How often the engineers hold their emitter room plan up against what the silo can now pay for
+#define AMAS_ENGINE_REPLAN_WAIT (30 SECONDS)
 /// A machine counts as workable when someone can walk this many tiles from a side of it
 #define AMAS_OPEN_SIDE_TILES 40
 /// How long a unit trusts what it worked out about a machine's open sides
