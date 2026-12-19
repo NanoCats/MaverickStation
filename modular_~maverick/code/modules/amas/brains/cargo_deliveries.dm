@@ -340,7 +340,7 @@ GLOBAL_VAR_INIT(amas_deliveries_checked_at, 0)
 		return FALSE
 	if(crate.opened && isturf(crate.loc))
 		for(var/atom/movable/beside in crate.loc)
-			if(beside == crate || beside.anchored || iseffect(beside) || isobserver(beside) || (isliving(beside) && ((beside in SSamas.automatons) || (beside in SSamas.units))))
+			if(beside == crate || beside.anchored || iseffect(beside) || istype(beside, /obj/item/paper/fluff/jobs/cargo/manifest) || isobserver(beside) || (isliving(beside) && ((beside in SSamas.automatons) || (beside in SSamas.units))))
 				continue
 			if(isitem(beside) || isliving(beside) || istype(beside, /obj/structure/closet))
 				return FALSE
