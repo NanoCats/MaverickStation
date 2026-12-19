@@ -439,3 +439,43 @@
 
 #undef EXPORT_FETCH
 #undef EXPORT_DRAG
+
+/**
+ * Switches on a MULEbot that is sitting off, when a crate is waiting for one and no MULE is free. MULEbots start
+ * some shifts switched off, and a cargo tech would flip one on before loading it.
+ */
+/datum/amas_task/switch_on_mule
+	name = "Switching on a MULEbot"
+	work_time = 1 SECONDS
+
+/datum/amas_task/switch_on_mule/get_candidates()
+	if(amas_find_free_mule(brain.body, brain))
+		return list()
+	var/waiting = FALSE
+	for(var/obj/structure/closet/crate/crate as anything in amas_cargo_bay_crates(brain.body.z))
+		if(amas_crate_needs_delivery(crate))
+			waiting = TRUE
+			break
+	if(!waiting)
+		return list()
+	. = list()
+	for(var/mob/living/basic/bot/mulebot/custom/mule in GLOB.bots_list)
+		if(mule.z == brain.body.z)
+			. += mule
+
+/datum/amas_task/switch_on_mule/needs_job(mob/living/basic/bot/mulebot/custom/mule)
+	if(QDELETED(mule) || mule.stat == DEAD || mule.client || mule.mind || mule.paicard || mule.load)
+		return FALSE
+	if(mule.bot_mode_flags & BOT_MODE_ON || (mule.bot_access_flags & BOT_COVER_EMAGGED) || !mule.has_power())
+		return FALSE
+	return amas_in_cargo_bay(mule)
+
+/datum/amas_task/switch_on_mule/describe()
+	return "switching on [target]"
+
+/datum/amas_task/switch_on_mule/do_job(mob/living/worker)
+	var/mob/living/basic/bot/mulebot/custom/mule = target
+	if(!needs_job(mule) || !mule.turn_on(worker))
+		return
+	worker.visible_message(span_notice("[worker] flips [mule]'s power switch on."))
+	brain.log_activity("Switched on [mule] in [get_area_name(mule, TRUE)] to carry a crate.")

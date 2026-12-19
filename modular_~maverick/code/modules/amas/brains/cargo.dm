@@ -12,6 +12,7 @@
 	department = DEPARTMENT_CARGO
 	task_types = list(
 		/datum/amas_task/recover_delivery,
+		/datum/amas_task/switch_on_mule,
 		/datum/amas_task/load_mule,
 		/datum/amas_task/private_order_to_lobby,
 		/datum/amas_task/unload_supply_shuttle,
