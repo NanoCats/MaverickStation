@@ -23,6 +23,14 @@
 	if(world.time < repairs_skipped_until && !retreating)
 		return
 	next_repair_check = world.time + AMAS_REPAIR_CHECK_TIME
+	// A cyborg with a welding tool fixes its own dents where it stands, between jobs, the way its crew can
+	if(!body.pulling && !current_task?.ordered && !istype(current_task, /datum/amas_task/self_weld) && !(current_task && is_type_in_typecache(current_task, GLOB.amas_combat_tasks)))
+		var/datum/amas_task/self_weld/weld = new(src)
+		if(weld.pick_target())
+			log_activity("Dented ([round(health_left * 100)]%). Welding my own plating.")
+			give_task(weld)
+			return
+		qdel(weld)
 	if(health_left >= AMAS_SEEK_REPAIR_HEALTH || istype(src, /datum/amas_brain/robotics))
 		return
 	if(current_task?.ordered || istype(current_task, /datum/amas_task/seek_repair) || istype(current_task, /datum/amas_task/report_for_repairs) || istype(current_task, /datum/amas_task/recharge))
@@ -125,3 +133,44 @@
 
 /datum/amas_task/seek_repair/brief()
 	return "Getting repaired ([get_area_name(target, TRUE)])"
+
+/**
+ * A cyborg patches its own dents with the welding tool in its kit, a few seconds and a little fuel each time, the way
+ * a player cyborg can. Only dents: burns and anything worse still go to Robotics.
+ */
+/datum/amas_task/self_weld
+	name = "Welding its own plating"
+	work_time = 5 SECONDS
+	continuous = TRUE
+
+/// The welding tool in a cyborg's kit with fuel in it, or null
+/proc/amas_unit_welder(mob/living/silicon/robot/unit)
+	if(!istype(unit))
+		return null
+	for(var/obj/item/weldingtool/welder in unit.model?.modules)
+		if(welder.get_fuel() >= 1)
+			return welder
+	return null
+
+/datum/amas_task/self_weld/pick_target()
+	if(!iscyborg(brain.body) || brain.body.get_brute_loss() < AMAS_SELF_WELD_BRUTE || isnull(amas_unit_welder(brain.body)) || brain.closest_hostile())
+		return FALSE
+	target = brain.body
+	return TRUE
+
+/datum/amas_task/self_weld/still_needed()
+	return !QDELETED(brain.body) && brain.body.get_brute_loss() >= 1 && !isnull(amas_unit_welder(brain.body)) && isnull(brain.closest_hostile())
+
+/datum/amas_task/self_weld/describe()
+	return "welding its own plating"
+
+/datum/amas_task/self_weld/start_job(mob/living/worker)
+	worker.balloon_alert_to_viewers("repairing self...")
+	playsound(worker, 'sound/items/tools/welder.ogg', 50, TRUE)
+
+/datum/amas_task/self_weld/do_job(mob/living/worker)
+	var/obj/item/weldingtool/welder = amas_unit_welder(worker)
+	if(isnull(welder) || !welder.use(1))
+		return
+	worker.adjust_brute_loss(-30)
+	worker.visible_message(span_notice("[worker] fixes some of the dents on its plating with [welder]."))
