@@ -8,6 +8,7 @@
 #define ENGINE_STEP_PRINT_EMITTER "print emitter"
 #define ENGINE_STEP_PRINT_BOX "print box"
 #define ENGINE_STEP_DISMANTLE "dismantle"
+#define ENGINE_STEP_UNWELD "unweld"
 #define AMAS_EMITTER_BEAM (/obj/machinery/power/emitter::projectile_type)
 
 /**
@@ -77,6 +78,8 @@
 	var/list/notes = list()
 	/// When it was worked out
 	var/made_at = 0
+	/// How many box reflectors the station had or could afford when it was worked out
+	var/box_budget = 0
 
 /datum/amas_engine_plan/Destroy()
 	crystal = null
@@ -314,10 +317,13 @@
 	var/engine_build_boxes = TRUE
 	/// Emitters we printed for the engine, which may still be on their way there from the lathe
 	var/list/engine_printed = list()
+	/// When the plan was last held up against what the silo can pay for
+	var/engine_plan_checked_at = 0
 
 /// The plan for this crystal, worked out the first time it is asked for. Null when the room was set up by someone else.
 /datum/controller/subsystem/amas/proc/engine_plan_for(obj/machinery/power/supermatter_crystal/crystal, list/aimed)
 	if(engine_plan && engine_plan.crystal == crystal && !QDELETED(crystal))
+		grow_engine_plan(crystal)
 		return engine_plan
 	if(engine_plan_skipped)
 		return null
@@ -327,17 +333,67 @@
 	if(length(aimed))
 		engine_plan_skipped = TRUE
 		return null
-	var/boxes = 0
-	for(var/obj/structure/reflector/box/box in range(AMAS_ENGINE_RANGE, get_turf(crystal)))
-		if(!box.admin && amas_in_engine(box))
-			boxes++
-	// With leave to spend diamonds, the plan has room for as many boxes as it takes to reach its emitter cap
-	if(engine_build_boxes)
-		boxes = max(boxes, CEILING((AMAS_ENGINE_PLAN_MAX - 1) / 2, 1))
+	var/boxes = engine_box_budget(crystal)
 	engine_plan = amas_make_engine_plan(crystal, boxes)
 	if(isnull(engine_plan))
 		engine_plan_skipped = TRUE
+		return null
+	engine_plan.box_budget = boxes
+	engine_plan_checked_at = world.time
 	return engine_plan
+
+/**
+ * How many box reflectors the plan can count on: the ones the station has, in the engine or on their way there, and
+ * as many more as the silo can pay for while engineers have leave to spend diamonds. Never more than the plan has
+ * room for, so the plan only grows as far as the silo really goes.
+ */
+/datum/controller/subsystem/amas/proc/engine_box_budget(obj/machinery/power/supermatter_crystal/crystal)
+	var/list/have = list()
+	for(var/obj/structure/reflector/box/box in range(AMAS_ENGINE_RANGE, get_turf(crystal)))
+		if(!box.admin && amas_in_engine(box))
+			have[box] = TRUE
+	for(var/obj/structure/reflector/box/printed in engine_printed)
+		if(!QDELETED(printed) && printed.z == crystal.z)
+			have[printed] = TRUE
+	. = length(have)
+	if(engine_build_boxes)
+		. = max(., min(. + amas_affordable_boxes(), CEILING((AMAS_ENGINE_PLAN_MAX - 1) / 2, 1)))
+
+/// How many box reflectors the silo can pay for right now
+/proc/amas_affordable_boxes()
+	var/obj/machinery/ore_silo/silo = GLOB.ore_silo_default
+	if(QDELETED(silo))
+		return 0
+	var/list/cost = amas_box_reflector_cost()
+	. = INFINITY
+	for(var/mat_type in cost)
+		var/datum/material/mat = SSmaterials.get_material(mat_type)
+		. = min(., round(silo.materials.get_material_amount(mat) / cost[mat_type]))
+
+/**
+ * Looks again at a plan the station can now afford more of, like when miners bring diamonds in after the engine
+ * started. A bigger plan replaces the old one when it fits more emitters. What the old plan built and the new one
+ * puts somewhere else gets taken down and moved, once the engine has settled, so the engine is never left dark for
+ * an expansion that was never going to happen.
+ */
+/datum/controller/subsystem/amas/proc/grow_engine_plan(obj/machinery/power/supermatter_crystal/crystal)
+	if(world.time < engine_plan_checked_at + AMAS_ENGINE_REPLAN_WAIT)
+		return
+	engine_plan_checked_at = world.time
+	var/boxes = engine_box_budget(crystal)
+	if(boxes <= engine_plan.box_budget)
+		return
+	var/datum/amas_engine_plan/bigger = amas_make_engine_plan(crystal, boxes)
+	if(isnull(bigger) || bigger.emitter_slots <= engine_plan.emitter_slots)
+		qdel(bigger)
+		// Nothing more to gain at this budget, so the same budget is not worked out again
+		engine_plan.box_budget = boxes
+		return
+	bigger.box_budget = boxes
+	bigger.notes.Insert(1, "Grown from [engine_plan.emitter_slots] to [bigger.emitter_slots] emitter slots once the silo could pay for [boxes] box reflector[boxes == 1 ? "" : "s"].")
+	log_game("AMAS: the supermatter plan grew from [engine_plan.emitter_slots] to [bigger.emitter_slots] emitter slots, with [boxes] box reflectors affordable.")
+	qdel(engine_plan)
+	engine_plan = bigger
 
 /// Forgets the plan, so the next engineer works out a fresh one
 /datum/controller/subsystem/amas/proc/forget_engine_plan()
@@ -356,8 +412,15 @@
  * The next step of building the plan. Boxes first, from the chamber out, each turned to send its beams on; then an
  * emitter in every slot we have one for; then spare stock off the floor and onto the stack against the wall. With
  * slots still empty and no emitter left to fill them, one gets printed once the station has the emitter researched.
+ *
+ * Until an emitter fires, the room is only being commissioned: the lathe prints just what the first beam needs, the
+ * box at the chamber and an emitter if there is none at all, so a long expansion never keeps the engine dark.
+ * Expansion prints wait for the first beam. An emitter welded where a grown plan wants something else is cut free
+ * once the engine has settled, so it can be moved.
  */
-/datum/amas_task/start_engine/proc/plan_build_step(datum/amas_engine_plan/plan, list/aimed)
+/datum/amas_task/start_engine/proc/plan_build_step(datum/amas_engine_plan/plan, list/aimed, firing = 0)
+	var/commissioned = firing > 0
+	var/may_rebuild = !firing || may_add_emitter(firing)
 	storing = FALSE
 	place_angle = null
 	plan_hauling = TRUE
@@ -369,6 +432,11 @@
 		if(slot.built() || !slot.chain_ready())
 			continue
 		if(slot.kind == AMAS_ENGINE_SLOT_BOX)
+			var/obj/machinery/power/emitter/welded_in = locate() in slot.spot
+			if(welded_in?.welded)
+				if(may_rebuild)
+					return set_step(ENGINE_STEP_UNWELD, welded_in)
+				continue
 			var/obj/structure/reflector/box/there = locate() in slot.spot
 			if(there)
 				if(there.admin || !there.can_rotate)
@@ -381,8 +449,8 @@
 				return store_spare(plan, in_way, slot_spots)
 			var/obj/structure/reflector/box/box = find_plan_box(slot_spots)
 			if(isnull(box))
-				// With leave to spend diamonds, a missing box gets printed
-				var/obj/machinery/rnd/production/box_lathe = SSamas.engine_build_boxes ? plan_lathe(amas_box_reflector_cost()) : null
+				// With leave to spend diamonds, a missing box gets printed: before the first beam, only the one at the chamber
+				var/obj/machinery/rnd/production/box_lathe = (SSamas.engine_build_boxes && (commissioned || isnull(slot.parent))) ? plan_lathe(amas_box_reflector_cost()) : null
 				if(box_lathe)
 					return set_step(ENGINE_STEP_PRINT_BOX, box_lathe)
 				continue
@@ -394,6 +462,10 @@
 			return set_step(ENGINE_STEP_FETCH_REFLECTOR, box)
 		// An emitter slot
 		var/obj/machinery/power/emitter/wrong_way = locate() in slot.spot
+		if(wrong_way?.welded && wrong_way.dir != slot.facing)
+			if(may_rebuild)
+				return set_step(ENGINE_STEP_UNWELD, wrong_way)
+			continue
 		if(wrong_way && !wrong_way.welded)
 			hauled = wrong_way
 			firing_spot = slot.spot
@@ -418,7 +490,8 @@
 	var/atom/movable/spare = find_spare(plan, slot_spots)
 	if(spare)
 		return store_spare(plan, spare, slot_spots)
-	if(emitters_short)
+	// Before the first beam, an emitter gets printed only when there is none aimed to start
+	if(emitters_short && (commissioned || !length(aimed)))
 		var/obj/machinery/rnd/production/lathe = emitter_lathe()
 		if(lathe)
 			return set_step(ENGINE_STEP_PRINT_EMITTER, lathe)
@@ -607,4 +680,5 @@
 #undef ENGINE_STEP_PRINT_EMITTER
 #undef ENGINE_STEP_PRINT_BOX
 #undef ENGINE_STEP_DISMANTLE
+#undef ENGINE_STEP_UNWELD
 #undef AMAS_EMITTER_BEAM

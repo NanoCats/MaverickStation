@@ -13,8 +13,8 @@
 /datum/amas_globals/var/list/job_brains = list(
 	/datum/job/atmospheric_technician = /datum/amas_brain/atmospherics/automaton,
 	/datum/job/janitor = /datum/amas_brain/janitor,
-	/datum/job/botanist = /datum/amas_brain/botany,
 	/datum/job/cargo_technician = /datum/amas_brain/cargo,
+	/datum/job/botanist = /datum/amas_brain/botany,
 	/datum/job/clown = /datum/amas_brain/clown,
 	/datum/job/doctor = /datum/amas_brain/medical,
 	/datum/job/paramedic = /datum/amas_brain/paramedic,

@@ -36,6 +36,7 @@
 #define ENGINE_STEP_PRINT_EMITTER "print emitter"
 #define ENGINE_STEP_PRINT_BOX "print box"
 #define ENGINE_STEP_DISMANTLE "dismantle"
+#define ENGINE_STEP_UNWELD "unweld"
 
 /// Whether something is part of a supermatter engine
 /proc/amas_in_engine(atom/thing)
@@ -259,7 +260,8 @@
 			if(get_area(check) != chamber && amas_emitter_spot_clear(check) && room?.allows(check))
 				.[check] = REVERSE_DIR(direction)
 				break
-			if(!amas_beam_passes(check))
+			// Someone standing in the chamber is no wall: they step out of the way
+			if(!amas_beam_passes(check, ignore_mobs = TRUE))
 				break
 
 /// What AMAS worked out about each chamber's emitter room, by chamber area: an /datum/amas_emitter_room
@@ -865,6 +867,8 @@
 			return "building a box reflector for the supermatter at [get_area_name(target, TRUE)]"
 		if(ENGINE_STEP_DISMANTLE)
 			return "taking apart a reflector the emitter room has no use for"
+		if(ENGINE_STEP_UNWELD)
+			return "cutting an emitter free to move it into the grown plan"
 	return "setting up the supermatter in [get_area_name(crystal || target, TRUE)]"
 
 /// Gathers the engine's atmos machines once: everything in the engine areas near the crystal
@@ -963,10 +967,13 @@
 				continue
 			return set_step(ENGINE_STEP_WIRE, run[length(run)])
 		return set_step(ENGINE_STEP_WELD, emitter)
-	// The engineers' plan for the room, when they have one, gets built before anything is switched on
+	// The engineers' plan for the room, when they have one. The first emitter that is ready goes on before the rest
+	// gets built, so the engine has power while the room fills out.
 	var/datum/amas_engine_plan/plan = SSamas.engine_plan_for(crystal, aimed)
 	if(plan)
-		. = plan_build_step(plan, aimed)
+		if(!firing && length(ready) && !amas_solars_waiting(crystal.z) && may_add_emitter(0))
+			return set_step(ENGINE_STEP_START, ready[1])
+		. = plan_build_step(plan, aimed, firing)
 		if(. || !length(ready))
 			return
 	else if(!length(ready))
@@ -1284,7 +1291,7 @@
 			tool_type = /obj/item/pipe_dispenser
 		if(ENGINE_STEP_WIRE)
 			tool_type = /obj/item/stack/cable_coil
-		if(ENGINE_STEP_WELD)
+		if(ENGINE_STEP_WELD, ENGINE_STEP_UNWELD)
 			tool_type = /obj/item/weldingtool
 		else
 			tool_type = null
@@ -1332,6 +1339,10 @@
 			playsound(target, 'sound/items/tools/welder.ogg', 50, TRUE)
 			worker.visible_message(span_notice("[worker] starts welding [target] to the floor."))
 			target.balloon_alert_to_viewers("welding...")
+		if(ENGINE_STEP_UNWELD)
+			playsound(target, 'sound/items/tools/welder.ogg', 50, TRUE)
+			worker.visible_message(span_notice("[worker] switches [target] off and starts cutting it free from the floor."))
+			target.balloon_alert_to_viewers("cutting free...")
 		if(ENGINE_STEP_START)
 			playsound(target, 'sound/machines/terminal/terminal_prompt_confirm.ogg', 50, FALSE)
 			worker.visible_message(span_notice("[worker] reads the chamber gauges, then reaches for [target]'s switch."))
@@ -1481,6 +1492,20 @@
 			print_box(worker, target)
 		if(ENGINE_STEP_DISMANTLE)
 			dismantle_spare(worker, target)
+		if(ENGINE_STEP_UNWELD)
+			var/obj/machinery/power/emitter/emitter = target
+			if(QDELETED(emitter) || !emitter.welded)
+				return
+			if(emitter.active)
+				emitter.active = FALSE
+				emitter.update_appearance()
+				SEND_SIGNAL(emitter, COMSIG_EMITTER_MACHINE_SET_ON, FALSE)
+				emitter.investigate_log("turned OFF by AMAS ([worker.real_name]) to move it into the grown engine plan", INVESTIGATE_ENGINE)
+			emitter.welded = FALSE
+			emitter.disconnect_from_network()
+			update_cable_icons_on_turf(get_turf(emitter))
+			worker.visible_message(span_notice("[worker] cuts [emitter] free from the floor."))
+			brain.log_activity("Cut an emitter free in [get_area_name(emitter, TRUE)] to move it into the grown engine plan.")
 		if(ENGINE_STEP_START)
 			var/obj/machinery/power/emitter/emitter = target
 			if(emitter.active)
@@ -1836,6 +1861,7 @@
 #undef ENGINE_STEP_PRINT_EMITTER
 #undef ENGINE_STEP_PRINT_BOX
 #undef ENGINE_STEP_DISMANTLE
+#undef ENGINE_STEP_UNWELD
 #undef ENGINE_STEP_TURN_REFLECTOR
 #undef ENGINE_STEP_FETCH_REFLECTOR
 #undef ENGINE_STEP_PLACE_REFLECTOR

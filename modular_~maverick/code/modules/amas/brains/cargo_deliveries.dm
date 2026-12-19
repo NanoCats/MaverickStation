@@ -326,14 +326,24 @@
 	crate = null
 	return ..()
 
-/// Whether a crate is empty: open, or closed with nothing inside
+/**
+ * Whether a crate is empty and fit to sell. Closed, nothing may be inside but its manifest. Open, nothing may lie on its
+ * tile either, since closing it would sweep up whatever is there, like someone's gear set down beside it.
+ * A crate the cargo shuttle will not take, like an unopened order, never counts.
+ */
 /proc/amas_crate_empty(obj/structure/closet/crate/crate)
-	if(crate.opened)
-		return TRUE
+	if(HAS_TRAIT(crate, TRAIT_BANNED_FROM_CARGO_SHUTTLE))
+		return FALSE
 	for(var/atom/movable/inside in crate)
 		if(istype(inside, /obj/item/paper/fluff/jobs/cargo/manifest))
 			continue
 		return FALSE
+	if(crate.opened && isturf(crate.loc))
+		for(var/atom/movable/beside in crate.loc)
+			if(beside == crate || beside.anchored || iseffect(beside) || istype(beside, /obj/item/paper/fluff/jobs/cargo/manifest) || isobserver(beside) || (isliving(beside) && ((beside in SSamas.automatons) || (beside in SSamas.units))))
+				continue
+			if(isitem(beside) || isliving(beside) || istype(beside, /obj/structure/closet))
+				return FALSE
 	return TRUE
 
 /datum/amas_task/export_empty_crate/get_candidates()
@@ -377,7 +387,8 @@
 	if(QDELETED(crate) || QDELETED(target) || !amas_supply_shuttle_ready())
 		return FALSE
 	if(stage == EXPORT_DRAG)
-		return crate.pulledby == brain.body
+		// Checked all the way: something put in it on the way means it is not ours to sell
+		return crate.pulledby == brain.body && amas_crate_empty(crate)
 	return needs_job(crate)
 
 /datum/amas_task/export_empty_crate/describe()
@@ -387,6 +398,13 @@
 	if(stage == EXPORT_FETCH)
 		if(crate.opened && !crate.close(worker))
 			brain.skip_until[REF(crate)] = world.time + 1 MINUTES
+			target = null
+			return
+		// Closing it swept something up after all: open it again so it falls back out, and leave the crate be
+		if(!amas_crate_empty(crate))
+			crate.open(worker)
+			brain.skip_until[REF(crate)] = world.time + 5 MINUTES
+			brain.log_activity("Left [crate] where it was: closing it took in something that is not ours to sell.")
 			target = null
 			return
 		worker.start_pulling(crate)
@@ -401,6 +419,13 @@
 		brain.set_doing("[capitalize(describe())] ([brain.get_reason()])")
 		return
 	worker.stop_pulling()
+	// One last look before it goes aboard
+	if(!amas_crate_empty(crate))
+		brain.skip_until[REF(crate)] = world.time + 5 MINUTES
+		brain.log_activity("Kept [crate] off the supply shuttle: something is in it now.")
+		crate = null
+		target = null
+		return
 	if(get_dist(crate, target) <= 2)
 		crate.forceMove(target)
 	if(istype(get_area(crate), /area/shuttle/supply))

@@ -63,6 +63,11 @@
 #define AMAS_TREATMENT_BLEED_REDUCTION 1
 /// The most automatons an admin can keep in one job from the control panel
 #define AMAS_MAX_HEADCOUNT 10
+
+// Where a crate sent off on a MULEbot stands
+#define AMAS_DELIVERY_SENT "Sent"
+#define AMAS_DELIVERY_STRANDED "Stranded"
+#define AMAS_DELIVERY_LEFT "Left for the crew"
 /// The most cyborgs of one model an admin can have AMAS keep
 #define AMAS_MAX_UNIT_HEADCOUNT 20
 /// Health a revived body is left at, halfway between crit and death, the same as a defibrillator
@@ -846,11 +851,6 @@
 #define AMAS_HAZARD_REPORT_POLL (5 SECONDS)
 /// How long after printing a piece of gear a unit waits before printing another to replace it
 #define AMAS_GEAR_REPRINT_WAIT (10 MINUTES)
-
-// Where a crate sent off on a MULEbot stands
-#define AMAS_DELIVERY_SENT "Sent"
-#define AMAS_DELIVERY_STRANDED "Stranded"
-#define AMAS_DELIVERY_LEFT "Left for the crew"
 /// How long the combat indicator stays up after a unit's last fight
 #define AMAS_COMBAT_INDICATOR_LINGER (20 SECONDS)
 /// Dents a cyborg welds itself once it has this much brute damage
@@ -877,6 +877,8 @@
 #define AMAS_ENGINE_STORAGE_MAX 16
 /// How long after printing an emitter for the engine the engineers wait before printing another
 #define AMAS_ENGINE_PRINT_WAIT (5 MINUTES)
+/// How often the engineers hold their emitter room plan up against what the silo can now pay for
+#define AMAS_ENGINE_REPLAN_WAIT (30 SECONDS)
 /// A machine counts as workable when someone can walk this many tiles from a side of it
 #define AMAS_OPEN_SIDE_TILES 40
 /// How long a unit trusts what it worked out about a machine's open sides
@@ -898,3 +900,7 @@
 #define AMAS_AIR_STEP_HEAT_PUMP_ON "heat pump on"
 #define AMAS_AIR_STEP_MOUNT "mount heat pump"
 #define AMAS_AIR_STEP_PRINT "print heat pump"
+
+// The orders a head of staff gives their units from the AMAS Commander app
+#define AMAS_HEAD_ORDER_PRIORITY "priority"
+#define AMAS_HEAD_ORDER_RESERVE "reserve"

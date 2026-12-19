@@ -292,6 +292,8 @@
 /datum/amas_brain/proc/get_reason()
 	if(current_task?.ordered)
 		return "admin order"
+	if(current_task?.head_order)
+		return "priority from [current_task.head_order.given_by]"
 	if(leaving)
 		return "recalled"
 	if(istype(current_task, /datum/amas_task/board_evac))
@@ -445,6 +447,9 @@
 		return
 
 	check_pending_callout()
+
+	if(check_head_orders())
+		return
 
 	if(check_better_task())
 		return
@@ -626,7 +631,12 @@
 		var/datum/amas_task/task = new task_type(src)
 		// A task that picked a target we gave up on lately waits its turn, so a retry loop cannot spin every second
 		if(task.pick_target() && (isnull(task.target) || is_reachable(task.target)))
-			return task
+			// A head of staff reserved this job or its machine for the crew
+			if(!SSamas.reservation_over(department, task))
+				return task
+			var/atom/work = task.claim_key() || task.target
+			if(isatom(work))
+				skip_until[REF(work)] = world.time + 30 SECONDS
 		qdel(task)
 	return null
 

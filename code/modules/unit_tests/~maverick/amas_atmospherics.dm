@@ -160,3 +160,37 @@
 	TEST_ASSERT(!amas_opens_firelocks(medic.body), "A paramedic opens firelocks.")
 	qdel(tech)
 	qdel(medic)
+
+/// An atmos tech looks again before it acts: air fixed while it walked over is left alone, and a mode someone else set stays
+/datum/unit_test/amas_atmos_rechecks
+
+/datum/unit_test/amas_atmos_rechecks/Run()
+	var/turf/open/alarm_spot = locate(run_loc_floor_bottom_left.x + 2, run_loc_floor_bottom_left.y + 2, run_loc_floor_bottom_left.z)
+	var/obj/machinery/airalarm/alarm = allocate(/obj/machinery/airalarm, alarm_spot)
+	var/datum/gas_mixture/air = alarm_spot.return_air()
+	air.moles[/datum/gas/plasma] += 20
+	var/datum/amas_brain/atmospherics/tech = amas_test_responder(run_loc_floor_bottom_left, /datum/job/atmospheric_technician, /datum/amas_brain/atmospherics/automaton)
+	var/datum/amas_task/fix_air_alarm/task = new(tech)
+	task.alarm = alarm
+	task.target = alarm
+	task.step = task.plan_for(alarm)
+	TEST_ASSERT_EQUAL(task.step, AMAS_AIR_STEP_SCRUB, "The atmos tech did not plan to scrub bad gas.")
+	// The plasma is cleared before the tech gets there
+	air.moles[/datum/gas/plasma] = 0
+	air.garbage_collect()
+	TEST_ASSERT(!task.still_needed(), "The atmos tech kept walking to air that was already fixed.")
+	task.do_job(tech.body)
+	TEST_ASSERT(!istype(alarm.selected_mode, /datum/air_alarm_mode/contaminated), "The atmos tech scrubbed air that was already clean.")
+
+	// It scrubs, someone then sets their own mode, and the air clears: the tech leaves their mode alone
+	air.moles[/datum/gas/plasma] += 20
+	task.step = task.plan_for(alarm)
+	task.do_job(tech.body)
+	TEST_ASSERT(istype(alarm.selected_mode, /datum/air_alarm_mode/contaminated), "The atmos tech did not scrub the air.")
+	alarm.select_mode(null, /datum/air_alarm_mode/siphon)
+	air.moles[/datum/gas/plasma] = 0
+	air.garbage_collect()
+	TEST_ASSERT_NULL(task.plan_for(alarm), "The atmos tech would undo a mode someone else set.")
+	SSamas.air_alarms_adjusted -= alarm
+	qdel(task)
+	qdel(tech)
