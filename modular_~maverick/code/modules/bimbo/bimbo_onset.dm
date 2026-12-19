@@ -138,7 +138,7 @@
 		)
 		return
 	if(grow_to_floor(breasts, BIMBO_BREAST_FLOOR_MAX, instant = TRUE))
-		play_onset_cue('modular_~maverick/sound/bimbo/spring.ogg')
+		play_onset_cue(pick('modular_~maverick/sound/bimbo/boing1.ogg', 'modular_~maverick/sound/bimbo/boing2.ogg'))
 	holder.update_body()
 	if(uniform)
 		holder.visible_message(
@@ -164,7 +164,8 @@
 			span_userlove("Your hips rock once, all by themselves."),
 		)
 		return
-	grow_to_floor(butt, BIMBO_BUTT_FLOOR_MAX, instant = TRUE)
+	if(grow_to_floor(butt, BIMBO_BUTT_FLOOR_MAX, instant = TRUE))
+		play_onset_cue(pick('modular_~maverick/sound/bimbo/bounce1.ogg', 'modular_~maverick/sound/bimbo/bounce2.ogg'))
 	holder.update_body()
 	if(uniform)
 		holder.visible_message(
