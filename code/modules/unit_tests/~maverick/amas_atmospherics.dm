@@ -101,7 +101,8 @@
 	var/datum/amas_task/fix_air_alarm/task = new(tech)
 	task.alarm = alarm
 	task.step = task.plan_for(alarm)
-	TEST_ASSERT_EQUAL(task.step, AMAS_AIR_STEP_MOUNT, "The atmos tech did not plan to mount a heat pump in a cold room.")
+	var/turf/beside = get_step(wall_spot, WEST)
+	TEST_ASSERT_EQUAL(task.step, AMAS_AIR_STEP_MOUNT, "The atmos tech did not plan to mount a heat pump in a cold room. Beside the wall: [beside.type], floor [isfloorturf(beside)], same room [get_area(beside) == get_area(alarm)], wall [wall_spot.type], wall item [check_wall_item(beside, EAST)], blocked [beside.is_blocked_turf(exclude_mobs = TRUE)], spot [amas_heat_pump_spot(alarm, tech)], frames [length(amas_heat_pump_frames(tech.body))], mounted [SSamas.heat_pumps_mounted[get_area(alarm)]], lathe [amas_heat_pump_lathe(alarm)]")
 	var/turf/open/mount_spot = task.target
 	TEST_ASSERT(isturf(mount_spot) && get_area(mount_spot) == get_area(alarm), "The heat pump spot is not a tile in the room.")
 	TEST_ASSERT_NOTNULL(amas_heat_pump_wall(mount_spot), "The heat pump spot has no free wall beside it.")
