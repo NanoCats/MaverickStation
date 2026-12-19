@@ -443,7 +443,7 @@
 		if(!QDELETED(printed) && printed.z == crystal.z)
 			boxes |= printed
 	for(var/obj/structure/reflector/box/box as anything in boxes)
-		if(box.admin || !box.can_rotate || !box.finished || used[box] || (!amas_in_engine(box) && !SSamas.engine_printed[box]))
+		if(box.admin || !box.can_rotate || !box.finished || used[box] || (!amas_in_engine(box) && !SSamas.engine_printed[box] && !SSamas.engine_fetched[box]))
 			continue
 		var/datum/amas_engine_slot/slot = slot_spots[get_turf(box)]
 		if(slot?.kind == AMAS_ENGINE_SLOT_BOX)
