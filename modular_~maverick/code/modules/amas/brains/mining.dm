@@ -910,8 +910,12 @@
  */
 /datum/amas_task/mining_trip/proc/find_seat(obj/docking_port/mobile/shuttle)
 	var/mob/living/body = brain.body
+	// Close by, the nearest spot by a real route. A shuttle just through a wall can still be a long walk round,
+	// so with no route found in reach we fall back to the closest spot and let the pathfinder find the way.
 	if(get_dist(body, shuttle) <= AMAS_MINER_ROUTE_STEPS)
-		return brain.nearest_by_route(AMAS_MINER_ROUTE_STEPS, CALLBACK(src, PROC_REF(seat_ok), shuttle))
+		var/turf/by_route = brain.nearest_by_route(AMAS_MINER_ROUTE_STEPS * 2, CALLBACK(src, PROC_REF(seat_ok), shuttle))
+		if(by_route)
+			return by_route
 	var/turf/closest
 	var/closest_distance = INFINITY
 	for(var/area/shuttle_area as anything in shuttle.shuttle_areas)
