@@ -877,3 +877,7 @@
 #define AMAS_ENGINE_STORAGE_MAX 16
 /// How long after printing an emitter for the engine the engineers wait before printing another
 #define AMAS_ENGINE_PRINT_WAIT (5 MINUTES)
+/// A machine counts as workable when someone can walk this many tiles from a side of it
+#define AMAS_OPEN_SIDE_TILES 40
+/// How long a unit trusts what it worked out about a machine's open sides
+#define AMAS_OPEN_SIDE_RECHECK (5 MINUTES)
