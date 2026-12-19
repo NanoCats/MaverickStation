@@ -52,7 +52,7 @@
 	// pulled away mid-job and the other picks the task up fresh, the way a real shift breaks the work up.
 	// The shift starts with the engine's power out, the way Delta often does before anyone charges the SMES. After a
 	// while it comes on. Whoever is pulled off the job drops what it was dragging wherever it got to.
-	GLOB.amas_test_engine_power_cut = TRUE
+	SSamas.engine_power_cut_for_test = TRUE
 	var/list/walkway = amas_engine_walkway(crystal)
 	var/list/drop_spots = list()
 	for(var/turf/spot as anything in walkway)
@@ -62,7 +62,7 @@
 	var/active = 1
 	for(var/round in 1 to 600)
 		if(round == 120)
-			GLOB.amas_test_engine_power_cut = FALSE
+			SSamas.engine_power_cut_for_test = FALSE
 			idle_rounds = 0
 		if(!(round % 15))
 			var/datum/amas_task/start_engine/zz_test_driver/leaving = drivers[active]
@@ -88,7 +88,7 @@
 		var/step = driver.plan_step()
 		if(isnull(step) || QDELETED(driver.target))
 			idle_rounds++
-			if(idle_rounds >= 30 && !GLOB.amas_test_engine_power_cut)
+			if(idle_rounds >= 30 && !SSamas.engine_power_cut_for_test)
 				break
 			continue
 		idle_rounds = 0
@@ -103,7 +103,7 @@
 			continue
 		driver.do_job(worker)
 
-	GLOB.amas_test_engine_power_cut = FALSE
+	SSamas.engine_power_cut_for_test = FALSE
 	// What it came to
 	var/list/aimed = amas_aimed_emitters(crystal)
 	var/list/used = list()
