@@ -54,7 +54,7 @@ To add a job: write its tasks, a brain that lists them, add the job to `GLOB.ama
 
 ### MULEbots
 
-The MULE itself is not AMAS. It is the custom MULEbot (`modular_~maverick/code/modules/mulebot_custom/`), which drives itself once its Auto Deliver button is pressed. The cargo automaton only loads it: a free MULE is idle, on, powered, empty, not emagged and has no player or pAI. Two automatons never pick the same MULE (`GLOB.amas_reserved_mules`).
+The MULE itself is not AMAS. It is the custom MULEbot (`modular_~maverick/code/modules/mulebot_custom/`), which drives itself once its Auto Deliver button is pressed. The cargo automaton only loads it: a free MULE is idle, on, powered, empty, not emagged and has no player or pAI. Two automatons never pick the same MULE (`GLOB.amas.reserved_mules`).
 ### Security
 
 AMAS security keeps a GTA style wanted level, 0 to 6 stars, on anyone it has charges on. The stars show in the top right of that player's screen. They are white while security can see you, grey while it searches, flashing as the search runs out and red at six. When the search ends they leave the screen, and the charges stay.

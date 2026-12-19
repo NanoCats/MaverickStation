@@ -38,22 +38,22 @@
 	var/state = AMAS_DELIVERY_SENT
 
 /// Every crate we sent off and have not seen arrive, by crate ref
-GLOBAL_LIST_EMPTY(amas_deliveries)
+/datum/amas_globals/var/list/deliveries = list()
 /// Crates that came in on the supply shuttle this shift, by weakref, with when we first saw each one empty (0 while full)
-GLOBAL_LIST_EMPTY(amas_shipped_crates)
+/datum/amas_globals/var/list/shipped_crates = list()
 /// Empty crates we put on the supply shuttle to be sold, so nobody unloads them again
-GLOBAL_LIST_EMPTY(amas_export_crates)
+/datum/amas_globals/var/list/export_crates = list()
 /// Running counts for the control panel and the logs: sent, delivered, stranded, recovered, left, exported
-GLOBAL_LIST_INIT(amas_cargo_counts, list("sent" = 0, "delivered" = 0, "stranded" = 0, "recovered" = 0, "left" = 0, "exported" = 0))
-GLOBAL_VAR_INIT(amas_deliveries_checked_at, 0)
+/datum/amas_globals/var/list/cargo_counts = list("sent" = 0, "delivered" = 0, "stranded" = 0, "recovered" = 0, "left" = 0, "exported" = 0)
+/datum/amas_globals/var/deliveries_checked_at = 0
 
 /// Notes a crate going out on a MULE
 /proc/amas_delivery_sent(obj/structure/closet/crate/crate, mob/living/basic/bot/mulebot/custom/mule)
-	var/datum/amas_delivery/entry = GLOB.amas_deliveries[REF(crate)]
+	var/datum/amas_delivery/entry = GLOB.amas.deliveries[REF(crate)]
 	if(isnull(entry))
 		entry = new
 		entry.crate_ref = WEAKREF(crate)
-		GLOB.amas_deliveries[REF(crate)] = entry
+		GLOB.amas.deliveries[REF(crate)] = entry
 	entry.goal = mule.auto_goal_area || mule_custom_get_delivery_goal(crate)
 	var/area/goal_area = GLOB.areas_by_type[entry.goal]
 	entry.goal_name = goal_area?.name || "its department"
@@ -61,14 +61,14 @@ GLOBAL_VAR_INIT(amas_deliveries_checked_at, 0)
 	entry.sent_at = world.time
 	entry.sends++
 	entry.state = AMAS_DELIVERY_SENT
-	GLOB.amas_cargo_counts["sent"]++
+	GLOB.amas.cargo_counts["sent"]++
 	amas_note_shipped(crate)
 
 /// Remembers a crate as one that came in on the supply shuttle, so it can go back for export once emptied
 /proc/amas_note_shipped(obj/structure/closet/crate/crate)
 	var/datum/weakref/crate_weakref = WEAKREF(crate)
-	if(isnull(GLOB.amas_shipped_crates[crate_weakref]))
-		GLOB.amas_shipped_crates[crate_weakref] = 0
+	if(isnull(GLOB.amas.shipped_crates[crate_weakref]))
+		GLOB.amas.shipped_crates[crate_weakref] = 0
 
 /// Whether a crate sits in the room it belongs in
 /proc/amas_crate_arrived(obj/structure/closet/crate/crate, goal)
@@ -76,23 +76,23 @@ GLOBAL_VAR_INIT(amas_deliveries_checked_at, 0)
 
 /// Looks over every open delivery: closes the ones that arrived and marks the ones that went astray
 /proc/amas_check_deliveries(force = FALSE)
-	if(!force && world.time < GLOB.amas_deliveries_checked_at + AMAS_DELIVERY_CHECK_TIME)
+	if(!force && world.time < GLOB.amas.deliveries_checked_at + AMAS_DELIVERY_CHECK_TIME)
 		return
-	GLOB.amas_deliveries_checked_at = world.time
-	for(var/key in GLOB.amas_deliveries.Copy())
-		var/datum/amas_delivery/entry = GLOB.amas_deliveries[key]
+	GLOB.amas.deliveries_checked_at = world.time
+	for(var/key in GLOB.amas.deliveries.Copy())
+		var/datum/amas_delivery/entry = GLOB.amas.deliveries[key]
 		var/obj/structure/closet/crate/crate = entry.crate_ref?.resolve()
 		if(QDELETED(crate))
-			GLOB.amas_deliveries -= key
+			GLOB.amas.deliveries -= key
 			continue
 		if(amas_crate_arrived(crate, entry.goal))
-			GLOB.amas_deliveries -= key
-			GLOB.amas_cargo_counts["delivered"]++
+			GLOB.amas.deliveries -= key
+			GLOB.amas.cargo_counts["delivered"]++
 			log_game("AMAS: delivery of [crate] to [entry.goal_name] confirmed at [AREACOORD(crate)] after [entry.sends] send\s.")
 			continue
 		// Someone opened it on the way: whoever wanted it has it now
 		if(crate.opened)
-			GLOB.amas_deliveries -= key
+			GLOB.amas.deliveries -= key
 			log_game("AMAS: [crate] for [entry.goal_name] was opened short of it, at [AREACOORD(crate)].")
 			continue
 		if(entry.state != AMAS_DELIVERY_SENT)
@@ -103,19 +103,19 @@ GLOBAL_VAR_INIT(amas_deliveries_checked_at, 0)
 		if(!on_mule && amas_in_cargo_bay(crate))
 			if(entry.sends >= AMAS_DELIVERY_SENDS && world.time - entry.sent_at > 10 SECONDS)
 				entry.state = AMAS_DELIVERY_LEFT
-				GLOB.amas_cargo_counts["left"]++
+				GLOB.amas.cargo_counts["left"]++
 				log_game("AMAS: [crate] for [entry.goal_name] came back to the bay after [entry.sends] sends and waits for the crew.")
 			continue
 		var/still_going = on_mule && !QDELETED(mule) && crate.loc == mule && mule.auto_deliver && mule.mode != BOT_IDLE && world.time - entry.sent_at < AMAS_DELIVERY_TIMEOUT
 		if(still_going)
 			continue
 		entry.state = AMAS_DELIVERY_STRANDED
-		GLOB.amas_cargo_counts["stranded"]++
+		GLOB.amas.cargo_counts["stranded"]++
 		log_game("AMAS: delivery of [crate] to [entry.goal_name] did not arrive. It is at [AREACOORD(crate)][on_mule ? ", still on [crate.loc]" : ""].")
 
 /// The open delivery for a crate, if any
 /proc/amas_delivery_of(obj/structure/closet/crate/crate)
-	return GLOB.amas_deliveries[REF(crate)]
+	return GLOB.amas.deliveries[REF(crate)]
 
 // Sent off: into the ledger
 /datum/amas_task/load_mule/load_and_send(mob/living/worker)
@@ -134,7 +134,7 @@ GLOBAL_VAR_INIT(amas_deliveries_checked_at, 0)
 
 // Unloading the shuttle notes what came in, and leaves alone what we put aboard to sell
 /datum/amas_task/unload_supply_shuttle/needs_job(obj/structure/closet/crate/candidate)
-	if(GLOB.amas_export_crates[candidate])
+	if(GLOB.amas.export_crates[candidate])
 		return FALSE
 	. = ..()
 	if(. && istype(candidate))
@@ -162,8 +162,8 @@ GLOBAL_VAR_INIT(amas_deliveries_checked_at, 0)
 /datum/amas_task/recover_delivery/get_candidates()
 	amas_check_deliveries()
 	. = list()
-	for(var/key in GLOB.amas_deliveries)
-		var/datum/amas_delivery/entry = GLOB.amas_deliveries[key]
+	for(var/key in GLOB.amas.deliveries)
+		var/datum/amas_delivery/entry = GLOB.amas.deliveries[key]
 		if(entry.state != AMAS_DELIVERY_STRANDED)
 			continue
 		var/obj/structure/closet/crate/stranded = entry.crate_ref?.resolve()
@@ -214,12 +214,12 @@ GLOBAL_VAR_INIT(amas_deliveries_checked_at, 0)
 		crate.forceMove(target)
 	var/datum/amas_delivery/entry = amas_delivery_of(crate)
 	if(entry)
-		GLOB.amas_cargo_counts["recovered"]++
+		GLOB.amas.cargo_counts["recovered"]++
 		if(last_leg)
 			brain.log_activity("Took [crate] the rest of the way to [entry.goal_name].")
 		else if(entry.sends >= AMAS_DELIVERY_SENDS)
 			entry.state = AMAS_DELIVERY_LEFT
-			GLOB.amas_cargo_counts["left"]++
+			GLOB.amas.cargo_counts["left"]++
 			brain.log_activity("Brought [crate] back to the bay. It went out [entry.sends] times and never arrived, so it waits for the crew.")
 			amas_cargo_radio(worker, "A crate for [entry.goal_name] could not be delivered after [entry.sends] tries. It is waiting in the cargo bay.")
 		else
@@ -350,19 +350,19 @@ GLOBAL_VAR_INIT(amas_deliveries_checked_at, 0)
 	. = list()
 	if(!amas_supply_shuttle_ready())
 		return
-	for(var/datum/weakref/crate_weakref as anything in GLOB.amas_shipped_crates.Copy())
+	for(var/datum/weakref/crate_weakref as anything in GLOB.amas.shipped_crates.Copy())
 		var/obj/structure/closet/crate/shipped = crate_weakref.resolve()
 		if(QDELETED(shipped))
-			GLOB.amas_shipped_crates -= crate_weakref
+			GLOB.amas.shipped_crates -= crate_weakref
 			continue
 		if(!amas_crate_empty(shipped))
-			GLOB.amas_shipped_crates[crate_weakref] = 0
+			GLOB.amas.shipped_crates[crate_weakref] = 0
 			continue
 		if(istype(get_area(shipped), /area/shuttle/supply))
 			continue
-		if(!GLOB.amas_shipped_crates[crate_weakref])
-			GLOB.amas_shipped_crates[crate_weakref] = world.time
-		if(world.time - GLOB.amas_shipped_crates[crate_weakref] >= AMAS_EMPTY_CRATE_WAIT)
+		if(!GLOB.amas.shipped_crates[crate_weakref])
+			GLOB.amas.shipped_crates[crate_weakref] = world.time
+		if(world.time - GLOB.amas.shipped_crates[crate_weakref] >= AMAS_EMPTY_CRATE_WAIT)
 			. += shipped
 
 /// Whether the supply shuttle sits at the station, not moving, to put crates on
@@ -371,7 +371,7 @@ GLOBAL_VAR_INIT(amas_deliveries_checked_at, 0)
 	return shuttle && is_station_level(shuttle.z) && shuttle.mode == SHUTTLE_IDLE
 
 /datum/amas_task/export_empty_crate/needs_job(obj/structure/closet/crate/candidate)
-	if(!istype(candidate) || candidate.anchored || !isturf(candidate.loc) || GLOB.amas_export_crates[candidate] || amas_delivery_of(candidate))
+	if(!istype(candidate) || candidate.anchored || !isturf(candidate.loc) || GLOB.amas.export_crates[candidate] || amas_delivery_of(candidate))
 		return FALSE
 	if(istype(get_area(candidate), /area/shuttle/supply) || !amas_crate_empty(candidate))
 		return FALSE
@@ -429,9 +429,9 @@ GLOBAL_VAR_INIT(amas_deliveries_checked_at, 0)
 	if(get_dist(crate, target) <= 2)
 		crate.forceMove(target)
 	if(istype(get_area(crate), /area/shuttle/supply))
-		GLOB.amas_export_crates[crate] = TRUE
-		GLOB.amas_shipped_crates -= WEAKREF(crate)
-		GLOB.amas_cargo_counts["exported"]++
+		GLOB.amas.export_crates[crate] = TRUE
+		GLOB.amas.shipped_crates -= WEAKREF(crate)
+		GLOB.amas.cargo_counts["exported"]++
 		brain.log_activity("Put an empty [crate] on the supply shuttle to be sold.")
 	crate = null
 	target = null
@@ -459,7 +459,7 @@ GLOBAL_VAR_INIT(amas_deliveries_checked_at, 0)
 
 // A crate sold or otherwise gone leaves every list
 /obj/structure/closet/crate/Destroy()
-	GLOB.amas_export_crates -= src
+	GLOB.amas.export_crates -= src
 	return ..()
 
 #undef EXPORT_FETCH
