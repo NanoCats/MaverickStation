@@ -376,7 +376,8 @@
  */
 /datum/amas_task/board_evac/proc/get_spots(obj/docking_port/mobile/emergency/shuttle)
 	guarding = FALSE
-	var/list/floor = amas_shuttle_floor(shuttle)
+	// Only the parts of the shuttle we can walk into with our own access, so we never pick a seat in a locked cabin
+	var/list/floor = brain.shuttle_floor_in_reach(shuttle, amas_shuttle_floor(shuttle))
 	// The flight deck is for command
 	var/datum/amas_flight_deck/deck = amas_flight_deck(shuttle)
 	if(deck && !brain.is_command())
@@ -515,3 +516,44 @@
 	/obj/structure/table/optable,
 	/obj/structure/bed/medical,
 ))
+
+/**
+ * The shuttle floor we could walk to with our own access: in through whatever door or opening a person with our access
+ * could use from outside, then on through the shuttle the same way. With no way in found, the whole floor, so a shuttle
+ * we cannot work out still gets tried.
+ */
+/datum/amas_brain/proc/shuttle_floor_in_reach(obj/docking_port/mobile/shuttle, list/floor)
+	var/list/aboard = list()
+	for(var/turf/spot as anything in floor)
+		aboard[spot] = TRUE
+	var/datum/can_pass_info/pass_info = new(body, get_path_access())
+	var/list/reached = list()
+	var/list/queue = list()
+	var/turf/here = get_turf(body)
+	if(aboard[here])
+		reached[here] = TRUE
+		queue += here
+	for(var/turf/spot as anything in floor)
+		for(var/direction in GLOB.cardinals)
+			var/turf/outside = get_step(spot, direction)
+			if(isnull(outside) || aboard[outside] || outside.density || isspaceturf(outside))
+				continue
+			if(!outside.LinkBlockedWithAccess(spot, pass_info))
+				reached[spot] = TRUE
+				queue += spot
+				break
+	var/index = 1
+	while(index <= length(queue))
+		var/turf/current = queue[index++]
+		for(var/direction in GLOB.cardinals)
+			var/turf/next = get_step(current, direction)
+			if(isnull(next) || !aboard[next] || reached[next] || current.LinkBlockedWithAccess(next, pass_info))
+				continue
+			reached[next] = TRUE
+			queue += next
+	if(!length(reached))
+		return floor
+	. = list()
+	for(var/turf/spot as anything in floor)
+		if(reached[spot])
+			. += spot
