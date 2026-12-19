@@ -35,6 +35,7 @@
 #define ENGINE_STEP_START "start"
 #define ENGINE_STEP_PRINT_EMITTER "print emitter"
 #define ENGINE_STEP_PRINT_BOX "print box"
+#define ENGINE_STEP_DISMANTLE "dismantle"
 
 /// Whether something is part of a supermatter engine
 /proc/amas_in_engine(atom/thing)
@@ -862,6 +863,8 @@
 			return "printing an emitter for the supermatter at [get_area_name(target, TRUE)]"
 		if(ENGINE_STEP_PRINT_BOX)
 			return "building a box reflector for the supermatter at [get_area_name(target, TRUE)]"
+		if(ENGINE_STEP_DISMANTLE)
+			return "taking apart a reflector the emitter room has no use for"
 	return "setting up the supermatter in [get_area_name(crystal || target, TRUE)]"
 
 /// Gathers the engine's atmos machines once: everything in the engine areas near the crystal
@@ -1476,6 +1479,8 @@
 			print_emitter(worker, target)
 		if(ENGINE_STEP_PRINT_BOX)
 			print_box(worker, target)
+		if(ENGINE_STEP_DISMANTLE)
+			dismantle_spare(worker, target)
 		if(ENGINE_STEP_START)
 			var/obj/machinery/power/emitter/emitter = target
 			if(emitter.active)
@@ -1830,6 +1835,7 @@
 #undef ENGINE_STEP_START
 #undef ENGINE_STEP_PRINT_EMITTER
 #undef ENGINE_STEP_PRINT_BOX
+#undef ENGINE_STEP_DISMANTLE
 #undef ENGINE_STEP_TURN_REFLECTOR
 #undef ENGINE_STEP_FETCH_REFLECTOR
 #undef ENGINE_STEP_PLACE_REFLECTOR

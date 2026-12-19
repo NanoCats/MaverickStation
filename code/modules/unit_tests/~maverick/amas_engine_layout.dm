@@ -67,6 +67,8 @@
 	var/list/steps_seen = list()
 	var/active = 1
 	for(var/round in 1 to 600)
+		// The whole shift passes in this loop, so the lathe wait between prints passes with it
+		SSamas.engine_print_at = 0
 		if(round == 120)
 			SSamas.engine_power_cut_for_test = FALSE
 			idle_rounds = 0
@@ -118,6 +120,10 @@
 	for(var/obj/structure/reflector/reflector in range(AMAS_ENGINE_RANGE, crystal))
 		var/list/before = start_spots[reflector]
 		var/moved = isnull(before) || before[1] != get_turf(reflector) || before[2] != reflector.rotation_angle
+		// A box set in its plan slot waits there for the emitters that will feed it, beam or not
+		var/datum/amas_engine_slot/planned = SSamas.engine_plan?.slot_at(get_turf(reflector))
+		if(planned?.kind == AMAS_ENGINE_SLOT_BOX && planned.built())
+			continue
 		if(moved && !used[reflector] && !(SSamas.engine_plan && (get_turf(reflector) in SSamas.engine_plan.storage)))
 			var/turf/spot = get_turf(reflector)
 			stray_reflectors += "[spot.x],[spot.y] at [reflector.rotation_angle]"
