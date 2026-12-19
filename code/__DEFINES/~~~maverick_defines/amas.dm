@@ -901,5 +901,16 @@
 #define AMAS_AIR_STEP_PRINT "print heat pump"
 
 // The orders a head of staff gives their units from the AMAS Commander app
-#define AMAS_HEAD_ORDER_PRIORITY "priority"
+#define AMAS_HEAD_ORDER_DIRECTIVE "directive"
 #define AMAS_HEAD_ORDER_RESERVE "reserve"
+
+// Where a directive stands, as the AMAS Commander shows it
+#define AMAS_DIRECTIVE_ACKNOWLEDGED "Acknowledged"
+#define AMAS_DIRECTIVE_IN_PROGRESS "In progress"
+#define AMAS_DIRECTIVE_WAITING_EQUIPMENT "Waiting for equipment"
+#define AMAS_DIRECTIVE_WAITING_UNIT "Waiting for another unit"
+#define AMAS_DIRECTIVE_UNSAFE "Unsafe conditions"
+#define AMAS_DIRECTIVE_NO_PATH "No path"
+#define AMAS_DIRECTIVE_RESERVED "Reserved by crew"
+#define AMAS_DIRECTIVE_COMPLETED "Completed"
+#define AMAS_DIRECTIVE_CANCELLED "Cancelled"

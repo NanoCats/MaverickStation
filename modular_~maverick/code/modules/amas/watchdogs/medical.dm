@@ -11,7 +11,7 @@
 
 /datum/amas_watchdog/medical/measure()
 	// A player doctor has the seat: AMAS does not send a second one over their head
-	if(SSamas.job_has_players(list(/datum/job/doctor, /datum/job/chief_medical_officer)))
+	if(SSamas.job_has_players(list(/datum/job/doctor)))
 		status_text = "A doctor is on duty"
 		return 1
 	var/patients = length(amas_patients())

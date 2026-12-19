@@ -57,6 +57,7 @@
 /// The lines an AMAS body adds under its health in the observe menu's hover card: its charge, if it runs on a cell, and its task
 /datum/amas_brain/proc/orbit_stats()
 	var/list/stats = list()
+	stats += list(list("Role", occupation()))
 	if(iscyborg(body))
 		stats += list(list("Charge", "[get_charge_percent()]%"))
 	stats += list(list("Task", brief_status()))

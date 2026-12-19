@@ -159,7 +159,7 @@ ADMIN_VERB(amas_control_panel, R_DEBUG, "AMAS Control Panel", "See every AMAS bo
 		"ref" = REF(body),
 		"name" = body.real_name,
 		"kind" = iscyborg(body) ? "Cyborg" : "Automaton",
-		"job" = iscyborg(body) ? brain.name : body.job,
+		"job" = brain.occupation(),
 		"department" = brain.department,
 		"area" = body_turf ? get_area_name(body_turf, TRUE) : "Nowhere",
 		"coords" = body_turf ? "[body_turf.x], [body_turf.y], [body_turf.z]" : "",

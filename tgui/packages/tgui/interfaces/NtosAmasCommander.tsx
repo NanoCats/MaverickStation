@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import {
   Box,
   Button,
@@ -13,24 +12,34 @@ import {
 import { useBackend } from '../backend';
 import { NtosWindow } from '../layouts';
 
-type Job = {
+type Directive = {
   path: string;
   name: string;
+  desc: string;
 };
 
 type Unit = {
   ref: string;
   name: string;
-  kind: string;
-  assignment: string;
+  occupation: string;
   area: string;
-  doing: string;
+  activity: string;
   status: string;
+  objective: string;
+  given_by: string | null;
+  state: string | null;
   blocker: string | null;
-  order: string | null;
+  ended: string | null;
+  progress: string | null;
   order_ref: string | null;
-  jobs: Job[];
+  directives: Directive[];
   down: boolean;
+};
+
+type Objective = {
+  path: string;
+  name: string;
+  reserved: boolean;
 };
 
 type Machine = {
@@ -44,77 +53,151 @@ type Reservation = {
   given_by: string;
 };
 
+type Overview = {
+  personnel: string;
+  engine?: string;
+  engine_good?: boolean;
+  solars?: string;
+  solars_good?: boolean;
+  power?: string;
+  power_good?: boolean;
+};
+
 type Data = {
   commander: string | null;
   departments: string[];
   department: string | null;
   units: Unit[];
-  jobs: Job[];
+  overview: Overview;
+  objectives: Objective[];
   machines: Machine[];
   reservations: Reservation[];
+};
+
+/** The color a directive's state shows in */
+const stateColor = (state: string | null) => {
+  switch (state) {
+    case 'Completed':
+    case 'In progress':
+      return 'good';
+    case 'Acknowledged':
+      return 'label';
+    case 'Unsafe conditions':
+    case 'No path':
+    case 'Cancelled':
+      return 'bad';
+    default:
+      return 'average';
+  }
 };
 
 const UnitCard = (props: { unit: Unit }) => {
   const { act } = useBackend<Data>();
   const { unit } = props;
-  const [picked, setPicked] = useState<string>('');
-  const pickedJob = unit.jobs.find((job) => job.name === picked);
   return (
     <Section
-      title={`${unit.name} (${unit.kind})`}
+      title={`${unit.name}, ${unit.occupation}`}
       buttons={
         unit.order_ref && (
           <Button
-            icon="xmark"
-            onClick={() => act('release', { ref: unit.order_ref })}
+            icon="rotate-left"
+            onClick={() => act('automatic', { unit: unit.ref })}
           >
-            Release
+            Return to Automatic Duties
           </Button>
         )
       }
     >
       <LabeledList>
-        <LabeledList.Item label="Assignment">
-          {unit.assignment}
+        <LabeledList.Item label="Objective">
+          <Box color={unit.order_ref ? 'good' : 'label'} inline>
+            {unit.objective}
+          </Box>
+          {!!unit.given_by && (
+            <Box color="label" inline ml={1}>
+              (from {unit.given_by})
+            </Box>
+          )}
         </LabeledList.Item>
-        <LabeledList.Item label="Location">{unit.area}</LabeledList.Item>
-        <LabeledList.Item label="Doing" color={unit.down ? 'bad' : undefined}>
-          {unit.doing}
-        </LabeledList.Item>
+        {!!unit.state && (
+          <LabeledList.Item label="State" color={stateColor(unit.state)}>
+            {unit.ended || unit.state}
+          </LabeledList.Item>
+        )}
         {!!unit.blocker && (
-          <LabeledList.Item label="Held up" color="average">
+          <LabeledList.Item
+            label={unit.ended ? 'Outcome' : 'Held up by'}
+            color={unit.ended ? undefined : 'average'}
+          >
             {unit.blocker}
           </LabeledList.Item>
         )}
-        <LabeledList.Item label="Order" color={unit.order ? 'good' : 'label'}>
-          {unit.order || 'None, working on its own'}
+        <LabeledList.Item
+          label="Doing now"
+          color={unit.down ? 'bad' : undefined}
+        >
+          {unit.activity}
         </LabeledList.Item>
+        {!!unit.progress && (
+          <LabeledList.Item label="Last progress">
+            {unit.progress}
+          </LabeledList.Item>
+        )}
+        <LabeledList.Item label="Location">{unit.area}</LabeledList.Item>
       </LabeledList>
-      {unit.jobs.length > 0 && (
-        <Stack mt={1}>
-          <Stack.Item grow>
-            <Dropdown
-              width="100%"
-              selected={picked}
-              placeholder="Pick a job to do first"
-              options={unit.jobs.map((job) => job.name)}
-              onSelected={(value) => setPicked(value)}
-            />
-          </Stack.Item>
-          <Stack.Item>
+      {unit.directives.length > 0 && (
+        <Box mt={1}>
+          {unit.directives.map((directive) => (
             <Button
-              icon="angles-up"
-              disabled={!pickedJob}
+              key={directive.path}
+              tooltip={directive.desc}
+              selected={unit.objective === directive.name}
               onClick={() =>
-                pickedJob &&
-                act('prioritise', { unit: unit.ref, path: pickedJob.path })
+                act('direct', { unit: unit.ref, path: directive.path })
               }
             >
-              Prioritise
+              {directive.name}
             </Button>
-          </Stack.Item>
-        </Stack>
+          ))}
+        </Box>
       )}
+    </Section>
+  );
+};
+
+const OverviewSection = (props: { overview: Overview }) => {
+  const { overview } = props;
+  return (
+    <Section title="Department">
+      <LabeledList>
+        <LabeledList.Item label="Personnel">
+          {overview.personnel}
+        </LabeledList.Item>
+        {!!overview.engine && (
+          <LabeledList.Item
+            label="Engine"
+            color={overview.engine_good ? 'good' : 'average'}
+          >
+            {overview.engine}
+          </LabeledList.Item>
+        )}
+        {!!overview.solars && (
+          <LabeledList.Item
+            label="Solars"
+            color={overview.solars_good ? 'good' : 'average'}
+          >
+            {overview.solars}
+          </LabeledList.Item>
+        )}
+        {!!overview.power && (
+          <LabeledList.Item
+            label="Power"
+            color={overview.power_good ? 'good' : 'average'}
+          >
+            {overview.power}
+          </LabeledList.Item>
+        )}
+      </LabeledList>
     </Section>
   );
 };
@@ -126,14 +209,15 @@ export const NtosAmasCommander = (props) => {
     departments = [],
     department,
     units = [],
-    jobs = [],
+    overview = { personnel: '' },
+    objectives = [],
     machines = [],
     reservations = [],
   } = data;
 
   if (!commander || !departments.length) {
     return (
-      <NtosWindow width={560} height={640}>
+      <NtosWindow width={600} height={680}>
         <NtosWindow.Content>
           <NoticeBox>
             {commander
@@ -145,8 +229,10 @@ export const NtosAmasCommander = (props) => {
     );
   }
 
+  const freeObjectives = objectives.filter((objective) => !objective.reserved);
+
   return (
-    <NtosWindow width={560} height={640}>
+    <NtosWindow width={600} height={680}>
       <NtosWindow.Content scrollable>
         {departments.length > 1 && (
           <Tabs>
@@ -161,6 +247,7 @@ export const NtosAmasCommander = (props) => {
             ))}
           </Tabs>
         )}
+        <OverviewSection overview={overview} />
         <Section title="Reserved for the crew">
           {reservations.length === 0 ? (
             <Box color="label">Nothing reserved. Units work on their own.</Box>
@@ -184,38 +271,34 @@ export const NtosAmasCommander = (props) => {
               </Stack>
             ))
           )}
-          <Stack mt={1}>
-            <Stack.Item grow>
-              <Dropdown
-                width="100%"
-                selected=""
-                placeholder="Reserve a kind of job"
-                options={jobs.map((job) => job.name)}
-                onSelected={(value) => {
-                  const job = jobs.find((entry) => entry.name === value);
-                  if (job) {
-                    act('reserve_job', { path: job.path });
-                  }
-                }}
-              />
-            </Stack.Item>
-            <Stack.Item grow>
-              <Dropdown
-                width="100%"
-                selected=""
-                placeholder="Reserve a machine"
-                options={machines.map((machine) => machine.name)}
-                onSelected={(value) => {
-                  const machine = machines.find(
-                    (entry) => entry.name === value,
-                  );
-                  if (machine) {
-                    act('reserve_machine', { ref: machine.ref });
-                  }
-                }}
-              />
-            </Stack.Item>
-          </Stack>
+          <Box mt={1}>
+            {freeObjectives.map((objective) => (
+              <Button
+                key={objective.path}
+                icon="hand"
+                onClick={() =>
+                  act('reserve_objective', { path: objective.path })
+                }
+              >
+                Reserve {objective.name}
+              </Button>
+            ))}
+          </Box>
+          {machines.length > 0 && (
+            <Dropdown
+              mt={1}
+              width="100%"
+              selected=""
+              placeholder="Reserve a machine a unit is working on"
+              options={machines.map((machine) => machine.name)}
+              onSelected={(value) => {
+                const machine = machines.find((entry) => entry.name === value);
+                if (machine) {
+                  act('reserve_machine', { ref: machine.ref });
+                }
+              }}
+            />
+          )}
         </Section>
         {units.length === 0 ? (
           <NoticeBox>No AMAS units on duty in {department}.</NoticeBox>
