@@ -515,6 +515,9 @@
 		return FALSE
 	var/mob/living/body = brain.body
 	if(is_station_level(body.z))
+		// Nobody sets out for lavaland with the evacuation shuttle on its way
+		if(amas_evac_called())
+			return FALSE
 		if(brain.get_ore_load() >= AMAS_MINER_LOAD)
 			return FALSE
 		var/charge = brain.get_charge_percent()
@@ -539,6 +542,10 @@
 
 /datum/amas_task/mining_trip/still_needed()
 	if(leg == TRIP_DONE)
+		return FALSE
+	// Called for evacuation before the shuttle left the station: the trip is off
+	if(leg == TRIP_OUTBOUND && amas_evac_called() && is_station_level(brain.body.z))
+		brain.log_activity("Called off the mining trip: the evacuation shuttle is coming.")
 		return FALSE
 	update_target()
 	if(leg != TRIP_DONE && is_mining_level(brain.body.z))
@@ -964,6 +971,8 @@
 		return "damaged"
 	if(world.time - arrived_at > AMAS_MINER_TRIP_TIME)
 		return "shift on lavaland over"
+	if(amas_evac_called())
+		return "the evacuation shuttle is coming"
 	return null
 
 /**

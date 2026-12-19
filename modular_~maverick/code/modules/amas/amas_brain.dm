@@ -407,6 +407,9 @@
 	if(work_obstruction())
 		return
 
+	// The evacuation is worth trying a path again soon, cut off or not
+	if(stranded_until > world.time + AMAS_EVAC_STRANDED_RETRY && evac_shuttle())
+		stranded_until = world.time + AMAS_EVAC_STRANDED_RETRY
 	// Cut off: still fight back, but try no paths until the wait is over
 	if(world.time < stranded_until)
 		if(!check_knocked_loose())
@@ -784,7 +787,7 @@
  * mean crossing the whole station, which on a big map runs past the usual limit and left far-off units cut off.
  */
 /datum/amas_brain/proc/path_length_cap()
-	if(istype(current_task, /datum/amas_task/board_evac))
+	if(istype(current_task, /datum/amas_task/board_evac) || istype(current_task, /datum/amas_task/gather_for_evac))
 		return AMAS_EVAC_PATH_LENGTH
 	return AMAS_MAX_PATH_LENGTH
 

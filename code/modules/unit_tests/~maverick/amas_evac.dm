@@ -209,3 +209,50 @@
 	TEST_ASSERT_EQUAL(get_turf(automaton), automaton_spot, "The roundstart automaton did not start at the engineer spawn point.")
 	var/datum/amas_brain/automaton_brain = SSamas.automatons[automaton]
 	STOP_PROCESSING(SSprocessing, automaton_brain)
+
+/// A minute or so before the shuttle lands, units drop what can wait and walk to the departure lounge, and miners stop setting out
+/datum/unit_test/amas_evac_gather
+
+/datum/unit_test/amas_evac_gather/Run()
+	var/obj/docking_port/mobile/emergency/shuttle = SSshuttle.emergency
+	var/list/lounge = amas_departure_floor()
+	if(isnull(shuttle) || !length(lounge))
+		TEST_NOTICE(src, "This map has no emergency shuttle or no departure lounge.")
+		return
+	var/turf/start
+	for(var/i in 1 to 20)
+		var/turf/candidate = get_safe_random_station_turf()
+		if(candidate && !istype(get_area(candidate), /area/station/hallway/secondary/exit/departure_lounge))
+			start = candidate
+			break
+	TEST_ASSERT_NOTNULL(start, "No station floor outside departures to start from.")
+	var/old_mode = shuttle.mode
+	shuttle.mode = SHUTTLE_CALL
+	shuttle.setTimer(5 MINUTES)
+	TEST_ASSERT(amas_evac_called(), "A called shuttle does not count as an evacuation.")
+	TEST_ASSERT(!amas_evac_gathering(), "Units head for departures five minutes before the shuttle lands.")
+	shuttle.setTimer(60 SECONDS)
+	TEST_ASSERT(amas_evac_gathering(), "Units do not head for departures a minute before the shuttle lands.")
+
+	var/datum/job/janitor_job = SSjob.get_job_type(/datum/job/janitor)
+	var/mob/living/carbon/human/janitor_body = create_amas_automaton(start, janitor_job)
+	allocated += janitor_body
+	var/datum/amas_brain/janitor/janitor = new(janitor_body, start, null, janitor_job)
+	STOP_PROCESSING(SSprocessing, janitor)
+	janitor.current_task = new /datum/amas_task/patrol(janitor)
+	janitor.check_evac()
+	TEST_ASSERT(istype(janitor.current_task, /datum/amas_task/gather_for_evac), "The janitor kept patrolling a minute before the shuttle lands: [janitor.current_task?.type].")
+	TEST_ASSERT(istype(get_area(janitor.current_task.target), /area/station/hallway/secondary/exit/departure_lounge), "The janitor is not heading for the departure lounge.")
+	TEST_ASSERT_EQUAL(janitor.path_length_cap(), AMAS_EVAC_PATH_LENGTH, "The walk to departures is held to the everyday route length.")
+	janitor.end_task()
+
+	// Cut off for minutes, a unit tries again soon while the shuttle waits
+	var/came_from = amas_test_dock_evac()
+	if(came_from)
+		janitor.stranded_until = world.time + 2 MINUTES
+		janitor.think()
+		TEST_ASSERT(janitor.stranded_until <= world.time + AMAS_EVAC_STRANDED_RETRY, "A unit cut off from its route waits minutes while the shuttle is docked.")
+		amas_test_undock_evac(came_from)
+	qdel(janitor)
+	shuttle.mode = old_mode
+	shuttle.setTimer(0)
