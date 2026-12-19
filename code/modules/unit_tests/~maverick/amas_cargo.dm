@@ -328,4 +328,4 @@
 	buyer.put_in_hands(card)
 	crate.open(buyer)
 	TEST_ASSERT(crate.opened, "The buyer could not open their own crate.")
-	TEST_ASSERT(!HAS_TRAIT(crate, TRAIT_BANNED_FROM_CARGO_SHUTTLE), "The crate still cannot be sold after its buyer opened it.")
+	TEST_ASSERT(!HAS_TRAIT(crate, TRAIT_BANNED_FROM_CARGO_SHUTTLE), "The crate still cannot be sold after its buyer opened it. Lock still on: [!!crate.GetComponent(/datum/component/locked_to_account)]. Sources: [json_encode(GET_TRAIT_SOURCES(crate, TRAIT_BANNED_FROM_CARGO_SHUTTLE))]")
