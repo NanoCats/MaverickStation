@@ -49,14 +49,14 @@
 	if(!lure)
 		return
 	COOLDOWN_START(src, compulsion_cooldown, BIMBO_COMPULSION_COOLDOWN)
+	if(istype(lure, /obj/structure/mirror))
+		// Finding the way there can take a moment, so it runs on its own
+		INVOKE_ASYNC(src, PROC_REF(walk_to_mirror), lure)
+		return
 	interrupt_long_actions()
-	if(ishuman(lure))
-		to_chat(holder, span_userlove(pick("[lure] is sooo cute... you just have to get closer.", "Your feet carry you toward [lure] all on their own.")))
-	else
-		to_chat(holder, span_userlove(pick("Ooh, a mirror! You just need one little look.", "You totally have to check your makeup in [lure].")))
-	// Someone cute gets a couple of steps. A mirror pulls you all the way to it.
-	var/steps = istype(lure, /obj/structure/mirror) ? BIMBO_COMPULSION_RANGE + 1 : BIMBO_COMPULSION_STEPS
-	for(var/step in 1 to steps)
+	to_chat(holder, span_userlove(pick("[lure] is sooo cute... you just have to get closer.", "Your feet carry you toward [lure] all on their own.")))
+	// Someone cute gets a couple of steps
+	for(var/step in 1 to BIMBO_COMPULSION_STEPS)
 		addtimer(CALLBACK(src, PROC_REF(compulsion_step), lure), step * 0.4 SECONDS)
 	if(prob(50))
 		holder.emote("giggle")
@@ -67,8 +67,61 @@
 		return
 	if(get_dist(holder, lure) > 1)
 		step_towards(holder, lure)
-	if(istype(lure, /obj/structure/mirror) && get_dist(holder, lure) <= 1)
-		INVOKE_ASYNC(src, PROC_REF(admire_mirror), lure)
+
+/**
+ * A mirror pulls you all the way to it, walking the real route (doors included) to the tile you look into it from.
+ * A mirror you can see but can't get to, like one on the far side of a window, doesn't pull at all.
+ */
+/datum/component/bimbo/proc/walk_to_mirror(obj/structure/mirror/mirror)
+	var/mob/living/carbon/human/holder = parent
+	var/turf/spot = bimbo_mirror_spot(mirror)
+	if(!spot)
+		return
+	var/list/route = list()
+	if(get_turf(holder) != spot)
+		var/obj/item/card/id/card = holder.get_idcard()
+		route = get_path_to(holder, spot, BIMBO_MIRROR_PATH_LIMIT, access = card?.GetAccess() || list())
+		if(!length(route))
+			return
+	if(QDELETED(src) || QDELETED(mirror) || holder.incapacitated || admiring)
+		return
+	interrupt_long_actions()
+	to_chat(holder, span_userlove(pick("Ooh, a mirror! You just need one little look.", "You totally have to check your makeup in [mirror].")))
+	if(prob(50))
+		holder.emote("giggle")
+	for(var/turf/next as anything in route)
+		// A door can take a moment to open, so give each step a few tries
+		for(var/attempt in 1 to 3)
+			if(QDELETED(src) || QDELETED(mirror) || holder.incapacitated || admiring || !holder.Adjacent(next))
+				return
+			holder.Move(next, get_dir(holder, next))
+			if(get_turf(holder) == next)
+				break
+			sleep(0.4 SECONDS)
+		if(get_turf(holder) != next)
+			return
+		sleep(0.4 SECONDS)
+	if(QDELETED(src) || QDELETED(mirror) || get_turf(holder) != spot)
+		return
+	admire_mirror(mirror)
+
+/**
+ * Where you stand to look in a mirror. A wall mirror sits on the floor tile in front of its wall, so that tile,
+ * unless something is in the way. Then a free tile next to it that isn't the wall side.
+ */
+/proc/bimbo_mirror_spot(obj/structure/mirror/mirror)
+	var/turf/front = get_turf(mirror)
+	if(!front)
+		return null
+	if(!front.is_blocked_turf(exclude_mobs = TRUE))
+		return front
+	for(var/direction in GLOB.cardinals)
+		if(direction == mirror.dir)
+			continue
+		var/turf/beside = get_step(front, direction)
+		if(beside && !beside.is_blocked_turf(exclude_mobs = TRUE))
+			return beside
+	return null
 
 /datum/component/bimbo
 	/// Set while a mirror has you

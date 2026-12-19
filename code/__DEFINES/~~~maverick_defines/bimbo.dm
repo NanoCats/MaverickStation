@@ -144,6 +144,8 @@
 #define BIMBO_MIRROR_ADMIRE_TIME (4 SECONDS)
 /// How far a mirror or a cute person can lure you from
 #define BIMBO_COMPULSION_RANGE 5
+/// Longest walk a mirror can pull you on, so one in view through a window but far around the walls doesn't
+#define BIMBO_MIRROR_PATH_LIMIT (BIMBO_COMPULSION_RANGE * 3)
 /// Bimbo tier and up: after a passed console roll, no new roll for this long
 #define BIMBO_BUTTONS_OK_TIME (10 SECONDS)
 /// After a failed console roll, consoles refuse to work for this long

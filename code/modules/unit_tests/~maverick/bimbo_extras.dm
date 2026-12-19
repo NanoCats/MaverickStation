@@ -183,3 +183,18 @@
 	GLOB.debugging_enabled = old_debugging
 	var/obj/item/card/id/card = target.get_idcard(hand_first = FALSE)
 	TEST_ASSERT_EQUAL(card?.assignment, BIMBO_ID_ASSIGNMENT, "A Bimbonium overdose did not do the reality overwrite")
+
+/// The mirror walk aims for the tile you look into a mirror from, and steps off it when something is in the way
+/datum/unit_test/bimbo_mirror_spot
+
+/datum/unit_test/bimbo_mirror_spot/Run()
+	var/turf/middle = locate(run_loc_floor_bottom_left.x + 2, run_loc_floor_bottom_left.y + 2, run_loc_floor_bottom_left.z)
+	var/obj/structure/mirror/mirror = allocate(/obj/structure/mirror, middle)
+	mirror.setDir(NORTH)
+	TEST_ASSERT_EQUAL(bimbo_mirror_spot(mirror), middle, "A clear wall mirror should be looked into from its own tile")
+	allocate(/obj/structure/table, middle)
+	var/turf/spot = bimbo_mirror_spot(mirror)
+	TEST_ASSERT_NOTNULL(spot, "A blocked mirror tile left nowhere to stand")
+	TEST_ASSERT(spot != middle, "The walk aims for a blocked tile")
+	TEST_ASSERT(spot != get_step(middle, NORTH), "The walk aims for the wall side of the mirror")
+	TEST_ASSERT_EQUAL(get_dist(spot, middle), 1, "The fallback spot is not next to the mirror")
