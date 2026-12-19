@@ -316,7 +316,13 @@ GLOBAL_LIST_INIT(bimbo_drawn_out, list(
 	return "[word_parts.group[1]][dragged][word_parts.group[3]]"
 
 /// Picks a mannerism from a list, skipping the ones used last, and remembers it
-/datum/component/bimbo/proc/pick_bimbo_mannerism(list/options)
+/datum/component/bimbo/proc/pick_bimbo_mannerism(list/options, avoid_like = FALSE)
+	if(avoid_like)
+		var/list/without_like = list()
+		for(var/option in options)
+			if(!findtext(option, "like"))
+				without_like += option
+		options = without_like
 	var/list/fresh = options - recent_mannerisms
 	if(!length(fresh))
 		fresh = options
@@ -335,7 +341,8 @@ GLOBAL_LIST_INIT(bimbo_drawn_out, list(
 	if(first_word in GLOB.bimbo_openers)
 		return message
 	var/list/options = GLOB.bimbo_mannerisms[mood]["openers"]
-	var/opener = pick_bimbo_mannerism(options)
+	// One "like" per line is plenty
+	var/opener = pick_bimbo_mannerism(options, findtext(message, "like"))
 	if(!opener)
 		return message
 	// Lowercase the old first letter, except for "I" and its contractions, and names (anything capitalised after the first letter of the line is kept)
@@ -351,7 +358,7 @@ GLOBAL_LIST_INIT(bimbo_drawn_out, list(
 	var/last_char = copytext_char(message, -1)
 	if(last_char == "?" || last_char == "~" || last_char == ",")
 		return message
-	var/closer = pick_bimbo_mannerism(options)
+	var/closer = pick_bimbo_mannerism(options, findtext(message, "like"))
 	if(!closer)
 		return message
 	var/body = message
