@@ -139,6 +139,18 @@
 	TEST_ASSERT(length(aimed) >= 2, "The engineers got fewer than two emitters onto the crystal: [jointext(aimed_where, "; ")]. Room: [room?.describe()]. Crystal [crystal.x],[crystal.y]. Steps: [jointext(step_text, ", ")]. Layout: [jointext(SSamas.engine_layout, " | ")]. Stray reflectors: [jointext(stray_reflectors, "; ")]. Stray emitters: [jointext(stray_emitters, "; ")]")
 	var/datum/amas_task/start_engine/zz_test_driver/last_driver = drivers[active]
 	var/last_step = last_driver.plan_step()
+	var/list/slot_report = list()
+	var/list/report_spots = list()
+	if(SSamas.engine_plan)
+		for(var/datum/amas_engine_slot/slot as anything in SSamas.engine_plan.slots)
+			report_spots[slot.spot] = slot
+		for(var/datum/amas_engine_slot/slot as anything in SSamas.engine_plan.slots)
+			if(slot.kind != AMAS_ENGINE_SLOT_BOX)
+				continue
+			var/obj/structure/reflector/box/there = locate() in slot.spot
+			slot_report += "[slot.spot.x],[slot.spot.y]: built [slot.built()], chain [slot.chain_ready()], box [there ? "anchored [there.anchored] angle [there.rotation_angle] rotates [there.can_rotate] admin [there.admin]" : "none"]"
+	var/obj/structure/reflector/box/found_box = last_driver.find_plan_box(report_spots)
+	TEST_NOTICE(src, "Box slots: [jointext(slot_report, " | ")]. Box it would fetch: [found_box ? "[found_box.x],[found_box.y]" : "none"]. Print wait left: [SSamas.engine_print_at - world.time]. Boxes on: [SSamas.engine_build_boxes]")
 	TEST_NOTICE(src, "Plan before checks: [SSamas.engine_plan?.describe()]. [jointext(SSamas.engine_plan?.notes, " | ")]. Steps: [jointext(step_text, ", ")]. Next step now: [last_step] at [last_driver.target ? "[last_driver.target.x],[last_driver.target.y]" : "nothing"]. Silo diamonds: [GLOB.ore_silo_default?.materials.get_material_amount(SSmaterials.get_material(/datum/material/diamond))]")
 	TEST_ASSERT(!length(stray_reflectors), "The engineers moved or turned reflectors that no beam on the crystal uses: [jointext(stray_reflectors, "; ")].")
 	TEST_ASSERT(!length(stray_emitters), "The engineers moved emitters that are not aimed at the crystal: [jointext(stray_emitters, "; ")].")
