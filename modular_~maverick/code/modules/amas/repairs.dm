@@ -170,7 +170,9 @@
 
 /datum/amas_task/self_weld/do_job(mob/living/worker)
 	var/obj/item/weldingtool/welder = amas_unit_welder(worker)
-	if(isnull(welder) || !welder.use(1))
+	if(isnull(welder))
 		return
+	// The tool lights for the job and burns a little fuel, whether or not it was switched on
+	welder.reagents.remove_reagent(/datum/reagent/fuel, 1)
 	worker.adjust_brute_loss(-30)
 	worker.visible_message(span_notice("[worker] fixes some of the dents on its plating with [welder]."))

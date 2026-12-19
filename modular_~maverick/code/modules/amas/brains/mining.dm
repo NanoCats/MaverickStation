@@ -982,7 +982,8 @@ GLOBAL_LIST_INIT(amas_miner_modkits, list(
 /datum/amas_task/mining_trip/proc/take_chest(mob/living/worker, obj/structure/closet/crate/necropolis/chest)
 	if(QDELETED(chest) || chest.opened || chest.pulledby || !worker.Adjacent(chest))
 		return
-	if(!worker.start_pulling(chest))
+	worker.start_pulling(chest)
+	if(worker.pulling != chest)
 		brain.skip_until[REF(chest)] = world.time + 2 MINUTES
 		return
 	GLOB.amas_claimed_chests[chest] = TRUE
