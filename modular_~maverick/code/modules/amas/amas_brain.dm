@@ -343,6 +343,7 @@
 	return unit.cell ? round(unit.cell.percent()) : 0
 
 /datum/amas_brain/process(seconds_per_tick)
+	update_combat_indicator()
 	if(working)
 		// A live beam is no place to finish a job: stepping out breaks off the work, as it would for anyone
 		if(SSamas.beam_hazards[get_turf(body)])
@@ -1239,3 +1240,29 @@
 	set_doing("Stopping, dropping and rolling")
 	log_activity("Caught fire at [amas_note_where(body)]. Stopping, dropping and rolling.")
 	return TRUE
+
+/// Tasks where a unit means to fight someone or something
+GLOBAL_LIST_INIT(amas_combat_tasks, typecacheof(list(
+	/datum/amas_task/defend,
+	/datum/amas_task/defend_self,
+	/datum/amas_task/cull_wildlife,
+	/datum/amas_task/hunt,
+	/datum/amas_task/arrest,
+)))
+
+/datum/amas_brain
+	/// When we were last in a fight, so the combat indicator stays up a little after it
+	var/last_fight_at = -INFINITY
+
+/**
+ * Shows the combat indicator while we fight, the way a player shows it: it says we mean to beat someone's ass.
+ * It comes up when we take a fight and goes down a little after the last one.
+ */
+/datum/amas_brain/proc/update_combat_indicator()
+	if(body.stat != STABLE || body.client)
+		return
+	if(current_task && is_type_in_typecache(current_task, GLOB.amas_combat_tasks))
+		last_fight_at = world.time
+	var/want = world.time - last_fight_at < AMAS_COMBAT_INDICATOR_LINGER
+	if(body.combat_indicator != want)
+		body.set_combat_indicator(want)

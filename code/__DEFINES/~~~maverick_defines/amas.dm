@@ -844,3 +844,11 @@
 #define AMAS_HAZARD_REPORT_POLL (5 SECONDS)
 /// How long after printing a piece of gear a unit waits before printing another to replace it
 #define AMAS_GEAR_REPRINT_WAIT (10 MINUTES)
+/// How long the combat indicator stays up after a unit's last fight
+#define AMAS_COMBAT_INDICATOR_LINGER (20 SECONDS)
+/// Dents a cyborg welds itself once it has this much brute damage
+#define AMAS_SELF_WELD_BRUTE 20
+/// How long an emitter or reflector picked up for the engine may sit out of place before it counts as left behind
+#define AMAS_ENGINE_HAUL_GRACE (1 MINUTES)
+/// How long a reflector put back for want of use is left alone before it may be tried in the layout again
+#define AMAS_ENGINE_PUT_BACK_WAIT (10 MINUTES)
