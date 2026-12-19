@@ -342,6 +342,10 @@ SUBSYSTEM_DEF(amas)
 	if(isnull(body))
 		log_game("AMAS: [watchdog.name] rolled for [wanted] ([odds]) and could get neither.")
 		return
+	// A cyborg still on the factory line comes back as TRUE, not a body
+	if(!isliving(body))
+		log_game("AMAS: [watchdog.name] rolled for [wanted] ([odds]) and a cyborg is being built for it.")
+		return
 	var/got_unit = iscyborg(body)
 	if(got_unit == want_unit)
 		log_game("AMAS: [watchdog.name] rolled for [wanted] ([odds]) and got one: [body.real_name].")
