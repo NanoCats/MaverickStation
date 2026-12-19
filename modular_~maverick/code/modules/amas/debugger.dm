@@ -48,6 +48,12 @@
 		reports += report.describe()
 	if(length(reports))
 		lines += list(list("Creature reports", jointext(reports, "; ")))
+	var/list/spent = list()
+	for(var/noun in silo_spending)
+		var/list/entry = silo_spending[noun]
+		spent += "[noun]: [entry[1]]x, [round(entry[2], 0.01)] sheets"
+	if(length(spent))
+		lines += list(list("Silo spending", jointext(spent, "; ")))
 	return lines
 
 /datum/amas_brain/engineering/debug_lines()

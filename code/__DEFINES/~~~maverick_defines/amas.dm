@@ -842,3 +842,5 @@
 #define AMAS_HAZARD_REPORT_RELOOK (1 MINUTES)
 /// How often a free officer looks at the open reports
 #define AMAS_HAZARD_REPORT_POLL (5 SECONDS)
+/// How long after printing a piece of gear a unit waits before printing another to replace it
+#define AMAS_GEAR_REPRINT_WAIT (10 MINUTES)

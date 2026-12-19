@@ -115,3 +115,60 @@
 	TEST_ASSERT_NOTNULL(seat, "A miner on the dock found no way aboard the shuttle.")
 	TEST_ASSERT(get_area(seat) in shuttle.shuttle_areas, "The way aboard is not on the shuttle.")
 	qdel(task)
+
+/**
+ * AMAS pays the ore silo all or nothing, names the unit and its department in the silo log, pays for no part that is
+ * already there, and does not print a lost RCD over and over.
+ */
+/datum/unit_test/amas_silo_accounting
+
+/datum/unit_test/amas_silo_accounting/Run()
+	var/obj/machinery/ore_silo/silo = GLOB.ore_silo_default
+	if(isnull(silo))
+		TEST_NOTICE(src, "This map has no ore silo, so there is nothing to test.")
+		return
+	var/turf/start = run_loc_floor_bottom_left
+	var/datum/job/engineer_job = SSjob.get_job_type(/datum/job/station_engineer)
+	var/mob/living/carbon/human/engineer = create_amas_automaton(start, engineer_job)
+	allocated += engineer
+	var/datum/amas_brain/engineering/automaton/brain = new(engineer, start, null, engineer_job)
+	brain.paused = TRUE
+	var/datum/material/iron = SSmaterials.get_material(/datum/material/iron)
+	var/datum/material/bluespace = SSmaterials.get_material(/datum/material/bluespace)
+	var/iron_before = silo.materials.get_material_amount(iron)
+	silo.materials.insert_amount_mat(SHEET_MATERIAL_AMOUNT * 10, iron)
+	var/had_bluespace = silo.materials.get_material_amount(bluespace)
+	if(had_bluespace)
+		silo.materials.use_amount_mat(had_bluespace, bluespace)
+
+	// Short of one material: nothing is taken
+	TEST_ASSERT(!amas_silo_pay(list(/datum/material/iron = SHEET_MATERIAL_AMOUNT, /datum/material/bluespace = SHEET_MATERIAL_AMOUNT), "test part", engineer), "A payment the silo could not cover went through.")
+	TEST_ASSERT_EQUAL(silo.materials.get_material_amount(iron), iron_before + SHEET_MATERIAL_AMOUNT * 10, "A failed payment still took iron.")
+
+	// Paid: logged with the department and kept on the unit's tally
+	TEST_ASSERT(amas_silo_pay(list(/datum/material/iron = SHEET_MATERIAL_AMOUNT * 2), "test part", engineer), "A payment the silo could cover failed.")
+	TEST_ASSERT_EQUAL(silo.materials.get_material_amount(iron), iron_before + SHEET_MATERIAL_AMOUNT * 8, "The payment took the wrong amount.")
+	var/list/datum/ore_silo_log/logs = GLOB.silo_access_logs[REF(silo)]
+	TEST_ASSERT(length(logs) && findtext(logs[1].noun, "test part") && findtext(logs[1].noun, DEPARTMENT_ENGINEERING), "The silo log does not say which department paid.")
+	TEST_ASSERT(brain.silo_spending["test part"], "The unit's silo tally missed the payment.")
+
+	// A grille still standing is not paid for again
+	var/turf/window_spot = locate(start.x + 1, start.y, start.z)
+	SSamas.blueprint_windows[window_spot] = /obj/structure/window/fulltile
+	var/list/bare = amas_hull_cost(AMAS_HULL_WINDOW, window_spot)
+	allocate(/obj/structure/grille, window_spot)
+	var/list/with_grille = amas_hull_cost(AMAS_HULL_WINDOW, window_spot)
+	TEST_ASSERT(bare[/datum/material/iron] && !with_grille[/datum/material/iron], "A window over a standing grille still paid for the grille.")
+	SSamas.blueprint_windows -= window_spot
+
+	// An RCD printed a moment ago and lost is not printed again at once
+	brain.rcd_reprint_at = world.time + AMAS_GEAR_REPRINT_WAIT
+	silo.materials.insert_amount_mat(SHEET_MATERIAL_AMOUNT * 50, iron)
+	var/iron_now = silo.materials.get_material_amount(iron)
+	brain.gear_up_engineer()
+	TEST_ASSERT_NULL(locate(/obj/item/construction/rcd) in engineer.get_all_contents(), "A lost RCD was printed again straight away.")
+	TEST_ASSERT_EQUAL(silo.materials.get_material_amount(iron), iron_now, "Waiting to reprint still charged the silo.")
+
+	silo.materials.use_amount_mat(silo.materials.get_material_amount(iron) - iron_before, iron)
+	if(had_bluespace)
+		silo.materials.insert_amount_mat(had_bluespace, bluespace)

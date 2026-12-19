@@ -121,7 +121,9 @@
 /proc/amas_hull_cost(fault, turf/spot)
 	switch(fault)
 		if(AMAS_HULL_FLOOR)
-			// A lattice from rods, then a floor tile on top
+			// A lattice from rods, then a floor tile on top. A lattice already there only needs the tile.
+			if(spot && (locate(/obj/structure/lattice) in spot))
+				return list(/datum/material/iron = SHEET_MATERIAL_AMOUNT * 0.25)
 			return list(/datum/material/iron = SHEET_MATERIAL_AMOUNT * 0.75)
 		if(AMAS_HULL_WALL)
 			var/wall_type = SSamas.blueprint_walls[spot]
@@ -134,10 +136,12 @@
 			return list(/datum/material/iron = SHEET_MATERIAL_AMOUNT * 0.25)
 		if(AMAS_HULL_WINDOW)
 			// A grille from rods, and two sheets of glass, reinforced with rods for a reinforced window
+			// A grille still standing is not paid for again
 			var/window_type = SSamas.blueprint_windows[spot]
+			var/grille_iron = (spot && (locate(/obj/structure/grille) in spot)) ? 0 : SHEET_MATERIAL_AMOUNT
 			if(ispath(window_type, /obj/structure/window/reinforced))
-				return list(/datum/material/iron = SHEET_MATERIAL_AMOUNT * 2, /datum/material/glass = SHEET_MATERIAL_AMOUNT * 2)
-			return list(/datum/material/iron = SHEET_MATERIAL_AMOUNT, /datum/material/glass = SHEET_MATERIAL_AMOUNT * 2)
+				return list(/datum/material/iron = grille_iron + SHEET_MATERIAL_AMOUNT, /datum/material/glass = SHEET_MATERIAL_AMOUNT * 2)
+			return grille_iron ? list(/datum/material/iron = grille_iron, /datum/material/glass = SHEET_MATERIAL_AMOUNT * 2) : list(/datum/material/glass = SHEET_MATERIAL_AMOUNT * 2)
 	return list()
 
 /// Whether the station's ore silo holds these materials
@@ -150,7 +154,11 @@
 			return FALSE
 	return TRUE
 
-/// Takes materials out of the station's ore silo for AMAS work, with a line in the silo log. Returns TRUE if it could pay.
+/**
+ * Takes materials out of the station's ore silo for AMAS work, with a line in the silo log. Returns TRUE if it paid.
+ * The log names the unit (from its ID, like anyone at a lathe) and its department, so every sheet AMAS spends can be
+ * traced to who spent it. It pays all or nothing: if any material cannot be taken, what was taken goes back.
+ */
 /proc/amas_silo_pay(list/mats, noun, mob/living/worker)
 	if(!amas_silo_has(mats))
 		return FALSE
@@ -158,11 +166,35 @@
 	var/list/paid = list()
 	for(var/mat_type in mats)
 		var/datum/material/mat = SSmaterials.get_material(mat_type)
-		silo.materials.use_amount_mat(mats[mat_type], mat)
-		paid[mat] = -mats[mat_type]
+		var/taken = silo.materials.use_amount_mat(mats[mat_type], mat)
+		if(taken < OPTIMAL_COST(mats[mat_type]))
+			// Put back what this one and the ones before it took, and charge nothing
+			if(taken)
+				silo.materials.insert_amount_mat(taken, mat)
+			for(var/datum/material/refunded as anything in paid)
+				silo.materials.insert_amount_mat(-paid[refunded], refunded)
+			log_game("AMAS: [worker ? worker.real_name : "AMAS"] could not pay the silo for [noun]: short of [mat.name].")
+			return FALSE
+		paid[mat] = -taken
+	var/datum/amas_brain/brain = worker && SSamas.brain_of(worker)
+	var/department = brain?.department
 	var/alist/user_data = worker ? ID_DATA(worker) : alist("name" = "AMAS")
-	silo.silo_log(silo, "used", 1, noun, paid, user_data)
+	silo.silo_log(silo, "used", 1, (department && department != DEPARTMENT_UNASSIGNED) ? "[noun] ([department])" : noun, paid, user_data)
+	brain?.note_silo_spend(noun, paid)
 	return TRUE
+
+/datum/amas_brain
+	/// What this unit took from the silo this shift, by what it was for: a list of times and sheets
+	var/list/silo_spending = list()
+
+/// Keeps a running total of a unit's silo spending, for the control panel and the logs
+/datum/amas_brain/proc/note_silo_spend(noun, list/paid)
+	var/sheets = 0
+	for(var/datum/material/mat as anything in paid)
+		sheets += -paid[mat] / SHEET_MATERIAL_AMOUNT
+	var/list/entry = silo_spending[noun] || list(0, 0)
+	silo_spending[noun] = list(entry[1] + 1, entry[2] + sheets)
+	log_activity("Paid the ore silo [round(sheets, 0.01)] sheet\s for [noun].")
 
 /// The fire alarms going off in the rooms a blast hit, that a unit can reset because the room holds air again
 /proc/amas_blast_alarms(turf/epicenter, reach)

@@ -44,6 +44,12 @@
 			)
 	return list()
 
+/datum/amas_brain
+	/// No new RCD before this, so a lost one is not printed over and over
+	var/rcd_reprint_at = 0
+	/// The same for the holofan projector
+	var/holofan_reprint_at = 0
+
 /**
  * Gets the engineer the gear the station can make, printing what it lacks and paying the ore silo for it.
  * Returns the tier of tools it ends up with. Cyborgs get the station's tier with nothing to print.
@@ -54,8 +60,12 @@
 		return tier
 	var/obj/item/construction/rcd/rcd = locate() in body.get_all_contents()
 	if(tier >= AMAS_TOOLS_RCD && isnull(rcd))
+		// One that went missing soon after it was printed is not printed again straight away: someone may bring it back
+		if(world.time < rcd_reprint_at)
+			return AMAS_TOOLS_HAND
 		if(!amas_silo_pay(amas_gear_cost(AMAS_TOOLS_RCD), "RCD for [body.real_name]", body))
 			return AMAS_TOOLS_HAND
+		rcd_reprint_at = world.time + AMAS_GEAR_REPRINT_WAIT
 		rcd = new /obj/item/construction/rcd/loaded(body)
 		stow_gear(rcd)
 		log_activity("Printed an RCD at the lathe.")
@@ -66,8 +76,9 @@
 			return AMAS_TOOLS_RCD
 		rcd.install_upgrade(new /obj/item/rcd_upgrade/silo_link(body), body)
 		log_activity("Fitted the silo link upgrade to its RCD.")
-	if(amas_station_researched(/datum/design/holosignatmos) && isnull(locate(/obj/item/holosign_creator/atmos) in body.get_all_contents()))
+	if(world.time >= holofan_reprint_at && amas_station_researched(/datum/design/holosignatmos) && isnull(locate(/obj/item/holosign_creator/atmos) in body.get_all_contents()))
 		if(amas_silo_pay(amas_gear_cost("holofan"), "holofan projector for [body.real_name]", body))
+			holofan_reprint_at = world.time + AMAS_GEAR_REPRINT_WAIT
 			stow_gear(new /obj/item/holosign_creator/atmos(body))
 			log_activity("Printed an atmos holofan projector at the lathe.")
 	return (rcd.construction_upgrades & RCD_UPGRADE_SILO_LINK) ? AMAS_TOOLS_SILO_RCD : AMAS_TOOLS_RCD
