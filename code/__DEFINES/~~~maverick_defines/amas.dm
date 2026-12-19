@@ -860,3 +860,13 @@
 #define AMAS_MINER_TENDRIL_RANGE 25
 /// A mining unit only goes after a tendril with at least this fraction of its health
 #define AMAS_MINER_TENDRIL_HEALTH 0.8
+/// A box reflector in the engineers' emitter room plan
+#define AMAS_ENGINE_SLOT_BOX "box"
+/// An emitter in the engineers' emitter room plan
+#define AMAS_ENGINE_SLOT_EMITTER "emitter"
+/// The most emitters the engineers plan a room for
+#define AMAS_ENGINE_PLAN_MAX 10
+/// The most tiles set aside against the walls for spare reflectors and emitters
+#define AMAS_ENGINE_STORAGE_MAX 16
+/// How long after printing an emitter for the engine the engineers wait before printing another
+#define AMAS_ENGINE_PRINT_WAIT (5 MINUTES)

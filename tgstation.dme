@@ -10886,6 +10886,7 @@
 #include "modular_~maverick\code\modules\amas\brains\engineering.dm"
 #include "modular_~maverick\code\modules\amas\brains\engineering_canary.dm"
 #include "modular_~maverick\code\modules\amas\brains\engineering_damage.dm"
+#include "modular_~maverick\code\modules\amas\brains\engineering_engine_plan.dm"
 #include "modular_~maverick\code\modules\amas\brains\engineering_hull.dm"
 #include "modular_~maverick\code\modules\amas\brains\engineering_power.dm"
 #include "modular_~maverick\code\modules\amas\brains\engineering_repairs.dm"
