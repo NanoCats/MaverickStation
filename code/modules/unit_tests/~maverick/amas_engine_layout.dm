@@ -139,7 +139,16 @@
 	// spare reflector stacked against a wall
 	var/datum/amas_engine_plan/plan = SSamas.engine_plan
 	TEST_ASSERT_NOTNULL(plan, "The engineers set the engine up without a plan for the emitter room.")
-	TEST_NOTICE(src, "Plan: [plan.describe()]. [jointext(plan.notes, " | ")]. Storage: [length(plan.storage)] tiles.")
+	var/list/room_now = list()
+	for(var/atom/movable/thing in range(AMAS_ENGINE_RANGE, crystal))
+		if(istype(thing, /obj/structure/reflector) || istype(thing, /obj/machinery/power/emitter))
+			var/obj/structure/reflector/as_reflector = thing
+			var/angle = istype(as_reflector) ? "[as_reflector.rotation_angle]" : dir2text(thing.dir)
+			room_now += "[thing.type] [thing.x],[thing.y] [angle][thing.anchored ? " bolted" : ""]"
+	var/list/storage_where = list()
+	for(var/turf/spot as anything in plan.storage)
+		storage_where += "[spot.x],[spot.y]"
+	TEST_NOTICE(src, "Plan: [plan.describe()]. [jointext(plan.notes, " | ")]. Storage: [jointext(storage_where, " ")]. Room now: [jointext(room_now, "; ")]")
 	var/list/unbuilt = list()
 	for(var/datum/amas_engine_slot/slot as anything in plan.slots)
 		if(slot.kind == AMAS_ENGINE_SLOT_BOX && !slot.built())
