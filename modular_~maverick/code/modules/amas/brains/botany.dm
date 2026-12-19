@@ -61,6 +61,9 @@
 /// Whether the bag has room for a whole harvest. A harvest that does not fit lands on the floor and stays there.
 /datum/amas_brain/botany/proc/bag_has_room(room = AMAS_BOTANY_HARVEST_ROOM)
 	var/obj/item/storage/bag/plants/bag = get_bag()
+	// No bag yet, like right after losing it: setup_body hands out a new one, harvests wait for it
+	if(isnull(bag))
+		return FALSE
 	return length(bag.contents) + room <= bag.atom_storage.max_slots
 
 /// The produce in the bag, waiting to go to the kitchen
@@ -753,6 +756,8 @@ GLOBAL_LIST_INIT(amas_crop_words, list(
 	if(!istype(botanist))
 		return
 	var/obj/item/storage/bag/plants/bag = botanist.get_bag()
+	if(!bag)
+		return
 	var/bagged = 0
 	for(var/obj/item/food/grown/produce in range(1, worker))
 		if(!needs_job(produce))
@@ -918,6 +923,8 @@ GLOBAL_LIST_INIT(amas_crop_words, list(
 		return
 	var/datum/amas_brain/botany/botanist = brain
 	var/obj/item/storage/bag/plants/bag = botanist.get_bag()
+	if(!bag)
+		return
 	var/loaded = 0
 	if(istype(target, /obj/machinery/smartfridge))
 		var/obj/machinery/smartfridge/fridge = target
