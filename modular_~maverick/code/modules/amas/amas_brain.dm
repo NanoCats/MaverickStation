@@ -118,6 +118,8 @@
 	RegisterSignal(body, COMSIG_ATOM_EXAMINE, PROC_REF(on_body_examined))
 	START_PROCESSING(SSprocessing, src)
 	give_body_hud()
+	if(built_in_suit && ishuman(body))
+		amas_give_built_in_suit(body, built_in_suit)
 	setup_body()
 	log_activity("Online. [assignment ? "Assigned to [LOWER_TEXT(assignment.name)]." : "No assignment."]")
 

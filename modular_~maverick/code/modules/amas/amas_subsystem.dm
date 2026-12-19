@@ -77,6 +77,7 @@ SUBSYSTEM_DEF(amas)
 		watchdog.evaluate()
 	keep_headcounts()
 	keep_unit_headcounts()
+	keep_standing_units()
 	check_lock_ons()
 	check_waves()
 	prune_hit_ledger()
@@ -124,6 +125,8 @@ SUBSYSTEM_DEF(amas)
 		return
 	roundstart_staffing_done = TRUE
 	amas_note_armory_layout()
+	// The standing borgs go to their posts first, so the staffing below adds the automatons beside them
+	keep_standing_units()
 	for(var/watchdog_type in watchdogs)
 		var/datum/amas_watchdog/watchdog = watchdogs[watchdog_type]
 		if(!watchdog.roundstart_staffing)
@@ -150,7 +153,8 @@ SUBSYSTEM_DEF(amas)
 	var/turf/spot = amas_roundstart_spot(job)
 	if(isnull(spot))
 		return dispatch_body(watchdog)
-	var/want_unit = prob(watchdog.unit_chance)
+	// With a standing borg already on the work, the next body is an automaton beside it
+	var/want_unit = !watchdog.has_standing_unit() && prob(watchdog.unit_chance)
 	var/mob/living/body = want_unit ? (place_roundstart_unit(watchdog, spot) || place_roundstart_automaton(watchdog, job, spot)) : (place_roundstart_automaton(watchdog, job, spot) || place_roundstart_unit(watchdog, spot))
 	note_body_choice(watchdog, want_unit, body)
 	return body || dispatch_body(watchdog)
@@ -327,7 +331,8 @@ SUBSYSTEM_DEF(amas)
 
 /// Sends a cyborg or an automaton for the watchdog, picking by its unit_chance and falling back to the other. Returns the body, or null.
 /datum/controller/subsystem/amas/proc/dispatch_body(datum/amas_watchdog/watchdog)
-	var/want_unit = prob(watchdog.unit_chance)
+	// With a standing borg already on the work, the next body is an automaton beside it
+	var/want_unit = !watchdog.has_standing_unit() && prob(watchdog.unit_chance)
 	var/mob/living/body = want_unit ? (dispatch_unit(watchdog, wait = TRUE) || dispatch_automaton(watchdog)) : (dispatch_automaton(watchdog) || dispatch_unit(watchdog, wait = TRUE))
 	note_body_choice(watchdog, want_unit, body)
 	return body

@@ -309,8 +309,8 @@
 	var/datum/amas_engine_plan/engine_plan
 	/// Set when the engine already had emitters on the crystal the first time we looked, so it was set up by hand and we leave it be
 	var/engine_plan_skipped = FALSE
-	/// Whether engineers may spend silo diamonds on new box reflectors to grow the plan
-	var/engine_build_boxes = FALSE
+	/// Whether engineers may spend silo diamonds on new box reflectors to grow the plan. Aeri's call, Dec 19: yes.
+	var/engine_build_boxes = TRUE
 	/// Emitters we printed for the engine, which may still be on their way there from the lathe
 	var/list/engine_printed = list()
 
@@ -435,7 +435,14 @@
 	var/list/used = list()
 	amas_beam_tiles(amas_aimed_emitters(crystal), crystal, used)
 	var/obj/structure/reflector/box/best
+	var/list/boxes = list()
 	for(var/obj/structure/reflector/box/box in range(AMAS_ENGINE_RANGE, get_turf(crystal)))
+		boxes += box
+	// One we printed may still sit by the lathe, out across the station
+	for(var/obj/structure/reflector/box/printed in SSamas.engine_printed)
+		if(!QDELETED(printed) && printed.z == crystal.z)
+			boxes |= printed
+	for(var/obj/structure/reflector/box/box as anything in boxes)
 		if(box.admin || !box.can_rotate || !box.finished || used[box] || (!amas_in_engine(box) && !SSamas.engine_printed[box]))
 			continue
 		var/datum/amas_engine_slot/slot = slot_spots[get_turf(box)]
