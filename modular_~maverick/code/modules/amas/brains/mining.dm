@@ -1,0 +1,1210 @@
+#define TRIP_OUTBOUND 1
+#define TRIP_MINING 2
+#define TRIP_INBOUND 3
+#define TRIP_DONE 4
+
+#define TRAVEL_WAIT 1
+#define TRAVEL_BOARD 2
+#define TRAVEL_SEND 3
+#define TRAVEL_DISEMBARK 4
+
+/// The shuttle id and dock ids mining units travel with
+#define AMAS_MINING_SHUTTLE "mining"
+#define AMAS_MINING_HOME_DOCK "mining_home"
+#define AMAS_MINING_AWAY_DOCK "mining_away"
+
+/**
+ * The mining cyborg: rides the mining shuttle to lavaland, digs ore near the outpost and brings it home to the ore redemption machine.
+ *
+ * It recharges before every trip, since there are no chargers on lavaland, and comes home early when its cell runs low,
+ * when it is hurt or when its satchel is full, and it waits out ash storms indoors at the outpost. It strip mines: it drills the
+ * closest rock, and plain rock sometimes turns up ore as well. It keeps its distance from other miners so two never share a tunnel.
+ * It hunts lavaland fauna that comes near, shooting from range and backing off while its kinetic accelerator recharges,
+ * and spends the mining points its ore earns on modkits for that accelerator at the mining order console.
+ *
+ * Shaft miner automatons run the same brain and carry a kinetic accelerator of their own.
+ */
+/datum/amas_brain/mining
+	name = "Mining unit"
+	department = DEPARTMENT_CARGO
+	task_types = list(
+		/datum/amas_task/recharge/before_trip,
+		/datum/amas_task/deliver_ore,
+		/datum/amas_task/deliver_chest,
+		/datum/amas_task/upgrade_kinetic_gun,
+		/datum/amas_task/mining_trip,
+		/datum/amas_task/patrol,
+	)
+	/// Creatures that hit us lately, as weakref to the world.time of the last hit
+	var/list/grudges = list()
+	/// When this lavaland stay began, kept across tasks so an interrupted dig does not restart the clock
+	var/lavaland_since
+	/// The last creature we logged backing off from, so it is logged once
+	var/datum/weakref/last_logged_threat
+	/// The rock we are drilling now, so other miners keep away from it
+	var/turf/closed/mineral/digging_at
+	/// Mining points our delivered ore earned, waiting to be spent on modkits
+	var/mining_points = 0
+	/// world.time we may set out for lavaland again after a trip that ended badly
+	var/next_trip_at = 0
+	/// Ore handed in at the redemption machine this round
+	var/ore_delivered = 0
+	/// Trips to lavaland and back this round
+	var/trips_done = 0
+	/// Why the last trip ended
+	var/last_return_reason
+	/// The last creature we logged going after, so it is logged once
+	var/datum/weakref/last_logged_prey
+
+/datum/amas_brain/mining/Destroy()
+	grudges = null
+	last_logged_threat = null
+	last_logged_prey = null
+	digging_at = null
+	return ..()
+
+/datum/amas_brain/mining/setup_body()
+	. = ..()
+	if(iscyborg(body))
+		tag_gps()
+		return
+	var/mob/living/carbon/human/miner = body
+	if(!istype(miner) || locate(/obj/item/gun/energy/recharge/kinetic_accelerator) in miner.get_all_contents())
+		return
+	var/obj/item/gun/energy/recharge/kinetic_accelerator/gun = new(miner)
+	var/obj/item/pack = miner.back
+	if(!pack?.atom_storage?.attempt_insert(gun, miner, messages = FALSE) && !miner.put_in_hands(gun))
+		gun.forceMove(miner.drop_location())
+
+/**
+ * A mining cyborg's built in GPS goes on under its own name, like MINE-687, so the crew can find it on the map
+ * the way they find each other.
+ */
+/datum/amas_brain/mining/proc/tag_gps()
+	var/mob/living/silicon/robot/unit = body
+	var/obj/item/gps/gps = locate() in unit.model?.modules
+	if(isnull(gps))
+		return
+	var/datum/component/gps/item/signal = gps.GetComponent(/datum/component/gps/item)
+	if(isnull(signal))
+		return
+	var/tag = replacetext(unit.real_name, "AMAS ", "")
+	signal.gpstag = tag
+	signal.tracking = TRUE
+	gps.name = "[initial(gps.name)] ([tag])"
+
+/// Remembers what hit us, so we fight back and back off from it
+/datum/amas_brain/mining/on_body_attacked(datum/source, atom/attacker, attack_flags)
+	. = ..()
+	if(!isliving(attacker) || attacker == body)
+		return
+	var/datum/weakref/attacker_ref = WEAKREF(attacker)
+	if(isnull(grudges[attacker_ref]))
+		log_activity("Attacked by [attacker].")
+	grudges[attacker_ref] = world.time
+
+/// Whether a creature is wildlife: a mob run by the game, not by a player
+/proc/amas_is_wildlife(mob/living/creature)
+	if(creature.client || creature.mind)
+		return FALSE
+	// A monkey run by its own AI is an animal, not a suspect. It gets put down if it turns on people, not booked.
+	if(ismonkey(creature) && creature.ai_controller)
+		return TRUE
+	return isbasicmob(creature) || isanimal(creature)
+
+/// Whether a creature is put down rather than booked: wildlife, or a monster even with a player behind it
+/proc/amas_is_creature(mob/living/creature)
+	return amas_is_wildlife(creature) || !isnull(amas_monster_of(creature))
+
+/// Whether we fight this wildlife: it hit us lately, it has picked us as its target, or it is lavaland fauna close enough to hunt
+/datum/amas_brain/mining/proc/is_threat(mob/living/creature)
+	if(creature.stat == DEAD || !amas_is_wildlife(creature))
+		return FALSE
+	var/hit_at = grudges[WEAKREF(creature)]
+	if(hit_at && world.time - hit_at < AMAS_MINER_GRUDGE_TIME)
+		return TRUE
+	if(creature.ai_controller?.blackboard[BB_CURRENT_TARGET] == body)
+		return TRUE
+	return is_prey(creature)
+
+/// Whether a creature is lavaland fauna we go after before it comes for us: mining wildlife close by on lavaland, but never a megafauna
+/datum/amas_brain/mining/proc/is_prey(mob/living/creature)
+	if(creature.stat == DEAD || !amas_is_wildlife(creature) || !is_mining_level(body.z))
+		return FALSE
+	if(!creature.has_faction(FACTION_MINING) || istype(creature, /mob/living/simple_animal/hostile/megafauna))
+		return FALSE
+	return get_dist(body, creature) <= AMAS_MINER_HUNT_RANGE
+
+/// Where the other miners on our level are and the rocks they are drilling, so we dig somewhere else
+/datum/amas_brain/mining/proc/other_miner_spots()
+	. = list()
+	for(var/datum/amas_brain/mining/other in SSamas.all_brains())
+		if(other == src || QDELETED(other.body) || other.body.stat == DEAD || other.body.z != body.z)
+			continue
+		. += get_turf(other.body)
+		if(other.digging_at)
+			. += other.digging_at
+
+/// Whether a creature hit us in the last few seconds
+/datum/amas_brain/mining/proc/hit_us_just_now(mob/living/creature)
+	var/hit_at = grudges[WEAKREF(creature)]
+	return hit_at && world.time - hit_at < 5 SECONDS
+
+/// The closest wildlife in sight that means us harm, or null
+/datum/amas_brain/mining/proc/closest_threat()
+	var/mob/living/closest
+	var/closest_distance = INFINITY
+	for(var/mob/living/creature in oview(AMAS_MINER_WATCH_RANGE, body))
+		if(!is_threat(creature))
+			continue
+		var/distance = get_dist(body, creature)
+		if(distance < closest_distance)
+			closest_distance = distance
+			closest = creature
+	return closest
+
+/// The kinetic accelerator we fight with. An automaton takes it in hand.
+/datum/amas_brain/mining/proc/get_kinetic_gun()
+	if(iscyborg(body))
+		var/mob/living/silicon/robot/unit = body
+		return locate(/obj/item/gun/energy/recharge/kinetic_accelerator) in unit.model?.modules
+	var/obj/item/gun/energy/recharge/kinetic_accelerator/gun = locate() in body.held_items
+	if(gun)
+		return gun
+	gun = locate() in body.get_all_contents()
+	if(isnull(gun) || !body.put_in_hands(gun))
+		return null
+	return gun
+
+/// Fires the kinetic accelerator at a threat once our reflexes allow. Returns TRUE if it fires now or very soon.
+/datum/amas_brain/mining/proc/shoot_at(mob/living/threat)
+	var/hit_at = grudges[WEAKREF(threat)]
+	var/defending = (hit_at && world.time - hit_at < AMAS_MINER_GRUDGE_TIME) || threat.ai_controller?.blackboard[BB_CURRENT_TARGET] == body
+	return shoot_with(get_kinetic_gun(), threat, defending ? "(AMAS mining unit defending itself)" : "(AMAS mining unit hunting fauna)")
+
+/**
+ * Whether a creature can hurt us at all: something with no attack of its own, like a goldworm, is only ever prey.
+ * A creature that shoots counts, whatever its claws do.
+ */
+/proc/amas_fauna_can_hurt(mob/living/creature)
+	if(creature.GetComponent(/datum/component/ranged_attacks))
+		return TRUE
+	if(isbasicmob(creature))
+		var/mob/living/basic/basic = creature
+		return basic.melee_damage_upper > 0
+	if(istype(creature, /mob/living/simple_animal/hostile))
+		var/mob/living/simple_animal/hostile/hostile = creature
+		return hostile.ranged || hostile.melee_damage_upper > 0
+	return TRUE
+
+/// How hard a creature hits in melee
+/proc/amas_fauna_melee(mob/living/creature)
+	if(isbasicmob(creature))
+		var/mob/living/basic/basic = creature
+		return basic.melee_damage_upper
+	if(isanimal(creature))
+		var/mob/living/simple_animal/animal = creature
+		return animal.melee_damage_upper
+	return 0
+
+/**
+ * Whether we step back from a creature, the way a good miner fights: never from something that cannot hurt us,
+ * and not from an ordinary creature while we are in good shape, since a mining unit is built and allowed to fight.
+ * We kite a heavy hitter like a goliath while the accelerator charges, and give ground to anything once we are hurt.
+ */
+/datum/amas_brain/mining/proc/should_back_off_from(mob/living/threat, distance, fired)
+	if(!amas_fauna_can_hurt(threat))
+		return FALSE
+	var/hurt = body.health < body.maxHealth * AMAS_MINER_STAND_HEALTH
+	if(distance <= AMAS_MINER_BACKOFF_RANGE && !fired)
+		return hurt || amas_fauna_melee(threat) >= AMAS_MINER_HEAVY_HITTER
+	// Shot at from further than we can shoot back: close in, unless we are hurt
+	if(distance > AMAS_MINER_FIRE_RANGE && hit_us_just_now(threat))
+		return hurt
+	return FALSE
+
+/// A safer tile nearby to back off to: away from the threat and, where we can, toward the outpost
+/datum/amas_brain/mining/proc/find_retreat_spot(mob/living/threat)
+	var/obj/docking_port/stationary/outpost = amas_find_dock(AMAS_MINING_AWAY_DOCK)
+	var/threat_distance = get_dist(body, threat)
+	var/turf/best
+	var/best_score = -INFINITY
+	for(var/turf/open/spot in RANGE_TURFS(AMAS_MINER_RETREAT_RANGE, get_turf(body)))
+		var/distance = get_dist(spot, threat)
+		if(distance <= threat_distance || spot.is_blocked_turf() || !amas_turf_is_safe(spot, body) || !is_reachable(spot))
+			continue
+		var/score = distance * 3 - get_dist(body, spot)
+		if(outpost?.z == spot.z)
+			score -= get_dist(spot, outpost)
+		if(score > best_score)
+			best_score = score
+			best = spot
+	return best
+
+/// A storm that hurts anyone caught outside, coming or raging on a level, or null
+/proc/amas_storm_on_level(z_level)
+	for(var/datum/weather/storm as anything in SSweather.processing)
+		if(!(storm.weather_flags & WEATHER_MOBS) || storm.stage >= WIND_DOWN_STAGE)
+			continue
+		if(z_level in storm.impacted_z_levels)
+			return storm
+	return null
+
+/// The ore satchel the body carries
+/datum/amas_brain/proc/get_ore_satchel()
+	if(iscyborg(body))
+		var/mob/living/silicon/robot/unit = body
+		return locate(/obj/item/storage/bag/ore) in unit.model?.modules
+	return locate(/obj/item/storage/bag/ore) in body.get_all_contents()
+
+/// How much ore the body carries
+/datum/amas_brain/proc/get_ore_load()
+	var/obj/item/storage/bag/ore/satchel = get_ore_satchel()
+	if(isnull(satchel))
+		return 0
+	var/total = 0
+	for(var/obj/item/stack/ore/ore in satchel.contents)
+		total += ore.amount
+	return total
+
+/// The station's mining shuttle, or null on maps without one. Unlike SSshuttle.getShuttle() this does not warn when it is missing.
+/proc/amas_mining_shuttle()
+	for(var/obj/docking_port/mobile/port as anything in SSshuttle.mobile_docking_ports)
+		if(port.shuttle_id == AMAS_MINING_SHUTTLE)
+			return port
+	return null
+
+/// A stationary dock by id, or null
+/proc/amas_find_dock(dock_id)
+	for(var/obj/docking_port/stationary/port as anything in SSshuttle.stationary_docking_ports)
+		if(port.shuttle_id == dock_id)
+			return port
+	return null
+
+/// Whether an AMAS body can walk across this turf without falling in or burning: no open lava and no chasms
+/proc/amas_turf_is_safe(turf/checked, mob/living/walker)
+	if(islava(checked))
+		var/turf/open/lava/lava = checked
+		if(!lava.is_safe())
+			return FALSE
+	return checked.can_cross_safely(walker)
+
+/**
+ * A cyborg sits in a charger until it is nearly full before a lavaland trip.
+ * There are no chargers on lavaland, so it starts each trip with plenty of charge.
+ */
+/datum/amas_task/recharge/before_trip
+	start_below = AMAS_MINER_START_CHARGE
+
+/**
+ * Empties the ore satchel into the ore redemption machine, which smelts it into the station's ore silo.
+ */
+/datum/amas_task/deliver_ore
+	name = "Delivering ore"
+	work_time = 2 SECONDS
+	shared_target = TRUE
+
+/datum/amas_task/deliver_ore/get_candidates()
+	return SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/mineral/ore_redemption)
+
+/datum/amas_task/deliver_ore/pick_target()
+	if(!brain.get_ore_load())
+		return FALSE
+	return ..()
+
+/datum/amas_task/deliver_ore/needs_job(obj/machinery/mineral/ore_redemption/redemption)
+	return redemption.is_operational && !redemption.panel_open && brain.get_ore_load() > 0
+
+/datum/amas_task/deliver_ore/describe()
+	return "delivering ore to [get_area_name(target, TRUE)]"
+
+/datum/amas_task/deliver_ore/start_job(mob/living/worker)
+	worker.visible_message(span_notice("[worker] starts emptying [worker.p_their()] ore satchel into [target]."))
+
+/datum/amas_task/deliver_ore/do_job(mob/living/worker)
+	var/obj/machinery/mineral/ore_redemption/redemption = target
+	var/obj/item/storage/bag/ore/satchel = brain.get_ore_satchel()
+	if(isnull(satchel))
+		return
+	var/load = brain.get_ore_load()
+	var/points_before = redemption.points
+	satchel.melee_attack_chain(worker, redemption)
+	var/delivered = load - brain.get_ore_load()
+	if(delivered <= 0)
+		return
+	worker.visible_message(span_notice("[worker] empties [worker.p_their()] ore satchel into [redemption]."))
+	brain.log_activity("Delivered [delivered] ore to [get_area_name(redemption, TRUE)].")
+	brain.note_progress("Delivered [delivered] ore")
+	// Claim the points our own ore earned, the way a miner swipes their ID, to spend on accelerator upgrades
+	var/datum/amas_brain/mining/miner = brain
+	var/earned = round(redemption.points - points_before)
+	if(istype(miner))
+		miner.ore_delivered += delivered
+	if(istype(miner) && earned > 0)
+		redemption.points -= earned
+		miner.mining_points += earned
+		brain.log_activity("Claimed [earned] mining points, [miner.mining_points] saved.")
+	log_game("AMAS: [worker.real_name] delivered [delivered] ore to [redemption] at [AREACOORD(redemption)].")
+
+/obj/structure/closet/crate/necropolis
+	/// Set once a mining unit has taken this chest in tow or brought it home, so no other unit goes for it
+	var/amas_claimed = FALSE
+
+/**
+ * Drags a tendril's chest brought back from lavaland to the mining office, by the ore redemption machine, and leaves
+ * it there unopened for the crew. What is inside is theirs to find.
+ */
+/datum/amas_task/deliver_chest
+	name = "Delivering a necropolis chest"
+	work_time = 1 SECONDS
+	shared_target = TRUE
+
+/datum/amas_task/deliver_chest/get_candidates()
+	return SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/mineral/ore_redemption)
+
+/datum/amas_task/deliver_chest/pick_target()
+	if(!istype(brain.body.pulling, /obj/structure/closet/crate/necropolis) || !is_station_level(brain.body.z))
+		return FALSE
+	return ..()
+
+/datum/amas_task/deliver_chest/needs_job(obj/machinery/mineral/ore_redemption/redemption)
+	return is_station_level(redemption.z) && istype(brain.body.pulling, /obj/structure/closet/crate/necropolis)
+
+/datum/amas_task/deliver_chest/still_needed()
+	return ..() && istype(brain.body.pulling, /obj/structure/closet/crate/necropolis)
+
+/datum/amas_task/deliver_chest/describe()
+	return "bringing a necropolis chest to [get_area_name(target, TRUE)]"
+
+/datum/amas_task/deliver_chest/do_job(mob/living/worker)
+	var/obj/structure/closet/crate/necropolis/chest = worker.pulling
+	if(!istype(chest))
+		return
+	worker.stop_pulling()
+	worker.visible_message(span_notice("[worker] leaves [chest] by [target]."))
+	worker.say("Necropolis chest recovered from lavaland. Left unopened in [get_area_name(target, TRUE)].")
+	brain.log_activity("Brought [chest] home to [get_area_name(target, TRUE)].")
+	brain.note_progress("Brought a necropolis chest home")
+	log_game("AMAS: [worker.real_name] brought [chest] from lavaland to [AREACOORD(chest)].")
+
+/// The modkits a mining unit buys for its accelerator, in order, each with what it costs at the mining order console. It goes round again while there is room.
+/datum/amas_globals/var/list/miner_modkits = list(
+	/obj/item/borg/upgrade/modkit/damage = /datum/orderable_item/accelerator/damage::cost_per_order,
+	/obj/item/borg/upgrade/modkit/cooldown = /datum/orderable_item/accelerator/cooldown::cost_per_order,
+	/obj/item/borg/upgrade/modkit/range = /datum/orderable_item/accelerator/range::cost_per_order,
+)
+
+/// The next modkit this accelerator takes from the shopping list, or null when it has no room left for any
+/proc/amas_next_modkit(obj/item/gun/energy/recharge/kinetic_accelerator/gun)
+	if(isnull(gun))
+		return null
+	var/list/counts = list()
+	for(var/obj/item/borg/upgrade/modkit/kit as anything in gun.modkits)
+		counts[kit.type] = (counts[kit.type] || 0) + 1
+	// The kind we have fewest of comes next, in list order on a tie
+	var/best_type
+	var/best_count = INFINITY
+	for(var/kit_type in GLOB.amas.miner_modkits)
+		var/obj/item/borg/upgrade/modkit/kit_path = kit_type
+		if(gun.get_remaining_mod_capacity() < initial(kit_path.cost) || is_type_in_list(kit_type, gun.disabled_modkits))
+			continue
+		var/have = counts[kit_type] || 0
+		if(have < best_count)
+			best_count = have
+			best_type = kit_type
+	return best_type
+
+/**
+ * Spends saved mining points on a modkit at the mining order console and fits it to the kinetic accelerator.
+ * The console normally ships its orders; the unit is only seen buying at the console and fitting the kit, and the points are really spent.
+ */
+/datum/amas_task/upgrade_kinetic_gun
+	name = "Upgrading the kinetic accelerator"
+	work_time = 4 SECONDS
+	shared_target = TRUE
+
+/datum/amas_task/upgrade_kinetic_gun/get_candidates()
+	var/datum/amas_brain/mining/miner = brain
+	if(!istype(miner))
+		return list()
+	var/kit_type = amas_next_modkit(miner.get_kinetic_gun())
+	if(isnull(kit_type) || miner.mining_points < GLOB.amas.miner_modkits[kit_type])
+		return list()
+	return SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/computer/order_console/mining)
+
+/datum/amas_task/upgrade_kinetic_gun/needs_job(obj/machinery/computer/order_console/mining/console)
+	return console.is_operational
+
+/datum/amas_task/upgrade_kinetic_gun/describe()
+	return "buying an accelerator modkit in [get_area_name(target, TRUE)]"
+
+/datum/amas_task/upgrade_kinetic_gun/start_job(mob/living/worker)
+	worker.visible_message(span_notice("[worker] taps through [target]."))
+
+/datum/amas_task/upgrade_kinetic_gun/do_job(mob/living/worker)
+	var/datum/amas_brain/mining/miner = brain
+	var/obj/item/gun/energy/recharge/kinetic_accelerator/gun = miner.get_kinetic_gun()
+	var/kit_type = amas_next_modkit(gun)
+	if(isnull(kit_type))
+		return
+	var/cost = GLOB.amas.miner_modkits[kit_type]
+	if(miner.mining_points < cost)
+		return
+	var/obj/item/borg/upgrade/modkit/kit = new kit_type(get_turf(worker))
+	if(!kit.install(gun, null, TRUE))
+		qdel(kit)
+		brain.log_activity("Could not fit [initial(kit.name)] to [gun].")
+		return
+	miner.mining_points -= cost
+	gun.update_appearance()
+	playsound(worker, 'sound/items/tools/screwdriver.ogg', 50, TRUE)
+	worker.visible_message(span_notice("[worker] buys \a [kit] at [target] and fits it to [gun]."))
+	brain.log_activity("Spent [cost] mining points on \a [kit] for [gun], [miner.mining_points] left.")
+	log_game("AMAS: [worker.real_name] bought [kit] for [cost] mining points at [AREACOORD(target)] and fitted it to [gun].")
+
+/**
+ * One trip to lavaland and back, in three legs.
+ *
+ * Out: call the mining shuttle if it is away, board it and send it to the outpost.
+ * Mining: drill ore near the outpost and pick it up, tunnelling through plain rock to reach ore that is buried.
+ * Home: board the shuttle again and send it back to the station. The ore is delivered by the delivery task afterwards.
+ *
+ * It uses the shuttle consoles like crew do, so the trip shows up in the shuttle logs, and it waits its turn while the shuttle is in use.
+ */
+/datum/amas_task/mining_trip
+	name = "Mining on lavaland"
+	continuous = TRUE
+	/// Which leg of the trip we are on
+	var/leg = TRIP_OUTBOUND
+	/// What to do once we reach the current travel target: wait, step aboard, or use the console
+	var/travel_action
+	/// The dock we are sending the shuttle to when travel_action is TRAVEL_SEND
+	var/send_to
+	/// The rock we are drilling, kept until it is gone so a timed dig always works on the same rock
+	var/turf/closed/mineral/dig_spot
+	/// The floor tile we drill dig_spot from
+	var/turf/dig_stand
+	/// When we reached lavaland
+	var/arrived_at
+	/// Set once the satchel refused more ore
+	var/satchel_full = FALSE
+	/// Why we are heading home, logged once
+	var/return_reason
+	/// What we last logged while travelling, so waiting is logged once
+	var/last_travel_note
+	/// When we started holding the shuttle for another miner on their way to it, or 0
+	var/holding_since = 0
+	/// Where we are backing off to from a threat
+	var/turf/retreat_spot
+	/// Whether we are waiting out a storm indoors
+	var/sheltering = FALSE
+	/// Set once the outpost's boulder line was looked at this trip, so a line someone switched off stays off
+	var/line_checked = FALSE
+	/// Parts of the boulder line we already tried to switch on this trip, so one without power is not tried forever
+	var/list/obj/machinery/line_tried = list()
+
+/datum/amas_task/mining_trip/Destroy()
+	dig_spot = null
+	dig_stand = null
+	line_tried = null
+	retreat_spot = null
+	return ..()
+
+/datum/amas_task/mining_trip/pick_target()
+	if(isnull(amas_mining_shuttle()) || isnull(amas_find_dock(AMAS_MINING_HOME_DOCK)) || isnull(amas_find_dock(AMAS_MINING_AWAY_DOCK)))
+		return FALSE
+	var/mob/living/body = brain.body
+	if(is_station_level(body.z))
+		if(brain.get_ore_load() >= AMAS_MINER_LOAD)
+			return FALSE
+		var/charge = brain.get_charge_percent()
+		if(!isnull(charge) && charge < AMAS_MINER_START_CHARGE)
+			return FALSE
+		// Setting out hurt would only bring us straight back, and so would going again right after a trip that found nothing
+		if(body.health < body.maxHealth * AMAS_MINER_RETURN_HEALTH)
+			return FALSE
+		var/datum/amas_brain/mining/miner = brain
+		if(istype(miner) && world.time < miner.next_trip_at)
+			return FALSE
+		// A storm is no reason to stay home: the trip takes a while and the outpost has a roof
+		leg = TRIP_OUTBOUND
+	else if(is_mining_level(body.z))
+		// A body left on lavaland, by a reset, an interrupted dig or a lost shuttle, picks up from where it is
+		leg = TRIP_MINING
+		arrived_at = get_lavaland_since()
+	else
+		leg = TRIP_INBOUND
+	update_target()
+	return !isnull(target)
+
+/datum/amas_task/mining_trip/still_needed()
+	if(leg == TRIP_DONE)
+		return FALSE
+	update_target()
+	if(leg != TRIP_DONE && is_mining_level(brain.body.z))
+		stay_safe()
+	return !isnull(target) && leg != TRIP_DONE
+
+/datum/amas_task/mining_trip/on_end(mob/living/worker)
+	var/datum/amas_brain/mining/miner = brain
+	if(istype(miner))
+		miner.digging_at = null
+
+/// A dig stops the moment anything hits us
+/datum/amas_task/mining_trip/can_keep_working()
+	var/datum/amas_brain/mining/miner = brain
+	if(!istype(miner))
+		return TRUE
+	return world.time - miner.last_hit_at > 1 SECONDS
+
+/// A trip runs long by design, but a trip that digs nothing and gets nowhere is stuck
+/datum/amas_task/mining_trip/watches_progress()
+	return TRUE
+
+/// Riding or waiting for the shuttle and sitting out a storm take as long as they take
+/datum/amas_task/mining_trip/is_waiting()
+	return sheltering || (leg != TRIP_MINING && travel_action == TRAVEL_WAIT)
+
+/datum/amas_task/mining_trip/action_key()
+	return "[leg]|[travel_action]|[send_to]|[REF(target)]"
+
+/// When this lavaland stay began. Only mining brains remember it across tasks.
+/datum/amas_task/mining_trip/proc/get_lavaland_since()
+	var/datum/amas_brain/mining/miner = brain
+	if(!istype(miner))
+		return world.time
+	if(isnull(miner.lavaland_since))
+		miner.lavaland_since = world.time
+	return miner.lavaland_since
+
+/**
+ * Keeps the miner out of trouble on lavaland.
+ *
+ * Wildlife that hit us or is coming for us gets shot once it is in range. While the accelerator recharges we back away
+ * from anything close, and we back out of reach of anything hitting us from further than we can shoot.
+ * Otherwise we stop digging and hold our ground until the threat is gone. On the way home we only shoot and keep walking.
+ */
+/datum/amas_task/mining_trip/proc/stay_safe()
+	var/datum/amas_brain/mining/miner = brain
+	if(!istype(miner))
+		return
+	// An accelerator only charges in hand, so an automaton carries it ready the whole time it is down here
+	miner.get_kinetic_gun()
+	var/mob/living/threat = miner.closest_threat()
+	if(isnull(threat))
+		return
+	var/distance = get_dist(miner.body, threat)
+	// We are in a fight: the combat indicator goes up
+	miner.last_fight_at = world.time
+	var/fired = FALSE
+	if(distance <= AMAS_MINER_FIRE_RANGE)
+		fired = miner.shoot_at(threat)
+	if(leg != TRIP_MINING)
+		return
+	work_time = 0
+	var/should_back_off = miner.should_back_off_from(threat, distance, fired)
+	var/turf/spot
+	if(should_back_off)
+		// Keep heading for the same spot while it still takes us away, so we do not dither
+		if(retreat_spot && get_turf(miner.body) != retreat_spot && get_dist(retreat_spot, threat) > distance)
+			spot = retreat_spot
+		else
+			spot = miner.find_retreat_spot(threat)
+	retreat_spot = spot
+	if(spot)
+		target = spot
+		var/datum/weakref/threat_ref = WEAKREF(threat)
+		if(miner.last_logged_threat != threat_ref)
+			miner.last_logged_threat = threat_ref
+			miner.log_activity("Backing off from [threat].")
+		miner.set_doing("Backing off from [threat] near the lavaland outpost ([miner.get_reason()])")
+		return
+	// Out of reach: go after it, whether we hunt it or it shoots at us from where it stands
+	if(distance > AMAS_MINER_FIRE_RANGE)
+		target = get_turf(threat)
+		var/datum/weakref/prey_ref = WEAKREF(threat)
+		if(miner.last_logged_prey != prey_ref)
+			miner.last_logged_prey = prey_ref
+			miner.log_activity("Going after [threat].")
+		miner.set_doing("Hunting [threat] near the lavaland outpost ([miner.get_reason()])")
+		return
+	// Hold our ground and face it
+	target = get_turf(miner.body)
+	miner.set_doing("Holding off [threat] near the lavaland outpost ([miner.get_reason()])")
+
+/datum/amas_task/mining_trip/describe()
+	switch(leg)
+		if(TRIP_OUTBOUND)
+			return "taking the mining shuttle to lavaland"
+		if(TRIP_MINING)
+			return "mining near the lavaland outpost, carrying [brain.get_ore_load()] ore"
+		if(TRIP_INBOUND)
+			return "taking the mining shuttle home with [brain.get_ore_load()] ore"
+	return "finishing a mining trip"
+
+/// Picks the target for the leg we are on, moving to the next leg when one is done
+/datum/amas_task/mining_trip/proc/update_target()
+	if(leg == TRIP_OUTBOUND)
+		if(!travel_toward(AMAS_MINING_AWAY_DOCK))
+			return
+		leg = TRIP_MINING
+		var/datum/amas_brain/mining/miner = brain
+		if(istype(miner))
+			miner.lavaland_since = null
+		arrived_at = get_lavaland_since()
+		brain.log_activity("Arrived at the lavaland outpost.")
+		brain.note_progress("Arrived at the lavaland outpost")
+	if(leg == TRIP_MINING)
+		var/reason = get_return_reason()
+		if(isnull(reason) && shelter_from_storm())
+			return
+		// A tendril's chest comes home with us, and we head home the moment we have it in tow
+		if(isnull(reason) && istype(brain.body.pulling, /obj/structure/closet/crate/necropolis))
+			reason = "bringing a necropolis chest home"
+		if(isnull(reason))
+			var/obj/structure/closet/crate/necropolis/chest = find_tendril_chest()
+			if(chest)
+				target = chest
+				work_time = 1 SECONDS
+				brain.set_doing("Fetching [chest] near the lavaland outpost ([brain.get_reason()])")
+				return
+			var/mob/living/basic/mining/tendril/tendril = find_tendril()
+			if(tendril)
+				target = get_turf(tendril)
+				work_time = 0
+				brain.set_doing("Going after [tendril] near the lavaland outpost ([brain.get_reason()])")
+				return
+		// The outpost's boulder line runs while we dig, so the boulders it pulls in get refined too
+		if(isnull(reason) && !line_checked)
+			var/obj/machinery/machine = boulder_line_to_start()
+			if(machine)
+				target = machine
+				work_time = 1 SECONDS
+				return
+			line_checked = TRUE
+		if(isnull(reason))
+			if(QDELETED(dig_spot) || !istype(dig_spot))
+				dig_spot = pick_dig_spot()
+				var/datum/amas_brain/mining/digger = brain
+				if(istype(digger))
+					digger.digging_at = dig_spot
+			if(dig_spot)
+				target = dig_spot
+				work_time = AMAS_MINER_DIG_TIME
+				return
+			reason = "no rock left in reach of the outpost"
+		return_reason = reason
+		brain.log_activity("Heading home: [reason].")
+		dig_spot = null
+		var/datum/amas_brain/mining/miner = brain
+		if(istype(miner))
+			miner.digging_at = null
+			if(reason == "damaged" || reason == "no rock left in reach of the outpost")
+				miner.next_trip_at = world.time + AMAS_MINER_TRIP_COOLDOWN
+		leg = TRIP_INBOUND
+	if(leg == TRIP_INBOUND)
+		if(!travel_toward(AMAS_MINING_HOME_DOCK))
+			if(isnull(target) && is_mining_level(brain.body.z))
+				// No console or shuttle we can use right now. Wait by the dock rather than wander off, and try again each tick.
+				var/obj/docking_port/stationary/outpost = amas_find_dock(AMAS_MINING_AWAY_DOCK)
+				if(outpost?.z == brain.body.z)
+					set_travel(get_turf(outpost), TRAVEL_WAIT, null, "Waiting at the outpost dock for a ride home")
+			return
+		brain.log_activity("Back on the station with [brain.get_ore_load()] ore.")
+		brain.note_progress("Back on the station with [brain.get_ore_load()] ore")
+		var/datum/amas_brain/mining/miner = brain
+		if(istype(miner))
+			miner.lavaland_since = null
+			miner.trips_done++
+			miner.last_return_reason = return_reason
+		leg = TRIP_DONE
+		target = null
+
+/**
+ * Waits out a storm indoors, the way miners duck into the outpost. Returns TRUE while sheltering.
+ *
+ * Ash storms come every few minutes and blow over in one or two, so heading home for one would end every trip early.
+ */
+/datum/amas_task/mining_trip/proc/shelter_from_storm()
+	var/datum/weather/storm = amas_storm_on_level(brain.body.z)
+	if(isnull(storm))
+		if(sheltering)
+			sheltering = FALSE
+			brain.log_activity("The storm blew over, back to work.")
+		return FALSE
+	var/turf/spot = get_turf(brain.body)
+	if(!(get_area(spot) in storm.impacted_areas))
+		target = spot
+	else
+		target = find_shelter(storm)
+		if(isnull(target))
+			return FALSE // Nowhere to hide: keep working and come home hurt if it comes to that
+	work_time = 0
+	dig_spot = null
+	if(!sheltering)
+		sheltering = TRUE
+		brain.log_activity("Sheltering from \the [storm.name] in the outpost.")
+		brain.body.say(brain.amas_line("storm"))
+	brain.set_doing("Sheltering from \the [storm.name] in the lavaland outpost ([brain.get_reason()])")
+	return TRUE
+
+/// The closest covered floor near the outpost that a storm does not reach, off the shuttle so it cannot fly away with us
+/datum/amas_task/mining_trip/proc/find_shelter(datum/weather/storm)
+	var/obj/docking_port/stationary/outpost = amas_find_dock(AMAS_MINING_AWAY_DOCK)
+	var/obj/docking_port/mobile/shuttle = amas_mining_shuttle()
+	var/mob/living/body = brain.body
+	var/turf/best
+	var/best_distance = INFINITY
+	var/turf/center = outpost?.z == body.z ? get_turf(outpost) : get_turf(body)
+	for(var/turf/open/spot in RANGE_TURFS(AMAS_MINER_RANGE, center))
+		var/area/place = get_area(spot)
+		if((place in storm.impacted_areas) || (shuttle && (place in shuttle.shuttle_areas)))
+			continue
+		if(spot.is_blocked_turf() || !amas_turf_is_safe(spot, body) || !brain.is_reachable(spot))
+			continue
+		// Never in a doorway or right by one: a miner standing in an airlock holds it open and lets the outpost's air out
+		if(amas_by_a_door(spot))
+			continue
+		var/distance = get_dist(body, spot)
+		if(distance < best_distance)
+			best_distance = distance
+			best = spot
+	return best
+
+/// Whether a tile has a door on it or next to it
+/proc/amas_by_a_door(turf/spot)
+	if(locate(/obj/machinery/door) in spot)
+		return TRUE
+	for(var/direction in GLOB.cardinals)
+		var/turf/next = get_step(spot, direction)
+		if(next && (locate(/obj/machinery/door/airlock) in next))
+			return TRUE
+	return FALSE
+
+/**
+ * Works out the next step toward a dock and points the target at it.
+ * Returns TRUE once we are there: on that dock's level, off the shuttle or on it while it sits at that dock.
+ */
+/datum/amas_task/mining_trip/proc/travel_toward(dock_id)
+	work_time = 0
+	var/mob/living/body = brain.body
+	var/obj/docking_port/mobile/shuttle = amas_mining_shuttle()
+	var/obj/docking_port/stationary/destination = amas_find_dock(dock_id)
+	if(isnull(shuttle) || isnull(destination))
+		target = null
+		return FALSE
+	var/docked_at = shuttle.getDockedId()
+	var/shuttle_idle = shuttle.mode == SHUTTLE_IDLE
+	var/aboard = (get_area(body) in shuttle.shuttle_areas)
+
+	if(body.z == destination.z && !aboard)
+		return TRUE
+
+	// Docked where we are going: arriving is not the same as getting off. Step off before the trip counts as done.
+	if(aboard && body.z == destination.z && docked_at == dock_id)
+		var/turf/exit = find_exit(shuttle, destination)
+		if(exit)
+			set_travel(exit, TRAVEL_DISEMBARK, null, "Getting off the mining shuttle")
+		else
+			// The dock's airlock is still cycling, or someone stands in the way: wait aboard and look again
+			set_travel(get_turf(body), TRAVEL_WAIT, null, "Waiting to get off the mining shuttle")
+		return FALSE
+
+	if(aboard)
+		if(shuttle_idle && docked_at != dock_id)
+			// Another miner on its way to catch the same ride: hold the shuttle a little for them, as a crewmate would
+			var/datum/amas_brain/mining/coming = miner_coming_aboard(shuttle, dock_id)
+			if(coming)
+				if(!holding_since)
+					holding_since = world.time
+				if(world.time - holding_since < AMAS_MINER_HOLD_SHUTTLE)
+					set_travel(get_turf(body), TRAVEL_WAIT, null, "Holding the mining shuttle for [coming.body.real_name]")
+					return FALSE
+			var/obj/machinery/computer/shuttle/console = find_console(onboard = TRUE)
+			if(console)
+				holding_since = 0
+				set_travel(console, TRAVEL_SEND, dock_id, "Sending the mining shuttle to [destination.name]")
+				return FALSE
+		// In transit or recharging: sit tight
+		set_travel(get_turf(body), TRAVEL_WAIT, null, "Riding the mining shuttle")
+		return FALSE
+
+	// We are on the wrong side and not aboard. Board if the shuttle is here, otherwise call it.
+	var/obj/docking_port/stationary/near_dock = get_dock_on_level(body.z)
+	if(isnull(near_dock))
+		target = null
+		return FALSE
+	if(docked_at == near_dock.shuttle_id)
+		var/turf/seat = find_seat(shuttle)
+		if(seat)
+			set_travel(seat, TRAVEL_BOARD, null, "Boarding the mining shuttle")
+			return FALSE
+	var/obj/machinery/computer/shuttle/console = find_console(onboard = FALSE, near = near_dock)
+	if(isnull(console))
+		target = null
+		return FALSE
+	if(shuttle_idle && docked_at != near_dock.shuttle_id)
+		set_travel(console, TRAVEL_SEND, near_dock.shuttle_id, "Calling the mining shuttle")
+	else
+		set_travel(console, TRAVEL_WAIT, null, "Waiting for the mining shuttle")
+	return FALSE
+
+/datum/amas_task/mining_trip/proc/set_travel(atom/new_target, action, dock_id, note)
+	target = new_target
+	travel_action = action
+	send_to = dock_id
+	if(note != last_travel_note)
+		last_travel_note = note
+		brain.set_doing("[note] ([brain.get_reason()])")
+
+/// The mining dock on a level: the station dock on the station, the outpost dock on lavaland
+/datum/amas_task/mining_trip/proc/get_dock_on_level(z_level)
+	for(var/dock_id in list(AMAS_MINING_HOME_DOCK, AMAS_MINING_AWAY_DOCK))
+		var/obj/docking_port/stationary/dock = amas_find_dock(dock_id)
+		if(dock?.z == z_level)
+			return dock
+	return null
+
+/**
+ * The closest mining shuttle console on our level, either on the shuttle or off it. Off the shuttle, near is the dock,
+ * so we use the console by the dock like the miners do, not one that happens to be closer, like the one in the QM's office.
+ */
+/// Another miner on this level, not aboard yet, heading for the same ride as us
+/datum/amas_task/mining_trip/proc/miner_coming_aboard(obj/docking_port/mobile/shuttle, dock_id)
+	for(var/datum/amas_brain/mining/other in SSamas.all_brains())
+		if(other == brain || QDELETED(other.body) || other.body.stat == DEAD || other.body.z != brain.body.z)
+			continue
+		if(get_area(other.body) in shuttle.shuttle_areas)
+			continue
+		var/datum/amas_task/mining_trip/their_trip = other.current_task
+		if(!istype(their_trip))
+			continue
+		// Going the same way we are: out to lavaland, or home
+		var/their_dock = their_trip.leg == TRIP_OUTBOUND ? AMAS_MINING_AWAY_DOCK : (their_trip.leg == TRIP_INBOUND ? AMAS_MINING_HOME_DOCK : null)
+		if(their_dock == dock_id)
+			return other
+	return null
+
+/datum/amas_task/mining_trip/proc/find_console(onboard, atom/near)
+	var/obj/docking_port/mobile/shuttle = amas_mining_shuttle()
+	var/mob/living/body = brain.body
+	var/obj/machinery/computer/shuttle/closest
+	var/closest_distance = INFINITY
+	for(var/obj/machinery/computer/shuttle/mining/console as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/computer/shuttle/mining))
+		if(console.shuttleId != AMAS_MINING_SHUTTLE || console.z != body.z || !console.is_operational || !brain.is_reachable(console))
+			continue
+		// A console behind a counter, like the one in Delta's mining office, is out of reach however close it is
+		if(!brain.can_work_from_open_side(console))
+			continue
+		if((get_area(console) in shuttle.shuttle_areas) != onboard)
+			continue
+		var/distance = get_dist(near || body, console)
+		if(distance < closest_distance)
+			closest_distance = distance
+			closest = console
+	return closest
+
+/**
+ * An open floor tile aboard the docked shuttle to step onto. Close to the shuttle, it is the closest one by a real route
+ * through the dock and its airlocks. Further off, it is the closest one by distance, to head that way and look again.
+ */
+/datum/amas_task/mining_trip/proc/find_seat(obj/docking_port/mobile/shuttle)
+	var/mob/living/body = brain.body
+	// Close by, the nearest spot by a real route. A shuttle just through a wall can still be a long walk round,
+	// so with no route found in reach we fall back to the closest spot and let the pathfinder find the way.
+	if(get_dist(body, shuttle) <= AMAS_MINER_ROUTE_STEPS)
+		var/turf/by_route = brain.nearest_by_route(AMAS_MINER_ROUTE_STEPS * 2, CALLBACK(src, PROC_REF(seat_ok), shuttle))
+		if(by_route)
+			return by_route
+	var/turf/closest
+	var/closest_distance = INFINITY
+	for(var/area/shuttle_area as anything in shuttle.shuttle_areas)
+		for(var/turf/open/floor in shuttle_area.get_turfs_from_all_zlevels())
+			if(floor.z != body.z || !seat_ok(shuttle, floor) || !brain.is_reachable(floor))
+				continue
+			var/distance = get_dist(body, floor)
+			if(distance < closest_distance)
+				closest_distance = distance
+				closest = floor
+	return closest
+
+/// Whether a tile is open floor aboard the shuttle with room to stand
+/datum/amas_task/mining_trip/proc/seat_ok(obj/docking_port/mobile/shuttle, turf/spot)
+	return isopenturf(spot) && (get_area(spot) in shuttle.shuttle_areas) && !spot.is_blocked_turf(exclude_mobs = FALSE) && isnull(locate(/obj/machinery/door) in spot)
+
+/**
+ * Where to step off the docked shuttle: the closest safe floor off it, by a real route from where we stand, around the
+ * dock it sits at. The route goes through the dock's airlocks, waiting on one that cycles, like anyone would.
+ * Null while no such floor is in reach, like when someone blocks the way.
+ */
+/datum/amas_task/mining_trip/proc/find_exit(obj/docking_port/mobile/shuttle, obj/docking_port/stationary/dock)
+	var/list/bounds = dock.return_coords()
+	return brain.nearest_by_route(AMAS_MINER_ROUTE_STEPS, CALLBACK(src, PROC_REF(exit_ok), shuttle, bounds))
+
+/// Whether a tile is safe floor off the shuttle, by the dock and clear to stand on
+/datum/amas_task/mining_trip/proc/exit_ok(obj/docking_port/mobile/shuttle, list/bounds, turf/spot)
+	if(!isopenturf(spot) || isspaceturf(spot) || (get_area(spot) in shuttle.shuttle_areas))
+		return FALSE
+	var/reach = AMAS_MINER_EXIT_RANGE
+	if(spot.x < min(bounds[1], bounds[3]) - reach || spot.x > max(bounds[1], bounds[3]) + reach || spot.y < min(bounds[2], bounds[4]) - reach || spot.y > max(bounds[2], bounds[4]) + reach)
+		return FALSE
+	if(spot.is_blocked_turf(exclude_mobs = FALSE) || !isnull(locate(/obj/machinery/door) in spot))
+		return FALSE
+	return amas_turf_is_safe(spot, brain.body)
+
+/// Why the unit should stop mining and head home, or null to keep going
+/datum/amas_task/mining_trip/proc/get_return_reason()
+	var/mob/living/body = brain.body
+	if(satchel_full || brain.get_ore_load() >= AMAS_MINER_LOAD)
+		return "satchel full"
+	var/charge = brain.get_charge_percent()
+	if(!isnull(charge) && charge < AMAS_MINER_RETURN_CHARGE)
+		return "cell at [charge]%"
+	if(body.health < body.maxHealth * AMAS_MINER_RETURN_HEALTH)
+		return "damaged"
+	if(world.time - arrived_at > AMAS_MINER_TRIP_TIME)
+		return "shift on lavaland over"
+	return null
+
+/**
+ * A tendril within reach of the outpost that we can walk to, to go and destroy, the way miners clear them for their
+ * chests. Only while we are in good shape: a hurt or low unit digs instead.
+ */
+/datum/amas_task/mining_trip/proc/find_tendril()
+	var/mob/living/body = brain.body
+	if(body.health < body.maxHealth * AMAS_MINER_TENDRIL_HEALTH)
+		return null
+	var/obj/docking_port/stationary/outpost = amas_find_dock(AMAS_MINING_AWAY_DOCK)
+	if(isnull(outpost) || outpost.z != body.z)
+		return null
+	var/mob/living/basic/mining/tendril/best
+	for(var/mob/living/basic/mining/tendril/tendril in range(AMAS_MINER_TENDRIL_RANGE, get_turf(outpost)))
+		if(tendril.stat == DEAD || brain.skip_until[REF(tendril)] > world.time)
+			continue
+		if(isnull(best) || get_dist(body, tendril) < get_dist(body, best))
+			best = tendril
+	if(best && !brain.is_reachable(get_turf(best)))
+		// Walled off by lava or rock: leave it for a while rather than try to walk there over and over
+		brain.skip_until[REF(best)] = world.time + 5 MINUTES
+		return null
+	return best
+
+/// A tendril's chest lying unopened near us that nobody else is bringing home
+/datum/amas_task/mining_trip/proc/find_tendril_chest()
+	var/mob/living/body = brain.body
+	for(var/obj/structure/closet/crate/necropolis/chest in range(AMAS_MINER_WATCH_RANGE, body))
+		if(chest.opened || chest.pulledby || chest.amas_claimed || brain.skip_until[REF(chest)] > world.time)
+			continue
+		if(!brain.is_reachable(get_turf(chest)))
+			continue
+		return chest
+	return null
+
+/// A chest in tow comes aboard before the shuttle leaves: dragged in behind us onto a free tile of the shuttle next to us
+/datum/amas_task/mining_trip/proc/pull_chest_aboard(mob/living/worker)
+	var/obj/structure/closet/crate/necropolis/chest = worker.pulling
+	var/obj/docking_port/mobile/shuttle = amas_mining_shuttle()
+	if(!istype(chest) || isnull(shuttle) || (get_area(chest) in shuttle.shuttle_areas))
+		return
+	for(var/turf/open/spot in orange(1, worker))
+		if((get_area(spot) in shuttle.shuttle_areas) && !spot.is_blocked_turf(source_atom = chest))
+			chest.forceMove(spot)
+			worker.start_pulling(chest)
+			worker.visible_message(span_notice("[worker] hauls [chest] aboard."))
+			return
+
+/// Takes a tendril's chest in tow, to drag back to the station
+/datum/amas_task/mining_trip/proc/take_chest(mob/living/worker, obj/structure/closet/crate/necropolis/chest)
+	if(QDELETED(chest) || chest.opened || chest.pulledby || !worker.Adjacent(chest))
+		return
+	worker.start_pulling(chest)
+	if(worker.pulling != chest)
+		brain.skip_until[REF(chest)] = world.time + 2 MINUTES
+		return
+	chest.amas_claimed = TRUE
+	worker.visible_message(span_notice("[worker] hooks onto [chest] to tow it home."))
+	brain.log_activity("Took [chest] in tow to bring back to the station.")
+	brain.note_progress("Took a necropolis chest in tow")
+
+/**
+ * The next rock to drill: the best one on the mining frontier, the rock a miner can stand next to from the outpost.
+ * Also notes the floor tile to drill it from, which is where the miner walks to.
+ */
+/datum/amas_task/mining_trip/proc/pick_dig_spot()
+	dig_stand = null
+	var/obj/docking_port/stationary/outpost = amas_find_dock(AMAS_MINING_AWAY_DOCK)
+	var/mob/living/body = brain.body
+	if(isnull(outpost) || outpost.z != body.z)
+		return null
+	var/datum/amas_mining_frontier/frontier = SSamas.mining_frontier(body.z, get_turf(outpost))
+	if(isnull(frontier))
+		return null
+	var/datum/amas_brain/mining/miner = brain
+	var/list/others = istype(miner) ? miner.other_miner_spots() : list()
+	var/list/choice = frontier.pick_for(brain, others)
+	if(isnull(choice))
+		return null
+	dig_stand = choice[2]
+	return choice[1]
+
+/// The miner walks to the floor it drills from, not to whichever side of the rock its path happens to reach first
+/datum/amas_task/mining_trip/interaction_spot(atom/thing)
+	if(thing == dig_spot && dig_stand)
+		return dig_stand
+	return null
+
+/// Ore that plain rock sometimes turns up while a mining unit strip mines, by weight. Lavaland's own ore spread, less gibtonite.
+/datum/amas_globals/var/list/strip_mining_finds = list(
+	/obj/item/stack/ore/bluespace_crystal = 1,
+	/obj/item/stack/ore/diamond = 2,
+	/obj/item/stack/ore/gold = 8,
+	/obj/item/stack/ore/iron = 16,
+	/obj/item/stack/ore/plasma = 10,
+	/obj/item/stack/ore/silver = 8,
+	/obj/item/stack/ore/titanium = 11,
+	/obj/item/stack/ore/uranium = 7,
+)
+
+/// Whether a rock has a safe open tile next to it to stand on while drilling
+/proc/amas_rock_is_exposed(turf/closed/mineral/rock, mob/living/miner)
+	for(var/direction in GLOB.cardinals)
+		var/turf/open/next = get_step(rock, direction)
+		if(istype(next) && !next.is_blocked_turf() && amas_turf_is_safe(next, miner))
+			return TRUE
+	return FALSE
+
+/datum/amas_task/mining_trip/start_job(mob/living/worker)
+	if(leg != TRIP_MINING || target != dig_spot)
+		return
+	playsound(worker, 'sound/items/weapons/drill.ogg', 50, TRUE)
+	worker.visible_message(span_notice("[worker] starts drilling into [target]."))
+
+/datum/amas_task/mining_trip/do_job(mob/living/worker)
+	if(leg == TRIP_MINING)
+		if(istype(target, /obj/machinery))
+			start_boulder_line(worker, target)
+			return
+		if(istype(target, /obj/structure/closet/crate/necropolis))
+			take_chest(worker, target)
+			return
+		dig(worker)
+		return
+	switch(travel_action)
+		if(TRAVEL_BOARD, TRAVEL_DISEMBARK)
+			if(get_turf(worker) != target && !worker.Move(target, get_dir(worker, target)))
+				// Someone or something is on that spot: try another one aboard instead of walking into it again
+				brain.skip_until[REF(target)] = world.time + 20 SECONDS
+				brain.log_activity("Could not step [travel_action == TRAVEL_DISEMBARK ? "off the shuttle" : "aboard"] at [AREACOORD(target)], trying another spot.")
+		if(TRAVEL_SEND)
+			pull_chest_aboard(worker)
+			var/obj/machinery/computer/shuttle/console = target
+			var/result = console.send_shuttle(send_to, worker)
+			// Matches SHUTTLE_CONSOLE_SUCCESS, which is local to the shuttle console file
+			if(result == "success")
+				playsound(console, 'sound/machines/terminal/terminal_button07.ogg', 45, TRUE)
+				worker.visible_message(span_notice("[worker] sends the mining shuttle [send_to == AMAS_MINING_HOME_DOCK ? "to the station" : "to the outpost"] from [console]."), span_notice("You send the mining shuttle from [console]."))
+				if(send_to == AMAS_MINING_AWAY_DOCK)
+					worker.say(brain.amas_line("mining_depart"))
+				brain.log_activity("Sent the mining shuttle toward [send_to == AMAS_MINING_HOME_DOCK ? "the station" : "the lavaland outpost"].")
+				brain.note_progress("Sent the mining shuttle")
+				log_game("AMAS: [worker.real_name] sent the mining shuttle toward [send_to] using [console] at [AREACOORD(console)].")
+			travel_action = TRAVEL_WAIT
+
+/**
+ * The next part of the outpost's boulder line to switch on, the way a miner does on the way down: the conveyor that
+ * carries boulders to the refinery and smelter first, then the boulder retrieval matrix that pulls them in.
+ * The refinery and smelter work by themselves once boulders reach them.
+ */
+/datum/amas_task/mining_trip/proc/boulder_line_to_start()
+	var/z_level = brain.body.z
+	for(var/obj/machinery/brm/matrix as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/brm))
+		if(matrix.z != z_level || matrix.panel_open || !matrix.anchored || !matrix.is_operational || (matrix in line_tried))
+			continue
+		for(var/obj/machinery/conveyor_switch/lever in range(AMAS_BOULDER_SWITCH_RANGE, matrix))
+			// A position of 0 is off
+			if(!lever.position && !(lever in line_tried) && brain.is_reachable(lever))
+				return lever
+		if(!matrix.toggled_on && brain.is_reachable(matrix))
+			return matrix
+	return null
+
+/// Switches on one part of the boulder line
+/datum/amas_task/mining_trip/proc/start_boulder_line(mob/living/worker, obj/machinery/machine)
+	line_tried += machine
+	target = null
+	if(istype(machine, /obj/machinery/conveyor_switch))
+		var/obj/machinery/conveyor_switch/lever = machine
+		if(lever.position)
+			return
+		if(iscyborg(worker))
+			lever.attack_robot(worker)
+		else
+			lever.attack_hand(worker)
+		if(!lever.position)
+			return
+		// Only what really happened is shown to whoever is watching
+		worker.visible_message(span_notice("[worker] pulls [lever]."), span_notice("You pull [lever]."))
+	else if(istype(machine, /obj/machinery/brm))
+		var/obj/machinery/brm/matrix = machine
+		if(matrix.toggled_on)
+			return
+		if(iscyborg(worker))
+			matrix.attack_robot_secondary(worker)
+		else
+			matrix.attack_hand_secondary(worker)
+		if(!matrix.toggled_on)
+			return
+		worker.visible_message(span_notice("[worker] switches on [matrix]."), span_notice("You switch on [matrix]."))
+	brain.log_activity("Switched on [machine] at [get_area_name(machine, TRUE)].")
+	log_game("AMAS: [worker.real_name] switched on [machine] at [AREACOORD(machine)].")
+
+/// Drills the current rock, then picks up the ore around us
+/datum/amas_task/mining_trip/proc/dig(mob/living/worker)
+	if(target != dig_spot || !istype(dig_spot))
+		return
+	var/turf/closed/mineral/rock = dig_spot
+	dig_spot = null
+	var/datum/amas_brain/mining/miner = brain
+	if(istype(miner))
+		miner.digging_at = null
+	// Plain rock turns up a little ore now and then, so strip mining pays as it goes
+	if(!(rock.mineral_type && rock.mineral_amt > 0) && prob(AMAS_MINER_ORE_CHANCE))
+		var/obj/item/stack/ore/found_type = pick_weight(GLOB.amas.strip_mining_finds)
+		var/obj/item/stack/ore/found = new found_type(rock, rand(1, 3))
+		brain.log_activity("Turned up [found.amount] [found.name] in plain rock.")
+	var/turf/rock_turf = rock
+	rock.gets_drilled(worker)
+	var/datum/amas_mining_frontier/frontier = SSamas.mining_frontiers["[rock_turf.z]"]
+	if(frontier)
+		frontier.opened(rock_turf)
+		frontier.dug++
+	brain.note_progress("Drilled rock at [rock_turf.x], [rock_turf.y]")
+	if(iscyborg(worker))
+		var/mob/living/silicon/robot/unit = worker
+		unit.cell?.use(unit.cell.maxcharge * 0.005)
+	collect_ore(worker)
+
+/// Puts loose ore next to us into the satchel
+/datum/amas_task/mining_trip/proc/collect_ore(mob/living/worker)
+	var/obj/item/storage/bag/ore/satchel = brain.get_ore_satchel()
+	if(isnull(satchel))
+		satchel_full = TRUE
+		return
+	for(var/obj/item/stack/ore/ore in range(1, worker))
+		if(!isturf(ore.loc))
+			continue
+		if(!satchel.atom_storage.attempt_insert(ore, worker, messages = FALSE))
+			satchel_full = TRUE
+			return
+
+#undef TRIP_OUTBOUND
+#undef TRIP_MINING
+#undef TRIP_INBOUND
+#undef TRIP_DONE
+#undef TRAVEL_WAIT
+#undef TRAVEL_BOARD
+#undef TRAVEL_SEND
+#undef TRAVEL_DISEMBARK
+#undef AMAS_MINING_SHUTTLE
+#undef AMAS_MINING_HOME_DOCK
+#undef AMAS_MINING_AWAY_DOCK

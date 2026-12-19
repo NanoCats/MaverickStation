@@ -67,6 +67,10 @@
 
 ///Checks if a player is considered AFK
 /proc/considered_afk(datum/mind/player_mind)
+	// MAVERICK EDIT BEGIN - Automatons run with no client and are never AFK
+	if(SSamas?.is_objective_mind(player_mind))
+		return FALSE
+	// MAVERICK EDIT END
 	return !player_mind || !player_mind.current || !player_mind.current.client || player_mind.current.client.is_afk()
 
 ///Return an object with a new maptext (not currently in use)

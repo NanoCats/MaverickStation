@@ -9,7 +9,7 @@
 /datum/controller/subsystem/amas/proc/dispatch_automaton(datum/amas_watchdog/watchdog)
 	if(isnull(watchdog.dispatch_automaton_brain) || isnull(watchdog.dispatch_job))
 		return null
-	if(watchdog.has_active_body())
+	if(!watchdog.has_room())
 		return null
 	var/datum/job/job = SSjob.get_job_type(watchdog.dispatch_job)
 	if(isnull(job))
@@ -119,3 +119,68 @@
 		if(viewer.client && viewer.stat != DEAD && !(viewer in SSamas.automatons))
 			return TRUE
 	return FALSE
+
+/datum/controller/subsystem/amas
+	/// How many cyborgs of each model an admin wants AMAS to keep, by model type. Like the job headcounts, for cyborgs.
+	var/list/unit_headcount_targets = list()
+
+/// Every cyborg model AMAS can build: the ones its watchdogs send to work, and the patrol models
+/proc/amas_unit_models()
+	. = list()
+	for(var/watchdog_type in SSamas.watchdogs)
+		var/datum/amas_watchdog/watchdog = SSamas.watchdogs[watchdog_type]
+		if(watchdog.dispatch_unit_model)
+			. |= watchdog.dispatch_unit_model
+	. |= GLOB.amas.patrol_models
+
+/// A cyborg model's name for people, like "engineering"
+/proc/amas_unit_model_name(model_type)
+	return replacetext(copytext("[model_type]", length("[/mob/living/silicon/robot/model]/") + 1), "_", " ")
+
+/// The watchdog whose work this cyborg model does, so a unit built for a headcount does that work and not only patrols
+/datum/controller/subsystem/amas/proc/watchdog_for_model(model_type)
+	for(var/watchdog_type in watchdogs)
+		var/datum/amas_watchdog/watchdog = watchdogs[watchdog_type]
+		if(watchdog.dispatch_unit_model == model_type && watchdog.dispatch_brain)
+			return watchdog
+	return null
+
+/// Living AMAS cyborgs of this model that are not on their way out
+/datum/controller/subsystem/amas/proc/get_units_of_model(model_type)
+	. = list()
+	for(var/mob/living/silicon/robot/body in units)
+		var/datum/amas_brain/brain = units[body]
+		if(isnull(brain) || brain.leaving || body.stat == DEAD || body.type != model_type)
+			continue
+		. += brain
+
+/// Sets how many cyborgs of a model AMAS keeps. 0 or less clears it, and AMAS goes back to building by need.
+/datum/controller/subsystem/amas/proc/set_unit_headcount(model_type, count)
+	if(count <= 0)
+		unit_headcount_targets -= model_type
+		return
+	unit_headcount_targets[model_type] = count
+
+/**
+ * Keeps each cyborg model an admin set a headcount for at that headcount, the way keep_headcounts() does for jobs.
+ * The factory builds one at a time, a build gap apart. Units on an admin order stay.
+ */
+/datum/controller/subsystem/amas/proc/keep_unit_headcounts()
+	for(var/model_type in unit_headcount_targets)
+		var/target = unit_headcount_targets[model_type]
+		var/list/staff = get_units_of_model(model_type)
+		if(length(staff) < target)
+			if(world.time < next_factory_build_at)
+				continue
+			var/obj/machinery/cyborg_factory/factory = pick_factory()
+			if(isnull(factory))
+				continue
+			next_factory_build_at = world.time + AMAS_FACTORY_BUILD_GAP
+			var/datum/amas_watchdog/watchdog = watchdog_for_model(model_type)
+			var/mob/living/silicon/robot/unit = factory.build_amas_unit(model_type, watchdog?.dispatch_brain || /datum/amas_brain/patrol_unit, watchdog)
+			minor_announce("Automated unit [unit.real_name] assembled at [get_area_name(factory, TRUE)].", "Automated Management And Staffing:")
+		else if(length(staff) > target)
+			for(var/datum/amas_brain/brain as anything in staff)
+				if(!brain.current_task?.ordered)
+					brain.recall("headcount for [amas_unit_model_name(model_type)] cyborgs lowered to [target]")
+					break

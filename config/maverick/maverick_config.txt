@@ -49,3 +49,28 @@ MAVERICK_FINE_EVASION_MINUTES 10
 
 ## Uncomment to turn AMAS off entirely. No watchdogs run and no automatons are dispatched.
 #MAVERICK_AMAS_DISABLED
+
+## How many seconds AMAS officers keep working once player security is on duty. They finish the arrest they are on,
+## make no new ones, then turn in their gear and leave.
+MAVERICK_AMAS_SECURITY_HANDOFF_SECONDS 60
+
+## How many murder charges make someone irredeemable. They stay that way for the rest of the round, whatever happens to
+## their stars or record, and AMAS medics leave them dead. Six stars does it too. 0 means murders alone never do.
+MAVERICK_AMAS_IRREDEEMABLE_KILLS 3
+
+## Uncomment to record how players and AMAS units fight (reaction time, hit rate, pace, time to down, damage taken)
+## to amas_combat.log in the round's log folder. Used to tune the AMAS skill range. Costs some CPU, so test builds only.
+## Admins can also switch it on mid round with "AMAS Combat Telemetry".
+#MAVERICK_AMAS_COMBAT_TELEMETRY
+
+## Records what players do to AMAS units, and every decision the units make, to amas_interactions.log in the round's log folder.
+## Handy for sharing a test round. Also switchable in round with the "AMAS Interaction Telemetry" admin verb.
+#MAVERICK_AMAS_INTERACTION_TELEMETRY
+
+## Wanted music volume trims, in decibels, one per tier. Use them to level your own tracks in config/maverick/wanted_music/
+## when they were mastered at different loudness: a negative number turns a tier down, a positive one turns it up.
+## Most players will not hear a change under 2 decibels. The shipped loops are already levelled and need no trim.
+MAVERICK_AMAS_WANTED_MUSIC_TRIM_LOW 0
+MAVERICK_AMAS_WANTED_MUSIC_TRIM_MID 0
+MAVERICK_AMAS_WANTED_MUSIC_TRIM_HIGH 0
+MAVERICK_AMAS_WANTED_MUSIC_TRIM_LOCKON 0

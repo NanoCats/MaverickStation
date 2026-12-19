@@ -34,7 +34,12 @@ type Unit = {
   leaving: boolean;
   ordered: boolean;
   charge: number | null;
+  status: string;
+  status_reason: string | null;
+  status_color: string;
 };
+
+type ReportLine = [string, string];
 
 type TaskEntry = {
   type: string;
@@ -52,7 +57,10 @@ type Details = Unit & {
   skipped: number;
   home: string;
   assignment: string | null;
+  skill: string;
   log: string[];
+  status_report: ReportLine[];
+  debug: ReportLine[];
 };
 
 type Watchdog = {
@@ -77,19 +85,45 @@ type Job = {
   headcount: number;
 };
 
+type UnitModel = {
+  type: string;
+  name: string;
+  work: string;
+  staff: number;
+  headcount: number;
+};
+
 type Department = {
   name: string;
   paused: boolean;
 };
 
+type Tool = {
+  verb: string;
+  name: string;
+  desc: string;
+  state: string | null;
+  disabled: boolean;
+};
+
+type ToolGroup = {
+  name: string;
+  tools: Tool[];
+};
+
 type Data = {
   paused: boolean;
   round_time: string;
+  ladder: string;
+  pathing: string;
   units: Unit[];
   watchdogs: Watchdog[];
   jobs: Job[];
+  unit_models: UnitModel[];
   departments: Department[];
+  tools: ToolGroup[];
   selected: Details | null;
+  status_words: boolean;
 };
 
 const ALL_DEPARTMENTS = 'All departments';
@@ -106,13 +140,40 @@ export const AmasPanel = (props) => {
             <Section
               title={`AMAS, round time ${data.round_time}`}
               buttons={
-                <Button
-                  icon={data.paused ? 'play' : 'pause'}
-                  color={data.paused ? 'bad' : 'default'}
-                  onClick={() => act('pause_all')}
-                >
-                  {data.paused ? 'Unpause all of AMAS' : 'Pause all of AMAS'}
-                </Button>
+                <>
+                  <Button icon="route" tooltip={data.pathing}>
+                    Pathing
+                  </Button>
+                  <Button
+                    icon="comment-dots"
+                    selected={data.status_words}
+                    tooltip="Show the status words under every unit's light on the diagnostic HUD, not only blocked or endangered ones"
+                    onClick={() => act('status_words')}
+                  >
+                    Status words
+                  </Button>
+                  <Button
+                    icon="file-export"
+                    tooltip="Save a behaviour report for every unit"
+                    onClick={() => act('export_report', { all: true })}
+                  >
+                    Export all
+                  </Button>
+                  <Button
+                    icon="layer-group"
+                    tooltip={data.ladder}
+                    onClick={() => act('ladder')}
+                  >
+                    Escalation ladder
+                  </Button>
+                  <Button
+                    icon={data.paused ? 'play' : 'pause'}
+                    color={data.paused ? 'bad' : 'default'}
+                    onClick={() => act('pause_all')}
+                  >
+                    {data.paused ? 'Unpause all of AMAS' : 'Pause all of AMAS'}
+                  </Button>
+                </>
               }
             >
               {data.paused && (
@@ -139,6 +200,12 @@ export const AmasPanel = (props) => {
                 >
                   Station functions
                 </Tabs.Tab>
+                <Tabs.Tab
+                  selected={tab === 'tools'}
+                  onClick={() => setTab('tools')}
+                >
+                  Tools
+                </Tabs.Tab>
               </Tabs>
             </Section>
           </Stack.Item>
@@ -146,6 +213,7 @@ export const AmasPanel = (props) => {
             {tab === 'roster' && <Roster />}
             {tab === 'staffing' && <Staffing />}
             {tab === 'functions' && <Functions />}
+            {tab === 'tools' && <Tools />}
           </Stack.Item>
         </Stack>
       </Window.Content>
@@ -186,6 +254,7 @@ const Roster = (props) => {
               <Table.Cell>Job</Table.Cell>
               <Table.Cell>Location</Table.Cell>
               <Table.Cell>Health</Table.Cell>
+              <Table.Cell>Status</Table.Cell>
               <Table.Cell>Doing</Table.Cell>
             </Table.Row>
             {units.map((unit) => (
@@ -219,6 +288,13 @@ const Roster = (props) => {
                       {unit.charge !== null ? `, cell ${unit.charge}%` : ''}
                     </ProgressBar>
                   )}
+                </Table.Cell>
+                <Table.Cell>
+                  <Box inline color={unit.status_color}>
+                    {'\u25A0 '}
+                  </Box>
+                  {unit.status}
+                  {unit.status_reason ? `: ${unit.status_reason}` : ''}
                 </Table.Cell>
                 <Table.Cell color={unit.paused ? 'average' : undefined}>
                   {unit.doing}
@@ -257,6 +333,12 @@ const UnitDetails = (props: { unit: Details }) => {
           <Button icon="location-arrow" onClick={() => act('jump', { ref })}>
             Jump
           </Button>
+          <Button
+            icon="file-export"
+            onClick={() => act('export_report', { ref })}
+          >
+            Export Behaviour Report
+          </Button>
         </>
       }
     >
@@ -274,6 +356,19 @@ const UnitDetails = (props: { unit: Details }) => {
         </LabeledList.Item>
         <LabeledList.Item label="Home">{unit.home}</LabeledList.Item>
       </LabeledList>
+      <Section title="Status">
+        <LabeledList>
+          {unit.status_report.map(([label, text]) => (
+            <LabeledList.Item
+              key={label}
+              label={label}
+              color={label === 'Status' ? unit.status_color : undefined}
+            >
+              {text}
+            </LabeledList.Item>
+          ))}
+        </LabeledList>
+      </Section>
       <Section title="Orders">
         <Stack wrap>
           <Stack.Item>
@@ -367,6 +462,12 @@ const UnitDetails = (props: { unit: Details }) => {
           <LabeledList.Item label="Leaving alone">
             {unit.skipped} targets
           </LabeledList.Item>
+          <LabeledList.Item label="Combat skill">{unit.skill}</LabeledList.Item>
+          {unit.debug.map(([label, text]) => (
+            <LabeledList.Item key={label} label={label}>
+              {text}
+            </LabeledList.Item>
+          ))}
         </LabeledList>
         <Box mt={1} mb={0.5} color="label">
           Activity log (select all and copy)
@@ -468,6 +569,43 @@ const Staffing = (props) => {
           ))}
         </Table>
       </Section>
+      <Section title="Cyborgs">
+        <Box color="label" mb={1}>
+          A headcount keeps that many cyborgs of the model, built at the AMAS
+          factory one at a time. Models with station work do it; the rest
+          patrol. Set it to 0 to go back to building by need.
+        </Box>
+        <Table>
+          <Table.Row header>
+            <Table.Cell>Model</Table.Cell>
+            <Table.Cell>Work</Table.Cell>
+            <Table.Cell>On duty</Table.Cell>
+            <Table.Cell>Headcount</Table.Cell>
+          </Table.Row>
+          {data.unit_models.map((model) => (
+            <Table.Row key={model.type} className="candystripe">
+              <Table.Cell>{model.name}</Table.Cell>
+              <Table.Cell>{model.work}</Table.Cell>
+              <Table.Cell>{model.staff}</Table.Cell>
+              <Table.Cell>
+                <NumberInput
+                  step={1}
+                  width="45px"
+                  minValue={0}
+                  maxValue={20}
+                  value={model.headcount}
+                  onChange={(value) =>
+                    act('set_unit_headcount', {
+                      model: model.type,
+                      count: value,
+                    })
+                  }
+                />
+              </Table.Cell>
+            </Table.Row>
+          ))}
+        </Table>
+      </Section>
     </>
   );
 };
@@ -532,5 +670,37 @@ const Functions = (props) => {
         ))}
       </Table>
     </Section>
+  );
+};
+
+const Tools = (props) => {
+  const { act, data } = useBackend<Data>();
+
+  return (
+    <>
+      {data.tools.map((group) => (
+        <Section key={group.name} title={group.name}>
+          <Table>
+            {group.tools.map((tool) => (
+              <Table.Row key={tool.verb} className="candystripe">
+                <Table.Cell collapsing>
+                  <Button
+                    fluid
+                    disabled={tool.disabled}
+                    tooltip={tool.desc}
+                    onClick={() => act('verb', { verb: tool.verb })}
+                  >
+                    {tool.name}
+                  </Button>
+                </Table.Cell>
+                <Table.Cell>
+                  <Box color="label">{tool.state}</Box>
+                </Table.Cell>
+              </Table.Row>
+            ))}
+          </Table>
+        </Section>
+      ))}
+    </>
   );
 };

@@ -1,5 +1,13 @@
 /// Every cyborg factory in the world
 GLOBAL_LIST_EMPTY(cyborg_factories)
+/// Cyborg spawn points outside the AI satellite, used only on a map whose satellite has none
+GLOBAL_LIST_EMPTY(cyborg_factory_fallbacks)
+
+/// A map with no cyborg spawn on its AI satellite still gets one factory, at its first other cyborg spawn
+/proc/amas_place_fallback_factory()
+	if(length(GLOB.cyborg_factories) || !length(GLOB.cyborg_factory_fallbacks))
+		return
+	new /obj/machinery/cyborg_factory(GLOB.cyborg_factory_fallbacks[1])
 
 /**
  * The cyborg factory.
@@ -40,7 +48,7 @@ GLOBAL_LIST_EMPTY(cyborg_factories)
 /obj/machinery/cyborg_factory/proc/show_assembly(mob/living/silicon/robot/new_borg)
 	update_use_power(ACTIVE_POWER_USE)
 	playsound(src, 'sound/items/tools/rped.ogg', 50, TRUE)
-	do_sparks(3, FALSE, src)
+	do_sparks(3, FALSE, src, spark_type = /datum/effect_system/basic/spark_spread/cosmetic)
 	visible_message(span_notice("[src] whirs and rolls out a freshly assembled [new_borg]."))
 	addtimer(CALLBACK(src, PROC_REF(finish_assembly)), 2 SECONDS)
 
@@ -50,17 +58,32 @@ GLOBAL_LIST_EMPTY(cyborg_factories)
 /**
  * Builds an AMAS unit of the given model on this pad and starts its brain.
  *
- * AMAS units are plain cyborgs with no AI link and the default lawset. No player controls them.
+ * AMAS units are plain cyborgs with no AI link, under the AMAS laws. No player controls them.
  */
-/obj/machinery/cyborg_factory/proc/build_amas_unit(model_type, datum/amas_brain/brain_type, datum/amas_watchdog/assignment)
-	var/mob/living/silicon/robot/unit = new model_type(loc, null, null, FALSE, FALSE)
-	var/prefix = uppertext(copytext(unit.model.name, 1, 4))
-	unit.fully_replace_character_name(unit.real_name, "AMAS [prefix]-[rand(100, 999)]")
+/obj/machinery/cyborg_factory/proc/build_amas_unit(model_type, datum/amas_brain/brain_type, datum/amas_watchdog/assignment, turf/spot)
+	// A unit staffed at roundstart starts the shift at its post, the way crew do, rather than rolling off the line.
+	// The factory is still its home to go back to.
+	var/mob/living/silicon/robot/unit = new model_type(spot || loc, amas_lawset(), null, FALSE, FALSE)
+	unit.fully_replace_character_name(unit.real_name, "AMAS [amas_unit_tag(unit.model)]-[rand(100, 999)]")
 	unit.custom_name = unit.real_name
 	new brain_type(unit, src, assignment)
-	show_assembly(unit)
-	log_game("AMAS: built [unit.real_name] at [AREACOORD(src)].")
+	if(isnull(spot))
+		show_assembly(unit)
+	log_game("AMAS: [spot ? "started" : "built"] [unit.real_name] at [AREACOORD(unit)].")
 	return unit
+
+/// The short tag in an AMAS unit's name, like ENG or MINE. Models not listed take the first three letters of their name.
+/proc/amas_unit_tag(obj/item/robot_model/model)
+	var/static/list/tags = list(
+		/obj/item/robot_model/miner = "MINE",
+		/obj/item/robot_model/janitor = "JANI",
+		/obj/item/robot_model/service = "SERV",
+		/obj/item/robot_model/peacekeeper = "PEACE",
+	)
+	for(var/model_type in tags)
+		if(istype(model, model_type))
+			return tags[model_type]
+	return uppertext(copytext(model.name, 1, 4))
 
 /// The factory in this area, if one was placed there
 /proc/amas_factory_in_area(area/check_area)
@@ -69,11 +92,14 @@ GLOBAL_LIST_EMPTY(cyborg_factories)
 			return factory
 	return null
 
-/// Places a factory in every room that has a cyborg spawn point. Maps often put two spawn points
-/// side by side in one room, and one factory per room is plenty.
+/// Places a factory in every AI satellite room that has a cyborg spawn point. Maps often put two spawn points
+/// side by side in one room, and one factory per room is plenty. Spawn points elsewhere, like a mech bay, get none.
 /obj/effect/landmark/start/cyborg/Initialize(mapload)
 	. = ..()
 	if(!mapload || amas_factory_in_area(get_area(src)))
+		return
+	if(!istype(get_area(src), /area/station/ai))
+		GLOB.cyborg_factory_fallbacks += get_turf(src)
 		return
 	new /obj/machinery/cyborg_factory(loc)
 
@@ -86,3 +112,42 @@ GLOBAL_LIST_EMPTY(cyborg_factories)
 	if(get_turf(spawned) != get_turf(factory))
 		spawned.forceMove(get_turf(factory))
 	factory.show_assembly(spawned)
+
+// A cyborg's model change plays a few seconds of animation after the cyborg is made. A cyborg that is
+// destroyed in that time (a unit scrapped as soon as it is built, or one blown up on the line) finished
+// the animation with no model and no tablet, and the last steps ran on nothing. They now stop there.
+/mob/living/silicon/robot/updatehealth()
+	if(QDELETED(src) || isnull(model))
+		return
+	return ..()
+
+/mob/living/silicon/robot/update_icons()
+	if(QDELETED(src) || isnull(model))
+		return
+	return ..()
+
+/mob/living/silicon/robot/logevent(string = "")
+	if(QDELETED(src))
+		return
+	return ..()
+
+// A cyborg being deleted drops its model before it drops its tools, so a security cyborg gibbed with its gun out
+// asked a missing model which sprite to use. A cyborg with no model has no held item sprites.
+/mob/living/silicon/robot/check_held_item_sprites(obj/item/O)
+	if(isnull(model))
+		return FALSE
+	return ..()
+
+// The factory's assembly sparks are for show. Real sparks light plasma, and Delta's AI satellite keeps plasma
+// next to its factory, so every new cyborg set the room on fire.
+/datum/effect_system/basic/spark_spread/cosmetic
+	effect_type = /obj/effect/particle_effect/sparks/cosmetic
+
+/// Sparks that look and sound like sparks but heat and light nothing
+/obj/effect/particle_effect/sparks/cosmetic
+
+/obj/effect/particle_effect/sparks/cosmetic/affect_location(turf/location, just_initialized = FALSE)
+	return
+
+/obj/effect/particle_effect/sparks/cosmetic/sparks_touched(datum/source, atom/singed)
+	return

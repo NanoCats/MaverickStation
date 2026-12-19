@@ -1,0 +1,97 @@
+/// Engineers request shield satellites for the Station Shield goal and push them out through an airlock
+/datum/unit_test/amas_shield_sats
+	/// Turfs this test changed, with the type to put back
+	var/list/changed = list()
+	var/datum/station_goal/station_shield/made_goal
+	var/old_pack_flags
+
+/datum/unit_test/amas_shield_sats/Destroy()
+	for(var/turf/spot as anything in changed)
+		spot.ChangeTurf(changed[spot])
+	changed.Cut()
+	if(made_goal)
+		QDEL_NULL(made_goal)
+	var/datum/supply_pack/pack = SSshuttle.supply_packs[/datum/supply_pack/engineering/shield_sat]
+	if(pack && !isnull(old_pack_flags))
+		pack.order_flags = old_pack_flags
+	return ..()
+
+/datum/unit_test/amas_shield_sats/proc/tile(dx, dy)
+	return locate(run_loc_floor_bottom_left.x + dx, run_loc_floor_bottom_left.y + dy, run_loc_floor_bottom_left.z)
+
+/datum/unit_test/amas_shield_sats/proc/swap(dx, dy, new_type)
+	var/turf/spot = tile(dx, dy)
+	if(isnull(changed[spot]))
+		changed[spot] = spot.type
+	return spot.ChangeTurf(new_type)
+
+/datum/unit_test/amas_shield_sats/Run()
+	// The goal is set and its crate unlocked
+	var/datum/supply_pack/pack = SSshuttle.supply_packs[/datum/supply_pack/engineering/shield_sat]
+	TEST_ASSERT_NOTNULL(pack, "There is no shield satellite crate.")
+	old_pack_flags = pack.order_flags
+	pack.order_flags |= ORDER_SPECIAL_ENABLED
+	var/datum/station_goal/station_shield/goal = SSstation.get_station_goal(/datum/station_goal/station_shield)
+	if(isnull(goal))
+		goal = new
+		made_goal = goal
+	TEST_ASSERT_NOTNULL(amas_shield_goal(), "The Station Shield goal did not count as wanting satellites.")
+
+	// An airlock out to space: inner door, a two tile chamber, outer door, space, all inside the five tile wide test room
+	// Walls seal the chamber and the space tile off from the rest of the room, so only the chamber vents
+	for(var/dx in 1 to 4)
+		swap(dx, 1, /turf/closed/wall)
+		swap(dx, 3, /turf/closed/wall)
+	var/obj/machinery/door/airlock/inner = allocate(/obj/machinery/door/airlock, tile(0, 2))
+	var/turf/behind = tile(1, 2)
+	var/turf/chamber = tile(2, 2)
+	var/obj/machinery/door/airlock/outer = allocate(/obj/machinery/door/airlock, tile(3, 2))
+	var/turf/space = swap(4, 2, /turf/open/space) // Not space/basic, which skips Initialize and has no air
+	var/list/launch = amas_shield_launch_spot(outer)
+	TEST_ASSERT_NOTNULL(launch, "An airlock with a two tile chamber that opens onto space was no good for a satellite.")
+	TEST_ASSERT_EQUAL(launch[2], space, "The satellite would go out somewhere other than the space tile outside the door.")
+	TEST_ASSERT_EQUAL(launch[3], chamber, "The chamber tile was not the one next to the outer door.")
+	TEST_ASSERT_NULL(amas_shield_launch_spot(inner), "The inner door, which opens onto no space, counted as a way out.")
+
+	// A satellite waiting to go up holds off any new request
+	var/obj/machinery/satellite/meteor_shield/sat = allocate(/obj/machinery/satellite/meteor_shield, behind)
+	TEST_ASSERT(!amas_shield_sats_needed(), "Engineers would request more satellites with one still waiting to go up.")
+
+	var/datum/job/engineer_job = SSjob.get_job_type(/datum/job/station_engineer)
+	var/mob/living/carbon/human/engineer = create_amas_automaton(chamber, engineer_job)
+	allocated += engineer
+	var/datum/amas_brain/engineering/automaton/brain = new(engineer, chamber, null, engineer_job)
+	brain.paused = TRUE
+	var/datum/amas_task/deploy_shield_sat/task = new(brain)
+	task.sat = sat
+	task.launch = launch
+	task.target = outer
+	engineer.start_pulling(sat)
+	TEST_ASSERT_EQUAL(engineer.pulling, sat, "The engineer could not take hold of the satellite.")
+
+	TEST_ASSERT(task.push_out(engineer, outer, space, chamber, behind), "The engineer did not get the satellite out through the airlock: [task.fail_reason].")
+	TEST_ASSERT_EQUAL(get_turf(sat), space, "The satellite did not end up in space outside the airlock.")
+	TEST_ASSERT(sat.active, "The satellite was not switched on.")
+	TEST_ASSERT_EQUAL(get_turf(engineer), chamber, "The engineer did not step back into the airlock.")
+	TEST_ASSERT(inner.density, "The inner door was open while the outer one was, venting the station.")
+	qdel(task)
+
+	// With it up and the goal still short, engineers request another crate at a request console
+	TEST_ASSERT(amas_shield_sats_needed(), "With every satellite up and the goal short, engineers did not want more.")
+	var/obj/machinery/computer/cargo/request/console = allocate(/obj/machinery/computer/cargo/request, tile(1, 4))
+	var/datum/amas_task/request_shield_sats/request = new(brain)
+	request.target = console
+	TEST_ASSERT(request.needs_job(console), "A working request console was no good for the request.")
+	var/old_requests = SSamas.shield_sat_requests
+	request.do_job(engineer)
+	var/datum/supply_order/placed
+	for(var/datum/supply_order/order as anything in SSshuttle.request_list)
+		if(order.pack == pack)
+			placed = order
+	TEST_ASSERT_NOTNULL(placed, "No shield satellite request reached cargo.")
+	TEST_ASSERT_NULL(placed.paying_account, "The request was not on the cargo budget.")
+	TEST_ASSERT(!amas_shield_sats_needed(), "Engineers would request again with a crate already requested.")
+	SSshuttle.request_list -= placed
+	SSamas.shield_sat_requests = old_requests
+	qdel(request)
+	qdel(brain)

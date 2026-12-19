@@ -1,0 +1,559 @@
+/**
+ * Evacuation: when the emergency shuttle docks at the station, AMAS units get on it like crew.
+ *
+ * Everyone finds a free seat. A cyborg, which cannot sit, finds a spot on the floor out of the way.
+ * Medics take up a post in the shuttle infirmary, if it has one, and treat the injured who come aboard.
+ * Security holds the shuttle brig, if it has one, stops fights, and takes anyone it arrests there:
+ * cuffed and buckled to a brig seat rather than booked into a station cell.
+ *
+ * The flight deck, the room around the shuttle's flight console behind doors that want command access, is for command
+ * only, like the flight deck of an airliner. Nobody else sits there, and once the brig is held a second officer keeps
+ * watch on its door and treats anyone else inside as trespassing.
+ *
+ * Units on another level, like a miner down on lavaland, carry on where they are.
+ */
+
+/// How long a medic at its post waits between looks for patients on the shuttle
+#define AMAS_EVAC_PATIENT_CHECK (3 SECONDS)
+
+/// How long a unit that found no seat or spot aboard waits before looking again
+#define AMAS_EVAC_SEARCH_WAIT (5 SECONDS)
+
+/// How long an officer at its post waits between looks for someone on the flight deck who should not be there
+#define AMAS_EVAC_DECK_CHECK (3 SECONDS)
+
+/// The emergency shuttle while it sits docked at the station taking people aboard, or on its way out with them, or null
+/proc/amas_evac_shuttle()
+	var/obj/docking_port/mobile/emergency/shuttle = SSshuttle.emergency
+	if(isnull(shuttle))
+		return null
+	switch(shuttle.mode)
+		if(SHUTTLE_ESCAPE)
+			return shuttle
+		if(SHUTTLE_DOCKED, SHUTTLE_IGNITING)
+			// Landed at the station, wherever on it. Some shuttles land somewhere of their own choosing and hand the
+			// station's dock back once they are down, so the dock is no guide to where the shuttle is.
+			if(is_station_level(shuttle.z) && !is_reserved_level(shuttle.z))
+				return shuttle
+	return null
+
+/// Whether something is aboard the shuttle
+/proc/amas_on_shuttle(atom/thing, obj/docking_port/mobile/shuttle)
+	var/area/where = get_area(thing)
+	return !isnull(where) && (where in shuttle?.shuttle_areas)
+
+/// Every floor turf aboard the shuttle
+/proc/amas_shuttle_floor(obj/docking_port/mobile/shuttle)
+	var/list/floor = list()
+	for(var/turf/open/spot in shuttle.return_turfs())
+		if(!isspaceturf(spot) && (spot.loc in shuttle.shuttle_areas))
+			floor += spot
+	return floor
+
+/// Whether a shuttle has a brig: a part of it set aside for prisoners
+/proc/amas_shuttle_brig_floor(obj/docking_port/mobile/shuttle)
+	var/list/brig = list()
+	for(var/turf/open/spot as anything in amas_shuttle_floor(shuttle))
+		if(istype(spot.loc, /area/shuttle/escape/brig))
+			brig += spot
+	return brig
+
+/// Things that mark a shuttle's infirmary
+/datum/amas_globals/var/list/infirmary_fittings
+
+/// The beds and tables of the shuttle's infirmary, or an empty list if it has none
+/proc/amas_shuttle_infirmary(obj/docking_port/mobile/shuttle)
+	var/list/fittings = list()
+	for(var/turf/open/spot as anything in amas_shuttle_floor(shuttle))
+		for(var/obj/thing in spot)
+			if(is_type_in_typecache(thing, GLOB.amas.infirmary_fittings))
+				fittings += thing
+	return fittings
+
+/// A free seat for a person: a chair nobody sits in or stands on
+/proc/amas_free_seat(obj/structure/chair/seat)
+	return seat.can_buckle && !seat.has_buckled_mobs() && isturf(seat.loc) && !(locate(/mob/living) in seat.loc)
+
+/// A spot to stand: open floor with nothing solid or sat on in it, and nobody standing there
+/proc/amas_free_standing_spot(turf/open/spot)
+	if(spot.is_blocked_turf(exclude_mobs = FALSE))
+		return FALSE
+	for(var/obj/thing in spot)
+		if(thing.can_buckle || is_type_in_typecache(thing, GLOB.amas.infirmary_fittings))
+			return FALSE
+	return TRUE
+
+/// The shuttle's flight deck: the floor around its flight console, behind doors that want command access
+/datum/amas_flight_deck
+	/// Its floor, as an assoc list of turfs
+	var/list/turfs = list()
+	/// The doors into it that want command access, as weakrefs
+	var/list/command_doors = list()
+
+/datum/controller/subsystem/amas
+	/// The emergency shuttle's flight deck where it stands now, or null if it has none
+	var/datum/amas_flight_deck/flight_deck
+	/// Which shuttle, and where, the flight deck was worked out for
+	var/flight_deck_key
+
+/// The shuttle's flight deck, worked out again each time the shuttle moves. Null for a shuttle with none.
+/proc/amas_flight_deck(obj/docking_port/mobile/shuttle)
+	if(isnull(shuttle))
+		return null
+	var/key = "[REF(shuttle)] [shuttle.x],[shuttle.y],[shuttle.z]"
+	if(SSamas.flight_deck_key != key)
+		SSamas.flight_deck_key = key
+		SSamas.flight_deck = amas_find_flight_deck(shuttle)
+	return SSamas.flight_deck
+
+/**
+ * Walks out from the flight console the way someone with no access would, stopping at every locked door.
+ * What it reaches is the flight deck, if that is a small part of the shuttle and a door on its edge wants command access.
+ * On an open plan shuttle the walk runs into the cabin, and on some joke shuttles the cockpit door opens for anyone:
+ * neither has a flight deck to keep.
+ */
+/proc/amas_find_flight_deck(obj/docking_port/mobile/shuttle)
+	var/obj/machinery/computer/emergency_shuttle/console
+	var/floor_count = 0
+	for(var/turf/spot as anything in shuttle.return_turfs())
+		if(!(spot.loc in shuttle.shuttle_areas))
+			continue
+		if(isopenturf(spot) && !isspaceturf(spot))
+			floor_count++
+		if(isnull(console))
+			console = locate() in spot
+	if(isnull(console))
+		return null
+	// The walk starts from wherever someone would stand to fly it: the floor around the console
+	var/list/reached = list()
+	var/list/queue = list()
+	for(var/turf/open/spot in range(1, console))
+		if(!isspaceturf(spot) && (spot.loc in shuttle.shuttle_areas) && amas_can_stand_on(spot))
+			reached[spot] = TRUE
+			queue += spot
+	if(!length(queue))
+		return null
+	var/list/doors = list()
+	var/index = 1
+	while(index <= length(queue))
+		var/turf/spot = queue[index]
+		index++
+		for(var/dir in GLOB.cardinals)
+			var/turf/next = get_step(spot, dir)
+			if(isnull(next) || reached[next] || !(next.loc in shuttle.shuttle_areas))
+				continue
+			var/edge = amas_edge(spot, next, dir)
+			if(isnull(edge))
+				continue
+			if(islist(edge))
+				doors |= edge
+				continue
+			reached[next] = TRUE
+			queue += next
+	if(length(queue) * 2 >= floor_count)
+		return null
+	var/datum/amas_flight_deck/deck = new
+	for(var/obj/machinery/door/door as anything in doors)
+		if((ACCESS_COMMAND in door.req_access) || (ACCESS_COMMAND in door.req_one_access))
+			deck.command_doors += WEAKREF(door)
+	if(!length(deck.command_doors))
+		return null
+	deck.turfs = reached
+	return deck
+
+/// The flight deck someone is standing on, or null
+/proc/amas_flight_deck_under(atom/thing)
+	var/datum/amas_flight_deck/deck = amas_flight_deck(amas_evac_shuttle())
+	if(deck?.turfs[get_turf(thing)])
+		return deck
+	return null
+
+/// Whether someone with this access belongs on the flight deck: command, or anyone a cockpit door opens for
+/datum/amas_flight_deck/proc/allows(list/access)
+	if(ACCESS_COMMAND in access)
+		return TRUE
+	for(var/datum/weakref/door_ref as anything in command_doors)
+		var/obj/machinery/door/door = door_ref.resolve()
+		if(!QDELETED(door) && door.check_access_list(access))
+			return TRUE
+	return FALSE
+
+/**
+ * Where an officer keeps watch on the flight deck: a few steps from a cockpit door with a view of it, off to the side
+ * so the doorway stays clear for command crew going in and out.
+ */
+/proc/amas_flight_deck_guard_spots(datum/amas_flight_deck/deck, obj/docking_port/mobile/shuttle)
+	var/list/spots = list()
+	for(var/datum/weakref/door_ref as anything in deck.command_doors)
+		var/obj/machinery/door/door = door_ref.resolve()
+		if(QDELETED(door))
+			continue
+		var/turf/doorway = get_turf(door)
+		for(var/turf/open/spot in range(2, doorway))
+			if(spot == doorway || deck.turfs[spot] || isspaceturf(spot) || !(spot.loc in shuttle.shuttle_areas))
+				continue
+			if(istype(spot.loc, /area/shuttle/escape/brig))
+				continue
+			// Not right in front of the door
+			if(get_dist(spot, doorway) == 1 && (get_dir(doorway, spot) in GLOB.cardinals))
+				continue
+			if(amas_free_standing_spot(spot) && can_see(spot, doorway, 2))
+				spots |= spot
+	return spots
+
+/// Whether another unit is already keeping watch on the flight deck
+/proc/amas_flight_deck_guarded(datum/amas_brain/asking)
+	for(var/datum/amas_brain/brain as anything in SSamas.all_brains())
+		var/datum/amas_task/board_evac/boarding = brain.current_task
+		if(brain != asking && istype(boarding) && boarding.guarding)
+			return TRUE
+	return FALSE
+
+/// Whether another officer already holds the shuttle brig, or is on the way there
+/proc/amas_shuttle_brig_held(datum/amas_brain/asking)
+	for(var/datum/amas_brain/brain as anything in SSamas.all_brains())
+		var/datum/amas_task/board_evac/boarding = brain.current_task
+		if(brain != asking && istype(boarding) && boarding.role == AMAS_EVAC_BRIG && istype(get_area(boarding.target), /area/shuttle/escape/brig))
+			return TRUE
+	return FALSE
+
+/// Whether this unit belongs on the flight deck
+/datum/amas_brain/proc/is_command()
+	return department == DEPARTMENT_COMMAND || department == DEPARTMENT_CAPTAIN
+
+/// Security goes to the shuttle brig and medics to its infirmary. Everyone else just needs a seat.
+/datum/amas_brain/proc/evac_role()
+	return AMAS_EVAC_SEAT
+
+/datum/amas_brain/medical/evac_role()
+	return AMAS_EVAC_INFIRMARY
+
+/datum/amas_brain/paramedic/evac_role()
+	return AMAS_EVAC_INFIRMARY
+
+/datum/amas_brain/security/evac_role()
+	return AMAS_EVAC_BRIG
+
+/// MaxTac and its waves are not station crew. They finish their job and go home the way they came.
+/datum/amas_brain/security/enforcer/evac_role()
+	return null
+
+/datum/amas_brain
+	/// world.time we next look for a seat or spot aboard after finding none
+	var/next_evac_search = 0
+
+/**
+ * The shuttle we are getting on or riding: it is docked at the station and we are crew on the station level,
+ * or it has left with us aboard. Null otherwise, and for a unit on its way out already.
+ */
+/datum/amas_brain/proc/evac_shuttle()
+	if(leaving || emag_master_ref || isnull(evac_role()))
+		return null
+	var/obj/docking_port/mobile/emergency/shuttle = amas_evac_shuttle()
+	if(isnull(shuttle) || body.z != shuttle.z)
+		return null
+	return shuttle
+
+/// The injured aboard the shuttle
+/proc/amas_shuttle_patients(obj/docking_port/mobile/shuttle)
+	var/list/patients = list()
+	for(var/mob/living/carbon/human/patient as anything in GLOB.human_list)
+		if(patient.z == shuttle.z && amas_on_shuttle(patient, shuttle) && amas_needs_treatment(patient))
+			patients += patient
+	return patients
+
+/datum/amas_brain
+	/// Why this unit could not get aboard the docked shuttle, for its status, or null
+	var/evac_problem
+
+/**
+ * Called every tick after the danger scans. While the shuttle is docked, anything we were doing that can wait
+ * makes way for getting aboard. A fight, an arrest or a patient on the shuttle carries on.
+ */
+/datum/amas_brain
+	/// The shuttle whose arrival wiped our routine skips, so it happens once per evacuation
+	var/evac_skips_cleared_for
+
+/datum/amas_brain/proc/check_evac()
+	var/obj/docking_port/mobile/emergency/shuttle = evac_shuttle()
+	if(isnull(shuttle))
+		evac_problem = null
+		return
+	if(evac_skips_cleared_for != REF(shuttle))
+		evac_skips_cleared_for = REF(shuttle)
+		forget_routine_skips()
+	if(current_task?.evac_ok(shuttle) || world.time < next_evac_search)
+		return
+	var/datum/amas_task/board_evac/boarding = new(src)
+	if(!boarding.pick_target())
+		qdel(boarding)
+		next_evac_search = world.time + AMAS_EVAC_SEARCH_WAIT
+		var/problem = length(amas_shuttle_floor(shuttle)) ? "No free spot aboard [shuttle.name] that this unit can reach" : "[capitalize(shuttle.name)] has no floor to stand on"
+		if(problem != evac_problem)
+			evac_problem = problem
+			log_activity("Cannot board the shuttle: [problem].")
+			log_game("AMAS: [body.real_name] cannot board [shuttle.name] at [AREACOORD(shuttle)]: [problem].")
+		return
+	evac_problem = null
+	if(current_task)
+		log_activity("Dropped [current_task.describe()] to board the shuttle.")
+	end_task()
+	current_task = boarding
+	reported_idle = FALSE
+	took_task(boarding)
+	set_doing("[capitalize(boarding.describe())] ([get_reason()])")
+
+/// Whether this task goes on while the shuttle waits at the dock instead of making way for boarding
+/datum/amas_task/proc/evac_ok(obj/docking_port/mobile/emergency/shuttle)
+	return FALSE
+
+/datum/amas_task/board_evac/evac_ok(obj/docking_port/mobile/emergency/shuttle)
+	return TRUE
+
+// Danger comes first, shuttle or not
+/datum/amas_task/defend/evac_ok(obj/docking_port/mobile/emergency/shuttle)
+	return TRUE
+
+/datum/amas_task/flee/evac_ok(obj/docking_port/mobile/emergency/shuttle)
+	return TRUE
+
+/datum/amas_task/dispose_changeling/evac_ok(obj/docking_port/mobile/emergency/shuttle)
+	return TRUE
+
+/datum/amas_task/cull_wildlife/evac_ok(obj/docking_port/mobile/emergency/shuttle)
+	return amas_on_shuttle(target, shuttle)
+
+/// Someone on the flight deck who should not be there is shuttle business
+/datum/amas_task/trespass_check/evac_ok(obj/docking_port/mobile/emergency/shuttle)
+	return amas_on_shuttle(target, shuttle)
+
+/// A medic treats the injured on the shuttle. Anyone hurt on the station is left for whoever stays behind.
+/datum/amas_task/treat_patient/evac_ok(obj/docking_port/mobile/emergency/shuttle)
+	return amas_on_shuttle(target, shuttle)
+
+/// A cyborg with a flat cell still heads for a charger first. Running dry halfway is worse than a late boarding.
+/datum/amas_task/recharge/evac_ok(obj/docking_port/mobile/emergency/shuttle)
+	return brain.get_charge_percent() < AMAS_RECHARGE_URGENT
+
+/**
+ * Getting aboard the emergency shuttle and staying put until it leaves: in a seat, at the brig or in the infirmary.
+ */
+/datum/amas_task/board_evac
+	name = "Boarding the shuttle"
+	continuous = TRUE
+	/// What we are making for: a seat, or a spot on the floor for a post or a cyborg
+	var/role
+	/// world.time a medic at its post next looks for patients
+	var/next_patient_check = 0
+	/// Whether our spot is the watch on the flight deck door
+	var/guarding = FALSE
+	/// world.time an officer at its post next looks for someone on the flight deck who should not be there
+	var/next_deck_check = 0
+
+/datum/amas_task/board_evac/New(datum/amas_brain/new_brain)
+	. = ..()
+	role = brain.evac_role()
+
+/datum/amas_task/board_evac/pick_target()
+	var/obj/docking_port/mobile/emergency/shuttle = brain.evac_shuttle()
+	if(isnull(shuttle))
+		return FALSE
+	var/list/claimed = SSamas.claimed_targets(type, brain)
+	var/list/candidates = get_spots(shuttle)
+	var/closest_distance = INFINITY
+	for(var/atom/candidate as anything in candidates)
+		if(claimed[candidate] || !brain.is_reachable(candidate))
+			continue
+		var/distance = get_dist(brain.body, candidate)
+		if(distance < closest_distance)
+			closest_distance = distance
+			target = candidate
+	return !isnull(target)
+
+/**
+ * Where we could go, best kind first. A medic stands by the infirmary's beds and a security officer in the brig.
+ * Without either, or with every spot there taken, they find a seat like anyone else.
+ */
+/datum/amas_task/board_evac/proc/get_spots(obj/docking_port/mobile/emergency/shuttle)
+	guarding = FALSE
+	// Only the parts of the shuttle we can walk into with our own access, so we never pick a seat in a locked cabin
+	var/list/floor = brain.shuttle_floor_in_reach(shuttle, amas_shuttle_floor(shuttle))
+	// The flight deck is for command
+	var/datum/amas_flight_deck/deck = amas_flight_deck(shuttle)
+	if(deck && !brain.is_command())
+		for(var/turf/spot as anything in deck.turfs)
+			floor -= spot
+	if(role == AMAS_EVAC_INFIRMARY)
+		var/list/by_beds = list()
+		for(var/obj/fitting as anything in amas_shuttle_infirmary(shuttle))
+			for(var/turf/open/spot in get_adjacent_open_turfs(fitting))
+				if((spot in floor) && amas_free_standing_spot(spot))
+					by_beds |= spot
+		if(length(by_beds))
+			return by_beds
+	if(role == AMAS_EVAC_BRIG)
+		var/list/brig = amas_shuttle_brig_floor(shuttle)
+		// Once the brig is held, or straight away on a shuttle with no brig, one officer keeps watch on the flight deck
+		if(deck && !amas_flight_deck_guarded(brain) && (!length(brig) || amas_shuttle_brig_held(brain)))
+			var/list/watch = amas_flight_deck_guard_spots(deck, shuttle)
+			if(length(watch))
+				guarding = TRUE
+				return watch
+		var/list/in_brig = list()
+		for(var/turf/open/spot as anything in brig)
+			if(amas_free_standing_spot(spot))
+				in_brig += spot
+		if(length(in_brig))
+			return in_brig
+	// A person sits down. A cyborg has nowhere to sit, so it finds a corner of the floor.
+	var/list/spots = list()
+	if(ishuman(brain.body))
+		for(var/turf/open/spot as anything in floor)
+			// The brig's seats are for prisoners
+			if(istype(spot.loc, /area/shuttle/escape/brig))
+				continue
+			for(var/obj/structure/chair/seat in spot)
+				if(amas_free_seat(seat))
+					spots += seat
+		if(length(spots))
+			return spots
+	for(var/turf/open/spot as anything in floor)
+		if(!istype(spot.loc, /area/shuttle/escape/brig) && amas_free_standing_spot(spot))
+			spots += spot
+	return spots
+
+/datum/amas_task/board_evac/still_needed()
+	if(isnull(brain.evac_shuttle()))
+		return FALSE
+	// Someone else took our seat or spot on the way: look for another
+	if(get_turf(brain.body) != get_turf(target) && !spot_still_free())
+		target = null
+		return pick_target()
+	return TRUE
+
+/datum/amas_task/board_evac/proc/spot_still_free()
+	if(istype(target, /obj/structure/chair))
+		return amas_free_seat(target)
+	return amas_free_standing_spot(target)
+
+/// A seat is worked from the tile it stands on, so walk onto it rather than up to it
+/datum/amas_task/board_evac/act_from_range(mob/living/worker)
+	var/turf/spot = get_turf(target)
+	if(get_turf(worker) == spot)
+		return FALSE
+	if(get_dist(worker, spot) <= 1 && worker.Adjacent(spot))
+		brain.stop_moving()
+		worker.Move(spot, get_dir(worker, spot))
+		return TRUE
+	brain.head_to(spot)
+	return TRUE
+
+/datum/amas_task/board_evac/do_job(mob/living/worker)
+	var/obj/structure/chair/seat = target
+	if(istype(seat) && worker.buckled != seat)
+		seat.buckle_mob(worker)
+	if(role == AMAS_EVAC_INFIRMARY && world.time >= next_patient_check)
+		next_patient_check = world.time + AMAS_EVAC_PATIENT_CHECK
+		look_for_patients()
+	if(istype(brain, /datum/amas_brain/security) && world.time >= next_deck_check)
+		next_deck_check = world.time + AMAS_EVAC_DECK_CHECK
+		look_for_deck_trespass()
+
+/// An officer aboard deals with anyone it sees on the flight deck who does not belong there
+/datum/amas_task/board_evac/proc/look_for_deck_trespass()
+	var/datum/amas_task/trespass_check/check = new(brain)
+	check.deck_only = TRUE
+	if(!check.pick_target())
+		qdel(check)
+		return
+	brain.log_activity("Saw [check.target] on the flight deck.")
+	brain.give_task(check)
+
+/// A medic at its post goes to anyone aboard who needs patching up
+/datum/amas_task/board_evac/proc/look_for_patients()
+	var/obj/docking_port/mobile/emergency/shuttle = brain.evac_shuttle()
+	var/datum/amas_task/treat_patient/treat = new(brain)
+	var/list/claimed = SSamas.claimed_targets(treat.type, brain)
+	var/closest_distance = INFINITY
+	for(var/mob/living/carbon/human/patient as anything in amas_shuttle_patients(shuttle))
+		if(claimed[patient] || !brain.can_locate(patient) || !brain.is_reachable(patient))
+			continue
+		var/distance = get_dist(brain.body, patient)
+		if(distance < closest_distance)
+			closest_distance = distance
+			treat.target = patient
+	if(isnull(treat.target))
+		qdel(treat)
+		return
+	brain.log_activity("Going to [treat.target] on the shuttle.")
+	brain.give_task(treat)
+
+/datum/amas_task/board_evac/describe()
+	var/where = target ? get_area_name(target, TRUE) : "the emergency shuttle"
+	var/settled = get_turf(brain.body) == get_turf(target)
+	switch(role)
+		if(AMAS_EVAC_INFIRMARY)
+			if(!istype(target, /obj/structure/chair))
+				return settled ? "standing by in the [where] infirmary" : "heading for the [where] infirmary"
+		if(AMAS_EVAC_BRIG)
+			if(guarding)
+				return settled ? "keeping watch on the flight deck" : "heading to watch the flight deck"
+			if(istype(get_area(target), /area/shuttle/escape/brig))
+				return settled ? "holding the [where]" : "heading for the [where]"
+	if(istype(target, /obj/structure/chair))
+		return settled ? "seated on [where]" : "finding a seat on [where]"
+	return settled ? "standing by on [where]" : "boarding [where]"
+
+#undef AMAS_EVAC_PATIENT_CHECK
+#undef AMAS_EVAC_SEARCH_WAIT
+#undef AMAS_EVAC_DECK_CHECK
+
+/datum/amas_globals/New()
+	. = ..()
+	infirmary_fittings = typecacheof(list(
+	/obj/machinery/stasis,
+	/obj/machinery/sleeper,
+	/obj/structure/table/optable,
+	/obj/structure/bed/medical,
+))
+
+/**
+ * The shuttle floor we could walk to with our own access: in through whatever door or opening a person with our access
+ * could use from outside, then on through the shuttle the same way. With no way in found, the whole floor, so a shuttle
+ * we cannot work out still gets tried.
+ */
+/datum/amas_brain/proc/shuttle_floor_in_reach(obj/docking_port/mobile/shuttle, list/floor)
+	var/list/aboard = list()
+	for(var/turf/spot as anything in floor)
+		aboard[spot] = TRUE
+	var/datum/can_pass_info/pass_info = new(body, get_path_access())
+	var/list/reached = list()
+	var/list/queue = list()
+	var/turf/here = get_turf(body)
+	if(aboard[here])
+		reached[here] = TRUE
+		queue += here
+	for(var/turf/spot as anything in floor)
+		for(var/direction in GLOB.cardinals)
+			var/turf/outside = get_step(spot, direction)
+			if(isnull(outside) || aboard[outside] || outside.density || isspaceturf(outside))
+				continue
+			if(!outside.LinkBlockedWithAccess(spot, pass_info))
+				reached[spot] = TRUE
+				queue += spot
+				break
+	var/index = 1
+	while(index <= length(queue))
+		var/turf/current = queue[index++]
+		for(var/direction in GLOB.cardinals)
+			var/turf/next = get_step(current, direction)
+			if(isnull(next) || !aboard[next] || reached[next] || current.LinkBlockedWithAccess(next, pass_info))
+				continue
+			reached[next] = TRUE
+			queue += next
+	if(!length(reached))
+		return floor
+	. = list()
+	for(var/turf/spot as anything in floor)
+		if(reached[spot])
+			. += spot
