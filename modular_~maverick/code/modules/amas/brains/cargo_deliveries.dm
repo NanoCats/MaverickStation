@@ -101,6 +101,10 @@ GLOBAL_VAR_INIT(amas_deliveries_checked_at, 0)
 		var/on_mule = istype(crate.loc, /mob/living/basic/bot/mulebot)
 		// Back in the bay, it waits in line for the next free MULE
 		if(!on_mule && amas_in_cargo_bay(crate))
+			if(entry.sends >= AMAS_DELIVERY_SENDS && world.time - entry.sent_at > 10 SECONDS)
+				entry.state = AMAS_DELIVERY_LEFT
+				GLOB.amas_cargo_counts["left"]++
+				log_game("AMAS: [crate] for [entry.goal_name] came back to the bay after [entry.sends] sends and waits for the crew.")
 			continue
 		var/still_going = on_mule && !QDELETED(mule) && crate.loc == mule && mule.auto_deliver && mule.mode != BOT_IDLE && world.time - entry.sent_at < AMAS_DELIVERY_TIMEOUT
 		if(still_going)
