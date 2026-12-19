@@ -186,7 +186,7 @@
 		return FALSE
 	var/datum/amas_task/task = new priority.task_type(src)
 	if(!task.pick_target() || (task.target && !is_reachable(task.target)))
-		priority.blocker = "No [LOWER_TEXT(task.name)] work it can reach right now. It keeps checking."
+		priority.blocker = held_back_by(task) || "No [LOWER_TEXT(task.name)] work it can reach right now. It keeps checking."
 		qdel(task)
 		return FALSE
 	var/datum/amas_head_order/reserved = SSamas.reservation_over(department, task)
@@ -203,6 +203,17 @@
 	log_activity("Took up [task.describe()] first, on [priority.given_by]'s order.")
 	set_doing("[capitalize(task.describe())] ([get_reason()])")
 	return TRUE
+
+/// Why a job this unit was told to do first is held back by a reservation, or null if none holds it back
+/datum/amas_brain/proc/held_back_by(datum/amas_task/task)
+	for(var/datum/amas_head_order/order as anything in SSamas.orders_for(department))
+		if(order.kind != AMAS_HEAD_ORDER_RESERVE)
+			continue
+		var/atom/machine = order.machine_ref?.resolve()
+		// A reserved machine we let go of, or a reserved kind of job
+		if((machine && skip_until[REF(machine)] > world.time) || (!order.machine_ref && istype(task, order.task_type)))
+			return "Held back: [order.describe()] by [order.given_by]."
+	return null
 
 /// The jobs a department's units do, by task type to its name, for the app
 /proc/amas_department_jobs(department)
