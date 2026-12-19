@@ -78,7 +78,7 @@
 /datum/unit_test/amas_combat_telemetry/Run()
 	TEST_ASSERT_EQUAL(amas_percentile(list(5, 1, 4, 2, 3), 50), 3, "The median of 1 to 5 was not 3.")
 	TEST_ASSERT_EQUAL(amas_percentile(list(5, 1, 4, 2, 3), 0), 1, "The lowest of 1 to 5 was not 1.")
-	var/was_running = !!GLOB.amas_telemetry
+	var/was_running = !!GLOB.amas.telemetry
 	var/datum/amas_telemetry/telemetry = amas_telemetry_start()
 	var/mob/living/carbon/human/fighter = allocate(/mob/living/carbon/human/consistent, run_loc_floor_bottom_left)
 	var/mob/living/carbon/human/target = allocate(/mob/living/carbon/human/consistent, locate(run_loc_floor_bottom_left.x + 2, run_loc_floor_bottom_left.y, run_loc_floor_bottom_left.z))

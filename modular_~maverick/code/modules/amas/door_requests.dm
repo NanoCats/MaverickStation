@@ -61,16 +61,16 @@
 	return null
 
 /// Accesses on a door that keeps people in, not out: the core never opens one of these for someone without the ID, from either side
-GLOBAL_LIST_INIT(amas_door_prisoner_access, list(
+/datum/amas_globals/var/list/door_prisoner_access = list(
 	ACCESS_ARMORY,
 	ACCESS_BRIG,
 	ACCESS_BRIG_ENTRANCE,
 	ACCESS_SECURITY,
-))
+)
 
 /// Whether a door needs a security access to open, so the people behind it may be prisoners
 /proc/amas_door_holds_prisoners(obj/machinery/door/airlock/door)
-	return length((door.req_access || list()) & GLOB.amas_door_prisoner_access) || length((door.req_one_access || list()) & GLOB.amas_door_prisoner_access)
+	return length((door.req_access || list()) & GLOB.amas.door_prisoner_access) || length((door.req_one_access || list()) & GLOB.amas.door_prisoner_access)
 
 /// Whether walking from one area into another leaves a department's rooms, for someone asking to be let out
 /proc/amas_door_leads_out(area/from, area/to_area)
@@ -80,7 +80,7 @@ GLOBAL_LIST_INIT(amas_door_prisoner_access, list(
 	return !isnull(department) && amas_area_department(to_area) != department
 
 /// Station accesses the core never opens a door for without the ID to match: security, dangerous labs, and stores worth stealing from
-GLOBAL_LIST_INIT(amas_door_guarded_access, list(
+/datum/amas_globals/var/list/door_guarded_access = list(
 	ACCESS_ARMORY,
 	ACCESS_BRIG,
 	ACCESS_BRIG_ENTRANCE,
@@ -97,19 +97,19 @@ GLOBAL_LIST_INIT(amas_door_guarded_access, list(
 	ACCESS_VIROLOGY,
 	ACCESS_WEAPONS,
 	ACCESS_XENOBIOLOGY,
-))
+)
 
 /// Low-stakes accesses: the core opens these doors as readily as it opens maintenance
-GLOBAL_LIST_INIT(amas_door_low_stakes_access, list(
+/datum/amas_globals/var/list/door_low_stakes_access = list(
 	ACCESS_EVA,
 	ACCESS_MAINT_TUNNELS,
-))
+)
 
 /// Whether the core would ever open a door needing this access for someone without it
 /proc/amas_door_access_lenient(access)
-	if(access in GLOB.amas_door_low_stakes_access)
+	if(access in GLOB.amas.door_low_stakes_access)
 		return TRUE
-	return (access in COMMON_ACCESS) && !(access in GLOB.amas_door_guarded_access)
+	return (access in COMMON_ACCESS) && !(access in GLOB.amas.door_guarded_access)
 
 /**
  * The percent chance the core opens this door for someone whose ID lacks the access. Zero for secure doors.
@@ -130,10 +130,10 @@ GLOBAL_LIST_INIT(amas_door_low_stakes_access, list(
 		if(!any_lenient)
 			return 0
 	// Low stakes when every access the door insists on is low stakes, and it needs one of them
-	var/low_stakes = length(needs_all & GLOB.amas_door_low_stakes_access) || length(needs_one & GLOB.amas_door_low_stakes_access)
+	var/low_stakes = length(needs_all & GLOB.amas.door_low_stakes_access) || length(needs_one & GLOB.amas.door_low_stakes_access)
 	if(low_stakes)
 		for(var/access in needs_all)
-			if(!(access in GLOB.amas_door_low_stakes_access))
+			if(!(access in GLOB.amas.door_low_stakes_access))
 				low_stakes = FALSE
 				break
 	var/chance = low_stakes ? AMAS_DOOR_FAVOR_MAINT : AMAS_DOOR_FAVOR_DEPARTMENT

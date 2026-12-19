@@ -59,19 +59,14 @@
 	return brig
 
 /// Things that mark a shuttle's infirmary
-GLOBAL_LIST_INIT(amas_infirmary_fittings, typecacheof(list(
-	/obj/machinery/stasis,
-	/obj/machinery/sleeper,
-	/obj/structure/table/optable,
-	/obj/structure/bed/medical,
-)))
+/datum/amas_globals/var/list/infirmary_fittings
 
 /// The beds and tables of the shuttle's infirmary, or an empty list if it has none
 /proc/amas_shuttle_infirmary(obj/docking_port/mobile/shuttle)
 	var/list/fittings = list()
 	for(var/turf/open/spot as anything in amas_shuttle_floor(shuttle))
 		for(var/obj/thing in spot)
-			if(is_type_in_typecache(thing, GLOB.amas_infirmary_fittings))
+			if(is_type_in_typecache(thing, GLOB.amas.infirmary_fittings))
 				fittings += thing
 	return fittings
 
@@ -84,7 +79,7 @@ GLOBAL_LIST_INIT(amas_infirmary_fittings, typecacheof(list(
 	if(spot.is_blocked_turf(exclude_mobs = FALSE))
 		return FALSE
 	for(var/obj/thing in spot)
-		if(thing.can_buckle || is_type_in_typecache(thing, GLOB.amas_infirmary_fittings))
+		if(thing.can_buckle || is_type_in_typecache(thing, GLOB.amas.infirmary_fittings))
 			return FALSE
 	return TRUE
 
@@ -511,3 +506,12 @@ GLOBAL_LIST_INIT(amas_infirmary_fittings, typecacheof(list(
 #undef AMAS_EVAC_PATIENT_CHECK
 #undef AMAS_EVAC_SEARCH_WAIT
 #undef AMAS_EVAC_DECK_CHECK
+
+/datum/amas_globals/New()
+	. = ..()
+	infirmary_fittings = typecacheof(list(
+	/obj/machinery/stasis,
+	/obj/machinery/sleeper,
+	/obj/structure/table/optable,
+	/obj/structure/bed/medical,
+))

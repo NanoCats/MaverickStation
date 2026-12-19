@@ -4,7 +4,7 @@
 /datum/unit_test/amas_transit_tube/Run()
 	var/obj/structure/transit_tube/station/board
 	var/obj/structure/transit_tube/station/exit
-	for(var/obj/structure/transit_tube/station/station as anything in GLOB.amas_tube_stations)
+	for(var/obj/structure/transit_tube/station/station as anything in GLOB.amas.tube_stations)
 		if(!is_station_level(station.z))
 			continue
 		var/list/linked = station.amas_linked_stations()

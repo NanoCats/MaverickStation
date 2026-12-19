@@ -16,7 +16,7 @@
 
 
 /// Every recording running right now, so hooks elsewhere cost nothing while nobody records
-GLOBAL_LIST_EMPTY(amas_macros)
+/datum/amas_globals/var/list/macros = list()
 
 /client/var/datum/amas_macro/amas_macro
 /// The recording an admin started of another player, which they can stop
@@ -65,7 +65,7 @@ GLOBAL_LIST_EMPTY(amas_macros)
 		owner.screen += rec
 	if(requester && requester != owner)
 		requester.amas_macro_watching = src
-	GLOB.amas_macros += src
+	GLOB.amas.macros += src
 	watch(src.watched)
 	write(list(
 		"ev" = "start",
@@ -445,7 +445,7 @@ GLOBAL_LIST_EMPTY(amas_macros)
 		counts[event["ev"]] = (counts[event["ev"]] || 0) + 1
 	write(list("ev" = "stop", "events" = counts, "me" = describe_me()))
 	stopped = TRUE
-	GLOB.amas_macros -= src
+	GLOB.amas.macros -= src
 	if(watched)
 		UnregisterSignal(watched, list(COMSIG_MOVABLE_MOVED, COMSIG_MOB_KEYDOWN, COMSIG_MOB_LOGOUT, COMSIG_MOB_SAY, COMSIG_MOB_EMOTE))
 	for(var/client/viewer as anything in list(owner, requester))

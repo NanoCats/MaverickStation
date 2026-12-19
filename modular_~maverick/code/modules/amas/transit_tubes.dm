@@ -7,14 +7,14 @@
  * the rest. Boarding and getting off go through the station the same way a person does: step in from the boarding side
  * while it is open, and step out once the pod stops and the doors open.
  */
-GLOBAL_LIST_EMPTY(amas_tube_stations)
+/datum/amas_globals/var/list/tube_stations = list()
 
 /obj/structure/transit_tube/station/Initialize(mapload)
 	. = ..()
-	GLOB.amas_tube_stations += src
+	GLOB.amas.tube_stations += src
 
 /obj/structure/transit_tube/station/Destroy()
-	GLOB.amas_tube_stations -= src
+	GLOB.amas.tube_stations -= src
 	return ..()
 
 /// Where someone stands to board this station
@@ -88,7 +88,7 @@ GLOBAL_LIST_EMPTY(amas_tube_stations)
 	if(isnull(here) || isnull(there) || here.z != there.z)
 		return null
 	var/obj/structure/transit_tube/station/board
-	for(var/obj/structure/transit_tube/station/station as anything in GLOB.amas_tube_stations)
+	for(var/obj/structure/transit_tube/station/station as anything in GLOB.amas.tube_stations)
 		if(station.z != here.z || !is_reachable(station.amas_board_spot()))
 			continue
 		if(isnull(board) || get_dist(here, station) < get_dist(here, board))

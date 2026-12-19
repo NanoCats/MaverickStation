@@ -107,7 +107,7 @@
 	TEST_ASSERT(medic.current_hazard_tolerance() & AMAS_HAZARD_WILDLIFE, "A call for a medic does not put up with idle wildlife.")
 	medic.hazard_checked_at = 0
 	TEST_ASSERT(!medic.check_workplace(), "A medic left a call for an idle carp.")
-	var/list/before = GLOB.amas_medical_watch.incidents.Copy()
+	var/list/before = GLOB.amas.medical_watch.incidents.Copy()
 	for(var/i in 1 to 20)
 		if(medic_body.health < medic_body.maxHealth * 0.45)
 			break
@@ -115,13 +115,13 @@
 	medic.hazard_checked_at = 0
 	TEST_ASSERT(medic.check_workplace(), "A badly hurt medic kept answering a call next to a carp.")
 	var/datum/amas_incident/requeued
-	for(var/datum/amas_incident/incident as anything in GLOB.amas_medical_watch.incidents - before)
+	for(var/datum/amas_incident/incident as anything in GLOB.amas.medical_watch.incidents - before)
 		requeued = incident
 	TEST_ASSERT_NOTNULL(requeued, "A call left for danger was lost.")
 	TEST_ASSERT_EQUAL(requeued.kind, AMAS_INCIDENT_CALL_FOR_MEDIC, "A call left for danger came back as something else.")
 	TEST_ASSERT(requeued.held_until > world.time, "A call left for danger is handed out again at once.")
 	TEST_ASSERT_EQUAL(requeued.expires_at, answering.call_expires_at, "A call left for danger got a new deadline.")
-	GLOB.amas_medical_watch.incidents -= requeued
+	GLOB.amas.medical_watch.incidents -= requeued
 	qdel(requeued)
 	medic_body.fully_heal()
 

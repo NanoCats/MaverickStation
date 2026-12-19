@@ -108,14 +108,14 @@
 
 	var/turf/messy = locate(run_loc_floor_bottom_left.x + 1, run_loc_floor_bottom_left.y, run_loc_floor_bottom_left.z)
 	var/obj/effect/decal/cleanable/vomit/mess = new(messy)
-	TEST_ASSERT(mess in GLOB.amas_messes, "A mess made during the round was not tracked.")
+	TEST_ASSERT(mess in GLOB.amas.messes, "A mess made during the round was not tracked.")
 
 	var/datum/amas_task/clean_mess/task = new(brain)
 	task.target = messy
 	TEST_ASSERT(task.needs_job(messy), "The janitor did not see the mess as needing a mop.")
 	task.do_job(automaton)
 	TEST_ASSERT(QDELETED(mess), "The janitor job did not clean the mess.")
-	TEST_ASSERT(!(mess in GLOB.amas_messes), "A cleaned mess stayed on the mess list.")
+	TEST_ASSERT(!(mess in GLOB.amas.messes), "A cleaned mess stayed on the mess list.")
 	qdel(task)
 
 	var/obj/item/trash/junk = new /obj/item/trash/chips(messy)
@@ -145,7 +145,7 @@
 		TEST_ASSERT(!watchdog.dispatch_unit_model || ispath(watchdog.dispatch_brain, /datum/amas_brain), "[watchdog.name] builds cyborgs with no brain for them.")
 	var/datum/amas_watchdog/security/security = SSamas.watchdogs[/datum/amas_watchdog/security]
 	TEST_ASSERT_EQUAL(security.dispatch_brain, /datum/amas_brain/security/unit, "The security watchdog builds no security units.")
-	for(var/model_type in GLOB.amas_patrol_models)
+	for(var/model_type in GLOB.amas.patrol_models)
 		TEST_ASSERT(!ispath(model_type, /mob/living/silicon/robot/model/security), "Security cyborgs are offered as plain patrol units, without a security brain.")
 
 	// Plain frames switched over without the animation, since the model subtypes keep transforming after the test ends

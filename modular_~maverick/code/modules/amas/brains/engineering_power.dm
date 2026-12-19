@@ -578,7 +578,7 @@
 	log_game("AMAS: [worker.real_name] wired the solar array to [console] at [AREACOORD(console)].")
 
 /// Whether the engine waits for the solars. Tests that only check the engine turn it off.
-GLOBAL_VAR_INIT(amas_engine_waits_for_solars, TRUE)
+/datum/amas_globals/var/engine_waits_for_solars = TRUE
 
 /**
  * Whether a solar array on this level still has a run of cable an engineer could lay. Engineers wire the solars before
@@ -588,7 +588,7 @@ GLOBAL_VAR_INIT(amas_engine_waits_for_solars, TRUE)
 /proc/amas_solars_waiting(z)
 	var/static/list/last_answer = list()
 	var/static/list/checked_at = list()
-	if(!GLOB.amas_engine_waits_for_solars || STATION_TIME_PASSED() > AMAS_SOLAR_WAIT_MAX)
+	if(!GLOB.amas.engine_waits_for_solars || STATION_TIME_PASSED() > AMAS_SOLAR_WAIT_MAX)
 		return FALSE
 	// Only while someone is out there wiring: an array nobody can get to does not hold the engine back
 	if(!amas_solars_being_wired(z))

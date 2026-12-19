@@ -13,7 +13,7 @@
  */
 
 /// Every area that makes up a supermatter engine: the chamber, the room around it and its waste line
-GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/supermatter))
+/datum/amas_globals/var/list/engine_area_types
 
 /// The engine choice option for the crystal, as the beacon spells it
 #define AMAS_ENGINE_CHOICE_SUPERMATTER "Supermatter Crystal"
@@ -38,7 +38,7 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 /// Whether something is part of a supermatter engine
 /proc/amas_in_engine(atom/thing)
 	var/area/place = get_area(thing)
-	return is_type_in_typecache(place, GLOB.amas_engine_area_types)
+	return is_type_in_typecache(place, GLOB.amas.engine_area_types)
 
 /// Whether AMAS may run the engine: there is nobody in engineering to do it
 /proc/amas_may_run_engine()
@@ -261,7 +261,7 @@ GLOBAL_LIST_INIT(amas_engine_area_types, typecacheof(/area/station/engineering/s
 				break
 
 /// What AMAS worked out about each chamber's emitter room, by chamber area: an /datum/amas_emitter_room
-GLOBAL_LIST_EMPTY(amas_emitter_rooms)
+/datum/amas_globals/var/list/emitter_rooms = list()
 
 /datum/controller/subsystem/amas
 	/// When an engineer last found the engine waiting on an unidentified emitter workspace, or 0
@@ -454,13 +454,13 @@ GLOBAL_LIST_EMPTY(amas_emitter_rooms)
 /proc/amas_emitter_room(area/chamber)
 	if(isnull(chamber))
 		return null
-	var/datum/amas_emitter_room/known = GLOB.amas_emitter_rooms[chamber]
+	var/datum/amas_emitter_room/known = GLOB.amas.emitter_rooms[chamber]
 	if(known)
 		if(known.status == AMAS_EMITTER_ROOM_FAILED && world.time >= known.noted_at + AMAS_EMITTER_ROOM_RECHECK)
 			known.recheck()
 		return known
 	known = new(chamber)
-	GLOB.amas_emitter_rooms[chamber] = known
+	GLOB.amas.emitter_rooms[chamber] = known
 	return known
 
 /// What sits at the heart of a chamber: the crystal, or the engine choice beacon before one is ordered
@@ -1827,3 +1827,7 @@ GLOBAL_LIST_EMPTY(amas_emitter_rooms)
 #undef ENGINE_STEP_FETCH_REFLECTOR
 #undef ENGINE_STEP_PLACE_REFLECTOR
 #undef AMAS_EMITTER_BEAM
+
+/datum/amas_globals/New()
+	. = ..()
+	engine_area_types = typecacheof(/area/station/engineering/supermatter)

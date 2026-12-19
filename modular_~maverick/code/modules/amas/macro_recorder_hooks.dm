@@ -1,12 +1,12 @@
 // What the macro recorder picks up from outside the recorded mob: what the game tells them in chat and balloons,
-// progress bars and how they ended, and admins stepping in. Every hook here checks GLOB.amas_macros first, so they
+// progress bars and how they ended, and admins stepping in. Every hook here checks GLOB.amas.macros first, so they
 // cost nothing while nobody records.
 
 /// Which recording, if any, is watching this mob
 /proc/amas_macro_for(atom/movable/thing)
-	if(!length(GLOB.amas_macros) || isnull(thing))
+	if(!length(GLOB.amas.macros) || isnull(thing))
 		return null
-	for(var/datum/amas_macro/macro as anything in GLOB.amas_macros)
+	for(var/datum/amas_macro/macro as anything in GLOB.amas.macros)
 		if(macro.watched == thing)
 			return macro
 	return null
@@ -104,7 +104,7 @@
 	))
 
 /datum/controller/subsystem/chat/queue(queue_target, list/message_data)
-	if(!length(GLOB.amas_macros))
+	if(!length(GLOB.amas.macros))
 		return ..()
 	var/static/list/skipped_types = list(MESSAGE_TYPE_OOC, MESSAGE_TYPE_ADMINPM, MESSAGE_TYPE_ADMINCHAT, MESSAGE_TYPE_PRAYER, MESSAGE_TYPE_MODCHAT, MESSAGE_TYPE_EVENTCHAT, MESSAGE_TYPE_ADMINLOG, MESSAGE_TYPE_ATTACKLOG, MESSAGE_TYPE_DEBUG, MESSAGE_TYPE_DEADCHAT)
 	var/type = message_data?["type"]
@@ -121,7 +121,7 @@
 
 /atom/balloon_alert(mob/viewer, text)
 	. = ..()
-	if(length(GLOB.amas_macros))
+	if(length(GLOB.amas.macros))
 		viewer?.client?.amas_macro?.note_balloon(src, text)
 
 /datum/timed_action/await(delay = world.tick_lag)
@@ -139,11 +139,11 @@
 		macro.note_timed(target, target_ref, target_type, before, needed, world.time - began, .)
 
 /datum/controller/subsystem/admin_verbs/dynamic_invoke_verb(client/admin, datum/admin_verb/verb_type, ...)
-	if(length(GLOB.amas_macros))
+	if(length(GLOB.amas.macros))
 		var/invoker = admin // Typed as a client, but callers pass usr
 		var/client/user = CLIENT_FROM_VAR(invoker)
 		if(user)
-			for(var/datum/amas_macro/macro as anything in GLOB.amas_macros)
+			for(var/datum/amas_macro/macro as anything in GLOB.amas.macros)
 				if(macro.owner == user || macro.requester == user)
 					macro.note_admin(ispath(verb_type, /datum/admin_verb) ? initial(verb_type.name) : "[verb_type]", user)
 	return ..()

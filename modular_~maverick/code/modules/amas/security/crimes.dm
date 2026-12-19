@@ -9,11 +9,7 @@
  */
 
 /// Tools that fire or cut like weapons. Supply staff carry them for work. Anyone else, or anyone who hurt a person with one, gets treated as armed.
-GLOBAL_LIST_INIT(amas_tool_weapons, typecacheof(list(
-	/obj/item/gun/energy/plasmacutter,
-	/obj/item/gun/energy/recharge/kinetic_accelerator,
-	/obj/item/kinetic_crusher,
-)))
+/datum/amas_globals/var/list/tool_weapons
 
 /datum/controller/subsystem/amas
 	/// Weapons someone hurt a person with, as weakrefs. A tool on this list counts as a weapon from then on.
@@ -60,7 +56,7 @@ GLOBAL_LIST_INIT(amas_tool_weapons, typecacheof(list(
 /proc/amas_is_illegal_weapon(obj/item/item, mob/living/person)
 	if(amas_weapons_free())
 		return FALSE
-	if(is_type_in_typecache(item, GLOB.amas_tool_weapons))
+	if(is_type_in_typecache(item, GLOB.amas.tool_weapons))
 		if(WEAKREF(item) in SSamas.weapons_used_on_people)
 			return TRUE
 		return !amas_is_supply_staff(person) && !amas_has_weapons_permit(person)
@@ -275,3 +271,11 @@ GLOBAL_LIST_INIT(amas_tool_weapons, typecacheof(list(
 	citation.start_evasion_clock(record)
 	log_game("AMAS: [officer.real_name] fined [record.name] [fine] credits for [LOWER_TEXT(crime)].")
 	return citation
+
+/datum/amas_globals/New()
+	. = ..()
+	tool_weapons = typecacheof(list(
+	/obj/item/gun/energy/plasmacutter,
+	/obj/item/gun/energy/recharge/kinetic_accelerator,
+	/obj/item/kinetic_crusher,
+))

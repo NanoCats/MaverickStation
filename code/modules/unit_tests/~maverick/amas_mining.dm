@@ -2,7 +2,7 @@
 /datum/unit_test/amas_careful_miner
 
 /datum/unit_test/amas_careful_miner/Run()
-	TEST_ASSERT_EQUAL(GLOB.amas_job_brains[/datum/job/shaft_miner], /datum/amas_brain/mining, "Shaft miners do not get the mining brain.")
+	TEST_ASSERT_EQUAL(GLOB.amas.job_brains[/datum/job/shaft_miner], /datum/amas_brain/mining, "Shaft miners do not get the mining brain.")
 	var/datum/amas_watchdog/materials/watchdog = SSamas.watchdogs[/datum/amas_watchdog/materials]
 	TEST_ASSERT_EQUAL(watchdog.dispatch_automaton_brain, /datum/amas_brain/mining, "The materials watchdog sends no shaft miner automaton when there is no factory.")
 
@@ -113,7 +113,7 @@
 	task.target = console
 
 	TEST_ASSERT(!length(task.get_candidates()), "A miner with no points went shopping.")
-	var/damage_cost = GLOB.amas_miner_modkits[/obj/item/borg/upgrade/modkit/damage]
+	var/damage_cost = GLOB.amas.miner_modkits[/obj/item/borg/upgrade/modkit/damage]
 	brain.mining_points = damage_cost + 10
 	TEST_ASSERT(console in task.get_candidates(), "A miner with enough points did not look for the mining order console.")
 	task.do_job(automaton)

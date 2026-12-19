@@ -4,24 +4,18 @@
  */
 
 /// Breast sizes female automatons can roll, by weight. 1 is an A cup, 5 an E cup. Nothing bigger.
-GLOBAL_LIST_INIT(amas_breast_sizes, list("1" = 2, "2" = 4, "3" = 4, "4" = 3, "5" = 2))
+/datum/amas_globals/var/list/breast_sizes = list("1" = 2, "2" = 4, "3" = 4, "4" = 3, "5" = 2)
 /// The plating colours of an automaton frame: the grey of its chest, then the gunmetal of its limbs for the shading and detail
 #define AMAS_FRAME_COLOURS list("#707078", "#484751", "#2F2E3B")
 
 /// Butt sizes any automaton can roll, by weight. 1 is average, 4 is hefty. Nothing bigger.
-GLOBAL_LIST_INIT(amas_butt_sizes, list("1" = 4, "2" = 4, "3" = 2, "4" = 1))
+/datum/amas_globals/var/list/butt_sizes = list("1" = 4, "2" = 4, "3" = 2, "4" = 1)
 
 /**
  * The content preferences an automaton answers yes to. Automatons have no player behind them, so they cannot hold
  * preferences of their own. They take size changes from chems. Nothing that adds, removes or swaps parts.
  */
-GLOBAL_LIST_INIT(amas_automaton_erp_prefs, typecacheof(list(
-	/datum/preference/toggle/erp,
-	/datum/preference/toggle/erp/breast_enlargement,
-	/datum/preference/toggle/erp/breast_shrinkage,
-	/datum/preference/toggle/erp/penis_enlargement,
-	/datum/preference/toggle/erp/penis_shrinkage,
-), only_root_path = TRUE))
+/datum/amas_globals/var/list/automaton_erp_prefs
 
 /// Reads a size chem's content preference for a mob. Players answer from their prefs, automatons from the list above.
 /proc/amas_aphro_pref(mob/living/carbon/human/target, pref_type)
@@ -29,7 +23,7 @@ GLOBAL_LIST_INIT(amas_automaton_erp_prefs, typecacheof(list(
 		return target.client.prefs?.read_preference(pref_type)
 	if(!istype(target) || !istype(target.dna?.species, /datum/species/android/amas_automaton))
 		return FALSE
-	return !!GLOB.amas_automaton_erp_prefs[pref_type]
+	return !!GLOB.amas.automaton_erp_prefs[pref_type]
 
 /// Gives a fresh automaton its random figure. Breasts for female frames, a butt for everyone.
 /proc/amas_give_figure(mob/living/carbon/human/automaton)
@@ -37,12 +31,12 @@ GLOBAL_LIST_INIT(amas_automaton_erp_prefs, typecacheof(list(
 		return
 	var/datum/dna/dna = automaton.dna
 	if(automaton.gender == FEMALE)
-		dna.features["breasts_size"] = text2num(pick_weight(GLOB.amas_breast_sizes))
+		dna.features["breasts_size"] = text2num(pick_weight(GLOB.amas.breast_sizes))
 		// Plated to match the frame, not skin toned: the limbs are metal
 		dna.features["breasts_uses_skincolor"] = FALSE
 		dna.features["breasts_lactation"] = FALSE
 		amas_grow_part(automaton, ORGAN_SLOT_BREASTS, /obj/item/organ/genital/breasts, "Pair (Alt)")
-	dna.features["butt_size"] = text2num(pick_weight(GLOB.amas_butt_sizes))
+	dna.features["butt_size"] = text2num(pick_weight(GLOB.amas.butt_sizes))
 	dna.features["butt_uses_skincolor"] = FALSE
 	amas_grow_part(automaton, ORGAN_SLOT_BUTT, /obj/item/organ/genital/butt)
 
@@ -57,3 +51,13 @@ GLOBAL_LIST_INIT(amas_automaton_erp_prefs, typecacheof(list(
 	return part
 
 #undef AMAS_FRAME_COLOURS
+
+/datum/amas_globals/New()
+	. = ..()
+	automaton_erp_prefs = typecacheof(list(
+	/datum/preference/toggle/erp,
+	/datum/preference/toggle/erp/breast_enlargement,
+	/datum/preference/toggle/erp/breast_shrinkage,
+	/datum/preference/toggle/erp/penis_enlargement,
+	/datum/preference/toggle/erp/penis_shrinkage,
+), only_root_path = TRUE)

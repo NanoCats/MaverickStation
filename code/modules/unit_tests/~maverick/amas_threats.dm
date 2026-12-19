@@ -5,8 +5,8 @@
 	amas_test_reset_wanted()
 	SSamas.threat_callouts.Cut()
 	// The table is sorted most dangerous first
-	var/datum/amas_threat/first = GLOB.amas_threats[1]
-	var/datum/amas_threat/last = GLOB.amas_threats[length(GLOB.amas_threats)]
+	var/datum/amas_threat/first = GLOB.amas.threats[1]
+	var/datum/amas_threat/last = GLOB.amas.threats[length(GLOB.amas.threats)]
 	TEST_ASSERT(first.stars >= last.stars, "Threats are not sorted most dangerous first.")
 
 	var/mob/living/carbon/human/person = amas_test_person(locate(run_loc_floor_bottom_left.x + 3, run_loc_floor_bottom_left.y, run_loc_floor_bottom_left.z), "Threat Test")

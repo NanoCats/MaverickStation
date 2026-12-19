@@ -153,7 +153,7 @@
 
 /datum/unit_test/amas_security_officer/Run()
 	amas_test_reset_wanted()
-	TEST_ASSERT_EQUAL(GLOB.amas_job_brains[/datum/job/security_officer], /datum/amas_brain/security, "Security officers do not get the security brain.")
+	TEST_ASSERT_EQUAL(GLOB.amas.job_brains[/datum/job/security_officer], /datum/amas_brain/security, "Security officers do not get the security brain.")
 	var/datum/job/job = SSjob.get_job_type(/datum/job/security_officer)
 	var/mob/living/carbon/human/officer_body = create_amas_automaton(run_loc_floor_bottom_left, job)
 	allocated += officer_body

@@ -287,7 +287,7 @@
 #define AMAS_SECOND_WAVE_SOLGOV "SolGov"
 #define AMAS_SECOND_WAVE_RANDOM "Random"
 
-/// Roles in the assault waves. Each has a kit in GLOB.amas_wave_kits.
+/// Roles in the assault waves. Each has a kit in GLOB.amas.wave_kits.
 #define AMAS_WAVE_ERT_LEAD "ERT Commander"
 #define AMAS_WAVE_ERT_OFFICER "ERT Officer"
 #define AMAS_WAVE_MARSHAL "Marshal"

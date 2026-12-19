@@ -9,7 +9,7 @@
  * Medics also answer calls for a medic: anything about being hurt on the medical channel, or asking for a medic or
  * doctor on the common channel or out loud. The closest free medic says it is on the way.
  */
-GLOBAL_DATUM_INIT(amas_medical_watch, /datum/amas_medical_watch, new)
+/datum/amas_globals/var/datum/amas_medical_watch/medical_watch = new
 
 /datum/amas_medical_watch
 	/// What each person's sensors showed on the last reading, keyed by weakref
@@ -165,7 +165,7 @@ GLOBAL_DATUM_INIT(amas_medical_watch, /datum/amas_medical_watch, new)
 		speaker = virtual.source
 	if(!isliving(speaker) || speaker == body || SSamas.brain_of(speaker) || !can_work() || is_paused())
 		return
-	INVOKE_ASYNC(GLOB.amas_medical_watch, TYPE_PROC_REF(/datum/amas_medical_watch, take_call), src, speaker, hearing_args[HEARING_RAW_MESSAGE], hearing_args[HEARING_RADIO_FREQ])
+	INVOKE_ASYNC(GLOB.amas.medical_watch, TYPE_PROC_REF(/datum/amas_medical_watch, take_call), src, speaker, hearing_args[HEARING_RAW_MESSAGE], hearing_args[HEARING_RADIO_FREQ])
 
 /// Starts a medic listening for calls, and hands it a crew monitor if it is a person
 /datum/amas_brain/proc/setup_medic()
@@ -183,7 +183,7 @@ GLOBAL_DATUM_INIT(amas_medical_watch, /datum/amas_medical_watch, new)
 
 /datum/amas_brain/medical/check_urgent()
 	. = ..()
-	GLOB.amas_medical_watch.glance(src)
+	GLOB.amas.medical_watch.glance(src)
 
 /datum/amas_brain/paramedic/setup_body()
 	. = ..()
@@ -191,4 +191,4 @@ GLOBAL_DATUM_INIT(amas_medical_watch, /datum/amas_medical_watch, new)
 
 /datum/amas_brain/paramedic/check_urgent()
 	. = ..()
-	GLOB.amas_medical_watch.glance(src)
+	GLOB.amas.medical_watch.glance(src)

@@ -6,7 +6,7 @@
  * Lines can carry placeholders, filled in by the caller: %CALLOUT% and %callout% (a threat's callout, loud or plain),
  * %PLACE% and %place% (an area name, loud or plain), %AREA% (a restricted area's name).
  */
-GLOBAL_LIST_INIT(amas_lines, list(
+/datum/amas_globals/var/list/lines = list(
 	// Hit once by someone who is probably not trying
 	"friendly_fire" = list(
 		"Hey, watch it!", "Ow! Watch your fire!", "Careful!", "Easy there!", "Hey! I'm on your side!",
@@ -430,7 +430,7 @@ GLOBAL_LIST_INIT(amas_lines, list(
 	"hazard_unresolved_borg" = list(
 		"No contact with %what% in %place%. Report remains open.",
 	),
-))
+)
 
 /// Out of a hundred, how many human-shaped bodies swear when things get hairy
 #define AMAS_ROUGH_TALKER_CHANCE 40
@@ -446,19 +446,19 @@ GLOBAL_LIST_INIT(amas_lines, list(
 /datum/amas_brain/proc/amas_line(key, list/fill, specific)
 	var/list/pool
 	if(iscyborg(body))
-		pool = GLOB.amas_lines["[key]_borg"]
+		pool = GLOB.amas.lines["[key]_borg"]
 	if(!pool)
 		// Adding a missing pool would add a null, so each one is looked up first
-		var/list/base = department ? GLOB.amas_lines["[key]_[LOWER_TEXT(department)]"] : null
-		var/list/plain = base || GLOB.amas_lines[key]
+		var/list/base = department ? GLOB.amas.lines["[key]_[LOWER_TEXT(department)]"] : null
+		var/list/plain = base || GLOB.amas.lines[key]
 		pool = plain ? plain.Copy() : list()
 		if(!iscyborg(body))
-			var/list/for_what = specific ? GLOB.amas_lines["[key]_[LOWER_TEXT(specific)]"] : null
+			var/list/for_what = specific ? GLOB.amas.lines["[key]_[LOWER_TEXT(specific)]"] : null
 			if(for_what)
 				pool += for_what
 			if(isnull(rough_talker))
 				rough_talker = prob(AMAS_ROUGH_TALKER_CHANCE)
-			var/list/rough = rough_talker ? GLOB.amas_lines["[key]_rough"] : null
+			var/list/rough = rough_talker ? GLOB.amas.lines["[key]_rough"] : null
 			if(rough)
 				pool += rough
 	if(!length(pool))

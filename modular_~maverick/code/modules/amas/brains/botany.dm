@@ -98,7 +98,7 @@
 
 /// How many of each crop the kitchen wants on hand: the staples (half as many with no cook aboard), plus anything asked for
 /datum/amas_brain/botany/proc/get_crop_targets()
-	var/list/targets = GLOB.amas_kitchen_staples.Copy()
+	var/list/targets = GLOB.amas.kitchen_staples.Copy()
 	if(!amas_station_has_cook())
 		for(var/crop in targets)
 			targets[crop] = CEILING(targets[crop] / 2, 1)
@@ -190,7 +190,7 @@
 		INVOKE_ASYNC(body, TYPE_PROC_REF(/atom/movable, say), "Fresh [english_list(names)] in [fridge] in [get_area_name(fridge, TRUE)].")
 
 /// Crops a kitchen goes through, and how many of each a botanist automaton keeps in stock (half as many with no cook aboard)
-GLOBAL_LIST_INIT(amas_kitchen_staples, list(
+/datum/amas_globals/var/list/kitchen_staples = list(
 	/obj/item/seeds/wheat = 6,
 	/obj/item/seeds/tomato = 4,
 	/obj/item/seeds/potato = 4,
@@ -202,10 +202,10 @@ GLOBAL_LIST_INIT(amas_kitchen_staples, list(
 	/obj/item/seeds/apple = 2,
 	/obj/item/seeds/banana = 2,
 	/obj/item/seeds/sugarcane = 2,
-))
+)
 
 /// Words the kitchen can use to ask for a crop, and the seed that grows it
-GLOBAL_LIST_INIT(amas_crop_words, list(
+/datum/amas_globals/var/list/crop_words = list(
 	"wheat" = /obj/item/seeds/wheat,
 	"flour" = /obj/item/seeds/wheat,
 	"tomato" = /obj/item/seeds/tomato,
@@ -251,7 +251,7 @@ GLOBAL_LIST_INIT(amas_crop_words, list(
 	"grapes" = /obj/item/seeds/grape,
 	"watermelon" = /obj/item/seeds/watermelon,
 	"watermelons" = /obj/item/seeds/watermelon,
-))
+)
 
 /datum/controller/subsystem/amas
 	/// Words that show someone is talking to botany, so a crop they name is a request (an SSamas var, not a global: the test build sits at the engine limit on globals)
@@ -274,7 +274,7 @@ GLOBAL_LIST_INIT(amas_crop_words, list(
 			called = TRUE
 		if(word in SSamas.botany_ask_words)
 			asked = TRUE
-		var/crop = GLOB.amas_crop_words[word]
+		var/crop = GLOB.amas.crop_words[word]
 		if(crop)
 			crops |= crop
 	if(called || (from_cook && asked))
@@ -285,11 +285,11 @@ GLOBAL_LIST_INIT(amas_crop_words, list(
 /proc/amas_crop_for_seed(obj/item/seeds/seed)
 	if(isnull(seed))
 		return null
-	for(var/crop in GLOB.amas_kitchen_staples)
+	for(var/crop in GLOB.amas.kitchen_staples)
 		if(ispath(seed.product, amas_crop_product(crop)))
 			return crop
-	for(var/word in GLOB.amas_crop_words)
-		var/crop = GLOB.amas_crop_words[word]
+	for(var/word in GLOB.amas.crop_words)
+		var/crop = GLOB.amas.crop_words[word]
 		if(ispath(seed.product, amas_crop_product(crop)))
 			return crop
 	return null

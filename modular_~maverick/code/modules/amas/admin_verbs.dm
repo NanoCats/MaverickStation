@@ -42,7 +42,7 @@ ADMIN_VERB(amas_build_unit, R_SPAWN, "Build AMAS Unit", "Have AMAS build a cybor
 		var/datum/amas_watchdog/watchdog = SSamas.watchdogs[watchdog_type]
 		if(watchdog.dispatch_unit_model)
 			choices["Work: [watchdog.name]"] = watchdog
-	for(var/model_type in GLOB.amas_patrol_models)
+	for(var/model_type in GLOB.amas.patrol_models)
 		choices["Patrol: [replacetext(copytext("[model_type]", length("[/mob/living/silicon/robot/model]/") + 1), "_", " ")]"] = model_type
 
 	var/picked_name = tgui_input_list(user, "Build which unit?", "Build AMAS Unit", sort_list(choices))

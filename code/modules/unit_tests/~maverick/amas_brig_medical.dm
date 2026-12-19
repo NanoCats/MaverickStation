@@ -2,7 +2,7 @@
 /datum/unit_test/amas_brig_physician
 
 /datum/unit_test/amas_brig_physician/Run()
-	TEST_ASSERT_EQUAL(GLOB.amas_job_brains[/datum/job/security_medic], /datum/amas_brain/paramedic/brig_physician, "Brig physicians do not get the brig physician brain.")
+	TEST_ASSERT_EQUAL(GLOB.amas.job_brains[/datum/job/security_medic], /datum/amas_brain/paramedic/brig_physician, "Brig physicians do not get the brig physician brain.")
 	TEST_ASSERT_NOTNULL(SSamas.watchdogs[/datum/amas_watchdog/brig_medical], "There is no brig medical watchdog.")
 
 	// Enough murders make you irredeemable for the round, and nobody brings you back

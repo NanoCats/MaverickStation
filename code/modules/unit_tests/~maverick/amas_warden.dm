@@ -25,7 +25,7 @@
 
 /datum/unit_test/amas_warden_sensors/Run()
 	amas_test_reset_wanted()
-	TEST_ASSERT_EQUAL(GLOB.amas_job_brains[/datum/job/warden], /datum/amas_brain/security/warden, "Wardens do not get the warden brain.")
+	TEST_ASSERT_EQUAL(GLOB.amas.job_brains[/datum/job/warden], /datum/amas_brain/security/warden, "Wardens do not get the warden brain.")
 	var/turf/start = run_loc_floor_bottom_left
 	var/datum/amas_brain/security/warden/warden = amas_test_responder(start, /datum/job/warden, /datum/amas_brain/security/warden)
 	var/datum/amas_brain/medical/doctor = amas_test_responder(locate(start.x + 1, start.y + 2, start.z), /datum/job/doctor, /datum/amas_brain/medical)
@@ -90,7 +90,7 @@
 /datum/unit_test/amas_medic_sensors
 
 /datum/unit_test/amas_medic_sensors/Run()
-	var/datum/amas_medical_watch/watch = GLOB.amas_medical_watch
+	var/datum/amas_medical_watch/watch = GLOB.amas.medical_watch
 	watch.reset()
 	var/turf/start = run_loc_floor_bottom_left
 	var/datum/amas_brain/medical/doctor = amas_test_responder(locate(start.x + 1, start.y + 2, start.z), /datum/job/doctor, /datum/amas_brain/medical)
@@ -208,7 +208,7 @@
 /datum/unit_test/amas_medic_calls
 
 /datum/unit_test/amas_medic_calls/Run()
-	var/datum/amas_medical_watch/watch = GLOB.amas_medical_watch
+	var/datum/amas_medical_watch/watch = GLOB.amas.medical_watch
 	watch.reset()
 	var/turf/start = run_loc_floor_bottom_left
 	var/area/room

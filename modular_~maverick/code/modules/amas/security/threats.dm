@@ -157,7 +157,7 @@
 	)
 
 /// Every kind of threat sighting, most dangerous first
-GLOBAL_LIST_INIT(amas_threats, init_amas_threats())
+/datum/amas_globals/var/list/threats
 
 /proc/init_amas_threats()
 	var/list/threats = list()
@@ -172,7 +172,7 @@ GLOBAL_LIST_INIT(amas_threats, init_amas_threats())
 /proc/amas_threat_on(mob/living/carbon/human/person)
 	if(!istype(person))
 		return null
-	for(var/datum/amas_threat/threat as anything in GLOB.amas_threats)
+	for(var/datum/amas_threat/threat as anything in GLOB.amas.threats)
 		if(threat.spot(person))
 			return threat
 	return null
@@ -275,7 +275,7 @@ GLOBAL_LIST_INIT(amas_threats, init_amas_threats())
 
 /// Whatever threat someone still shows after booking was dealt with, until they commit a new crime
 /datum/controller/subsystem/amas/proc/pardon_threats(mob/living/carbon/human/person)
-	for(var/datum/amas_threat/threat as anything in GLOB.amas_threats)
+	for(var/datum/amas_threat/threat as anything in GLOB.amas.threats)
 		if(istype(person) && threat.spot(person))
 			threat_pardons["[REF(person)]|[threat.name]"] = TRUE
 
@@ -291,9 +291,13 @@ GLOBAL_LIST_INIT(amas_threats, init_amas_threats())
  * it at once, unless someone changed the alert by hand a moment ago: see request_alert().
  */
 /datum/controller/subsystem/amas/proc/threat_called_in(callout, atom/where)
-	for(var/datum/amas_threat/threat as anything in GLOB.amas_threats)
+	for(var/datum/amas_threat/threat as anything in GLOB.amas.threats)
 		if(threat.callout != callout || isnull(threat.raises_alert))
 			continue
 		// A sighting is the whole station's problem: the AMAS core raises it now instead of waiting on the heads
 		return request_alert(threat.raises_alert, "[LOWER_TEXT(threat.name)] sighted at [AREACOORD(where)]", at_once = TRUE)
 	return FALSE
+
+/datum/amas_globals/New()
+	. = ..()
+	threats = init_amas_threats()

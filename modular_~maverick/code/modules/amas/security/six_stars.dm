@@ -232,7 +232,7 @@
 	var/datum/job/job = SSjob.get_job_type(/datum/job/security_officer)
 	var/mob/living/carbon/human/member = create_amas_automaton(spot, job)
 	var/enforcer = ispath(brain_type, /datum/amas_brain/security/enforcer)
-	var/list/kit = GLOB.amas_wave_kits[role]
+	var/list/kit = GLOB.amas.wave_kits[role]
 	if(enforcer)
 		member.fully_replace_character_name(member.real_name, "[kit ? kit[2] : role] [pick(GLOB.last_names)]")
 		member.delete_equipment()

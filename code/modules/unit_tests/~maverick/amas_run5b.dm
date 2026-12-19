@@ -12,35 +12,35 @@
 /datum/unit_test/amas_line_pools
 
 /datum/unit_test/amas_line_pools/Run()
-	for(var/key in GLOB.amas_lines)
-		TEST_ASSERT(length(GLOB.amas_lines[key]), "The AMAS line pool [key] is empty.")
+	for(var/key in GLOB.amas.lines)
+		TEST_ASSERT(length(GLOB.amas.lines[key]), "The AMAS line pool [key] is empty.")
 	var/datum/amas_brain/janitor/janitor = amas_test_responder(run_loc_floor_bottom_left, /datum/job/janitor, /datum/amas_brain/janitor)
 	allocated += janitor.body
 	janitor.paused = TRUE
 	janitor.rough_talker = FALSE
-	TEST_ASSERT(janitor.amas_line("witness") in GLOB.amas_lines["witness"], "A janitor's witness line did not come from the plain pool.")
+	TEST_ASSERT(janitor.amas_line("witness") in GLOB.amas.lines["witness"], "A janitor's witness line did not come from the plain pool.")
 	// A body that swears mixes the rough lines in (Aeri), and a sighting mixes in lines for what was seen
 	janitor.rough_talker = TRUE
-	var/list/rough_or_plain = GLOB.amas_lines["witness"] + GLOB.amas_lines["witness_rough"]
+	var/list/rough_or_plain = GLOB.amas.lines["witness"] + GLOB.amas.lines["witness_rough"]
 	var/list/heard = list()
 	for(var/i in 1 to 60)
 		var/line = janitor.amas_line("witness")
 		TEST_ASSERT(line in rough_or_plain, "A rough talker's witness line came from somewhere else: [line]")
 		heard[line] = TRUE
 	var/swore = FALSE
-	for(var/line in GLOB.amas_lines["witness_rough"])
+	for(var/line in GLOB.amas.lines["witness_rough"])
 		if(heard[line])
 			swore = TRUE
 	TEST_ASSERT(swore, "A rough talker never used a rough line in 60 tries.")
 	janitor.rough_talker = FALSE
 	var/list/nukie_lines = list()
-	for(var/line in GLOB.amas_lines["threat_spot"] + GLOB.amas_lines["threat_spot_nukie"])
+	for(var/line in GLOB.amas.lines["threat_spot"] + GLOB.amas.lines["threat_spot_nukie"])
 		nukie_lines += amas_fill_line(line, amas_callout_fill("NUKIE"))
 	var/heard_nukie_line = FALSE
 	for(var/i in 1 to 60)
 		var/line = janitor.threat_line("NUKIE")
 		TEST_ASSERT(line in nukie_lines, "A nukie sighting line came from somewhere else: [line]")
-		if(line in GLOB.amas_lines["threat_spot_nukie"])
+		if(line in GLOB.amas.lines["threat_spot_nukie"])
 			heard_nukie_line = TRUE
 	TEST_ASSERT(heard_nukie_line, "A nukie sighting never used a nukie line in 60 tries.")
 	var/datum/amas_threat/threat = new
@@ -131,8 +131,8 @@
 /datum/unit_test/amas_order_wishlists
 
 /datum/unit_test/amas_order_wishlists/Run()
-	for(var/department in GLOB.amas_order_wishlists)
-		for(var/pack_type in GLOB.amas_order_wishlists[department])
+	for(var/department in GLOB.amas.order_wishlists)
+		for(var/pack_type in GLOB.amas.order_wishlists[department])
 			TEST_ASSERT(ispath(pack_type, /datum/supply_pack), "[department]'s order wishlist holds [pack_type], which is not a supply pack.")
 			TEST_ASSERT_NOTNULL(SSshuttle.supply_packs[pack_type], "[department]'s order wishlist holds [pack_type], which cargo does not sell.")
 	TEST_ASSERT_NULL(amas_order_program(null), "No console still gave an order program.")
@@ -239,7 +239,7 @@
 
 /datum/unit_test/amas_clown/Run()
 	amas_test_reset_wanted()
-	TEST_ASSERT_EQUAL(GLOB.amas_job_brains[/datum/job/clown], /datum/amas_brain/clown, "Clowns do not get the clown brain.")
+	TEST_ASSERT_EQUAL(GLOB.amas.job_brains[/datum/job/clown], /datum/amas_brain/clown, "Clowns do not get the clown brain.")
 	var/turf/start = run_loc_floor_bottom_left
 	var/datum/amas_brain/clown/clown = amas_test_responder(start, /datum/job/clown, /datum/amas_brain/clown)
 	var/datum/amas_brain/janitor/janitor = amas_test_responder(run_loc_floor_top_right, /datum/job/janitor, /datum/amas_brain/janitor)

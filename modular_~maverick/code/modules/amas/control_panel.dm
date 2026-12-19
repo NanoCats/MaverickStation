@@ -123,7 +123,7 @@ ADMIN_VERB(amas_control_panel, R_DEBUG, "AMAS Control Panel", "See every AMAS bo
 		)),
 		list("name" = "Combat tuning", "tools" = list(
 			tool_entry(/datum/admin_verb/amas_combat_skill),
-			tool_entry(/datum/admin_verb/amas_combat_telemetry, GLOB.amas_telemetry ? "On" : "Off"),
+			tool_entry(/datum/admin_verb/amas_combat_telemetry, GLOB.amas.telemetry ? "On" : "Off"),
 			tool_entry(/datum/admin_verb/amas_interaction_telemetry, SSamas.interaction_log_path ? "On" : "Off"),
 		)),
 		list("name" = "Teaching AMAS", "tools" = list(

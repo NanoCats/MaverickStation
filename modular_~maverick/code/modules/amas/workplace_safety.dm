@@ -208,7 +208,7 @@
 		skip_until[REF(thing)] = max(skip_until[REF(thing)], world.time + wait)
 	var/datum/amas_task/respond/answering = task
 	if(istype(answering) && answering.kind == AMAS_INCIDENT_CALL_FOR_MEDIC)
-		GLOB.amas_medical_watch.requeue_call(get_turf(answering.hazard_spot()), answering.call_expires_at, world.time + wait)
+		GLOB.amas.medical_watch.requeue_call(get_turf(answering.hazard_spot()), answering.call_expires_at, world.time + wait)
 	return wait
 
 /**

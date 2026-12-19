@@ -2,7 +2,7 @@
 /datum/unit_test/amas_botanist
 
 /datum/unit_test/amas_botanist/Run()
-	TEST_ASSERT_EQUAL(GLOB.amas_job_brains[/datum/job/botanist], /datum/amas_brain/botany, "Botanists do not get the botanist brain.")
+	TEST_ASSERT_EQUAL(GLOB.amas.job_brains[/datum/job/botanist], /datum/amas_brain/botany, "Botanists do not get the botanist brain.")
 	var/datum/job/botanist_job = SSjob.get_job_type(/datum/job/botanist)
 	var/mob/living/carbon/human/automaton = create_amas_automaton(run_loc_floor_bottom_left, botanist_job)
 	allocated += automaton
