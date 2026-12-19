@@ -347,9 +347,11 @@
 	var/obj/structure/closet/crate/mail/crate = allocate(/obj/structure/closet/crate/mail, run_loc_floor_bottom_left)
 	for(var/i in 1 to 3)
 		new /obj/item/mail(crate)
-	var/mob/living/silicon/robot/unit = allocate(/mob/living/silicon/robot/model/cargo, run_loc_floor_bottom_left)
+	// The unit stands beside the crate, the way it walks up to one
+	var/turf/beside = locate(run_loc_floor_bottom_left.x + 1, run_loc_floor_bottom_left.y, run_loc_floor_bottom_left.z)
+	var/mob/living/silicon/robot/unit = allocate(/mob/living/silicon/robot/model/cargo, beside)
 	sleep(1)
-	var/datum/amas_brain/cargo/unit/brain = new(unit, run_loc_floor_bottom_left, null)
+	var/datum/amas_brain/cargo/unit/brain = new(unit, beside, null)
 	brain.paused = TRUE
 	var/datum/amas_task/sort_mail/task = new(brain)
 	TEST_ASSERT_EQUAL(amas_mail_sorter(unit.z), sorter, "The unit does not see the mail sorter.")
