@@ -224,3 +224,33 @@
 	var/datum/amas_task/load_mule/loader = new(brain)
 	. = loader.needs_job(crate)
 	qdel(loader)
+
+/// A cargo tech switches on a MULEbot that starts the shift switched off, so crates can ship
+/datum/unit_test/amas_cargo_switches_on_mule
+
+/datum/unit_test/amas_cargo_switches_on_mule/Run()
+	var/mob/living/basic/bot/mulebot/custom/mule
+	for(var/mob/living/basic/bot/mulebot/custom/candidate in GLOB.bots_list)
+		if(amas_in_cargo_bay(candidate))
+			mule = candidate
+			break
+	if(isnull(mule))
+		TEST_NOTICE(src, "This map has no MULEbot in its cargo bay.")
+		return
+	var/was_on = mule.bot_mode_flags & BOT_MODE_ON
+	mule.turn_off()
+	var/datum/job/cargo_job = SSjob.get_job_type(/datum/job/cargo_technician)
+	var/mob/living/carbon/human/tech = create_amas_automaton(run_loc_floor_bottom_left, cargo_job)
+	allocated += tech
+	var/datum/amas_brain/brain = new /datum/amas_brain/cargo(tech, run_loc_floor_bottom_left, null, cargo_job)
+	brain.paused = TRUE
+	var/datum/amas_task/switch_on_mule/switch_on = new(brain)
+	TEST_ASSERT(switch_on.needs_job(mule), "A cargo tech would leave a MULEbot in the bay switched off.")
+	switch_on.target = mule
+	switch_on.do_job(tech)
+	TEST_ASSERT(mule.bot_mode_flags & BOT_MODE_ON, "The cargo tech did not switch the MULEbot on.")
+	TEST_ASSERT(!switch_on.needs_job(mule), "A cargo tech would switch on a MULEbot that is already on.")
+	if(!was_on)
+		mule.turn_off()
+	qdel(switch_on)
+	qdel(brain)
