@@ -37,6 +37,14 @@
 				return shuttle
 	return null
 
+/**
+ * Whether the crew has been told to evacuate: the emergency shuttle is on its way, docked or about to leave.
+ * Units off the station come back for it, and nobody starts a trip that would take them away from it.
+ */
+/proc/amas_evac_called()
+	var/obj/docking_port/mobile/emergency/shuttle = SSshuttle.emergency
+	return shuttle && (shuttle.mode in list(SHUTTLE_CALL, SHUTTLE_DOCKED, SHUTTLE_IGNITING))
+
 /// Whether something is aboard the shuttle
 /proc/amas_on_shuttle(atom/thing, obj/docking_port/mobile/shuttle)
 	var/area/where = get_area(thing)
@@ -278,6 +286,7 @@
 	var/obj/docking_port/mobile/emergency/shuttle = evac_shuttle()
 	if(isnull(shuttle))
 		evac_problem = null
+		check_evac_gather()
 		return
 	if(evac_skips_cleared_for != REF(shuttle))
 		evac_skips_cleared_for = REF(shuttle)
@@ -505,6 +514,68 @@
 	return settled ? "standing by on [where]" : "boarding [where]"
 
 #undef AMAS_EVAC_PATIENT_CHECK
+
+/// Whether the shuttle lands soon enough that the crew should be making their way to departures
+/proc/amas_evac_gathering()
+	var/obj/docking_port/mobile/emergency/shuttle = SSshuttle.emergency
+	return shuttle?.mode == SHUTTLE_CALL && shuttle.timeLeft(1) <= AMAS_EVAC_GATHER_TIME
+
+/// Floor in the departure lounge to wait on for the shuttle, or null on a map without one
+/proc/amas_departure_floor()
+	. = list()
+	for(var/area/station/hallway/secondary/exit/departure_lounge/lounge in GLOB.areas)
+		for(var/z_level in SSmapping.levels_by_trait(ZTRAIT_STATION))
+			for(var/turf/open/floor/spot in lounge.get_turfs_by_zlevel(z_level))
+				if(!spot.is_blocked_turf(TRUE))
+					. += spot
+
+/**
+ * A minute or so before the shuttle lands, anything that can wait gives way to walking to the departure lounge, the
+ * way the crew drift there once the shuttle is close. Boarding then takes seconds rather than a walk across the station.
+ */
+/datum/amas_brain/proc/check_evac_gather()
+	if(leaving || emag_master_ref || isnull(evac_role()) || !is_station_level(body.z) || !amas_evac_gathering())
+		return
+	if(istype(current_task, /datum/amas_task/gather_for_evac) || current_task?.evac_ok(SSshuttle.emergency) || world.time < next_evac_search)
+		return
+	if(istype(get_area(body), /area/station/hallway/secondary/exit/departure_lounge))
+		return
+	var/datum/amas_task/gather_for_evac/gathering = new(src)
+	if(!gathering.pick_target())
+		qdel(gathering)
+		next_evac_search = world.time + AMAS_EVAC_SEARCH_WAIT
+		return
+	if(current_task)
+		log_activity("Dropped [current_task.describe()] to head for departures.")
+	end_task()
+	current_task = gathering
+	reported_idle = FALSE
+	took_task(gathering)
+	set_doing("[capitalize(gathering.describe())] ([get_reason()])")
+
+/// Walking to the departure lounge to wait for the shuttle
+/datum/amas_task/gather_for_evac
+	name = "Heading for departures"
+
+/datum/amas_task/gather_for_evac/get_candidates()
+	return amas_departure_floor()
+
+/datum/amas_task/gather_for_evac/needs_job(turf/candidate)
+	return isturf(candidate) && !candidate.is_blocked_turf(TRUE)
+
+/datum/amas_task/gather_for_evac/pick_target()
+	shared_target = FALSE
+	. = ..()
+
+/datum/amas_task/gather_for_evac/still_needed()
+	return amas_evac_gathering() && !QDELETED(target) && !istype(get_area(brain.body), /area/station/hallway/secondary/exit/departure_lounge)
+
+/datum/amas_task/gather_for_evac/evac_ok(obj/docking_port/mobile/emergency/shuttle)
+	return TRUE
+
+/datum/amas_task/gather_for_evac/describe()
+	return "heading for departures to wait for the shuttle"
+
 #undef AMAS_EVAC_SEARCH_WAIT
 #undef AMAS_EVAC_DECK_CHECK
 

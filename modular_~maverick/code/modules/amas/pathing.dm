@@ -152,9 +152,9 @@
 		log_activity("[blocker] stepped aside for us.")
 		body.Move(next, get_dir(here, next))
 		return TRUE
-	// We move off theirs and let them by
+	// We move off theirs and let them by. Someone standing still is going nowhere, so waiting for them only loops.
 	var/turf/their_next = other.move_loop ? other.next_step_towards(other.move_loop.target) : null
-	if(step_aside(list(here, next, their_next, other.step_after(their_next))))
+	if(their_next && step_aside(list(here, next, their_next, other.step_after(their_next))))
 		hold_until = world.time + 1.5 SECONDS
 		sidesteps++
 		log_activity("Stepped aside for [blocker].")
