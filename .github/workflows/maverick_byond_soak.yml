@@ -39,7 +39,7 @@ jobs:
           minor: ${{ matrix.minor }}
       - name: Add the soak harness
         run: |
-          cp soak_harness/tools/ci/maverick_soak/soak.dm code/__maverick_soak.dm
+          cp soak_harness/tools/ci/maverick_soak/soak.dm.txt code/__maverick_soak.dm
           sed -i 's|^// END_INCLUDE|#include "code\\__maverick_soak.dm"\n// END_INCLUDE|' tgstation.dme
           grep -n "__maverick_soak" tgstation.dme
       - name: Compile
@@ -57,7 +57,7 @@ jobs:
           mkdir -p data
           cp _maps/metastation.json data/next_map.json
           set +e
-          timeout 1500 DreamDaemon tgstation.dmb -close -trusted -verbose -params "log-directory=soak" > soak_stdout.txt 2>&1
+          timeout 1200 DreamDaemon tgstation.dmb -close -trusted -verbose -params "log-directory=soak" > soak_stdout.txt 2>&1
           code=$?
           mkdir -p data/logs/soak
           cp soak_stdout.txt data/logs/soak/
@@ -71,7 +71,7 @@ jobs:
           echo "::group::stdout tail"; tail -60 soak_stdout.txt; echo "::endgroup::"
           echo "Log files:"; ls data/logs/soak/
           if [ "$code" = "139" ]; then echo "DreamDaemon crashed (segfault)"; exit 1; fi
-          if [ "$code" = "124" ]; then echo "DreamDaemon hung past 25 minutes"; exit 1; fi
+          if [ "$code" = "124" ]; then echo "DreamDaemon hung past 20 minutes"; exit 1; fi
           grep -q "SOAK: DONE" data/soak.txt || { echo "Soak did not finish"; exit 1; }
       - name: Upload logs
         if: always()
