@@ -17,9 +17,20 @@
 		/datum/amas_task/private_order_to_lobby,
 		/datum/amas_task/unload_supply_shuttle,
 		/datum/amas_task/run_supply_console,
+		/datum/amas_task/deploy_mail_sorter,
+		/datum/amas_task/sort_mail,
 		/datum/amas_task/export_empty_crate,
 		/datum/amas_task/patrol,
 	)
+
+/// A multitool from the CargoDrobe, for setting the mail sorter down out of its flat pack
+/datum/amas_brain/cargo/setup_body()
+	. = ..()
+	var/mob/living/carbon/human/automaton = body
+	if(istype(automaton) && !amas_multitool(automaton))
+		var/obj/item/multitool/tool = new(automaton)
+		var/obj/item/bag = automaton.back
+		bag?.atom_storage?.attempt_insert(tool, automaton, override = TRUE, force = STORAGE_SOFT_LOCKED, messages = FALSE)
 
 /**
  * The cargo cyborg: the same work as the automaton, pulling crates onto MULEs and off the shuttle, and running the
@@ -34,9 +45,14 @@
 		/datum/amas_task/load_mule,
 		/datum/amas_task/unload_supply_shuttle,
 		/datum/amas_task/run_supply_console,
+		/datum/amas_task/sort_mail,
 		/datum/amas_task/export_empty_crate,
 		/datum/amas_task/patrol,
 	)
+
+/// The cyborg has no multitool, so the mail sorter's flat pack is the automaton's job
+/datum/amas_brain/cargo/unit/setup_body()
+	return
 
 /// A cargo cyborg ready made, the way the other station models have one, so AMAS can build it
 /mob/living/silicon/robot/model/cargo

@@ -337,3 +337,29 @@
 	crate.open(buyer)
 	TEST_ASSERT(crate.opened, "The buyer could not open their own crate.")
 	TEST_ASSERT(!HAS_TRAIT(crate, TRAIT_BANNED_FROM_CARGO_SHUTTLE), "The crate still cannot be sold after its buyer opened it. Lock still on: [!!crate.GetComponent(/datum/component/locked_to_account)]. Sources: [json_encode(GET_TRAIT_SOURCES(crate, TRAIT_BANNED_FROM_CARGO_SHUTTLE))]")
+
+/// Cargo opens a mail crate and loads its letters into the mail sorter
+/datum/unit_test/amas_cargo_sorts_mail
+
+/datum/unit_test/amas_cargo_sorts_mail/Run()
+	var/turf/sorter_spot = locate(run_loc_floor_bottom_left.x + 3, run_loc_floor_bottom_left.y, run_loc_floor_bottom_left.z)
+	var/obj/machinery/mailsorter/sorter = allocate(/obj/machinery/mailsorter, sorter_spot)
+	var/obj/structure/closet/crate/mail/crate = allocate(/obj/structure/closet/crate/mail, run_loc_floor_bottom_left)
+	for(var/i in 1 to 3)
+		new /obj/item/mail(crate)
+	var/mob/living/silicon/robot/unit = allocate(/mob/living/silicon/robot/model/cargo, run_loc_floor_bottom_left)
+	sleep(1)
+	var/datum/amas_brain/cargo/unit/brain = new(unit, run_loc_floor_bottom_left, null)
+	brain.paused = TRUE
+	var/datum/amas_task/sort_mail/task = new(brain)
+	TEST_ASSERT_EQUAL(amas_mail_sorter(unit.z), sorter, "The unit does not see the mail sorter.")
+	TEST_ASSERT(task.needs_job(crate), "A mail crate full of letters does not need sorting.")
+	task.target = crate
+	task.do_job(unit)
+	TEST_ASSERT(crate.opened, "The unit did not open the mail crate.")
+	TEST_ASSERT_EQUAL(task.target, sorter, "The unit does not take the letters to the sorter.")
+	task.do_job(unit)
+	TEST_ASSERT_EQUAL(length(sorter.mail_list), 3, "Not every letter went into the sorter.")
+	TEST_ASSERT(!task.needs_job(crate), "An emptied mail crate still needs sorting.")
+	qdel(task)
+	qdel(brain)
