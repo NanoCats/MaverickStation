@@ -59,6 +59,10 @@
 	var/refill_size = 0
 	/// Name of the roll being replaced, for the log
 	var/refill_for
+	/// Roundstart antagonist events we bought, for the advisory
+	var/roundstart_antags = 0
+	/// Advisory level given in this round's Central Command report, once sent
+	var/advisory
 
 /datum/storyteller/smart_reactive/New()
 	. = ..()
@@ -67,6 +71,35 @@
 /// Config intensity times the admin's own multiplier
 /datum/storyteller/smart_reactive/proc/intensity()
 	return max(CONFIG_GET(number/maverick_director_intensity), 0) * admin_intensity
+
+/**
+ * Sets the admin intensity multiplier, 0 to SMART_REACTIVE_INTENSITY_MAX in steps of 0.01, and updates the target
+ * straight away from the last reading. It buys nothing: the next assessment decides whether the new gap calls for an event.
+ * Returns the value it was set to, or null for a value that is not a number.
+ */
+/datum/storyteller/smart_reactive/proc/set_admin_intensity(value)
+	if(istext(value))
+		value = text2num(value)
+	if(!isnum(value))
+		return null
+	admin_intensity = clamp(round(value, 0.01), 0, SMART_REACTIVE_INTENSITY_MAX)
+	if(reading)
+		target = reading.target_for(intensity())
+	return admin_intensity
+
+/// The preset name for the current admin intensity, if it matches one
+/datum/storyteller/smart_reactive/proc/intensity_preset()
+	var/list/presets = SMART_REACTIVE_INTENSITY_PRESETS
+	for(var/preset in presets)
+		if(abs(presets[preset] - admin_intensity) < 0.005)
+			return preset
+
+/// How many of our threats are scheduled and still waiting to fire
+/datum/storyteller/smart_reactive/proc/queued_threats()
+	. = 0
+	for(var/datum/scheduled_event/scheduled as anything in SSgamemode.scheduled_events)
+		if(scheduled.smart_reactive_entry)
+			.++
 
 /datum/storyteller/smart_reactive/process(delta_time)
 	if(maverick_director_on_standby())
@@ -126,6 +159,9 @@
 	if(world.time < pressure_ready_at)
 		plan_note = "Waiting out the last event, [DisplayTimeText(pressure_ready_at - world.time)] left."
 		return
+	if(queued_threats() >= SMART_REACTIVE_MAX_QUEUED)
+		plan_note = "[SMART_REACTIVE_MAX_QUEUED] picks are still waiting to fire."
+		return
 	var/datum/round_event_control/bought = planned
 	if(refilling)
 		buy(bought, "Replacing [refill_for], which nobody took (target [target], chaos [reading.chaos])")
@@ -135,7 +171,9 @@
 	refill_for = null
 	var/size = event_size(bought)
 	var/cooldown = CONFIG_GET(number/maverick_director_cooldown_minutes) * (1 MINUTES)
-	pressure_ready_at = world.time + cooldown * clamp(size / 5, 0.6, 2)
+	// High intensity fills a big gap with several events in a row, not one huge one, so the waits get shorter. Never below a floor.
+	var/speedup = clamp(sqrt(intensity()), 1, SMART_REACTIVE_MAX_SPEEDUP)
+	pressure_ready_at = world.time + max(cooldown * clamp(size / 5, 0.6, 2) / speedup, SMART_REACTIVE_MIN_PRESSURE_COOLDOWN)
 	plan_note = "Bought [bought.name]."
 	planned = null
 	return bought
@@ -281,15 +319,14 @@
  * Picks an event of about the wanted size. Only events between SMART_REACTIVE_WINDOW_LOW and _HIGH of the wanted size
  * are in the running, so the dice choose between similar sized events. If none fit, the biggest one under the window
  * is taken. Nothing over max_size is ever picked. Combat events weigh more for a crowd that wants fights.
+ * When the wanted size is bigger than every event we could pick, the biggest events are the window instead.
  */
 /datum/storyteller/smart_reactive/proc/pick_event(wanted, max_size, include_antags = TRUE, roundstart = FALSE)
 	var/pop = event_population()
-	var/low = wanted * SMART_REACTIVE_WINDOW_LOW
 	var/high = min(wanted * SMART_REACTIVE_WINDOW_HIGH, max_size)
 	var/appetite = reading ? reading.appetite : 1
-	var/list/in_window = list()
-	var/datum/round_event_control/best_under
-	var/best_under_size = 0
+	var/list/sizes = list()
+	var/largest = 0
 	for(var/track in SSgamemode.event_tracks)
 		for(var/datum/round_event_control/event as anything in SSgamemode.event_pools[track])
 			if(isnull(event) || event.roundstart != roundstart)
@@ -303,15 +340,28 @@
 				continue
 			if(!can_pick(event, pop))
 				continue
-			if(size >= low)
-				var/weight = repetition_weight(event) * family_weight(event)
-				if(TAG_COMBAT in event.tags)
-					weight *= clamp(appetite, 0.25, 2)
-				// pick_weight rolls whole numbers, so scale up to keep fractional weights apart
-				in_window[event] = max(round(weight * 100), 1)
-			else if(size > best_under_size)
-				best_under = event
-				best_under_size = size
+			sizes[event] = size
+			largest = max(largest, size)
+	if(!length(sizes))
+		return null
+	// A target bigger than any single event (high intensity) would leave the window empty and pick nothing at all.
+	// Aim at the biggest events we have instead. The rest of the gap is filled by later picks.
+	wanted = min(wanted, largest)
+	var/low = wanted * SMART_REACTIVE_WINDOW_LOW
+	var/list/in_window = list()
+	var/datum/round_event_control/best_under
+	var/best_under_size = 0
+	for(var/datum/round_event_control/event as anything in sizes)
+		var/size = sizes[event]
+		if(size >= low)
+			var/weight = repetition_weight(event) * family_weight(event)
+			if(TAG_COMBAT in event.tags)
+				weight *= clamp(appetite, 0.25, 2)
+			// pick_weight rolls whole numbers, so scale up to keep fractional weights apart
+			in_window[event] = max(round(weight * 100), 1)
+		else if(size > best_under_size)
+			best_under = event
+			best_under_size = size
 	if(length(in_window))
 		return pick_weight(in_window)
 	// Nothing near the wanted size. Something a bit smaller is fine, as long as it is worth the trouble.
@@ -455,6 +505,8 @@
 		if(isnull(event))
 			break
 		var/size = event_size(event)
+		if(is_antag_event(event))
+			roundstart_antags++
 		buy(event, "Roundstart budget [round(budget, 0.1)]")
 		budget -= size
 		if(budget < SMART_REACTIVE_MIN_GAP)

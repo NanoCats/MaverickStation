@@ -82,3 +82,52 @@
 #define SMART_REACTIVE_RECORD_FILE "data/maverick/combat_record.json"
 /// Each round, older kills and deaths count for this much less
 #define SMART_REACTIVE_RECORD_DECAY 0.9
+
+// Admin intensity
+/// Highest admin intensity multiplier
+#define SMART_REACTIVE_INTENSITY_MAX 10
+/// Named admin intensity settings, in order
+#define SMART_REACTIVE_INTENSITY_PRESETS list(\
+	"Extended" = 0,\
+	"Vacation" = 0.25,\
+	"Relaxed" = 0.5,\
+	"Casual" = 0.75,\
+	"Standard" = 1,\
+	"Elevated" = 1.5,\
+	"Severe" = 2,\
+	"Catastrophic" = 3,\
+	"Apocalyptic" = 5,\
+	"Certain Death" = 10,\
+)
+/// Above intensity 1 the wait between threats shrinks with the square root of the intensity, by at most this much
+#define SMART_REACTIVE_MAX_SPEEDUP 3
+/// Shortest wait between two threats, however high the intensity
+#define SMART_REACTIVE_MIN_PRESSURE_COOLDOWN (2 MINUTES)
+/// Most of our threats that may be scheduled and waiting to fire at once
+#define SMART_REACTIVE_MAX_QUEUED 3
+
+// Threat advisories in the roundstart Central Command report
+#define SMART_REACTIVE_ADVISORY_WHITE_DWARF "White Dwarf"
+#define SMART_REACTIVE_ADVISORY_GREEN "Green Star"
+#define SMART_REACTIVE_ADVISORY_YELLOW "Yellow Star"
+#define SMART_REACTIVE_ADVISORY_ORANGE "Orange Star"
+#define SMART_REACTIVE_ADVISORY_RED "Red Star"
+#define SMART_REACTIVE_ADVISORY_BLACK_ORBIT "Black Orbit"
+#define SMART_REACTIVE_ADVISORY_MIDNIGHT_SUN "Midnight Sun"
+#define SMART_REACTIVE_ADVISORY_CERTAIN_DEATH "Certain Death"
+#define SMART_REACTIVE_ADVISORY_PULSAR "Pulsar Star"
+/// Severity (target per root head, divided by SMART_REACTIVE_TARGET_PER_ROOT_HEAD) at which each level starts.
+/// A full Neutral crew at ordinary readiness and Standard intensity is about 1, so Orange Star is the usual shift.
+#define SMART_REACTIVE_ADVISORY_BANDS list(\
+	SMART_REACTIVE_ADVISORY_GREEN = 0,\
+	SMART_REACTIVE_ADVISORY_YELLOW = 0.35,\
+	SMART_REACTIVE_ADVISORY_ORANGE = 0.75,\
+	SMART_REACTIVE_ADVISORY_RED = 1.3,\
+	SMART_REACTIVE_ADVISORY_BLACK_ORBIT = 2,\
+	SMART_REACTIVE_ADVISORY_MIDNIGHT_SUN = 3.5,\
+	SMART_REACTIVE_ADVISORY_CERTAIN_DEATH = 7,\
+)
+/// Percent chance the advisory is garbled into a Pulsar Star (or a station trait's joke advisory)
+#define SMART_REACTIVE_PULSAR_CHANCE 6
+/// Percent chance the hostile personnel line shows when there is nobody, or hides when there is
+#define SMART_REACTIVE_ADVISORY_FALSE_INTEL_CHANCE 15
