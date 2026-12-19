@@ -99,6 +99,9 @@ GLOBAL_VAR_INIT(amas_deliveries_checked_at, 0)
 			continue
 		var/mob/living/basic/bot/mulebot/custom/mule = entry.mule_ref?.resolve()
 		var/on_mule = istype(crate.loc, /mob/living/basic/bot/mulebot)
+		// Back in the bay, it waits in line for the next free MULE
+		if(!on_mule && amas_in_cargo_bay(crate))
+			continue
 		var/still_going = on_mule && !QDELETED(mule) && crate.loc == mule && mule.auto_deliver && mule.mode != BOT_IDLE && world.time - entry.sent_at < AMAS_DELIVERY_TIMEOUT
 		if(still_going)
 			continue
