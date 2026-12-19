@@ -140,3 +140,20 @@
 		TEST_ASSERT_NULL(unit.pulling, "The mining unit kept towing the chest after delivering it.")
 	qdel(deliver)
 	qdel(brain)
+
+/// Getting to the evacuation shuttle may plan a route across the whole station, past the everyday limit
+/datum/unit_test/amas_evac_long_route
+
+/datum/unit_test/amas_evac_long_route/Run()
+	var/datum/job/janitor_job = SSjob.get_job_type(/datum/job/janitor)
+	var/mob/living/carbon/human/janitor = create_amas_automaton(run_loc_floor_bottom_left, janitor_job)
+	allocated += janitor
+	var/datum/amas_brain/brain = new /datum/amas_brain/janitor(janitor, run_loc_floor_bottom_left, null, janitor_job)
+	brain.paused = TRUE
+	TEST_ASSERT_EQUAL(brain.path_length_cap(), AMAS_MAX_PATH_LENGTH, "Everyday routes are not held to the usual limit.")
+	var/datum/amas_task/board_evac/board = new(brain)
+	brain.current_task = board
+	TEST_ASSERT(brain.path_length_cap() > AMAS_MAX_PATH_LENGTH, "A unit heading for the evacuation shuttle cannot plan a route across the station.")
+	brain.current_task = null
+	qdel(board)
+	qdel(brain)

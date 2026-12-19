@@ -6,6 +6,8 @@
 
 /// How far an AMAS unit will path to reach a job, in tiles
 #define AMAS_MAX_PATH_LENGTH 250
+/// Longest path, in steps, a unit plans to reach the evacuation shuttle, which can be across the whole station
+#define AMAS_EVAC_PATH_LENGTH 600
 /// How many times an AMAS unit tries to reach a job before it gives up on it
 #define AMAS_MAX_PATH_FAILURES 5
 /// How long a unit leaves a target alone after giving up on it the first time. Each give up on the same target doubles it.

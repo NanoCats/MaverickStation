@@ -751,7 +751,7 @@
 		reach_from || target,
 		delay = max(body.cached_multiplicative_slowdown, 1.5),
 		repath_delay = 2 SECONDS,
-		max_path_length = AMAS_MAX_PATH_LENGTH,
+		max_path_length = path_length_cap(),
 		minimum_distance = reach_from ? 0 : 1,
 		access = get_path_access(),
 		simulated_only = TRUE,
@@ -766,6 +766,15 @@
 	RegisterSignal(move_loop, COMSIG_MOVELOOP_JPS_REPATH, PROC_REF(on_repath))
 	RegisterSignal(move_loop, COMSIG_QDELETING, PROC_REF(on_loop_deleted))
 	path_asked_at = world.time
+
+/**
+ * How long a route the pathfinder may look for. Everyday jobs stay close, but getting to the evacuation shuttle can
+ * mean crossing the whole station, which on a big map runs past the usual limit and left far-off units cut off.
+ */
+/datum/amas_brain/proc/path_length_cap()
+	if(istype(current_task, /datum/amas_task/board_evac))
+		return AMAS_EVAC_PATH_LENGTH
+	return AMAS_MAX_PATH_LENGTH
 
 /datum/amas_brain/proc/on_path_finished(datum/move_loop/has_target/jps/source, list/path)
 	SIGNAL_HANDLER
