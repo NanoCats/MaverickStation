@@ -121,18 +121,21 @@
 
 /datum/component/bimbo/proc/wake_from_overwrite()
 	var/mob/living/carbon/human/holder = parent
-	to_chat(holder, span_userlove(span_big("Like, oh my god, what happened? You don't remember... Like, what was your job again?")))
+	if(holder.stat == DEAD)
+		return
+	var/job_title = holder.mind?.assigned_role?.title
 	var/list/lines = list(
 		span_userlove(span_bold(span_big("Reality Overwrite"))),
-		span_userlove("You are a bimbo. You always have been. Everything before that was, like, a weird dream or whatever."),
-		span_userlove("Your job is whatever your ID says, and your ID says <b>[BIMBO_ID_ASSIGNMENT]</b>, so that's what you are. Duh. Everyone knows that."),
-		span_userlove("Thinking is hard and looking cute is easy, so you mostly do the second one. Big words are icky, shiny things are amazing, and cute people are, like, a whole distraction."),
-		span_userlove("And \"[BIMBO_ID_ASSIGNMENT]\" isn't a cute job title for nothing. You get paid to be looked at. You get paid to be more than looked at. You get the feeling your new workplace is the bar, or maybe the dorms, or maybe the club if the station has one..."),
+		span_userlove("Oh, right. Picture day. You made the poor guy take it six times. He liked the first one best, and, okay, he was totally right."),
+		span_userlove("Your ID says <b>[BIMBO_ID_ASSIGNMENT]</b>. Same as the day they hired you. You remember calling home to tell everyone you got the job."),
 	)
+	if(job_title)
+		lines += span_userlove("For a second you picture yourself working here as [job_title]. Cute! You'd have to borrow the uniform again.")
+	lines += span_userlove("Your hands still know their way around the station. You can let them handle the complicated bits.")
 	if(hardcore)
-		lines += span_userdanger("You get the strange sense that this is excruciatingly permanent.")
+		lines += span_notice("This is permanent. Your access is unchanged.")
 	else
-		lines += span_notice("This wears off with pentacamphor, but your clothes and your job are staying exactly how reality left them.")
+		lines += span_notice("Pentacamphor clears the added haze. Your outfit, job title and access stay as they are.")
 	to_chat(holder, boxed_message(jointext(lines, "<br>")))
 
 /// Swaps each worn piece for its slutty version. Mask and suit just go, except an armor vest, which becomes a fashion armor vest.

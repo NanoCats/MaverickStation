@@ -21,8 +21,19 @@
 	var/intensity = client_source?.prefs.read_preference(/datum/preference/numeric/bimbo_intensity) || BIMBO_QUIRK_MIN_INTENSITY
 	var/color = client_source?.prefs.read_preference(/datum/preference/color/bimbo_lipstick_color) || BIMBO_DEFAULT_LIPSTICK_COLOR
 	if(client_source?.prefs.read_preference(/datum/preference/toggle/bimbo_hardcore))
-		// Spawn normal, then the change takes you a little later
-		addtimer(CALLBACK(quirk_holder, TYPE_PROC_REF(/mob/living/carbon, gain_trauma), /datum/brain_trauma/very_special/bimbo_hardcore, TRAUMA_RESILIENCE_ABSOLUTE), BIMBO_HARDCORE_QUIRK_DELAY)
+		gain_text = null
+		// Delay the component too. Its first refresh would otherwise give the ending away.
+		addtimer(CALLBACK(src, PROC_REF(start_shift_onset), quirk_holder, intensity, color), BIMBO_HARDCORE_QUIRK_DELAY)
+		return
+	apply_baseline(intensity, color)
+
+/datum/quirk/bimbo/proc/start_shift_onset(mob/living/carbon/human/original_holder, intensity, color)
+	if(!ishuman(original_holder) || QDELETED(original_holder) || quirk_holder != original_holder || !original_holder.has_quirk(type))
+		return
+	original_holder.gain_trauma(/datum/brain_trauma/very_special/bimbo_hardcore, TRAUMA_RESILIENCE_ABSOLUTE)
+	apply_baseline(intensity, color)
+
+/datum/quirk/bimbo/proc/apply_baseline(intensity, color)
 	var/datum/component/bimbo/bimbo = quirk_holder.GetComponent(/datum/component/bimbo)
 	if(!bimbo)
 		quirk_holder.AddComponent(/datum/component/bimbo, intensity, TRUE, color)

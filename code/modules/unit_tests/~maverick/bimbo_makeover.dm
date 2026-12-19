@@ -76,8 +76,12 @@
 	bimbo.onset_step = 1
 	target.gain_trauma(/datum/brain_trauma/very_special/bimbo_hardcore, TRAUMA_RESILIENCE_ABSOLUTE)
 	TEST_ASSERT(bimbo.transforming, "The onset did not start")
+	TEST_ASSERT_EQUAL(bimbo.get_intensity(), 0, "The first shiver already had full cognitive effects")
+	TEST_ASSERT_EQUAL(bimbo.get_reading_limit(), 0, "Reading was impaired before the mental change")
 	sleep(3 SECONDS)
 	TEST_ASSERT(!bimbo.transforming, "The onset never finished")
+	TEST_ASSERT_EQUAL(bimbo.get_intensity(), BIMBO_MAX_INTENSITY, "The onset never reached full intensity")
+	TEST_ASSERT_EQUAL(bimbo.bliss_fraction(), BIMBO_BLISS_PERMANENT, "Permanent bliss missing after onset")
 	var/obj/item/card/id/card = target.get_idcard(hand_first = FALSE)
 	TEST_ASSERT_EQUAL(card?.assignment, BIMBO_ID_ASSIGNMENT, "The onset did not end in a reality overwrite")
 
@@ -183,3 +187,42 @@
 	scarf_bimbo.reality_overwrite()
 	TEST_ASSERT(istype(scarfed.wear_neck, /obj/item/clothing/neck/human_petcollar/bimbo), "The scarf did not become the slut collar")
 	TEST_ASSERT(!is_bimbo_lockable_collar(scarf), "A scarf counts as a collar")
+
+/// A chemical-only holder has no quirk baseline to keep the component alive.
+/datum/unit_test/bimbo_permanent_recovery
+
+/datum/unit_test/bimbo_permanent_recovery/Run()
+	var/mob/living/carbon/human/consistent/target = allocate(/mob/living/carbon/human/consistent)
+	var/datum/component/bimbo/bimbo = target.AddComponent(/datum/component/bimbo)
+	bimbo.adjust_bonus(1)
+	target.reagents.add_reagent(/datum/reagent/drug/aphrodisiac/camphor/pentacamphor, 2)
+	for(var/index in 1 to BIMBO_HARDCORE_OVERWRITES)
+		bimbo.count_overwrite()
+	TEST_ASSERT(bimbo.hardcore, "The third overwrite did not stick")
+	TEST_ASSERT(!bimbo.check_cure(), "Pentacamphor removed permanent Bimbo")
+	TEST_ASSERT_EQUAL(target.GetComponent(/datum/component/bimbo), bimbo, "The trauma lost its component")
+	TEST_ASSERT_EQUAL(bimbo.get_intensity(), BIMBO_MAX_INTENSITY, "Permanent intensity dropped")
+
+/// Fashion matters even when the rest of the shift stops bothering you.
+/datum/unit_test/bimbo_bliss_balance
+
+/datum/unit_test/bimbo_bliss_balance/Run()
+	var/mob/living/carbon/human/consistent/target = allocate(/mob/living/carbon/human/consistent)
+	var/datum/component/bimbo/bimbo = target.AddComponent(/datum/component/bimbo, BIMBO_QUIRK_MIN_INTENSITY)
+	bimbo.adjust_bonus(10)
+	bimbo.count_overwrite()
+	var/datum/mood/mood = target.mob_mood
+	mood.positive_mood_modifier = 2
+	mood.negative_mood_modifier = 1
+	target.add_mood_event("bimbo_fashion", /datum/mood_event/bimbo_ugly_outfit)
+	target.add_mood_event("bimbo_test", /datum/mood_event/bimbo_ugly_outfit)
+	var/datum/mood_event/worry = mood.get_mood_event("bimbo_test")
+	worry.mood_change = -20
+	bimbo.update_bliss()
+	var/datum/mood_event/bliss = mood.get_mood_event("bimbo_bliss")
+	TEST_ASSERT_EQUAL(bliss?.mood_change, 8, "Bliss did not offset exactly 80 percent of the ordinary penalty")
+	worry.hidden = TRUE
+	bimbo.update_bliss()
+	TEST_ASSERT_NULL(mood.get_mood_event("bimbo_bliss"), "Hidden worries or fashion granted bliss")
+	bimbo.adjust_bonus(-10)
+	TEST_ASSERT(bimbo.bliss_fraction() < BIMBO_BLISS_OVERWRITE, "Cured baseline retained overwrite bliss")

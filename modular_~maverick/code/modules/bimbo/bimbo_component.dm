@@ -74,7 +74,7 @@
 /// Intensity without the arousal state. Tiers come from this so they don't flicker.
 /datum/component/bimbo/proc/get_intensity()
 	if(hardcore)
-		return BIMBO_MAX_INTENSITY
+		return transforming ? onset_intensity : BIMBO_MAX_INTENSITY
 	return clamp(baseline + bonus, 0, BIMBO_MAX_INTENSITY)
 
 /// Intensity after arousal is taken into account. Effect strength comes from this.
@@ -122,14 +122,14 @@
 /datum/component/bimbo/proc/refresh(instant = FALSE)
 	var/mob/living/carbon/human/holder = parent
 	var/new_tier = get_tier()
-	if(new_tier > current_tier && current_tier != BIMBO_TIER_NONE)
+	if(!transforming && new_tier > current_tier && current_tier != BIMBO_TIER_NONE)
 		to_chat(holder, span_purple("Your thoughts go even softer and fuzzier."))
-	else if(new_tier < current_tier)
+	else if(!transforming && new_tier < current_tier)
 		to_chat(holder, span_notice("Your head feels a little clearer."))
 	current_tier = new_tier
 
 	holder.add_or_update_variable_actionspeed_modifier(/datum/actionspeed_modifier/bimbo, multiplicative_slowdown = BIMBO_MAX_ACTION_SLOWDOWN * get_intensity() / BIMBO_MAX_INTENSITY)
-	if(transforming)
+	if(transforming || !get_intensity())
 		return
 	enforce_size_floor(instant)
 	apply_lipstick()
@@ -143,7 +143,7 @@
 	var/mob/living/carbon/human/holder = parent
 	if(holder.stat == DEAD)
 		return
-	if(check_cure())
+	if(check_cure() || transforming)
 		return
 	check_climax()
 	handle_arousal(seconds_per_tick)
@@ -154,7 +154,7 @@
 	handle_cripples()
 
 	life_ticks++
-	if(life_ticks % 5 || transforming)
+	if(life_ticks % 5)
 		return
 	enforce_size_floor()
 	apply_lipstick()
@@ -166,7 +166,7 @@
 
 /// Pentacamphor strips ray intensity. An overdose strips all of it. Returns TRUE if the component was deleted.
 /datum/component/bimbo/proc/check_cure()
-	if(!bonus)
+	if(!bonus || hardcore)
 		return FALSE
 	var/mob/living/carbon/human/holder = parent
 	var/datum/reagent/cure = holder.reagents?.has_reagent(/datum/reagent/drug/aphrodisiac/camphor/pentacamphor)
@@ -177,7 +177,7 @@
 		to_chat(holder, span_notice("Your thoughts settle back into place."))
 	else
 		bonus = max(bonus - BIMBO_CURE_PER_TICK, 0)
-	if(!baseline && !bonus)
+	if(!baseline && !bonus && !hardcore)
 		qdel(src)
 		return TRUE
 	refresh()

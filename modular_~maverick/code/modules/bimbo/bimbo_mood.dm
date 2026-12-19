@@ -63,10 +63,13 @@
 		if(category == "bimbo_bliss" || category == "bimbo_fashion")
 			continue
 		var/datum/mood_event/event = mood.mood_events[category]
-		if(event.mood_change < 0)
+		if(!event.hidden && event.mood_change < 0)
 			negative_total -= event.mood_change
 
-	var/offset = round(negative_total * BIMBO_BLISS_MAX * get_effective_intensity() / BIMBO_MAX_INTENSITY)
+	// Bliss is itself a positive event. Convert the intended relief back to raw points.
+	var/offset = 0
+	if(mood.positive_mood_modifier > 0)
+		offset = round(negative_total * max(0, mood.negative_mood_modifier) * bliss_fraction() / mood.positive_mood_modifier)
 	var/datum/mood_event/bliss = mood.mood_events["bimbo_bliss"]
 	if(offset < 1)
 		if(bliss)
@@ -78,6 +81,14 @@
 	if(bliss && bliss.mood_change != offset)
 		bliss.mood_change = offset
 		mood.update_mood()
+
+/// A rewritten past makes ordinary worries seem distant. Fashion still matters.
+/datum/component/bimbo/proc/bliss_fraction()
+	if(hardcore && !transforming)
+		return BIMBO_BLISS_PERMANENT
+	if(overwrites && bonus)
+		return BIMBO_BLISS_OVERWRITE
+	return BIMBO_BLISS_MAX * get_effective_intensity() / BIMBO_MAX_INTENSITY
 
 /datum/mood_event/bimbo_attention
 	description = span_userlove("Ooh, somebody's paying attention to me!")
@@ -98,12 +109,12 @@
 	mood_change = BIMBO_SEAMLESS_HEELS_MOOD
 
 /datum/mood_event/bimbo_ugly_outfit
-	description = span_userlove("Ugh, this is so not cute.")
+	description = span_userlove("I'm sure it's very practical. I hate it.")
 	mood_change = -2
 
 /// mood_change is set at runtime by the bimbo component
 /datum/mood_event/bimbo_bliss
-	description = span_userlove("Thinking about bad stuff is hard, so I just don't.")
+	description = span_userlove("I was upset about something a minute ago. It seemed really important at the time.")
 	mood_change = 0
 
 /datum/mood_event/bimbo_pulse

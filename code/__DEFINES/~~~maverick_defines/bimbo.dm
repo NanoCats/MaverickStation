@@ -67,6 +67,9 @@
 
 /// Share of negative mood that blissful ignorance cancels at full intensity
 #define BIMBO_BLISS_MAX 0.5
+/// Relief while an overwrite is active, then once it becomes permanent.
+#define BIMBO_BLISS_OVERWRITE 0.8
+#define BIMBO_BLISS_PERMANENT 0.95
 /// Extra mood for a bimbo wearing her Seamless Heels, on top of the cute outfit mood
 #define BIMBO_SEAMLESS_HEELS_MOOD 3
 /// Do-after slowdown at full intensity

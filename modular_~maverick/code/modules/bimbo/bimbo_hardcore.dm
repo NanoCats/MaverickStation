@@ -45,9 +45,9 @@
 		to_chat(owner, span_userlove("Something deep in your head goes click. This time, it's staying."))
 		return
 	// The onset grows the body on cue, so hold the gradual growth until it is done
-	bimbo.transforming = TRUE
-	bimbo.refresh()
-	bimbo.hardcore_onset_step(1)
+	if(!bimbo.transforming)
+		bimbo.transforming = TRUE
+		bimbo.hardcore_onset_step(1)
 
 /datum/brain_trauma/very_special/bimbo_hardcore/on_lose(silent)
 	var/datum/component/bimbo/bimbo = owner.GetComponent(/datum/component/bimbo)

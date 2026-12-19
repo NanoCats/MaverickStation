@@ -12,6 +12,8 @@
 /datum/component/bimbo
 	/// Set while the hardcore onset runs. Gradual growth waits, since the onset grows the body on cue.
 	var/transforming = FALSE
+	/// The shift onset reaches full intensity only at blackout. Smite uses its own bonus.
+	var/onset_intensity = 0
 	/// Time between onset stages. A var so tests can run it fast.
 	var/onset_step = BIMBO_HARDCORE_ONSET_STEP
 
@@ -20,7 +22,21 @@
 	if(holder.stat == DEAD)
 		transforming = FALSE
 		stop_onset_glow()
+		refresh()
 		return
+	if(hardcore)
+		switch(stage)
+			if(1)
+				onset_intensity = 0
+			if(6)
+				onset_intensity = BIMBO_AIRHEAD_INTENSITY
+			if(8)
+				onset_intensity = BIMBO_BIMBO_INTENSITY
+			if(10)
+				onset_intensity = BIMBO_BUBBLEHEADED_INTENSITY
+			if(12)
+				onset_intensity = BIMBO_MAX_INTENSITY
+		refresh()
 	if(stage < 12)
 		update_onset_glow(stage)
 	else
@@ -29,12 +45,13 @@
 	switch(stage)
 		if(1)
 			to_chat(holder, span_userlove(pick(
-				"Oh no. You know that tingle.",
-				"A warm, fizzy feeling starts at the back of your skull. Not again. Not right now.",
+				"Your tongue finds a trace of strawberry on your lips. You scrubbed it off twice on the shuttle. Here we go again.",
+				"You know the order by heart. The warmth behind your ears. The shiver. Then about a minute to get somewhere private.",
+				"There's a little crescent in your palm where your nails dug in last time. Your fingers curl into it.",
 			)))
 			holder.emote("shiver")
 		if(2)
-			to_chat(holder, span_userlove("It's in your chest, in your ass, and low between your legs, all at once, a hot tingling with no business being in any one of those places, let alone all three."))
+			to_chat(holder, span_userlove("A second pulse picks up under your skin, a beat behind your heart. You hold your breath. It catches up."))
 			holder.adjust_jitter_up_to(4 SECONDS, 10 SECONDS)
 		if(3)
 			if(uniform)
@@ -54,54 +71,44 @@
 			onset_rear_stage(uniform)
 		if(6)
 			holder.visible_message(
-				span_userlove("[holder] blushes, hot all the way down [holder.p_their()] neck."),
-				span_userlove(pick(
-					"You blush, hot all the way down your neck, and the heat doesn't stop at your face. It sinks. You get a sticky feeling in your crotch, and your thighs press together on reflex.",
-					"Something between your legs feels warm. Your knees shudder.",
-				)),
+				span_notice("[holder] flushes all the way to the tips of [holder.p_their()] ears."),
+				span_userlove("You can still picture the shuttle ride in. Only now you remember doing your makeup in the dark glass of the window."),
 			)
 			holder.adjust_arousal(BIMBO_ONSET_AROUSAL)
 		if(7)
 			to_chat(holder, span_userlove(pick(
-				"It feels good. That's the worst part. It feels really good, and some part of you has clearly already decided to enjoy this.",
-				"You make a noise you'd be embarrassed by, if you had any room left over for embarrassment.",
-				"Your hips rock once, all by themselves.",
+				"You know how to slow this down. Feet flat. Shoulders straight. You get as far as shoulders before you start wondering how you'd look in a strapless dress.",
+				"For a few seconds you could swear you're back in the interview. Same desk. Same questions. This time they're asking which side photographs better.",
 			)))
-			holder.emote("lewdmoan")
+			holder.emote("shiver")
 			holder.adjust_arousal(BIMBO_ONSET_AROUSAL)
 		if(8)
-			to_chat(holder, span_userlove(pick(
-				"You try to count to ten to calm yourself and lose track around four. By six you've forgotten why you were counting.",
-				"You try to remember your job title. It starts with... um. It's, like, right there. It's short and it's pink and then it's gone.",
-			)))
+			var/job_title = holder.mind?.assigned_role?.title
+			if(job_title)
+				to_chat(holder, span_userlove("You repeat <b>[job_title]</b> under your breath. That's your job. That's your... oh, that's who you were supposed to meet today!"))
+			else
+				to_chat(holder, span_userlove("You try to remember what you signed up for. You can picture every loop of your signature. There's a little heart over the last one."))
 		if(9)
-			to_chat(holder, span_userlove(pick(
-				"A giggle bubbles up out of your chest and gets out before you can catch it, and it is not a small one.",
-				"The giggle gets out on its own. Louder than you'd have made it.",
-			)))
+			to_chat(holder, span_userlove("You hear a familiar giggle. You've heard it at the end of every one of these little spells. This time you feel it start."))
 			holder.emote("giggle")
 		if(10)
 			if(holder.get_bodypart(BODY_ZONE_HEAD))
 				holder.update_lips("lipstick", lipstick_color)
 			holder.visible_message(
 				span_userlove("[holder]'s lips swell into a huge, glossy pout."),
-				span_userlove(pick(
-					"Your lips plump and tingle, then keep going: swelling past plump, past pouty, into something soft and heavy and frankly unreasonable. Wet gloss blooms across them and sets, permanently imbued with an unnatural color, and you can taste it. They feel huge, large enough to make speaking a little hard.",
-					"Your lips tingle and swell, and a fresh coat of gloss blooms across them. It sets before you can think to lick it off.",
-					"Your lips puff into a pout. They're too big, too glossy, and you can feel them distinctly.",
-				)),
+				span_userlove("Strawberry. You press your lips together to spread the gloss evenly. You know the shade. They've been out of it for weeks."),
 			)
 		if(11)
 			holder.visible_message(
 				span_notice("[holder]'s lashes thicken and flutter."),
-				span_userlove("Your lashes flutter all on their own, long and heavy enough to weigh on your eyes."),
+				span_userlove("Your eyes flutter shut. The photographer asks you to tilt your chin. You remember the flash, the little stool, the photo on your very first ID."),
 			)
 		if(12)
 			holder.visible_message(
 				span_userlove("[holder] doubles over, shimmering pink!"),
 				span_userdanger(pick(
-					"You grit your teeth and hold onto one last serious thought. It's... it was... pink. It's all going pink.",
-					"You know exactly how this ends. You fight it anyway, because what else is there to do. It never works. It feels better every time, and you keep forgetting that part.",
+					"There's still time to warn someone. You open your mouth. What comes out is the little laugh you practiced for the camera.",
+					"You remember two first days on the station. Just for a second, you get to miss the other one.",
 				)),
 			)
 			holder.Knockdown(2 SECONDS)
@@ -131,14 +138,14 @@
 		holder.visible_message(
 			span_userlove("[holder]'s chest swells, straining against [holder.p_their()] [uniform.name]!"),
 			span_userlove(pick(
-				"Your chest pushes forward, straining every stitch, and your nipples stiffen and drag against the inside of it. Oh, come ON.",
-				"Your chest swells against your top, tight and heavy, stiff nipples dragging on the fabric. You were just getting used to buttons.",
+				"There's that first sharp tug at the seams. You draw a shallow breath. The fabric pulls tighter anyway.",
+				"You get a finger under your collar just in time. Your chest fills out against the fabric, one heartbeat at a time.",
 			)),
 		)
 	else
 		holder.visible_message(
 			span_userlove("[holder]'s chest swells out, full and heavy!"),
-			span_userlove("Your chest swells out, heavy and full, and your nipples stiffen in the open air. Oh, come ON."),
+			span_userlove("The sudden weight in your chest tips you forward. Your shoulders settle back into a posture you remember all too well."),
 		)
 
 /// The rear stage. Grows the butt to the full size floor, or rolls the hips if there is nothing to grow.
@@ -156,12 +163,12 @@
 	if(uniform)
 		holder.visible_message(
 			span_userlove("[holder]'s rear fills out [holder.p_their()] [uniform.name] with an audible creak."),
-			span_userlove("Your ass fills out your [uniform.name]. You can feel the weight, and it's so sudden it makes a sound."),
+			span_userlove("Your [uniform.name] pulls tight across your hips. You shift your weight and find yourself posing."),
 		)
 	else
 		holder.visible_message(
 			span_userlove("[holder]'s rear fills out, round and heavy, with a soft wobble."),
-			span_userlove("Your ass fills out, round and heavy. You can feel the weight, and it's so sudden it makes a sound."),
+			span_userlove("Your balance shifts again. One foot slides ahead of the other, heel raised. There. That's comfortable."),
 		)
 
 /**
