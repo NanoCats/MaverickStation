@@ -166,7 +166,7 @@
 	var/list/verdicts = list()
 	var/workable = 0
 	for(var/obj/machinery/computer/shuttle/mining/console as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/computer/shuttle/mining))
-		if(console.z != run_loc_floor_bottom_left.z || console.shuttleId != AMAS_MINING_SHUTTLE)
+		if(console.z != run_loc_floor_bottom_left.z || console.shuttleId != "mining")
 			continue
 		var/open = brain.can_work_from_open_side(console)
 		if(open)
