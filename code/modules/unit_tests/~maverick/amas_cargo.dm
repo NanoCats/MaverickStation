@@ -128,3 +128,99 @@
 	SSshuttle.shopping_list = old_shopping
 	SSshuttle.supply_blocked = old_blocked
 	budget.account_balance = old_budget
+
+/**
+ * A delivery is only done when the crate sits in its room. A MULE that stops with the crate still aboard leaves it
+ * stranded, a cargo automaton takes it off and brings it back, and the crate arriving in its room closes the ledger.
+ */
+/datum/unit_test/amas_cargo_delivery_lifecycle
+
+/datum/unit_test/amas_cargo_delivery_lifecycle/Run()
+	var/area/storage = GLOB.areas_by_type[/area/station/cargo/storage]
+	var/area/medbay = GLOB.areas_by_type[/area/station/medical/medbay]
+	if(isnull(storage) || isnull(medbay))
+		TEST_NOTICE(src, "This map has no cargo storage or medbay, so there is nothing to test.")
+		return
+	var/turf/automaton_spot
+	var/turf/crate_spot
+	var/turf/mule_spot
+	for(var/turf/open/floor/spot in storage.get_turfs_by_zlevel(storage.z))
+		var/turf/open/floor/next = get_step(spot, EAST)
+		var/turf/open/floor/last = get_step(next, EAST)
+		if(!istype(next) || !istype(last) || get_area(next) != storage || get_area(last) != storage)
+			continue
+		if(spot.is_blocked_turf(exclude_mobs = TRUE) || next.is_blocked_turf(exclude_mobs = TRUE) || last.is_blocked_turf(exclude_mobs = TRUE))
+			continue
+		if((locate(/obj/structure) in spot) || (locate(/obj/structure) in next) || (locate(/obj/structure) in last))
+			continue
+		automaton_spot = spot
+		crate_spot = next
+		mule_spot = last
+		break
+	TEST_ASSERT_NOTNULL(automaton_spot, "No free row of three tiles in cargo storage.")
+	GLOB.amas_deliveries.Cut()
+
+	var/datum/supply_pack/pack = SSshuttle.supply_packs[/datum/supply_pack/medical/medipen_variety]
+	var/datum/supply_order/order = new(pack, "Tester", "Medical Doctor", null, "test", null, /area/station/medical/medbay, manifest_can_fail = FALSE)
+	var/obj/structure/closet/crate/crate = order.generate(crate_spot)
+	allocated += crate
+	qdel(order)
+	var/mob/living/basic/bot/mulebot/custom/mule = allocate(/mob/living/basic/bot/mulebot/custom, mule_spot)
+	mule.load(crate)
+	mule.bot_control("auto_deliver", null)
+	TEST_ASSERT(mule.auto_deliver, "The test MULE did not start delivering.")
+	amas_delivery_sent(crate, mule)
+	var/datum/amas_delivery/entry = amas_delivery_of(crate)
+	TEST_ASSERT_NOTNULL(entry, "Sending a crate on a MULE did not open a delivery.")
+	amas_check_deliveries(force = TRUE)
+	TEST_ASSERT_EQUAL(entry.state, AMAS_DELIVERY_SENT, "A crate on a MULE still on its way counted as astray.")
+
+	// The MULE stops with the crate still aboard: handing it over did not deliver it
+	mule.bot_reset()
+	TEST_ASSERT_EQUAL(mule.load, crate, "The MULE dropped the crate when it stopped.")
+	amas_check_deliveries(force = TRUE)
+	TEST_ASSERT_EQUAL(entry.state, AMAS_DELIVERY_STRANDED, "A crate left on a stopped MULE was not noticed.")
+
+	var/datum/job/cargo_tech = SSjob.get_job_type(/datum/job/cargo_technician)
+	var/mob/living/carbon/human/automaton = create_amas_automaton(automaton_spot, cargo_tech)
+	allocated += automaton
+	var/datum/amas_brain/cargo/brain = new(automaton, automaton_spot, null, cargo_tech)
+	brain.paused = TRUE
+	var/datum/amas_task/recover_delivery/task = new(brain)
+	TEST_ASSERT(task.needs_job(crate), "A stranded crate on a stopped MULE does not need recovering.")
+	TEST_ASSERT(crate in task.get_candidates(), "A stranded crate is not on the recovery list.")
+	task.crate = crate
+	task.target = mule
+	task.do_job(automaton)
+	TEST_ASSERT_NULL(mule.load, "The automaton did not take the crate off the MULE.")
+	TEST_ASSERT_EQUAL(automaton.pulling, crate, "The automaton is not dragging the stranded crate.")
+	var/turf/destination = task.target
+	TEST_ASSERT(isturf(destination), "The automaton has nowhere to take the stranded crate.")
+	automaton.forceMove(get_step(destination, WEST) || destination)
+	task.do_job(automaton)
+	TEST_ASSERT_EQUAL(entry.state, AMAS_DELIVERY_SENT, "A recovered crate was not put back in line for a MULE.")
+	TEST_ASSERT(load_mule_wants(brain, crate), "The MULE loader will not send the recovered crate again.")
+
+	// Arrival closes it
+	var/turf/medbay_floor
+	for(var/turf/open/floor/spot in medbay.get_turfs_by_zlevel(medbay.z))
+		if(!spot.is_blocked_turf(exclude_mobs = TRUE))
+			medbay_floor = spot
+			break
+	crate.forceMove(medbay_floor)
+	amas_check_deliveries(force = TRUE)
+	TEST_ASSERT_NULL(amas_delivery_of(crate), "A crate in its room did not close its delivery.")
+	qdel(task)
+
+	// Emptied, it goes back for export once it has sat a while
+	crate.open(automaton, force = TRUE)
+	TEST_ASSERT(amas_crate_empty(crate), "An open crate did not count as empty.")
+	var/datum/amas_task/export_empty_crate/export = new(brain)
+	TEST_ASSERT(export.needs_job(crate), "An empty shipped crate is not up for export.")
+	qdel(export)
+
+/// Whether the MULE loader would pick a crate up
+/proc/load_mule_wants(datum/amas_brain/brain, obj/structure/closet/crate/crate)
+	var/datum/amas_task/load_mule/loader = new(brain)
+	. = loader.needs_job(crate)
+	qdel(loader)

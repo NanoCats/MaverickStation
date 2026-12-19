@@ -844,3 +844,8 @@
 #define AMAS_HAZARD_REPORT_POLL (5 SECONDS)
 /// How long after printing a piece of gear a unit waits before printing another to replace it
 #define AMAS_GEAR_REPRINT_WAIT (10 MINUTES)
+
+// Where a crate sent off on a MULEbot stands
+#define AMAS_DELIVERY_SENT "Sent"
+#define AMAS_DELIVERY_STRANDED "Stranded"
+#define AMAS_DELIVERY_LEFT "Left for the crew"
