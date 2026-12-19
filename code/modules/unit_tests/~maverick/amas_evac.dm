@@ -227,6 +227,8 @@
 			break
 	TEST_ASSERT_NOTNULL(start, "No station floor outside departures to start from.")
 	var/old_mode = shuttle.mode
+	var/old_timer = shuttle.timer
+	var/old_timer_length = shuttle.last_timer_length
 	shuttle.mode = SHUTTLE_CALL
 	shuttle.setTimer(5 MINUTES)
 	TEST_ASSERT(amas_evac_called(), "A called shuttle does not count as an evacuation.")
@@ -254,5 +256,7 @@
 		TEST_ASSERT(janitor.stranded_until <= world.time + AMAS_EVAC_STRANDED_RETRY, "A unit cut off from its route waits minutes while the shuttle is docked.")
 		amas_test_undock_evac(came_from)
 	qdel(janitor)
+	// Put the shuttle's clock back as it was, so a later test that docks it does not find it overdue to leave
 	shuttle.mode = old_mode
-	shuttle.setTimer(0)
+	shuttle.timer = old_timer
+	shuttle.last_timer_length = old_timer_length
