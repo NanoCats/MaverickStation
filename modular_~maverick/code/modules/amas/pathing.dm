@@ -509,3 +509,33 @@ GLOBAL_VAR_INIT(amas_mainland_since, 0)
 	if(!isliving(walker) || !(SSamas.units[walker] || SSamas.automatons[walker]))
 		return TRUE
 	return amas_turf_is_safe(crossed, walker)
+
+/**
+ * The closest tile by route that a check accepts, searching outward from where we stand for at most max_steps steps.
+ * It walks by the same rules as the route finder: our access, doors that cycle for us, live beams and lava we keep out
+ * of. So a tile it finds is one we can really walk to, not one that only looks close. Null if none is in reach.
+ * The check is a callback that takes the turf and returns TRUE to accept it.
+ */
+/datum/amas_brain/proc/nearest_by_route(max_steps, datum/callback/accept)
+	var/turf/from = get_turf(body)
+	if(isnull(from))
+		return null
+	var/datum/can_pass_info/pass_info = new(body, get_path_access())
+	var/list/depth = list()
+	depth[from] = 0
+	var/list/queue = list(from)
+	var/index = 1
+	while(index <= length(queue))
+		var/turf/current = queue[index++]
+		if(current != from && accept.Invoke(current))
+			return current
+		var/steps = depth[current]
+		if(steps >= max_steps)
+			continue
+		for(var/direction in GLOB.cardinals)
+			var/turf/next = get_step(current, direction)
+			if(isnull(next) || !isnull(depth[next]) || next.density || current.LinkBlockedWithAccess(next, pass_info))
+				continue
+			depth[next] = steps + 1
+			queue += next
+	return null

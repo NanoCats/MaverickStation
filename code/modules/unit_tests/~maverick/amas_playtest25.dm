@@ -37,13 +37,15 @@
 	var/obj/machinery/power/emitter/emitter = allocate(/obj/machinery/power/emitter, start)
 	emitter.setDir(EAST)
 	emitter.set_anchored(TRUE)
+	emitter.welded = TRUE
+	// Switched on and powered the way the emitter itself does it: set, then update_appearance()
 	emitter.active = TRUE
 	emitter.powered = TRUE
+	emitter.update_appearance()
 	var/list/live = amas_live_beam_tiles()
 	TEST_ASSERT(live[in_line], "A live emitter's beam was not traced along its line.")
 	TEST_ASSERT(!live[beside], "A tile beside the beam was marked as in it.")
-	SSamas.watch_beams()
-	TEST_ASSERT(amas_in_beam(in_line), "The beam's line was not marked for units to keep out of.")
+	TEST_ASSERT(amas_in_beam(in_line), "The beam's line was not marked the moment the emitter came on.")
 
 	var/datum/job/engineer_job = SSjob.get_job_type(/datum/job/station_engineer)
 	var/mob/living/carbon/human/engineer = create_amas_automaton(in_line, engineer_job)
@@ -60,10 +62,15 @@
 	TEST_ASSERT(brain.check_beam(), "A unit standing in a live beam did not step out of it.")
 	TEST_ASSERT(!amas_in_beam(engineer), "A unit stepped out of a live beam into it again.")
 
+	// Turned, the marks follow the beam at once
+	emitter.setDir(NORTH)
+	TEST_ASSERT(!amas_in_beam(in_line), "A beam's old line stayed marked after the emitter turned.")
+	TEST_ASSERT(amas_in_beam(locate(start.x, start.y + 2, start.z)), "A turned emitter's new line was not marked.")
+
 	// Once the emitter goes off, the marks go too
 	emitter.active = FALSE
-	SSamas.watch_beams()
-	TEST_ASSERT(!amas_in_beam(in_line), "A beam was still marked after its emitter went off.")
+	emitter.update_appearance()
+	TEST_ASSERT(!amas_in_beam(locate(start.x, start.y + 2, start.z)), "A beam was still marked after its emitter went off.")
 
 /// Snapshot 25: a janitor left its work for an ordinary frog. Only creatures that can do real harm count.
 /datum/unit_test/amas_frog_not_hazard
@@ -258,7 +265,7 @@
 	botanist.note_area_give_up(first, 30 SECONDS)
 	TEST_ASSERT(botanist.is_reachable(third), "One failure left a whole room.")
 	botanist.note_area_give_up(second, 30 SECONDS)
-	TEST_ASSERT(!botanist.is_reachable(third), "Two failures in a room did not leave the room for a while.")
+	TEST_ASSERT(botanist.is_reachable(third), "Two failures in the room the unit stands in left the whole room.")
 	botanist.unreachable_areas.Cut()
 
 /// Janitors brush down cobwebs, mapped or not

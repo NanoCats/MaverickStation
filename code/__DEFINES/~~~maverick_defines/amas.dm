@@ -819,11 +819,15 @@
 #define AMAS_HAZARD_HEAT_LIMIT (BODYTEMP_HEAT_DAMAGE_LIMIT + 20)
 /// A creature that hits for less than this is not worth leaving work over
 #define AMAS_HAZARD_MIN_BITE 10
-/// How far from where it stands aboard a miner looks for floor to step off the docked shuttle onto
+/// How far from the dock's footprint a miner looks for floor to step off the docked shuttle onto
 #define AMAS_MINER_EXIT_RANGE 6
+/// How many steps of real route a miner searches to find its way on or off the docked mining shuttle
+#define AMAS_MINER_ROUTE_STEPS 30
 /// Giving up on this many targets in one room within AMAS_AREA_GIVE_UP_WINDOW leaves the whole room for a while
 #define AMAS_AREA_GIVE_UPS 2
 #define AMAS_AREA_GIVE_UP_WINDOW (2 MINUTES)
+/// How often a unit looks again at a room it left because every way in was shut
+#define AMAS_SHUT_ROOM_RECHECK (15 SECONDS)
 // What became of a report of a dangerous creature at work
 #define AMAS_HAZARD_REPORT_UNASSIGNED "Unassigned"
 #define AMAS_HAZARD_REPORT_ACKNOWLEDGED "Acknowledged"

@@ -742,14 +742,19 @@ GLOBAL_LIST_INIT(amas_miner_modkits, list(
 			closest = console
 	return closest
 
-/// An open floor tile aboard the shuttle to step onto
+/**
+ * An open floor tile aboard the docked shuttle to step onto. Close to the shuttle, it is the closest one by a real route
+ * through the dock and its airlocks. Further off, it is the closest one by distance, to head that way and look again.
+ */
 /datum/amas_task/mining_trip/proc/find_seat(obj/docking_port/mobile/shuttle)
 	var/mob/living/body = brain.body
+	if(get_dist(body, shuttle) <= AMAS_MINER_ROUTE_STEPS)
+		return brain.nearest_by_route(AMAS_MINER_ROUTE_STEPS, CALLBACK(src, PROC_REF(seat_ok), shuttle))
 	var/turf/closest
 	var/closest_distance = INFINITY
 	for(var/area/shuttle_area as anything in shuttle.shuttle_areas)
 		for(var/turf/open/floor in shuttle_area.get_turfs_from_all_zlevels())
-			if(floor.z != body.z || floor.is_blocked_turf(exclude_mobs = FALSE) || !brain.is_reachable(floor))
+			if(floor.z != body.z || !seat_ok(shuttle, floor) || !brain.is_reachable(floor))
 				continue
 			var/distance = get_dist(body, floor)
 			if(distance < closest_distance)
@@ -757,24 +762,29 @@ GLOBAL_LIST_INIT(amas_miner_modkits, list(
 				closest = floor
 	return closest
 
+/// Whether a tile is open floor aboard the shuttle with room to stand
+/datum/amas_task/mining_trip/proc/seat_ok(obj/docking_port/mobile/shuttle, turf/spot)
+	return isopenturf(spot) && (get_area(spot) in shuttle.shuttle_areas) && !spot.is_blocked_turf(exclude_mobs = FALSE) && isnull(locate(/obj/machinery/door) in spot)
+
 /**
- * Where to step off the docked shuttle: the closest open floor off it near the dock that we can reach. Its airlock
- * may still be cycling, in which case the route waits on the door like anyone would.
+ * Where to step off the docked shuttle: the closest safe floor off it, by a real route from where we stand, around the
+ * dock it sits at. The route goes through the dock's airlocks, waiting on one that cycles, like anyone would.
+ * Null while no such floor is in reach, like when someone blocks the way.
  */
 /datum/amas_task/mining_trip/proc/find_exit(obj/docking_port/mobile/shuttle, obj/docking_port/stationary/dock)
-	var/mob/living/body = brain.body
-	var/turf/closest
-	var/closest_distance = INFINITY
-	for(var/turf/open/floor in RANGE_TURFS(AMAS_MINER_EXIT_RANGE, get_turf(body)))
-		if(isspaceturf(floor) || (get_area(floor) in shuttle.shuttle_areas))
-			continue
-		if(floor.is_blocked_turf(exclude_mobs = FALSE) || !amas_turf_is_safe(floor, body) || !brain.is_reachable(floor))
-			continue
-		var/distance = get_dist(body, floor)
-		if(distance < closest_distance)
-			closest_distance = distance
-			closest = floor
-	return closest
+	var/list/bounds = dock.return_coords()
+	return brain.nearest_by_route(AMAS_MINER_ROUTE_STEPS, CALLBACK(src, PROC_REF(exit_ok), shuttle, bounds))
+
+/// Whether a tile is safe floor off the shuttle, by the dock and clear to stand on
+/datum/amas_task/mining_trip/proc/exit_ok(obj/docking_port/mobile/shuttle, list/bounds, turf/spot)
+	if(!isopenturf(spot) || isspaceturf(spot) || (get_area(spot) in shuttle.shuttle_areas))
+		return FALSE
+	var/reach = AMAS_MINER_EXIT_RANGE
+	if(spot.x < min(bounds[1], bounds[3]) - reach || spot.x > max(bounds[1], bounds[3]) + reach || spot.y < min(bounds[2], bounds[4]) - reach || spot.y > max(bounds[2], bounds[4]) + reach)
+		return FALSE
+	if(spot.is_blocked_turf(exclude_mobs = FALSE) || !isnull(locate(/obj/machinery/door) in spot))
+		return FALSE
+	return amas_turf_is_safe(spot, brain.body)
 
 /// Why the unit should stop mining and head home, or null to keep going
 /datum/amas_task/mining_trip/proc/get_return_reason()
