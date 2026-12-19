@@ -17,7 +17,8 @@ Next: the next step, if there is one.
 ## 2026-12-18 claude/project-thread-di9g8o BYOND 516.1692 retest
 Done: pin moved to 516.1692 in `dependencies.sh` and `.tgs.yml`. The version guard in `byond_version.dm` now stops anything older than 516.1692. Known-issues, build-and-ci, pitfalls and alternate_byond_versions updated.
 Checked: full CI on 516.1692 is green. It compiles with 0 errors in about 30 seconds, and all 19 maps boot and pass their integration tests, so the 516.1690 energy gun crash is gone. A 516.1691 alternate build hung the compiler past CI's 5 minute limit, so 1691 is skipped. No `continue <label>` is left in the code (only `break <label>`), so the open BYOND labeled-loop bug report does not hit Maverick.
-Not checked: a local compile or a live round. The TGS test fails on master too.
+Soak (Dec 19): a temporary CI workflow ran a real Metastation round headless on 516.1692 and, for comparison, on master with 516.1689. Each fired, mode-cycled, drained and refilled 140 of the 145 energy gun types every 30 seconds for 10 rounds, then shut down cleanly. Both builds logged the same runtimes (only 4 roundstart_races config warnings), and the 5 CTF instakill guns throw on both because they need a CTF game. The harness is at commit 78c13c28 if it is needed again. Gotcha: with nobody connected the server sets `world.sleep_offline` after init and stops ticking, so a headless soak must set `Master.sleep_offline_after_initializations = FALSE` first.
+Not checked: a local compile or a live round with a player connected. The TGS test fails on master too.
 Waiting on: leadership's live round and sign-off. PR 147 stays a draft until then.
 
 ## 2026-12-16 claude/project-thread-di9g8o BYOND 516.1690 pin, BF-3 workaround removed

@@ -47,3 +47,4 @@ Traps that cost earlier sessions time. Each line says what to do instead.
 - Never leave a PR branch with zero commits ahead of its base (no `git reset --hard` onto the base, no force push). GitHub closes the PR and leadership cannot reopen it.
 - The playtest label is `Needs Playtest`, with capitals and a space. A lowercase `needs-playtest` label was deleted; do not recreate it.
 - No `Co-Authored-By` lines or "Generated with" footers, in commits or PRs.
+- **Headless server goes idle.** With nobody connected, `Master` sets `world.sleep_offline` once init finishes and the world stops ticking, so timers, sleeps and the round never advance. A headless test or soak run must set `Master.sleep_offline_after_initializations = FALSE` (as autowiki does).
