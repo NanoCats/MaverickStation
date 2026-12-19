@@ -48,30 +48,39 @@
 		driver.crystal = crystal
 		drivers += driver
 
-	// Take turns, each walking straight to its next job, until neither has anything left to do
+	// One engineer works the engine at a time, as the claim on the crystal makes it. Every so often the one on it is
+	// pulled away mid-job and the other picks the task up fresh, the way a real shift breaks the work up.
 	var/idle_rounds = 0
 	var/list/steps_seen = list()
-	for(var/round in 1 to 400)
-		var/worked = FALSE
-		for(var/datum/amas_task/start_engine/zz_test_driver/driver as anything in drivers)
-			var/mob/living/worker = driver.brain.body
-			var/step = driver.plan_step()
-			if(isnull(step) || QDELETED(driver.target))
-				continue
-			worked = TRUE
-			steps_seen["[step]"]++
-			if(length(steps_seen) < 40 && steps_seen["[step]"] <= 3)
-				steps_seen += "[round]:[step]@[driver.target.x],[driver.target.y]"
-			stand_next_to(worker, driver.target)
-			if(step == "start")
-				var/obj/machinery/power/emitter/emitter = driver.target
-				emitter.active = TRUE
-				emitter.powered = TRUE
-				continue
-			driver.do_job(worker)
-		idle_rounds = worked ? 0 : idle_rounds + 1
-		if(idle_rounds >= 2)
-			break
+	var/active = 1
+	for(var/round in 1 to 600)
+		if(!(round % 15))
+			var/datum/amas_task/start_engine/zz_test_driver/leaving = drivers[active]
+			leaving.on_end(leaving.brain.body)
+			var/datum/amas_brain/next_brain = drivers[3 - active].brain
+			var/datum/amas_task/start_engine/zz_test_driver/fresh = new(next_brain)
+			fresh.crystal = crystal
+			drivers[3 - active] = fresh
+			active = 3 - active
+		var/datum/amas_task/start_engine/zz_test_driver/driver = drivers[active]
+		var/mob/living/worker = driver.brain.body
+		var/step = driver.plan_step()
+		if(isnull(step) || QDELETED(driver.target))
+			idle_rounds++
+			if(idle_rounds >= 30)
+				break
+			continue
+		idle_rounds = 0
+		steps_seen["[step]"]++
+		if(length(steps_seen) < 40 && steps_seen["[step]"] <= 3)
+			steps_seen += "[round]:[step]@[driver.target.x],[driver.target.y]"
+		stand_next_to(worker, driver.target)
+		if(step == "start")
+			var/obj/machinery/power/emitter/emitter = driver.target
+			emitter.active = TRUE
+			emitter.powered = TRUE
+			continue
+		driver.do_job(worker)
 
 	// What it came to
 	var/list/aimed = amas_aimed_emitters(crystal)
