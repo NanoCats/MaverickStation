@@ -10856,6 +10856,7 @@
 #include "modular_~maverick\code\modules\amas\tasks_shared.dm"
 #include "modular_~maverick\code\modules\amas\watchdog.dm"
 #include "modular_~maverick\code\modules\amas\brains\cargo.dm"
+#include "modular_~maverick\code\modules\amas\brains\cargo_deliveries.dm"
 #include "modular_~maverick\code\modules\amas\brains\engineering.dm"
 #include "modular_~maverick\code\modules\amas\brains\generic.dm"
 #include "modular_~maverick\code\modules\amas\brains\janitor.dm"

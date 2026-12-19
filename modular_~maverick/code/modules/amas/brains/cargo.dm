@@ -11,10 +11,12 @@
 	name = "Cargo automaton"
 	department = DEPARTMENT_CARGO
 	task_types = list(
+		/datum/amas_task/recover_delivery,
 		/datum/amas_task/load_mule,
 		/datum/amas_task/private_order_to_lobby,
 		/datum/amas_task/unload_supply_shuttle,
 		/datum/amas_task/run_supply_console,
+		/datum/amas_task/export_empty_crate,
 		/datum/amas_task/patrol,
 	)
 
@@ -295,6 +297,8 @@ GLOBAL_LIST_EMPTY(amas_reserved_mules)
 				var/mob/living/aboard = thing
 				if(aboard.stat != DEAD)
 					. += thing
+			else if(GLOB.amas_export_crates[thing])
+				continue
 			else if(istype(thing, /obj/structure/closet) || istype(thing, /obj/item/storage/lockbox/order))
 				. += thing
 
