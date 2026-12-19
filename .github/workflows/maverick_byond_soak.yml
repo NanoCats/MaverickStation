@@ -57,19 +57,22 @@ jobs:
           mkdir -p data
           cp _maps/metastation.json data/next_map.json
           set +e
-          timeout 1800 DreamDaemon tgstation.dmb -close -trusted -verbose -params "log-directory=soak" > soak_stdout.txt 2>&1
+          timeout 1500 DreamDaemon tgstation.dmb -close -trusted -verbose -params "log-directory=soak" > soak_stdout.txt 2>&1
           code=$?
           mkdir -p data/logs/soak
           cp soak_stdout.txt data/logs/soak/
           set -e
           echo "DreamDaemon exit code: $code"
           echo "exit_code=$code" >> $GITHUB_OUTPUT
-          grep -h "SOAK:" soak_stdout.txt | tail -40 || true
-          tail -30 soak_stdout.txt
-          echo "Runtimes logged: $(grep -c 'runtime error' data/logs/soak/runtime.log 2>/dev/null || echo 0)"
+          echo "::group::Soak harness log"; cat data/soak.txt || echo "no soak log"; echo "::endgroup::"
+          echo "::group::Round state from game.log"; grep -hiE "round|storyteller|game_state|setting up|pre_setup" data/logs/soak/game.log | head -60 || true; echo "::endgroup::"
+          echo "::group::Runtime summary (unique, counted)"; grep -h "runtime error" data/logs/soak/runtime.log | sed 's/^\[[^]]*\] //' | sort | uniq -c | sort -rn | head -80 || true; echo "::endgroup::"
+          echo "::group::runtime.log (first 300 lines)"; head -300 data/logs/soak/runtime.log || true; echo "::endgroup::"
+          echo "::group::stdout tail"; tail -60 soak_stdout.txt; echo "::endgroup::"
+          echo "Log files:"; ls data/logs/soak/
           if [ "$code" = "139" ]; then echo "DreamDaemon crashed (segfault)"; exit 1; fi
-          if [ "$code" = "124" ]; then echo "DreamDaemon hung past 30 minutes"; exit 1; fi
-          grep -q "SOAK: DONE" soak_stdout.txt || { echo "Soak did not finish"; exit 1; }
+          if [ "$code" = "124" ]; then echo "DreamDaemon hung past 25 minutes"; exit 1; fi
+          grep -q "SOAK: DONE" data/soak.txt || { echo "Soak did not finish"; exit 1; }
       - name: Upload logs
         if: always()
         uses: actions/upload-artifact@v7

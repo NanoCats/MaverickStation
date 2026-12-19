@@ -4,10 +4,15 @@
 
 #define SOAK_CYCLES 10
 
-/world/New()
+/datum/controller/subsystem/ticker/Initialize()
 	. = ..()
+	soak_log("SOAK: ticker initialized, harness armed")
 	spawn(0)
 		maverick_soak_loop()
+
+/proc/soak_log(text)
+	world.log << text
+	text2file("[time_stamp()] [text]", "data/soak.txt")
 
 /proc/maverick_soak_loop()
 	var/waited = 0
@@ -15,18 +20,18 @@
 		sleep(5 SECONDS)
 		waited += 5
 		if(waited % 60 == 0)
-			log_world("SOAK: waiting for round start, ticker state [SSticker?.current_state], [waited] s")
+			soak_log("SOAK: waiting for round start, ticker state [SSticker?.current_state], [waited] s")
 		if(waited >= 900)
-			log_world("SOAK: FAIL round never started")
+			soak_log("SOAK: FAIL round never started")
 			del(world)
 			return
-	log_world("SOAK: round started after about [waited] s")
+	soak_log("SOAK: round started after about [waited] s")
 	var/list/gun_types = list()
 	for(var/obj/item/gun/energy/path as anything in subtypesof(/obj/item/gun/energy))
 		if(path == initial(path.abstract_type))
 			continue
 		gun_types += path
-	log_world("SOAK: [length(gun_types)] energy gun types")
+	soak_log("SOAK: [length(gun_types)] energy gun types")
 	for(var/cycle in 1 to SOAK_CYCLES)
 		sleep(1 MINUTES)
 		var/turf/spot = get_safe_random_station_turf_equal_weight()
@@ -58,13 +63,13 @@
 				fired++
 			catch(var/exception/error)
 				errors++
-				log_world("SOAK: [path] threw [error] at [error.file]:[error.line]")
+				soak_log("SOAK: [path] threw [error] at [error.file]:[error.line]")
 			if(fired % 20 == 0)
 				sleep(world.tick_lag)
 		qdel(gunner)
 		qdel(victim)
-		log_world("SOAK: cycle [cycle] of [SOAK_CYCLES] done at [get_area_name(spot)], [fired] guns cycled, [errors] errors, [length(GLOB.mob_list)] mobs, time dilation [SStime_track?.time_dilation_current]")
-	log_world("SOAK: DONE")
+		soak_log("SOAK: cycle [cycle] of [SOAK_CYCLES] done at [get_area_name(spot)], [fired] guns cycled, [errors] errors, [length(GLOB.mob_list)] mobs, time dilation [SStime_track?.time_dilation_current]")
+	soak_log("SOAK: DONE")
 	sleep(10 SECONDS)
 	del(world)
 
