@@ -37,8 +37,9 @@
 	allocated += automaton
 	var/datum/amas_brain/janitor/brain = new(automaton, start, null, janitor_job)
 	brain.paused = TRUE
-	var/obj/item/stack/sheet/iron/first = allocate(/obj/item/stack/sheet/iron, room_tile)
-	var/obj/item/stack/sheet/iron/second = allocate(/obj/item/stack/sheet/iron, room_tile)
+	// Two things that do not stack into one
+	var/obj/item/wrench/first = allocate(/obj/item/wrench, room_tile)
+	var/obj/item/screwdriver/second = allocate(/obj/item/screwdriver, room_tile)
 
 	// Open on every side: the things were the trouble, not the room
 	brain.note_area_give_up(first, 30 SECONDS)
@@ -55,8 +56,7 @@
 	door.bolt()
 	brain.note_area_give_up(first, 30 SECONDS)
 	brain.note_area_give_up(second, 30 SECONDS)
-	var/list/debug_entrances = amas_room_entrances(room, room_tile.z)
-	TEST_ASSERT(!brain.is_reachable(room_tile), "A room with its only way in bolted was not left. Ways in: [length(debug_entrances)], open: [brain.room_open_to_us(debug_entrances)], door dense [door.density] locked [door.locked], skips [json_encode(brain.unreachable_areas)], log [json_encode(brain.activity_log)]")
+	TEST_ASSERT(!brain.is_reachable(room_tile), "A room with its only way in bolted was not left.")
 	brain.shut_room_recheck_at[room] = 0
 	TEST_ASSERT(!brain.is_reachable(room_tile), "A room came back while its way in was still bolted.")
 	door.unbolt()
