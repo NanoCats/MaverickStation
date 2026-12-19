@@ -41,6 +41,49 @@
 	bimbo.lipstick_color = color
 	bimbo.set_baseline(intensity, TRUE)
 
+/// A voluntary bimbo starts the round with a little LustWish gift box, once, if her toy preferences allow it.
+/datum/quirk/bimbo/add_unique(client/client_source)
+	if(!bimbo_kit_allowed(client_source))
+		return
+	var/obj/item/storage/box/bimbo_starter_kit/kit = new(get_turf(quirk_holder))
+	if(quirk_holder.equip_to_storage(kit, ITEM_SLOT_BACK, indirect_action = TRUE))
+		kit_spot = "in your bag"
+	else if(quirk_holder.put_in_hands(kit))
+		kit_spot = "in your hands"
+	else
+		kit_spot = "at your feet"
+
+/datum/quirk/bimbo/post_add()
+	. = ..()
+	if(kit_spot)
+		to_chat(quirk_holder, span_purple("Your LustWish gift box is [kit_spot]. Cute!"))
+
+/datum/quirk/bimbo
+	/// Where the starter kit ended up, for the message once the player is here
+	var/kit_spot
+
+/// Only for players with lewd items on and sex toys allowed in their preferences
+/proc/bimbo_kit_allowed(client/client_source)
+	if(!client_source?.prefs || CONFIG_GET(flag/disable_lewd_items) || CONFIG_GET(flag/disable_erp_preferences))
+		return FALSE
+	return client_source.prefs.read_preference(/datum/preference/toggle/erp/sex_toy)
+
+/// The starter kit: a few condoms and a vibrator, all from the LustWish
+/obj/item/storage/box/bimbo_starter_kit
+	name = "LustWish gift box"
+	desc = "A little box with a heart-shaped LustWish sticker on the lid. It rattles."
+
+/obj/item/storage/box/bimbo_starter_kit/Initialize(mapload)
+	. = ..()
+	// The vibrator is a normal-sized item, so it can go back in after you take it out
+	atom_storage.max_specific_storage = WEIGHT_CLASS_NORMAL
+
+/obj/item/storage/box/bimbo_starter_kit/PopulateContents()
+	for(var/i in 1 to 3)
+		new /obj/item/condom_pack(src)
+	new /obj/item/clothing/sextoy/vibrator(src)
+	new /obj/item/clothing/sextoy/eggvib(src)
+
 /datum/quirk/bimbo/remove()
 	var/datum/component/bimbo/bimbo = quirk_holder.GetComponent(/datum/component/bimbo)
 	bimbo?.set_baseline(0, FALSE)

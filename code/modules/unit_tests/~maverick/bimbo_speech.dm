@@ -1,19 +1,60 @@
-/// The bimbo accent should sound ditzy, not broken: one opener at most, important words intact.
+/// The bimbo accent should sound ditzy, not broken: one opener at most, facts intact.
 /datum/unit_test/bimbo_speech
 
 /datum/unit_test/bimbo_speech/Run()
 	var/mob/living/carbon/human/consistent/speaker = allocate(/mob/living/carbon/human/consistent)
 	var/datum/component/bimbo/bimbo = speaker.AddComponent(/datum/component/bimbo, BIMBO_MAX_INTENSITY)
-	var/static/list/stacked_openers = list("Um, hey", "Like, hey", "Omg, hey", "Okay so, hey")
-	for(var/i in 1 to 50)
-		var/result = bimbo.bimbofy_message("Hey so I got shot with a firearm and I feel weird, medical.", BIMBO_MAX_INTENSITY)
-		TEST_ASSERT(findtext(result, "medical"), "A kept word was lost: [result]")
-		for(var/opener in stacked_openers)
-			TEST_ASSERT(!findtext(result, opener), "Stacked an opener onto a line that already had one: [result]")
-		TEST_ASSERT(length(splittext(result, "like,")) <= 3, "Too many likes: [result]")
-	var/static/list/stacked_on_interjection = list("Um, god", "Like, god", "Omg, god", "Okay so, god")
+
+	// Openers never stack onto a line that already has one
+	var/static/list/stacked_on_interjection = list("Um, god", "Like, god", "Omg, god", "Okay so, god", "Ooh, god", "Yay, god")
 	for(var/i in 1 to 50)
 		var/result = bimbo.bimbofy_message("God that's so hot.", BIMBO_MAX_INTENSITY)
 		for(var/opener in stacked_on_interjection)
 			TEST_ASSERT(!findtext(result, opener), "Put an opener in front of an interjection: [result]")
 
+	// Facts stay: names, numbers, negation and the thing being talked about
+	for(var/i in 1 to 50)
+		var/result = bimbo.bimbofy_message("The engine is at 4500 kelvin and Maya says do not touch the canister.", BIMBO_MAX_INTENSITY)
+		TEST_ASSERT(findtext(result, "4500"), "A number was lost: [result]")
+		TEST_ASSERT(findtext(result, "Maya"), "A name was lost: [result]")
+		TEST_ASSERT(findtext(result, "don't") || findtext(result, "do not"), "The negation was lost: [result]")
+		TEST_ASSERT(findtext(result, "engine") && findtext(result, "canister"), "A noun was lost: [result]")
+		TEST_ASSERT(length(splittext(result, "like,")) <= 2, "More than one like: [result]")
+
+	// Emergencies keep every word and never turn into a question
+	for(var/i in 1 to 50)
+		var/result = bimbo.bimbofy_message("Help, there is a breach in medbay!", BIMBO_MAX_INTENSITY)
+		TEST_ASSERT(findtext(result, "there's a breach in medbay!"), "An emergency line was changed: [result]")
+		TEST_ASSERT(copytext_char(result, -1) != "?", "An emergency line became a question: [result]")
+
+	// A bare no stays a no
+	for(var/i in 1 to 30)
+		var/result = LOWER_TEXT(bimbo.bimbofy_message("No.", BIMBO_MAX_INTENSITY))
+		TEST_ASSERT(findtext(result, "no"), "A no stopped being a no: [result]")
+
+	// Two lines in a row never get the same added opener
+	var/static/list/all_openers = list("Um,", "Like,", "Okay so,", "Sooo,", "Okay, like,")
+	var/last_opener
+	for(var/i in 1 to 60)
+		var/result = bimbo.bimbofy_message("The cargo shuttle is late again.", BIMBO_MAX_INTENSITY)
+		var/this_opener
+		for(var/opener in all_openers)
+			if(findtext(result, opener) == 1)
+				this_opener = opener
+		if(this_opener)
+			TEST_ASSERT(this_opener != last_opener, "The same opener twice in a row: [this_opener]")
+		last_opener = this_opener
+
+	// The lowest tier only contracts
+	var/mild = bimbo.bimbofy_message("I am not going to the bar.", 10)
+	TEST_ASSERT_EQUAL(mild, "I'm not going to the bar.", "A light bimbo changed more than contractions")
+
+/// A voluntary Bimbo's gift box holds condoms and a vibrator, and nobody without toy prefs gets one.
+/datum/unit_test/bimbo_starter_kit
+
+/datum/unit_test/bimbo_starter_kit/Run()
+	TEST_ASSERT(!bimbo_kit_allowed(null), "A player with no client got the LustWish kit")
+	var/obj/item/storage/box/bimbo_starter_kit/kit = allocate(/obj/item/storage/box/bimbo_starter_kit)
+	TEST_ASSERT_EQUAL(length(kit.contents), 5, "The kit does not hold five things")
+	TEST_ASSERT(locate(/obj/item/condom_pack) in kit, "The kit has no condoms")
+	TEST_ASSERT(locate(/obj/item/clothing/sextoy/vibrator) in kit, "The kit has no vibrator")

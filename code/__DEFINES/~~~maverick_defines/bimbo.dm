@@ -74,8 +74,15 @@
 #define BIMBO_SEAMLESS_HEELS_MOOD 3
 /// Do-after slowdown at full intensity
 #define BIMBO_MAX_ACTION_SLOWDOWN 0.2
-/// Bubbleheaded only: chance that a word over the length cap gets forgotten
+/// Bubbleheaded only: chance that she stumbles over a word longer than the length cap (she still says it)
 #define BIMBO_FORGET_WORD_CHANCE 20
+
+// Moods a bimbo line can be in, which pick its mannerisms
+#define BIMBO_MOOD_NEUTRAL "neutral"
+#define BIMBO_MOOD_HAPPY "happy"
+#define BIMBO_MOOD_SAD "sad"
+#define BIMBO_MOOD_QUESTION "question"
+#define BIMBO_MOOD_EMERGENCY "emergency"
 
 /// From /datum/interaction/act() on the target of a lewd interaction: (mob/living/carbon/human/user, datum/interaction/interaction)
 #define COMSIG_HUMAN_LEWD_INTERACTION_RECEIVED "human_lewd_interaction_received"
