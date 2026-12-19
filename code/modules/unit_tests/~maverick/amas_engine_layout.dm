@@ -23,6 +23,11 @@
 		return
 	GLOB.amas.engine_waits_for_solars = FALSE
 	SSamas.forget_engine_plan()
+	// The silo holds diamonds and iron, so the engineers can build the box reflectors the plan wants
+	var/obj/machinery/ore_silo/silo = GLOB.ore_silo_default
+	if(silo)
+		silo.materials.insert_amount_mat(SHEET_MATERIAL_AMOUNT * 8, SSmaterials.get_material(/datum/material/diamond))
+		silo.materials.insert_amount_mat(SHEET_MATERIAL_AMOUNT * 100, SSmaterials.get_material(/datum/material/iron))
 	var/area/chamber = get_area(crystal)
 	var/datum/amas_emitter_room/room = amas_emitter_room(chamber)
 	TEST_NOTICE(src, "Emitter room: [room?.describe()]")

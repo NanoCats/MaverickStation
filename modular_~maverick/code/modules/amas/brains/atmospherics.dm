@@ -61,7 +61,7 @@
 
 /// Starts the shift with a few heat pumps to mount
 /datum/amas_brain/atmospherics/setup_body()
-	if(amas_heat_pump_frames(body))
+	if(length(amas_heat_pump_frames(body)))
 		return
 	for(var/i in 1 to AMAS_HEAT_PUMP_KIT)
 		give_heat_pump_frame(new /obj/item/wallframe/heat_pump(body))

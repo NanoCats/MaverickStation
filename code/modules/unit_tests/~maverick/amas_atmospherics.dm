@@ -53,7 +53,10 @@
 	var/turf/open/fire_spot = locate(run_loc_floor_bottom_left.x + 2, run_loc_floor_bottom_left.y + 2, run_loc_floor_bottom_left.z)
 	var/obj/effect/hotspot/fire = allocate(/obj/effect/hotspot, fire_spot)
 	var/datum/amas_task/fight_fire/task = new(tech)
-	TEST_ASSERT(task.pick_target(), "The firefighter did not take the fire.")
+	TEST_ASSERT(!QDELETED(fire), "The test fire went out on its own.")
+	TEST_ASSERT(fire in task.get_candidates(), "The firefighter does not see the fire. Hotspots listed: [length(SSair.hotspots)], station level: [is_station_level(fire.z)].")
+	TEST_ASSERT(task.needs_job(fire), "The firefighter does not think the fire needs it. Water: [json_encode(tech.spray_water())].")
+	TEST_ASSERT(task.pick_target(), "The firefighter did not take the fire. Danger zone: [tech.in_danger_zone(fire)], reachable: [tech.is_reachable(fire)].")
 	TEST_ASSERT_EQUAL(task.target, fire, "The firefighter took something other than the fire.")
 	var/list/water_before = tech.spray_water()
 	TEST_ASSERT(task.act_from_range(tech.body), "The firefighter did not spray the fire from two tiles off.")
@@ -88,7 +91,9 @@
 	var/datum/gas_mixture/air = alarm_spot.return_air()
 	var/old_temperature = air.temperature
 	air.temperature = T0C - 20
-	TEST_ASSERT(amas_air_alarm_faults(alarm) & AMAS_AIR_COLD, "A freezing room did not read as cold.")
+	var/faults = amas_air_alarm_faults(alarm)
+	TEST_ASSERT(faults & AMAS_AIR_COLD, "A freezing room did not read as cold.")
+	TEST_NOTICE(src, "Cold room faults: [faults], pressure [air.return_pressure()], gases [json_encode(air.moles)]")
 	var/datum/amas_brain/atmospherics/tech = amas_test_responder(run_loc_floor_bottom_left, /datum/job/atmospheric_technician, /datum/amas_brain/atmospherics/automaton)
 	var/datum/amas_task/fix_air_alarm/task = new(tech)
 	task.alarm = alarm
