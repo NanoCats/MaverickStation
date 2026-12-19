@@ -328,13 +328,16 @@
 	var/datum/tlv/temperature_tlv = alarm.tlv_collection["temperature"]
 	if(temperature_tlv.check_value(temperature))
 		. |= (temperature < AMAS_HEAT_PUMP_TARGET) ? AMAS_AIR_COLD : AMAS_AIR_HOT
+	// Too much of a gas is bad gas to scrub. Too little, like oxygen in thin air, is the air being thin.
 	var/total_moles = air.total_moles()
 	if(total_moles)
 		for(var/datum/gas/gas_path as anything in air.moles)
 			var/datum/tlv/gas_tlv = alarm.tlv_collection[gas_path]
-			if(gas_tlv?.check_value(pressure * (air.moles[gas_path] || 0) / total_moles))
-				. |= AMAS_AIR_BAD_GAS
-				break
+			var/partial = pressure * (air.moles[gas_path] || 0) / total_moles
+			if(isnull(gas_tlv) || !gas_tlv.check_value(partial))
+				continue
+			var/too_much = (gas_tlv.warning_max != TLV_VALUE_IGNORE && partial >= gas_tlv.warning_max) || (gas_tlv.hazard_max != TLV_VALUE_IGNORE && partial >= gas_tlv.hazard_max)
+			. |= too_much ? AMAS_AIR_BAD_GAS : AMAS_AIR_THIN
 
 /datum/controller/subsystem/amas
 	/// Air alarms an atmos tech switched to another mode, so it knows to put them back to filtering

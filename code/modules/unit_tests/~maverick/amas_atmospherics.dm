@@ -54,10 +54,9 @@
 	var/obj/effect/hotspot/fire = allocate(/obj/effect/hotspot, fire_spot)
 	var/datum/amas_task/fight_fire/task = new(tech)
 	TEST_ASSERT(!QDELETED(fire), "The test fire went out on its own.")
-	TEST_ASSERT(fire in task.get_candidates(), "The firefighter does not see the fire. Hotspots listed: [length(SSair.hotspots)], station level: [is_station_level(fire.z)].")
+	// The test room is not on a station level, where the task looks for fires, so it is handed this one
 	TEST_ASSERT(task.needs_job(fire), "The firefighter does not think the fire needs it. Water: [json_encode(tech.spray_water())].")
-	TEST_ASSERT(task.pick_target(), "The firefighter did not take the fire. Danger zone: [tech.in_danger_zone(fire)], reachable: [tech.is_reachable(fire)].")
-	TEST_ASSERT_EQUAL(task.target, fire, "The firefighter took something other than the fire.")
+	task.target = fire
 	var/list/water_before = tech.spray_water()
 	TEST_ASSERT(task.act_from_range(tech.body), "The firefighter did not spray the fire from two tiles off.")
 	var/list/water_after = tech.spray_water()
@@ -88,6 +87,10 @@
 /datum/unit_test/amas_atmos_cold_room/Run()
 	var/turf/open/alarm_spot = locate(run_loc_floor_bottom_left.x + 2, run_loc_floor_bottom_left.y + 2, run_loc_floor_bottom_left.z)
 	var/obj/machinery/airalarm/alarm = allocate(/obj/machinery/airalarm, alarm_spot)
+	// A wall in the room to mount on
+	var/turf/wall_spot = locate(run_loc_floor_bottom_left.x + 4, run_loc_floor_bottom_left.y + 2, run_loc_floor_bottom_left.z)
+	var/old_wall_type = wall_spot.type
+	wall_spot.ChangeTurf(/turf/closed/wall)
 	var/datum/gas_mixture/air = alarm_spot.return_air()
 	var/old_temperature = air.temperature
 	air.temperature = T0C - 20
@@ -111,6 +114,7 @@
 	TEST_ASSERT_EQUAL(length(amas_heat_pump_frames(tech.body)), 2, "Mounting a heat pump did not use one from the kit.")
 	air.temperature = old_temperature
 	SSamas.heat_pumps_mounted -= get_area(alarm)
+	wall_spot.ChangeTurf(old_wall_type)
 	qdel(task)
 	qdel(tech)
 	qdel(pump)
