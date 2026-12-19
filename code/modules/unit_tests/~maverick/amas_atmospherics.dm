@@ -91,6 +91,10 @@
 	var/turf/wall_spot = locate(run_loc_floor_bottom_left.x + 4, run_loc_floor_bottom_left.y + 2, run_loc_floor_bottom_left.z)
 	var/old_wall_type = wall_spot.type
 	wall_spot.ChangeTurf(/turf/closed/wall)
+	// and a real floor beside it to stand on, since a heat pump only goes up from floor tiling
+	var/turf/beside = get_step(wall_spot, WEST)
+	var/old_floor_type = beside.type
+	beside.ChangeTurf(/turf/open/floor/iron)
 	var/datum/gas_mixture/air = alarm_spot.return_air()
 	var/old_temperature = air.temperature
 	air.temperature = T0C - 20
@@ -101,7 +105,6 @@
 	var/datum/amas_task/fix_air_alarm/task = new(tech)
 	task.alarm = alarm
 	task.step = task.plan_for(alarm)
-	var/turf/beside = get_step(wall_spot, WEST)
 	TEST_ASSERT_EQUAL(task.step, AMAS_AIR_STEP_MOUNT, "The atmos tech did not plan to mount a heat pump in a cold room. Beside the wall: [beside.type], floor [isfloorturf(beside)], same room [get_area(beside) == get_area(alarm)], wall [wall_spot.type], wall item [check_wall_item(beside, EAST)], blocked [beside.is_blocked_turf(exclude_mobs = TRUE)], spot [amas_heat_pump_spot(alarm, tech)], frames [length(amas_heat_pump_frames(tech.body))], mounted [SSamas.heat_pumps_mounted[get_area(alarm)]], lathe [amas_heat_pump_lathe(alarm)]")
 	var/turf/open/mount_spot = task.target
 	TEST_ASSERT(isturf(mount_spot) && get_area(mount_spot) == get_area(alarm), "The heat pump spot is not a tile in the room.")
@@ -116,6 +119,7 @@
 	air.temperature = old_temperature
 	SSamas.heat_pumps_mounted -= get_area(alarm)
 	wall_spot.ChangeTurf(old_wall_type)
+	beside.ChangeTurf(old_floor_type)
 	qdel(task)
 	qdel(tech)
 	qdel(pump)
