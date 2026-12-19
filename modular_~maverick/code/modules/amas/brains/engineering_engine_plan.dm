@@ -7,6 +7,7 @@
 #define ENGINE_STEP_PLACE_EMITTER "place emitter"
 #define ENGINE_STEP_PRINT_EMITTER "print emitter"
 #define ENGINE_STEP_PRINT_BOX "print box"
+#define ENGINE_STEP_DISMANTLE "dismantle"
 #define AMAS_EMITTER_BEAM (/obj/machinery/power/emitter::projectile_type)
 
 /**
@@ -503,6 +504,9 @@
 			free = spot
 			break
 	if(isnull(free))
+		// No room left on the stack: a plain reflector the plan has no use for is taken apart, and its glass goes to the silo
+		if(istype(thing, /obj/structure/reflector) && !istype(thing, /obj/structure/reflector/box))
+			return set_step(ENGINE_STEP_DISMANTLE, thing)
 		return null
 	storing = TRUE
 	if(istype(thing, /obj/machinery/power/emitter))
@@ -519,6 +523,19 @@
 	if(brain.body.pulling == reflector)
 		return set_step(ENGINE_STEP_PLACE_REFLECTOR, free)
 	return set_step(ENGINE_STEP_FETCH_REFLECTOR, reflector)
+
+/// Takes apart a spare reflector with nowhere to go, putting what it was made of back in the silo
+/datum/amas_task/start_engine/proc/dismantle_spare(mob/living/worker, obj/structure/reflector/reflector)
+	if(QDELETED(reflector) || istype(reflector, /obj/structure/reflector/box))
+		return
+	var/obj/machinery/ore_silo/silo = GLOB.ore_silo_default
+	// Reflectors are glass, plain or reinforced, so the glass is what comes back
+	if(!QDELETED(silo) && reflector.buildstackamount)
+		silo.materials.insert_amount_mat(SHEET_MATERIAL_AMOUNT * reflector.buildstackamount, SSmaterials.get_material(/datum/material/glass))
+	playsound(reflector, 'sound/items/tools/ratchet.ogg', 50, TRUE)
+	worker.visible_message(span_notice("[worker] takes [reflector] apart."))
+	brain.log_activity("Took apart a spare [reflector.name] in [get_area_name(reflector, TRUE)], with no room left to store it, and put its glass in the silo.")
+	qdel(reflector)
 
 /// The lathe an engineer prints a new emitter at once the station has it researched and the silo can pay for it
 /datum/amas_task/start_engine/proc/emitter_lathe()
@@ -589,4 +606,5 @@
 #undef ENGINE_STEP_PLACE_EMITTER
 #undef ENGINE_STEP_PRINT_EMITTER
 #undef ENGINE_STEP_PRINT_BOX
+#undef ENGINE_STEP_DISMANTLE
 #undef AMAS_EMITTER_BEAM
