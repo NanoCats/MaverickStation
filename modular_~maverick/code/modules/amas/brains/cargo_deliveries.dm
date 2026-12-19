@@ -11,9 +11,6 @@
  * a cargo automaton drags it onto the docked supply shuttle, where it is sold with the next run.
  */
 
-#define AMAS_DELIVERY_SENT "Sent"
-#define AMAS_DELIVERY_STRANDED "Stranded"
-#define AMAS_DELIVERY_LEFT "Left for the crew"
 /// How many times a crate goes out on a MULE before we stop sending it
 #define AMAS_DELIVERY_SENDS 2
 /// A MULE still carrying a crate after this long has not managed to deliver it
