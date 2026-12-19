@@ -25,8 +25,8 @@
 
 /datum/unit_test/amas_room_give_ups/Run()
 	var/turf/start = run_loc_floor_bottom_left
-	var/turf/room_tile = locate(start.x + 4, start.y + 2, start.z)
-	var/turf/door_tile = locate(start.x + 4, start.y + 1, start.z)
+	var/turf/room_tile = locate(start.x + 3, start.y + 2, start.z)
+	var/turf/door_tile = locate(start.x + 3, start.y + 1, start.z)
 	TEST_ASSERT(run_loc_floor_top_right.x >= room_tile.x + 1 && run_loc_floor_top_right.y >= room_tile.y + 1, "The test room is too small for this test.")
 	var/area/station/commons/vacant_room/room = new
 	old_areas[room_tile] = room_tile.loc
