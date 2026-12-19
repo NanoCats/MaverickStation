@@ -340,7 +340,7 @@
 			. |= too_much ? AMAS_AIR_BAD_GAS : AMAS_AIR_THIN
 
 /datum/controller/subsystem/amas
-	/// Air alarms an atmos tech switched to another mode, so it knows to put them back to filtering
+	/// Air alarms an atmos tech switched to another mode, with that mode, so it knows to put them back to filtering
 	var/list/air_alarms_adjusted = list()
 	/// Heat pumps the atmos techs mounted, by room, as a count
 	var/list/heat_pumps_mounted = list()
@@ -389,8 +389,11 @@
 		alarm = null
 		return FALSE
 
+/// Checked all the way there: the air may have changed, or someone may have fixed it, while we walked
 /datum/amas_task/fix_air_alarm/still_needed()
-	return !QDELETED(alarm) && !QDELETED(target) && !isnull(step)
+	if(QDELETED(alarm) || QDELETED(target) || isnull(step))
+		return FALSE
+	return plan_for(alarm, dry_run = TRUE) == step
 
 /datum/amas_task/fix_air_alarm/claim_key()
 	return alarm
@@ -402,7 +405,9 @@
 /datum/amas_task/fix_air_alarm/proc/plan_for(obj/machinery/airalarm/checked, dry_run = FALSE)
 	var/faults = amas_air_alarm_faults(checked)
 	if(!faults)
-		if(SSamas.air_alarms_adjusted[checked] && !istype(checked.selected_mode, /datum/air_alarm_mode/filtering))
+		// Put back only a mode we set ourselves. If someone set the alarm since, it is theirs.
+		var/our_mode = SSamas.air_alarms_adjusted[checked]
+		if(our_mode && checked.selected_mode?.type == our_mode && !istype(checked.selected_mode, /datum/air_alarm_mode/filtering))
 			return AMAS_AIR_STEP_RESTORE
 		SSamas.air_alarms_adjusted -= checked
 		return null
@@ -447,6 +452,11 @@
 
 /datum/amas_task/fix_air_alarm/do_job(mob/living/worker)
 	var/area/room = get_area(alarm)
+	// One last look at the alarm before touching anything
+	if(plan_for(alarm, dry_run = TRUE) != step)
+		brain.log_activity("The air alarm in [get_area_name(room, TRUE)] changed before I got to it. Nothing to do there now.")
+		step = null
+		return
 	switch(step)
 		if(AMAS_AIR_STEP_RESTORE)
 			alarm.select_mode(worker, /datum/air_alarm_mode/filtering)
@@ -455,11 +465,11 @@
 			worker.say(brain.amas_line("air_fixed"))
 		if(AMAS_AIR_STEP_SCRUB)
 			alarm.select_mode(worker, /datum/air_alarm_mode/contaminated)
-			SSamas.air_alarms_adjusted[alarm] = TRUE
+			SSamas.air_alarms_adjusted[alarm] = /datum/air_alarm_mode/contaminated
 			brain.log_activity("Set the scrubbers in [get_area_name(room, TRUE)] to clear the air.")
 		if(AMAS_AIR_STEP_REFILL)
 			alarm.select_mode(worker, /datum/air_alarm_mode/refill)
-			SSamas.air_alarms_adjusted[alarm] = TRUE
+			SSamas.air_alarms_adjusted[alarm] = /datum/air_alarm_mode/refill
 			brain.log_activity("Set the vents in [get_area_name(room, TRUE)] to refill the room.")
 		if(AMAS_AIR_STEP_HEAT_PUMP_ON)
 			amas_run_heat_pump(target, worker)
