@@ -384,6 +384,7 @@
 #include "~maverick\amas_botany.dm"
 #include "~maverick\amas_breach.dm"
 #include "~maverick\amas_brig_medical.dm"
+#include "~maverick\amas_commander.dm"
 #include "~maverick\amas_competence.dm"
 #include "~maverick\amas_doors.dm"
 #include "~maverick\amas_engine.dm"

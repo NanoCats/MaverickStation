@@ -893,3 +893,7 @@
 #define AMAS_AIR_STEP_HEAT_PUMP_ON "heat pump on"
 #define AMAS_AIR_STEP_MOUNT "mount heat pump"
 #define AMAS_AIR_STEP_PRINT "print heat pump"
+
+// The orders a head of staff gives their units from the AMAS Commander app
+#define AMAS_HEAD_ORDER_FIRST "first"
+#define AMAS_HEAD_ORDER_HANDS_OFF "hands off"

@@ -446,6 +446,9 @@
 
 	check_pending_callout()
 
+	if(check_head_orders())
+		return
+
 	if(check_better_task())
 		return
 
@@ -623,6 +626,9 @@
 			qdel(order)
 		if(stop_at_type && ispath(task_type, stop_at_type))
 			return null
+		// A job a head of staff is doing themselves
+		if(SSamas.hands_off(department, task_type))
+			continue
 		var/datum/amas_task/task = new task_type(src)
 		// A task that picked a target we gave up on lately waits its turn, so a retry loop cannot spin every second
 		if(task.pick_target() && (isnull(task.target) || is_reachable(task.target)))

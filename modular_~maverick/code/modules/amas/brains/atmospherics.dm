@@ -474,6 +474,9 @@
 /// Mounts a heat pump from the kit on the wall beside the tile we stand on, and sets it running
 /datum/amas_task/fix_air_alarm/proc/mount_heat_pump(mob/living/worker, area/room)
 	var/list/frames = amas_heat_pump_frames(worker)
+	// The walk ends beside the spot, so step onto it to face the wall
+	if(get_turf(worker) != target && get_dist(worker, target) == 1)
+		worker.Move(target, get_dir(worker, target))
 	if(!length(frames) || get_turf(worker) != target)
 		return
 	var/turf/closed/wall = amas_heat_pump_wall(target)
