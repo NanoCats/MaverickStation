@@ -320,9 +320,10 @@ GLOBAL_LIST_EMPTY(amas_reserved_mules)
 				var/mob/living/aboard = thing
 				if(aboard.stat != DEAD)
 					. += thing
-			else if(GLOB.amas_export_crates[thing])
+			// Our own empty crates are what is meant to go. One something got put in since is not, and holds the shuttle.
+			else if(GLOB.amas_export_crates[thing] && amas_crate_empty(thing))
 				continue
-			else if(istype(thing, /obj/structure/closet) || istype(thing, /obj/item/storage/lockbox/order))
+			else if(istype(thing, /obj/structure/closet) || isitem(thing))
 				. += thing
 
 /// Whether the supply shuttle is docked at the station

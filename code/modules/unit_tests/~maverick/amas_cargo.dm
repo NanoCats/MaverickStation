@@ -269,3 +269,63 @@
 	var/datum/amas_watchdog/logistics/logistics = SSamas.watchdogs[/datum/amas_watchdog/logistics]
 	TEST_ASSERT_EQUAL(logistics.dispatch_unit_model, /mob/living/silicon/robot/model/cargo, "Logistics never sends a cargo cyborg.")
 	qdel(brain)
+
+/// An open crate with someone's gear on its tile is not empty: closing it would sweep the gear up and sell it
+/datum/unit_test/amas_cargo_open_crate_gear
+
+/datum/unit_test/amas_cargo_open_crate_gear/Run()
+	var/obj/structure/closet/crate/crate = allocate(/obj/structure/closet/crate, run_loc_floor_bottom_left)
+	crate.open()
+	TEST_ASSERT(amas_crate_empty(crate), "An open crate on a clear tile does not count as empty.")
+	var/obj/item/crowbar/gear = allocate(/obj/item/crowbar, run_loc_floor_bottom_left)
+	TEST_ASSERT(!amas_crate_empty(crate), "An open crate with gear on its tile counts as empty.")
+
+	// The gear turns up after the crate was picked: closing it sweeps the gear in, so the tech opens it again and leaves it
+	var/mob/living/carbon/human/tech = create_amas_automaton(run_loc_floor_bottom_left, SSjob.get_job_type(/datum/job/cargo_technician))
+	allocated += tech
+	var/datum/amas_brain/cargo/brain = new(tech, run_loc_floor_bottom_left, null)
+	brain.paused = TRUE
+	var/datum/amas_task/export_empty_crate/task = new(brain)
+	task.crate = crate
+	task.target = crate
+	task.do_job(tech)
+	TEST_ASSERT(crate.opened, "The tech closed the crate on the gear and kept it closed.")
+	TEST_ASSERT_EQUAL(gear.loc, run_loc_floor_bottom_left, "The gear ended up in the crate.")
+	TEST_ASSERT(tech.pulling != crate, "The tech took the crate away with the gear.")
+	TEST_ASSERT_NULL(task.target, "The tech carried on with the export.")
+
+	// Something put in on the way stops it short of the shuttle
+	qdel(gear)
+	crate.close()
+	new /obj/item/wrench(crate)
+	TEST_ASSERT(!amas_crate_empty(crate), "A closed crate with a wrench inside counts as empty.")
+	qdel(task)
+	qdel(brain)
+
+/// An order bought with an account cannot be sold until its buyer opens it, and can afterwards
+/datum/unit_test/amas_unopened_orders
+
+/datum/unit_test/amas_unopened_orders/Run()
+	var/datum/bank_account/account = new("Test Buyer", SSjob.get_job_type(/datum/job/assistant), 1, FALSE)
+	var/obj/item/storage/lockbox/order/box = allocate(/obj/item/storage/lockbox/order, run_loc_floor_bottom_left, account)
+	TEST_ASSERT(HAS_TRAIT(box, TRAIT_BANNED_FROM_CARGO_SHUTTLE), "An unopened order lockbox can go on the cargo shuttle.")
+	if(!box.atom_storage.locked)
+		box.atom_storage.set_locked(STORAGE_FULLY_LOCKED)
+	box.toggle_locked(null)
+	TEST_ASSERT(!HAS_TRAIT(box, TRAIT_BANNED_FROM_CARGO_SHUTTLE), "An unlocked order lockbox still cannot be sold.")
+
+	var/obj/structure/closet/crate/crate = allocate(/obj/structure/closet/crate, run_loc_floor_bottom_left)
+	crate.AddComponent(/datum/component/locked_to_account, account)
+	TEST_ASSERT(HAS_TRAIT(crate, TRAIT_BANNED_FROM_CARGO_SHUTTLE), "An unopened crate order can go on the cargo shuttle.")
+	TEST_ASSERT(!amas_crate_empty(crate), "AMAS would export an unopened crate order.")
+	var/mob/living/carbon/human/consistent/stranger = allocate(/mob/living/carbon/human/consistent, run_loc_floor_bottom_left)
+	crate.open(stranger, force = TRUE)
+	TEST_ASSERT(HAS_TRAIT(crate, TRAIT_BANNED_FROM_CARGO_SHUTTLE), "Someone other than the buyer opening the crate made it sellable.")
+	crate.close()
+	var/mob/living/carbon/human/consistent/buyer = allocate(/mob/living/carbon/human/consistent, run_loc_floor_bottom_left)
+	var/obj/item/card/id/advanced/card = allocate(/obj/item/card/id/advanced)
+	card.registered_account = account
+	buyer.put_in_hands(card)
+	crate.open(buyer)
+	TEST_ASSERT(crate.opened, "The buyer could not open their own crate.")
+	TEST_ASSERT(!HAS_TRAIT(crate, TRAIT_BANNED_FROM_CARGO_SHUTTLE), "The crate still cannot be sold after its buyer opened it.")
