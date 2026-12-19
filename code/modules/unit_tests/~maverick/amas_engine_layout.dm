@@ -1,0 +1,120 @@
+/// A start_engine task the test drives by hand: every emitter may go on, and switching one on needs no power
+/datum/amas_task/start_engine/zz_test_driver
+
+/datum/amas_task/start_engine/zz_test_driver/may_add_emitter(firing)
+	return TRUE
+
+/**
+ * Snapshot 27: two engineers set Delta's supermatter up and left its emitter room full of reflectors no beam used,
+ * and emitters aimed at nothing. This sets the engine up on the real map, with two engineers taking turns, and
+ * checks that everything they moved ends up feeding the crystal.
+ */
+/datum/unit_test/amas_engine_layout_delta
+	var/list/workers = list()
+
+/datum/unit_test/amas_engine_layout_delta/Run()
+	var/obj/machinery/engine_choice/beacon = locate() in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/engine_choice)
+	var/obj/machinery/power/supermatter_crystal/crystal = GLOB.main_supermatter_engine
+	if(isnull(crystal) && beacon)
+		beacon.do_deploy(get_turf(beacon), AMAS_ENGINE_CHOICE_SUPERMATTER)
+		crystal = GLOB.main_supermatter_engine
+	if(isnull(crystal))
+		TEST_NOTICE(src, "This map has no supermatter, so there is no layout to check.")
+		return
+	GLOB.amas_engine_waits_for_solars = FALSE
+	var/area/chamber = get_area(crystal)
+	var/datum/amas_emitter_room/room = amas_emitter_room(chamber)
+	TEST_NOTICE(src, "Emitter room: [room?.describe()]")
+
+	// Where everything stood before anyone touched it
+	var/list/start_spots = list()
+	for(var/obj/structure/reflector/reflector in range(AMAS_ENGINE_RANGE, crystal))
+		start_spots[reflector] = list(get_turf(reflector), reflector.rotation_angle)
+	for(var/obj/machinery/power/emitter/emitter as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/emitter))
+		if(emitter.z == crystal.z && get_dist(emitter, crystal) <= AMAS_ENGINE_RANGE)
+			start_spots[emitter] = list(get_turf(emitter), emitter.dir)
+
+	var/datum/job/engineer_job = SSjob.get_job_type(/datum/job/station_engineer)
+	var/list/datum/amas_task/start_engine/zz_test_driver/drivers = list()
+	for(var/i in 1 to 2)
+		var/turf/stand = get_step(get_turf(crystal), NORTH)
+		var/mob/living/carbon/human/engineer = create_amas_automaton(stand, engineer_job)
+		allocated += engineer
+		workers += engineer
+		new /obj/item/stack/cable_coil(engineer, 30)
+		var/datum/amas_brain/engineering/automaton/brain = new(engineer, stand, null, engineer_job)
+		brain.paused = TRUE
+		var/datum/amas_task/start_engine/zz_test_driver/driver = new(brain)
+		driver.crystal = crystal
+		drivers += driver
+
+	// Take turns, each walking straight to its next job, until neither has anything left to do
+	var/idle_rounds = 0
+	for(var/round in 1 to 400)
+		var/worked = FALSE
+		for(var/datum/amas_task/start_engine/zz_test_driver/driver as anything in drivers)
+			var/mob/living/worker = driver.brain.body
+			var/step = driver.plan_step()
+			if(isnull(step) || QDELETED(driver.target))
+				continue
+			worked = TRUE
+			stand_next_to(worker, driver.target)
+			if(step == "start")
+				var/obj/machinery/power/emitter/emitter = driver.target
+				emitter.active = TRUE
+				emitter.powered = TRUE
+				continue
+			driver.do_job(worker)
+		idle_rounds = worked ? 0 : idle_rounds + 1
+		if(idle_rounds >= 2)
+			break
+
+	// What it came to
+	var/list/aimed = amas_aimed_emitters(crystal)
+	var/list/used = list()
+	amas_beam_tiles(aimed, crystal, used)
+	var/list/stray_reflectors = list()
+	for(var/obj/structure/reflector/reflector in range(AMAS_ENGINE_RANGE, crystal))
+		var/list/before = start_spots[reflector]
+		var/moved = isnull(before) || before[1] != get_turf(reflector) || before[2] != reflector.rotation_angle
+		if(moved && !used[reflector])
+			var/turf/spot = get_turf(reflector)
+			stray_reflectors += "[spot.x],[spot.y] at [reflector.rotation_angle]"
+	var/list/stray_emitters = list()
+	for(var/obj/machinery/power/emitter/emitter as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/emitter))
+		var/list/before = start_spots[emitter]
+		if(isnull(before) || (before[1] == get_turf(emitter) && before[2] == emitter.dir))
+			continue
+		if(!(emitter in aimed))
+			var/turf/spot = get_turf(emitter)
+			stray_emitters += "[spot.x],[spot.y] facing [dir2text(emitter.dir)]"
+	var/list/aimed_where = list()
+	for(var/obj/machinery/power/emitter/emitter as anything in aimed)
+		aimed_where += "[emitter.x],[emitter.y] facing [dir2text(emitter.dir)]"
+	TEST_NOTICE(src, "Crystal at [crystal.x],[crystal.y]. Aimed: [jointext(aimed_where, "; ")]. Layout notes: [jointext(SSamas.engine_layout, " | ")]")
+	TEST_ASSERT(length(aimed) >= 2, "The engineers got fewer than two emitters onto the crystal: [jointext(aimed_where, "; ")].")
+	TEST_ASSERT(!length(stray_reflectors), "The engineers moved or turned reflectors that no beam on the crystal uses: [jointext(stray_reflectors, "; ")].")
+	TEST_ASSERT(!length(stray_emitters), "The engineers moved emitters that are not aimed at the crystal: [jointext(stray_emitters, "; ")].")
+
+/// Puts a worker on a free tile next to a target, and whatever it drags next to it
+/datum/unit_test/amas_engine_layout_delta/proc/stand_next_to(mob/living/worker, atom/target)
+	var/turf/target_turf = get_turf(target)
+	var/atom/movable/dragged = worker.pulling
+	for(var/direction in GLOB.alldirs)
+		var/turf/spot = get_step(target_turf, direction)
+		if(isnull(spot) || spot.density || spot.is_blocked_turf(exclude_mobs = TRUE, source_atom = dragged))
+			continue
+		worker.forceMove(spot)
+		if(dragged)
+			for(var/turn_dir in GLOB.alldirs)
+				var/turf/behind = get_step(spot, turn_dir)
+				if(behind && behind != target_turf && !behind.density && !behind.is_blocked_turf(exclude_mobs = TRUE, source_atom = dragged))
+					dragged.forceMove(behind)
+					worker.start_pulling(dragged)
+					break
+		return
+	worker.forceMove(target_turf)
+
+/datum/unit_test/amas_engine_layout_delta/Destroy()
+	workers = null
+	return ..()
