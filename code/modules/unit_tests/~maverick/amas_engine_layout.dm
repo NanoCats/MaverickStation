@@ -137,7 +137,9 @@
 	for(var/key in steps_seen)
 		step_text += isnull(steps_seen[key]) ? key : "[key]=[steps_seen[key]]"
 	TEST_ASSERT(length(aimed) >= 2, "The engineers got fewer than two emitters onto the crystal: [jointext(aimed_where, "; ")]. Room: [room?.describe()]. Crystal [crystal.x],[crystal.y]. Steps: [jointext(step_text, ", ")]. Layout: [jointext(SSamas.engine_layout, " | ")]. Stray reflectors: [jointext(stray_reflectors, "; ")]. Stray emitters: [jointext(stray_emitters, "; ")]")
-	TEST_NOTICE(src, "Plan before checks: [SSamas.engine_plan?.describe()]. [jointext(SSamas.engine_plan?.notes, " | ")]. Steps: [jointext(step_text, ", ")]")
+	var/datum/amas_task/start_engine/zz_test_driver/last_driver = drivers[active]
+	var/last_step = last_driver.plan_step()
+	TEST_NOTICE(src, "Plan before checks: [SSamas.engine_plan?.describe()]. [jointext(SSamas.engine_plan?.notes, " | ")]. Steps: [jointext(step_text, ", ")]. Next step now: [last_step] at [last_driver.target ? "[last_driver.target.x],[last_driver.target.y]" : "nothing"]. Silo diamonds: [GLOB.ore_silo_default?.materials.get_material_amount(SSmaterials.get_material(/datum/material/diamond))]")
 	TEST_ASSERT(!length(stray_reflectors), "The engineers moved or turned reflectors that no beam on the crystal uses: [jointext(stray_reflectors, "; ")].")
 	TEST_ASSERT(!length(stray_emitters), "The engineers moved emitters that are not aimed at the crystal: [jointext(stray_emitters, "; ")].")
 

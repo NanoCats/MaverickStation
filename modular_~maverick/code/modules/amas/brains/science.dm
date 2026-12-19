@@ -242,3 +242,7 @@
 
 #undef AMAS_UPGRADE_SURVEY_WAIT
 #undef AMAS_UPGRADE_PRINT_MAX
+
+/// The ready-made research cyborg never set its model, so it came out a plain cyborg. AMAS builds these.
+/mob/living/silicon/robot/model/sci
+	set_model = /obj/item/robot_model/sci
