@@ -200,16 +200,18 @@
 		return FALSE
 	return !istype(place, /area/station/science/robotics/mechbay) || !amas_station_has_robotics_workshop()
 
+/// Whether the station has a Robotics room besides the mech bay, once worked out
+/datum/amas_globals/var/has_robotics_workshop
+
 /// Whether the station has a Robotics room besides the mech bay. Worked out once.
 /proc/amas_station_has_robotics_workshop()
-	var/static/has_workshop
-	if(isnull(has_workshop))
-		has_workshop = FALSE
+	if(isnull(GLOB.amas.has_robotics_workshop))
+		GLOB.amas.has_robotics_workshop = FALSE
 		for(var/area_type in GLOB.the_station_areas)
 			if(ispath(area_type, /area/station/science/robotics) && !ispath(area_type, /area/station/science/robotics/mechbay))
-				has_workshop = TRUE
+				GLOB.amas.has_robotics_workshop = TRUE
 				break
-	return has_workshop
+	return GLOB.amas.has_robotics_workshop
 
 /proc/amas_in_medbay(atom/thing)
 	var/area/place = get_area(thing)
