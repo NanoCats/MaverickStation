@@ -74,3 +74,43 @@
 	mule.unload(0)
 	TEST_ASSERT(!mule.auto_deliver, "Unloading did not clear Auto Deliver.")
 	TEST_ASSERT_NULL(mule.auto_goal_area, "Unloading did not clear the goal area.")
+
+/**
+ * Checks the trip record: a trip counts as having left only once the mule gets clear of where it started, a trip with
+ * no load and no destination counts as unassigned, Return Home on a delivery ends it as recalled and drops its
+ * destination, and switching off mid-trip drops the destination too.
+ */
+/datum/unit_test/mule_custom_trip
+
+/datum/unit_test/mule_custom_trip/Run()
+	var/mob/living/basic/bot/mulebot/custom/mule = allocate(/mob/living/basic/bot/mulebot/custom, run_loc_floor_bottom_left)
+	mule.turn_on()
+
+	mule.begin_trip(MULE_TRIP_EMPTY, null)
+	TEST_ASSERT(!mule.trip.assigned(), "An empty trip with nowhere to go counts as assigned.")
+	mule.note_trip_step()
+	TEST_ASSERT(!mule.trip.left_origin, "A mule that has not moved counts as having left.")
+	mule.forceMove(locate(run_loc_floor_bottom_left.x + 3, run_loc_floor_bottom_left.y, run_loc_floor_bottom_left.z))
+	mule.note_trip_step()
+	TEST_ASSERT(mule.trip.left_origin, "A mule three tiles out does not count as having left.")
+	mule.end_trip("test done")
+	TEST_ASSERT_NULL(mule.trip, "Ending a trip left it in place.")
+	TEST_ASSERT(findtext(mule.trip_history[length(mule.trip_history)], "test done"), "The ended trip is not in the history.")
+
+	// A recall mid-delivery drops the old destination
+	mule.set_destination("Somewhere Stale")
+	mule.update_bot_mode(new_mode = BOT_DELIVER)
+	mule.begin_trip(MULE_TRIP_EMPTY, "Somewhere Stale")
+	TEST_ASSERT(mule.trip.assigned(), "A trip with a destination counts as unassigned.")
+	mule.bot_control("home")
+	TEST_ASSERT(findtext(mule.trip_history[length(mule.trip_history)], "recalled"), "Return Home did not end the delivery as recalled.")
+	TEST_ASSERT_NOTEQUAL(mule.ai_controller.blackboard[BB_MULEBOT_DESTINATION_BEACON], "Somewhere Stale", "Return Home kept the old destination.")
+	TEST_ASSERT(mule.recalled, "The trip home is not marked as a recall.")
+
+	// Switching off mid-trip drops the destination
+	mule.bot_reset()
+	mule.set_destination("Another Stale Spot")
+	mule.begin_trip(MULE_TRIP_EMPTY, "Another Stale Spot")
+	mule.turn_off()
+	TEST_ASSERT_NULL(mule.trip, "Switching off left the trip running.")
+	TEST_ASSERT_NULL(mule.ai_controller.blackboard[BB_MULEBOT_DESTINATION_BEACON], "Switching off kept the destination.")

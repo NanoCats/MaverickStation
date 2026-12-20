@@ -77,12 +77,18 @@
 		return FALSE
 	if(going_home)
 		rungs = list(MULE_RUNG_HOME)
+		// The leg home after a delivery is the same trip. Pressing Return Home starts a recall.
+		if(isnull(mule.trip) || mule.recalled)
+			mule.begin_trip(mule.recalled ? MULE_TRIP_RECALL : MULE_TRIP_HOME, controller.blackboard[BB_MULEBOT_HOME_BEACON])
+		mule.recalled = FALSE
 	else if(mule.auto_deliver)
 		rungs = list(MULE_RUNG_BEACON, MULE_RUNG_ROOM, MULE_RUNG_DOOR)
 		mule.low_power_warned = FALSE
+		mule.begin_trip(MULE_TRIP_AUTO_DELIVERY, mule.get_destination_name())
 	else
 		rungs = list(MULE_RUNG_BEACON)
 		mule.low_power_warned = FALSE
+		mule.begin_trip(mule.load ? MULE_TRIP_DELIVERY : MULE_TRIP_EMPTY, controller.blackboard[BB_MULEBOT_DESTINATION_BEACON])
 	rung_index = 1
 	state = JOB_STATE_PLAN
 	last_reason = null
@@ -112,6 +118,11 @@
 	if(!going_home)
 		if(mule.auto_deliver && !mule.load)
 			return give_up(controller, MULE_REASON_CRATE)
+		// Nothing to carry and nowhere to go: nobody gave us this trip, so it ends quietly
+		if(mule.trip && !mule.trip.assigned())
+			mule.end_trip("nothing was assigned")
+			mule.bot_reset()
+			return AI_BEHAVIOR_DELAY | AI_BEHAVIOR_SUCCEEDED
 		var/charge = mule.cell?.percent()
 		if(!isnull(charge))
 			if(charge <= MULE_LOW_POWER_WARN && !mule.low_power_warned)
@@ -329,10 +340,13 @@
 	if(here != last_turf)
 		last_turf = here
 		last_move_time = world.time
-		if(called_for_help)
+		mule.note_trip_step()
+		// Moving again only counts once we are clear of where we got stuck, so one shuffle is no false all-clear
+		if(called_for_help && mule.trip_freed())
 			called_for_help = FALSE
 			stuck_since = 0
 			mule.job_status = going_home ? "Returning" : "Delivering to [dest_name]"
+			mule.trip.stuck_announced = FALSE
 			INVOKE_ASYNC(mule, TYPE_PROC_REF(/mob/living/basic/bot/mulebot/custom, mule_say), MULE_LINE_FREED)
 
 	if(movement_failed || world.time - last_move_time > MULE_STUCK_TIME)
@@ -355,8 +369,13 @@
 		if(!stuck_since)
 			stuck_since = world.time
 		next_ping = world.time + MULE_PING_TIME
-		mule.buzz(MULEBOT_MOOD_ANNOYED)
-		INVOKE_ASYNC(mule, TYPE_PROC_REF(/mob/living/basic/bot/mulebot/custom, mule_say), MULE_LINE_STUCK, dest_name, reason)
+		// Said once until we are properly moving again, however many routes we try in between
+		if(!mule.trip?.stuck_announced)
+			if(mule.trip)
+				mule.trip.stuck_announced = TRUE
+				mule.trip.stuck_turf = get_turf(mule)
+			mule.buzz(MULEBOT_MOOD_ANNOYED)
+			INVOKE_ASYNC(mule, TYPE_PROC_REF(/mob/living/basic/bot/mulebot/custom, mule_say), MULE_LINE_STUCK, dest_name, reason)
 
 /datum/bt_node/ai_behavior/mule_custom_job/proc/tick_stuck(datum/ai_controller/controller)
 	var/mob/living/basic/bot/mulebot/custom/mule = controller.pawn
@@ -364,7 +383,9 @@
 		return give_up(controller, MULE_REASON_BLOCKED)
 	if(world.time >= next_ping)
 		next_ping = world.time + (going_home ? MULE_PING_TIME * 2 : MULE_PING_TIME)
-		INVOKE_ASYNC(mule, TYPE_PROC_REF(/mob/living/basic/bot/mulebot/custom, mule_say), MULE_LINE_STILL_STUCK)
+		if(mule.trip && mule.trip.pings < MULE_MAX_PINGS)
+			mule.trip.pings++
+			INVOKE_ASYNC(mule, TYPE_PROC_REF(/mob/living/basic/bot/mulebot/custom, mule_say), MULE_LINE_STILL_STUCK)
 	if(world.time >= next_retry)
 		// Try again. If the route is gone entirely, start_plan moves us down to the next rung.
 		state = JOB_STATE_PLAN
@@ -414,8 +435,13 @@
 
 	if(rung == MULE_RUNG_HOME)
 		try_pickup(mule, current_target)
-		mule.buzz(MULEBOT_MOOD_CHIME)
-		INVOKE_ASYNC(mule, TYPE_PROC_REF(/mob/living/basic/bot/mulebot/custom, mule_say), MULE_LINE_HOME)
+		// Back at home base only if we went somewhere
+		if(mule.trip?.left_origin)
+			mule.buzz(MULEBOT_MOOD_CHIME)
+			INVOKE_ASYNC(mule, TYPE_PROC_REF(/mob/living/basic/bot/mulebot/custom, mule_say), MULE_LINE_HOME)
+			mule.end_trip("back home")
+		else
+			mule.end_trip("already home")
 		mule.bot_reset()
 		return AI_BEHAVIOR_DELAY | AI_BEHAVIOR_SUCCEEDED
 
@@ -431,6 +457,9 @@
 		// Say it before unloading so {cargo} still has a name. INVOKE_ASYNC runs the line right away.
 		INVOKE_ASYNC(mule, TYPE_PROC_REF(/mob/living/basic/bot/mulebot/custom, mule_say), line, dest_name)
 		unload_keeping_pass(mule, drop_dir)
+		if(mule.trip)
+			mule.trip.cargo = null
+			mule.trip.destination = mule.ai_controller.blackboard[BB_MULEBOT_HOME_BEACON]
 	else
 		try_pickup(mule, current_target)
 
@@ -477,12 +506,22 @@
 		mule.trip_pass = kept_pass
 		mule.apply_trip_access()
 		return
+	mule.end_trip("done")
 	mule.bot_reset()
 
 /datum/bt_node/ai_behavior/mule_custom_job/proc/give_up(datum/ai_controller/controller, reason)
 	var/mob/living/basic/bot/mulebot/custom/mule = controller.pawn
+	// No failed delivery for a trip nobody gave us
+	if(mule.trip && !mule.trip.assigned())
+		mule.end_trip("nothing was assigned")
+		mule.clear_stale_destination()
+		mule.bot_reset()
+		return AI_BEHAVIOR_DELAY | AI_BEHAVIOR_SUCCEEDED
 	mule.buzz(MULEBOT_MOOD_SIGH)
 	INVOKE_ASYNC(mule, TYPE_PROC_REF(/mob/living/basic/bot/mulebot/custom, mule_say), MULE_LINE_GIVE_UP, dest_name, reason)
+	mule.clear_stale_destination()
+	if(mule.trip)
+		mule.trip.destination = controller.blackboard[BB_MULEBOT_HOME_BEACON]
 	var/home_tag = controller.blackboard[BB_MULEBOT_HOME_BEACON]
 	if(home_tag)
 		var/list/kept_pass = mule.trip_pass.Copy()
@@ -491,6 +530,7 @@
 		mule.trip_pass = kept_pass
 		mule.apply_trip_access()
 	else
+		mule.end_trip("gave up: [reason]")
 		mule.bot_reset()
 	return AI_BEHAVIOR_DELAY | AI_BEHAVIOR_SUCCEEDED
 

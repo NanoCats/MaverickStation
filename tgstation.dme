@@ -10992,6 +10992,7 @@
 #include "modular_~maverick\code\modules\mulebot_custom\mule_custom_ai.dm"
 #include "modular_~maverick\code\modules\mulebot_custom\mule_custom_dialogue.dm"
 #include "modular_~maverick\code\modules\mulebot_custom\mule_custom_swap.dm"
+#include "modular_~maverick\code\modules\mulebot_custom\mule_custom_trip.dm"
 #include "modular_~maverick\code\modules\object_tf\object_tf_component.dm"
 #include "modular_~maverick\code\modules\object_tf\object_tf_pref.dm"
 #include "modular_~maverick\code\modules\object_tf\tf_toolgun.dm"

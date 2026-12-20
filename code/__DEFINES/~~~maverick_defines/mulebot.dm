@@ -43,3 +43,19 @@
 #define MULE_LOW_POWER_WARN 30
 /// Cell percent where the mule gives up on a delivery and goes home
 #define MULE_LOW_POWER_RETURN 15
+
+// What a MULEbot trip is for
+#define MULE_TRIP_DELIVERY "delivery"
+#define MULE_TRIP_AUTO_DELIVERY "auto delivery"
+#define MULE_TRIP_EMPTY "empty run"
+#define MULE_TRIP_HOME "return home"
+#define MULE_TRIP_RECALL "recall"
+
+/// How many tiles from where it started a MULEbot has to get before it counts as having left
+#define MULE_LEFT_DISTANCE 2
+/// How far a stuck MULEbot has to get before it says it is moving again
+#define MULE_FREED_DISTANCE 3
+/// How many "still stuck" reminders one trip may send
+#define MULE_MAX_PINGS 3
+/// How many finished trips a MULEbot remembers
+#define MULE_TRIP_HISTORY 5
