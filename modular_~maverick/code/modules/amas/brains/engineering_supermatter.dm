@@ -748,7 +748,12 @@
 	return SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/engine_choice)
 
 /datum/amas_task/choose_engine/needs_job(obj/machinery/engine_choice/beacon)
-	if(beacon.deployment_timer_id || !amas_may_run_engine())
+	if(beacon.deployment_timer_id || !is_station_level(beacon.z) || GLOB.main_supermatter_engine)
+		return FALSE
+	// Told to: no waiting for an engineer to turn up and pick, and a player engineer on shift does not stop it
+	if(directed())
+		return TRUE
+	if(!amas_may_run_engine())
 		return FALSE
 	return STATION_TIME_PASSED() >= AMAS_ENGINE_ORDER_GRACE
 
@@ -818,7 +823,7 @@
 	return GLOB.main_supermatter_engine ? list(GLOB.main_supermatter_engine) : list()
 
 /datum/amas_task/start_engine/needs_job(obj/machinery/power/supermatter_crystal/candidate)
-	if(!amas_may_run_engine() || candidate.damage > 0 || candidate.get_status() > SUPERMATTER_NORMAL)
+	if((!amas_may_run_engine() && !directed()) || candidate.damage > 0 || candidate.get_status() > SUPERMATTER_NORMAL)
 		return FALSE
 	if(!SSamas.engine_may_start(candidate))
 		return FALSE
@@ -837,7 +842,7 @@
 	return "On the supermatter startup."
 
 /datum/amas_task/start_engine/still_needed()
-	if(QDELETED(crystal) || !amas_may_run_engine() || !SSamas.engine_may_start(crystal))
+	if(QDELETED(crystal) || (!amas_may_run_engine() && !directed()) || !SSamas.engine_may_start(crystal))
 		return FALSE
 	if(crystal.damage > 0 || crystal.get_status() > SUPERMATTER_NORMAL)
 		return FALSE
@@ -980,7 +985,7 @@
 	// gets built, so the engine has power while the room fills out.
 	var/datum/amas_engine_plan/plan = SSamas.engine_plan_for(crystal, aimed)
 	if(plan)
-		if(!firing && length(ready) && !amas_solars_waiting(crystal.z) && may_add_emitter(0))
+		if(!firing && length(ready) && !solars_hold_engine() && may_add_emitter(0))
 			return set_step(ENGINE_STEP_START, ready[1])
 		. = plan_build_step(plan, aimed, firing)
 		if(. || !length(ready))
@@ -992,7 +997,7 @@
 		SSamas.engine_workspace_unknown_at = (isnull(.) && room?.status == AMAS_EMITTER_ROOM_FAILED) ? world.time : 0
 		return
 	// Solars first, so power keeps coming in if the engine has to be shut down
-	if(amas_solars_waiting(crystal.z))
+	if(solars_hold_engine())
 		return null
 	if(!may_add_emitter(firing))
 		return null
@@ -1000,6 +1005,14 @@
 		if(!emitter.active)
 			return set_step(ENGINE_STEP_START, emitter)
 	return plan ? null : plan_haul_step(aimed)
+
+/**
+ * Whether the engine waits for the solars. On its own a unit wires the solars first, so power keeps coming in if the
+ * engine goes wrong. That is a choice about order, not safety, so a head's directive to start the engine goes ahead
+ * while another engineer finishes the solars.
+ */
+/datum/amas_task/start_engine/proc/solars_hold_engine()
+	return !directed() && amas_solars_waiting(crystal.z)
 
 /// Whether another emitter may go on now: the first once the chamber is safe, more once the engine has room and has settled
 /datum/amas_task/start_engine/proc/may_add_emitter(firing)

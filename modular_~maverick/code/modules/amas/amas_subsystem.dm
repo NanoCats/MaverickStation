@@ -196,14 +196,20 @@ SUBSYSTEM_DEF(amas)
 	var/datum/job/job = SSjob.get_job_type(watchdog.dispatch_job)
 	return !isnull(job) && department_has_players(job.departments_bitflags)
 
-/// Whether any living player works in a department with these flags
+/**
+ * Whether any living player works in a department with these flags. Heads of staff do not count: a Chief Engineer
+ * runs the department rather than doing its rounds, so one joining leaves the units at work.
+ */
 /datum/controller/subsystem/amas/proc/department_has_players(department_flags)
 	if(!department_flags)
 		return FALSE
 	for(var/mob/living/player in GLOB.player_list)
 		if(player.stat == DEAD || (player in automatons))
 			continue
-		if(player.mind?.assigned_role?.departments_bitflags & department_flags)
+		var/datum/job/role = player.mind?.assigned_role
+		if(isnull(role) || (role.job_flags & JOB_HEAD_OF_STAFF))
+			continue
+		if(role.departments_bitflags & department_flags)
 			return TRUE
 	return FALSE
 

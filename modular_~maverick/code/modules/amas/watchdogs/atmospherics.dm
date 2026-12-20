@@ -6,9 +6,10 @@
 	name = "Atmospherics"
 	dispatch_job = /datum/job/atmospheric_technician
 	dispatch_automaton_brain = /datum/amas_brain/atmospherics/automaton
-	dispatch_unit_model = /mob/living/silicon/robot/model/engineering
+	// Atmospheric technicians are automatons. An admin can still build an atmospherics cyborg by hand.
+	dispatch_unit_model = null
 	dispatch_brain = /datum/amas_brain/atmospherics
-	unit_chance = 50
+	unit_chance = 0
 	grace_period = 1 MINUTES
 	max_bodies = 2
 

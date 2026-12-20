@@ -1,19 +1,33 @@
-/// Every standing unit on the roster names a real cyborg model and a brain, and the clown borg is the rare one
+/**
+ * Every standing unit on the roster names a real cyborg model and a brain, and the clown borg is the rare one.
+ * Engineering comes first with two borgs, then mining. No head of staff's job is on it, so a head joining stands no
+ * borg down, and atmospherics is not on it, since atmospheric technicians are automatons.
+ */
 /datum/unit_test/amas_standing_roster
 
 /datum/unit_test/amas_standing_roster/Run()
 	var/list/models = list()
 	for(var/key in GLOB.amas.standing_units)
 		var/list/entry = GLOB.amas.standing_units[key]
-		TEST_ASSERT_EQUAL(length(entry), 4, "The standing unit [key] is missing part of its entry.")
+		TEST_ASSERT_EQUAL(length(entry), 5, "The standing unit [key] is missing part of its entry.")
 		TEST_ASSERT(ispath(entry[1], /mob/living/silicon/robot/model), "The standing unit [key] has no cyborg model.")
 		TEST_ASSERT(ispath(entry[2], /datum/amas_brain), "The standing unit [key] has no brain.")
+		TEST_ASSERT(entry[5] >= 1, "The standing unit [key] has no baseline.")
+		for(var/datum/job/job_type as anything in entry[3])
+			var/datum/job/job = SSjob.get_job_type(job_type)
+			TEST_ASSERT(!(job.job_flags & JOB_HEAD_OF_STAFF), "The standing unit [key] makes way for a head of staff, [job.title].")
+		TEST_ASSERT(!ispath(entry[2], /datum/amas_brain/atmospherics), "The standing unit [key] is an atmospherics borg.")
 		models |= entry[1]
+	var/list/keys = GLOB.amas.standing_units
+	TEST_ASSERT(keys[1] == "engineering" && keys[2] == "mining", "The roster does not build engineering first, then mining.")
+	var/list/engineering = GLOB.amas.standing_units["engineering"]
+	TEST_ASSERT_EQUAL(engineering[5], 2, "The baseline is not two engineering borgs.")
 	for(var/model_type in list(/mob/living/silicon/robot/model/engineering, /mob/living/silicon/robot/model/janitor, /mob/living/silicon/robot/model/medical, /mob/living/silicon/robot/model/miner, /mob/living/silicon/robot/model/security, /mob/living/silicon/robot/model/sci, /mob/living/silicon/robot/model/service, /mob/living/silicon/robot/model/peacekeeper, /mob/living/silicon/robot/model/clown))
 		TEST_ASSERT(model_type in models, "No standing unit uses the [model_type] model.")
 	var/list/clown = GLOB.amas.standing_units["clown"]
 	TEST_ASSERT(clown[4] < 50, "The clown borg comes on most shifts.")
-	TEST_ASSERT_EQUAL(SSamas.watchdog_for_brain(/datum/amas_brain/atmospherics), SSamas.watchdogs[/datum/amas_watchdog/atmospherics], "The atmos borg is not tied to the atmospherics work.")
+	var/datum/amas_watchdog/atmos = SSamas.watchdogs[/datum/amas_watchdog/atmospherics]
+	TEST_ASSERT_NULL(atmos.dispatch_unit_model, "The atmospherics watchdog sends cyborgs, not automatons.")
 
 /// The science borg swaps better parts from its exchanger into a machine
 /datum/unit_test/amas_science_upgrades_machine
