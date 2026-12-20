@@ -579,6 +579,9 @@
 
 /// Whether the engine waits for the solars. Tests that only check the engine turn it off.
 /datum/amas_globals/var/engine_waits_for_solars = TRUE
+/// The last answer to whether each level's solars hold the engine back, and when it was worked out, by z-level
+/datum/amas_globals/var/list/solars_waiting_answers = list()
+/datum/amas_globals/var/list/solars_waiting_checked = list()
 
 /**
  * Whether a solar array on this level still has a run of cable an engineer could lay. Engineers wire the solars before
@@ -586,8 +589,8 @@
  * nobody can finish never holds the engine back for good. Checked at most every few seconds.
  */
 /proc/amas_solars_waiting(z)
-	var/static/list/last_answer = list()
-	var/static/list/checked_at = list()
+	var/list/last_answer = GLOB.amas.solars_waiting_answers
+	var/list/checked_at = GLOB.amas.solars_waiting_checked
 	if(!GLOB.amas.engine_waits_for_solars || STATION_TIME_PASSED() > AMAS_SOLAR_WAIT_MAX)
 		return FALSE
 	// Only while someone is out there wiring: an array nobody can get to does not hold the engine back
