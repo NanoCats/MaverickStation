@@ -88,7 +88,7 @@
  */
 /datum/amas_directive/proc/blocker(datum/amas_brain/brain, atom/unreachable)
 	if(unreachable)
-		return list(AMAS_DIRECTIVE_NO_PATH, "No way through to [get_area_name(unreachable, TRUE)] from [get_area_name(brain.body, TRUE)].")
+		return list(AMAS_DIRECTIVE_NO_PATH, "No way through to [unreachable] in [get_area_name(unreachable, TRUE)] from [get_area_name(brain.body, TRUE)]. It tries again shortly.")
 	for(var/datum/amas_brain/other as anything in SSamas.all_brains())
 		if(other != brain && other.current_task && covers(other.current_task))
 			return list(AMAS_DIRECTIVE_WAITING_UNIT, "[other.body.real_name] is already on it.")
@@ -607,6 +607,13 @@
 			continue
 		var/datum/amas_task/task = new task_type(src)
 		if(!task.pick_target())
+			// Work it gave up on reaching a moment ago is still work: it is held up by the way there, not idle
+			if(isnull(unreachable))
+				for(var/atom/candidate as anything in task.get_candidates())
+					if(skip_until[REF(candidate)] > world.time && task.needs_job(candidate))
+						unreachable = candidate
+						found_work = TRUE
+						break
 			qdel(task)
 			continue
 		found_work = TRUE
