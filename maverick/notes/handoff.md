@@ -14,6 +14,11 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-20 claude/project-thread-di9g8o BYOND 516.1693
+Done: pin moved to 516.1693 in `dependencies.sh` and `.tgs.yml`, docs updated. The version guard still allows 516.1692, which also passed.
+Checked: full CI green on 516.1693 (two jobs needed one rerun after GitHub's runner hung installing system packages, before BYOND ran). The headless Metastation soak (harness at 78c13c28) matched master on 516.1689: 140 of 145 energy guns cycled 10 times, clean exit, same 4 config runtimes.
+Not checked: a local compile or a live round with a player connected.
+
 ## 2026-12-18 claude/project-thread-di9g8o BYOND 516.1692 retest
 Done: pin moved to 516.1692 in `dependencies.sh` and `.tgs.yml`. The version guard in `byond_version.dm` now stops anything older than 516.1692. Known-issues, build-and-ci, pitfalls and alternate_byond_versions updated.
 Checked: full CI on 516.1692 is green. It compiles with 0 errors in about 30 seconds, and all 19 maps boot and pass their integration tests, so the 516.1690 energy gun crash is gone. A 516.1691 alternate build hung the compiler past CI's 5 minute limit, so 1691 is skipped. No `continue <label>` is left in the code (only `break <label>`), so the open BYOND labeled-loop bug report does not hit Maverick.
