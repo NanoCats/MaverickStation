@@ -394,8 +394,11 @@
 	for(var/datum/amas_head_order/order as anything in head_orders)
 		if(order.kind != AMAS_HEAD_ORDER_DIRECTIVE)
 			continue
-		if(isnull(order.ended_at) && QDELETED(order.unit_ref?.resolve()))
+		var/mob/living/body = order.unit_ref?.resolve()
+		if(isnull(order.ended_at) && QDELETED(body))
 			order.finish(AMAS_DIRECTIVE_CANCELLED, "The unit is gone.")
+		else if(isnull(order.ended_at) && body.stat == DEAD)
+			order.finish(AMAS_DIRECTIVE_CANCELLED, "The unit was destroyed in [get_area_name(body, TRUE)].")
 		if(order.ended_at && world.time > order.ended_at + AMAS_DIRECTIVE_SHOWN)
 			head_orders -= order
 			qdel(order)
@@ -776,6 +779,7 @@
 	data["department"] = selected_department
 	if(isnull(selected_department))
 		return data
+	SSamas.prune_head_orders()
 	var/list/units = list()
 	var/free = 0
 	var/directed = 0
