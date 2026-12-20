@@ -259,6 +259,11 @@
 				var/obj/item/card/id/user_id = living_user?.get_idcard(TRUE)
 				var/list/user_access = user_id ? user_id.GetAccess() : list()
 				var/list/kept_pass = trip_pass.Copy()
+				// A recall cancels the delivery: its destination goes, and the trip home is a new trip
+				if(was_on_job)
+					end_trip("recalled")
+					clear_stale_destination()
+				recalled = TRUE
 				start_home()
 				// With an ID we swap our trip pass for theirs. Without one we keep the trip pass,
 				// otherwise a mule sent home from inside a department could be locked in.
@@ -285,10 +290,12 @@
 	data["destination"] = get_destination_name()
 	data["autoDeliverAvailable"] = !!(auto_goal_area && load && mode == BOT_IDLE && !client)
 	data["autoDelivering"] = auto_deliver
-	data["jobStatus"] = job_status
+	data["jobStatus"] = trip ? "[job_status ? "[job_status]: " : ""][trip.describe()]" : job_status
 	return data
 
 /mob/living/basic/bot/mulebot/custom/examine(mob/user)
 	. = ..()
-	if(job_status)
+	if(trip)
+		. += span_notice("Its status display reads: [job_status ? "[job_status]. " : ""][capitalize(trip.describe())].")
+	else if(job_status)
 		. += span_notice("Its status display reads: [job_status].")

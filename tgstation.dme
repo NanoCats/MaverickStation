@@ -11006,6 +11006,7 @@
 #include "modular_~maverick\code\modules\mulebot_custom\mule_custom_ai.dm"
 #include "modular_~maverick\code\modules\mulebot_custom\mule_custom_dialogue.dm"
 #include "modular_~maverick\code\modules\mulebot_custom\mule_custom_swap.dm"
+#include "modular_~maverick\code\modules\mulebot_custom\mule_custom_trip.dm"
 #include "modular_~maverick\code\modules\research\research_on_deconstruct.dm"
 #include "modular_~maverick\code\modules\robotics_surgery_tray\robotics_surgery_tray.dm"
 #include "modular_~maverick\code\modules\security\armory_shotguns.dm"
