@@ -258,3 +258,7 @@ define_sanity_output.txt
 tgstation.json
 rust_g64.dll
 .elephant_cache/
+
+# MAVERICK EDIT - local wanted music overrides stay off git
+/config/maverick/wanted_music/*
+!/config/maverick/wanted_music/README.md

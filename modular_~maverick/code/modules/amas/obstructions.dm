@@ -1,0 +1,623 @@
+/**
+ * Obstructions: what a unit does when something stands between it and its job.
+ *
+ * When the route to a job fails, the unit looks for the way it would have taken if loose junk were not in it: crates,
+ * closets, tables, racks, barricades and the like. If that way exists, the first blocked tile on it is the obstruction,
+ * and the unit deals with it the way its job lets it:
+ * - anyone drags something loose out of the way, and climbs over a table or a rack, the way a person would;
+ * - engineers take anchored furniture and barricades apart with their tools;
+ * - security, when it is cleared to, blows a simple barricade with a breaching charge. Chasing a suspect with
+ *   enough stars, security also blows a hole through a plain wall, window or grille when there is no other way in.
+ * What a unit cannot clear itself it asks engineering to clear, once, and it does not try the same blockage again until
+ * something about it changes. Walls, windows, machines and doors are not obstructions: those are the station, not
+ * something in the way, and doors already have their own handling. Only security's breaching charge goes through
+ * walls and windows, and only plain ones with air on both sides.
+ *
+ * Each brain says what it may do with obstruction_skills, so a new job adds a flag here rather than new code.
+ */
+
+/datum/amas_brain
+	/// What this unit may do about things in its way: AMAS_CLEAR_ flags
+	var/obstruction_skills = AMAS_CLEAR_SHOVE
+	/// The blocked tile we are dealing with, if any
+	var/turf/obstruction
+	/// What we were heading for when we found it
+	var/datum/weakref/obstruction_for
+	/// The tile we came at it from, where we stand to blow a wall or window
+	var/turf/obstruction_from
+	/// When we started on it, so a blockage we cannot get at is dropped in time
+	var/obstruction_started = 0
+	/// When the work we started on it is done
+	var/obstruction_work_until = 0
+	/// Blockages we already failed on, keyed by what was there, with when we may try them again
+	var/list/obstruction_failed = list()
+	/// The tile we are climbing onto, while the climb takes its time
+	var/turf/climbing_onto
+
+/datum/amas_brain/engineering
+	obstruction_skills = AMAS_CLEAR_SHOVE | AMAS_CLEAR_DECONSTRUCT
+
+/datum/amas_brain/security
+	obstruction_skills = AMAS_CLEAR_SHOVE | AMAS_CLEAR_BREACH
+
+/datum/controller/subsystem/amas
+	/// Blocked tiles units asked engineering to clear, with when they asked
+	var/list/turf/obstruction_requests = list()
+
+/// Whether something sitting on a tile is junk in the way that someone could move or take apart, rather than part of the station
+/proc/amas_is_obstruction(atom/movable/thing)
+	if(!thing.density || ismob(thing) || (thing.flags_1 & ON_BORDER_1))
+		return FALSE
+	if(istype(thing, /obj/machinery/door) || istype(thing, /obj/structure/window) || istype(thing, /obj/structure/grille))
+		return FALSE
+	if(istype(thing, /obj/machinery))
+		return !thing.anchored
+	if(!isstructure(thing))
+		return !thing.anchored
+	if(!thing.anchored)
+		return TRUE
+	return istype(thing, /obj/structure/table) || istype(thing, /obj/structure/rack) || istype(thing, /obj/structure/barricade) \
+		|| istype(thing, /obj/structure/girder) || istype(thing, /obj/structure/closet) || istype(thing, /obj/structure/chair)
+
+/// The things in the way on a tile, or an empty list if the tile is blocked by something that is not an obstruction
+/proc/amas_obstructions_on(turf/spot)
+	var/list/found = list()
+	if(isnull(spot) || isclosedturf(spot) || isspaceturf(spot))
+		return found
+	for(var/atom/movable/thing as anything in spot)
+		if(!thing.density || ismob(thing) || (thing.flags_1 & ON_BORDER_1))
+			continue
+		if(istype(thing, /obj/machinery/door))
+			continue
+		if(!amas_is_obstruction(thing))
+			return list()
+		found += thing
+	return found
+
+/// A wall a breaching charge can knock through: a plain one, not reinforced, not a shuttle's, not indestructible
+/proc/amas_breachable_wall(turf/spot)
+	if(!istype(spot, /turf/closed/wall) || (spot.resistance_flags & INDESTRUCTIBLE))
+		return FALSE
+	if(istype(spot, /turf/closed/wall/r_wall) || istype(spot, /turf/closed/wall/mineral/titanium) || istype(spot, /turf/closed/wall/mineral/plastitanium))
+		return FALSE
+	return !istype(get_area(spot), /area/shuttle)
+
+/// A window or grille a breaching charge can knock through: plain glass, filling the whole tile, or a grille
+/proc/amas_breachable_pane(atom/movable/thing)
+	if(istype(thing, /obj/structure/grille))
+		return !(thing.resistance_flags & INDESTRUCTIBLE)
+	var/obj/structure/window/window = thing
+	return istype(window) && window.fulltile && !window.reinf && !(window.resistance_flags & INDESTRUCTIBLE)
+
+/**
+ * What a breaching charge would break on a tile: a plain wall, or plain windows, grilles and junk.
+ * An empty list if there is nothing there, or something it cannot break holds the tile.
+ */
+/proc/amas_breach_targets(turf/spot)
+	var/list/found = list()
+	if(isnull(spot) || isspaceturf(spot))
+		return found
+	if(isclosedturf(spot))
+		if(amas_breachable_wall(spot))
+			found += spot
+		return found
+	for(var/atom/movable/thing as anything in spot)
+		if(!thing.density || ismob(thing) || (thing.flags_1 & ON_BORDER_1))
+			continue
+		if(!amas_breachable_pane(thing) && !amas_is_obstruction(thing))
+			return list()
+		found += thing
+	return found
+
+/// What blocks a tile that we could deal with: junk anyone can move, or with a breaching charge, a plain wall or window
+/proc/amas_blockers_on(turf/spot, can_breach = FALSE)
+	var/list/found = amas_obstructions_on(spot)
+	if(!length(found) && can_breach)
+		found = amas_breach_targets(spot)
+	return found
+
+/**
+ * Whether blowing a hole at a tile lets out no air: no space, nothing near vacuum, around it.
+ * The breaching charge's own interlock checks the same thing, so nobody opens the station to space with one.
+ */
+/proc/amas_breach_opens_nothing(turf/spot)
+	if(isnull(spot))
+		return FALSE
+	for(var/turf/near as anything in RANGE_TURFS(1, spot))
+		if(isspaceturf(near) || istype(get_area(near), /area/space))
+			return FALSE
+		if(!isopenturf(near))
+			continue
+		var/datum/gas_mixture/air = near.return_air()
+		if(isnull(air) || air.return_pressure() < HAZARD_LOW_PRESSURE)
+			return FALSE
+	return TRUE
+
+/// What a blockage looks like, so the same one is not tried twice and a changed one is tried again
+/proc/amas_obstruction_signature(turf/spot)
+	var/list/parts = list(REF(spot))
+	for(var/atom/thing as anything in amas_blockers_on(spot, can_breach = TRUE))
+		parts += REF(thing)
+	return jointext(parts, ";")
+
+/**
+ * The first blocked tile on the way from one tile to another, if a way exists once junk is taken out of it.
+ * Clear tiles cost one step and blocked ones several, so the way goes round a blockage when it reasonably can.
+ * With can_breach, a plain wall or window with air on both sides can be on the way too, at a much higher cost.
+ * Null when the way is clear, which means something else stopped us, or when there is no way at all.
+ * When approach is given, the tile we come at the blockage from is added to it.
+ */
+/proc/amas_find_obstruction(mob/living/walker, turf/from, turf/destination, max_steps = AMAS_OBSTRUCTION_SEARCH, can_breach = FALSE, list/approach)
+	if(isnull(from) || isnull(destination) || from.z != destination.z || get_dist(from, destination) > max_steps)
+		return null
+	var/list/came_from = list()
+	var/list/cost = list()
+	var/list/buckets = list(list(from))
+	came_from[from] = from
+	cost[from] = 0
+	var/bucket_index = 1
+	var/looked = 0
+	while(bucket_index <= length(buckets))
+		for(var/turf/current as anything in buckets[bucket_index])
+			if(cost[current] != bucket_index - 1)
+				continue
+			if(get_dist(current, destination) <= 1)
+				var/turf/blocked
+				var/turf/step_back = current
+				while(step_back != from)
+					if(length(amas_blockers_on(step_back, can_breach)))
+						blocked = step_back
+					step_back = came_from[step_back]
+				if(blocked && approach)
+					approach += came_from[blocked]
+				return blocked
+			if(++looked > AMAS_OBSTRUCTION_SEARCH * AMAS_OBSTRUCTION_SEARCH)
+				return null
+			for(var/direction in GLOB.cardinals)
+				var/turf/next = get_step(current, direction)
+				if(isnull(next) || isspaceturf(next) || get_dist(next, destination) > max_steps)
+					continue
+				var/step_cost = 1
+				if(isclosedturf(next))
+					if(!can_breach || !amas_breachable_wall(next) || !amas_breach_opens_nothing(next))
+						continue
+					step_cost = AMAS_BREACH_COST
+				else if(next.is_blocked_turf(exclude_mobs = TRUE))
+					var/list/doors = list()
+					for(var/obj/machinery/door/door in next)
+						doors += door
+						if(door.welded || door.locked || !door.allowed(walker))
+							step_cost = 0
+					if(!step_cost)
+						continue
+					if(next.is_blocked_turf(exclude_mobs = TRUE, ignore_atoms = doors))
+						if(length(amas_obstructions_on(next)))
+							step_cost = AMAS_OBSTRUCTION_COST
+						else if(can_breach && length(amas_breach_targets(next)) && amas_breach_opens_nothing(next))
+							step_cost = AMAS_BREACH_COST
+						else
+							continue
+				var/new_cost = cost[current] + step_cost
+				if(!isnull(cost[next]) && cost[next] <= new_cost)
+					continue
+				came_from[next] = current
+				cost[next] = new_cost
+				while(length(buckets) <= new_cost)
+					buckets += list(list())
+				buckets[new_cost + 1] += next
+		bucket_index++
+	return null
+
+/// Called when a route to the target fails. Takes on the blockage in the way if there is one we have not failed on. Returns TRUE if it did.
+/datum/amas_brain/proc/notice_obstruction(atom/target)
+	if(obstruction || isnull(target) || isnull(get_turf(target)))
+		return FALSE
+	var/list/approach = list()
+	var/turf/blocked = amas_find_obstruction(body, get_turf(body), get_turf(target), can_breach = may_breach_walls_for(target), approach = approach)
+	if(isnull(blocked))
+		return FALSE
+	var/signature = amas_obstruction_signature(blocked)
+	if(world.time < obstruction_failed[signature])
+		return FALSE
+	obstruction = blocked
+	obstruction_for = WEAKREF(target)
+	obstruction_from = length(approach) ? approach[1] : null
+	obstruction_started = world.time
+	obstruction_work_until = 0
+	stop_moving()
+	var/atom/first = amas_blockers_on(blocked, can_breach = TRUE)[1]
+	set_doing("Clearing [first] out of the way at [get_area_name(blocked, TRUE)]")
+	log_activity("Found [first] in the way at [get_area_name(blocked, TRUE)].")
+	return TRUE
+
+/// Whether we may go through a wall or window to reach this target: only security, with a charge, after a suspect with enough stars
+/datum/amas_brain/proc/may_breach_walls_for(atom/target)
+	if(!(obstruction_skills & AMAS_CLEAR_BREACH) || !isliving(target) || SSamas.stars_on(target) < AMAS_BREACH_STARS)
+		return FALSE
+	return !isnull(locate(/obj/item/breaching_charge) in body.get_all_contents())
+
+/// What blocks the tile we are dealing with
+/datum/amas_brain/proc/obstruction_blockers()
+	return amas_blockers_on(obstruction, can_breach = (obstruction_skills & AMAS_CLEAR_BREACH))
+
+/// Whether we stand where we can work on the blockage: a wall or window from the side we came at it, junk from any side
+/datum/amas_brain/proc/at_obstruction(list/blockers)
+	var/atom/first = blockers[1]
+	if(obstruction_from && (isturf(first) || amas_breachable_pane(first)))
+		return get_turf(body) == obstruction_from
+	return body.Adjacent(obstruction)
+
+/// One tick of dealing with an obstruction. Returns TRUE while we are on it, so no other job is tried.
+/datum/amas_brain/proc/work_obstruction()
+	if(isnull(obstruction))
+		return FALSE
+	// The shuttle is waiting: clearing the way for an everyday job can wait. Something in the way aboard still gets moved.
+	if(evac_shuttle() && !istype(current_task, /datum/amas_task/board_evac) && !istype(current_task, /datum/amas_task/gather_for_evac))
+		drop_obstruction("the evacuation shuttle is waiting")
+		return FALSE
+	var/list/blockers = obstruction_blockers()
+	if(!length(blockers))
+		obstruction_cleared()
+		return FALSE
+	if(world.time > obstruction_started + AMAS_OBSTRUCTION_TIMEOUT)
+		drop_obstruction("could not get to it")
+		return FALSE
+	if(obstruction_work_until)
+		if(world.time < obstruction_work_until)
+			return TRUE
+		obstruction_work_until = 0
+		if(climbing_onto)
+			finish_climbing()
+		else
+			finish_obstruction_work(blockers[1])
+		return TRUE
+	if(!at_obstruction(blockers))
+		head_to(obstruction_from || obstruction)
+		return TRUE
+	stop_moving()
+	var/atom/movable/blocker = blockers[1]
+	// Walls and windows only ever come down with a charge
+	var/station_part = isturf(blocker) || amas_breachable_pane(blocker)
+	if(!station_part && (obstruction_skills & AMAS_CLEAR_SHOVE) && !blocker.anchored && shove_aside(blocker))
+		return TRUE
+	// Climbing over a table costs a couple of seconds and breaks nothing, so it comes before tools and charges
+	if(!station_part && start_climbing(blockers))
+		return TRUE
+	if(!station_part && (obstruction_skills & AMAS_CLEAR_DECONSTRUCT) && start_taking_apart(blocker))
+		return TRUE
+	if((obstruction_skills & AMAS_CLEAR_BREACH) && plant_breaching_charge(blocker))
+		return TRUE
+	ask_for_clearing(blocker)
+	drop_obstruction("asked engineering to clear it")
+	return FALSE
+
+/// Drags something loose onto a free tile beside it, out of the line we are walking
+/datum/amas_brain/proc/shove_aside(atom/movable/blocker)
+	var/turf/here = get_turf(body)
+	var/turf/beyond = get_step(obstruction, get_dir(here, obstruction))
+	for(var/turf/spot as anything in shuffle(RANGE_TURFS(1, obstruction)))
+		if(spot == obstruction || spot == here || spot == beyond || !isopenturf(spot) || isspaceturf(spot) || spot.is_blocked_turf())
+			continue
+		if(!blocker.Move(spot, get_dir(obstruction, spot)))
+			continue
+		body.visible_message(span_notice("[body] drags [blocker] out of the way."))
+		log_activity("Dragged [blocker] out of the way at [get_area_name(spot, TRUE)].")
+		return TRUE
+	return FALSE
+
+/// Starts climbing onto a tile whose blockers can all be climbed, like a table or a rack. Not while dragging something, which would stay behind.
+/datum/amas_brain/proc/start_climbing(list/blockers)
+	if(body.pulling || !isliving(body))
+		return FALSE
+	for(var/atom/movable/blocker as anything in blockers)
+		if(!HAS_TRAIT(blocker, TRAIT_CLIMBABLE) || (blocker.flags_1 & ON_BORDER_1))
+			return FALSE
+	body.visible_message(span_notice("[body] starts climbing onto [blockers[1]]."))
+	climbing_onto = obstruction
+	obstruction_work_until = world.time + AMAS_CLIMB_TIME
+	return TRUE
+
+/// Finishes a climb: steps onto the tile over what is on it, the way the climbable element does it for a person
+/datum/amas_brain/proc/finish_climbing()
+	var/turf/onto = climbing_onto
+	climbing_onto = null
+	if(isnull(onto) || !body.Adjacent(onto))
+		return
+	var/list/climbed = list()
+	for(var/atom/movable/blocker in onto)
+		if(blocker.density && HAS_TRAIT(blocker, TRAIT_CLIMBABLE))
+			blocker.set_density(FALSE)
+			climbed += blocker
+	var/moved = body.Move(onto, get_dir(body, onto))
+	for(var/atom/movable/blocker as anything in climbed)
+		if(!QDELETED(blocker))
+			blocker.set_density(TRUE)
+	if(!moved || get_turf(body) != onto)
+		return
+	var/atom/first = length(climbed) ? climbed[1] : onto
+	body.visible_message(span_notice("[body] climbs onto [first]."))
+	log_activity("Climbed over [first] at [get_area_name(onto, TRUE)].")
+	obstruction_cleared()
+
+/// Starts taking something apart with tools, the way an engineer clears a table or a barricade
+/datum/amas_brain/proc/start_taking_apart(atom/movable/blocker)
+	if(!isstructure(blocker) || istype(blocker, /obj/structure/closet))
+		return FALSE
+	hold_tool(istype(blocker, /obj/structure/barricade) || istype(blocker, /obj/structure/girder) ? /obj/item/weldingtool : /obj/item/wrench)
+	body.visible_message(span_notice("[body] starts taking [blocker] apart."))
+	playsound(blocker, 'sound/items/tools/ratchet.ogg', 50, TRUE)
+	obstruction_work_until = world.time + AMAS_OBSTRUCTION_WORK_TIME
+	return TRUE
+
+/// Finishes the work started on a blocker
+/datum/amas_brain/proc/finish_obstruction_work(atom/movable/blocker)
+	// A breaching charge does its own work: nothing to finish by hand
+	if(!(obstruction_skills & AMAS_CLEAR_DECONSTRUCT) || isturf(blocker))
+		return
+	if(QDELETED(blocker) || !body.Adjacent(blocker))
+		return
+	var/obj/structure/thing = blocker
+	if(!istype(thing))
+		return
+	body.visible_message(span_notice("[body] takes [thing] apart."))
+	log_activity("Took [thing] apart to get past at [get_area_name(thing, TRUE)].")
+	log_game("AMAS: [body.real_name] took [thing] apart to clear a way at [AREACOORD(thing)].")
+	thing.deconstruct(TRUE)
+
+/**
+ * Security's last resort for a barricaded way: a breaching charge. Only when cleared to, which means we are after
+ * someone wanted (see breach_authorized()), only once nothing cheaper got us past, and only where the blast cannot open the
+ * station to space or catch a bystander. A wall or window comes down only for a suspect with the stars, never just
+ * for the alert level: see may_breach_walls_for(). The suspect may stand by the wall and catch the bang.
+ */
+/datum/amas_brain/proc/plant_breaching_charge(atom/movable/blocker)
+	var/obj/item/breaching_charge/charge = locate() in body.get_all_contents()
+	var/mob/living/quarry = obstruction_for?.resolve()
+	if(isnull(charge) || !charge.allowed(body) || !breach_authorized() || !amas_safe_to_breach(obstruction, body, quarry))
+		return FALSE
+	var/station_part = isturf(blocker) || amas_breachable_pane(blocker)
+	if(station_part && !may_breach_walls_for(quarry))
+		return FALSE
+	charge.plant(obstruction, body)
+	log_activity("Planted a breaching charge on [blocker] at [get_area_name(obstruction, TRUE)].")
+	if(station_part)
+		log_game("AMAS: [body.real_name] breached [blocker] at [AREACOORD(obstruction)] to reach [key_name(quarry)].")
+	obstruction_work_until = world.time + charge.fuse + 1 SECONDS
+	// Stand back from the blast
+	var/turf/back = get_step_away(body, obstruction)
+	if(back)
+		body.Move(back, get_dir(body, back))
+	return TRUE
+
+/**
+ * Whether we may blow something in the way. Only on a live response: the way has to lead to a person we are after.
+ * Three stars clears it at any alert. At red alert or higher, any wanted person does. Walking a beat, heading for a
+ * job or hauling someone to the brig never does, however high the alert.
+ */
+/datum/amas_brain/proc/breach_authorized()
+	var/mob/living/quarry = obstruction_for?.resolve()
+	if(!istype(quarry) || quarry == body)
+		return FALSE
+	var/stars = SSamas.stars_on(quarry)
+	if(stars >= AMAS_BREACH_STARS)
+		return TRUE
+	return stars > 0 && SSsecurity_level.get_current_level_as_number() >= SEC_LEVEL_RED
+
+/// Whether a blast on a tile would hurt no bystander and let out no air. The one we are after does not count as a bystander.
+/proc/amas_safe_to_breach(turf/spot, mob/living/planter, mob/living/quarry)
+	if(!amas_breach_opens_nothing(spot))
+		return FALSE
+	for(var/turf/near as anything in RANGE_TURFS(1, spot))
+		for(var/mob/living/person in near)
+			if(person != planter && person != quarry && person.stat != DEAD)
+				return FALSE
+	return TRUE
+
+/// Asks engineering over the radio to clear what we cannot, once per blockage
+/datum/amas_brain/proc/ask_for_clearing(atom/movable/blocker)
+	var/when = SSamas.obstruction_requests[obstruction]
+	if(when && world.time < when + AMAS_OBSTRUCTION_RETRY)
+		return
+	SSamas.obstruction_requests[obstruction] = world.time
+	SSamas.dispatch_radio(body, "[blocker] blocking the way at [get_area_name(obstruction, TRUE)]. Requesting engineering to clear it.", RADIO_CHANNEL_ENGINEERING)
+	log_activity("Asked engineering to clear [blocker] at [get_area_name(obstruction, TRUE)].")
+
+/datum/amas_brain/proc/obstruction_cleared()
+	var/atom/heading_for = obstruction_for?.resolve()
+	log_activity("The way through [get_area_name(obstruction, TRUE)] is clear.")
+	SSamas.obstruction_requests -= obstruction
+	obstruction = null
+	obstruction_for = null
+	obstruction_from = null
+	obstruction_work_until = 0
+	climbing_onto = null
+	// The way changed: forget the failures that came from it and plan a new route
+	if(heading_for)
+		unreachable -= REF(heading_for)
+	stop_moving()
+
+/datum/amas_brain/proc/drop_obstruction(reason)
+	climbing_onto = null
+	obstruction_failed[amas_obstruction_signature(obstruction)] = world.time + AMAS_OBSTRUCTION_RETRY
+	log_activity("Left the blockage at [get_area_name(obstruction, TRUE)]: [reason].")
+	var/atom/heading_for = obstruction_for?.resolve()
+	obstruction = null
+	obstruction_for = null
+	obstruction_from = null
+	obstruction_work_until = 0
+	stop_moving()
+	if(heading_for)
+		give_up(heading_for)
+
+/// Engineering clears what other units asked it to
+/datum/amas_task/clear_obstruction
+	name = "Clearing a blocked way"
+	work_time = AMAS_OBSTRUCTION_WORK_TIME
+
+/datum/amas_task/clear_obstruction/get_candidates()
+	return SSamas.obstruction_requests
+
+/datum/amas_task/clear_obstruction/needs_job(turf/spot)
+	if(!length(amas_obstructions_on(spot)))
+		SSamas.obstruction_requests -= spot
+		return FALSE
+	return TRUE
+
+/datum/amas_task/clear_obstruction/describe()
+	return "clearing a blocked way in [get_area_name(target, TRUE)]"
+
+/datum/amas_task/clear_obstruction/start_job(mob/living/worker)
+	var/list/blockers = amas_obstructions_on(target)
+	if(length(blockers))
+		worker.visible_message(span_notice("[worker] starts clearing [blockers[1]] out of the way."))
+
+/datum/amas_task/clear_obstruction/do_job(mob/living/worker)
+	var/turf/spot = target
+	for(var/atom/movable/blocker as anything in amas_obstructions_on(spot))
+		if(isstructure(blocker) && !istype(blocker, /obj/structure/closet))
+			var/obj/structure/thing = blocker
+			thing.deconstruct(TRUE)
+			continue
+		for(var/turf/aside as anything in RANGE_TURFS(1, spot))
+			if(aside != spot && isopenturf(aside) && !isspaceturf(aside) && !aside.is_blocked_turf() && blocker.Move(aside, get_dir(spot, aside)))
+				break
+	if(!length(amas_obstructions_on(spot)))
+		SSamas.obstruction_requests -= spot
+		brain.log_activity("Cleared the blocked way in [get_area_name(spot, TRUE)].")
+		log_game("AMAS: [worker.real_name] cleared a blocked way at [AREACOORD(spot)].")
+
+/**
+ * A breaching charge: a small orange shaped charge. It knocks a hole through a plain wall, a plain window or a grille,
+ * and takes apart barricades, tables, crates and the like, on one tile. It leaves reinforced walls, machines and people
+ * alone, past a bang for anyone right next to it.
+ *
+ * Security carries a few. Anyone can print one once security research is in, but only a security ID arms it, and its
+ * interlock will not fire where the hole would let air out.
+ */
+/obj/item/breaching_charge
+	name = "S-4 charge"
+	desc = "A safety-orange charge colloquially dubbed \"Sec-Four\" by Nanotrasen security personnel and designed with minimum corporate liability in mind. A little bulkier and weaker than its illicit counterparts, it requires security access to arm. All usage is logged by Nanotrasen."
+	icon = 'modular_~maverick/icons/obj/weapons/breaching_charge.dmi'
+	icon_state = "charge"
+	inhand_icon_state = "breaching_charge"
+	lefthand_file = 'modular_~maverick/icons/mob/inhands/weapons/breaching_charge_lefthand.dmi'
+	righthand_file = 'modular_~maverick/icons/mob/inhands/weapons/breaching_charge_righthand.dmi'
+	w_class = WEIGHT_CLASS_NORMAL
+	req_access = list(ACCESS_SECURITY)
+	custom_materials = list(/datum/material/plasma = SHEET_MATERIAL_AMOUNT, /datum/material/titanium = HALF_SHEET_MATERIAL_AMOUNT)
+	verb_say = "beeps"
+	verb_ask = "beeps"
+	verb_exclaim = "beeps"
+	verb_yell = "beeps"
+	/// How long from planting to the blast
+	var/fuse = 5 SECONDS
+	/// The tile the blast is aimed at. A charge on a wall or window sits on the tile in front of it.
+	var/turf/breach_spot
+
+/obj/item/breaching_charge/examine(mob/user)
+	. = ..()
+	. += span_notice("A conspicuous sticker depicts a table contained within a not allowed symbol.")
+	. += span_notice("You know what they say. If there's a sign, there's a story.")
+
+/obj/item/breaching_charge/Destroy()
+	breach_spot = null
+	return ..()
+
+/obj/item/breaching_charge/interact_with_atom(atom/interacting_with, mob/living/user, list/modifiers)
+	var/turf/spot = get_turf(interacting_with)
+	if(isnull(spot) || !user.Adjacent(spot) || !length(amas_breach_targets(spot)))
+		return NONE
+	if(!allowed(user))
+		balloon_alert(user, "needs security access!")
+		return ITEM_INTERACT_BLOCKING
+	if(!amas_breach_opens_nothing(spot))
+		balloon_alert(user, "vacuum behind it!")
+		return ITEM_INTERACT_BLOCKING
+	plant(spot, user)
+	return ITEM_INTERACT_SUCCESS
+
+/// Sets the charge down at a tile and lights the fuse. A wall or window gets the charge stuck to it from the planter's side.
+/obj/item/breaching_charge/proc/plant(turf/spot, mob/living/user)
+	breach_spot = spot
+	var/turf/set_on = spot
+	if(user && (isclosedturf(spot) || spot.is_blocked_turf(exclude_mobs = TRUE)))
+		set_on = get_turf(user)
+	if(user)
+		user.temporarilyRemoveItemFromInventory(src)
+		user.visible_message(span_warning("[user] plants [src] on [isclosedturf(spot) ? spot : "[get_area_name(spot)]"]!"))
+		log_bomber(user, "planted", src, "at [AREACOORD(spot)]")
+		report_arming(user, spot)
+	forceMove(set_on)
+	anchored = TRUE
+	if(set_on != spot)
+		var/facing = get_dir(set_on, spot)
+		pixel_x = (facing & EAST) ? 12 : ((facing & WEST) ? -12 : 0)
+		pixel_y = (facing & NORTH) ? 12 : ((facing & SOUTH) ? -12 : 0)
+	icon_state = "charge_planted"
+	playsound(src, 'sound/items/weapons/armbomb.ogg', 50, TRUE)
+	addtimer(CALLBACK(src, PROC_REF(detonate)), fuse)
+
+/// Logs the arming with Nanotrasen: the charge beeps on the security channel what it is on, who armed it and when it goes
+/obj/item/breaching_charge/proc/report_arming(mob/living/user, turf/spot)
+	var/who = user.name
+	if(ishuman(user))
+		var/mob/living/carbon/human/person = user
+		who = person.get_authentification_name()
+	var/list/targets = amas_breach_targets(spot)
+	var/atom/on = length(targets) ? targets[1] : spot
+	SSamas.security_radio(src, "Charge planted on \the [on] by [who]. Detonation in [round(fuse / (1 SECONDS))] seconds. Please stand clear.")
+
+/obj/item/breaching_charge/proc/detonate()
+	var/turf/spot = breach_spot || get_turf(src)
+	if(spot)
+		playsound(spot, 'sound/effects/explosion/explosion1.ogg', 60, TRUE)
+		new /obj/effect/temp_visual/explosion/fast(spot)
+		// The interlock: if the air around the target went bad since it was planted, it only goes bang
+		if(amas_breach_opens_nothing(spot))
+			for(var/atom/thing as anything in amas_breach_targets(spot))
+				if(iswallturf(thing))
+					var/turf/closed/wall/wall = thing
+					wall.dismantle_wall(devastated = TRUE)
+				else if(isobj(thing))
+					var/obj/blasted = thing
+					blasted.deconstruct(FALSE)
+		for(var/mob/living/person in range(1, spot))
+			person.soundbang_act(1, 0, 1, 0)
+	qdel(src)
+
+/datum/design/breaching_charge
+	name = "S-4 Charge"
+	desc = "A safety-orange breaching charge for plain walls, windows and barricades. Only a security ID arms it."
+	build_type = PROTOLATHE
+	materials = list(/datum/material/plasma = SHEET_MATERIAL_AMOUNT, /datum/material/titanium = HALF_SHEET_MATERIAL_AMOUNT)
+	build_path = /obj/item/breaching_charge
+	category = list(
+		RND_CATEGORY_WEAPONS + RND_SUBCATEGORY_WEAPONS_MELEE
+	)
+	departmental_flags = DEPARTMENT_BITFLAG_SECURITY
+
+/datum/techweb_node/riot_supression/New()
+	unlocked_designs += /datum/design/breaching_charge
+	return ..()
+
+/// A satchel of S-4 charges, as cargo sells it
+/obj/item/storage/backpack/satchel/eng/breaching_charges
+	name = "S-4 satchel"
+	desc = "A safety-orange satchel packed with S-4 charges. A form on the flap reminds you that all usage is logged by Nanotrasen."
+
+// Ten charges, like the Syndicate's bag of C-4. The S-4 is bulkier, so this satchel holds more than most.
+/obj/item/storage/backpack/satchel/eng/breaching_charges/Initialize(mapload)
+	. = ..()
+	atom_storage.max_total_storage = max(atom_storage.max_total_storage, WEIGHT_CLASS_NORMAL * 10)
+
+/obj/item/storage/backpack/satchel/eng/breaching_charges/PopulateContents()
+	for(var/i in 1 to 10)
+		new /obj/item/breaching_charge(src)
+
+// Priced like the Syndicate's bag of ten C-4: 5 telecrystals, where 3 telecrystals buy a briefcase of 5000 credits
+/datum/supply_pack/security/armory/breaching_charges
+	name = "S-4 Charge Satchel"
+	desc = "Contains a satchel of ten S-4 charges for breaching plain walls, windows and barricades. Each needs security access to arm."
+	cost = CARGO_CRATE_VALUE * 42
+	contains = list(/obj/item/storage/backpack/satchel/eng/breaching_charges)
+	crate_name = "S-4 charge crate"

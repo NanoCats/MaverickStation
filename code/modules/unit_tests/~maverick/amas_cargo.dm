@@ -1,0 +1,367 @@
+/// The cargo automaton drags a departmental crate to a free MULEbot, loads it and sends it off
+/datum/unit_test/amas_cargo
+
+/datum/unit_test/amas_cargo/Run()
+	var/area/storage = GLOB.areas_by_type[/area/station/cargo/storage]
+	if(isnull(storage))
+		TEST_NOTICE(src, "This map has no cargo storage, so there is nothing to test.")
+		return
+	// Three free floor tiles in a row: automaton, crate, MULE
+	var/turf/automaton_spot
+	var/turf/crate_spot
+	var/turf/mule_spot
+	for(var/turf/open/floor/spot in storage.get_turfs_by_zlevel(storage.z))
+		var/turf/open/floor/next = get_step(spot, EAST)
+		var/turf/open/floor/last = get_step(next, EAST)
+		if(!istype(next) || !istype(last) || get_area(next) != storage || get_area(last) != storage)
+			continue
+		if(spot.is_blocked_turf(exclude_mobs = TRUE) || next.is_blocked_turf(exclude_mobs = TRUE) || last.is_blocked_turf(exclude_mobs = TRUE))
+			continue
+		if((locate(/obj/structure) in spot) || (locate(/obj/structure) in next) || (locate(/obj/structure) in last))
+			continue
+		automaton_spot = spot
+		crate_spot = next
+		mule_spot = last
+		break
+	TEST_ASSERT_NOTNULL(automaton_spot, "No free row of three tiles in cargo storage.")
+
+	var/goal = /area/station/medical/medbay
+	var/datum/supply_pack/pack = SSshuttle.supply_packs[/datum/supply_pack/medical/medipen_variety]
+	var/datum/supply_order/order = new(pack, "Tester", "Medical Doctor", null, "test", null, goal, manifest_can_fail = FALSE)
+	var/obj/structure/closet/crate/crate = order.generate(crate_spot)
+	allocated += crate
+	qdel(order)
+	TEST_ASSERT(amas_crate_needs_delivery(crate), "A departmental crate in cargo storage does not count as needing delivery.")
+
+	var/mob/living/basic/bot/mulebot/custom/mule = allocate(/mob/living/basic/bot/mulebot/custom, mule_spot)
+	TEST_ASSERT_EQUAL(amas_find_free_mule(crate, null), mule, "The free MULE was not found.")
+	mule.bot_access_flags |= BOT_COVER_EMAGGED
+	TEST_ASSERT(!amas_mule_is_free(mule, null), "An emagged MULE counted as free.")
+	mule.bot_access_flags &= ~BOT_COVER_EMAGGED
+
+	var/datum/job/cargo_tech = SSjob.get_job_type(/datum/job/cargo_technician)
+	var/mob/living/carbon/human/automaton = create_amas_automaton(automaton_spot, cargo_tech)
+	allocated += automaton
+	var/datum/amas_brain/brain = new /datum/amas_brain/cargo(automaton, automaton_spot, null, cargo_tech)
+	var/datum/amas_task/load_mule/task = new(brain)
+	task.crate = crate
+	task.target = crate
+
+	task.do_job(automaton)
+	TEST_ASSERT_EQUAL(automaton.pulling, crate, "The automaton did not start dragging the crate.")
+	TEST_ASSERT_EQUAL(task.target, mule, "The automaton is not heading for the MULE.")
+	TEST_ASSERT_EQUAL(GLOB.amas.reserved_mules[mule], brain, "The MULE was not reserved.")
+	TEST_ASSERT(!amas_mule_is_free(mule, null), "A reserved MULE counted as free for another automaton.")
+
+	task.do_job(automaton)
+	TEST_ASSERT_EQUAL(mule.load, crate, "The crate was not loaded onto the MULE.")
+	TEST_ASSERT(mule.auto_deliver, "The MULE was not sent off with Auto Deliver.")
+	TEST_ASSERT_EQUAL(mule.mode, BOT_DELIVER, "The MULE is not delivering.")
+	TEST_ASSERT_NULL(GLOB.amas.reserved_mules[mule], "The MULE reservation was not released.")
+	TEST_ASSERT_NULL(automaton.pulling, "The automaton is still dragging something.")
+
+	mule.bot_reset()
+	mule.unload(0)
+	qdel(task)
+	qdel(brain)
+
+	var/obj/item/storage/lockbox/order/order_case = allocate(/obj/item/storage/lockbox/order, crate_spot)
+	TEST_ASSERT(order_case in GLOB.amas.private_orders, "A private order lockbox is not tracked.")
+
+/// The cargo automaton approves the crew's requests it can pay for, and works out when to call or send the supply shuttle
+/datum/unit_test/amas_cargo_console
+
+/datum/unit_test/amas_cargo_console/Run()
+	var/obj/machinery/computer/cargo/console
+	for(var/obj/machinery/computer/cargo/candidate as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/computer/cargo))
+		if(candidate.can_send && candidate.can_approve_requests && is_station_level(candidate.z))
+			console = candidate
+			break
+	if(isnull(console) || isnull(SSshuttle.supply))
+		return
+	var/list/old_requests = SSshuttle.request_list.Copy()
+	var/list/old_shopping = SSshuttle.shopping_list.Copy()
+	var/old_blocked = SSshuttle.supply_blocked
+	var/datum/bank_account/budget = SSeconomy.get_dep_account(ACCOUNT_CAR)
+	var/old_budget = budget.account_balance
+	SSshuttle.request_list.Cut()
+	SSshuttle.shopping_list.Cut()
+	budget.account_balance = 100000
+
+	var/datum/supply_pack/pack = SSshuttle.supply_packs[/datum/supply_pack/medical/medipen_variety]
+	var/datum/supply_order/request = new(pack, "Request Tester", "Assistant", null, "test")
+	var/datum/bank_account/broke = new("Broke Tester", player_account = FALSE)
+	broke.account_balance = 0
+	var/datum/supply_order/unpaid = new(pack, "Broke Tester", "Assistant", null, "test", broke)
+	SSshuttle.request_list += request
+	SSshuttle.request_list += unpaid
+	TEST_ASSERT(amas_request_approvable(request), "A request the cargo budget covers was not approvable.")
+	TEST_ASSERT(!amas_request_approvable(unpaid), "A private request its buyer cannot pay for was approvable.")
+
+	var/datum/job/cargo_tech = SSjob.get_job_type(/datum/job/cargo_technician)
+	var/mob/living/carbon/human/automaton = create_amas_automaton(get_step(console, SOUTH) || run_loc_floor_bottom_left, cargo_tech)
+	allocated += automaton
+	var/datum/amas_brain/brain = new /datum/amas_brain/cargo(automaton, get_turf(automaton), null, cargo_tech)
+	brain.paused = TRUE
+	var/datum/amas_task/run_supply_console/task = new(brain)
+	TEST_ASSERT(console in task.get_candidates(), "The supply console was not a candidate with requests waiting.")
+	TEST_ASSERT(task.needs_job(console), "The cargo automaton saw nothing to do at the console with a request waiting.")
+
+	// Held at CentCom, so the shuttle goes nowhere during the test
+	SSshuttle.supply_blocked = TRUE
+	TEST_ASSERT_NULL(amas_supply_shuttle_action(console), "The cargo automaton would move a blocked supply shuttle.")
+	task.target = console
+	task.do_job(automaton)
+	TEST_ASSERT(request in SSshuttle.shopping_list, "The request was not approved.")
+	TEST_ASSERT(unpaid in SSshuttle.request_list, "A request nobody can pay for was approved.")
+	TEST_ASSERT(!(unpaid in SSshuttle.shopping_list), "A request nobody can pay for went on the order.")
+
+	SSshuttle.supply_blocked = FALSE
+	if(SSshuttle.supply.mode == SHUTTLE_IDLE && SSshuttle.supply.canMove())
+		var/expected = amas_supply_shuttle_home(console) ? (length(amas_supply_shuttle_cargo()) ? null : "send") : "call"
+		TEST_ASSERT_EQUAL(amas_supply_shuttle_action(console), expected, "The cargo automaton would do the wrong thing with the supply shuttle.")
+		SSshuttle.shopping_list.Cut()
+		TEST_ASSERT_NULL(amas_supply_shuttle_action(console), "The cargo automaton would move the supply shuttle with nothing ordered.")
+
+	qdel(task)
+	SSshuttle.request_list = old_requests
+	SSshuttle.shopping_list = old_shopping
+	SSshuttle.supply_blocked = old_blocked
+	budget.account_balance = old_budget
+
+/**
+ * A delivery is only done when the crate sits in its room. A MULE that stops with the crate still aboard leaves it
+ * stranded, a cargo automaton takes it off and brings it back, and the crate arriving in its room closes the ledger.
+ */
+/datum/unit_test/amas_cargo_delivery_lifecycle
+
+/datum/unit_test/amas_cargo_delivery_lifecycle/Run()
+	var/area/storage = GLOB.areas_by_type[/area/station/cargo/storage]
+	var/area/medbay = GLOB.areas_by_type[/area/station/medical/medbay]
+	if(isnull(storage) || isnull(medbay))
+		TEST_NOTICE(src, "This map has no cargo storage or medbay, so there is nothing to test.")
+		return
+	var/turf/automaton_spot
+	var/turf/crate_spot
+	var/turf/mule_spot
+	for(var/turf/open/floor/spot in storage.get_turfs_by_zlevel(storage.z))
+		var/turf/open/floor/next = get_step(spot, EAST)
+		var/turf/open/floor/last = get_step(next, EAST)
+		if(!istype(next) || !istype(last) || get_area(next) != storage || get_area(last) != storage)
+			continue
+		if(spot.is_blocked_turf(exclude_mobs = TRUE) || next.is_blocked_turf(exclude_mobs = TRUE) || last.is_blocked_turf(exclude_mobs = TRUE))
+			continue
+		if((locate(/obj/structure) in spot) || (locate(/obj/structure) in next) || (locate(/obj/structure) in last))
+			continue
+		automaton_spot = spot
+		crate_spot = next
+		mule_spot = last
+		break
+	TEST_ASSERT_NOTNULL(automaton_spot, "No free row of three tiles in cargo storage.")
+	GLOB.amas.deliveries.Cut()
+
+	var/datum/supply_pack/pack = SSshuttle.supply_packs[/datum/supply_pack/medical/medipen_variety]
+	var/datum/supply_order/order = new(pack, "Tester", "Medical Doctor", null, "test", null, /area/station/medical/medbay, manifest_can_fail = FALSE)
+	var/obj/structure/closet/crate/crate = order.generate(crate_spot)
+	allocated += crate
+	qdel(order)
+	var/mob/living/basic/bot/mulebot/custom/mule = allocate(/mob/living/basic/bot/mulebot/custom, mule_spot)
+	mule.load(crate)
+	mule.bot_control("auto_deliver", null)
+	TEST_ASSERT(mule.auto_deliver, "The test MULE did not start delivering.")
+	amas_delivery_sent(crate, mule)
+	var/datum/amas_delivery/entry = amas_delivery_of(crate)
+	TEST_ASSERT_NOTNULL(entry, "Sending a crate on a MULE did not open a delivery.")
+	amas_check_deliveries(force = TRUE)
+	TEST_ASSERT_EQUAL(entry.state, AMAS_DELIVERY_SENT, "A crate on a MULE still on its way counted as astray.")
+
+	// The MULE stops with the crate still aboard: handing it over did not deliver it
+	mule.bot_reset()
+	TEST_ASSERT_EQUAL(mule.load, crate, "The MULE dropped the crate when it stopped.")
+	amas_check_deliveries(force = TRUE)
+	TEST_ASSERT_EQUAL(entry.state, AMAS_DELIVERY_STRANDED, "A crate left on a stopped MULE was not noticed.")
+
+	var/datum/job/cargo_tech = SSjob.get_job_type(/datum/job/cargo_technician)
+	var/mob/living/carbon/human/automaton = create_amas_automaton(automaton_spot, cargo_tech)
+	allocated += automaton
+	var/datum/amas_brain/cargo/brain = new(automaton, automaton_spot, null, cargo_tech)
+	brain.paused = TRUE
+	var/datum/amas_task/recover_delivery/task = new(brain)
+	TEST_ASSERT(task.needs_job(crate), "A stranded crate on a stopped MULE does not need recovering.")
+	TEST_ASSERT(crate in task.get_candidates(), "A stranded crate is not on the recovery list.")
+	task.crate = crate
+	task.target = mule
+	task.do_job(automaton)
+	TEST_ASSERT_NULL(mule.load, "The automaton did not take the crate off the MULE.")
+	TEST_ASSERT_EQUAL(automaton.pulling, crate, "The automaton is not dragging the stranded crate.")
+	var/turf/destination = task.target
+	TEST_ASSERT(isturf(destination), "The automaton has nowhere to take the stranded crate.")
+	automaton.forceMove(get_step(destination, WEST) || destination)
+	task.do_job(automaton)
+	TEST_ASSERT_EQUAL(entry.state, AMAS_DELIVERY_SENT, "A recovered crate was not put back in line for a MULE.")
+	TEST_ASSERT(load_mule_wants(brain, crate), "The MULE loader will not send the recovered crate again.")
+
+	// Arrival closes it
+	var/turf/medbay_floor
+	for(var/turf/open/floor/spot in medbay.get_turfs_by_zlevel(medbay.z))
+		if(!spot.is_blocked_turf(exclude_mobs = TRUE))
+			medbay_floor = spot
+			break
+	crate.forceMove(medbay_floor)
+	amas_check_deliveries(force = TRUE)
+	TEST_ASSERT_NULL(amas_delivery_of(crate), "A crate in its room did not close its delivery.")
+	qdel(task)
+
+	// Emptied, it goes back for export once it has sat a while
+	crate.open(automaton, force = TRUE)
+	TEST_ASSERT(!amas_crate_empty(crate), "An open crate with its medipens beside it counts as empty.")
+	// Medbay takes its things, and only the crate and its manifest are left
+	for(var/obj/item/taken in get_turf(crate))
+		if(!istype(taken, /obj/item/paper/fluff/jobs/cargo/manifest))
+			qdel(taken)
+	TEST_ASSERT(amas_crate_empty(crate), "An open crate with nothing left beside it did not count as empty.")
+	var/datum/amas_task/export_empty_crate/export = new(brain)
+	TEST_ASSERT(export.needs_job(crate), "An empty shipped crate is not up for export.")
+	qdel(export)
+
+/// Whether the MULE loader would pick a crate up
+/proc/load_mule_wants(datum/amas_brain/brain, obj/structure/closet/crate/crate)
+	var/datum/amas_task/load_mule/loader = new(brain)
+	. = loader.needs_job(crate)
+	qdel(loader)
+
+/// A cargo tech switches on a MULEbot that starts the shift switched off, so crates can ship
+/datum/unit_test/amas_cargo_switches_on_mule
+
+/datum/unit_test/amas_cargo_switches_on_mule/Run()
+	var/mob/living/basic/bot/mulebot/custom/mule
+	for(var/mob/living/basic/bot/mulebot/custom/candidate in GLOB.bots_list)
+		if(amas_in_cargo_bay(candidate))
+			mule = candidate
+			break
+	if(isnull(mule))
+		TEST_NOTICE(src, "This map has no MULEbot in its cargo bay.")
+		return
+	var/was_on = mule.bot_mode_flags & BOT_MODE_ON
+	mule.turn_off()
+	var/datum/job/cargo_job = SSjob.get_job_type(/datum/job/cargo_technician)
+	var/mob/living/carbon/human/tech = create_amas_automaton(run_loc_floor_bottom_left, cargo_job)
+	allocated += tech
+	var/datum/amas_brain/brain = new /datum/amas_brain/cargo(tech, run_loc_floor_bottom_left, null, cargo_job)
+	brain.paused = TRUE
+	var/datum/amas_task/switch_on_mule/switch_on = new(brain)
+	TEST_ASSERT(switch_on.needs_job(mule), "A cargo tech would leave a MULEbot in the bay switched off.")
+	switch_on.target = mule
+	switch_on.do_job(tech)
+	TEST_ASSERT(mule.bot_mode_flags & BOT_MODE_ON, "The cargo tech did not switch the MULEbot on.")
+	TEST_ASSERT(!switch_on.needs_job(mule), "A cargo tech would switch on a MULEbot that is already on.")
+	if(!was_on)
+		mule.turn_off()
+	qdel(switch_on)
+	qdel(brain)
+
+/// The cargo cyborg comes as a cargo model and does the cargo work it has the hands for
+/datum/unit_test/amas_cargo_unit
+
+/datum/unit_test/amas_cargo_unit/Run()
+	var/mob/living/silicon/robot/unit = allocate(/mob/living/silicon/robot/model/cargo, run_loc_floor_bottom_left)
+	sleep(1)
+	TEST_ASSERT(istype(unit.model, /obj/item/robot_model/cargo), "The cargo cyborg came as [unit.model?.type], not a cargo model.")
+	var/datum/amas_brain/cargo/unit/brain = new(unit, run_loc_floor_bottom_left, null)
+	brain.paused = TRUE
+	TEST_ASSERT(!(/datum/amas_task/private_order_to_lobby in brain.task_types), "The cargo cyborg tries to carry lockboxes it has no hands for.")
+	TEST_ASSERT(/datum/amas_task/load_mule in brain.task_types, "The cargo cyborg does not load MULEs.")
+	var/datum/amas_watchdog/logistics/logistics = SSamas.watchdogs[/datum/amas_watchdog/logistics]
+	TEST_ASSERT_EQUAL(logistics.dispatch_unit_model, /mob/living/silicon/robot/model/cargo, "Logistics never sends a cargo cyborg.")
+	qdel(brain)
+
+/// An open crate with someone's gear on its tile is not empty: closing it would sweep the gear up and sell it
+/datum/unit_test/amas_cargo_open_crate_gear
+
+/datum/unit_test/amas_cargo_open_crate_gear/Run()
+	var/obj/structure/closet/crate/crate = allocate(/obj/structure/closet/crate, run_loc_floor_bottom_left)
+	crate.open()
+	TEST_ASSERT(amas_crate_empty(crate), "An open crate on a clear tile does not count as empty.")
+	var/obj/item/crowbar/gear = allocate(/obj/item/crowbar, run_loc_floor_bottom_left)
+	TEST_ASSERT(!amas_crate_empty(crate), "An open crate with gear on its tile counts as empty.")
+
+	// The gear turns up after the crate was picked: closing it sweeps the gear in, so the tech opens it again and leaves it
+	var/mob/living/carbon/human/tech = create_amas_automaton(run_loc_floor_bottom_left, SSjob.get_job_type(/datum/job/cargo_technician))
+	allocated += tech
+	var/datum/amas_brain/cargo/brain = new(tech, run_loc_floor_bottom_left, null)
+	brain.paused = TRUE
+	var/datum/amas_task/export_empty_crate/task = new(brain)
+	task.crate = crate
+	task.target = crate
+	task.do_job(tech)
+	TEST_ASSERT(crate.opened, "The tech closed the crate on the gear and kept it closed.")
+	TEST_ASSERT_EQUAL(gear.loc, run_loc_floor_bottom_left, "The gear ended up in the crate.")
+	TEST_ASSERT(tech.pulling != crate, "The tech took the crate away with the gear.")
+	TEST_ASSERT_NULL(task.target, "The tech carried on with the export.")
+
+	// Something put in on the way stops it short of the shuttle
+	qdel(gear)
+	crate.close()
+	new /obj/item/wrench(crate)
+	TEST_ASSERT(!amas_crate_empty(crate), "A closed crate with a wrench inside counts as empty.")
+	qdel(task)
+	qdel(brain)
+
+/// An order bought with an account cannot be sold until its buyer opens it, and can afterwards
+/datum/unit_test/amas_unopened_orders
+
+/datum/unit_test/amas_unopened_orders/Run()
+	var/datum/bank_account/account = new("Test Buyer", SSjob.get_job_type(/datum/job/assistant), 1, FALSE)
+	var/obj/item/storage/lockbox/order/box = allocate(/obj/item/storage/lockbox/order, run_loc_floor_bottom_left, account)
+	TEST_ASSERT(HAS_TRAIT(box, TRAIT_BANNED_FROM_CARGO_SHUTTLE), "An unopened order lockbox can go on the cargo shuttle.")
+	if(!box.atom_storage.locked)
+		box.atom_storage.set_locked(STORAGE_FULLY_LOCKED)
+	box.toggle_locked(null)
+	TEST_ASSERT(!HAS_TRAIT(box, TRAIT_BANNED_FROM_CARGO_SHUTTLE), "An unlocked order lockbox still cannot be sold.")
+
+	var/obj/structure/closet/crate/crate = allocate(/obj/structure/closet/crate, run_loc_floor_bottom_left)
+	crate.AddComponent(/datum/component/locked_to_account, account)
+	TEST_ASSERT(HAS_TRAIT(crate, TRAIT_BANNED_FROM_CARGO_SHUTTLE), "An unopened crate order can go on the cargo shuttle.")
+	TEST_ASSERT(!amas_crate_empty(crate), "AMAS would export an unopened crate order.")
+	// Everyone stands beside the crate, not on it, so closing it does not sweep them in
+	var/turf/beside = get_step(run_loc_floor_bottom_left, EAST)
+	var/mob/living/carbon/human/consistent/stranger = allocate(/mob/living/carbon/human/consistent, beside)
+	crate.open(stranger, force = TRUE)
+	TEST_ASSERT(HAS_TRAIT(crate, TRAIT_BANNED_FROM_CARGO_SHUTTLE), "Someone other than the buyer opening the crate made it sellable.")
+	crate.close()
+	TEST_ASSERT(!crate.opened, "The crate would not close again for the test.")
+	var/mob/living/carbon/human/consistent/buyer = allocate(/mob/living/carbon/human/consistent, beside)
+	var/obj/item/card/id/advanced/card = allocate(/obj/item/card/id/advanced)
+	card.registered_account = account
+	buyer.put_in_hands(card)
+	crate.open(buyer)
+	TEST_ASSERT(crate.opened, "The buyer could not open their own crate.")
+	TEST_ASSERT(!HAS_TRAIT(crate, TRAIT_BANNED_FROM_CARGO_SHUTTLE), "The crate still cannot be sold after its buyer opened it. Lock still on: [!!crate.GetComponent(/datum/component/locked_to_account)]. Sources: [json_encode(GET_TRAIT_SOURCES(crate, TRAIT_BANNED_FROM_CARGO_SHUTTLE))]")
+
+/// Cargo opens a mail crate and loads its letters into the mail sorter
+/datum/unit_test/amas_cargo_sorts_mail
+
+/datum/unit_test/amas_cargo_sorts_mail/Run()
+	var/turf/sorter_spot = locate(run_loc_floor_bottom_left.x + 3, run_loc_floor_bottom_left.y, run_loc_floor_bottom_left.z)
+	var/obj/machinery/mailsorter/sorter = allocate(/obj/machinery/mailsorter, sorter_spot)
+	var/obj/structure/closet/crate/mail/crate = allocate(/obj/structure/closet/crate/mail, run_loc_floor_bottom_left)
+	for(var/i in 1 to 3)
+		new /obj/item/mail(crate)
+	// The unit stands beside the crate, the way it walks up to one
+	var/turf/beside = locate(run_loc_floor_bottom_left.x + 1, run_loc_floor_bottom_left.y, run_loc_floor_bottom_left.z)
+	var/mob/living/silicon/robot/unit = allocate(/mob/living/silicon/robot/model/cargo, beside)
+	sleep(1)
+	var/datum/amas_brain/cargo/unit/brain = new(unit, beside, null)
+	brain.paused = TRUE
+	var/datum/amas_task/sort_mail/task = new(brain)
+	TEST_ASSERT_EQUAL(amas_mail_sorter(unit.z), sorter, "The unit does not see the mail sorter.")
+	TEST_ASSERT(task.needs_job(crate), "A mail crate full of letters does not need sorting.")
+	task.target = crate
+	task.do_job(unit)
+	TEST_ASSERT(crate.opened, "The unit did not open the mail crate.")
+	TEST_ASSERT_EQUAL(task.target, sorter, "The unit does not take the letters to the sorter.")
+	task.do_job(unit)
+	TEST_ASSERT_EQUAL(length(sorter.mail_list), 3, "Not every letter went into the sorter.")
+	TEST_ASSERT(!task.needs_job(crate), "An emptied mail crate still needs sorting.")
+	qdel(task)
+	qdel(brain)

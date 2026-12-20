@@ -76,7 +76,7 @@
 		to_chat(user, span_notice("You inject [affected_mob] with [src]."))
 		if(!stealthy)
 			playsound(affected_mob, 'sound/items/hypospray.ogg', 50, TRUE)
-		var/fraction = min(amount_per_transfer_from_this/reagents.total_volume, 1)
+		var/fraction = reagents.total_volume ? min(amount_per_transfer_from_this/reagents.total_volume, 1) : 0 // MAVERICK EDIT - an empty injector divided by zero
 
 
 		if(affected_mob.reagents)

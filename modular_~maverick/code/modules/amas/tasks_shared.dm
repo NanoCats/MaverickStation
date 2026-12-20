@@ -59,16 +59,56 @@
 /datum/amas_task/patrol/describe()
 	return "walking a patrol through [get_area_name(target, TRUE)]"
 
-/// The station area types this body walks through when it has nothing to do: halls, common rooms and its own department
+/datum/amas_task/patrol/brief()
+	return "Patrolling ([get_area_name(target, TRUE)])"
+
+/**
+ * The station area types this body walks through when it has nothing to do: its work site if it has one, otherwise
+ * its own department. A unit whose job takes it around the station, like security or a janitor, walks the halls and
+ * common rooms too. Everyone else stays at their workplace between jobs, the way a botanist stays in hydroponics.
+ * Abandoned rooms are nobody's workplace.
+ */
 /datum/amas_brain/proc/get_patrol_area_types()
-	var/list/roots = list(/area/station/hallway, /area/station/commons) + amas_department_area_roots(department)
+	if(length(work_site_roots))
+		var/list/site_areas = amas_station_areas_under(work_site_roots)
+		if(length(site_areas))
+			return site_areas
+	var/list/roots = amas_department_area_roots(department)
+	if(roams || !length(roots))
+		roots = roots + list(/area/station/hallway, /area/station/commons)
 	var/list/patrol_area_types = list()
 	for(var/area_type in GLOB.the_station_areas)
+		if(amas_abandoned_area(area_type))
+			continue
 		for(var/root in roots)
 			if(ispath(area_type, root))
 				patrol_area_types += area_type
 				break
 	return patrol_area_types
+
+/// Whether a station area is an abandoned room, like the abandoned kitchen: nobody's workplace, often boarded up
+/proc/amas_abandoned_area(area_type)
+	var/area/room = GLOB.areas_by_type[area_type]
+	return !isnull(room) && findtext(room.name, "abandoned")
+
+/datum/amas_brain
+	/// Set for jobs that take the unit around the station. Others stay at their workplace between jobs.
+	var/roams = FALSE
+
+/datum/amas_brain/security
+	roams = TRUE
+
+/datum/amas_brain/patrol_unit
+	roams = TRUE
+
+/datum/amas_brain/janitor
+	roams = TRUE
+
+/datum/amas_brain/paramedic
+	roams = TRUE
+
+/datum/amas_brain/clown
+	roams = TRUE
 
 /**
  * Walks to an admin's chosen spot and waits there.
@@ -93,6 +133,9 @@
 /datum/amas_task/move_to/describe()
 	return "[arrived ? "holding position" : "walking"] at [get_area_name(target, TRUE)]"
 
+/datum/amas_task/move_to/brief()
+	return "[arrived ? "Holding position" : "Moving"] ([get_area_name(target, TRUE)])"
+
 /**
  * Sends a cyborg to sit in a recharging station until its cell is nearly full.
  *
@@ -101,12 +144,16 @@
 /datum/amas_task/recharge
 	name = "Recharging"
 	continuous = TRUE
+	/// The task only starts when the cell is below this percentage
+	var/start_below = AMAS_RECHARGE_START
 
 /datum/amas_task/recharge/get_candidates()
 	return SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/recharge_station)
 
 /datum/amas_task/recharge/pick_target()
-	if(brain.get_charge_percent() >= AMAS_RECHARGE_START)
+	// Only a body with a cell to charge: an automaton miner has none, and would sit in a charger all shift
+	var/charge = brain.get_charge_percent()
+	if(isnull(charge) || charge >= start_below)
 		return FALSE
 	return ..()
 
@@ -118,7 +165,8 @@
 	return TRUE
 
 /datum/amas_task/recharge/still_needed()
-	return ..() && brain.get_charge_percent() < AMAS_RECHARGE_STOP
+	var/charge = brain.get_charge_percent()
+	return ..() && !isnull(charge) && charge < AMAS_RECHARGE_STOP
 
 /datum/amas_task/recharge/do_job(mob/living/silicon/robot/worker)
 	var/obj/machinery/recharge_station/charger = target
@@ -138,8 +186,13 @@
 /datum/amas_task/recharge/describe()
 	return "recharging at [get_area_name(target, TRUE)]"
 
-/// Cyborgs drop what they are doing to recharge once their cell is nearly flat
+/datum/amas_task/recharge/brief()
+	return "Recharging ([get_area_name(target, TRUE)])"
+
+/// Cyborgs drop what they are doing to recharge once their cell is nearly flat. Every body also keeps an eye out for obvious threats.
 /datum/amas_brain/check_urgent()
+	SSamas.scan_for_threats()
+	check_repairs()
 	if(!iscyborg(body) || istype(current_task, /datum/amas_task/recharge) || current_task?.ordered)
 		return
 	if(!(/datum/amas_task/recharge in task_types))
@@ -152,3 +205,25 @@
 		return
 	log_activity("Cell at [get_charge_percent()]%, dropping work to recharge.")
 	give_task(recharge)
+
+/// Whether this body knows where someone is. Most brains know about everyone; some only find people they can track or see.
+/datum/amas_brain/proc/can_locate(mob/living/person)
+	return TRUE
+
+/// Keeps only the people this body knows the whereabouts of
+/datum/amas_brain/proc/filter_locatable(list/people)
+	var/list/found = list()
+	for(var/mob/living/person as anything in people)
+		if(can_locate(person))
+			found += person
+	return found
+
+/// Every station area type that is one of the given types or under one of them
+/proc/amas_station_areas_under(list/roots)
+	var/list/found = list()
+	for(var/area_type in GLOB.the_station_areas)
+		for(var/root in roots)
+			if(ispath(area_type, root))
+				found += area_type
+				break
+	return found

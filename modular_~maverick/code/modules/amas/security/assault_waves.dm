@@ -1,0 +1,164 @@
+/**
+ * Assault waves: the escalation ladder for someone the station cannot stop.
+ *
+ * Each rung comes only once the one before it is down, so a dangerous suspect keeps meeting heavier help:
+ * 1. Five stars: two station officers in SWAT gear.
+ * 2. Officers down: a Central Command Emergency Response Team, or SolGov Marshals and SWAT, picked on the panel.
+ * 3. Response team down: six stars, and the Justice Enforcer Team, MaxTac, locks on.
+ * 4. MaxTac down: the Deathsquad, as many times a round as the panel allows. After that, MaxTac again.
+ * Every step is announced, so the crew knows a team was lost and that the suspect is extremely dangerous.
+ */
+/datum/amas_wanted
+	/// The highest rung of the ladder sent for this person so far
+	var/wave = AMAS_WAVE_NONE
+	/// Weak references to everyone sent in the current wave
+	var/list/datum/weakref/wave_team = list()
+	/// Whether a response team sent for this person was wiped out. Only then do crimes bring MaxTac.
+	var/response_team_lost = FALSE
+
+/datum/controller/subsystem/amas
+	/// How many Deathsquads a round may see. -1 means no limit, 0 means never.
+	var/deathsquad_limit = 1
+	/// How many Deathsquads were sent this round
+	var/deathsquads_sent = 0
+	/// Who the second rung sends: ERT, SolGov or Random
+	var/second_wave_choice = AMAS_SECOND_WAVE_RANDOM
+
+/// What each wave role wears and what goes before their name
+/datum/amas_globals/var/list/wave_kits = list(
+	AMAS_WAVE_ERT_LEAD = list(/datum/outfit/centcom/ert/commander/alert, "ERT Commander"),
+	AMAS_WAVE_ERT_OFFICER = list(/datum/outfit/centcom/ert/security/alert, "ERT Officer"),
+	AMAS_WAVE_MARSHAL = list(/datum/outfit/request_911/police/amas, "Marshal"),
+	AMAS_WAVE_SWAT = list(/datum/outfit/request_911/condom_destroyer/amas, "SWAT"),
+	AMAS_WAVE_COMMANDO = list(/datum/outfit/centcom/death_commando, "Commando"),
+)
+
+/// Whether anyone in the wave sent for this person can still fight
+/datum/controller/subsystem/amas/proc/wave_standing(datum/amas_wanted/entry)
+	for(var/datum/weakref/member_ref as anything in entry.wave_team)
+		var/mob/living/member = member_ref.resolve()
+		if(QDELETED(member) || member.stat != STABLE)
+			continue
+		var/datum/amas_brain/brain = brain_of(member)
+		if(brain && !brain.leaving)
+			return TRUE
+	return FALSE
+
+/// Checks every wave in the field: one that is all down sends the next rung
+/datum/controller/subsystem/amas/proc/check_waves()
+	for(var/datum/amas_wanted/entry as anything in wanted)
+		if(entry.wave == AMAS_WAVE_NONE || entry.jailed || !entry.active || world.time < entry.next_team_at)
+			continue
+		if(entry.stars < AMAS_STARS_REINFORCEMENTS)
+			continue
+		var/mob/living/person = entry.get_person()
+		if(isnull(person) || amas_is_neutralized(person))
+			continue
+		if(wave_standing(entry))
+			continue
+		escalate_wave(entry)
+
+/// The wave sent for this person is down. Tell the station and send the next one.
+/datum/controller/subsystem/amas/proc/escalate_wave(datum/amas_wanted/entry)
+	var/announced_name = entry.name == "Unknown" ? "the unidentified suspect" : entry.name
+	var/lost = entry.wave
+	note_squad(entry, "wave [lost] is down, escalating")
+	log_game("AMAS: every member of wave [lost] sent for [entry.name] is down. Escalating.")
+	message_admins("AMAS: wave [lost] sent for [entry.name] is down. Escalating. The ladder can be tuned from the AMAS panel.")
+	switch(lost)
+		if(AMAS_WAVE_OFFICERS)
+			send_response_team(entry, "Contact has been lost with the security officers pursuing [announced_name]. The suspect is to be considered EXTREMELY DANGEROUS. Crew are advised to stay clear.")
+		if(AMAS_WAVE_RESPONSE)
+			priority_announce("The response team pursuing [announced_name] has been lost. The suspect is EXTREMELY DANGEROUS. Lethal force is authorized. A Justice Enforcer Team is being deployed.", "Central Command Security Directive", has_important_message = TRUE)
+			entry.response_team_lost = TRUE
+			entry.set_stars(AMAS_STARS_LOCK_ON, "a response team was lost")
+		else
+			if(deathsquad_limit < 0 || deathsquads_sent < deathsquad_limit)
+				send_deathsquad(entry, announced_name)
+			else
+				priority_announce("All contact has been lost with the Justice Enforcer Team pursuing [announced_name]. The suspect is EXTREMELY DANGEROUS. A second team is inbound. Crew are ordered to stay clear.", "Automated Management And Staffing", ANNOUNCER_INTERCEPT, has_important_message = TRUE)
+				request_alert(SEC_LEVEL_RED, "a Justice Enforcer Team was lost hunting [entry.name]")
+				after_muster(entry, AMAS_MUSTER_ENFORCERS_MIN, AMAS_MUSTER_ENFORCERS_MAX, CALLBACK(src, PROC_REF(drop_squad_if_locked), entry, AMAS_ENFORCER_TEAM_SIZE))
+
+/// Starts a new wave: the old team stops counting
+/datum/controller/subsystem/amas/proc/start_wave(datum/amas_wanted/entry, wave)
+	entry.wave = wave
+	entry.wave_team = list()
+	entry.next_team_at = world.time + 2 MINUTES
+	entry.team_since = world.time
+
+/// The second rung: an ERT or SolGov, as the panel says
+/datum/controller/subsystem/amas/proc/send_response_team(datum/amas_wanted/entry, lead_in)
+	var/choice = second_wave_choice
+	if(choice == AMAS_SECOND_WAVE_RANDOM)
+		choice = pick(AMAS_SECOND_WAVE_ERT, AMAS_SECOND_WAVE_SOLGOV)
+	start_wave(entry, AMAS_WAVE_RESPONSE)
+	if(choice == AMAS_SECOND_WAVE_SOLGOV)
+		priority_announce("[lead_in] The Terran Government has answered the station's distress call. Marshals and a SWAT team are en route.", "Terran Government Marshal Department", has_important_message = TRUE)
+		send_wave_team(entry, AMAS_WAVE_TEAM_SIZE, list(AMAS_WAVE_MARSHAL, AMAS_WAVE_SWAT, AMAS_WAVE_SWAT, AMAS_WAVE_SWAT))
+	else
+		priority_announce("[lead_in] A Central Command Emergency Response Team has been dispatched.", "Central Command Security Directive", has_important_message = TRUE)
+		send_wave_team(entry, AMAS_WAVE_TEAM_SIZE, list(AMAS_WAVE_ERT_LEAD, AMAS_WAVE_ERT_OFFICER, AMAS_WAVE_ERT_OFFICER, AMAS_WAVE_ERT_OFFICER))
+	request_alert(SEC_LEVEL_RED, "a response team was sent for [entry.name]")
+	note_squad(entry, "[choice] response team sent")
+
+/// The top rung
+/datum/controller/subsystem/amas/proc/send_deathsquad(datum/amas_wanted/entry, announced_name)
+	deathsquads_sent++
+	start_wave(entry, AMAS_WAVE_DEATHSQUAD)
+	priority_announce("All contact has been lost with the Justice Enforcer Team pursuing [announced_name]. The suspect is EXTREMELY DANGEROUS. DEATH SQUAD AUTHORIZED. All crew are to shelter in place until the threat is eliminated.", "Central Command Security Directive", has_important_message = TRUE)
+	request_alert(SEC_LEVEL_RED, "a Deathsquad was sent for [entry.name]")
+	send_wave_team(entry, AMAS_WAVE_TEAM_SIZE, list(AMAS_WAVE_COMMANDO))
+	note_squad(entry, "Deathsquad sent ([deathsquads_sent] this round)")
+
+/// Sends a wave team the way outside help comes: by strike shuttle to the station, or by pod where the target was last seen if they are off it
+/datum/controller/subsystem/amas/proc/send_wave_team(datum/amas_wanted/entry, count, list/roles)
+	after_muster(entry, AMAS_MUSTER_ENFORCERS_MIN, AMAS_MUSTER_ENFORCERS_MAX, CALLBACK(src, PROC_REF(dispatch_wave_team), entry, count, roles))
+
+/// A wave team that finished mustering sets off
+/datum/controller/subsystem/amas/proc/dispatch_wave_team(datum/amas_wanted/entry, count, list/roles)
+	var/turf/near = entry.last_seen_turf || get_turf(entry.get_person())
+	if((isnull(near) || is_station_level(near.z)) && fly_team_in(entry, count, /datum/amas_brain/security/enforcer/wave, roles))
+		return
+	drop_team(entry, count, (near && !is_station_level(near.z)) ? near : (amas_arrivals_turf() || near), /datum/amas_brain/security/enforcer/wave, roles)
+
+/**
+ * The brain of an outside team below MaxTac. It hunts like an enforcer, shoots to kill like one, and stays on the job
+ * while the person it came for still has five stars or more, rather than only while they are locked on.
+ */
+/datum/amas_brain/security/enforcer/wave
+	name = "Response team"
+
+/datum/amas_brain/security/enforcer/wave/still_wanted(datum/amas_wanted/entry)
+	return ..() || (entry.stars >= AMAS_STARS_REINFORCEMENTS && entry.active && !entry.jailed)
+
+/// Puts on gear in a slot, replacing what was there. Whatever was in the suit's storage moves to the bag.
+/proc/amas_swap_gear(mob/living/carbon/human/wearer, gear_type, slot)
+	var/obj/item/stored = slot == ITEM_SLOT_OCLOTHING ? wearer.s_store : null
+	if(stored)
+		wearer.temporarilyRemoveItemFromInventory(stored, force = TRUE)
+	var/obj/item/old = wearer.get_item_by_slot(slot)
+	if(old)
+		qdel(old)
+	wearer.equip_to_slot_or_del(new gear_type(wearer), slot)
+	if(stored && !wearer.equip_to_slot_if_possible(stored, ITEM_SLOT_SUITSTORE, disable_warning = TRUE))
+		var/obj/item/pack = wearer.back
+		if(!pack?.atom_storage?.attempt_insert(stored, wearer, messages = FALSE))
+			stored.forceMove(wearer.drop_location())
+
+/// SolGov Marshal for an assault wave: what they cannot use here is left at home
+/datum/outfit/request_911/police/amas
+	name = "AMAS Wave: SolGov Marshal"
+	backpack_contents = list(
+		/obj/item/storage/box/survival = 1,
+		/obj/item/ammo_box/c35sol = 1,
+	)
+
+/// SolGov SWAT for an assault wave: no treason reporter or beamout tool, nobody would use them
+/datum/outfit/request_911/condom_destroyer/amas
+	name = "AMAS Wave: SolGov SWAT"
+	backpack_contents = list(
+		/obj/item/storage/box/survival = 1,
+		/obj/item/melee/baton/telescopic = 1,
+		/obj/item/ammo_box/magazine/c40sol_rifle/standard = 3,
+	)

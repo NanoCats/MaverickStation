@@ -267,8 +267,9 @@ def main() -> int:
         repo_root / 'code',
         # BUBBER EDIT BEGIN
         repo_root / 'modular_skyrat',
-        repo_root / 'modular_zubbers'
+        repo_root / 'modular_zubbers',
         # BUBBER EDIT END
+        repo_root / 'modular_~maverick', # MAVERICK EDIT - Maverick behavior trees
     ]
 
     for code_dir in code_dirs:
