@@ -23,7 +23,7 @@
 	desc = "The patient's personality has been overwritten by something pink, giggly and very sure of itself. No known treatment."
 	scan_desc = "total bimbofication"
 	gain_text = ""
-	lose_text = span_notice("The pink haze finally lifts. You feel like yourself again.")
+	lose_text = ""
 	can_gain = TRUE
 	random_gain = FALSE
 	resilience = TRAUMA_RESILIENCE_ABSOLUTE
@@ -38,11 +38,15 @@
 		return
 	bimbo.hardcore = TRUE
 	bimbo.apply_pink_hud()
-	COOLDOWN_START(bimbo, attack_cooldown, BIMBO_ATTACK_MIN_GAP)
+	// Transfers inherit the completed identity without a new blackout or wardrobe change.
+	if(human_owner.mind?.GetComponent(/datum/component/bimbo_history))
+		bimbo.refresh(instant = TRUE)
+		return
 	// The third overwrite just happened, so there is nothing left to change. It simply stays this time.
 	if(bimbo.overwrites >= BIMBO_HARDCORE_OVERWRITES)
+		bimbo.remember_identity()
 		bimbo.refresh()
-		to_chat(owner, span_userlove("Something deep in your head goes click. This time, it's staying."))
+		to_chat(owner, span_notice("Reality Overwrite is now permanent."))
 		return
 	// The onset grows the body on cue, so hold the gradual growth until it is done
 	if(!bimbo.transforming)
@@ -51,6 +55,8 @@
 
 /datum/brain_trauma/very_special/bimbo_hardcore/on_lose(silent)
 	var/datum/component/bimbo/bimbo = owner.GetComponent(/datum/component/bimbo)
+	if(bimbo && owner.mind?.GetComponent(/datum/component/bimbo_history))
+		return ..()
 	if(bimbo)
 		bimbo.hardcore = FALSE
 		bimbo.remove_pink_hud()
@@ -79,18 +85,17 @@
 /datum/component/bimbo
 	COOLDOWN_DECLARE(attack_cooldown)
 
-/// Hardcore upkeep, every few life ticks: new IDs turn back, and now and then a pink attack.
+/// Maintain the cover identity without replaying the transformation.
 /datum/component/bimbo/proc/hardcore_upkeep()
 	if(transforming)
 		return
 	reslut_new_id()
-	try_pink_attack()
 
 /// Hardcore is permanent, so a fresh ID only lasts until you wear it or pick it up
 /datum/component/bimbo/proc/reslut_new_id()
 	var/mob/living/carbon/human/holder = parent
 	for(var/obj/item/card/id/advanced/card as anything in get_ids_in_use())
-		if(card.assignment == BIMBO_ID_ASSIGNMENT)
+		if(card.assignment == BIMBO_ID_ASSIGNMENT && (card.trim_assignment_override == BIMBO_ID_ASSIGNMENT || card.trim?.assignment == BIMBO_ID_ASSIGNMENT))
 			continue
 		overwrite_job()
 		to_chat(holder, span_userlove("[card] shimmers. Huh. It says [BIMBO_ID_ASSIGNMENT]. Like, obviously."))
@@ -126,3 +131,61 @@
 		return
 	adjust_money(BIMBO_RETAINER, "LustWish: Talent Retainer")
 	bank_card_talk("LustWish Talent Retainer: [BIMBO_RETAINER] [MONEY_SYMBOL] deposited. Thanks for being so easy on the eyes!")
+
+/// A completed overwrite belongs to this mind, even during a temporary nonhuman transfer.
+/datum/component/bimbo/proc/remember_identity()
+	var/mob/living/carbon/human/holder = parent
+	if(holder.mind && !holder.mind.GetComponent(/datum/component/bimbo_history))
+		holder.mind.AddComponent(/datum/component/bimbo_history, lipstick_color)
+
+/datum/component/bimbo_history
+	dupe_mode = COMPONENT_DUPE_UNIQUE
+	var/gloss_color
+
+/datum/component/bimbo_history/Initialize(color)
+	if(!istype(parent, /datum/mind))
+		return COMPONENT_INCOMPATIBLE
+	gloss_color = color
+
+/datum/component/bimbo_history/RegisterWithParent()
+	RegisterSignal(parent, COMSIG_MIND_TRANSFERRED, PROC_REF(on_transfer))
+
+/datum/component/bimbo_history/UnregisterFromParent()
+	UnregisterSignal(parent, COMSIG_MIND_TRANSFERRED)
+
+/datum/component/bimbo_history/proc/on_transfer(datum/mind/source, mob/living/old_body)
+	SIGNAL_HANDLER
+	if(ishuman(old_body) && !QDELETED(old_body))
+		UnregisterSignal(old_body, COMSIG_MOB_LOGIN)
+		var/mob/living/carbon/human/previous = old_body
+		var/datum/component/bimbo/old_effect = previous.GetComponent(/datum/component/bimbo)
+		if(old_effect?.hardcore)
+			previous.cure_trauma_type(/datum/brain_trauma/very_special/bimbo_hardcore, TRAUMA_RESILIENCE_ABSOLUTE)
+			if(!QDELETED(old_effect))
+				qdel(old_effect)
+	if(ishuman(source.current))
+		if(!source.current.client)
+			RegisterSignal(source.current, COMSIG_MOB_LOGIN, PROC_REF(on_return), override = TRUE)
+		else
+			addtimer(CALLBACK(src, PROC_REF(restore_identity), source.current), 1)
+
+/datum/component/bimbo_history/proc/on_return(mob/living/carbon/human/body)
+	SIGNAL_HANDLER
+	UnregisterSignal(body, COMSIG_MOB_LOGIN)
+	addtimer(CALLBACK(src, PROC_REF(restore_identity), body), 1)
+
+/datum/component/bimbo_history/proc/restore_identity(mob/living/carbon/human/body)
+	var/datum/mind/identity = parent
+	if(QDELETED(body) || identity.current != body || !bimbo_quirk_allowed(body.client?.prefs))
+		return
+	var/datum/component/bimbo/effect = body.GetComponent(/datum/component/bimbo) || body.AddComponent(/datum/component/bimbo)
+	if(!effect || effect.hardcore)
+		return
+	effect.lipstick_color = gloss_color
+	effect.hardcore = TRUE
+	body.gain_trauma(/datum/brain_trauma/very_special/bimbo_hardcore, TRAUMA_RESILIENCE_ABSOLUTE)
+	if(!body.has_trauma_type(/datum/brain_trauma/very_special/bimbo_hardcore))
+		effect.apply_pink_hud()
+	effect.refresh(instant = TRUE)
+	effect.overwrite_job()
+	effect.queue_record_update()

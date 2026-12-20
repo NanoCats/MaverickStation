@@ -20,6 +20,10 @@
 					if(!ORG)
 						continue
 					line += ORG.get_description_string(G)
+					// MAVERICK EDIT BEGIN - only describe visible, transformed parts to opted-in viewers
+					if(HAS_TRAIT(ORG, "bimbo_contour") && bimbo_quirk_allowed(usr.client?.prefs))
+						line += "The unusually firm, symmetrical contours suggest cosmetic implants."
+					// MAVERICK EDIT END
 				if(length(line))
 					to_chat(usr, span_notice("[jointext(line, "\n")]"))
 			if("open_examine_panel")

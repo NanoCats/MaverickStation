@@ -23,6 +23,7 @@
 	var/satiated_until = 0
 	/// Counts life ticks so the slow checks only run every few ticks
 	var/life_ticks = 0
+	COOLDOWN_DECLARE(observation_cooldown)
 	COOLDOWN_DECLARE(examine_arousal_cooldown)
 	COOLDOWN_DECLARE(examining_arousal_cooldown)
 	COOLDOWN_DECLARE(distraction_cooldown)
@@ -64,7 +65,10 @@
 	holder.clear_mood_event("bimbo_fashion")
 	holder.clear_mood_event("bimbo_heels")
 	holder.clear_mood_event("bimbo_bliss")
+	if(hardcore && !QDELETED(holder))
+		remove_pink_hud()
 	holder.clear_alert(ALERT_BIMBO_HEAT)
+	holder.remove_status_effect(/datum/status_effect/bimbo_buttons)
 	stop_onset_glow()
 	QDEL_NULL(restyle_action)
 	var/datum/bank_account/account = SSeconomy.bank_accounts_by_id["[holder.account_id]"]
@@ -307,8 +311,9 @@
 
 /// Someone nearby worth staring at.
 /datum/component/bimbo/proc/find_eye_candy()
+	var/mob/living/carbon/human/holder = parent
 	for(var/mob/living/carbon/human/other in view(3, parent))
-		if(other != parent && !other.stat)
+		if(other != parent && !other.stat && bimbo_attracted_to(holder.client?.prefs?.read_preference(/datum/preference/choiced/attraction) || "Unset", bimbo_gender_class(holder), bimbo_gender_class(other)))
 			return other
 	return null
 
@@ -325,6 +330,8 @@
 		if(BIMBO_TIER_BUBBLEHEADED)
 			examine_list += span_userlove("[holder.p_They()] positively glow[holder.p_es()] with ditzy, giggly charm.")
 
+	if(hardcore && !transforming && bimbo_quirk_allowed(user?.client?.prefs) && !(holder.obscured_slots & HIDEFACIALHAIR) && holder.lip_style)
+		examine_list += span_userlove("A flawless coat of gloss catches the light on [holder.p_their()] full lips.")
 	if(user == holder || !ishuman(user))
 		return
 	if(!COOLDOWN_FINISHED(src, examine_arousal_cooldown) || !has_exposed_genitals())
@@ -339,6 +346,8 @@
 	var/static/list/lewd_items
 	if(!lewd_items)
 		lewd_items = typecacheof(GLOB.erp_items)
+	if(!transforming && !is_suspended() && get_intensity() >= BIMBO_AIRHEAD_INTENSITY && COOLDOWN_FINISHED(src, observation_cooldown))
+		notice_detail(target)
 	if(target == parent || !COOLDOWN_FINISHED(src, examining_arousal_cooldown))
 		return
 	var/arousing = is_type_in_typecache(target, lewd_items)
@@ -433,15 +442,47 @@
 		"You're, like, really pretty. Somebody should tell you. Out loud. A lot.",
 	)
 	var/static/list/strong_thoughts = list(
-		"You can't get sex off your mind!",
-		"You're bursting with tension!",
-		"You really, really need someone right now.",
-		"Every thought you have ends up in the same place.",
-		"You'd let literally anyone use you right now. Like, anyone.",
-		"Your body feels like it was made for one thing, and it isn't thinking.",
-		"You want someone to call you a good girl sooo badly.",
-		"You're just a pretty toy, and toys are supposed to be played with.",
-		"All you can think about is being bent over something.",
-		"Your brain is pink fuzz and your body is begging. Same thing, really.",
+		"You could charge admission for a view like this.",
+		"You're trying to remember the combination to your locker. All you've got is somebody's phone number.",
+		"You'd kill for a full-length mirror. And, like, five uninterrupted minutes.",
+		"You catch yourself practising your autograph. The little heart stays.",
+		"You know exactly how to make an entrance. It's remembering what you came in for that takes work.",
+		"You wonder if you could claim a new pair of heels as a business expense.",
+		"You like the idea of being someone's type. You like the idea of being everybody's type even better.",
 	)
 	to_chat(holder, span_userlove(pick(holder.arousal >= AROUSAL_MEDIUM ? strong_thoughts : mild_thoughts)))
+
+/// Private, rate-limited thoughts on deliberate examination. No extra life-tick search.
+/datum/component/bimbo/proc/notice_detail(atom/target)
+	var/mob/living/carbon/human/holder = parent
+	var/thought
+	if(target == holder && hardcore)
+		thought = pick("You check your reflection in the nearest shiny surface. Still got it.", "You put a hand on one hip without thinking. It's practically your signature.")
+		for(var/obj/item/organ/genital/part in holder.organs)
+			if(HAS_TRAIT(part, "bimbo_contour"))
+				thought = pick("Worth every credit.", "You still have the clinic's number somewhere. Just in case.", "You're pretty sure they're still under warranty.")
+				break
+	else if(istype(target, /obj/structure/mirror))
+		thought = pick("A little tilt of the chin. There you are.", "You try your serious work face. Cute.")
+		holder.add_mood_event("bimbo_mirror", /datum/mood_event/bimbo_mirror)
+	else if(istype(target, /obj/item/camera))
+		thought = "You turn just enough to give them your good side. Both sides are your good side."
+	else if(istype(target, /obj/item/lipstick))
+		thought = "You could pick that shade out of a lineup at fifty paces."
+	else if(istype(target, /obj/item/clothing/shoes/high_heels))
+		thought = "You can already hear the click those would make on the tiles."
+	else if(istype(target, /obj/item/clothing/under/dress))
+		thought = pick("You mentally rearrange your entire wardrobe around that dress.", "Oh, you have the perfect shoes for that.")
+	else if(istype(target, /obj/item/card/id/advanced) && hardcore)
+		var/obj/item/card/id/advanced/card = target
+		if(card.registered_name == holder.real_name && card.assignment == BIMBO_ID_ASSIGNMENT)
+			thought = "Best ID photo on the station. Six takes, and you went with the first."
+	else if(ishuman(target) && HAS_TRAIT(target, TRAIT_BIMBO))
+		thought = "You recognize that smile. You two are going to get along."
+	if(thought)
+		COOLDOWN_START(src, observation_cooldown, 45 SECONDS)
+		to_chat(holder, span_userlove(thought))
+
+/// A narrow exception for trying to comprehend a spent rift. Grants no mindshield trait.
+/datum/component/bimbo/proc/baffles_rift()
+	return get_intensity() >= BIMBO_BUBBLEHEADED_INTENSITY

@@ -22,11 +22,11 @@
 	else
 		holder.clear_mood_event("bimbo_fashion")
 
-/// Seamless Heels are the best part of any outfit. A bimbo wearing hers feels extra good, on top of the cute outfit mood.
+/// Both ordinary high heels and the seamless pair count in addition to the outfit mood.
 /datum/component/bimbo/proc/update_heels_mood()
 	var/mob/living/carbon/human/holder = parent
 	var/datum/quirk/equipping/seamless_clothes/heels_quirk = holder.get_quirk(/datum/quirk/equipping/seamless_clothes)
-	var/wearing_heels = !!(heels_quirk?.shoes && holder.shoes == heels_quirk.shoes)
+	var/wearing_heels = !!(istype(holder.shoes, /obj/item/clothing/shoes/high_heels) || (heels_quirk?.shoes && holder.shoes == heels_quirk.shoes))
 	var/has_mood = !!holder.mob_mood?.mood_events["bimbo_heels"]
 	if(wearing_heels == has_mood)
 		return
@@ -105,7 +105,7 @@
 	mood_change = 2
 
 /datum/mood_event/bimbo_seamless_heels
-	description = span_userlove("My heels are, like, perfect. I'm never taking them off!")
+	description = span_userlove("These heels fit like they were made for me.")
 	mood_change = BIMBO_SEAMLESS_HEELS_MOOD
 
 /datum/mood_event/bimbo_ugly_outfit

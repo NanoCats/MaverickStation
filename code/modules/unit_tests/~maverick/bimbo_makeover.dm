@@ -226,3 +226,70 @@
 	TEST_ASSERT_NULL(mood.get_mood_event("bimbo_bliss"), "Hidden worries or fashion granted bliss")
 	bimbo.adjust_bonus(-10)
 	TEST_ASSERT(bimbo.bliss_fraction() < BIMBO_BLISS_OVERWRITE, "Cured baseline retained overwrite bliss")
+
+/// A failed first attempt teaches the controls, as does using an already open UI.
+/datum/unit_test/bimbo_console_session
+
+/datum/unit_test/bimbo_console_session/Run()
+	var/mob/living/carbon/human/consistent/user = allocate(/mob/living/carbon/human/consistent)
+	var/datum/component/bimbo/effect = user.AddComponent(/datum/component/bimbo, BIMBO_MAX_INTENSITY)
+	var/obj/machinery/computer/crew/first = allocate(/obj/machinery/computer/crew)
+	var/obj/machinery/computer/crew/second = allocate(/obj/machinery/computer/crew)
+	TEST_ASSERT_EQUAL(effect.check_console(first, 100, FALSE, 1), COMPONENT_CANT_USE_MACHINE_INTERACT, "Unfamiliar console never challenged the user")
+	TEST_ASSERT_EQUAL(effect.check_console(first, 100, TRUE, 1), NONE, "An open UI was blocked")
+	TEST_ASSERT_EQUAL(effect.check_console(second, 100, FALSE, 100), NONE, "Confusion spread to another machine")
+	effect.buttons_confused_until = 0
+	TEST_ASSERT_EQUAL(effect.check_console(first, 100, FALSE, 1), NONE, "Repeated roll after confusion")
+	effect.familiar_consoles.Cut()
+	TEST_ASSERT_EQUAL(effect.check_console(first, 100, TRUE, 1), NONE, "A long session rerolled")
+	TEST_ASSERT_EQUAL(effect.check_console(first, 100, FALSE, 1), NONE, "Reopening forgot a just-used machine")
+	effect.suspended_until = world.time + 5 SECONDS
+	TEST_ASSERT_EQUAL(effect.on_try_use_machine(user, second), NONE, "Emergency prevented machine use")
+
+/datum/unit_test/bimbo_size_limits
+
+/datum/unit_test/bimbo_size_limits/Run()
+	TEST_ASSERT_EQUAL(bimbo_onset_size(1, 5, 8), 5, "Below floor")
+	TEST_ASSERT_EQUAL(bimbo_onset_size(5, 5, 8), 6, "Already at floor")
+	TEST_ASSERT_EQUAL(bimbo_onset_size(7, 5, 8), 8, "Above floor")
+	TEST_ASSERT_EQUAL(bimbo_onset_size(8, 5, 8), 8, "Maximum exceeded")
+	TEST_ASSERT_EQUAL(bimbo_onset_size(12, 5, 8), 12, "An existing size was reduced")
+
+/datum/unit_test/bimbo_perks
+
+/datum/unit_test/bimbo_perks/Run()
+	var/mob/living/carbon/human/consistent/user = allocate(/mob/living/carbon/human/consistent)
+	TEST_ASSERT(!bimbo_quirk_allowed(null), "No preferences allowed the quirk")
+	TEST_ASSERT(!user.add_quirk(/datum/quirk/bimbo), "Quirk applied without a client")
+	var/datum/component/bimbo/effect = user.AddComponent(/datum/component/bimbo, 10, FALSE, "#AA1155")
+	TEST_ASSERT(!effect.baffles_rift(), "Low intensity ignored a rift")
+	user.clean_lips()
+	TEST_ASSERT_EQUAL(user.lip_color, "#AA1155", "Washing removed permanent lipstick")
+	effect.adjust_bonus(90)
+	TEST_ASSERT(effect.baffles_rift(), "Maximum intensity comprehended a rift")
+	var/obj/item/clothing/shoes/high_heels/shoes = allocate(/obj/item/clothing/shoes/high_heels)
+	user.equip_to_slot_if_possible(shoes, ITEM_SLOT_FEET)
+	effect.update_heels_mood()
+	TEST_ASSERT(user.mob_mood.get_mood_event("bimbo_heels"), "Ordinary heels gave no mood benefit")
+	// Keep player-authored records intact when a replacement card or a photo refresh repeats the update.
+	var/datum/record/crew/record = new(past_general_records = "Station engineer", past_medical_records = "Allergies")
+	allocated += record
+	effect.update_contract(record)
+	effect.update_contract(record)
+	TEST_ASSERT_EQUAL(findtext(record.past_general_records, "Station engineer"), 1, "Existing history lost")
+	TEST_ASSERT_EQUAL(length(splittext(record.past_general_records, "LustWish")), 2, "Employment line missing or duplicated")
+	TEST_ASSERT_EQUAL(record.past_medical_records, "Allergies", "Medical record changed")
+
+	for(var/path in list(/obj/item/clothing/gloves/color/yellow, /obj/item/clothing/suit/bio_suit, /obj/item/clothing/mask/breath))
+		var/obj/item/gear = allocate(path)
+		TEST_ASSERT(!effect.can_transform(gear), "Overwrite would remove [gear]")
+
+	var/datum/preferences/prefs = new(new /datum/client_interface)
+	prefs.write_preference(GLOB.preference_entries[/datum/preference/toggle/master_erp_preferences], FALSE)
+	prefs.all_quirks = list(/datum/quirk/bimbo::name)
+	prefs.check_bimbo_selection()
+	TEST_ASSERT(!(/datum/quirk/bimbo::name in prefs.all_quirks), "An old save kept the point credit with master preference off")
+
+	qdel(effect)
+	user.clean_lips()
+	TEST_ASSERT_NULL(user.lip_style, "Gloss stayed locked after recovery")

@@ -41,7 +41,7 @@
 
 /// Runs the hardcore onset, then the reality overwrite. Does nothing if an onset is already running.
 /datum/component/bimbo/proc/start_smite_onset()
-	if(transforming)
+	if(transforming || hardcore)
 		return FALSE
 	// The onset grows the body on cue, so hold the gradual growth until it is done
 	transforming = TRUE

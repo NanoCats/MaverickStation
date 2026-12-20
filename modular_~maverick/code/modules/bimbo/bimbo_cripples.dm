@@ -1,42 +1,17 @@
-// What makes going full bimbo hurt: butterfingers, too many buttons, and compulsions.
-// All of these switch on at the top tiers only. Below that the quirk stays flavor.
-
+// Compulsions and brief confusion when opening unfamiliar consoles.
 /datum/component/bimbo
-	/// Limits butterfingers
-	COOLDOWN_DECLARE(butterfingers_cooldown)
-	/// Limits compulsions
 	COOLDOWN_DECLARE(compulsion_cooldown)
-	/// Consoles stay usable until this time without another roll
-	var/buttons_ok_until = 0
-	/// Consoles refuse to work until this time
+	/// A bounded list of weak machine references and their familiarity deadlines.
+	var/list/familiar_consoles = list()
+	var/datum/weakref/confusing_console
 	var/buttons_confused_until = 0
 
-/// Called from on_life
 /datum/component/bimbo/proc/handle_cripples()
 	if(is_suspended())
 		return
 	var/intensity = get_effective_intensity()
-	if(intensity < BIMBO_BUBBLEHEADED_INTENSITY)
-		return
-	try_butterfingers(intensity)
-	try_compulsion(intensity)
-
-/// Bubbleheaded: now and then you forget what you were doing and set your item down on a table next to you.
-/datum/component/bimbo/proc/try_butterfingers(intensity)
-	if(!COOLDOWN_FINISHED(src, butterfingers_cooldown) || !prob((intensity - BIMBO_BUBBLEHEADED_INTENSITY) / 10))
-		return
-	var/mob/living/carbon/human/holder = parent
-	var/obj/item/held = holder.get_active_held_item() || holder.get_inactive_held_item()
-	if(!held || HAS_TRAIT(held, TRAIT_NODROP))
-		return
-	var/obj/structure/table/table = locate() in orange(1, holder)
-	if(!table || !holder.transferItemToLoc(held, get_turf(table)))
-		return
-	COOLDOWN_START(src, butterfingers_cooldown, BIMBO_BUTTERFINGERS_COOLDOWN)
-	holder.visible_message(
-		span_notice("[holder] absentmindedly sets [held] down on [table]."),
-		span_userlove(pick("You forget what you were doing and set [held] down on [table].", "Wait, why were you holding [held]? You put it on [table].")),
-	)
+	if(intensity >= BIMBO_BUBBLEHEADED_INTENSITY)
+		try_compulsion(intensity)
 
 /// Bubbleheaded: you sometimes wander toward a mirror or someone cute, and giggle about it.
 /datum/component/bimbo/proc/try_compulsion(intensity)
@@ -63,7 +38,7 @@
 
 /datum/component/bimbo/proc/compulsion_step(atom/lure)
 	var/mob/living/carbon/human/holder = parent
-	if(QDELETED(lure) || holder.incapacitated || admiring)
+	if(QDELETED(lure) || holder.incapacitated || is_suspended() || admiring)
 		return
 	if(get_dist(holder, lure) > 1)
 		step_towards(holder, lure)
@@ -83,7 +58,7 @@
 		route = get_path_to(holder, spot, BIMBO_MIRROR_PATH_LIMIT, access = card?.GetAccess() || list())
 		if(!length(route))
 			return
-	if(QDELETED(src) || QDELETED(mirror) || holder.incapacitated || admiring)
+	if(QDELETED(src) || QDELETED(mirror) || holder.incapacitated || is_suspended() || admiring)
 		return
 	interrupt_long_actions()
 	to_chat(holder, span_userlove(pick("Ooh, a mirror! You just need one little look.", "You totally have to check your makeup in [mirror].")))
@@ -92,7 +67,7 @@
 	for(var/turf/next as anything in route)
 		// A door can take a moment to open, so give each step a few tries
 		for(var/attempt in 1 to 3)
-			if(QDELETED(src) || QDELETED(mirror) || holder.incapacitated || admiring || !holder.Adjacent(next))
+			if(QDELETED(src) || QDELETED(mirror) || holder.incapacitated || is_suspended() || admiring || !holder.Adjacent(next))
 				return
 			holder.Move(next, get_dir(holder, next))
 			if(get_turf(holder) == next)
@@ -130,11 +105,10 @@
 /// You face the mirror and stand there admiring yourself for a bit. Moving away cuts it short.
 /datum/component/bimbo/proc/admire_mirror(obj/structure/mirror/mirror)
 	var/mob/living/carbon/human/holder = parent
-	if(admiring)
+	if(admiring || is_suspended())
 		return
 	admiring = TRUE
 	holder.face_atom(mirror)
-	holder.Immobilize(BIMBO_MIRROR_ADMIRE_TIME)
 	holder.balloon_alert(holder, "admiring yourself...")
 	holder.visible_message(
 		span_notice("[holder] stops in front of [mirror] and gazes at [holder.p_them()]self, lost in it."),
@@ -142,7 +116,7 @@
 	)
 	var/finished = do_after(holder, BIMBO_MIRROR_ADMIRE_TIME, mirror)
 	admiring = FALSE
-	if(!finished || QDELETED(src))
+	if(!finished || QDELETED(src) || is_suspended())
 		return
 	holder.add_mood_event("bimbo_mirror", /datum/mood_event/bimbo_mirror)
 	to_chat(holder, span_userlove(pick("You look sooo good. Like, wow.", "Okay, yeah. You'd totally do you.", "Lips: perfect. Hair: perfect. Everything: perfect.", "You blow yourself a kiss. Hot.", "You practice your pout. Fifteen times. For science.", "You look like someone's favorite toy. Good.")))
@@ -205,21 +179,34 @@
 		return NONE
 	if(is_suspended())
 		return NONE
-	if(is_brainmelted() || world.time < buttons_confused_until)
+	var/mob/living/holder = parent
+	if(is_brainmelted())
 		return COMPONENT_CANT_USE_MACHINE_INTERACT
-	if(world.time < buttons_ok_until)
-		return NONE
 	var/intensity = get_effective_intensity()
 	if(intensity < BIMBO_BIMBO_INTENSITY)
 		return NONE
-	// One roll covers a stretch of use, so open windows do not flicker
-	if(!prob((intensity - BIMBO_BIMBO_INTENSITY) / 2))
-		buttons_ok_until = world.time + BIMBO_BUTTONS_OK_TIME
+	return check_console(machine, intensity, !!SStgui.get_open_ui(holder, machine))
+
+/// Each encounter gets one roll, including the encounter that caused confusion.
+/datum/component/bimbo/proc/check_console(obj/machinery/machine, intensity, already_open, roll = null)
+	var/datum/weakref/key = WEAKREF(machine)
+	if(!already_open && key == confusing_console && world.time < buttons_confused_until)
+		return COMPONENT_CANT_USE_MACHINE_INTERACT
+	var/known = already_open || world.time < familiar_consoles[key]
+	if(!(key in familiar_consoles) && length(familiar_consoles) >= 12)
+		familiar_consoles.Cut(1, 2)
+	familiar_consoles[key] = world.time + BIMBO_BUTTONS_OK_TIME
+	if(known)
 		return NONE
+	if(isnull(roll))
+		roll = rand(1, 100)
+	if(roll > (intensity - BIMBO_BIMBO_INTENSITY) / 2)
+		return NONE
+	confusing_console = key
 	buttons_confused_until = world.time + BIMBO_BUTTONS_CONFUSED_TIME
 	var/mob/living/holder = parent
 	holder.apply_status_effect(/datum/status_effect/bimbo_buttons)
-	to_chat(parent, span_userlove(pick("Ugh, there are, like, way too many buttons.", "Which one was the... um. Hmm.", "You poke at [machine] and it beeps at you. Rude.", "You stare at [machine] until somebody smart shows up. Nobody does.", "Numbers? On [machine]? Hard pass.", "You press the shiniest button on [machine]. Nothing good happens.")))
+	to_chat(holder, span_userlove(pick("Hang on. Which tab was it under again?", "You almost have it. Give yourself a second.", "Who puts the back button THERE?")))
 	return COMPONENT_CANT_USE_MACHINE_INTERACT
 
 /// Shows on the HUD while consoles are too confusing to use, so it doesn't look like the console is broken
@@ -251,4 +238,5 @@
 	suspended_until = world.time + BIMBO_COMBAT_SUSPEND
 
 /datum/component/bimbo/proc/is_suspended()
-	return world.time < suspended_until
+	var/mob/living/carbon/human/holder = parent
+	return world.time < suspended_until || holder.on_fire || holder.health <= holder.crit_threshold || holder.losebreath > 0

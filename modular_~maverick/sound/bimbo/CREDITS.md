@@ -8,5 +8,3 @@ The four bounce clips below are by [OpenNSFW](https://freesound.org/people/OpenN
 | bounce1.ogg, bounce2.ogg | [BootyBounce Cartoon Anime Boob Bounce, 803851](https://freesound.org/people/OpenNSFW/sounds/803851/) | 1.290 to 1.710 and 3.270 to 3.720 |
 
 Each excerpt was trimmed, faded at both edges, converted to mono at 44.1 kHz, adjusted in volume and encoded as Ogg Vorbis.
-
-The two ID booth cues, tell.ogg and familiar.ogg, are original synthesized sounds under the repository's default asset license. They contain no samples from the recordings above.

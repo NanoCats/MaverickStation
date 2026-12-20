@@ -1,3 +1,6 @@
+GLOBAL_DATUM_INIT(bimbo_has_digit, /regex, new /regex(@"\d"))
+GLOBAL_LIST_INIT(bimbo_negations, list("not", "no", "never", "don't", "can't", "won't", "isn't", "aren't", "didn't", "doesn't", "wasn't", "nothing", "nobody"))
+
 /**
  * Bimbo speech.
  *
@@ -61,6 +64,18 @@ GLOBAL_LIST_INIT(bimbo_accent, list(
 	"excellent" = "amazing",
 	"important" = "super important",
 	"wow" = "omg",
+	"absolutely" = "totes",
+	"approximately" = "about",
+	"complicated" = "super confusing",
+	"extremely" = "super",
+	"immediately" = "right now",
+	"irritating" = "so annoying",
+	"presumably" = "I guess",
+	"ridiculous" = "literally insane",
+	"adorable" = "sooo cute",
+	"malfunctioning" = "acting all weird",
+	"definitely" = "totally",
+	"perfect" = "literally perfect",
 ))
 
 /// Contractions, longest first. Case-sensitive pairs, so a capital at the start of a line stays a capital.
@@ -198,6 +213,9 @@ GLOBAL_LIST_INIT(bimbo_drawn_out, list(
 	var/static/regex/firm_answer = new(@"^\s*(no|nope|stop|don't|do not|leave me alone|back off)\b", "i")
 	if(intensity <= 0 || !length(trimtext(message)) || firm_answer.Find(message))
 		return message
+	var/static/regex/identifier_only = new(@"^[\d\W_]+$")
+	if(identifier_only.Find(message))
+		return message
 	message = apply_bimbo_contractions(message, GLOB.bimbo_contractions)
 	var/mood = get_bimbo_mood(message)
 	if(mood == BIMBO_MOOD_EMERGENCY)
@@ -208,6 +226,8 @@ GLOBAL_LIST_INIT(bimbo_drawn_out, list(
 		message = bimbo_casual_phrasing(message)
 	if(intensity < BIMBO_AIRHEAD_INTENSITY)
 		return message
+	if(intensity >= BIMBO_BUBBLEHEADED_INTENSITY && prob(intensity))
+		message = bimbo_vanity_phrasing(message)
 
 	var/list/words = splittext(message, " ")
 	var/word_cap = get_word_length_cap(intensity)
@@ -216,7 +236,7 @@ GLOBAL_LIST_INIT(bimbo_drawn_out, list(
 	for(var/i in 1 to length(words))
 		var/sentence_start = (i == 1) || bimbo_ends_sentence(words[i - 1])
 		var/new_word = bimbofy_word(words[i], intensity, word_cap, nearby_names, sentence_start)
-		if(!drawn_out && new_word == words[i] && prob(intensity / 4))
+		if(!drawn_out && new_word == words[i] && words[i] == LOWER_TEXT(words[i]) && prob(intensity / 3))
 			var/dragged = bimbo_drag_out(words[i])
 			if(dragged != words[i])
 				new_word = dragged
@@ -233,11 +253,33 @@ GLOBAL_LIST_INIT(bimbo_drawn_out, list(
 	// Give a line one flourish. A filler already in the sentence counts.
 	if(findtext(message, "like,"))
 		return message
-	if(prob(intensity / 3))
+	if(prob(intensity / 2))
 		message = add_bimbo_opener(message, mood)
 	else if(intensity >= BIMBO_BIMBO_INTENSITY && prob(intensity / 4))
 		message = add_bimbo_closer(message, mood)
 	return message
+
+/// First-person phrases only. Neither a body in the morgue nor someone else's medical chart qualifies.
+/proc/bimbo_vanity_phrasing(message)
+	var/static/regex/clinical = new(@"\b(patient|medical|doctor|surgery|injury|wound|pain|bleed|hurts?|corpse|scan|morgue|bruise|damage|burn|chest|poison|blood|broken|exam|cancer|remove)\b", "i")
+	if(clinical.Find(message))
+		return message
+	var/static/list/phrases = list(
+		"my outfit" = "my whole look",
+		"my lipstick" = "my fave lipstick",
+		"my high heels" = "my killer heels",
+		"my figure" = "my pornbody",
+		"my breast implants" = "my pumpjugs",
+		"my breasts" = "my milkers",
+		"my butt" = "my clapcakes",
+		"my makeup" = "my glam",
+		"my reflection" = "my best angle",
+	)
+	// Handle sentence-initial "My" without changing proper nouns elsewhere.
+	if(findtextEx(message, "My ") == 1)
+		var/rewritten = apply_bimbo_contractions("m[copytext(message, 2)]", phrases)
+		return "M[copytext(rewritten, 2)]"
+	return apply_bimbo_contractions(message, phrases)
 
 /// "Going to fix it" can shorten. "Going to Engineering" and "got to work late" stay intact.
 /proc/bimbo_casual_phrasing(message)
@@ -292,13 +334,11 @@ GLOBAL_LIST_INIT(bimbo_drawn_out, list(
 
 /// Is it fine to put "like," in front of words[spot]
 /proc/bimbo_like_fits(list/words, spot)
-	var/static/regex/has_digit = new(@"\d")
-	var/static/list/negations = list("not", "no", "never", "don't", "can't", "won't", "isn't", "aren't", "didn't", "doesn't", "wasn't", "nothing", "nobody")
 	for(var/word in list(words[spot - 1], words[spot]))
-		if(!length(word) || has_digit.Find(word))
+		if(!length(word) || GLOB.bimbo_has_digit.Find(word) || bimbo_looks_like_name(word))
 			return FALSE
 		var/bare = LOWER_TEXT(replacetext(word, regex(@"[^A-Za-z']", "g"), ""))
-		if((bare in negations) || bare == "like")
+		if((bare in GLOB.bimbo_negations) || bare == "like")
 			return FALSE
 	// Not straight after the end of a sentence, or a comma, which would read "Yes. like, ..."
 	var/last_char = copytext_char(words[spot - 1], -1)
@@ -321,7 +361,7 @@ GLOBAL_LIST_INIT(bimbo_drawn_out, list(
 /datum/component/bimbo/proc/pick_bimbo_mannerism(list/options)
 	var/list/fresh = options - recent_mannerisms
 	if(!length(fresh))
-		fresh = options
+		fresh = length(recent_mannerisms) ? options - recent_mannerisms[length(recent_mannerisms)] : options
 	if(!length(fresh))
 		return null
 	var/choice = pick(fresh)
@@ -383,7 +423,6 @@ GLOBAL_LIST_INIT(bimbo_drawn_out, list(
 /// Runs one word through the accent. Punctuation around the word and a leading capital are kept.
 /datum/component/bimbo/proc/bimbofy_word(word, intensity, word_cap, list/nearby_names, sentence_start)
 	var/static/regex/word_parts = new(@"^(\W*)([\w'\-]+)(\W*)$")
-	var/static/regex/has_digit = new(@"\d")
 	if(!word_parts.Find(word))
 		return word
 	var/lead = word_parts.group[1]
@@ -392,7 +431,7 @@ GLOBAL_LIST_INIT(bimbo_drawn_out, list(
 	var/lower = LOWER_TEXT(core)
 
 	// Numbers, codes, kept words and anything capitalised mid-sentence (names, places) stay as said
-	if(has_digit.Find(core) || (lower in GLOB.bimbo_kept_words))
+	if(GLOB.bimbo_has_digit.Find(core) || (lower in GLOB.bimbo_kept_words))
 		return word
 	var/capitalised = core != lower
 	if(capitalised && !sentence_start && lower != "i")
@@ -405,7 +444,7 @@ GLOBAL_LIST_INIT(bimbo_drawn_out, list(
 			return "[lead][core] [pick("babe", "hun", "sweetie", "bestie")][tail]"
 		return word
 
-	if(GLOB.bimbo_accent[lower] && prob(intensity * 0.6))
+	if(GLOB.bimbo_accent[lower] && prob(intensity * 0.8))
 		var/swapped = GLOB.bimbo_accent[lower]
 		core = capitalised ? "[uppertext(copytext_char(swapped, 1, 2))][copytext_char(swapped, 2)]" : swapped
 	else if(intensity >= BIMBO_BUBBLEHEADED_INTENSITY && length_char(core) > word_cap && prob(BIMBO_FORGET_WORD_CHANCE))
@@ -430,7 +469,7 @@ GLOBAL_LIST_INIT(bimbo_drawn_out, list(
 		names |= LOWER_TEXT(first_name(other.name))
 	return names
 
-/// Papers stop after this many words. 0 means no limit. 150 words at the airhead tier, 30 at full intensity.
+/// Words before the reader loses their place. The entire paper remains readable.
 /datum/component/bimbo/proc/get_reading_limit()
 	if(is_brainmelted())
 		return 1

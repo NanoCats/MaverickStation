@@ -1,32 +1,33 @@
-/**
- * The hardcore onset: a werewolf transformation, but pink and a lot sillier.
- *
- * The holder knows exactly what is coming, and that it has happened before. Some stages have a few versions,
- * so a hardcore quirk character does not read the same lines every round.
- * The body changes happen on the matching line, and the people nearby see them happen, clothes or no clothes.
- * Twelve stages, then the reality overwrite. From a hardcore quirk spawn, the blackout lands at one minute.
- *
- * A pink glow builds on the holder the whole way through (bimbo_onset_glow.dm).
- * The lewd lines only go to the holder. Hardcore needs the bimbo quirk (an ERP quirk) or the bimbofication pref.
- */
+/// The cause stays unexplained. Only the player gets the internal monologue.
+/// The glow and countdown are shared with the full smite, which has its own intensity.
 /datum/component/bimbo
 	/// Set while the hardcore onset runs. Gradual growth waits, since the onset grows the body on cue.
 	var/transforming = FALSE
 	/// The shift onset reaches full intensity only at blackout. Smite uses its own bonus.
 	var/onset_intensity = 0
+	/// The next unplayed stage, only while dead.
+	var/paused_stage = 0
 	/// Time between onset stages. A var so tests can run it fast.
 	var/onset_step = BIMBO_HARDCORE_ONSET_STEP
 
-/// Keep the jingle within a few tiles. Use normal hearing, pressure and wall checks.
+/// Only opted-in listeners in the same room hear the one-shot cues.
 /datum/component/bimbo/proc/play_onset_cue(cue)
-	playsound(parent, cue, 24, FALSE, extrarange = 4 - SOUND_RANGE, ignore_walls = FALSE, use_reverb = FALSE)
+	var/turf/origin = get_turf(parent)
+	if(!origin)
+		return
+	for(var/mob/listener in get_hearers_in_view(4, origin))
+		if(!bimbo_quirk_allowed(listener.client?.prefs) || !listener.mob_consents(/datum/preference/toggle/erp/sounds))
+			continue
+		listener.playsound_local(origin, cue, 24, FALSE, max_distance = 4, use_reverb = FALSE)
 
 /datum/component/bimbo/proc/hardcore_onset_step(stage)
 	var/mob/living/carbon/human/holder = parent
+	if(!transforming)
+		return
 	if(holder.stat == DEAD)
-		transforming = FALSE
 		stop_onset_glow()
-		refresh()
+		RegisterSignal(holder, COMSIG_LIVING_REVIVE, PROC_REF(resume_onset), override = TRUE)
+		paused_stage = stage
 		return
 	if(hardcore)
 		switch(stage)
@@ -49,134 +50,128 @@
 	switch(stage)
 		if(1)
 			to_chat(holder, span_userlove(pick(
-				"Your tongue finds a trace of strawberry on your lips. You scrubbed it off twice on the shuttle. Here we go again.",
-				"You know the order by heart. The warmth behind your ears. The shiver. Then about a minute to get somewhere private.",
-				"There's a little crescent in your palm where your nails dug in last time. Your fingers curl into it.",
+				"The air tastes faintly of strawberry. You swallow. The taste gets stronger.",
+				"You catch yourself smiling. You stop. A second later the corners of your mouth start creeping up again.",
+				"A little shiver runs down your back. Another follows exactly the same path, slow enough to count the vertebrae.",
 			)))
-			play_onset_cue('modular_~maverick/sound/bimbo/tell.ogg')
 			holder.emote("shiver")
 		if(2)
-			to_chat(holder, span_userlove("Two notes. You know there's a third. You bite your tongue before you can hum it."))
+			to_chat(holder, span_userlove("You ought to get to Medbay. It takes a disturbing amount of effort to hold on to that perfectly sensible thought."))
 			holder.adjust_jitter_up_to(4 SECONDS, 10 SECONDS)
 		if(3)
-			if(uniform)
-				holder.visible_message(
-					span_notice("[holder]'s [uniform.name] creaks at the seams."),
-					span_userlove("Your [uniform.name] pinches in places it really shouldn't. You know exactly what that means."),
-				)
-			else
-				holder.visible_message(
-					span_notice("Goosebumps rush across [holder]'s bare skin."),
-					span_userlove("Your skin tingles, every inch of it, like it's getting ready for something."),
-				)
+			to_chat(holder, span_userlove((uniform ? "You slip a finger inside the collar of your [uniform.name]. It fit just fine a minute ago." : "The air feels cool against your skin. Why are you so warm?")))
 			holder.emote("gasp")
 		if(4)
-			onset_chest_stage(uniform)
+			onset_chest_stage()
 		if(5)
-			onset_rear_stage(uniform)
+			onset_rear_stage()
 		if(6)
-			holder.visible_message(
-				span_notice("[holder] flushes all the way to the tips of [holder.p_their()] ears."),
-				span_userlove("You can still picture the shuttle ride in. Only now you remember doing your makeup in the dark glass of the window."),
-			)
+			holder.visible_message(span_notice("[holder] flushes to the tips of [holder.p_their()] ears."), span_userlove("For one awful second you're sure everybody's looking. You sneak a glance around to see if anybody actually is."))
 			holder.adjust_arousal(BIMBO_ONSET_AROUSAL)
 		if(7)
 			to_chat(holder, span_userlove(pick(
-				"You know how to slow this down. Feet flat. Shoulders straight. You get as far as shoulders before you start wondering how you'd look in a strapless dress.",
-				"For a few seconds you could swear you're back in the interview. Same desk. Same questions. This time they're asking which side photographs better.",
+				"You try to work out what could possibly have done this. Halfway through the list you catch yourself picking out a dress.",
+				"Something is terribly wrong. So why does the thought of having it fixed suddenly seem like such a waste?",
 			)))
-			holder.emote("shiver")
 			holder.adjust_arousal(BIMBO_ONSET_AROUSAL)
 		if(8)
 			var/job_title = holder.mind?.assigned_role?.title
-			if(job_title)
-				to_chat(holder, span_userlove("You repeat <b>[job_title]</b> under your breath. That's your job. That's your... oh, that's who you were supposed to meet today!"))
-			else
-				to_chat(holder, span_userlove("You try to remember what you signed up for. You can picture every loop of your signature. There's a little heart over the last one."))
+			to_chat(holder, span_userlove((job_title ? "Name. Rank. <b>[job_title]</b>. See? Easy. Now where did you put your lip gloss?" : "You write your name in the air with one finger. Since when do you finish it with a little heart?")))
 		if(9)
-			to_chat(holder, span_userlove("You hear a familiar giggle. You've heard it at the end of every one of these little spells. This time you feel it start."))
+			to_chat(holder, span_userlove("You try to explain what's happening. You get as far as taking a breath before a ridiculous little giggle slips out."))
 			holder.emote("giggle")
 		if(10)
 			if(holder.get_bodypart(BODY_ZONE_HEAD))
 				holder.update_lips("lipstick", lipstick_color)
-			holder.visible_message(
-				span_userlove("[holder]'s lips swell into a huge, glossy pout."),
-				span_userlove("Strawberry. You press your lips together to spread the gloss evenly. You know the shade. They've been out of it for weeks."),
-			)
+				holder.visible_message(span_userlove("[holder] presses [holder.p_their()] lips together, leaving a perfect glossy pout."), span_userlove("Your lips feel fuller. You blot the thick, glossy colour on the back of your hand. Huh. Not a mark."), pref_to_check = /datum/preference/toggle/erp/bimbofication)
 		if(11)
-			holder.visible_message(
-				span_notice("[holder]'s lashes thicken and flutter."),
-				span_userlove("Your eyes flutter shut. The photographer asks you to tilt your chin. You remember the flash, the little stool, the photo on your very first ID."),
-			)
+			to_chat(holder, span_userlove(pick("You were going to call somebody. Oh, right! You wanted a second opinion on the outfit.", "Okay, focus. You can totally fix this. You just need to remember what you wanted to fix.")))
 		if(12)
-			holder.visible_message(
-				span_userlove("[holder] doubles over, shimmering pink!"),
-				span_userdanger(pick(
-					"There's still time to warn someone. You open your mouth. What comes out is the little laugh you practiced for the camera.",
-					"You remember two first days on the station. Just for a second, you get to miss the other one.",
-				)),
-			)
+			holder.visible_message(span_notice("A pink shimmer runs over [holder] from head to toe."), span_userdanger("Everything hits at once. Your knees give. For one brilliant, dizzy second you feel absolutely perfect."))
 			holder.Knockdown(2 SECONDS)
 			shake_camera(holder, 2 SECONDS, 1)
-			play_onset_cue('modular_~maverick/sound/bimbo/tell.ogg')
 			addtimer(CALLBACK(src, PROC_REF(finish_hardcore_onset)), onset_step)
 			return
 	addtimer(CALLBACK(src, PROC_REF(hardcore_onset_step), stage + 1), onset_step)
 
-/**
- * The chest stage. With the gender change pref the body turns female and grows breasts first.
- * Then the breasts grow to the full size floor. Every part checks its own pref.
- */
-/datum/component/bimbo/proc/onset_chest_stage(obj/item/clothing/under/uniform)
+/// A single size step above the floor, never a reduction. Upkeep uses the ordinary floor.
+/proc/bimbo_onset_size(current, minimum, maximum)
+	return max(current, min(maximum, current < minimum ? minimum : floor(current) + 1))
+
+/datum/component/bimbo/proc/onset_chest_stage()
 	var/mob/living/carbon/human/holder = parent
+	var/was_present = !!holder.get_organ_slot(ORGAN_SLOT_BREASTS)
 	feminize()
-	var/obj/item/organ/genital/breasts/breasts = holder.get_organ_slot(ORGAN_SLOT_BREASTS)
-	if(!breasts || !can_grow())
-		holder.visible_message(
-			span_notice("[holder] shudders from head to toe."),
-			span_userlove("Your chest tightens and tingles, and your whole body hums like a limb waking up, everywhere at once."),
-		)
+	var/obj/item/organ/genital/breasts/chest = holder.get_organ_slot(ORGAN_SLOT_BREASTS)
+	if(!chest || !can_grow())
+		to_chat(holder, span_notice("A shiver works its way up your spine."))
 		return
-	if(grow_to_floor(breasts, BIMBO_BREAST_FLOOR_MAX, instant = TRUE))
+	var/previous = chest.genital_size
+	var/datum/reagent/drug/aphrodisiac/succubus_milk/milk = succubus_milk()
+	var/grew = grow_to_floor(chest, bimbo_onset_size(previous, BIMBO_BREAST_FLOOR_MAX, milk.max_breast_size), instant = TRUE)
+	ADD_TRAIT(chest, "bimbo_contour", BIMBO_TRAIT_SOURCE)
+	if(grew || !was_present)
 		play_onset_cue(pick('modular_~maverick/sound/bimbo/boing1.ogg', 'modular_~maverick/sound/bimbo/boing2.ogg'))
 	holder.update_body()
-	if(uniform)
-		holder.visible_message(
-			span_userlove("[holder]'s chest swells, straining against [holder.p_their()] [uniform.name]!"),
-			span_userlove(pick(
-				"There's that first sharp tug at the seams. You draw a shallow breath. The fabric pulls tighter anyway.",
-				"You get a finger under your collar just in time. Your chest fills out against the fabric, one heartbeat at a time.",
-			)),
-		)
+	var/message
+	if(!was_present)
+		message = "The sudden weight of a pair of breasts tips you forward. Firm, perfectly round implants. Where the hell did those come from?"
+	else if(previous >= BIMBO_BREAST_FLOOR_MAX)
+		message = "Your breasts lift and firm up, settling into matching curves with the unmistakable feel of implants."
 	else
-		holder.visible_message(
-			span_userlove("[holder]'s chest swells out, full and heavy!"),
-			span_userlove("The sudden weight in your chest tips you forward. Your shoulders settle back into a posture you remember all too well."),
-		)
+		message = "Your breasts swell into two impossibly neat curves. They feel firm and unmistakably artificial."
+	if(grew)
+		message = "<i>Bwoing.</i> [message]"
+	holder.visible_message(span_userlove("[holder]'s figure takes on a high, conspicuously rounded silhouette."), span_userlove(message), pref_to_check = /datum/preference/toggle/erp/bimbofication)
 
-/// The rear stage. Grows the butt to the full size floor, or rolls the hips if there is nothing to grow.
-/datum/component/bimbo/proc/onset_rear_stage(obj/item/clothing/under/uniform)
+/// Only create a missing part on a compatible body with explicit permission.
+/datum/component/bimbo/proc/add_missing_rear()
 	var/mob/living/carbon/human/holder = parent
-	var/obj/item/organ/genital/butt/butt = holder.get_organ_slot(ORGAN_SLOT_BUTT)
-	if(!butt || !can_grow())
-		holder.visible_message(
-			span_notice("[holder]'s hips sway once, all on their own."),
-			span_userlove("Your hips rock once, all by themselves."),
-		)
+	var/list/feature = holder.dna?.mutant_bodyparts[ORGAN_SLOT_BUTT]
+	if(!islist(feature) || !feature[MUTANT_INDEX_NAME] || CONFIG_GET(flag/disable_lewd_items) || CONFIG_GET(flag/disable_erp_preferences))
 		return
-	if(grow_to_floor(butt, BIMBO_BUTT_FLOOR_MAX, instant = TRUE))
+	if(!holder.mob_consents(/datum/preference/toggle/allow_genitals) || !holder.mob_consents(/datum/preference/toggle/erp/new_genitalia_growth))
+		return
+	var/old_name = feature[MUTANT_INDEX_NAME]
+	if(old_name == SPRITE_ACCESSORY_NONE)
+		feature[MUTANT_INDEX_NAME] = "Pair"
+	if(!SSaccessories.sprite_accessories[ORGAN_SLOT_BUTT][feature[MUTANT_INDEX_NAME]])
+		feature[MUTANT_INDEX_NAME] = old_name
+		return
+	var/obj/item/organ/genital/butt/part = new
+	part.build_from_dna(holder.dna, ORGAN_SLOT_BUTT)
+	part.Insert(holder, FALSE, FALSE)
+	if(holder.get_organ_slot(ORGAN_SLOT_BUTT) != part)
+		feature[MUTANT_INDEX_NAME] = old_name
+		qdel(part)
+		return
+	return part
+
+/datum/component/bimbo/proc/onset_rear_stage()
+	var/mob/living/carbon/human/holder = parent
+	var/obj/item/organ/genital/butt/rear = holder.get_organ_slot(ORGAN_SLOT_BUTT)
+	var/was_present = !!rear
+	if(!rear && can_grow())
+		rear = add_missing_rear()
+	if(!rear || !can_grow())
+		to_chat(holder, span_notice("You shift your weight to steady yourself."))
+		return
+	var/previous = rear.genital_size
+	var/grew = grow_to_floor(rear, bimbo_onset_size(previous, BIMBO_BUTT_FLOOR_MAX, BUTT_MAX_SIZE), instant = TRUE)
+	ADD_TRAIT(rear, "bimbo_contour", BIMBO_TRAIT_SOURCE)
+	if(grew || !was_present)
 		play_onset_cue(pick('modular_~maverick/sound/bimbo/bounce1.ogg', 'modular_~maverick/sound/bimbo/bounce2.ogg'))
 	holder.update_body()
-	if(uniform)
-		holder.visible_message(
-			span_userlove("[holder]'s rear fills out [holder.p_their()] [uniform.name] with an audible creak."),
-			span_userlove("Your [uniform.name] pulls tight across your hips. You shift your weight and find yourself posing."),
-		)
+	var/message
+	if(!was_present)
+		message = "Your balance shifts. One glance over your shoulder confirms it. You've acquired a distinctly artificial rear."
+	else if(previous >= BIMBO_BUTT_FLOOR_MAX)
+		message = "Your rear firms up and lifts into a sculpted curve. You can feel the difference just standing still."
 	else
-		holder.visible_message(
-			span_userlove("[holder]'s rear fills out, round and heavy, with a soft wobble."),
-			span_userlove("Your balance shifts again. One foot slides ahead of the other, heel raised. There. That's comfortable."),
-		)
+		message = "Your rear rounds out, full and firm as a pair of implants. Your weight settles on one hip."
+	if(grew)
+		message = "<i>Bwoom.</i> [message]"
+	holder.visible_message(span_userlove("[holder] shifts [holder.p_their()] stance as [holder.p_their()] hips round out."), span_userlove(message), pref_to_check = /datum/preference/toggle/erp/bimbofication)
 
 /**
  * With the gender change pref, the body turns female: gender, body type, and breasts if there were none.
@@ -186,28 +181,41 @@
 	var/mob/living/carbon/human/holder = parent
 	var/changed = FALSE
 	if(holder.gender != FEMALE)
-		holder.set_gender(FEMALE)
+		holder.set_gender(FEMALE, silent = TRUE)
 		changed = (holder.gender == FEMALE)
-	if(holder.gender == FEMALE && holder.physique != FEMALE)
+	if(holder.gender == FEMALE && holder.physique != FEMALE && holder.mob_consents(/datum/preference/toggle/erp/gender_change))
 		holder.physique = FEMALE
 		changed = TRUE
-	if(holder.gender == FEMALE && !holder.get_organ_slot(ORGAN_SLOT_BREASTS) && holder.dna?.mutant_bodyparts[ORGAN_SLOT_BREASTS])
+	if(!CONFIG_GET(flag/disable_lewd_items) && can_grow() && holder.mob_consents(/datum/preference/toggle/allow_genitals) && !holder.get_organ_slot(ORGAN_SLOT_BREASTS) && holder.dna?.mutant_bodyparts[ORGAN_SLOT_BREASTS])
 		if(succubus_milk().create_breasts(holder, suppress_chat = TRUE))
 			changed = TRUE
 	if(!changed)
 		return FALSE
 	holder.update_body()
 	holder.update_appearance(UPDATE_OVERLAYS)
-	holder.visible_message(
-		span_userlove("[holder]'s figure softens and reshapes into a curvier silhouette."),
-		span_userlove("Your whole body tingles as your figure softens and curves."),
-	)
 	return TRUE
 
+/datum/component/bimbo/proc/resume_onset(mob/living/holder)
+	SIGNAL_HANDLER
+	UnregisterSignal(holder, COMSIG_LIVING_REVIVE)
+	if(!transforming || !paused_stage)
+		return
+	if(paused_stage > 12)
+		addtimer(CALLBACK(src, PROC_REF(finish_hardcore_onset)), 1)
+	else
+		addtimer(CALLBACK(src, PROC_REF(hardcore_onset_step), paused_stage), 1)
+	paused_stage = 0
+
 /datum/component/bimbo/proc/finish_hardcore_onset()
-	transforming = FALSE
+	if(!transforming)
+		return
 	stop_onset_glow()
 	var/mob/living/carbon/human/holder = parent
 	if(holder.stat == DEAD)
+		paused_stage = 13
+		RegisterSignal(holder, COMSIG_LIVING_REVIVE, PROC_REF(resume_onset), override = TRUE)
 		return
+	transforming = FALSE
+	if(hardcore)
+		remember_identity()
 	reality_overwrite()

@@ -76,3 +76,14 @@
 		var/result = bimbo.bimbofy_message("APC 47 is, like, totally fine.", BIMBO_MAX_INTENSITY)
 		TEST_ASSERT(findtextEx(result, "APC 47"), "Equipment code changed: [result]")
 		TEST_ASSERT_EQUAL(length(splittext(LOWER_TEXT(result), "like,")), 2, "Unexpected speech transformation")
+
+/datum/unit_test/bimbo_vocabulary
+
+/datum/unit_test/bimbo_vocabulary/Run()
+	TEST_ASSERT_EQUAL(bimbo_vanity_phrasing("I like my outfit."), "I like my whole look.", "Vanity context ignored")
+	TEST_ASSERT_EQUAL(bimbo_vanity_phrasing("Check my implants for damage."), "Check my implants for damage.", "Clinical statement changed")
+	TEST_ASSERT_EQUAL(bimbo_vanity_phrasing("A body in the morgue."), "A body in the morgue.", "Changed an unrelated word")
+	var/mob/living/carbon/human/consistent/user = allocate(/mob/living/carbon/human/consistent)
+	var/datum/component/bimbo/effect = user.AddComponent(/datum/component/bimbo, 100)
+	TEST_ASSERT_EQUAL(effect.bimbofy_message("47.12", 100), "47.12", "Changed a numerical message")
+	TEST_ASSERT_EQUAL(effect.bimbofy_message("No, I mean it.", 100), "No, I mean it.", "Weakened a refusal")

@@ -52,7 +52,7 @@
 	if(did_full_makeover)
 		return
 	var/datum/component/bimbo/bimbo = exposed_mob.GetComponent(/datum/component/bimbo)
-	if(!bimbo)
+	if(!bimbo || bimbo.hardcore || bimbo.transforming)
 		return
 	did_full_makeover = TRUE
 	bimbo.reality_overwrite()

@@ -26,7 +26,7 @@
 	if(breasts && grow_to_floor(breasts, round(BIMBO_BREAST_FLOOR_MAX * fraction), instant))
 		changed = TRUE
 		if(!instant)
-			succubus_milk().growth_to_chat(holder, breasts)
+			to_chat(holder, span_userlove("Your chest feels a little heavier. You straighten your shoulders."))
 
 	var/obj/item/organ/genital/butt/butt = holder.get_organ_slot(ORGAN_SLOT_BUTT)
 	if(butt && grow_to_floor(butt, round(BIMBO_BUTT_FLOOR_MAX * fraction), instant))
@@ -35,6 +35,7 @@
 			holder.visible_message(
 				span_userlove("[holder]'s hips round out, a little curvier than a moment ago."),
 				span_userlove("Your hips feel heavier[holder.w_uniform ? ", and your clothes hug them tighter" : ""]."),
+				pref_to_check = /datum/preference/toggle/erp/bimbofication,
 			)
 
 	if(changed)
@@ -51,7 +52,7 @@
 /// Puts the lipstick back on if it was washed off or changed.
 /datum/component/bimbo/proc/apply_lipstick()
 	var/mob/living/carbon/human/holder = parent
-	if(holder.lip_style && holder.lip_color == lipstick_color)
+	if(holder.lip_style == "lipstick" && holder.lip_color == lipstick_color)
 		return
 	if(!holder.get_bodypart(BODY_ZONE_HEAD))
 		return
@@ -113,7 +114,7 @@
 	bimbo_heart_burst(get_turf(holder))
 	holder.visible_message(
 		span_userlove("Reality hiccups around [holder] in a flash of pink, and [holder.p_they()] crumple[holder.p_s()] in a giggly heap!"),
-		span_userlove("Everything goes pink and the world rewrites itself around you. Your clothes go with it, sealed tight and glossy and far too short, something closes snug around your throat, and your weight rocks up onto heels that were not there a second ago."),
+		span_userlove("The world goes pink. Then it goes out."),
 	)
 	holder.Unconscious(BIMBO_OVERWRITE_KNOCKOUT)
 	addtimer(CALLBACK(src, PROC_REF(wake_from_overwrite)), BIMBO_OVERWRITE_KNOCKOUT)
@@ -123,21 +124,23 @@
 	var/mob/living/carbon/human/holder = parent
 	if(holder.stat == DEAD)
 		return
-	play_onset_cue('modular_~maverick/sound/bimbo/familiar.ogg')
 	var/job_title = holder.mind?.assigned_role?.title
 	var/list/lines = list(
 		span_userlove(span_bold(span_big("Reality Overwrite"))),
-		span_userlove("You hum the last note. Of course you know it. That's the little tune the camera plays in the ID booth. Six tries for a decent picture and you picked the first one anyway."),
-		span_userlove("Your ID says <b>[BIMBO_ID_ASSIGNMENT]</b>. Same as the day they hired you. You remember calling home to tell everyone you got the job."),
+		span_userlove(span_bold("You are a Bimbo!")),
+		span_userlove(pick("You smooth your outfit and check your reflection. Still gorgeous. Obviously.", "You blink twice. Ugh. The floor. You hope somebody got your good side.")),
+		"You've always looked this way. Your ID has always said <b>[BIMBO_ID_ASSIGNMENT]</b>. Whoever took your staff photo knew exactly what they were doing.",
 	)
 	if(job_title)
-		lines += span_userlove("For a second you picture yourself working here as [job_title]. Cute! You'd have to borrow the uniform again.")
-	lines += span_userlove("Your hands still know their way around the station. You can let them handle the complicated bits.")
+		lines += "You're still the <b>[job_title]</b>. Same qualifications, same responsibilities, same access."
+	if(SSeconomy.bank_accounts_by_id["[holder.account_id]"])
+		lines += "LustWish pays you a talent retainer on top of your regular pay."
+	lines += "Long instructions are a pain. Give yourself a second with unfamiliar consoles. A cute outfit does wonders for your mood."
 	if(hardcore)
-		lines += span_notice("This is permanent. Your access is unchanged.")
+		lines += span_boldnotice("Permanent. Your character has no memory of a different life.")
 	else
 		lines += span_notice("Pentacamphor clears the added haze. Your outfit, job title and access stay as they are.")
-	to_chat(holder, boxed_message(jointext(lines, "<br>")))
+	to_chat(holder, boxed_message(jointext(lines, "<br><br>")))
 
 /// Swaps each worn piece for its slutty version. Mask and suit just go, except an armor vest, which becomes a fashion armor vest.
 /datum/component/bimbo/proc/overwrite_wardrobe()
@@ -166,7 +169,8 @@
 		if(!old_item || !can_transform(old_item) || is_thematic_piece(old_item))
 			continue
 		// An armor vest stays armor, just cuter
-		if(slot == ITEM_SLOT_OCLOTHING && bimbo_fashion_vest_swap(holder))
+		if(slot == ITEM_SLOT_OCLOTHING && istype(old_item, /obj/item/clothing/suit/armor/vest))
+			bimbo_fashion_vest_swap(holder)
 			continue
 		if(holder.temporarilyRemoveItemFromInventory(old_item, force = TRUE, idrop = FALSE))
 			spill_contents(old_item)
@@ -203,14 +207,17 @@
  * Never MOD pieces, no-drop or indestructible items, anything that keeps out vacuum, or a mask feeding internals.
  */
 /datum/component/bimbo/proc/can_transform(obj/item/worn)
-	var/mob/living/carbon/human/holder = parent
 	if(HAS_TRAIT(worn, TRAIT_NODROP) || istype(worn, /obj/item/mod) || (worn.resistance_flags & INDESTRUCTIBLE))
 		return FALSE
 	if(isclothing(worn))
 		var/obj/item/clothing/clothes = worn
-		if(clothes.clothing_flags & STOPSPRESSUREDAMAGE)
+		if(istype(clothes, /obj/item/clothing/head/helmet) || istype(clothes, /obj/item/clothing/suit/bio_suit) || istype(clothes, /obj/item/clothing/gloves/color/yellow))
 			return FALSE
-		if((clothes.clothing_flags & MASKINTERNALS) && holder.internal)
+		if(istype(clothes, /obj/item/clothing/suit/armor) && !istype(clothes, /obj/item/clothing/suit/armor/vest))
+			return FALSE
+		if((clothes.clothing_flags & STOPSPRESSUREDAMAGE) || clothes.max_heat_protection_temperature >= FIRE_SUIT_MAX_TEMP_PROTECT)
+			return FALSE
+		if(clothes.clothing_flags & MASKINTERNALS)
 			return FALSE
 	return TRUE
 
@@ -321,7 +328,7 @@
 			cards += new_card
 
 	for(var/obj/item/card/id/advanced/card as anything in cards)
-		if(card.trim_assignment_override == BIMBO_ID_ASSIGNMENT || card.trim?.assignment == BIMBO_ID_ASSIGNMENT)
+		if(card.assignment == BIMBO_ID_ASSIGNMENT && (card.trim_assignment_override == BIMBO_ID_ASSIGNMENT || card.trim?.assignment == BIMBO_ID_ASSIGNMENT))
 			continue
 		SSid_access.apply_trim_override(card, /datum/id_trim/maverick_bimbo, check_forged = FALSE)
 		// The label reads the real assignment, so it changes too. Access is separate and stays.
@@ -344,6 +351,8 @@
 		if(istype(pda) && pda.saved_identification == holder.real_name)
 			pdas |= pda
 	for(var/obj/item/modular_computer/pda/pda as anything in pdas)
+		if(pda.saved_identification && pda.saved_identification != holder.real_name)
+			continue
 		// Plain tablet config: head and captain configs want more colors and crash the renderer with two
 		pda.set_greyscale(BIMBO_PDA_COLORS, /datum/greyscale_config/tablet)
 		pda.update_slot_icon()

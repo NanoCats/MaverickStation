@@ -6,7 +6,7 @@
 /// Highest intensity anyone can reach
 #define BIMBO_MAX_INTENSITY 100
 /// Lowest intensity the quirk slider allows, so the quirk is never free points
-#define BIMBO_QUIRK_MIN_INTENSITY 25
+#define BIMBO_QUIRK_MIN_INTENSITY 10
 /// Intensity added by one ray hit or one hexacrocin overdose roll
 #define BIMBO_HIT_INTENSITY 10
 /// Ray intensity removed per life tick while pentacamphor is in the system
@@ -144,8 +144,6 @@
 #define BIMBO_RAY_BLONDE_COLOR "#f3e3b5"
 
 // Full bimbo cripples (Bubbleheaded tier unless noted)
-/// Butterfingers drops something at most this often
-#define BIMBO_BUTTERFINGERS_COOLDOWN (1 MINUTES)
 /// A compulsion pulls you somewhere at most this often
 #define BIMBO_COMPULSION_COOLDOWN (90 SECONDS)
 /// Steps a compulsion toward someone cute takes you. A mirror pulls you all the way to it.
@@ -157,7 +155,7 @@
 /// Longest walk a mirror can pull you on, so one in view through a window but far around the walls doesn't
 #define BIMBO_MIRROR_PATH_LIMIT (BIMBO_COMPULSION_RANGE * 3)
 /// Bimbo tier and up: after a passed console roll, no new roll for this long
-#define BIMBO_BUTTONS_OK_TIME (10 SECONDS)
+#define BIMBO_BUTTONS_OK_TIME (2 MINUTES)
 /// After a failed console roll, consoles refuse to work for this long
 #define BIMBO_BUTTONS_CONFUSED_TIME (3 SECONDS)
 
@@ -184,8 +182,6 @@
 #define BIMBO_HARDCORE_ONSET_STEP (4.5 SECONDS)
 /// Bimbonium in one LustWish pill. Two pills is an overdose.
 #define BIMBONIUM_PILL_DOSE 25
-/// Hardcore quirk: seconds into the round before the change starts. With the onset, the blackout lands at one minute.
-#define BIMBO_HARDCORE_QUIRK_DELAY (6 SECONDS)
 
 // Pink attacks: hardcore holders get episodes, like an asthma attack but pinker
 /// Average time between attacks
