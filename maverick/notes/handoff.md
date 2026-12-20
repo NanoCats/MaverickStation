@@ -2,6 +2,22 @@
 
 Newest entry first. Add one at the end of every task, even a small one.
 
+## 2026-12-19 bimbo-finale | The ID booth jingle
+Done: Joined bimbo-shift-onset and bimbo-extras. The two-note warning returns before blackout. Waking resolves it into a memory of the ID booth. Two alternate samples for each growth stage play only on actual growth. Tightened speech around destinations, refusals, acronyms and repeated fillers.
+Checked: BYOND 516.1689 under QEMU with CBT and UNIT_TESTS, zero errors and four existing warnings. All 27 focused Bimbo tests passed twice on runtimestation_minimal, including the final build with OpenNSFW audio. Focus was in a temporary DME only. Map icons unchanged. Include order passed.
+Not checked: Live client timing, levels, inventory placement with real preferences, full unrelated suite or combined playtest build.
+Decisions: Added cues have four-tile range and respect walls. The four excerpts are CC BY-NC 4.0. Keep modular_~maverick/sound/bimbo/CREDITS.md with them. The original chimes follow the default asset license.
+Waiting on: Play a normal and a Hardcore character with Cat Gloves. Check the gift once with eligible preferences and once without. Compare sound beside the character and behind a wall. Check speech before and after the one-minute change and verify ID access.
+Next: Integrate bimbo-finale as a whole. It includes both WIP tips. Keep the temporary test focus out of the game.
+
+## 2026-12-19 bimbo-shift-onset (#129 follow-up) Two first days
+Done: Based on bimbo-extras at 9f6573ce. Delay the Hardcore quirk until the first shiver. Speech, reading and action speed progress with the twelve stages. Pause random life-tick distractions during onset. Tie the original job, ID photo and new memories together. Keep permanent trauma and component together through chemical recovery.
+Checked: BYOND 516.1689 under QEMU with CBT and UNIT_TESTS, zero errors and four baseline warnings. All 25 Bimbo tests passed on runtimestation_minimal. Test focus was in a local DME only. Include order and diff checks passed. No map icon changes.
+Not checked: live client, full unrelated suite or pacing at normal speed. Local build used ace-builds 1.43.3 for missing TGUI editor dependencies, with no package edits.
+Decisions: ordinary Bliss keeps its curve. An overwrite with bonus intensity offsets 80% of visible negative mood, permanent 95%, excluding fashion. The full smite shares the new prose. Only Hardcore ramps intensity.
+Waiting on: playtest the first minute with a job and custom lipstick. Check first-person text against an observer, then check reading, access, mood and an ordinary quirk spawn.
+Next: review against bimbo-extras before integration.
+
 ## Format
 
 ```
@@ -13,14 +29,6 @@ Decisions: choices you made without asking, so leadership can reverse them.
 Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
-
-## 2026-12-19 bimbo-shift-onset (#129 follow-up) Two first days
-Done: Based on bimbo-extras at 9f6573ce. Delay the Hardcore quirk until the first shiver. Speech, reading and action speed progress with the twelve stages. Pause random life-tick distractions during onset. Tie the original job, ID photo and new memories together. Keep permanent trauma and component together through chemical recovery.
-Checked: BYOND 516.1689 under QEMU with CBT and UNIT_TESTS, zero errors and four baseline warnings. All 25 Bimbo tests passed on runtimestation_minimal. Test focus was in a local DME only. Include order and diff checks passed. No map icon changes.
-Not checked: live client, full unrelated suite or pacing at normal speed. Local build used ace-builds 1.43.3 for missing TGUI editor dependencies, with no package edits.
-Decisions: ordinary Bliss keeps its curve. An overwrite with bonus intensity offsets 80% of visible negative mood, permanent 95%, excluding fashion. The full smite shares the new prose. Only Hardcore ramps intensity.
-Waiting on: playtest the first minute with a job and custom lipstick. Check first-person text against an observer, then check reading, access, mood and an ordinary quirk spawn.
-Next: review against bimbo-extras before integration.
 
 ## 2026-12-16 bimbo-extras (#129), amas-synth-compat (#145), nifsoft-no-nif Playtest notes from Dec 15
 Done: the Bimbo smite now plays the twelve stage onset like roundstart (Max Intensity Only stays instant). The bimbo ray passes glass and grilles like a laser. LustWish blue is now matched slot for slot to the black-teal stripper outfit (BIMBO_LUSTWISH_BLUE_PALETTE). On #145: automatons lose the android overdose immunity, which is why succubus milk and bimbonium never overdosed an AMAS body; their breasts and butt no longer use the skin tone sprites (the odd colors after a Bimbo overwrite); grown parts are copied into the species parts list so examine shows the size line. On nifsoft-no-nif: buying a NIFSoft without a NIF says so instead of runtiming.
