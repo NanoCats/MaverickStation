@@ -43,7 +43,6 @@
 	var/list/path_areas
 	var/atom/movable/screen/amas_rec/rec
 	var/stopped = FALSE
-	var/static/count = 0
 	/// The last incoming message, so a repeated line is counted instead of written again
 	var/last_message
 	var/last_message_repeats = 0
@@ -56,8 +55,8 @@
 	src.title = title || "untitled"
 	src.watched = watched || owner?.mob
 	started_at = world.time
-	count++
-	file_path = "[GLOB.log_directory]/amas_macros/[count]_[suggested_name()].jsonl"
+	GLOB.amas.macro_count++
+	file_path = "[GLOB.log_directory]/amas_macros/[GLOB.amas.macro_count]_[suggested_name()].jsonl"
 	if(owner)
 		owner.amas_macro = src
 		rec = new
@@ -597,3 +596,6 @@ ADMIN_VERB(amas_macro_note, R_ADMIN, "AMAS Macro Note", "Add a note to the AMAS 
 #undef AMAS_MACRO_UI_DEPTH
 #undef AMAS_MACRO_PATH_CAP
 #undef AMAS_MACRO_RESULT_DELAY
+
+/// How many macros have been recorded this round, for their file names
+/datum/amas_globals/var/macro_count = 0
