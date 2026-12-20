@@ -216,6 +216,7 @@
 		examine_list += span_notice("[body.p_Their()] status light shows the teal of a remote link. A Central Command technician is driving [body.p_them()] from afar.")
 		return
 	examine_list += span_notice(examine_line())
+	examine_list += span_notice("[body.p_They()] [body.p_are()] the station's <b>[occupation()]</b>.")
 	if(reads_diagnostics(user))
 		examine_list += span_notice("<b>Diagnostic readout:</b> [doing_now()].<br>[status_report_text("<br>")]")
 		// A cyborg shows its laws the usual way. An automaton has them in its readout.
@@ -229,6 +230,26 @@
 /// Whether someone examining the body can read what its program is doing: a diagnostic HUD, a silicon, or an observer
 /datum/amas_brain/proc/reads_diagnostics(mob/user)
 	return HAS_TRAIT(user, TRAIT_DIAGNOSTIC_HUD) || issilicon(user) || isobserver(user)
+
+/**
+ * What this unit is, in the crew's words: the job it does and what kind of body does it, like "Station Engineer
+ * cyborg" or "Atmospheric Technician automaton". The same words show on examine, in the Commander app, on the
+ * control panel and in the observe menu, so nobody has to work out which unit is which.
+ */
+/datum/amas_brain/proc/occupation()
+	var/title = job?.title
+	if(isnull(title) && standing_key)
+		var/list/entry = GLOB.amas.standing_units[standing_key]
+		var/list/jobs = entry?[3]
+		if(length(jobs))
+			var/datum/job/post_job = jobs[1]
+			title = initial(post_job.title)
+	if(isnull(title) && assignment?.dispatch_job)
+		var/datum/job/dispatch_job = assignment.dispatch_job
+		title = initial(dispatch_job.title)
+	if(isnull(title))
+		title = replacetext(replacetext(name, " unit", ""), " automaton", "")
+	return "[title] [iscyborg(body) ? "cyborg" : "automaton"]"
 
 /// The line examine shows in place of "catatonic" or "stand-by mode"
 /datum/amas_brain/proc/examine_line()
@@ -266,6 +287,9 @@
  * written again. Returns TRUE for a new line, and the count at 10, 100 and 1000 repeats so the telemetry can note them.
  */
 /datum/amas_brain/proc/log_activity(text)
+	// A real event on a directive's work counts as progress on it. The line saying what we are doing now does not.
+	if(directive_order && current_task?.head_order == directive_order && text != doing_text)
+		directive_order.note_progress(text)
 	if(text == last_activity_text && world.time < last_activity_at + AMAS_LOG_REPEAT_WINDOW && length(activity_log))
 		last_activity_at = world.time
 		activity_repeats++
@@ -293,7 +317,7 @@
 	if(current_task?.ordered)
 		return "admin order"
 	if(current_task?.head_order)
-		return "priority from [current_task.head_order.given_by]"
+		return "directive from [current_task.head_order.given_by]"
 	if(leaving)
 		return "recalled"
 	if(istype(current_task, /datum/amas_task/board_evac))
@@ -430,7 +454,15 @@
 	if(isnull(current_task) || istype(current_task, /datum/amas_task/patrol))
 		check_regear()
 
+	// A head's directive goes ahead of routine work, so it is looked at before we pick any
+	if(check_head_orders())
+		return
+
 	if(isnull(current_task))
+		// Told to stand by: wait here
+		if(standing_by())
+			stop_moving()
+			return
 		current_task = find_task()
 		if(isnull(current_task))
 			go_home()
@@ -451,9 +483,6 @@
 
 	check_pending_callout()
 
-	if(check_head_orders())
-		return
-
 	if(check_better_task())
 		return
 
@@ -473,7 +502,12 @@
 	if(current_task.work_time)
 		INVOKE_ASYNC(src, PROC_REF(do_timed_job), current_task)
 		return
+	var/datum/amas_head_order/directive_step = current_task.head_order
+	var/step_done = directive_step ? capitalize(current_task.describe()) : null
 	current_task.do_job(body)
+	// Unless the job logged something better as it went
+	if(directive_step && directive_step.progress_at != world.time)
+		directive_step.note_progress("Done: [step_done]")
 	jobs_done++
 	if(!current_task.continuous)
 		finish_task()
@@ -496,7 +530,10 @@
 		if(task.action_key() != action)
 			log_activity("Plan changed while working: now [task.describe()].")
 			return
+		var/step_done = task.head_order ? capitalize(task.describe()) : null
 		task.do_job(body)
+		if(task.head_order && task.head_order.progress_at != world.time)
+			task.head_order.note_progress("Done: [step_done]")
 		jobs_done++
 		// A job in stages, like carrying a body, keeps going until it is no longer needed
 		if(task.continuous && task.still_needed())
@@ -635,11 +672,13 @@
 		// A task that picked a target we gave up on lately waits its turn, so a retry loop cannot spin every second
 		if(task.pick_target() && (isnull(task.target) || is_reachable(task.target)))
 			// A head of staff reserved this job or its machine for the crew
-			if(!SSamas.reservation_over(department, task))
+			var/datum/amas_head_order/reserved = SSamas.reservation_over(department, task)
+			if(!reserved)
 				return task
 			var/atom/work = task.claim_key() || task.target
 			if(isatom(work))
 				skip_until[REF(work)] = world.time + 30 SECONDS
+				reserved.left_alone |= REF(work)
 		qdel(task)
 	return null
 

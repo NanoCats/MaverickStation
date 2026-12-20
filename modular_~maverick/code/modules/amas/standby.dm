@@ -18,7 +18,7 @@
 
 /// Whether we have work that keeps us awake whoever is around
 /datum/amas_brain/proc/has_real_work()
-	if(emag_master_ref || leaving || tube_trip)
+	if(emag_master_ref || leaving || tube_trip || directive_order)
 		return TRUE
 	// Boarding the emergency shuttle
 	if(evac_shuttle())

@@ -251,6 +251,10 @@
 /datum/amas_brain/proc/work_obstruction()
 	if(isnull(obstruction))
 		return FALSE
+	// The shuttle is waiting: clearing the way for an everyday job can wait. Something in the way aboard still gets moved.
+	if(evac_shuttle() && !istype(current_task, /datum/amas_task/board_evac) && !istype(current_task, /datum/amas_task/gather_for_evac))
+		drop_obstruction("the evacuation shuttle is waiting")
+		return FALSE
 	var/list/blockers = obstruction_blockers()
 	if(!length(blockers))
 		obstruction_cleared()
