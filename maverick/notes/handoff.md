@@ -2,6 +2,14 @@
 
 Newest entry first. Add one at the end of every task, even a small one.
 
+## 2026-12-20 bimbo-finale | One Reality Overwrite per Hardcore shift
+Done: Reworked the onset, speech, everyday interactions, permanent identity and mood. Added preference checks at selection and spawn, filtered nearby cues, kept records and protective gear, removed the jingle and stopped recurring attacks. Added tests for speech, records, consoles, preferences, size limits, perks and gear.
+Checked: BYOND 516.1689 under QEMU with CBT and UNIT_TESTS, 0 errors and 4 existing warnings. All 31 focused Bimbo tests passed on runtimestation_minimal. Local DME only for focus. Retried after an intermittent Rust worker startup failure. Include order and whitespace passed. Map icons unchanged.
+Not checked: Live clients, TGUI build, full unrelated suite or integrated playtest build.
+Decisions: Normal starts at 10 by default. Hardcore begins after 10 to 120 seconds, then ramps for 54 seconds. The peak is implied. The title is cosmetic and the actual job stays. Rift protection only applies to examining a spent influence. The four OpenNSFW cues retain their CC BY-NC 4.0 attribution.
+Waiting on: Director playtest with a CE, two observers with opposite preferences and a spare ID.
+Next: Verify one wake-up, sound range, clothing, ID access after replacement, console reopening, long papers, death and revival mid-onset, and a subsequent body swap. Compare ordinary intensity 10 and 100. Keep separate from AMAS.
+
 ## 2026-12-19 bimbo-finale | The ID booth jingle
 Done: Joined bimbo-shift-onset and bimbo-extras. The two-note warning returns before blackout. Waking resolves it into a memory of the ID booth. Two alternate samples for each growth stage play only on actual growth. Tightened speech around destinations, refusals, acronyms and repeated fillers.
 Checked: BYOND 516.1689 under QEMU with CBT and UNIT_TESTS, zero errors and four existing warnings. All 27 focused Bimbo tests passed twice on runtimestation_minimal, including the final build with OpenNSFW audio. Focus was in a temporary DME only. Map icons unchanged. Include order passed.
