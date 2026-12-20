@@ -4,6 +4,8 @@
 #define AMAS_RESERVED_SKIP (30 SECONDS)
 /// How long a finished or cancelled directive stays on the panel, so the head sees how it ended
 #define AMAS_DIRECTIVE_SHOWN (3 MINUTES)
+/// How long a directive reads as having no path after the unit gave up on reaching something it needs
+#define AMAS_DIRECTIVE_NO_PATH_SHOWN (30 SECONDS)
 /// How often an objective that is costly to check, like every solar array, is looked at again
 #define AMAS_OBJECTIVE_CHECK (10 SECONDS)
 
@@ -315,6 +317,9 @@
 	var/progress_at
 	/// When it was completed or cancelled. Null while it stands.
 	var/ended_at
+	/// The last thing the unit could not reach for this directive, and when
+	var/unreachable_text
+	var/unreachable_at
 	/// For a reservation, the things units left alone because of it, so they go back to them as soon as it is released
 	var/list/left_alone = list()
 
@@ -338,6 +343,22 @@
 		var/atom/machine = machine_ref.resolve()
 		return machine && (task.target == machine || task.claim_key() == machine)
 	return directive.covers(task)
+
+/// Notes that the unit gave up on reaching something this directive needs
+/datum/amas_head_order/proc/note_unreachable(text)
+	unreachable_text = text
+	unreachable_at = world.time
+	state = AMAS_DIRECTIVE_NO_PATH
+	blocker = text
+
+/// Marks the directive under way, unless the unit just failed to get where it needs to be
+/datum/amas_head_order/proc/mark_in_progress()
+	if(unreachable_at && world.time < unreachable_at + AMAS_DIRECTIVE_NO_PATH_SHOWN)
+		state = AMAS_DIRECTIVE_NO_PATH
+		blocker = unreachable_text
+		return
+	state = AMAS_DIRECTIVE_IN_PROGRESS
+	blocker = null
 
 /// Notes a real step made on this directive
 /datum/amas_head_order/proc/note_progress(text)
@@ -593,8 +614,7 @@
 		order.blocker = "[reserved.describe()] by [reserved.given_by]. It waits until they release it."
 		return FALSE
 	if(current_task && directive.covers(current_task))
-		order.state = AMAS_DIRECTIVE_IN_PROGRESS
-		order.blocker = null
+		order.mark_in_progress()
 		current_task.head_order = order
 		return FALSE
 	if(directive.completed(order))
@@ -627,8 +647,7 @@
 			order.blocker = "[machine_reserved.describe()] by [machine_reserved.given_by]. It waits until they release it."
 			qdel(task)
 			return FALSE
-		order.state = AMAS_DIRECTIVE_IN_PROGRESS
-		order.blocker = null
+		order.mark_in_progress()
 		task.head_order = order
 		if(body.pulling)
 			body.stop_pulling()
@@ -908,3 +927,4 @@
 #undef AMAS_RESERVED_SKIP
 #undef AMAS_DIRECTIVE_SHOWN
 #undef AMAS_OBJECTIVE_CHECK
+#undef AMAS_DIRECTIVE_NO_PATH_SHOWN

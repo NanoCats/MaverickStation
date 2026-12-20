@@ -882,6 +882,9 @@
 	log_game("AMAS: [body.real_name] could not reach [target] at [AREACOORD(target)] and gave up on it for [DisplayTimeText(wait)].")
 	note_area_give_up(target, wait)
 	log_activity("Gave up: could not reach [target] at [get_area_name(target, TRUE)]. Trying again in [DisplayTimeText(wait)].")
+	// A directive held up by the way there says so, rather than reading as in progress
+	if(directive_order && current_task?.head_order == directive_order)
+		directive_order.note_unreachable("No way through to [target] in [get_area_name(target, TRUE)] from [get_area_name(body, TRUE)]. It tries again in [DisplayTimeText(wait)].")
 	give_up_times += world.time
 	if(length(give_up_times) > 20)
 		give_up_times.Cut(1, 2)
