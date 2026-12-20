@@ -194,7 +194,7 @@
 		if(unit["ref"] == REF(automaton))
 			row = unit
 	TEST_ASSERT_NOTNULL(row, "The panel did not list the automaton.")
-	TEST_ASSERT_EQUAL(row["job"], janitor.title, "The panel listed the wrong job.")
+	TEST_ASSERT_EQUAL(row["job"], "[janitor.title] automaton", "The panel listed the wrong occupation.")
 	TEST_ASSERT(length(row["doing"]), "The panel row had no doing line.")
 	TEST_ASSERT_NULL(data["selected"], "Something was selected before anyone clicked.")
 	TEST_ASSERT(length(data["jobs"]), "The panel listed no jobs.")

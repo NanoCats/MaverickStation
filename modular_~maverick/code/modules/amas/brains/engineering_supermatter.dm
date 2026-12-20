@@ -748,7 +748,7 @@
 	return SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/engine_choice)
 
 /datum/amas_task/choose_engine/needs_job(obj/machinery/engine_choice/beacon)
-	if(beacon.deployment_timer_id || !is_station_level(beacon.z))
+	if(beacon.deployment_timer_id || !is_station_level(beacon.z) || GLOB.main_supermatter_engine)
 		return FALSE
 	// Told to: no waiting for an engineer to turn up and pick, and a player engineer on shift does not stop it
 	if(directed())

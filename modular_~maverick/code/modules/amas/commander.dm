@@ -315,6 +315,8 @@
 	var/progress_at
 	/// When it was completed or cancelled. Null while it stands.
 	var/ended_at
+	/// For a reservation, the things units left alone because of it, so they go back to them as soon as it is released
+	var/list/left_alone = list()
 
 /datum/amas_head_order/Destroy()
 	directive = null
@@ -494,13 +496,14 @@
 		return TRUE
 	head_orders -= order
 	log_game("AMAS: [given_by] released the reservation: [order.describe()].")
-	// The machine is free again at once, not after the units' wait on it runs out
+	// What it covered is free again at once, not after the units' wait on it runs out
 	var/atom/machine = order.machine_ref?.resolve()
+	if(machine)
+		order.left_alone |= REF(machine)
 	for(var/datum/amas_brain/brain as anything in all_brains())
 		if(brain.department == order.department)
 			brain.next_head_order_check = 0
-			if(machine)
-				brain.skip_until -= REF(machine)
+			brain.skip_until -= order.left_alone
 	qdel(order)
 	return TRUE
 
@@ -556,6 +559,7 @@
 			var/atom/work = current_task.claim_key() || current_task.target
 			if(isatom(work))
 				skip_until[REF(work)] = world.time + AMAS_RESERVED_SKIP
+				reserved.left_alone |= REF(work)
 			log_activity("Let go of [current_task.describe()]: [reserved.describe()] by [reserved.given_by].")
 			body.say("Understood. Leaving [LOWER_TEXT(current_task.name)] to the crew.")
 			if(body.pulling)

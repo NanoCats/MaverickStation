@@ -672,11 +672,13 @@
 		// A task that picked a target we gave up on lately waits its turn, so a retry loop cannot spin every second
 		if(task.pick_target() && (isnull(task.target) || is_reachable(task.target)))
 			// A head of staff reserved this job or its machine for the crew
-			if(!SSamas.reservation_over(department, task))
+			var/datum/amas_head_order/reserved = SSamas.reservation_over(department, task)
+			if(!reserved)
 				return task
 			var/atom/work = task.claim_key() || task.target
 			if(isatom(work))
 				skip_until[REF(work)] = world.time + 30 SECONDS
+				reserved.left_alone |= REF(work)
 		qdel(task)
 	return null
 
