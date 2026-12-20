@@ -839,6 +839,10 @@
 	. = ..()
 	if(.)
 		return
+	return handle_action(action, params)
+
+/// Carries out a press in the app, checking the ID in the PDA for each one. Returns TRUE if the app should refresh.
+/datum/computer_file/program/amas_commander/proc/handle_action(action, list/params)
 	var/list/commander = get_commander()
 	if(isnull(commander))
 		return FALSE
