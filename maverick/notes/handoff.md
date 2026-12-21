@@ -14,6 +14,14 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-21 fix/byond-1693-startup | Skip invalid global names
+Done: Skip non-text entries before indexing global.vars at all six enumeration sites. Based on Snapshot 32. No dependency change.
+Checked: Reproduced master.dm line 116 on 516.1693 using the Bimbo checkout. An instrumented copy saw 38 non-text keys and 4,021 valid names. With the guard, both checkouts completed runtimestation_minimal on 516.1693 under QEMU with CBT and UNIT_TESTS. Snapshot 32 passed 8 reference tests. The separate Bimbo checkout passed its 31 tests plus static reference lookup. Both compiled with zero errors and four warnings. Map icons unchanged on Snapshot 32.
+Not checked: Windows login, full station round, full suite, live controller recovery or a fresh UI build. Used cached TGUI bundles. Snapshot 32 already fails include order at tgstation.dme line 10772 (amas_globals before amas_brain). One emulator launch failed creating a Rust thread. The retry with one worker per pool passed.
+Decisions: Preserve the 1689 pin, all text lookups and existing exceptions. No changes to verb metadata, login, AMAS or Bimbo. Test focus and diagnostic logging stayed local.
+Waiting on: Windows playtest using matching 516.1693 compiler and server.
+Next: Verify lobby, reconnect and round start. Keep the fix separate from gameplay changes.
+
 ## 2026-12-15 codex/flowers-test Production wing playtest corrections
 Done: 2043dda7 on the combined branch, also 21f3d515 on codex/lavaland-boulder-line. These supersede the layout, relay and payout details below. Take one copy. The station boulder conveyor and its switch retire at round start. The production wing has a gap after the matrix, the refinery at (156,40), then the smelter at (157,39) facing south. Removed two intake belts and the bin. A wrench now releases the relay. Anchored processors on the same deck and in the same area can use it. The old three-tile radius missed the moved smelter. Examine the console for individual processor output and swipe to choose a point amount.
 Checked: BYOND 516.1689 with CBT and UNIT_TESTS compiled with zero errors and four existing warnings. Include checks passed. Compared six modified map tiles, checked conveyor groups on 15 station maps and verified the recolored GPS sprite including both working frames. An isolated BYOND harness with stubbed surroundings checked belt cleanup, moving the relay, indicator changes and partial, stale and repeated claims.
