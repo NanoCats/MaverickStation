@@ -61,6 +61,10 @@ ADMIN_VERB(debug_controller, R_DEBUG, "Debug Controller", "Debug the various per
 	var/list/controller_choices = list()
 
 	for (var/var_key in global.vars)
+		// MAVERICK EDIT BEGIN - BYOND 516.1693 can enumerate non-text entries in global.vars.
+		if(!istext(var_key))
+			continue
+		// MAVERICK EDIT END
 		var/datum/controller/controller = global.vars[var_key]
 		if(!istype(controller) || istype(controller, /datum/controller/subsystem))
 			continue

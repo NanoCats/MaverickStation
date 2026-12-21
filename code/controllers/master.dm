@@ -113,6 +113,10 @@ GLOBAL_REAL(Master, /datum/controller/master)
 			//Find any abandoned subsystem from the previous master (if there was any)
 			var/list/existing_subsystems = list()
 			for(var/global_var in global.vars)
+				// MAVERICK EDIT BEGIN - BYOND 516.1693 can enumerate non-text entries in global.vars.
+				if(!istext(global_var))
+					continue
+				// MAVERICK EDIT END
 				if (istype(global.vars[global_var], /datum/controller/subsystem))
 					existing_subsystems += global.vars[global_var]
 
