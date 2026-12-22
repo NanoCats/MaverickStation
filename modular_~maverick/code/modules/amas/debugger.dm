@@ -6,6 +6,8 @@
  */
 /datum/amas_brain/proc/debug_lines()
 	var/list/lines = list()
+	if(supply_hold)
+		lines += list(list("Supplies", supply_hold))
 	if(last_route_failure)
 		lines += list(list("Last failed route", last_route_failure))
 	if(last_progress_at)

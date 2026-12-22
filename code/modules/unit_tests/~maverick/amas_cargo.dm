@@ -365,3 +365,174 @@
 	TEST_ASSERT(!task.needs_job(crate), "An emptied mail crate still needs sorting.")
 	qdel(task)
 	qdel(brain)
+
+/// A free departmental order follows its real crate. A player order never creates a receiving ticket.
+/datum/unit_test/amas_receiving
+	var/list/old_areas = list()
+	var/list/old_types = list()
+	var/datum/weakref/receipt_key
+
+/datum/unit_test/amas_receiving/Run()
+	var/turf/start = run_loc_floor_bottom_left
+	var/turf/landing = get_step(start, EAST)
+	var/turf/shelf = get_step(start, NORTH)
+	var/turf/pickup = locate(start.x + 3, start.y, start.z)
+	var/area/room = GLOB.areas_by_type[/area/station/service/janitor] || new /area/station/service/janitor
+	var/area/hall = GLOB.areas_by_type[/area/station/hallway/primary/central] || new /area/station/hallway/primary/central
+	for(var/turf/spot as anything in list(start, landing, shelf, pickup))
+		old_areas[spot] = spot.loc
+		set_turf_to_area(spot, spot == pickup ? hall : room)
+	old_types[pickup] = pickup.type
+	pickup = pickup.ChangeTurf(/turf/open/floor/iron)
+	allocate(/obj/structure/rack, shelf)
+	var/datum/supply_pack/pack = SSshuttle.supply_packs[/datum/supply_pack/service/lightbulbs]
+	TEST_ASSERT_EQUAL(amas_supply_need(pack.contains, list()), 1, "Empty stock did not count as a shortage.")
+	TEST_ASSERT_EQUAL(amas_supply_need(pack.contains, pack.contains), 0, "A stocked department wants the same pack again.")
+	var/datum/supply_order/order = new(pack, "Test", "Janitor", null, "Departmental Order", null, room.type, manifest_can_fail = FALSE)
+	var/obj/structure/closet/crate/private_box = order.generate(locate(start.x + 4, start.y + 3, start.z))
+	allocated += private_box
+	TEST_ASSERT_NULL(SSamas.receiving[WEAKREF(private_box)], "A crew purchase was claimed by AMAS.")
+	qdel(private_box)
+	order.amas_department = DEPARTMENT_SERVICE
+	var/obj/structure/closet/crate/box = order.generate(landing)
+	allocated += box
+	qdel(order)
+	receipt_key = WEAKREF(box)
+	var/datum/amas_receipt/ticket = SSamas.receiving[receipt_key]
+	TEST_ASSERT_NOTNULL(ticket, "The shipment was not tracked.")
+	TEST_ASSERT_EQUAL(length(ticket.items), 3, "The manifest was mistaken for stock or a box was lost.")
+	TEST_ASSERT(SSamas.awaiting_delivery(DEPARTMENT_SERVICE), "A second order could be placed before receipt.")
+	var/datum/job/job = SSjob.get_job_type(/datum/job/janitor)
+	var/mob/living/carbon/human/worker = create_amas_automaton(start, job)
+	allocated += worker
+	var/datum/amas_brain/janitor/brain = new(worker, start, null, job)
+	brain.paused = TRUE
+	var/datum/amas_task/receive_supply/task = new(brain)
+	TEST_ASSERT(task.pick_target() && task.target == box, "The department ignored its shipment.")
+	task.do_job(worker)
+	TEST_ASSERT(box.opened, "The crate did not open.")
+	qdel(task)
+	for(var/index in worker.get_empty_held_indexes())
+		worker.put_in_hand(allocate(/obj/item/pen, start), index)
+	TEST_ASSERT(!length(worker.get_empty_held_indexes()), "The test requires a worker with full hands.")
+	var/obj/item/toy/crayon/red/unrelated = allocate(/obj/item/toy/crayon/red, landing)
+	for(var/i in 1 to 3)
+		task = new(brain)
+		TEST_ASSERT(task.pick_target() && task.target != unrelated, "The receiver missed a package or claimed a bystander's property.")
+		task.do_job(worker)
+		TEST_ASSERT_NOTNULL(task.carried, "Worker could not carry box [i] ([brain.supply_hold]).")
+		TEST_ASSERT_EQUAL(task.target, shelf, "The receiver did not select the storeroom rack.")
+		task.do_job(worker)
+		qdel(task)
+	TEST_ASSERT_EQUAL(length(ticket.items), 0, "The receiver abandoned part of the shipment.")
+	TEST_ASSERT_EQUAL(unrelated.loc, landing, "The receiver took a bystander's property.")
+	TEST_ASSERT(!amas_crate_empty(box), "The open crate would scoop up a nearby item.")
+	qdel(unrelated)
+	task = new(brain)
+	TEST_ASSERT(task.pick_target(), "An empty crate was left behind.")
+	task.do_job(worker)
+	TEST_ASSERT(!box.opened, "The worker did not close the empty crate.")
+	TEST_ASSERT(amas_return_square(pickup, worker), "The pickup tile lacks clearance.")
+	TEST_ASSERT(task.returning, "Not pulling the empty ([brain.supply_hold], empty [amas_crate_empty(box)], pulling [worker.pulling]).")
+	worker.forceMove(get_step(pickup, WEST))
+	if(worker.pulling != box)
+		worker.start_pulling(box)
+	task.do_job(worker)
+	TEST_ASSERT_EQUAL(box.loc, pickup, "The empty was not staged in the hallway.")
+	TEST_ASSERT(!SSamas.awaiting_delivery(DEPARTMENT_SERVICE), "A finished delivery blocked future orders.")
+	TEST_ASSERT(!isnull(GLOB.amas.shipped_crates[receipt_key]), "Cargo lost the returned crate.")
+	qdel(task)
+	qdel(brain)
+
+/datum/unit_test/amas_receiving/Destroy()
+	if(receipt_key)
+		SSamas.receiving -= receipt_key
+		GLOB.amas.shipped_crates -= receipt_key
+	for(var/turf/spot as anything in old_types)
+		spot.ChangeTurf(old_types[spot])
+	for(var/turf/spot as anything in old_areas)
+		set_turf_to_area(spot, old_areas[spot])
+	return ..()
+
+/// Exercise the real program and UI signal without consuming the shared departmental cooldown.
+/datum/unit_test/amas_order_notice
+	var/list/previous_wishlist
+	var/previous_idle_time
+	var/turf/shelf
+	var/area/old_area
+	var/datum/amas_brain/janitor/brain
+	var/datum/amas_task/department_order/task
+	var/datum/supply_order/crew_order
+
+/datum/unit_test/amas_order_notice/Run()
+	previous_idle_time = SSamas.order_idle_time
+	previous_wishlist = GLOB.amas.order_wishlists[DEPARTMENT_SERVICE]
+	GLOB.amas.order_wishlists[DEPARTMENT_SERVICE] = list(/datum/supply_pack/service/lightbulbs)
+	var/turf/start = run_loc_floor_bottom_left
+	shelf = get_step(start, NORTH)
+	old_area = shelf.loc
+	var/area/room = GLOB.areas_by_type[/area/station/service/janitor] || new /area/station/service/janitor
+	set_turf_to_area(shelf, room)
+	allocate(/obj/structure/rack, shelf)
+	var/obj/machinery/modular_computer/console = allocate(/obj/machinery/modular_computer/preset/cargochat/service, get_step(start, EAST))
+	console.set_machine_stat(NONE)
+	var/datum/computer_file/program/department_order/program = amas_order_program(console)
+	TEST_ASSERT_NOTNULL(program, "Missing Service order program.")
+	var/datum/job/job = SSjob.get_job_type(/datum/job/janitor)
+	var/mob/living/carbon/human/worker = create_amas_automaton(start, job)
+	allocated += worker
+	brain = new(worker, start, null, job)
+	brain.paused = TRUE
+	var/receive_index = brain.task_types.Find(/datum/amas_task/receive_supply)
+	TEST_ASSERT(receive_index && ispath(brain.task_types[receive_index + 1], /datum/amas_task/patrol), "Receiving should come immediately before patrol.")
+	TEST_ASSERT(program.amas_authorized(worker), "Janitor cannot use the Service console.")
+	var/mob/living/carbon/human/visitor = allocate(/mob/living/carbon/human, start)
+	SEND_SIGNAL(console.cpu, COMSIG_UI_DATA, visitor, list())
+	TEST_ASSERT(program.amas_can_order(), "A visitor without access held the console.")
+	TEST_ASSERT_NULL(program.amas_choice(worker), "Routine supplies skipped the crew grace period.")
+	SSamas.order_idle_time = 0
+	var/datum/supply_pack/pack = SSshuttle.supply_packs[/datum/supply_pack/service/lightbulbs]
+	task = new(brain)
+	task.target = console
+	task.start_job(worker)
+	TEST_ASSERT_EQUAL(task.proposed, pack, "No preview of the missing supplies.")
+	TEST_ASSERT_EQUAL(task.deadline, world.time + 30 SECONDS, "Wrong notice period.")
+	task.do_job(worker)
+	TEST_ASSERT(program.amas_can_order(), "The purchase went through before the deadline.")
+	SEND_SIGNAL(console.cpu, COMSIG_UI_DATA, worker, list())
+	TEST_ASSERT(task.can_keep_working(), "Browsing interrupted the proposal.")
+	TEST_ASSERT_EQUAL(program.amas_choice(worker), pack, "Browsing changed the purchase.")
+	crew_order = new(pack, "Test", "Janitor", null, "Crew order", null, room.type, manifest_can_fail = FALSE)
+	SSshuttle.shopping_list += crew_order
+	TEST_ASSERT_NULL(program.amas_order(worker, pack), "A crew order was duplicated.")
+	SSshuttle.shopping_list -= crew_order
+	for(var/i in 1 to 3)
+		allocate(/obj/item/storage/box/lights/mixed, shelf)
+	TEST_ASSERT_NULL(program.amas_order(worker, pack), "Already restocked lights were ordered.")
+	// A different purchase through the same program must also stop the countdown.
+	program.submit_order(worker, /datum/supply_pack/service/janitor)
+	var/interrupted = !task.can_keep_working()
+	program.amas_test_clear_order()
+	TEST_ASSERT(interrupted, "A different crew purchase did not interrupt the proposal.")
+	QDEL_NULL(task)
+	TEST_ASSERT_NULL(SSamas.order_proposals[DEPARTMENT_SERVICE], "Abandoned proposal still blocks the department.")
+
+/datum/computer_file/program/department_order/proc/amas_test_clear_order()
+	if(!department_order)
+		return
+	SSshuttle.shopping_list -= department_order
+	UnregisterSignal(SSshuttle, COMSIG_SUPPLY_SHUTTLE_BUY)
+	QDEL_NULL(department_order)
+	department_cooldowns[linked_department] = 0
+
+/datum/unit_test/amas_order_notice/Destroy()
+	if(crew_order)
+		SSshuttle.shopping_list -= crew_order
+		QDEL_NULL(crew_order)
+	QDEL_NULL(task)
+	QDEL_NULL(brain)
+	if(old_area)
+		set_turf_to_area(shelf, old_area)
+	GLOB.amas.order_wishlists[DEPARTMENT_SERVICE] = previous_wishlist
+	SSamas.order_idle_time = previous_idle_time
+	return ..()

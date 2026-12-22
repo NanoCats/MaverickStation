@@ -14,15 +14,15 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
-## 2026-12-22 playtest | Duet handoff for the local Snapshot 35 draft
-Status: This commit contains notes only. The game on playtest is still Snapshot 34 (d5a2e09). The Snapshot 35 upload was interrupted. Check for amas_order_notice in the tests before starting overlapping work.
+## 2026-12-22 playtest | Snapshot 35 departmental orders and Warden housekeeping
+Status: Integrated on playtest after the notes-only commit c205b04. Check for 26.1-snapshot-35 in Status. Duet can work from this branch directly. Do not reapply the draft patch.
 Done: Workers announce a specific pack 30 seconds in advance on their department channel, or locally without that channel. Browsing does not interrupt. Placing a crew order does. Recheck demand at purchase time and never silently switch packs.
 Done: AMAS tracks its departmental orders through delivery, puts away the shipped items and brings empty crates to a clear hallway edge for Cargo. The Warden groups like items on shelves, straightens displays in spare time and remembers loose stock after the original crate moves.
 Checked: BYOND 516.1693 under QEMU with CBT and UNIT_TESTS, zero errors and four warnings. Include order passed. All 243 focused AMAS and custom MULE tests passed on runtimestation_minimal with cached UI assets. Test focus was temporary.
 Not checked: Windows, live Delta deliveries, all station layouts or the full upstream suite.
 Decisions: Use the five existing free order programs. Only humanoids with suitable credentials place orders. Keep priority acquisitions first. After 20 idle minutes, compare the fraction missing from one pack against stock on designated shelves and require space. Track only AMAS purchases for general receiving. Keep the Warden's existing specialist intake. Look within 14 tiles for a clear hallway wall and give the department three minutes before Cargo can take over an empty.
 Files: Under modular_~maverick/code/modules/amas, department_orders.dm owns the proposal, stock scoring and receipts. Receiving joins the worker task list before patrol. amas_brain.dm is unchanged. See brains/cargo_deliveries.dm for returns, brains/warden_armory.dm for sorting and debugger.dm for supply_hold. Tests live in amas_cargo.dm and amas_armory.dm under code/modules/unit_tests/~maverick.
-Waiting on: Integrate the tested draft before live testing. The Codex workspace has output/snapshot-35.patch against d5a2e09. If working elsewhere, obtain that patch before editing these files. On this notes-only commit, use git apply --check --exclude=maverick/notes/handoff.md snapshot-35.patch, then repeat without --check. Preserve newer changes if the branch has moved. Verify 26.1-snapshot-35 and rerun the focused tests.
+Waiting on: Live playtest on Delta. Check the department radio notice, timing, crate pickup and Warden shelves. If a unit stalls, export its AMAS behaviour report and record the area and crate contents.
 Next: On Delta, browse during a notice and let it finish. Confirm exactly one order for the advertised pack. On another console place a crew order during the countdown. Watch an order reach Service, check the rack and Cargo pickup, then move an unpacked crate during Warden cleanup and inspect the shelves.
 
 ## 2026-12-22 playtest | Snapshot 34

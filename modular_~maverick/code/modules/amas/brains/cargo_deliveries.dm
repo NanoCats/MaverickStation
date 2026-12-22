@@ -369,6 +369,14 @@
 		if(!amas_crate_empty(shipped))
 			GLOB.amas.shipped_crates[crate_weakref] = 0
 			continue
+		var/datum/amas_receipt/receipt = SSamas.receiving[crate_weakref]
+		if(receipt)
+			// Give the recipient first chance to stage it, then allow the usual Cargo pickup.
+			if(!receipt.staging_since)
+				receipt.staging_since = world.time
+			if(world.time < receipt.staging_since + AMAS_EMPTY_CRATE_WAIT || shipped.pulledby)
+				continue
+			SSamas.receiving -= crate_weakref
 		if(istype(get_area(shipped), /area/shuttle/supply))
 			continue
 		if(!GLOB.amas.shipped_crates[crate_weakref])
@@ -470,6 +478,8 @@
 
 // A crate sold or otherwise gone leaves every list
 /obj/structure/closet/crate/Destroy()
+	if(SSamas?.receiving && weak_reference)
+		SSamas.receiving -= weak_reference
 	GLOB.amas.export_crates -= src
 	return ..()
 

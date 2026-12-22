@@ -75,7 +75,7 @@
  * rack. Different weapons on one rack spread side by side, like a mapped shotgun rack. On a table, each kind of thing
  * gets its own spot in a small grid, with copies piled a little apart.
  */
-/proc/amas_arrange_shelf(turf/spot)
+/proc/amas_arrange_shelf(turf/spot, preview = FALSE)
 	var/list/items = amas_armory_items_on(spot)
 	if(!length(items))
 		return
@@ -92,19 +92,30 @@
 		var/list/copies = groups[item_type]
 		for(var/copy_index in 1 to length(copies))
 			var/obj/item/item = copies[copy_index]
+			if(amas_armory_where_mapped(item))
+				continue
 			var/step = min(copy_index - 1, 3)
-			item.setDir(SOUTH)
+			var/offset_x
+			var/offset_y
 			if(on_rack && (group_count == 1 || category == AMAS_ARMORY_ARMOR))
-				item.pixel_x = step * 4
-				item.pixel_y = step * 4
+				offset_x = step * 4
+				offset_y = step * 4
 			else if(on_rack)
-				item.pixel_x = round((group_index - 1) * 16 / (group_count - 1)) - 8 + step * 2
-				item.pixel_y = step * 2
+				offset_x = round((group_index - 1) * 16 / (group_count - 1)) - 8 + step * 2
+				offset_y = step * 2
 			else
 				var/column = (group_index - 1) % 3
 				var/row = round((group_index - 1) / 3)
-				item.pixel_x = -8 + column * 8 + step * 2
-				item.pixel_y = 4 - row * 8 - step * 2
+				offset_x = -8 + column * 8 + step * 2
+				offset_y = 4 - row * 8 - step * 2
+			if(item.pixel_x == offset_x && item.pixel_y == offset_y && item.dir == SOUTH)
+				continue
+			if(preview)
+				return TRUE
+			item.setDir(SOUTH)
+			item.pixel_x = offset_x
+			item.pixel_y = offset_y
+	return FALSE
 
 /proc/cmp_amas_shelf_item(obj/item/a, obj/item/b)
 	return sorttext("[b.type]", "[a.type]")
@@ -114,8 +125,8 @@
 	var/list/shelf_kinds = list()
 	/// world.time of the next look over the armory
 	var/next_armory_check = 0
-	/// Crates we opened, keyed by weakref, so we carry what was in them to the armory
-	var/list/unpacked_crates = list()
+	/// Actual unpacked items and their last known loose positions, independent of the empty crate.
+	var/list/unpacked_items = list()
 	/// Whether we opened the armory shutters for the alert
 	var/opened_armory = FALSE
 
@@ -131,7 +142,9 @@
 /// Decides which kind of thing a shelf holds: whatever most of its items are. Empty shelves stay open.
 /datum/amas_brain/security/warden/proc/read_shelf(turf/spot)
 	if(shelf_kinds[spot])
-		return shelf_kinds[spot]
+		if(length(amas_armory_items_on(spot)))
+			return shelf_kinds[spot]
+		shelf_kinds -= spot
 	var/list/counts = list()
 	for(var/obj/item/item as anything in amas_armory_items_on(spot))
 		counts[amas_armory_category(item)] += 1
@@ -153,11 +166,7 @@
 		// Outside the armory we only fetch what came out of a crate we unpacked, or what an officer turned in
 		if(SSamas.is_turned_in(item))
 			return TRUE
-		for(var/datum/weakref/crate_ref as anything in unpacked_crates)
-			var/obj/structure/closet/crate/crate = crate_ref.resolve()
-			if(crate && crate.loc == spot)
-				return TRUE
-		return FALSE
+		return unpacked_items[WEAKREF(item)] == spot
 	if(!amas_shelf_on(spot))
 		return TRUE
 	if(amas_armory_where_mapped(item))
@@ -166,16 +175,20 @@
 	return shelf_kind && shelf_kind != kind
 
 /// The shelf an item of this kind should go on: one of its kind with room, else an empty one next to its kind
-/datum/amas_brain/security/warden/proc/shelf_for(kind)
+/datum/amas_brain/security/warden/proc/shelf_for(kind, obj/item/incoming)
 	var/list/shelves = armory_shelves()
 	var/turf/best
 	var/best_score = INFINITY
 	for(var/turf/spot as anything in shelves)
+		if(!is_reachable(spot) || in_danger_zone(spot))
+			continue
 		var/shelf_kind = read_shelf(spot)
 		var/filled = length(amas_armory_items_on(spot))
 		var/score
 		if(shelf_kind == kind && filled < AMAS_ARMORY_SHELF_SPACE)
 			score = filled
+			if(incoming && (locate(incoming.type) in spot))
+				score -= AMAS_ARMORY_SHELF_SPACE
 		else if(isnull(shelf_kind) && !filled)
 			score = 100
 			for(var/turf/neighbour as anything in shelves)
@@ -198,19 +211,25 @@
 	var/list/spots = list()
 	for(var/area/station/security/armory/armory in GLOB.areas)
 		spots += armory.get_turfs_by_zlevel(body.z)
-	for(var/datum/weakref/crate_ref as anything in unpacked_crates.Copy())
-		var/obj/structure/closet/crate/crate = crate_ref.resolve()
-		if(QDELETED(crate) || !crate.opened)
-			unpacked_crates -= crate_ref
+	for(var/datum/weakref/key as anything in unpacked_items.Copy())
+		var/obj/item/item = key.resolve()
+		if(!item || item.loc != unpacked_items[key])
+			unpacked_items -= key
 			continue
-		spots |= get_turf(crate)
+		if(item.z == body.z)
+			spots |= item.loc
 	for(var/obj/item/turned_in as anything in SSamas.turned_in_items())
 		if(turned_in.z == body.z)
 			spots |= get_turf(turned_in)
 	for(var/turf/spot as anything in spots)
 		for(var/obj/item/item in spot)
-			if(out_of_place(item) && shelf_for(amas_armory_category(item)) && is_reachable(item))
-				return item
+			if(item.anchored || item.pulledby || !out_of_place(item) || !is_reachable(item))
+				continue
+			if(!shelf_for(amas_armory_category(item), item))
+				supply_hold = "No available shelf for [item] in the armory"
+				continue
+			supply_hold = null
+			return item
 	return null
 
 /// A closed crate in Security full of armory gear, waiting to be unpacked
@@ -295,6 +314,31 @@
 		var/datum/amas_task/put_away/put_away = new(src)
 		put_away.target = stray
 		give_task(put_away)
+		return
+	// A warden at the desk rarely reaches the patrol fallback.
+	var/datum/amas_task/supply = supply_work()
+	if(supply)
+		give_task(supply)
+		return
+	for(var/turf/spot as anything in armory_shelves())
+		if(is_reachable(spot) && !in_danger_zone(spot) && amas_arrange_shelf(spot, preview = TRUE))
+			var/datum/amas_task/straighten_shelf/tidy = new(src)
+			tidy.target = spot
+			give_task(tidy)
+			return
+
+/// Straighten one display during downtime. Never touch the mapper's original arrangement.
+/datum/amas_task/straighten_shelf
+	name = "Straightening an armory shelf"
+	work_time = 2 SECONDS
+
+/datum/amas_task/straighten_shelf/needs_job(turf/spot)
+	return amas_shelf_on(spot) && amas_arrange_shelf(spot, preview = TRUE)
+
+/datum/amas_task/straighten_shelf/do_job(mob/living/worker)
+	if(worker.Adjacent(target) && amas_shelf_on(target))
+		amas_arrange_shelf(target)
+		worker.visible_message(span_notice("[worker] straightens the display on [amas_shelf_on(target)]."))
 
 /// Presses the armory shutter button: open on amber alert or higher, shut again after
 /datum/amas_task/armory_shutters
@@ -341,8 +385,17 @@
 		if(!crate.allowed(worker))
 			return
 		crate.togglelock(worker, silent = TRUE)
+	var/list/delivered = list()
+	for(var/obj/item/item in crate)
+		if(amas_armory_category(item))
+			delivered += item
 	if(crate.open(worker))
-		warden.unpacked_crates += WEAKREF(crate)
+		var/datum/amas_receipt/ticket = SSamas.receiving[WEAKREF(crate)]
+		if(ticket)
+			ticket.unpacked_at = get_turf(crate)
+		for(var/obj/item/item as anything in delivered)
+			if(isturf(item.loc))
+				warden.unpacked_items[WEAKREF(item)] = item.loc
 		warden.next_armory_check = 0
 		warden.log_activity("Unpacked [crate.name] in [get_area_name(crate, TRUE)].")
 
@@ -376,8 +429,8 @@
 	var/datum/amas_brain/security/warden/warden = brain
 	if(isnull(carried))
 		var/obj/item/item = target
-		var/turf/shelf = warden.shelf_for(amas_armory_category(item))
-		if(isnull(shelf) || !worker.put_in_hands(item))
+		var/turf/shelf = warden.shelf_for(amas_armory_category(item), item)
+		if(isnull(shelf) || !warden.take_supply(item))
 			done = TRUE
 			return
 		carried = item
@@ -385,12 +438,17 @@
 		return
 	var/turf/shelf = target
 	var/kind = amas_armory_category(carried)
+	var/shelf_kind = warden.read_shelf(shelf)
+	if(!amas_shelf_on(shelf) || (shelf_kind && shelf_kind != kind) || length(amas_armory_items_on(shelf)) >= AMAS_ARMORY_SHELF_SPACE)
+		done = TRUE
+		return
 	if(!worker.transferItemToLoc(carried, shelf))
 		done = TRUE
 		return
 	if(!warden.shelf_kinds[shelf])
 		warden.shelf_kinds[shelf] = kind
 	amas_arrange_shelf(shelf)
+	warden.unpacked_items -= WEAKREF(carried)
 	SSamas.armory_turn_ins -= WEAKREF(carried)
 	warden.log_activity("Put \a [carried] on the [kind] shelf in [get_area_name(shelf, TRUE)].")
 	carried = null
@@ -401,4 +459,7 @@
 /datum/amas_task/put_away/on_end(mob/living/worker)
 	if(carried && (carried in worker.held_items))
 		worker.dropItemToGround(carried)
+		if(isturf(carried.loc))
+			var/datum/amas_brain/security/warden/warden = brain
+			warden.unpacked_items[WEAKREF(carried)] = carried.loc
 	carried = null

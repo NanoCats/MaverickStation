@@ -85,6 +85,39 @@
 	TEST_ASSERT_NULL(warden.find_stray(), "Something was still out of place after sorting.")
 	TEST_ASSERT(gun_two.loc == gun_shelf, "A gun left its shelf.")
 
+	// Display maintenance checks are read-only and an emptied shelf can be reassigned.
+	magazine.pixel_x = 23
+	TEST_ASSERT(amas_arrange_shelf(empty_shelf, preview = TRUE), "A disturbed shelf looked tidy.")
+	TEST_ASSERT_EQUAL(magazine.pixel_x, 23, "Checking a shelf moved an item remotely.")
+	amas_arrange_shelf(empty_shelf)
+	TEST_ASSERT(!amas_arrange_shelf(empty_shelf, preview = TRUE), "A tidy shelf created endless work.")
+	magazine.forceMove(corner)
+	TEST_ASSERT_NULL(warden.read_shelf(empty_shelf), "An empty shelf kept its old category.")
+	magazine.forceMove(empty_shelf)
+
+	// A moved crate must not take the rest of a delivery off the warden's list.
+	var/turf/outside = locate(corner.x + 4, corner.y, corner.z)
+	var/obj/structure/closet/crate/drop = allocate(/obj/structure/closet/crate, outside)
+	var/obj/item/clothing/suit/armor/vest/first = new(drop)
+	var/obj/item/clothing/suit/armor/vest/second = new(drop)
+	allocated += list(first, second)
+	var/datum/amas_task/unpack_crate/unpack = new(warden)
+	unpack.target = drop
+	unpack.do_job(warden_body)
+	qdel(unpack)
+	drop.forceMove(get_step(outside, NORTH))
+	for(var/i in 1 to 2)
+		var/obj/item/next = warden.find_stray()
+		TEST_ASSERT(next == first || next == second, "Lost an unpacked item after the crate moved.")
+		var/datum/amas_task/put_away/put = new(warden)
+		put.target = next
+		put.do_job(warden_body)
+		put.do_job(warden_body)
+		qdel(put)
+	TEST_ASSERT_EQUAL(first.loc, mixed_shelf, "The first delivery item did not reach the matching shelf.")
+	TEST_ASSERT_EQUAL(second.loc, mixed_shelf, "The second item was left behind.")
+	TEST_ASSERT_NULL(warden.find_stray(), "The warden still has work after finishing the delivery.")
+
 	// Crates of gear count as armory deliveries, a crate of junk does not
 	var/obj/structure/closet/crate/crate = allocate(/obj/structure/closet/crate, corner)
 	new /obj/item/gun/energy/laser(crate)
