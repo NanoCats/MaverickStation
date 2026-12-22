@@ -137,10 +137,10 @@
 		lines += "LustWish pays you a talent retainer on top of your regular pay."
 	lines += "Long instructions are a pain. Give yourself a second with unfamiliar consoles. A cute outfit does wonders for your mood."
 	if(hardcore)
-		lines += span_boldnotice("Permanent. Your character has no memory of a different life.")
+		lines += span_bold("Permanent. Your character has no memory of a different life.")
 	else
-		lines += span_notice("Pentacamphor clears the added haze. Your outfit, job title and access stay as they are.")
-	to_chat(holder, boxed_message(jointext(lines, "<br><br>")))
+		lines += "Pentacamphor clears the added haze. Your outfit, job title and access stay as they are."
+	to_chat(holder, boxed_message(span_userlove(jointext(lines, "<br><br>"))))
 
 /// Swaps each worn piece for its slutty version. Mask and suit just go, except an armor vest, which becomes a fashion armor vest.
 /datum/component/bimbo/proc/overwrite_wardrobe()

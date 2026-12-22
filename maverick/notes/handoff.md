@@ -2,6 +2,14 @@
 
 Newest entry first. Add one at the end of every task, even a small one.
 
+## 2026-12-21 bimbo-finale | Pink Reality Overwrite prompt
+Done: Applied the pink chat style to the full wake-up prompt, including job, access, pay and both ending variants.
+Checked: BYOND 516.1689 with CBT and UNIT_TESTS under QEMU. Zero errors, four warnings. All 31 focused Bimbo tests passed on runtimestation_minimal. Map icons unchanged.
+Not checked: Rendering on a live client, BYOND 1693 on this branch or an integrated playtest build.
+Decisions: Kept the dialogue unchanged for editorial review. The 1693 startup fix remains separate.
+Waiting on: Check both wake-up prompts in chat.
+Next: Review the dialogue export.
+
 ## 2026-12-20 bimbo-finale | One Reality Overwrite per Hardcore shift
 Done: Reworked the onset, speech, everyday interactions, permanent identity and mood. Added preference checks at selection and spawn, filtered nearby cues, kept records and protective gear, removed the jingle and stopped recurring attacks. Added tests for speech, records, consoles, preferences, size limits, perks and gear.
 Checked: BYOND 516.1689 under QEMU with CBT and UNIT_TESTS, 0 errors and 4 existing warnings. All 31 focused Bimbo tests passed on runtimestation_minimal. Local DME only for focus. Retried after an intermittent Rust worker startup failure. Include order and whitespace passed. Map icons unchanged.
