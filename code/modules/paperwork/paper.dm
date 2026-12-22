@@ -534,7 +534,12 @@ GAME_VERB_SRC(/obj/item/paper, rename, usr, "Rename paper", null)
 			add_writer(user, writing_info, update = FALSE)
 
 		ui = new(user, src, "PaperSheet", name)
-		ui.open()
+		// MAVERICK EDIT BEGIN: failed opens never receive a normal close callback.
+		if(!ui.open())
+			ui_close(user)
+			qdel(ui)
+			return
+		// MAVERICK EDIT END
 		// please see the above comment if you want to re-enable autoupdate
 		ui.set_autoupdate(FALSE)
 
