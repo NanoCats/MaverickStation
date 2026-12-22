@@ -11,13 +11,14 @@
 		/datum/amas_task/smes_setup,
 		/datum/amas_task/choose_engine,
 		/datum/amas_task/start_engine,
+		/datum/amas_task/deploy_rcf,
+		/datum/amas_task/link_silo,
 		/datum/amas_task/exterminate,
 		/datum/amas_task/fix_cable,
 		/datum/amas_task/clear_obstruction,
 		/datum/amas_task/replace_light,
 		/datum/amas_task/refit_hull,
 		/datum/amas_task/deploy_shield_sat,
-		/datum/amas_task/link_silo,
 		/datum/amas_task/patrol,
 	)
 

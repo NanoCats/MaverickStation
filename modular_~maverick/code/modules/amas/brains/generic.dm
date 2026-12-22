@@ -18,6 +18,7 @@
 	/datum/job/clown = /datum/amas_brain/clown,
 	/datum/job/doctor = /datum/amas_brain/medical,
 	/datum/job/paramedic = /datum/amas_brain/paramedic,
+	/datum/job/scientist = /datum/amas_brain/science/automaton,
 	/datum/job/roboticist = /datum/amas_brain/robotics,
 	/datum/job/security_medic = /datum/amas_brain/paramedic/brig_physician,
 	/datum/job/security_officer = /datum/amas_brain/security,

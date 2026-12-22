@@ -46,12 +46,15 @@
 				var/turf/front = get_step(spot, REVERSE_DIR(direction))
 				front_open = isopenturf(front) && !front.is_blocked_turf(TRUE)
 				break
-		if(!against_wall || !front_open)
+		if(!against_wall || !front_open || locate(/obj/machinery) in spot)
 			continue
 		// Nothing else already standing there that a machine would bury, like a table or a pipe on the floor
 		if(locate(/obj/structure) in spot)
 			continue
 		var/dist = get_dist(spot, near)
+		var/area/room = get_area(spot)
+		if(!istype(room, /area/station/engineering/main) && !istype(room, /area/station/engineering/lobby) && !istype(room, /area/station/engineering/storage_shared))
+			dist += range + 1
 		if(dist < best_dist && (isnull(brain) || brain.is_reachable(spot)))
 			best = spot
 			best_dist = dist
@@ -59,6 +62,8 @@
 
 /// Opens the colonization kit delivered to engineering and sets its RCF up
 /datum/amas_task/deploy_rcf
+	continuous = TRUE
+	steps_count_as_progress = TRUE
 	name = "Setting up the RCF"
 	work_time = 2 SECONDS
 	var/stage = RCF_STAGE_FETCH
@@ -127,14 +132,15 @@
 			target = null
 		return
 	pack = target
-	var/turf/spot = amas_tidy_machine_spot(get_turf(pack), brain)
+	var/turf/spot = amas_tidy_machine_spot(get_turf(pack), brain, 12)
 	if(isnull(spot))
 		brain.log_activity("Found no tidy spot in engineering for the RCF.")
 		brain.skip_until[REF(pack)] = world.time + AMAS_CANCEL_SKIP_TIME
 		pack = null
 		target = null
 		return
-	if(!worker.put_in_hands(pack))
+	// A cyborg carries the folded machine internally. It cannot equip a human hand slot.
+	if(!(iscyborg(worker) ? pack.forceMove(worker) : worker.put_in_hands(pack)))
 		brain.skip_until[REF(pack)] = world.time + AMAS_CANCEL_SKIP_TIME
 		pack = null
 		target = null
@@ -148,13 +154,18 @@
 	var/turf/spot = target
 	var/datum/component/deployable/deployer = pack.GetComponent(/datum/component/deployable)
 	if(isnull(deployer))
+		brain.log_activity("RCF package cannot unfold.")
+		target = null
 		return
 	var/facing = SOUTH
 	for(var/direction in GLOB.cardinals)
 		if(isclosedturf(get_step(spot, direction)))
 			facing = REVERSE_DIR(direction)
 			break
-	worker.dropItemToGround(pack)
+	if(iscyborg(worker))
+		pack.forceMove(get_turf(worker))
+	else
+		worker.dropItemToGround(pack)
 	deployer.deploy(pack, null, spot, facing)
 	var/obj/machinery/rnd/production/colony_lathe/lathe = locate() in spot
 	if(lathe)
@@ -167,10 +178,15 @@
 /datum/amas_task/deploy_rcf/on_end(mob/living/worker)
 	// Whatever happened, the RCF is not left stuck in a unit's hands
 	if(worker && pack && pack.loc == worker)
-		worker.dropItemToGround(pack)
+		if(iscyborg(worker))
+			pack.forceMove(get_turf(worker))
+		else
+			worker.dropItemToGround(pack)
 
 /// Lets itself into the vault and links a lathe that is off the network to the ore silo, the way Aeri's recording does with a multitool
 /datum/amas_task/link_silo
+	continuous = TRUE
+	steps_count_as_progress = TRUE
 	name = "Linking a lathe to the ore silo"
 	work_time = 2 SECONDS
 	/// The lathe we are linking

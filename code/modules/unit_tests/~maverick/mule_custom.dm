@@ -114,3 +114,33 @@
 	mule.turn_off()
 	TEST_ASSERT_NULL(mule.trip, "Switching off left the trip running.")
 	TEST_ASSERT_NULL(mule.ai_controller.blackboard[BB_MULEBOT_DESTINATION_BEACON], "Switching off kept the destination.")
+
+/// A receiving windoor only blocks a delivery from its own edge.
+/datum/unit_test/mule_custom_delivery_window
+
+/datum/unit_test/mule_custom_delivery_window/Run()
+	var/obj/machinery/navbeacon/beacon = allocate(/obj/machinery/navbeacon, run_loc_floor_bottom_left)
+	var/turf/drop = get_step(beacon, NORTH)
+	var/obj/machinery/door/window/window = allocate(/obj/machinery/door/window, drop)
+	window.setDir(NORTH)
+	TEST_ASSERT(mule_custom_drop_clear(drop, beacon), "A delivery window on the far side blocked a crate.")
+	window.setDir(SOUTH)
+	TEST_ASSERT(!mule_custom_drop_clear(drop, beacon), "A closed window on the near side was ignored.")
+	window.setDir(NORTH)
+	allocate(/obj/structure/closet/crate, drop)
+	TEST_ASSERT(!mule_custom_drop_clear(drop, beacon), "A second shipment would land inside the first.")
+	var/mob/living/basic/bot/mulebot/custom/first = allocate(/mob/living/basic/bot/mulebot/custom, run_loc_floor_bottom_left)
+	var/mob/living/basic/bot/mulebot/custom/second = allocate(/mob/living/basic/bot/mulebot/custom, run_loc_floor_bottom_left)
+	// The unit-test room is indestructible turf, not the ordinary floor used by Cargo.
+	var/turf/left = locate(beacon.x + 3, beacon.y + 1, beacon.z)
+	var/turf/right = locate(beacon.x + 3, beacon.y + 2, beacon.z)
+	var/old_left = left.type
+	var/old_right = right.type
+	left = left.ChangeTurf(/turf/open/floor/iron)
+	right = right.ChangeTurf(/turf/open/floor/iron)
+	first.parking_target = mule_custom_parking(first, beacon)
+	var/turf/other = mule_custom_parking(second, beacon)
+	left.ChangeTurf(old_left)
+	right.ChangeTurf(old_right)
+	TEST_ASSERT_NOTNULL(first.parking_target, "No room to park on an empty test floor.")
+	TEST_ASSERT(other && other != first.parking_target, "Both MULEs reserved the same square.")

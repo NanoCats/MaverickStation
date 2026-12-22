@@ -15,6 +15,8 @@
 	department = DEPARTMENT_SCIENCE
 	task_types = list(
 		/datum/amas_task/recharge,
+		/datum/amas_task/scan_machine,
+		/datum/amas_task/fit_borg,
 		/datum/amas_task/upgrade_machine,
 		/datum/amas_task/patrol,
 	)
@@ -246,3 +248,257 @@
 /// The ready-made research cyborg never set its model, so it came out a plain cyborg. AMAS builds these.
 /mob/living/silicon/robot/model/sci
 	set_model = /obj/item/robot_model/sci
+
+/// The standing research borg changes parts. An understaffed lab also gets a scientist for fieldwork.
+/datum/amas_watchdog/science
+	name = "Research staffing"
+	dispatch_job = /datum/job/scientist
+	dispatch_automaton_brain = /datum/amas_brain/science/automaton
+
+/datum/amas_watchdog/science/measure()
+	if(SSamas.department_has_players(SSjob.get_job_type(dispatch_job).departments_bitflags) || has_active_body())
+		status_text = "Science staffed"
+		return 1
+	status_text = "No scientist on duty"
+	return 0
+
+/datum/amas_brain/science/automaton
+	name = "Scientist automaton"
+	task_types = list(
+		/datum/amas_task/scan_machine,
+		/datum/amas_task/fit_borg,
+		/datum/amas_task/patrol,
+	)
+
+/datum/controller/subsystem/amas
+	/// Limit the core to one purchase per minute, even when the web has a large surplus.
+	var/next_research_check = 0
+	/// Explain the last decision on the unit debugger.
+	var/research_reason = "Waiting for the core"
+
+/datum/amas_brain/science/debug_lines()
+	. = ..()
+	. += list(list("Core research", SSamas.research_reason))
+
+/// Only request upgrades for working AMAS hardware that lacks the corresponding tool.
+/proc/amas_borg_design(mob/living/silicon/robot/unit)
+	if(QDELETED(unit) || unit.client || unit.stat == DEAD || !unit.model)
+		return
+	if(istype(unit.model, /obj/item/robot_model/miner) && !(locate(/obj/item/borg/upgrade/diamond_drill) in unit.upgrades) && !(locate(/obj/item/pickaxe/drill/diamonddrill) in unit.model.modules))
+		return /datum/design/borg_upgrade_diamonddrill
+	if(istype(unit.model, /obj/item/robot_model/janitor) && !(locate(/obj/item/borg/upgrade/amop) in unit.upgrades) && !(locate(/obj/item/mop/advanced) in unit.model.modules))
+		return /datum/design/borg_upgrade_advancedmop
+
+/// Count installed slots by tier, rather than treating one low-tier machine as a whole department.
+/datum/controller/subsystem/amas/proc/research_demand()
+	var/list/demand = list()
+	for(var/obj/machinery/machine as anything in SSmachines.get_all_machines())
+		if(!length(machine.component_parts) || !is_station_level(machine.z) || (machine.machine_stat & BROKEN) || !istype(get_area(machine), /area/station))
+			continue
+		for(var/datum/stock_part/part in machine.component_parts)
+			if(!part.physical_object_base_type || part.tier < 1 || part.tier >= 4)
+				continue
+			var/list/counts = demand[part.physical_object_base_type]
+			if(!counts)
+				counts = list(0, 0, 0)
+				demand[part.physical_object_base_type] = counts
+			counts[part.tier]++
+	for(var/mob/living/silicon/robot/unit as anything in units)
+		if(!QDELETED(unit) && !unit.client && unit.stat != DEAD && istype(units[unit], /datum/amas_brain/engineering))
+			demand[/datum/design/rcd_loaded]++
+			demand[/datum/design/rcd_upgrade/silo_link]++
+			demand[/datum/design/holosignatmos]++
+		var/design_type = amas_borg_design(unit)
+		if(design_type)
+			demand[design_type]++
+	return demand
+
+/// A missing field tool is worth ten stock parts. Prefer broad improvements and shorter paths.
+/datum/controller/subsystem/amas/proc/research_value(datum/design/design, list/demand)
+	if(!design)
+		return 0
+	if(demand[design.type])
+		return demand[design.type] * 10
+	if(!(design.build_type & PROTOLATHE) || !ispath(design.build_path, /obj/item/stock_parts))
+		return 0
+	var/datum/stock_part/part = GLOB.stock_part_datums_per_object[design.build_path]
+	if(!part)
+		return 0
+	var/list/counts = demand[part.physical_object_base_type]
+	var/list/best = best_stock_parts[part.physical_object_base_type]
+	if(!counts || (best && best[1] >= part.tier))
+		return 0
+	var/benefit = 0
+	for(var/tier in 1 to min(length(counts), part.tier - 1))
+		benefit += counts[tier]
+	return benefit
+
+/// Walk only known prerequisite chains. Never bypass an experiment or reveal hidden research.
+/proc/amas_research_step(datum/techweb/web, datum/techweb_node/node, depth = 1)
+	if(!node || depth > 8 || web.hidden_nodes[node.type] || web.researched_nodes[node.type])
+		return
+	if(web.available_nodes[node.type])
+		if(web.have_experiments_for_node(node))
+			return list(node, depth)
+		return
+	var/list/shortest
+	for(var/path in node.prerequisite_nodes)
+		var/list/step = amas_research_step(web, SSresearch.techweb_nodes[path], depth + 1)
+		if(step && (!shortest || step[2] < shortest[2]))
+			shortest = step
+	return shortest
+
+/datum/controller/subsystem/amas/proc/plan_research()
+	if(!roundstart_staffing_done || world.time < next_research_check || QDELETED(ai_core) || ai_core.dead || !can_dispatch_for(DEPARTMENT_SCIENCE))
+		return
+	next_research_check = world.time + 1 MINUTES
+	var/datum/techweb/web = locate(/datum/techweb/science) in SSresearch.techwebs
+	if(!web || length(web.research_queue_nodes))
+		research_reason = web ? "Waiting for the crew's research queue" : "No research network"
+		return
+	survey_stock_parts()
+	var/list/plan = choose_research(web, research_demand())
+	if(!plan)
+		research_reason = "No useful upgrade ready for research"
+		return
+	var/datum/techweb_node/purchase = plan[1]
+	var/goal = plan[2]
+	if(!web.can_unlock_node(purchase) || !web.research_node(purchase, research_source = ai_core))
+		research_reason = "Saving for [purchase.display_name] toward [goal]"
+		return
+	next_upgrade_survey = 0
+	research_reason = "Unlocked [purchase.display_name] toward [goal]"
+	log_game("AMAS research: [research_reason].")
+
+/// Plan without changing the web. A player queue takes precedence even with spare points.
+/datum/controller/subsystem/amas/proc/choose_research(datum/techweb/web, list/demand)
+	if(length(web.research_queue_nodes))
+		return
+	var/best_score = 0
+	var/datum/techweb_node/purchase
+	var/goal
+	for(var/path in SSresearch.techweb_nodes)
+		var/datum/techweb_node/node = SSresearch.techweb_nodes[path]
+		if(web.researched_nodes[path] || web.hidden_nodes[path])
+			continue
+		var/value = 0
+		for(var/design_path in node.unlocked_designs)
+			if(!web.researched_designs[design_path])
+				value += research_value(SSresearch.techweb_designs[design_path], demand)
+		if(value <= best_score)
+			continue
+		var/list/step = amas_research_step(web, node)
+		if(step && value / step[2] > best_score)
+			best_score = value / step[2]
+			purchase = step[1]
+			goal = node.display_name
+	if(purchase)
+		return list(purchase, goal)
+
+/datum/amas_brain/science
+	/// A personal scanner keeps concurrent field studies independent.
+	var/obj/item/experi_scanner/scanner
+	/// Do not poll every lab instrument on every idle tick.
+	var/next_scan_check = 0
+
+/datum/amas_brain/science/Destroy()
+	QDEL_NULL(scanner)
+	return ..()
+
+/datum/amas_task/scan_machine
+	name = "Running a machinery experiment"
+	work_time = 4 SECONDS
+	/// Station experiment currently under way.
+	var/datum/experiment/scanning/study
+	/// The unit's scanner, linked to the station research network.
+	var/datum/component/experiment_handler/handler
+
+/datum/amas_task/scan_machine/Destroy()
+	handler = null
+	study = null
+	return ..()
+
+/datum/amas_task/scan_machine/pick_target()
+	var/datum/amas_brain/science/scientist = brain
+	if(world.time < scientist.next_scan_check)
+		return FALSE
+	scientist.next_scan_check = world.time + 20 SECONDS
+	if(QDELETED(scientist.scanner))
+		scientist.scanner = new(scientist.body)
+	handler = scientist.scanner.GetComponent(/datum/component/experiment_handler)
+	for(var/datum/experiment/scanning/candidate in handler?.linked_web?.available_experiments)
+		if(!istype(candidate, /datum/experiment/scanning/points/machinery_tiered_scan) && !istype(candidate, /datum/experiment/scanning/points/machinery_pinpoint_scan))
+			continue
+		if((candidate.traits & EXPERIMENT_TRAIT_DESTRUCTIVE) || !handler.can_select_experiment(candidate))
+			continue
+		study = candidate
+		if(..())
+			return TRUE
+	return FALSE
+
+/datum/amas_task/scan_machine/get_candidates()
+	var/list/machines = list()
+	for(var/path in study.required_atoms)
+		if(!ispath(path, /obj/machinery))
+			continue
+		// The general benchmark accepts any machinery. Skip empty fixtures before path and hazard checks.
+		var/list/candidates = path == /obj/machinery ? SSmachines.get_all_machines() : SSmachines.get_machines_by_type_and_subtypes(path)
+		for(var/obj/machinery/machine as anything in candidates)
+			if(machine.z == brain.body.z && length(machine.component_parts) && istype(get_area(machine), /area/station))
+				machines += machine
+	return machines
+
+/datum/amas_task/scan_machine/needs_job(obj/machinery/machine)
+	if(QDELETED(machine) || machine.occupant || (machine.machine_stat & BROKEN) || QDELETED(handler) || !handler.can_select_experiment(study))
+		return FALSE
+	// The handheld scanner announces failed part checks. Preselect silently before asking it to scan.
+	var/datum/experiment/scanning/points/machinery_tiered_scan/tiered = study
+	var/datum/experiment/scanning/points/machinery_pinpoint_scan/exact = study
+	for(var/datum/stock_part/part in machine.component_parts)
+		if(istype(tiered) ? part.tier >= tiered.required_tier : istype(part.physical_object_reference, exact.required_stock_part))
+			return study.actionable(handler, machine)
+	for(var/obj/item/stock_parts/item in machine.component_parts)
+		if(istype(tiered) ? item.rating >= tiered.required_tier : istype(item, exact.required_stock_part))
+			return study.actionable(handler, machine)
+	return FALSE
+
+/datum/amas_task/scan_machine/do_job(mob/living/worker)
+	if(!worker.Adjacent(target) || !needs_job(target) || !(handler.parent in worker.contents))
+		return
+	handler.link_experiment(study)
+	if(handler.action_experiment(handler.parent, target))
+		worker.visible_message(span_notice("[worker] scans [target] with an experi-scanner."))
+	handler.unlink_experiment()
+
+/// Match the AMAS remote fabrication convention. Only pay once the recipient is present.
+/datum/amas_task/fit_borg
+	name = "Installing a cyborg upgrade"
+	work_time = 4 SECONDS
+
+/datum/amas_task/fit_borg/get_candidates()
+	return SSamas.units
+
+/datum/amas_task/fit_borg/needs_job(mob/living/silicon/robot/unit)
+	var/design_type = amas_borg_design(unit)
+	if(!design_type || !(unit in SSamas.units) || !amas_station_researched(design_type))
+		return FALSE
+	var/datum/design/design = SSresearch.techweb_designs[design_type]
+	if(!design || !amas_silo_has(design.materials))
+		return FALSE
+	for(var/obj/machinery/mecha_part_fabricator/fab as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/mecha_part_fabricator))
+		if(fab.z == unit.z && fab.is_operational && !fab.panel_open && istype(get_area(fab), /area/station))
+			return TRUE
+	return FALSE
+
+/datum/amas_task/fit_borg/do_job(mob/living/worker)
+	var/mob/living/silicon/robot/unit = target
+	if(!worker.Adjacent(unit) || !needs_job(unit))
+		return
+	var/datum/design/design = SSresearch.techweb_designs[amas_borg_design(unit)]
+	if(!amas_silo_pay(design.materials, design.name, worker))
+		return
+	var/obj/item/borg/upgrade/module = new design.build_path(get_turf(worker))
+	if(!module.action(unit, worker))
+		return
+	unit.add_to_upgrades(module)
+	worker.visible_message(span_notice("[worker] installs [module] in [unit]."))

@@ -124,9 +124,13 @@
 	return amas_machines_to_repair()
 
 /datum/amas_task/repair_machine/needs_job(mob/living/candidate)
-	return candidate != brain.body && amas_needs_repair(candidate)
+	return amas_needs_repair(candidate) && (candidate != brain.body || istype(brain, /datum/amas_brain/robotics))
 
 /datum/amas_task/repair_machine/pick_target()
+	if(istype(brain, /datum/amas_brain/robotics) && amas_needs_repair(brain.body) && brain.is_reachable(brain.body))
+		machine = brain.body
+		plan_step()
+		return TRUE
 	. = ..()
 	if(.)
 		machine = target
@@ -143,6 +147,8 @@
 
 /datum/amas_task/repair_machine/describe()
 	var/mob/living/fixing = machine || target
+	if(fixing == brain.body)
+		return "repairing my own frame in Robotics"
 	switch(step)
 		if(REPAIR_GET_DEFIB)
 			return "fetching a defibrillator from [get_area_name(target, TRUE)] to reboot [fixing]"

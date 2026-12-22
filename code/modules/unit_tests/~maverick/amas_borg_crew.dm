@@ -96,3 +96,69 @@
 	qdel(glass)
 	qdel(task)
 	qdel(brain)
+
+/// Field studies use the station scanner and cannot earn credit twice for one machine.
+/datum/unit_test/amas_science_fieldwork
+
+/datum/unit_test/amas_science_fieldwork/Run()
+	var/datum/amas_watchdog/science/staffing = SSamas.watchdogs[/datum/amas_watchdog/science]
+	TEST_ASSERT(staffing?.roundstart_staffing && staffing.dispatch_job == /datum/job/scientist, "Science has no roundstart scientist.")
+	TEST_ASSERT_EQUAL(GLOB.amas.job_brains[/datum/job/scientist], staffing.dispatch_automaton_brain, "Scientist has only a generic patrol.")
+	var/mob/living/silicon/robot/unit = allocate(/mob/living/silicon/robot/model/sci, run_loc_floor_bottom_left)
+	var/obj/machinery/autolathe/lathe = allocate(/obj/machinery/autolathe, get_step(run_loc_floor_bottom_left, EAST))
+	sleep(1)
+	var/datum/amas_brain/science/brain = new(unit, run_loc_floor_bottom_left, null)
+	brain.paused = TRUE
+	TEST_ASSERT(/datum/amas_task/scan_machine in brain.task_types, "Borg cannot run experiments.")
+	var/datum/amas_task/scan_machine/task = new(brain)
+	brain.scanner = new(unit)
+	task.handler = brain.scanner.GetComponent(/datum/component/experiment_handler)
+	var/datum/techweb/web = task.handler.linked_web
+	TEST_ASSERT_NOTNULL(web, "The scanner is offline.")
+	var/datum/experiment/scanning/points/machinery_tiered_scan/tier3_variety/study = new(web)
+	web.available_experiments += study
+	task.study = study
+	task.target = lathe
+	TEST_ASSERT(!task.needs_job(lathe), "A stock autolathe qualified for a tier three study.")
+	study.required_tier = 1
+	task.do_job(unit)
+	TEST_ASSERT_EQUAL(study.points, 1, "Scanning the machine failed to earn experiment credit.")
+	task.do_job(unit)
+	TEST_ASSERT_EQUAL(study.points, 1, "The scientist scanned the same machine twice.")
+	web.available_experiments -= study
+	qdel(study)
+	qdel(task)
+	qdel(brain)
+
+/// Research is weighted by actual demand and existing designs.
+/datum/unit_test/amas_science_demand
+
+/datum/unit_test/amas_science_demand/Run()
+	var/list/old_best = SSamas.best_stock_parts
+	SSamas.best_stock_parts = list()
+	var/datum/design/bin = SSresearch.techweb_designs[/datum/design/adv_matter_bin]
+	var/list/demand = list(/obj/item/stock_parts/matter_bin = list(4, 5, 0))
+	TEST_ASSERT_EQUAL(SSamas.research_value(bin, demand), 4, "Only four slots benefit from advanced bins.")
+	var/datum/techweb/web = locate(/datum/techweb/science) in SSresearch.techwebs
+	var/list/queue = web.research_queue_nodes
+	web.research_queue_nodes = list(/datum/techweb_node/parts_upg = TRUE)
+	var/list/deferred = SSamas.choose_research(web, demand)
+	web.research_queue_nodes = list()
+	var/list/no_work = SSamas.choose_research(web, list())
+	var/list/plan = SSamas.choose_research(web, demand)
+	web.research_queue_nodes = queue
+	TEST_ASSERT_NULL(deferred, "A queued player order did not suspend automatic research.")
+	TEST_ASSERT_NULL(no_work, "The core would spend points without a beneficiary.")
+	TEST_ASSERT_NOTNULL(plan, "No research plan for four stock matter bins.")
+	var/datum/techweb_node/first_step = plan[1]
+	TEST_ASSERT(web.available_nodes[first_step.type], "The core attempted an unavailable prerequisite.")
+	SSamas.best_stock_parts[/obj/item/stock_parts/matter_bin] = list(2, bin)
+	TEST_ASSERT_EQUAL(SSamas.research_value(bin, demand), 0, "The core would buy a redundant design.")
+	SSamas.best_stock_parts = old_best
+	var/mob/living/silicon/robot/unit = allocate(/mob/living/silicon/robot/model/janitor, run_loc_floor_bottom_left)
+	sleep(1)
+	TEST_ASSERT_EQUAL(amas_borg_design(unit), /datum/design/borg_upgrade_advancedmop, "A janitor lacks an upgrade path.")
+	var/obj/item/borg/upgrade/amop/module = new(get_turf(unit))
+	TEST_ASSERT(module.action(unit, unit), "The upgrade does not fit the janitor model.")
+	unit.add_to_upgrades(module)
+	TEST_ASSERT_NULL(amas_borg_design(unit), "Science would pay twice for the same module.")

@@ -344,6 +344,17 @@
 	var/rock_spot_type = rock_spot.type
 	var/turf/closed/mineral/iron/rock = rock_spot.ChangeTurf(/turf/closed/mineral/iron)
 	TEST_ASSERT(amas_rock_is_exposed(rock, unit), "A rock next to open floor did not count as exposed.")
+	var/datum/amas_mining_frontier/local_frontier = new(run_loc_floor_bottom_left)
+	local_frontier.rocks = list()
+	local_frontier.rocks[rock] = run_loc_floor_bottom_left
+	local_frontier.rock_steps[rock] = 1
+	local_frontier.built_at = world.time
+	brain.note_danger(AMAS_REASON_TOO_DANGEROUS, "Unsafe worksite", run_loc_floor_bottom_left)
+	TEST_ASSERT_NULL(local_frontier.pick_for(brain, list()), "A miner immediately went back to the unsafe worksite.")
+	TEST_ASSERT(local_frontier.rocks[rock], "One retreat erased a rock for every miner.")
+	brain.danger_until = 0
+	TEST_ASSERT_NOTNULL(local_frontier.pick_for(brain, list()), "The worksite stayed closed after the danger expired.")
+	qdel(local_frontier)
 	var/datum/amas_task/mining_trip/task = new(brain)
 	task.dig_spot = rock
 	task.target = rock
@@ -380,6 +391,15 @@
 	allocated += automaton
 	var/datum/amas_brain/robotics/brain = new(automaton, run_loc_floor_bottom_left, null, roboticist)
 	brain.paused = TRUE // Driven by hand below
+
+	automaton.adjust_brute_loss(50)
+	var/before = amas_frame_damage(automaton)
+	var/datum/amas_task/repair_machine/self_repair = new(brain)
+	self_repair.target = automaton
+	self_repair.do_job(automaton)
+	self_repair.do_job(automaton)
+	TEST_ASSERT(amas_frame_damage(automaton) < before, "The roboticist could not repair its own frame.")
+	qdel(self_repair)
 
 	var/datum/job/janitor = SSjob.get_job_type(/datum/job/janitor)
 	var/mob/living/carbon/human/broken = create_amas_automaton(get_step(run_loc_floor_bottom_left, EAST), janitor)

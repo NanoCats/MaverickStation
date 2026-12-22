@@ -31,7 +31,10 @@
 			give_task(weld)
 			return
 		qdel(weld)
-	if(health_left >= AMAS_SEEK_REPAIR_HEALTH || istype(src, /datum/amas_brain/robotics))
+	if(istype(src, /datum/amas_brain/robotics))
+		if(amas_in_robotics(body) || amas_frame_damage(body) < AMAS_REPAIR_DAMAGE)
+			return
+	else if(health_left > AMAS_SEEK_REPAIR_HEALTH)
 		return
 	if(current_task?.ordered || istype(current_task, /datum/amas_task/seek_repair) || istype(current_task, /datum/amas_task/report_for_repairs) || istype(current_task, /datum/amas_task/recharge))
 		return
@@ -113,6 +116,8 @@
 
 /datum/amas_task/seek_repair/still_needed()
 	var/mob/living/body = brain.body
+	if(istype(brain, /datum/amas_brain/robotics) && amas_in_robotics(body))
+		return FALSE
 	if(QDELETED(target) || body.health >= body.maxHealth * AMAS_REPAIRED_HEALTH)
 		return FALSE
 	if(waiting_since && world.time - waiting_since > AMAS_REPAIR_WAIT_LIMIT)

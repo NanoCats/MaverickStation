@@ -103,3 +103,22 @@
 	qdel(link)
 	qdel(unit_brain)
 	qdel(brain)
+
+/// The scheduler must retain both multi-stage tasks between their timed actions.
+/datum/unit_test/amas_rcf_borg
+
+/datum/unit_test/amas_rcf_borg/Run()
+	var/mob/living/silicon/robot/unit = allocate(/mob/living/silicon/robot/model/engineering, run_loc_floor_bottom_left)
+	sleep(1)
+	var/datum/amas_brain/engineering/brain = new(unit, run_loc_floor_bottom_left, null)
+	brain.paused = TRUE
+	var/datum/amas_task/deploy_rcf/deploy = new(brain)
+	var/datum/amas_task/link_silo/link = new(brain)
+	TEST_ASSERT(deploy.continuous && (deploy.type in brain.task_types), "Engineering drops the RCF job after opening the crate.")
+	TEST_ASSERT(link.continuous && (link.type in brain.task_types), "Engineering stops after buffering the silo.")
+	deploy.pack = allocate(/obj/item/flatpacked_machine, unit)
+	deploy.on_end(unit)
+	TEST_ASSERT_EQUAL(deploy.pack.loc, get_turf(unit), "An interrupted setup left the kit trapped inside the borg.")
+	qdel(deploy)
+	qdel(link)
+	qdel(brain)

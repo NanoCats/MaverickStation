@@ -72,6 +72,7 @@ SUBSYSTEM_DEF(amas)
 	check_station_damage()
 	trace_power_breaks()
 	watch_engine()
+	plan_research()
 	for(var/watchdog_type in watchdogs)
 		var/datum/amas_watchdog/watchdog = watchdogs[watchdog_type]
 		watchdog.evaluate()

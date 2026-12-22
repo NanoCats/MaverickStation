@@ -139,6 +139,9 @@
 				score -= AMAS_MINER_ORE_PREFERENCE
 			if(score >= best_score)
 				continue
+			// Keep the shared rock intact. Only the miner who withdrew needs to avoid this patch.
+			if(world.time < brain.danger_until && (brain.in_danger_zone(rock) || brain.in_danger_zone(rocks[rock])))
+				continue
 			if(brain.skip_until[REF(rock)] > world.time)
 				continue
 			var/crowded = FALSE

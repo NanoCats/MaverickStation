@@ -104,6 +104,8 @@
 	last_turf = null
 	movement_failed = FALSE
 	if(controller.pawn)
+		var/mob/living/basic/bot/mulebot/custom/mule = controller.pawn
+		mule.parking_target = null
 		UnregisterSignal(controller.pawn, COMSIG_MOB_AI_MOVEMENT_FAILED)
 	controller.ai_movement.stop_moving_towards(controller)
 	return ..()
@@ -239,7 +241,11 @@
 		if(MULE_RUNG_HOME)
 			var/home_tag = controller.blackboard[BB_MULEBOT_HOME_BEACON]
 			dest_name = home_tag
-			return mule_custom_find_beacon(home_tag, mule.z)
+			var/obj/machinery/navbeacon/home = mule_custom_find_beacon(home_tag, mule.z)
+			if(!home || mule.load || (mule.mulebot_delivery_flags & MULEBOT_AUTO_PICKUP_MODE))
+				return home
+			mule.parking_target = mule_custom_parking(mule, home)
+			return mule.parking_target || home
 
 		if(MULE_RUNG_BEACON)
 			if(!mule.auto_deliver)
@@ -254,12 +260,12 @@
 			for(var/obj/machinery/navbeacon/beacon as anything in GLOB.deliverybeacons)
 				if(beacon.z != mule.z)
 					continue
-				var/area/beacon_area = get_area(beacon)
-				if(!ispath(beacon_area?.type, goal))
+				// Some beacons sit just outside the department, across its receiving window.
+				var/turf/drop = get_step(beacon, mule_custom_beacon_dir(beacon))
+				if(!drop || !istype(get_area(drop), goal))
 					continue
 				found_one = TRUE
-				var/turf/drop = get_step(beacon, mule_custom_beacon_dir(beacon))
-				if(drop && !drop.is_blocked_turf(exclude_mobs = TRUE) && !(locate(/obj/structure/closet) in drop))
+				if(mule_custom_drop_clear(drop, beacon))
 					return beacon
 			last_reason = found_one ? MULE_REASON_NO_DROP : MULE_REASON_LOST
 			return null
@@ -267,7 +273,10 @@
 		if(MULE_RUNG_ROOM)
 			var/turf/best
 			var/best_dist = INFINITY
-			for(var/turf/open/floor/spot in get_area_turfs(goal, mule.z))
+			var/list/rooms = get_area_turfs(goal, mule.z)
+			if(goal == /area/station/engineering)
+				rooms = get_area_turfs(/area/station/engineering/main, mule.z) + get_area_turfs(/area/station/engineering/lobby, mule.z)
+			for(var/turf/open/floor/spot in rooms)
 				if(spot.is_blocked_turf(exclude_mobs = TRUE) || (locate(/obj/structure/closet) in spot))
 					continue
 				var/dist = get_dist(mule, spot)
@@ -308,17 +317,25 @@
 
 	return null
 
+/// A directional windoor on the far edge of the square leaves the receiving side open.
+/proc/mule_custom_drop_clear(turf/drop, obj/machinery/navbeacon/beacon)
+	if(!drop || (locate(/obj/structure/closet) in drop))
+		return FALSE
+	var/list/borders = list()
+	for(var/obj/machinery/door/window/border in drop)
+		if(border.dir != get_dir(drop, beacon))
+			borders += border
+	return !drop.is_blocked_turf(exclude_mobs = TRUE, ignore_atoms = borders)
+
 /proc/mule_custom_find_beacon(beacon_tag, z_level)
 	if(!beacon_tag)
 		return null
-	var/obj/machinery/navbeacon/fallback
 	for(var/obj/machinery/navbeacon/beacon as anything in GLOB.deliverybeacons)
 		if(beacon.location != beacon_tag)
 			continue
 		if(beacon.z == z_level)
 			return beacon
-		fallback ||= beacon
-	return fallback
+	return null
 
 /proc/mule_custom_beacon_dir(obj/machinery/navbeacon/beacon)
 	var/load_direction = beacon.codes[NAVBEACON_DELIVERY_DIRECTION]
@@ -474,6 +491,36 @@
 	mule.trip_pass = kept_pass
 	mule.borrowed_access = kept_borrowed
 	mule.apply_trip_access()
+
+/mob/living/basic/bot/mulebot/custom
+	/// Reserved for the homeward leg only, including the time spent pathfinding.
+	var/turf/parking_target
+
+/// Empty bots share a home beacon. Spread along clear floor without blocking a doorway or delivery square.
+/proc/mule_custom_parking(mob/living/basic/bot/mulebot/custom/mule, obj/machinery/navbeacon/home)
+	var/turf/best
+	var/best_score = INFINITY
+	var/list/taken = list()
+	for(var/mob/living/basic/bot/mulebot/custom/returning in GLOB.bots_list)
+		if(returning != mule && returning.parking_target)
+			taken[returning.parking_target] = TRUE
+	for(var/turf/open/floor/spot in range(5, home))
+		if(taken[spot])
+			continue
+		if(get_area(spot) != get_area(home) || spot == get_turf(home) || spot == get_step(home, mule_custom_beacon_dir(home)))
+			continue
+		if(spot.is_blocked_turf() || locate(/obj/structure) in spot || locate(/obj/machinery) in spot || locate(/obj/machinery/door) in range(1, spot))
+			continue
+		if(amas_bay_marking(spot) || locate(/mob/living) in spot)
+			continue
+		var/score = get_dist(home, spot)
+		for(var/mob/living/basic/bot/mulebot/other in range(1, spot))
+			if(other != mule)
+				score += 5
+		if(score < best_score)
+			best = spot
+			best_score = score
+	return best
 
 /// Stock auto-pickup: grab a crate from the beacon's load spot
 /datum/bt_node/ai_behavior/mule_custom_job/proc/try_pickup(mob/living/basic/bot/mulebot/custom/mule, atom/spot)
