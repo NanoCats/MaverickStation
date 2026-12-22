@@ -64,6 +64,7 @@ GLOBAL_LIST_EMPTY(cyborg_factory_fallbacks)
 	// A unit staffed at roundstart starts the shift at its post, the way crew do, rather than rolling off the line.
 	// The factory is still its home to go back to.
 	var/mob/living/silicon/robot/unit = new model_type(spot || loc, amas_lawset(), null, FALSE, FALSE)
+	amas_fit_factory_skin(unit)
 	unit.fully_replace_character_name(unit.real_name, "AMAS [amas_unit_tag(unit.model)]-[rand(100, 999)]")
 	unit.custom_name = unit.real_name
 	new brain_type(unit, src, assignment)
@@ -151,3 +152,37 @@ GLOBAL_LIST_EMPTY(cyborg_factory_fallbacks)
 
 /obj/effect/particle_effect/sparks/cosmetic/sparks_touched(datum/source, atom/singed)
 	return
+
+/// Forced models skip the player skin menu. Use only standard-size cosmetic variants.
+/// A factory choice never changes what a player can select at Robotics.
+/proc/amas_fit_factory_skin(mob/living/silicon/robot/unit)
+	var/obj/item/robot_model/model = unit.model
+	var/list/choices
+	if(istype(model, /obj/item/robot_model/cargo))
+		choices = list("Technician", "Miss M")
+	else if(istype(model, /obj/item/robot_model/miner))
+		choices = list("Lavaland", "Asteroid")
+	else if(istype(model, /obj/item/robot_model/engineering))
+		choices = list("Default", "Default - Treads")
+	else if(istype(model, /obj/item/robot_model/janitor))
+		choices = list("Default", "Sleek")
+	else
+		return
+	while(length(choices))
+		var/list/skin = model.borg_skins[pick_n_take(choices)]
+		if(!skin)
+			continue
+		var/sheet = skin[SKIN_ICON] || initial(unit.icon)
+		var/state = skin[SKIN_ICON_STATE]
+		if(!state || !(state in icon_states(sheet)))
+			continue
+		model.cyborg_icon_override = sheet
+		model.cyborg_base_icon = state
+		model.special_light_key = skin[SKIN_LIGHT_KEY]
+		unit.update_icons()
+		return
+	// The inherited Cargo default has no matching base sprite on the stock sheet.
+	if(istype(model, /obj/item/robot_model/cargo))
+		model.cyborg_icon_override = CYBORG_ICON_CARGO
+		model.cyborg_base_icon = "cargoborg"
+		unit.update_icons()

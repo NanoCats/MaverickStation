@@ -223,15 +223,21 @@
  * starts doing harm, and the chamber gas well under the temperature where the crystal starts taking damage.
  */
 /proc/amas_engine_can_take_more(obj/machinery/power/supermatter_crystal/crystal)
+	return isnull(amas_engine_ramp_hold(crystal))
+
+/// Shared by the planner and the behaviour report.
+/proc/amas_engine_ramp_hold(obj/machinery/power/supermatter_crystal/crystal)
 	if(crystal.damage > 0 || crystal.get_status() > SUPERMATTER_NORMAL)
-		return FALSE
+		return "damage or abnormal status"
 	if(crystal.internal_energy > POWER_PENALTY_THRESHOLD * AMAS_ENGINE_RAMP_POWER_SHARE)
-		return FALSE
+		return "internal energy above margin"
 	var/turf/crystal_turf = get_turf(crystal)
 	var/datum/gas_mixture/air = crystal_turf?.return_air()
 	if(isnull(air))
-		return FALSE
-	return air.temperature < crystal.temp_limit - AMAS_ENGINE_RAMP_HEAT_MARGIN
+		return "no chamber reading"
+	if(air.temperature >= crystal.temp_limit - AMAS_ENGINE_RAMP_HEAT_MARGIN)
+		return "chamber temperature above margin"
+	return null
 
 /// Whether an emitter can stand on this tile: open floor, nothing solid on it but maybe an emitter
 /proc/amas_emitter_spot_clear(turf/spot, stock_ok = FALSE)
@@ -839,7 +845,9 @@
 	return crystal
 
 /datum/amas_task/start_engine/callout_line()
-	return "On the supermatter startup."
+	if(!QDELETED(crystal) && (crystal.activation_logged || crystal.internal_energy > 0))
+		return null
+	return "Starting the supermatter."
 
 /datum/amas_task/start_engine/still_needed()
 	if(QDELETED(crystal) || (!amas_may_run_engine() && !directed()) || !SSamas.engine_may_start(crystal))

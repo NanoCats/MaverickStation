@@ -83,6 +83,8 @@
 	var/stranded_until = 0
 	/// How many times in a row the unit has been stranded
 	var/times_stranded = 0
+	/// Text only so we never keep the failed target alive.
+	var/last_route_failure
 	/// What the body is doing right now, in plain words, for the panel and for ghosts who examine it
 	var/doing_text = "Starting up"
 	/// The crew job this body stands in for, if any. Shown to ghosts, and sets its department.
@@ -881,6 +883,7 @@
 	tube_trips_tried -= key
 	log_game("AMAS: [body.real_name] could not reach [target] at [AREACOORD(target)] and gave up on it for [DisplayTimeText(wait)].")
 	note_area_give_up(target, wait)
+	last_route_failure = "[target] at [AREACOORD(target)]"
 	log_activity("Gave up: could not reach [target] at [get_area_name(target, TRUE)]. Trying again in [DisplayTimeText(wait)].")
 	// A directive held up by the way there says so, rather than reading as in progress
 	if(directive_order && current_task?.head_order == directive_order)
@@ -1016,8 +1019,8 @@
 	stranded_until = world.time + wait
 	end_task()
 	stop_moving()
-	set_doing("Cut off at [get_area_name(body, TRUE)]: nothing in reach. Waiting [DisplayTimeText(wait)] before trying again")
-	log_game("AMAS: [body.real_name] is cut off at [AREACOORD(body)] and waits [DisplayTimeText(wait)].")
+	set_doing("Repeated route failures. Last target: [last_route_failure]. Waiting [DisplayTimeText(wait)] before trying again")
+	log_game("AMAS: [body.real_name] is retrying routes from [AREACOORD(body)] and waits [DisplayTimeText(wait)].")
 
 /datum/amas_brain/proc/is_reachable(atom/target)
 	if(unreachable[REF(target)] >= AMAS_MAX_PATH_FAILURES)

@@ -66,7 +66,7 @@
 	else if(world.time < stranded_until)
 		state = AMAS_STATUS_BLOCKED
 		reason = AMAS_REASON_NO_ROUTE
-		detail = "Nothing in reach from [get_area_name(body, TRUE)]"
+		detail = "Repeated route failures. Last target: [last_route_failure || "unknown"]"
 		next = "Trying again in [DisplayTimeText(stranded_until - world.time, 1)]"
 	else if(evac_problem && (isnull(task) || istype(task, /datum/amas_task/patrol)))
 		state = AMAS_STATUS_BLOCKED

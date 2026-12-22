@@ -415,3 +415,37 @@
 	TEST_ASSERT(brain.check_workplace(), "An automaton kept working in air hot enough to hurt it.")
 	TEST_ASSERT_EQUAL(brain.danger_reason, AMAS_REASON_HEAT, "Heat was not given as the reason.")
 	air.temperature = old_temperature
+
+/datum/unit_test/amas_cargo_appearance/Run()
+	var/mob/living/silicon/robot/unit = allocate(/mob/living/silicon/robot, run_loc_floor_bottom_left)
+	unit.model.transform_to(/obj/item/robot_model/cargo, forced = TRUE, transform = FALSE)
+	amas_fit_factory_skin(unit)
+	TEST_ASSERT(unit.icon_state in icon_states(unit.icon), "The Cargo unit has no visible base sprite.")
+	var/turf/floor = run_loc_floor_bottom_left
+	var/mutable_appearance/mark = mutable_appearance('icons/turf/decals.dmi', "delivery")
+	floor.add_overlay(mark)
+	floor.update_appearance(UPDATE_OVERLAYS)
+	var/priority = amas_bay_marking(floor)
+	floor.cut_overlay(mark)
+	TEST_ASSERT_EQUAL(priority, 1, "Cargo did not recognise a delivery square.")
+
+/datum/unit_test/amas_sensor_recovery/Run()
+	var/mob/living/carbon/human/patient = allocate(/mob/living/carbon/human/consistent, run_loc_floor_bottom_left)
+	patient.death()
+	TEST_ASSERT(!amas_needs_recovery(patient), "Untracked mindless body requested recovery.")
+	GLOB.nanite_sensors_list |= patient
+	var/eligible = amas_needs_recovery(patient)
+	GLOB.nanite_sensors_list -= patient
+	TEST_ASSERT(eligible, "A body on sensors was ignored.")
+
+/datum/unit_test/amas_mining_limits/Run()
+	var/datum/amas_mining_frontier/frontier = new(run_loc_floor_bottom_left)
+	frontier.capped = TRUE
+	frontier.rocks = list()
+	frontier.boundary[run_loc_floor_bottom_left] = TRUE
+	TEST_ASSERT(frontier.widen_search(), "Miners could not widen a capped search.")
+	TEST_ASSERT(frontier.step_limit > AMAS_MINER_FRONTIER_STEPS, "Miners still search the same area.")
+	frontier.step_limit = AMAS_MINER_FRONTIER_STEPS * 2
+	frontier.capped = TRUE
+	TEST_ASSERT(!frontier.widen_search(), "Mining search grew without a bound.")
+	qdel(frontier)

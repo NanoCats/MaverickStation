@@ -6,6 +6,8 @@
  */
 /datum/amas_brain/proc/debug_lines()
 	var/list/lines = list()
+	if(last_route_failure)
+		lines += list(list("Last failed route", last_route_failure))
 	if(last_progress_at)
 		lines += list(list("Progress", "[progress_count] times, last [DisplayTimeText(world.time - last_progress_at, 1)] ago: [last_progress_text]"))
 	else
@@ -59,6 +61,20 @@
 
 /datum/amas_brain/engineering/debug_lines()
 	. = ..()
+	var/obj/machinery/power/supermatter_crystal/crystal = GLOB.main_supermatter_engine
+	if(!QDELETED(crystal))
+		var/list/aimed = amas_aimed_emitters(crystal)
+		var/ready = 0
+		var/running = 0
+		for(var/obj/machinery/power/emitter/emitter as anything in aimed)
+			if(emitter.anchored && emitter.welded)
+				ready++
+				if(emitter.active)
+					running++
+		. += list(list("Emitters", "[length(aimed)] aimed, [ready] welded in place, [running] switched on"))
+		if(running)
+			var/remaining = SSamas.engine_ramped_at + AMAS_ENGINE_RAMP_DELAY - world.time
+			. += list(list("Ramp safety", remaining > 0 ? "Settling for [DisplayTimeText(remaining)]" : (amas_engine_ramp_hold(crystal) || "Within limits")))
 	for(var/area/chamber as anything in GLOB.amas.emitter_rooms)
 		var/datum/amas_emitter_room/room = GLOB.amas.emitter_rooms[chamber]
 		. += list(list("Emitter room", "[get_area_name(chamber, TRUE)]: [room.describe()]"))
@@ -74,7 +90,7 @@
 	. += list(list("Ore handed in", "[ore_delivered], [mining_points] mining points"))
 	for(var/z_key in SSamas.mining_frontiers)
 		var/datum/amas_mining_frontier/frontier = SSamas.mining_frontiers[z_key]
-		. += list(list("Frontier (level [z_key])", "[length(frontier.rocks)] rocks in reach, [frontier.dug] dug, [frontier.capped ? "search capped" : "fully searched"], built [DisplayTimeText(world.time - frontier.built_at, 1)] ago"))
+		. += list(list("Frontier (level [z_key])", "[length(frontier.rocks)] rocks in reach (limit [frontier.step_limit] steps, [length(frontier.reach)]/[frontier.tile_limit] tiles), [frontier.dug] dug, [frontier.capped ? "search capped" : "fully searched"], built [DisplayTimeText(world.time - frontier.built_at, 1)] ago"))
 
 /**
  * One unit's whole behaviour report, as plain text: status, debugger lines, task list and recent log.

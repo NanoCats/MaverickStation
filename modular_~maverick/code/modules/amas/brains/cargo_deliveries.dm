@@ -210,8 +210,13 @@
 		fetch(worker)
 		return
 	worker.stop_pulling()
-	if(get_dist(crate, target) <= 2)
+	if(crate.loc != target && crate.z == target.z && get_dist(crate, target) <= 2 && (last_leg || amas_clear_bay_spot(target)))
 		crate.forceMove(target)
+	if(crate.loc != target)
+		brain.log_activity("Could not put [crate] at [AREACOORD(target)]. Retrying delivery.")
+		brain.skip_until[REF(crate)] = world.time + 10 SECONDS
+		target = null
+		return
 	var/datum/amas_delivery/entry = amas_delivery_of(crate)
 	if(entry)
 		GLOB.amas.cargo_counts["recovered"]++
@@ -249,7 +254,7 @@
 	var/turf/spot = entry && last_leg_spot(entry)
 	last_leg = !isnull(spot)
 	if(isnull(spot))
-		spot = amas_bay_drop_spot(crate) || amas_bay_drop_spot_anywhere(crate.z)
+		spot = amas_bay_drop_spot(crate, brain) || amas_bay_drop_spot_anywhere(crate.z, brain)
 	if(isnull(spot))
 		worker.stop_pulling()
 		brain.skip_until[REF(crate)] = world.time + 1 MINUTES
@@ -296,14 +301,20 @@
 		worker.say(message, forced = "AMAS radio")
 
 /// A clear bay floor tile anywhere in cargo, for a crate brought from far off
-/proc/amas_bay_drop_spot_anywhere(z_level)
+/proc/amas_bay_drop_spot_anywhere(z_level, datum/amas_brain/worker)
+	var/turf/fallback
 	for(var/area/place as anything in GLOB.areas)
 		if(!istype(place, /area/station/cargo) || istype(place, /area/station/cargo/lobby))
 			continue
 		for(var/turf/open/spot as anything in place.get_turfs_by_zlevel(z_level))
-			if(!spot.is_blocked_turf(exclude_mobs = TRUE) && !(locate(/obj/structure) in spot) && !(locate(/obj/machinery) in spot))
+			if(!amas_clear_bay_spot(spot) || (worker && (!worker.is_reachable(spot) || !amas_turf_is_safe(spot, worker.body))))
+				continue
+			var/marking = amas_bay_marking(spot)
+			if(marking > 0)
 				return spot
-	return null
+			if(!marking && !fallback)
+				fallback = spot
+	return fallback
 
 #undef RECOVER_FETCH
 #undef RECOVER_DRAG

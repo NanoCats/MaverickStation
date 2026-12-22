@@ -627,7 +627,7 @@
 		return null
 	var/obj/machinery/rnd/production/best
 	for(var/obj/machinery/rnd/production/lathe as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/rnd/production))
-		if(lathe.z != crystal.z || (lathe.machine_stat & (BROKEN|NOPOWER)) || lathe.panel_open)
+		if(lathe.z != crystal.z || (lathe.machine_stat & (BROKEN|NOPOWER)) || lathe.panel_open || (brain && !brain.is_reachable(lathe)))
 			continue
 		var/engineering = istype(lathe, /obj/machinery/rnd/production/protolathe/department/engineering) || istype(lathe, /obj/machinery/rnd/production/techfab/department/engineering)
 		if(isnull(best) || (engineering && !istype(best, /obj/machinery/rnd/production/protolathe/department/engineering) && !istype(best, /obj/machinery/rnd/production/techfab/department/engineering)))

@@ -475,7 +475,7 @@
 /datum/amas_task/unload_supply_shuttle/do_job(mob/living/worker)
 	if(stage == UNLOAD_FETCH)
 		worker.start_pulling(crate)
-		var/turf/spot = amas_bay_drop_spot(crate)
+		var/turf/spot = amas_bay_drop_spot(crate, brain)
 		if(worker.pulling != crate || isnull(spot))
 			brain.skip_until[REF(crate)] = world.time + AMAS_CANCEL_SKIP_TIME
 			worker.stop_pulling()
@@ -486,9 +486,13 @@
 		return
 	worker.stop_pulling()
 	// It trails a step behind whoever drags it: set it down on the spot
-	if(get_dist(crate, target) <= 2)
-		crate.forceMove(target)
-	brain.log_activity("Unloaded [crate] from the supply shuttle.")
+	if(crate.z == target.z && get_dist(crate, target) <= 2 && (crate.loc == target || amas_clear_bay_spot(target)))
+		if(crate.loc != target)
+			crate.forceMove(target)
+	if(crate.loc == target)
+		brain.log_activity("Unloaded [crate] from the supply shuttle.")
+	else
+		brain.log_activity("Could not set [crate] down at [AREACOORD(target)].")
 	crate = null
 	target = null
 
@@ -498,22 +502,45 @@
 	crate = null
 	stage = UNLOAD_FETCH
 
-/// The closest clear bay floor off the supply shuttle to set a crate down on, or null
-/proc/amas_bay_drop_spot(atom/near)
+/// Map decals become turf overlays at initialization. Delivery squares are crate bays.
+/// Loading arrows and bot markings are working lanes and should stay clear.
+/proc/amas_bay_marking(turf/spot)
+	for(var/mutable_appearance/mark as anything in spot.overlays)
+		switch(mark.icon_state)
+			if("delivery", "delivery_white", "delivery_red")
+				return 1
+			if("bot", "bot_left", "bot_right", "bot_white", "bot_left_white", "bot_right_white", "bot_red", "bot_left_red", "bot_right_red", "loadingarea", "loadingarea_white", "loadingarea_red")
+				return -1
+	return 0
+
+/proc/amas_clear_bay_spot(turf/spot)
+	return isopenturf(spot) && !spot.is_blocked_turf(exclude_mobs = TRUE) && !(locate(/obj/machinery) in spot) && !(locate(/obj/structure) in spot)
+
+/// Prefer marked squares in the bay. Keep the old short haul for unmarked layouts.
+/proc/amas_bay_drop_spot(atom/near, datum/amas_brain/worker)
 	var/turf/best
+	var/turf/fallback
 	var/best_dist = INFINITY
+	var/fallback_dist = INFINITY
 	for(var/area/place as anything in GLOB.areas)
 		if(!istype(place, /area/station/cargo) || istype(place, /area/station/cargo/lobby))
 			continue
 		for(var/turf/open/spot as anything in place.get_turfs_by_zlevel(near.z))
 			var/dist = get_dist(near, spot)
-			if(dist >= best_dist || dist > 12)
+			if(dist >= best_dist || dist > 20)
 				continue
-			if(spot.is_blocked_turf(exclude_mobs = TRUE) || (locate(/obj/structure/closet) in spot) || (locate(/obj/machinery) in spot) || (locate(/obj/structure) in spot))
+			var/marking = amas_bay_marking(spot)
+			if(marking < 0 || (!marking && (dist > 12 || dist >= fallback_dist)))
 				continue
-			best = spot
-			best_dist = dist
-	return best
+			if(!amas_clear_bay_spot(spot) || (worker && (!worker.is_reachable(spot) || !amas_turf_is_safe(spot, worker.body))))
+				continue
+			if(marking > 0)
+				best = spot
+				best_dist = dist
+			else
+				fallback = spot
+				fallback_dist = dist
+	return best || fallback
 
 #undef UNLOAD_FETCH
 #undef UNLOAD_DRAG
