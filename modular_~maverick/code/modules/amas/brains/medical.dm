@@ -9,6 +9,7 @@
 	work_site_roots = list(/area/station/medical/medbay, /area/station/medical/treatment_center, /area/station/medical/exam_room, /area/station/medical/surgery)
 	task_types = list(
 		/datum/amas_task/treat_patient,
+		/datum/amas_task/treat_patient/sensors,
 		/datum/amas_task/patrol,
 	)
 
@@ -18,6 +19,7 @@
 	task_types = list(
 		/datum/amas_task/recharge,
 		/datum/amas_task/treat_patient,
+		/datum/amas_task/treat_patient/sensors,
 		/datum/amas_task/patrol,
 	)
 
@@ -37,6 +39,9 @@
 		/datum/amas_task/recover_body,
 		/datum/amas_task/recore_protean,
 		/datum/amas_task/treat_patient,
+		/datum/amas_task/recover_body/rescue/sensors,
+		/datum/amas_task/recover_body/sensors,
+		/datum/amas_task/treat_patient/sensors,
 		/datum/amas_task/patrol,
 	)
 
@@ -104,7 +109,7 @@
  * or hurt crew who walked into medbay for help. Synths and automatons are left to Robotics.
  */
 /proc/amas_needs_treatment(mob/living/carbon/human/patient)
-	if(!istype(patient) || patient.stat == DEAD || isnull(patient.mind) || amas_is_robotic(patient))
+	if(!istype(patient) || patient.stat == DEAD || (isnull(patient.mind) && amas_sensor_mode(patient) < SENSOR_LIVING) || amas_is_robotic(patient))
 		return FALSE
 	if(patient.stat >= SOFT_CRIT)
 		return TRUE
@@ -127,11 +132,12 @@
  * The patient is treated again until they no longer need it.
  */
 /datum/amas_task/treat_patient
+	var/sensor_only = FALSE
 	name = "Treating a patient"
 	work_time = 5 SECONDS
 
 /datum/amas_task/treat_patient/get_candidates()
-	return brain.filter_locatable(amas_patients())
+	return brain.medical_candidates(amas_patients(), sensor_only)
 
 /datum/amas_task/treat_patient/needs_job(mob/living/carbon/human/patient)
 	return amas_needs_treatment(patient)
@@ -169,7 +175,7 @@
 	if(body.stat != DEAD && !(body.stat >= HARD_CRIT && amas_is_robotic(body)))
 		return FALSE
 	var/automaton = (body in SSamas.automatons)
-	if(isnull(body.mind) && !automaton)
+	if(isnull(body.mind) && !automaton && amas_sensor_mode(body) < SENSOR_LIVING)
 		return FALSE
 	if(amas_is_robotic(body))
 		return !amas_in_robotics(body)
@@ -240,6 +246,7 @@
  * Done in stages: walk to the body, drag it, then work on it.
  */
 /datum/amas_task/recover_body
+	var/sensor_only = FALSE
 	name = "Recovering a body"
 	continuous = TRUE
 	/// The dead crew member
@@ -255,7 +262,7 @@
 	return ..()
 
 /datum/amas_task/recover_body/get_candidates()
-	return brain.filter_locatable(amas_dead_crew())
+	return brain.medical_candidates(amas_dead_crew(), sensor_only)
 
 /datum/amas_task/recover_body/needs_job(mob/living/carbon/human/body)
 	if(!amas_needs_recovery(body))
@@ -558,7 +565,7 @@
  * on a bed in medbay or the brig infirmary.
  */
 /proc/amas_needs_rescue(mob/living/carbon/human/person)
-	if(!istype(person) || person.stat == DEAD || person.stat < SOFT_CRIT || isnull(person.mind) || amas_is_robotic(person) || !isturf(person.loc))
+	if(!istype(person) || person.stat == DEAD || person.stat < SOFT_CRIT || (isnull(person.mind) && amas_sensor_mode(person) < SENSOR_LIVING) || amas_is_robotic(person) || !isturf(person.loc))
 		return FALSE
 	if(amas_on_treatment_spot(person) && (amas_in_medbay(person) || amas_in_brig_infirmary(person)))
 		return FALSE
@@ -580,7 +587,7 @@
 	name = "Rescuing a patient"
 
 /datum/amas_task/recover_body/rescue/get_candidates()
-	return brain.filter_locatable(amas_crit_crew())
+	return brain.medical_candidates(amas_crit_crew(), sensor_only)
 
 /datum/amas_task/recover_body/rescue/needs_job(mob/living/carbon/human/person)
 	if(!amas_needs_rescue(person) || leaves_for_brig_physician(person))
@@ -640,3 +647,30 @@
 #undef RECOVERY_CARRY
 #undef RECOVERY_REVIVE
 #undef RECOVERY_MORGUE
+
+// Separate passes keep a nearby animal from outranking a crew member in another room.
+/datum/amas_task/recover_body/sensors
+	sensor_only = TRUE
+
+/datum/amas_task/recover_body/rescue/sensors
+	sensor_only = TRUE
+
+/datum/amas_task/treat_patient/sensors
+	sensor_only = TRUE
+
+/datum/amas_brain/proc/medical_candidates(list/people, sensor_only)
+	var/list/result = list()
+	for(var/mob/living/carbon/human/person as anything in people)
+		var/secondary = isnull(person.mind) && !(person in SSamas.automatons)
+		if(secondary != sensor_only)
+			continue
+		if(!secondary)
+			if(can_locate(person))
+				result += person
+			continue
+		// Vitals alone don't give away a patient's position.
+		if(person.z == body.z && get_dist(body, person) <= AMAS_PARAMEDIC_SIGHT_RANGE && can_see(body, person, AMAS_PARAMEDIC_SIGHT_RANGE))
+			result += person
+		else if(amas_has_crew_monitor(src) && amas_sensors_show_location(person, body))
+			result += person
+	return result

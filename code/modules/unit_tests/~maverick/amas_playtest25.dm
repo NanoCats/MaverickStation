@@ -281,8 +281,15 @@
 	allocated += officer_body
 	var/datum/amas_brain/security/officer = new(officer_body, start, null, officer_job)
 	officer.paused = TRUE
+	// Minimal Runtime Station has no halls. Supply a hallway type for both brains.
+	var/list/saved_areas = GLOB.the_station_areas
+	GLOB.the_station_areas = saved_areas | list(/area/station/hallway)
+	var/list/security_routes = officer.get_patrol_area_types()
+	var/list/botany_routes = botanist.get_patrol_area_types()
+	GLOB.the_station_areas = saved_areas
+	TEST_ASSERT(!(/area/station/hallway in botany_routes), "Botany included the test hallway.")
 	var/hallways = FALSE
-	for(var/area_type in officer.get_patrol_area_types())
+	for(var/area_type in security_routes)
 		if(ispath(area_type, /area/station/hallway))
 			hallways = TRUE
 			break

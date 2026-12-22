@@ -132,10 +132,18 @@
 	qdel(trip)
 	var/datum/amas_task/deliver_chest/deliver = new(brain)
 	var/list/redemptions = SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/mineral/ore_redemption)
-	if(length(redemptions))
-		// The test room is walled off from the mining office, so check the job and do it here rather than walk there
-		TEST_ASSERT(deliver.needs_job(redemptions[1]), "A mining unit home with a chest in tow did not take it to the mining office.")
-		deliver.target = redemptions[1]
+	var/obj/machinery/mineral/ore_redemption/office
+	for(var/obj/machinery/mineral/ore_redemption/machine as anything in redemptions)
+		if(is_station_level(machine.z))
+			office = machine
+			break
+		TEST_ASSERT(!deliver.needs_job(machine), "An off-station machine counted as the mining office.")
+	if(!office)
+		var/list/levels = SSmapping.levels_by_trait(ZTRAIT_STATION)
+		office = allocate(/obj/machinery/mineral/ore_redemption, locate(1, 1, levels[1]))
+	if(office)
+		TEST_ASSERT(deliver.needs_job(office), "A mining unit home with a chest in tow did not take it to the mining office.")
+		deliver.target = office
 		deliver.do_job(unit)
 		TEST_ASSERT_NULL(unit.pulling, "The mining unit kept towing the chest after delivering it.")
 	qdel(deliver)

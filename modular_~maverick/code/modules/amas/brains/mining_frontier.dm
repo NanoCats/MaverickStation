@@ -26,6 +26,11 @@
 	var/built_at = 0
 	/// Set when the spread stopped at the step limit somewhere, so there is more rock out past it
 	var/capped = FALSE
+	/// Only widen an exhausted search. Periodic refreshes keep the extra range.
+	var/step_limit = AMAS_MINER_FRONTIER_STEPS
+	var/tile_limit = AMAS_MINER_FRONTIER_TILES
+	/// Floor that could have led further when the last pass ran out of budget.
+	var/list/turf/boundary = list()
 	/// Rocks drilled through the frontier, for the panel
 	var/dug = 0
 
@@ -37,6 +42,7 @@
 /datum/amas_mining_frontier/Destroy()
 	origin = null
 	reach = null
+	boundary = null
 	rocks = null
 	rock_steps = null
 	return ..()
@@ -47,6 +53,7 @@
 	rocks = list()
 	rock_steps = list()
 	capped = FALSE
+	boundary = list()
 	built_at = world.time
 	if(isnull(origin))
 		return
@@ -86,8 +93,9 @@
 					rocks[next] = current
 					rock_steps[next] = steps
 				continue
-			if(steps > AMAS_MINER_FRONTIER_STEPS || length(reach) >= AMAS_MINER_FRONTIER_TILES)
+			if(steps > step_limit || length(reach) >= tile_limit)
 				capped = TRUE
+				boundary[current] = TRUE
 				continue
 			if(!amas_miner_can_walk(next))
 				continue
@@ -145,6 +153,10 @@
 		for(var/turf/rock as anything in gone)
 			opened(rock)
 		if(isnull(best))
+			if(length(gone))
+				continue
+			if(!length(rocks) && widen_search())
+				continue
 			return null
 		var/turf/stand = rocks[best]
 		// The floor beside it may have changed since it was noted: lava flowed in, something was built on it
@@ -153,6 +165,21 @@
 		rocks -= best
 		rock_steps -= best
 	return null
+
+/// Spread only from the previous boundary, including tiles cut short by the tile budget.
+/datum/amas_mining_frontier/proc/widen_search()
+	if(length(rocks) || !capped || step_limit >= AMAS_MINER_FRONTIER_STEPS * 2 || !length(reach))
+		return FALSE
+	var/list/turf/edge = list()
+	for(var/turf/floor as anything in boundary)
+		if(amas_miner_can_walk(floor))
+			edge += floor
+	boundary = list()
+	step_limit += 15
+	tile_limit += 3000
+	capped = FALSE
+	spread(edge)
+	return TRUE
 
 /// The frontier on this level, made the first time it is asked for. Null when the level has no outpost dock.
 /datum/controller/subsystem/amas/proc/mining_frontier(z_level, turf/dock_turf)

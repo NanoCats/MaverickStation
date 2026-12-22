@@ -25,6 +25,8 @@
  * Shaft miner automatons run the same brain and carry a kinetic accelerator of their own.
  */
 /datum/amas_brain/mining
+	// Dedicated miners retry departures where they stopped, even without an observer.
+	can_doze = FALSE
 	name = "Mining unit"
 	department = DEPARTMENT_CARGO
 	task_types = list(
@@ -33,7 +35,6 @@
 		/datum/amas_task/deliver_chest,
 		/datum/amas_task/upgrade_kinetic_gun,
 		/datum/amas_task/mining_trip,
-		/datum/amas_task/patrol,
 	)
 	/// Creatures that hit us lately, as weakref to the world.time of the last hit
 	var/list/grudges = list()
@@ -510,26 +511,39 @@
 	retreat_spot = null
 	return ..()
 
-/datum/amas_task/mining_trip/pick_target()
+/datum/amas_brain/proc/mining_departure_hold()
 	if(isnull(amas_mining_shuttle()) || isnull(amas_find_dock(AMAS_MINING_HOME_DOCK)) || isnull(amas_find_dock(AMAS_MINING_AWAY_DOCK)))
+		return "Mining shuttle or dock missing"
+	if(!is_station_level(body.z))
+		return null
+	if(amas_evac_called())
+		return "Evacuation called"
+	if(get_ore_load() >= AMAS_MINER_LOAD)
+		return "Waiting to unload ore"
+	var/charge = get_charge_percent()
+	if(!isnull(charge) && charge < AMAS_MINER_START_CHARGE)
+		return "Need [AMAS_MINER_START_CHARGE]% charge to depart"
+	if(body.health < body.maxHealth * AMAS_MINER_RETURN_HEALTH)
+		return "Need repairs before departure"
+	var/datum/amas_brain/mining/miner = src
+	if(istype(miner) && world.time < miner.next_trip_at)
+		return "Retrying in [DisplayTimeText(miner.next_trip_at - world.time)] after [miner.last_return_reason || "last trip"]"
+	return null
+
+/datum/amas_brain/mining/go_home()
+	stop_moving()
+	if(!reported_idle || !hold_reason || world.time >= hold_checked_at + AMAS_HOLD_RECHECK_TIME)
+		reported_idle = TRUE
+		hold_checked_at = world.time
+		hold_code = null
+		hold_reason = mining_departure_hold() || work_on_hold() || "Waiting for a reachable mining destination"
+		set_doing(hold_reason)
+
+/datum/amas_task/mining_trip/pick_target()
+	if(brain.mining_departure_hold())
 		return FALSE
 	var/mob/living/body = brain.body
 	if(is_station_level(body.z))
-		// Nobody sets out for lavaland with the evacuation shuttle on its way
-		if(amas_evac_called())
-			return FALSE
-		if(brain.get_ore_load() >= AMAS_MINER_LOAD)
-			return FALSE
-		var/charge = brain.get_charge_percent()
-		if(!isnull(charge) && charge < AMAS_MINER_START_CHARGE)
-			return FALSE
-		// Setting out hurt would only bring us straight back, and so would going again right after a trip that found nothing
-		if(body.health < body.maxHealth * AMAS_MINER_RETURN_HEALTH)
-			return FALSE
-		var/datum/amas_brain/mining/miner = brain
-		if(istype(miner) && world.time < miner.next_trip_at)
-			return FALSE
-		// A storm is no reason to stay home: the trip takes a while and the outpost has a roof
 		leg = TRIP_OUTBOUND
 	else if(is_mining_level(body.z))
 		// A body left on lavaland, by a reset, an interrupted dig or a lost shuttle, picks up from where it is

@@ -13,7 +13,11 @@
 		wanted += acquisition.pack_type
 	TEST_ASSERT(/datum/supply_pack/engineering/colony_starter in wanted, "Engineering does not want the colonization kit with no RCF on the station.")
 	// The test floor is not a station level, so the RCF goes on the station
-	var/obj/machinery/rnd/production/colony_lathe/lathe = allocate(/obj/machinery/rnd/production/colony_lathe, get_turf(GLOB.ore_silo_default) || get_safe_random_station_turf())
+	var/list/levels = SSmapping.levels_by_trait(ZTRAIT_STATION)
+	var/turf/site = get_turf(GLOB.ore_silo_default)
+	if(!site || !is_station_level(site.z))
+		site = locate(1, 1, levels[1])
+	var/obj/machinery/rnd/production/colony_lathe/lathe = allocate(/obj/machinery/rnd/production/colony_lathe, site)
 	TEST_ASSERT(!length(SSamas.wanted_acquisitions(DEPARTMENT_ENGINEERING)), "Engineering still wants the colonization kit with an RCF on the station.")
 	qdel(lathe)
 	var/list/security_wants = list()

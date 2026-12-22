@@ -335,6 +335,7 @@
 	TEST_ASSERT(istype(unit.model, /obj/item/robot_model/miner), "The test cyborg did not become a mining cyborg.")
 	var/datum/job/miner_job = SSjob.get_job_type(/datum/job/shaft_miner)
 	var/datum/amas_brain/mining/brain = new(unit, run_loc_floor_bottom_left, null, miner_job)
+	TEST_ASSERT(!(/datum/amas_task/patrol in brain.task_types), "A dedicated miner could still patrol during a trip delay.")
 	brain.paused = TRUE // Driven by hand below
 	TEST_ASSERT_NOTNULL(brain.get_ore_satchel(), "The mining unit has no ore satchel.")
 	TEST_ASSERT_EQUAL(brain.get_ore_load(), 0, "The mining unit started with ore.")
