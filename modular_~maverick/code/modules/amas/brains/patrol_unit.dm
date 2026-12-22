@@ -38,3 +38,9 @@
 	. = ..()
 	var/mob/living/silicon/robot/unit = body
 	department = GLOB.amas.model_departments[unit.model?.type] || DEPARTMENT_UNASSIGNED
+
+/// The Peacekeeper model must withdraw even if a utility tool has a force value.
+/datum/amas_brain/patrol_unit/should_fight_back(mob/living/threat)
+	if(istype(body, /mob/living/silicon/robot/model/peacekeeper))
+		return FALSE
+	return ..()

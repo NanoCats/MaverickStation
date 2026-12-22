@@ -149,6 +149,7 @@
 		TEST_ASSERT_NOTNULL(on_deck, "The flight deck watch cannot see any of the flight deck.")
 		var/mob/living/carbon/human/stowaway = amas_test_person(on_deck, "Stowaway Test")
 		allocated += stowaway
+		stowaway.mind_initialize()
 		TEST_ASSERT(amas_is_trespassing(stowaway), "Someone with no access on the flight deck was not trespassing.")
 		watch.look_for_deck_trespass()
 		var/datum/amas_task/trespass_check/check = watch_officer.current_task

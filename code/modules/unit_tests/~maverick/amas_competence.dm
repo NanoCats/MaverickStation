@@ -449,3 +449,18 @@
 	frontier.capped = TRUE
 	TEST_ASSERT(!frontier.widen_search(), "Mining search grew without a bound.")
 	qdel(frontier)
+
+/datum/unit_test/amas_trespass_identity/Run()
+	var/mob/living/carbon/human/person = amas_test_person(run_loc_floor_bottom_left, "Twin Test")
+	var/mob/living/carbon/human/copy = amas_test_person(run_loc_floor_bottom_left, "Twin Test")
+	allocated += person
+	allocated += copy
+	person.mind_initialize()
+	TEST_ASSERT(amas_can_answer_warning(person), "A conscious crew member cannot answer a warning.")
+	TEST_ASSERT(!amas_can_answer_warning(copy), "A mindless copy could be billed.")
+	var/area/room = GLOB.areas_by_type[/area/station/medical/treatment_center]
+	if(room)
+		TEST_ASSERT(SSamas.is_never_restricted(room), "The treatment center bills patients for trespassing.")
+	TEST_ASSERT(SSamas.claim_trespass_fine(WEAKREF(person)), "First bill was blocked.")
+	TEST_ASSERT(!SSamas.claim_trespass_fine(WEAKREF(person)), "Second officer billed the same account.")
+	SSamas.trespass_fined_until -= WEAKREF(person)

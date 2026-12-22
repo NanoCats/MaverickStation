@@ -20,6 +20,8 @@
 	var/public_walk_started = FALSE
 	/// When someone was last told to leave a restricted room, by weakref. Coming back soon after means a fine on sight.
 	var/list/trespass_warned = list()
+	/// Shared between officers, including interrupted checks and bodies sharing a billing record.
+	var/list/trespass_fined_until = list()
 	/// Areas where nobody is ever checked for access, however their doors look. Not a global: the test build sits at the engine's limit on those.
 	var/list/never_restricted_areas
 
@@ -30,6 +32,9 @@
 			/area/station/maintenance,
 			/area/station/hallway,
 			/area/station/commons,
+			/area/station/medical/treatment_center,
+			/area/station/medical/medbay/lobby,
+			/area/station/medical/patients_rooms,
 			/area/station/security/prison,
 			/area/shuttle,
 			/area/space,
@@ -186,7 +191,7 @@
 	return doors
 
 /// Whether someone stands in a room their ID could not have let them into, or on the shuttle's flight deck without command access
-/proc/amas_is_trespassing(mob/living/person)
+/proc/amas_is_trespassing(mob/living/person, continuing_fine = FALSE)
 	if(!ishuman(person) || person.stat == DEAD)
 		return FALSE
 	var/datum/amas_flight_deck/deck = amas_flight_deck_under(person)
@@ -205,7 +210,8 @@
 		if(carbon_person.handcuffed)
 			return FALSE
 	var/datum/record/crew/record = find_record(person.real_name)
-	if(record && record.wanted_status != WANTED_NONE)
+	// Our own one-star citation sets Suspect. That is not evidence of a change of room.
+	if(record && record.wanted_status != WANTED_NONE && !(continuing_fine && record.wanted_status == WANTED_SUSPECT))
 		return FALSE
 	// Just served their sentence and on the way out
 	if(amas_has_release_pass(person))
@@ -251,6 +257,7 @@
 	var/fined = FALSE
 	/// What we call the place when we tell them to leave: the room's name, or the flight deck
 	var/place_name
+	var/checking_deck = FALSE
 	/// Only looks for people on the shuttle's flight deck, for an officer aboard the shuttle
 	var/deck_only = FALSE
 
@@ -267,20 +274,29 @@
 	if(weapons_free && isnull(amas_flight_deck(amas_evac_shuttle())))
 		return FALSE
 	for(var/mob/living/person in view(AMAS_WITNESS_RANGE, officer.body))
-		if(person == officer.body || !amas_is_lawful_subject(person) || SSamas.brain_of(person))
+		if(person == officer.body || !amas_can_answer_warning(person) || !amas_is_lawful_subject(person) || SSamas.brain_of(person))
 			continue
 		if(SSamas.stars_on(person) >= 2 || amas_trespass_handled(person))
 			continue
 		var/on_deck = !isnull(amas_flight_deck_under(person))
 		if((deck_only || weapons_free) && !on_deck)
 			continue
-		if(!amas_is_trespassing(person))
+		if(!amas_is_trespassing(person) || SSamas.trespass_fined_until[amas_trespass_account(person)] > world.time)
 			continue
 		target = person
 		restricted_area = get_area(person)
+		checking_deck = on_deck
 		place_name = on_deck ? "the flight deck" : restricted_area.name
 		return TRUE
 	return FALSE
+
+/// Keep unconscious patients and abandoned bodies out of the billing system.
+/proc/amas_can_answer_warning(mob/living/person)
+	return !QDELETED(person) && person.stat == STABLE && !HAS_TRAIT(person, TRAIT_INCAPACITATED) && (person.client || person.mind?.current == person)
+
+/proc/amas_trespass_account(mob/living/person)
+	var/datum/record/crew/record = find_record(amas_seen_name(person))
+	return record ? WEAKREF(record) : WEAKREF(person)
 
 /// Whether another officer is already dealing with this trespasser
 /proc/amas_trespass_handled(mob/living/person)
@@ -292,16 +308,20 @@
 
 /datum/amas_task/trespass_check/still_needed()
 	var/mob/living/person = target
-	if(QDELETED(person) || person.stat == DEAD || SSamas.stars_on(person) >= 2)
+	if(!amas_can_answer_warning(person) || SSamas.stars_on(person) >= 2)
 		return FALSE
 	if(amas_weapons_free() && isnull(amas_flight_deck_under(person)))
 		return FALSE
 	var/datum/amas_brain/security/officer = brain
-	if(!amas_is_trespassing(person) || get_area(person) != restricted_area)
+	if(get_area(person) != restricted_area || (checking_deck && !amas_flight_deck_under(person)))
 		if(told_at)
 			left(person)
 		return FALSE
+	if(!amas_is_trespassing(person, fined))
+		return FALSE
 	// Out of sight, out of mind. Coming back soon after still earns the fine.
+	if(!fined && SSamas.trespass_fined_until[amas_trespass_account(person)] > world.time)
+		return FALSE
 	if(told_at && !(person in view(AMAS_WITNESS_RANGE, officer.body)))
 		officer.log_activity("Lost sight of [person] in [place_name].")
 		return FALSE
@@ -340,6 +360,10 @@
 /datum/amas_task/trespass_check/proc/fine(mob/living/person, repeat = FALSE)
 	var/datum/amas_brain/security/officer = brain
 	var/mob/living/worker = officer.body
+	if(fined || !amas_can_answer_warning(person) || get_area(person) != restricted_area || !amas_is_trespassing(person))
+		return
+	if(!SSamas.claim_trespass_fine(amas_trespass_account(person)))
+		return
 	told_at = world.time
 	fined = TRUE
 	SSamas.trespass_warned[WEAKREF(person)] = world.time
@@ -356,7 +380,7 @@
 /datum/amas_task/trespass_check/proc/left(mob/living/person)
 	var/datum/amas_brain/security/officer = brain
 	var/datum/amas_wanted/entry = SSamas.find_wanted(person)
-	if(entry && entry.stars <= 1)
+	if(fined && entry && entry.stars <= 1)
 		entry.clear("[entry.name] left [place_name] when told")
 	officer.body.say(officer.amas_line("trespass_thanks"), forced = "AMAS security")
 	officer.log_activity("[person] left [place_name].")
@@ -370,3 +394,13 @@
 
 /datum/amas_task/trespass_check/describe()
 	return "asking [target] to leave [place_name]"
+
+/// Reserve the billing record before updating either charges or citations.
+/datum/controller/subsystem/amas/proc/claim_trespass_fine(datum/weakref/account)
+	if(trespass_fined_until[account] > world.time)
+		return FALSE
+	for(var/datum/weakref/key as anything in trespass_fined_until.Copy())
+		if(trespass_fined_until[key] <= world.time || !key.resolve())
+			trespass_fined_until -= key
+	trespass_fined_until[account] = world.time + AMAS_TRESPASS_MEMORY
+	return TRUE

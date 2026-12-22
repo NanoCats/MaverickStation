@@ -34,6 +34,10 @@
 	var/list/standing_rolls = list()
 	/// Set once the first standing units are on shift
 	var/standing_units_started = FALSE
+	/// A missing standing Security slot must stay vacant before the factory refills it.
+	var/security_vacant_at = 0
+	var/security_rebuilt_at = 0
+	var/security_rebuild_delay = 2 MINUTES
 
 /// The standing units filling a roster entry now
 /datum/controller/subsystem/amas/proc/standing_units_for(key)
@@ -103,6 +107,8 @@
 			standing_rolls[key] = prob(chance)
 		var/wanted = standing_rolls[key] ? max(0, baseline - (length(jobs) ? job_player_count(jobs) : 0)) : 0
 		var/list/standing = standing_units_for(key)
+		if(key == "security" && length(standing) >= wanted)
+			security_vacant_at = 0
 		// More units than the job leaves room for: the ones with no order on them step back
 		for(var/datum/amas_brain/extra as anything in standing)
 			if(length(standing) <= wanted)
@@ -118,7 +124,11 @@
 				adopted.standing_key = key
 				standing += adopted
 				log_game("AMAS: [adopted.body.real_name] took up standing [key] duty.")
+				if(key == "security")
+					security_vacant_at = 0
 				continue
+			if(key == "security" && !first_pass && !security_slot_ready())
+				break
 			var/datum/job/post_job = length(jobs) ? SSjob.get_job_type(jobs[1]) : null
 			if(!can_dispatch_for(post_job ? amas_job_department(post_job) : DEPARTMENT_UNASSIGNED))
 				break
@@ -137,6 +147,9 @@
 			if(isnull(brain))
 				break
 			brain.standing_key = key
+			if(key == "security" && !first_pass)
+				security_vacant_at = 0
+				security_rebuilt_at = world.time
 			standing += brain
 			if(!post)
 				minor_announce("Automated unit [unit.real_name] assembled at [get_area_name(factory, TRUE)] for [key] duty.", "Automated Management And Staffing:")
@@ -152,3 +165,13 @@
 		/datum/amas_task/recharge,
 		/datum/amas_task/patrol,
 	)
+
+/// Repeated losses slow only standing replacements. An existing officer can still fill the slot.
+/datum/controller/subsystem/amas/proc/security_slot_ready()
+	if(!security_vacant_at)
+		security_vacant_at = world.time
+		if(security_rebuilt_at && world.time < security_rebuilt_at + 10 MINUTES)
+			security_rebuild_delay = min(8 MINUTES, security_rebuild_delay * 2)
+		else
+			security_rebuild_delay = 2 MINUTES
+	return world.time >= security_vacant_at + security_rebuild_delay
