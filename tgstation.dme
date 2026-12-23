@@ -10879,4 +10879,5 @@
 #include "modular_~maverick\code\modules\szot_gunsets\gunset_catalog.dm"
 #include "modular_~maverick\code\modules\szot_gunsets\szot_gunsets.dm"
 #include "modular_~maverick\code\modules\vending\access_vendor_colors.dm"
+#include "modular_~maverick\code\modules\vending\robo_wardrobe_mech_suit.dm"
 // END_INCLUDE
