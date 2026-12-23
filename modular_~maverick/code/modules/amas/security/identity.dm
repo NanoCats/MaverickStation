@@ -107,7 +107,8 @@
 	)
 	for(var/charge in entry.charges)
 		record.crimes += new /datum/crime(name = amas_charge_crime(charge), details = "Charged by AMAS before this record was filed.", author = "AMAS")
-	set_wanted_status(record, entry.stars >= 2 ? WANTED_ARREST : WANTED_SUSPECT, "AMAS")
+	// Someone already booked is filed as a prisoner. Filed as wanted, the record read as security letting them go.
+	set_wanted_status(record, entry.jailed ? WANTED_PRISONER : (entry.stars >= 2 ? WANTED_ARREST : WANTED_SUSPECT), "AMAS")
 	log_game("AMAS: the core filed a security record for [key_name(suspect)] as [entry.name], seen on camera [camera.c_tag] at [AREACOORD(camera)].")
 	return record
 

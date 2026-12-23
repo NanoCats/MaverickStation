@@ -14,6 +14,22 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-23 playtest | Snapshot 38 Security, S-4 like C-4, cargo belts
+Done: The security list Codex could not publish, plus Aeri's cargo belt call.
+- S-4 (obstructions.dm) now follows TG's C-4 in code/game/objects/items/grenades/plastic.dm: it sticks to what it is planted on (moves to nullspace and shows as an overlay), goes on any solid non-living target including doors and reinforced walls, and the blast is EX_ACT heavy on the target plus explosion(0, 0, 1). It keeps the security access lock, refuses people and bare floor, keeps the vacuum interlock, and always clears a plain wall, window, grille or barricade so AMAS officers can rely on it. It is not a grenade subtype on purpose: AMAS treats grenades as contraband.
+- Arrests (brains/security.dm): cells rank main brig, then other security rooms, then department posts. Booking clears every unit's hostility and grievance against the prisoner; the old hostility kept a booked prisoner at priority 3, which was the perma recuff loop. A new charge on a jailed entry no longer sets the record to Arrest, which check_sentence took as a release (security/wanted.dm). An arrest with no charges goes to a timed cell, not perma.
+- Evidence: the arrest records what the suspect drops, picks it up once they are cuffed and hands it in at booking.
+- trapped.dm: before a unit waits out repeated route failures, it checks whether it can walk out with its own access. If not, it radios once and the AMAS core opens the nearest door, except brig cell doors, prison, wanted units, or with a player AI aboard.
+- Security radio status with per-kind cooldowns: moving in, in custody, broke free, lost sight, no cell.
+- SWAT: the five star backup are station officers, and the ferry template's brig door wants CentCom access, so they were shut in on the strike shuttle. Strike shuttle doors now have no access. The arrival call used to go out at boarding, from the shuttle in flight, where no radio reaches; it now goes out on landing.
+- Cargo (brains/cargo_belts.dm): Aeri wants borgs to switch the belts on and still load and unload by hand. The cargo borg turns on cargoload, cargounload and amas_lane_ switches and leaves them running; one a player switched off stays off for 10 minutes. A crate on a running belt stuck against a shut door no longer counts as moving. Sending the shuttle waits for every cargo blast door to shut; something in a doorway holds it and is reported on Supply.
+Cause: see Done.
+Checked: BYOND 516.1689, test build 0 errors. New tests amas_arrest_ends, amas_trapped_unit, amas_strike_shuttle_doors. Full AMAS and MULE sweep on Delta: see the snapshot 38 report.
+Not checked: a live round, Windows, the core actually opening a door on Delta in play.
+Decisions: Aeri on cargo belts (on, hand loading and unloading). S-4 target rules follow C-4; blast size (0, 0, 1) is mine and can change.
+Waiting on: playtest. Aeri's view on the S-4 breaching reinforced walls and doors.
+Next: the three Delta-only test failures from snapshot 36.
+
 ## 2026-12-23 playtest | Snapshot 37 S-4 handles like C-4
 Done: Snapshot 36 unchanged, plus the S-4 breaching charge fix in modular_~maverick/code/modules/amas/obstructions.dm. Use it in hand to set a 10 to 60 second timer, hold it to a target for 3 seconds to plant it, and a planted charge can't be picked up. Without security access it says so in chat and over the charge, whatever it is pointed at, and it refuses people and targets it can't breach out loud. Each arming is reported on the security channel through the charge's own radio, naming the ID that armed it and the timer. AMAS officers still plant in one go with a 5 second fuse.
 Cause: the old charge returned nothing for any target outside its breach list (doors, reinforced walls), so a click did nothing and printed nothing. It only ever reported once planted, so the radio report never came either. The access warning was a balloon alert only.
