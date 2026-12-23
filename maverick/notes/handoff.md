@@ -14,6 +14,11 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-14 no-tg-admins Drop the inherited /tg/station admin list
+Done: `config/admins.txt` keeps its format header and lists no admins. The 147 /tg/station admins inherited from upstream are gone. `admin_ranks.txt` is unchanged: it defines ranks, not people. SQL admin loading is off, so there is no database list to clean.
+Checked: no other config file lists admins. The host still gets full rights from ENABLE_LOCALHOST_RANK.
+Not checked: the permissions panel in game.
+Decisions: did not add leadership's own ckey, because localhost already covers her.
 ## 2026-12-14 relocate-airs-null No null.air runtimes when exploded atmos parts release gas
 Done: two one-line `MAVERICK EDIT`s. `relocate_airs()` on atmos components (components_base.dm) and on machine gas connectors (machine_connector.dm) now let their gas out into the room when the pipenet was already torn down, instead of reading `.air` from a null pipenet. That happened after explosions, when neighbouring pipes go first.
 Checked: unit test `relocate_airs_torn_pipenet` gives a pump a neighbour with no pipenet and checks the gas reaches the room. Ticked file enforcement passes.
