@@ -19,6 +19,11 @@ Done: the "No /obj/docking_port/mobile/arrivals placed on the map!" mapping warn
 Checked: no station map places the stock arrivals port, so the warning fired on every map, not only Delta. SSshuttle initializes after SSatoms, so the relay is registered before the check.
 Not checked: the server startup log in game.
 Decisions: both are `MAVERICK EDIT`s in upstream files (one line each).
+## 2026-12-14 relocate-airs-null No null.air runtimes when exploded atmos parts release gas
+Done: two one-line `MAVERICK EDIT`s. `relocate_airs()` on atmos components (components_base.dm) and on machine gas connectors (machine_connector.dm) now let their gas out into the room when the pipenet was already torn down, instead of reading `.air` from a null pipenet. That happened after explosions, when neighbouring pipes go first.
+Checked: unit test `relocate_airs_torn_pipenet` gives a pump a neighbour with no pipenet and checks the gas reaches the room. Ticked file enforcement passes.
+Not checked: the fix has not been seen in game after an engine explosion.
+Decisions: an upstream edit instead of an override, because the fix is one condition inside a longer proc.
 Waiting on: leadership playtest.
 Next: none.
 ## 2026-12-09 szot-gunsets (#80) Carwo and Szot gun catalogue
