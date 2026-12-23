@@ -34,6 +34,11 @@ Done: the pin now has one reskin component, using the downstream flag set (the o
 Checked: unit test pride_pin_preset (pin attached to a jumpsuit, loadout pick "Lesbian Pride", pin and its jumpsuit overlay show pride_lesbian, the pin can still be reskinned). Enforcement checks pass.
 Not checked: in game. The cause is from reading the code, not from her log, so it needs her eyes.
 Decisions: the downstream "Man-Loving-Man / Gay Pride" flag is renamed "Gay Pride" to match the base game name, so saved picks still find it.
+## 2026-12-13 loadout-hazard-jumpsuit Engineer's hazard jumpsuit in the loadout
+Done: new loadout uniform "Engineer's Hazard Jumpsuit", open to every job, in `modular_~maverick/code/modules/loadout/categories/uniforms.dm`.
+Checked: unit test loadout_hazard_jumpsuit (entry exists, no job lock). Enforcement checks pass.
+Not checked: in game.
+Decisions: no job lock, following the rule that anything harmless goes in the loadout.
 Waiting on: leadership playtest.
 Next: none.
 ## 2026-12-09 szot-gunsets (#80) Carwo and Szot gun catalogue

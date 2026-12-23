@@ -381,6 +381,7 @@
 #include "~maverick\citation_payments.dm"
 #include "~maverick\elephant_probes.dm"
 #include "~maverick\gunset_catalog.dm"
+#include "~maverick\loadout_uniforms.dm"
 #include "~maverick\marked_cargo_bays.dm"
 #include "~maverick\maxtac.dm"
 #include "~maverick\mob_rename_case_key.dm"
