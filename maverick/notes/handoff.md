@@ -19,6 +19,26 @@ Done: new loadout uniform "Engineer's Hazard Jumpsuit", open to every job, in `m
 Checked: unit test loadout_hazard_jumpsuit (entry exists, no job lock). Enforcement checks pass.
 Not checked: in game.
 Decisions: no job lock, following the rule that anything harmless goes in the loadout.
+## 2026-12-13 pride-pin-preset Pride pin keeps the flag picked in the loadout
+Done: the pin now has one reskin component, using the downstream flag set (the one that matches its sprites), reusable, and the loadout entry points at the same set. Before, two sets folded into one single use component that the loadout's pick could not find.
+Checked: unit test pride_pin_preset (pin attached to a jumpsuit, loadout pick "Lesbian Pride", pin and its jumpsuit overlay show pride_lesbian, the pin can still be reskinned). Enforcement checks pass.
+Not checked: in game. The cause is from reading the code, not from her log, so it needs her eyes.
+Decisions: the downstream "Man-Loving-Man / Gay Pride" flag is renamed "Gay Pride" to match the base game name, so saved picks still find it.
+## 2026-12-14 no-tg-admins Drop the inherited /tg/station admin list
+Done: `config/admins.txt` keeps its format header and lists no admins. The 147 /tg/station admins inherited from upstream are gone. `admin_ranks.txt` is unchanged: it defines ranks, not people. SQL admin loading is off, so there is no database list to clean.
+Checked: no other config file lists admins. The host still gets full rights from ENABLE_LOCALHOST_RANK.
+Not checked: the permissions panel in game.
+Decisions: did not add leadership's own ckey, because localhost already covers her.
+## 2026-12-14 relocate-airs-null No null.air runtimes when exploded atmos parts release gas
+Done: two one-line `MAVERICK EDIT`s. `relocate_airs()` on atmos components (components_base.dm) and on machine gas connectors (machine_connector.dm) now let their gas out into the room when the pipenet was already torn down, instead of reading `.air` from a null pipenet. That happened after explosions, when neighbouring pipes go first.
+Checked: unit test `relocate_airs_torn_pipenet` gives a pump a neighbour with no pipenet and checks the gas reaches the room. Ticked file enforcement passes.
+Not checked: the fix has not been seen in game after an engine explosion.
+Decisions: an upstream edit instead of an override, because the fix is one condition inside a longer proc.
+## 2026-12-14 startup-warnings Quiet two false startup warnings
+Done: the "No /obj/docking_port/mobile/arrivals placed on the map!" mapping warning no longer fires when the Interlink arrivals relay (`/obj/docking_port/mobile/arrivals_skyrat`) exists, which is how every map here handles arrivals. `config/maps.txt` comments out `eventmap`, an upstream server-only map that this repo does not ship.
+Checked: no station map places the stock arrivals port, so the warning fired on every map, not only Delta. SSshuttle initializes after SSatoms, so the relay is registered before the check.
+Not checked: the server startup log in game.
+Decisions: both are `MAVERICK EDIT`s in upstream files (one line each).
 Waiting on: leadership playtest.
 Next: none.
 ## 2026-12-09 szot-gunsets (#80) Carwo and Szot gun catalogue
