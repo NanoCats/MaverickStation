@@ -377,7 +377,11 @@
 #include "weird_food.dm"
 #include "wizard_loadout.dm"
 // MAVERICK EDIT BEGIN - Maverick unit tests
+#include "~maverick\bimbo_extras.dm"
+#include "~maverick\bimbo_makeover.dm"
+#include "~maverick\bimbo_speech.dm"
 #include "~maverick\elephant_probes.dm"
+#include "~maverick\fashion_vest.dm"
 #include "~maverick\gunset_catalog.dm"
 #include "~maverick\marked_cargo_bays.dm"
 #include "~maverick\maxtac.dm"
