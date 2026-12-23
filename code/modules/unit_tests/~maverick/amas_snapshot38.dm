@@ -211,9 +211,9 @@
 	var/obj/structure/closet/crate/stuck = allocate(/obj/structure/closet/crate, door_spot)
 	TEST_ASSERT_EQUAL(amas_doorway_blocker(door), stuck, "A crate in a blast doorway did not count as blocking it.")
 
-	// An empty crate aboard the docked supply shuttle is outgoing
-	if(!amas_supply_shuttle_ready())
-		TEST_NOTICE(src, "The supply shuttle is not at the station on this map, so outgoing crates were not checked.")
+	// An empty crate aboard the supply shuttle is outgoing, wherever the shuttle is
+	if(isnull(SSshuttle.supply))
+		TEST_NOTICE(src, "This map has no supply shuttle, so outgoing crates were not checked.")
 		return
 	var/turf/open/floor/aboard
 	for(var/turf/open/floor/spot in SSshuttle.supply.return_turfs())
@@ -225,6 +225,9 @@
 		return
 	var/obj/structure/closet/crate/empty = allocate(/obj/structure/closet/crate, aboard)
 	TEST_ASSERT(amas_outgoing_crate(empty), "An empty crate aboard the supply shuttle did not count as going out.")
+	if(!amas_supply_shuttle_ready())
+		TEST_NOTICE(src, "The supply shuttle is away, so the unloading check on the outgoing crate was not run.")
+		return
 	var/datum/amas_brain/cargo/tech = amas_test_responder(start, /datum/job/cargo_technician, /datum/amas_brain/cargo)
 	allocated += tech.body
 	tech.paused = TRUE
