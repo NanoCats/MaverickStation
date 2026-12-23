@@ -10837,6 +10837,7 @@
 #include "modular_~maverick\code\modules\language\default_language.dm"
 #include "modular_~maverick\code\modules\lewd_chems\succubus_overdose_burst.dm"
 #include "modular_~maverick\code\modules\lewd_chems\succubus_overdose_shrink.dm"
+#include "modular_~maverick\code\modules\jobs\open_jobs.dm"
 #include "modular_~maverick\code\modules\loadout\loadout_gates.dm"
 #include "modular_~maverick\code\modules\loadout\loadout_livery.dm"
 #include "modular_~maverick\code\modules\loadout\personal_effects.dm"
