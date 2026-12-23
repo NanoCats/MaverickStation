@@ -14,6 +14,15 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-23 playtest | Snapshot 37 S-4 handles like C-4
+Done: Snapshot 36 unchanged, plus the S-4 breaching charge fix in modular_~maverick/code/modules/amas/obstructions.dm. Use it in hand to set a 10 to 60 second timer, hold it to a target for 3 seconds to plant it, and a planted charge can't be picked up. Without security access it says so in chat and over the charge, whatever it is pointed at, and it refuses people and targets it can't breach out loud. Each arming is reported on the security channel through the charge's own radio, naming the ID that armed it and the timer. AMAS officers still plant in one go with a 5 second fuse.
+Cause: the old charge returned nothing for any target outside its breach list (doors, reinforced walls), so a click did nothing and printed nothing. It only ever reported once planted, so the radio report never came either. The access warning was a balloon alert only.
+Checked: BYOND 516.1689, test build 0 errors. New test amas_s4_handling plus amas_s4_satchel, amas_s4_access, amas_breach and amas_obstructions pass on Delta. Before the fix, the full 239 AMAS and MULE test sweep of snapshot 36 on Delta passed 236. amas_cargo_delivery_lifecycle, amas_cargo_salvage and amas_rcf_setup fail on Delta every time and pass on runtimestation_minimal. Not yet looked into.
+Not checked: Windows, a live round, whether the radio message is heard over a real telecomms setup.
+Decisions: still only breaches what it did before (plain walls and windows, grilles, barricades); not on people. Timer range 10 to 60 seconds, like C-4's minimum.
+Waiting on: playtest. Whether the S-4 should also damage doors or reinforced walls like C-4 does.
+Next: look into the three Delta-only test failures.
+
 ## 2026-12-22 playtest | Snapshot 36 Cargo, Engineering and Atmos
 Done: AMAS Cargo uses Treads with the original Cargo tools and access. Both Corrupt skins are removed from the inherited mining selector for players too. No art files changed.
 Done: Cargo appraises loose maintenance items with the existing exporter in dry-run mode, puts valuables and loose unsellable freight on bay tables, and takes empty crates to the shuttle. Real orders interrupt scavenging. A unit already carrying a loose item finishes shelving it. Running belts and empty exports on belts are left to the operator. Unload inbound crates before starting a return.
