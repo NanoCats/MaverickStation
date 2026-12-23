@@ -13,10 +13,12 @@
 /**
  * A wall-mounted closet hangs on the wall over the floor, and anyone walks across that floor (see the closet's
  * CanAllowThrough). It is still dense, so the pathfinder treated the tile as a wall. On shuttles that put lockers over
- * seats, units planned no route to or from those seats.
+ * seats, units planned no route to those seats. A seat under a locker is now a place to walk to.
+ * Only over a seat: the Monarch also hangs lockers over two bare dead-end tiles beside its bridge door, behind a
+ * directional window, and opening those up made the pathfinder lose its way out of the bridge. Nobody needs to stand there.
  */
 /obj/structure/closet/CanAStarPass(to_dir, datum/can_pass_info/pass_info)
-	if(wall_mounted)
+	if(wall_mounted && (locate(/obj/structure/chair) in loc))
 		return TRUE
 	return ..()
 

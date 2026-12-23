@@ -361,11 +361,9 @@
 			member.Move(next, get_dir(member, next))
 		var/turf/stopped = get_turf(member)
 		TEST_ASSERT_EQUAL(stopped, exit, "[member] could not walk to the airlock, stopped at [stopped.x],[stopped.y] ([json_encode(stopped.contents)]).")
-		for(var/dir in GLOB.cardinals)
-			var/turf/outside = get_step(exit, dir)
-			if(outside && !(outside in turfs) && !isclosedturf(outside))
-				member.forceMove(outside)
-				break
+		// The shuttle waits in transit space here, which throws off whatever steps into it. At a real dock the next
+		// step is onto the station, so the test floor stands in for the dock.
+		member.forceMove(run_loc_floor_top_right)
 	run.note_disembarked()
 	TEST_ASSERT_EQUAL(length(run.disembarked), length(crew), "Not every member got off the strike shuttle: [run.report()]")
 	qdel(run)
