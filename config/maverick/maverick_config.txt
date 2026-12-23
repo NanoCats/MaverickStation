@@ -50,3 +50,5 @@ MAVERICK_FINE_EVASION_MINUTES 10
 ## Uncomment to bring back the upstream job restrictions (negative quirks, augments, missing hands, missing languages, species lists).
 ## Off by default, so every job is open to every character. The flavor text requirement is separate and unchanged.
 #MAVERICK_JOB_RESTRICTIONS
+## Crates from the supply shuttle land on tiles marked with a delivery, bot or box decal first. Set to 0 to go back to random free tiles.
+MAVERICK_CARGO_MARKED_BAYS 1

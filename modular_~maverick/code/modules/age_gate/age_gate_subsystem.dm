@@ -35,19 +35,38 @@ SUBSYSTEM_DEF(age_gate)
 	var/list/open_prompts = list()
 	/// ckeys of admins who failed the age check while testing. They may play this round, but it is not a real pass.
 	var/list/test_pass_ckeys = list()
+	/// Path of the privacy policy, if not the one in the config folder. Only unit tests set this.
+	var/policy_file
+	/// Set once admins have been told the privacy policy is missing, so they are told once per round
+	var/policy_missing_reported = FALSE
+	/// ckeys an admin waved past the welcome window by hand, this round only. Nothing is stored for them,
+	/// so they still get the window on their next connect.
+	var/list/waved_ckeys = list()
 
 /datum/controller/subsystem/age_gate/Initialize()
 	if(!CONFIG_GET(flag/maverick_age_gate))
 		return SS_INIT_NO_NEED
 	load_data_file()
 	RegisterSignal(SSdcs, COMSIG_GLOB_PRE_JOBS_ASSIGNED, PROC_REF(unready_unchecked_players))
+	if(!privacy_policy_text())
+		report_missing_policy()
 	return SS_INIT_SUCCESS
+
+/// Logs that the privacy policy is missing and tells the admins online. Once per round.
+/datum/controller/subsystem/age_gate/proc/report_missing_policy()
+	if(policy_missing_reported)
+		return
+	policy_missing_reported = TRUE
+	log_config("Privacy policy: [global.config.directory]/maverick/privacy_policy.txt is missing or blank. Agreements will not be recorded until it is restored.")
+	message_admins("The privacy policy file is missing or blank, so players cannot agree to it. Restore config/maverick/privacy_policy.txt, or let a player in for this round with Override Age Gate (Debug tab).")
 
 /// Returns TRUE if this client still has to finish the welcome window. Only reads the cache, so it never sleeps.
 /datum/controller/subsystem/age_gate/proc/needs_check(client/player)
 	if(!CONFIG_GET(flag/maverick_age_gate))
 		return FALSE
 	if(!player)
+		return FALSE
+	if(waved_ckeys[player.ckey])
 		return FALSE
 	return needs_age(player) || needs_policy(player)
 
@@ -102,8 +121,8 @@ SUBSYSTEM_DEF(age_gate)
 /datum/controller/subsystem/age_gate/proc/handle_answer(client/player, age)
 	if(age >= CONFIG_GET(number/maverick_age_gate_minimum_age) && age <= CONFIG_GET(number/maverick_age_gate_maximum_age))
 		record_pass(player)
-		record_policy(player)
-		to_chat(player, span_notice("Thanks. Welcome aboard."))
+		if(record_policy(player))
+			to_chat(player, span_notice("Thanks. Welcome aboard."))
 		return
 	if(is_immune(player))
 		// Kept for this round only, so the next real answer still counts.
@@ -143,11 +162,21 @@ SUBSYSTEM_DEF(age_gate)
 	sync_vetted(player.ckey)
 	INVOKE_ASYNC(src, PROC_REF(store_vetted), player.ckey)
 
-/// Called when a player agrees to the current privacy policy.
+/// Called when a player agrees to the current privacy policy. Returns FALSE and stores nothing if the policy is missing,
+/// since they cannot have read it. Admins and the host may play anyway this round, so they can fix it.
 /datum/controller/subsystem/age_gate/proc/record_policy(client/player)
+	if(!privacy_policy_text())
+		report_missing_policy()
+		if(is_immune(player))
+			policy_ckeys[player.ckey] = TRUE
+			to_chat(player, span_warning("The privacy policy file is missing, so nothing was recorded. You may play this round as an admin. Restore config/maverick/privacy_policy.txt."))
+		else
+			to_chat(player, span_warning("The privacy policy could not be shown, so your agreement was not recorded. An admin has been told. You can try again once it is back."))
+		return FALSE
 	policy_ckeys[player.ckey] = TRUE
 	log_access("Privacy policy: [key_name(player)] agreed to version [CONFIG_GET(number/maverick_privacy_policy_version)].")
 	INVOKE_ASYNC(src, PROC_REF(store_result), player.ckey, policy_key())
+	return TRUE
 
 /// Stores an age pass or a policy agreement. Falls back to the data file if the database is off or fails.
 /datum/controller/subsystem/age_gate/proc/store_result(ckey, result_key)
@@ -245,13 +274,21 @@ SUBSYSTEM_DEF(age_gate)
 	if(islist(policy_versions))
 		file_policy_versions = policy_versions
 
+/// Sorts an assoc list (ckey -> value) into a new list in ckey order, so it writes out alphabetically.
+/datum/controller/subsystem/age_gate/proc/sort_by_ckey(list/assoc)
+	. = list()
+	for(var/sorted_ckey in sort_list(assoc_to_keys(assoc)))
+		.[sorted_ckey] = assoc[sorted_ckey]
+
+/// Written sorted and pretty-printed, one ckey per line, so finding and deleting a single name
+/// out of a long list by hand is just scrolling to it rather than hunting through one giant line.
 /datum/controller/subsystem/age_gate/proc/save_data_file()
 	var/list/contents = list(
-		"passed" = assoc_to_keys(file_passed_ckeys),
-		"policy" = file_policy_versions,
-		"underage" = assoc_to_keys(file_underage_ckeys),
+		"passed" = sort_list(assoc_to_keys(file_passed_ckeys)),
+		"policy" = sort_by_ckey(file_policy_versions),
+		"underage" = sort_list(assoc_to_keys(file_underage_ckeys)),
 	)
-	rustg_file_write(json_encode(contents), AGE_GATE_DATA_FILE)
+	rustg_file_write(json_encode(contents, JSON_PRETTY_PRINT), AGE_GATE_DATA_FILE)
 
 /// Safety net for lobby paths we do not gate directly. Nobody spawns at roundstart without finishing the welcome window.
 /datum/controller/subsystem/age_gate/proc/unready_unchecked_players(datum/source)
@@ -263,6 +300,70 @@ SUBSYSTEM_DEF(age_gate)
 			continue
 		player.ready = PLAYER_NOT_READY
 		to_chat(player, span_warning("You need to finish the welcome window before you can join a round."))
+
+/// Clears a ckey's stored age gate pass and privacy policy agreement, from the cache, the file and the database,
+/// so they are asked again on their next connect. Does not touch the vetted list, that is a separate system.
+/datum/controller/subsystem/age_gate/proc/reset_ckey(ckey)
+	ckey = ckey(ckey)
+	passed_ckeys -= ckey
+	policy_ckeys -= ckey
+	test_pass_ckeys -= ckey
+	waved_ckeys -= ckey
+	load_data_file()
+	file_passed_ckeys -= ckey
+	file_policy_versions -= ckey
+	save_data_file()
+	if(SSdbcore.IsConnected())
+		var/datum/db_query/query = SSdbcore.NewQuery(
+			"DELETE FROM [format_table_name("privacy_policy_acceptances")] WHERE ckey = :ckey",
+			list("ckey" = ckey),
+		)
+		query.warn_execute()
+		qdel(query)
+	var/client/player = GLOB.directory[ckey]
+	if(player)
+		player.is_vetted = null // re-derive on next check, in case it was ever set from this pass
+
+ADMIN_VERB(reset_age_gate, R_ADMIN, "Reset Age Gate (one ckey)", "Clears the stored age gate pass and privacy policy agreement for ONE ckey you name, so just that player goes through the welcome window again next connect. Everyone else's records are untouched. Does not touch the vetted list.", ADMIN_CATEGORY_DEBUG)
+	var/target_ckey = tgui_input_text(usr, "ckey to reset (this player only, nobody else is affected)", "Reset Age Gate")
+	if(!length(target_ckey))
+		return
+	target_ckey = ckey(target_ckey)
+	SSage_gate.reset_ckey(target_ckey)
+	message_admins("[usr] reset the age gate pass for ckey [target_ckey] only.")
+	log_admin("[key_name(usr)] reset the age gate pass for ckey [target_ckey] only.")
+
+/// Lets one player past the welcome window for this round only, on an admin's word. Stores no age pass, no policy
+/// agreement and no vetting, so they get the window again on their next connect.
+/datum/controller/subsystem/age_gate/proc/wave_through(ckey, admin_name, reason)
+	waved_ckeys[ckey] = TRUE
+	var/datum/age_gate_prompt/prompt = open_prompts[ckey]
+	if(!QDELETED(prompt))
+		prompt.answered = TRUE // so closing it does not reopen it
+		SStgui.close_uis(prompt)
+		qdel(prompt)
+	log_admin("Age gate: [admin_name] waved [ckey] past the welcome window for this round. Reason: [reason]")
+	message_admins("Age gate: [admin_name] waved [ckey] past the welcome window for this round. Reason: [reason]")
+	var/client/player = GLOB.directory[ckey]
+	if(player)
+		to_chat(player, span_notice("An admin let you past the welcome window for this round. Nothing was recorded, so you will see it again next time you connect."))
+
+ADMIN_VERB(override_age_gate, R_ADMIN, "Override Age Gate", "Lets ONE connected player past the age check and privacy policy window for this round only, for example while the policy file is missing. Logs who and why. Stores nothing, so they see the window again next connect.", ADMIN_CATEGORY_DEBUG)
+	var/list/waiting = list()
+	for(var/client/player as anything in GLOB.clients)
+		if(SSage_gate.needs_check(player))
+			waiting[player.key] = player.ckey
+	if(!length(waiting))
+		to_chat(user, span_notice("Nobody online is waiting on the welcome window."))
+		return
+	var/picked = tgui_input_list(user, "Who should skip the welcome window this round?", "Override Age Gate", waiting)
+	if(!picked)
+		return
+	var/reason = tgui_input_text(user, "Why? This goes in the admin log.", "Override Age Gate")
+	if(!length(reason))
+		return
+	SSage_gate.wave_through(waiting[picked], key_name(user), reason)
+	BLACKBOX_LOG_ADMIN_VERB("Override Age Gate")
 
 #undef AGE_GATE_POLICY_KEY
 #undef AGE_GATE_PRIVACY_KEY_PREFIX
