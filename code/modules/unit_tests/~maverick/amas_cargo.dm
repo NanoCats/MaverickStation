@@ -196,7 +196,10 @@
 	TEST_ASSERT_EQUAL(automaton.pulling, crate, "The automaton is not dragging the stranded crate.")
 	var/turf/destination = task.target
 	TEST_ASSERT(isturf(destination), "The automaton has nowhere to take the stranded crate.")
+	// The automaton drags the crate there, so the crate arrives with it. On a big map the bay's drop spot can be far
+	// from where the MULE stopped, and moving only the automaton left the crate behind.
 	automaton.forceMove(get_step(destination, WEST) || destination)
+	crate.forceMove(get_turf(automaton))
 	task.do_job(automaton)
 	TEST_ASSERT_EQUAL(entry.state, AMAS_DELIVERY_SENT, "A recovered crate was not put back in line for a MULE.")
 	TEST_ASSERT(load_mule_wants(brain, crate), "The MULE loader will not send the recovered crate again.")

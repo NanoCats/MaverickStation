@@ -41,7 +41,17 @@
 	var/turf/open/floor/kit_spot
 	for(var/area/station/engineering/place in GLOB.areas)
 		for(var/turf/open/floor/spot in place.get_turfs_by_zlevel(silo?.z || 0))
-			if(!spot.is_blocked_turf(TRUE) && amas_tidy_machine_spot(spot, null, 3))
+			if(spot.is_blocked_turf(TRUE) || !amas_tidy_machine_spot(spot, null, 3))
+				continue
+			// The engineer needs somewhere to stand beside the crate. Delta has a sealed room in engineering that a
+			// crate could sit in but nobody could walk up to.
+			var/has_side = FALSE
+			for(var/direction in GLOB.cardinals)
+				var/turf/next = get_step(spot, direction)
+				if(isopenturf(next) && !next.is_blocked_turf(TRUE))
+					has_side = TRUE
+					break
+			if(has_side)
 				kit_spot = spot
 				break
 		if(kit_spot)
