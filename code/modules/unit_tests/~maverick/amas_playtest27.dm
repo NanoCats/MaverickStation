@@ -205,8 +205,8 @@
 	var/obj/item/card/id/advanced/card = allocate(/obj/item/card/id/advanced)
 	card.access = list(ACCESS_SECURITY)
 	card.registered_name = "Test Officer"
-	officer.equip_to_slot_if_possible(card, ITEM_SLOT_ID)
 	officer.put_in_active_hand(charge)
+	officer.put_in_inactive_hand(card)
 	TEST_ASSERT(charge.allowed(officer), "The test officer's ID does not arm the S-4.")
 	var/mob/living/carbon/human/consistent/bystander = allocate(/mob/living/carbon/human/consistent, locate(stand.x, stand.y + 1, stand.z))
 	TEST_ASSERT_EQUAL(charge.interact_with_atom(bystander, officer), ITEM_INTERACT_BLOCKING, "The S-4 said nothing when pointed at a person.")
