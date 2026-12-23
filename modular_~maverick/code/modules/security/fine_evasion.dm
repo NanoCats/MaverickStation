@@ -72,18 +72,25 @@
 	log_game("[target.name]'s citation '[name]' went unpaid ([fine][MONEY_SYMBOL] owed) and was elevated to fine evasion.")
 	send_evasion_message(target.name, "Your fine for '[name]' has gone unpaid for too long and has elevated to arrest status, please surrender yourself to security at your convenience.")
 
-// payments buy time in proportion to the share of the fine they cover
+// Replaces the base proc, which capped the running total paid at what was still owed. A second partial payment then
+// shrank the recorded total. Here paid plus owed always equals the original fine.
+// Payments buy time in proportion to the share of the original fine they cover.
 /datum/crime/citation/pay_fine(amount)
-	var/owed_before = fine
+	if(amount <= 0)
+		return FALSE
 	var/original_fine = fine + paid
-	. = ..()
-	if(!. || !evasion_deadline)
-		return
+	var/applied = min(amount, fine)
+	paid += applied
+	fine -= applied
+	if(!evasion_deadline)
+		return TRUE
 	if(fine <= 0)
 		stop_evasion_clock()
-		return
-	evasion_deadline += FINE_EVASION_WINDOW * min(amount, owed_before) / original_fine
+		return TRUE
+	if(original_fine > 0)
+		evasion_deadline += FINE_EVASION_WINDOW * applied / original_fine
 	schedule_evasion_check()
+	return TRUE
 
 // alert_owner needs a sending mob, the server has none
 /datum/crime/citation/proc/send_evasion_message(target_name, message)
