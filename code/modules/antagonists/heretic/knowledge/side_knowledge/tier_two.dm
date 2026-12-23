@@ -169,13 +169,13 @@
 		)
 		return TRUE
 
-	/*if(locate(/obj/item/trash) in atoms)
+	if(locate(/obj/item/trash) in atoms) // MAVERICK EDIT - restore TG heretic
 		src.result_atoms = list(/obj/item/wallframe/painting/eldritch/rust)
 		src.required_atoms = list(
 			/obj/item/canvas = 1,
 			/obj/item/trash = 1,
 		)
-		return TRUE*/ // BUBBER EDIT REMOVAL - No rust paintings oh my god bruh
+		return TRUE
 
 	user.balloon_alert(user, "no additional atom present!")
 	return FALSE
