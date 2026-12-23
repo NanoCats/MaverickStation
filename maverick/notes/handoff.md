@@ -46,6 +46,11 @@ Done: OOC verb "Copy Status" opens a window with the Status tab as plain text in
 Checked: unit test copy_status_text covers link labels and same_line joins. CI is the compile check.
 Not checked: the window in game.
 Decisions: a verb in the OOC tab instead of a button inside the stat panel, which would need statbrowser JS edits to an upstream file.
+## 2026-12-13 admin-rejoin-character Admins can late join again as a played character
+Done: with ALLOW_RESPAWN 2, an admin who picks a character they already played this round gets a Yes/No prompt to use their permissions and join as them anyway, like the respawn wait bypass. The join is logged with log_admin. Players without admin rights get the upstream refusal as before.
+Checked: ticked file enforcement. Compile in CI.
+Not checked: no unit test (the prompt is a tgui alert). Not seen in game.
+Decisions: R_ADMIN is the right needed, matching the respawn wait bypass.
 
 ## 2026-12-09 szot-gunsets (#80) Carwo and Szot gun catalogue
 Done: every Carwo and Szot gun ships in a gunset. Single guns are private Goodies "Single-Packs" listed to weapon permit holders. Bulk and heavy guns are locked crates in maker livery. All of it is set in `modular_~maverick/code/modules/szot_gunsets/gunset_catalog.dm` and nowhere else. A loadout custom name and description go on the gun, not the case. The Ystervark is recolourable without its orange bleeding into recolours.
