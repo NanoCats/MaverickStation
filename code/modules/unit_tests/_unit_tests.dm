@@ -390,6 +390,7 @@
 #include "~maverick\no_hemophages.dm"
 #include "~maverick\overlay_lighting_cells.dm"
 #include "~maverick\personal_effects.dm"
+#include "~maverick\pride_pin_preset.dm"
 #include "~maverick\privacy_policy_missing.dm"
 #include "~maverick\relocate_airs_torn_pipenet.dm"
 #include "~maverick\robo_wardrobe_mech_suit.dm"
