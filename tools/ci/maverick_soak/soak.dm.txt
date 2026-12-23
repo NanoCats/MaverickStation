@@ -1,0 +1,93 @@
+// TEMPORARY - BYOND 516.1694 soak test for PR 147. CI copies this into the build; it is not in tgstation.dme.
+// Once the server finishes init, every 30 seconds it spawns every energy gun, fires it, cycles its fire
+// modes, drains and refills its cell, and deletes it. After ten rounds it shuts the world down.
+
+#define SOAK_CYCLES 10
+
+/world/New()
+	maverick_soak_key_scan()
+	return ..()
+
+/// Lists every global.vars key that is not text, and every key whose lookup throws.
+/proc/maverick_soak_key_scan()
+	var/total = 0
+	var/non_text = 0
+	var/bad_lookup = 0
+	var/list/samples = list()
+	for(var/key in global.vars)
+		total++
+		if(!istext(key))
+			non_text++
+			if(length(samples) < 40)
+				samples += isnull(key) ? "null" : "[key] ([isnum(key) ? "number" : "other"])"
+		try
+			var/value = global.vars[key]
+			value = value
+		catch(var/exception/error)
+			bad_lookup++
+	soak_log("SOAK: global.vars scan: [total] keys, [non_text] not text, [bad_lookup] lookups threw")
+	if(length(samples))
+		soak_log("SOAK: non-text keys: [jointext(samples, ", ")]")
+
+/datum/controller/subsystem/ticker/Initialize()
+	. = ..()
+	// Without this the world goes to sleep after init when nobody is connected, and nothing ticks.
+	Master.sleep_offline_after_initializations = FALSE
+	world.sleep_offline = FALSE
+	soak_log("SOAK: ticker initialized, harness armed")
+	addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(maverick_soak_cycle), 1), 30 SECONDS)
+
+/proc/soak_log(text)
+	world.log << text
+	text2file("[world.timeofday] [text]", "data/soak.txt")
+
+/proc/maverick_soak_cycle(cycle)
+	soak_log("SOAK: cycle [cycle] starting, ticker state [SSticker.current_state], runlevel [Master.current_runlevel]")
+	var/list/gun_types = list()
+	for(var/obj/item/gun/energy/path as anything in subtypesof(/obj/item/gun/energy))
+		if(path == initial(path.abstract_type))
+			continue
+		gun_types += path
+	var/turf/spot = get_safe_random_station_turf_equal_weight()
+	if(!spot)
+		spot = find_safe_turf()
+	var/mob/living/carbon/human/consistent/gunner = new(spot)
+	var/mob/living/carbon/human/consistent/victim = new(spot)
+	ADD_TRAIT(victim, TRAIT_GODMODE, "soak")
+	var/fired = 0
+	var/errors = 0
+	for(var/path in gun_types)
+		try
+			var/obj/item/gun/energy/gun = new path(spot)
+			var/datum/component/gun_safety/safety = gun.GetComponent(/datum/component/gun_safety)
+			if(safety)
+				qdel(safety)
+			gunner.put_in_hands(gun, forced = TRUE)
+			gun.fire_gun(victim, gunner, FALSE)
+			if(length(gun.ammo_type) > 1)
+				gun.select_fire(gunner)
+				gun.fire_gun(victim, gunner, FALSE)
+			if(gun.cell)
+				gun.cell.use(gun.cell.charge, force = TRUE)
+				gun.update_appearance()
+				gun.cell.give(gun.cell.maxcharge)
+				gun.update_appearance()
+			gunner.dropItemToGround(gun, force = TRUE)
+			qdel(gun)
+			fired++
+		catch(var/exception/error)
+			errors++
+			soak_log("SOAK: [path] threw [error] at [error.file]:[error.line]")
+	qdel(gunner)
+	qdel(victim)
+	soak_log("SOAK: cycle [cycle] of [SOAK_CYCLES] done at [get_area_name(spot)], [length(gun_types)] gun types, [fired] cycled, [errors] errors, time dilation [SStime_track?.time_dilation_current]")
+	if(cycle < SOAK_CYCLES)
+		addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(maverick_soak_cycle), cycle + 1), 30 SECONDS)
+		return
+	soak_log("SOAK: DONE")
+	addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(maverick_soak_end)), 20 SECONDS)
+
+/proc/maverick_soak_end()
+	del(world)
+
+#undef SOAK_CYCLES
