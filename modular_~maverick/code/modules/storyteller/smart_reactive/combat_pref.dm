@@ -32,7 +32,7 @@
 	if(!prefs)
 		return
 	var/current = combat_appetite_answer()
-	var/static/list/answers = list(COMBAT_PREF_DISLIKE, COMBAT_PREF_AVOID, COMBAT_PREF_NEUTRAL, COMBAT_PREF_ENGAGE, COMBAT_PREF_CRAVE)
+	var/list/answers = list(COMBAT_PREF_DISLIKE, COMBAT_PREF_AVOID, COMBAT_PREF_NEUTRAL, COMBAT_PREF_ENGAGE, COMBAT_PREF_CRAVE)
 	var/answer = tgui_input_list(src, "How much do you like fighting? The station's event director sends more trouble when the crew wants it, and less when nobody does. You can change this any time, also under Game Preferences > Gameplay.", "Fight Settings", answers, current)
 	if(isnull(answer) || !(answer in answers) || !prefs)
 		return

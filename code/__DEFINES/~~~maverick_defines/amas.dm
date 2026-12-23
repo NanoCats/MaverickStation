@@ -223,6 +223,8 @@
 #define AMAS_HOSTILE_TIME (2 MINUTES)
 /// Below this share of its health a unit goes to Robotics once the fight is over
 #define AMAS_SEEK_REPAIR_HEALTH 0.5
+/// A humanoid unit, which cannot weld its own frame, goes for repairs below this fraction of its health
+#define AMAS_SEEK_REPAIR_HEALTH_HUMANOID 0.75
 /// A unit waiting in Robotics goes back to work at this share of its health
 #define AMAS_REPAIRED_HEALTH 0.95
 /// How often a unit looks at its own damage
@@ -692,6 +694,8 @@
 #define AMAS_TRAPPED_RETRY (30 SECONDS)
 /// How long an officer waits before giving the same kind of status report on the radio again
 #define AMAS_STATUS_RADIO_COOLDOWN (1 MINUTES)
+/// The longest queue of crates on a cargo belt still counted as moving. Any longer and the line is stuck.
+#define AMAS_FREIGHT_QUEUE_LIMIT 30
 
 // Monsters the game runs when no ghost takes the role
 

@@ -202,17 +202,34 @@
 	stranger.dropItemToGround(charge)
 	qdel(stranger)
 
+	// The officer wears an ID that does not open it and holds one that does: the report names the one that armed it
 	var/mob/living/carbon/human/consistent/officer = allocate(/mob/living/carbon/human/consistent, stand)
+	officer.equip_to_slot_or_del(new /obj/item/clothing/under/color/grey(officer), ITEM_SLOT_ICLOTHING)
+	var/obj/item/card/id/advanced/worn_card = new(officer)
+	worn_card.registered_name = "Worn Card"
+	worn_card.access = list(ACCESS_MAINT_TUNNELS)
+	officer.equip_to_slot_or_del(worn_card, ITEM_SLOT_ID)
 	var/obj/item/card/id/advanced/card = allocate(/obj/item/card/id/advanced)
 	card.access = list(ACCESS_SECURITY)
 	card.registered_name = "Test Officer"
 	officer.put_in_active_hand(charge)
 	officer.put_in_inactive_hand(card)
 	TEST_ASSERT(charge.allowed(officer), "The test officer's ID does not arm the S-4.")
+	TEST_ASSERT_EQUAL(charge.authorizing_card(officer), card, "The S-4 credited an ID that does not open it.")
+
+	// Like C-4, it goes on people and on floors
 	var/mob/living/carbon/human/consistent/bystander = allocate(/mob/living/carbon/human/consistent, locate(stand.x, stand.y + 1, stand.z))
-	TEST_ASSERT_EQUAL(charge.interact_with_atom(bystander, officer), ITEM_INTERACT_BLOCKING, "The S-4 said nothing when pointed at a person.")
-	TEST_ASSERT(!charge.armed, "The S-4 armed against a person.")
-	qdel(bystander)
+	TEST_ASSERT_NULL(charge.why_not(bystander, officer), "The S-4 refused a person, which C-4 takes.")
+	TEST_ASSERT_NULL(charge.why_not(stand, officer), "The S-4 refused a floor, which C-4 takes.")
+
+	// Pulled away halfway through planting: nothing armed, and the charge is still in hand
+	INVOKE_ASYNC(charge, TYPE_PROC_REF(/obj/item, interact_with_atom), wall, officer)
+	sleep(1 SECONDS)
+	officer.forceMove(locate(stand.x, stand.y + 2, stand.z))
+	sleep(3 SECONDS)
+	TEST_ASSERT(!charge.armed, "The S-4 armed though planting was interrupted.")
+	TEST_ASSERT_EQUAL(charge.loc, officer, "The S-4 left the officer's hand when planting was interrupted.")
+	officer.forceMove(stand)
 
 	charge.fuse = 30 SECONDS
 	charge.radio = new(charge)
@@ -221,22 +238,34 @@
 	TEST_ASSERT(charge.armed, "The planted S-4 is not armed.")
 	TEST_ASSERT_EQUAL(charge.target, wall, "The S-4 did not stick to the wall, as C-4 would.")
 	TEST_ASSERT_NULL(charge.loc, "The planted S-4 stayed in hand or on the floor instead of on the wall.")
+	var/list/seen = wall.examine(officer)
+	TEST_ASSERT(findtext(jointext(seen, " "), "stuck to it"), "Examining the wall does not show the charge on it.")
 	TEST_ASSERT_EQUAL(length(radio_reports), 1, "The S-4 did not report its arming on the radio once.")
 	var/list/report = radio_reports[1]
 	TEST_ASSERT_EQUAL(report[2], RADIO_CHANNEL_SECURITY, "The S-4 reported on [report[2]], not the security channel.")
 	TEST_ASSERT(findtext(report[1], "Test Officer") && findtext(report[1], "30 seconds"), "The S-4's report does not say who armed it and its timer: [report[1]]")
+	TEST_ASSERT(!findtext(report[1], "Worn Card"), "The S-4 credited the worn ID that could not arm it: [report[1]]")
 	charge.detonate()
 	TEST_ASSERT(!isclosedturf(changed_spot), "The S-4 did not breach the plain wall.")
 
-	// Like C-4, it takes a reinforced wall too, and it says why it will not go on bare floor
+	// Like C-4, it takes a reinforced wall too
 	var/turf/hard_wall = changed_spot.ChangeTurf(/turf/closed/wall/r_wall)
 	var/obj/item/breaching_charge/second = allocate(/obj/item/breaching_charge)
 	officer.put_in_active_hand(second)
-	TEST_ASSERT_EQUAL(second.interact_with_atom(stand, officer), ITEM_INTERACT_BLOCKING, "The S-4 said nothing when pointed at bare floor.")
-	TEST_ASSERT(!second.armed, "The S-4 armed on bare floor.")
 	TEST_ASSERT(second.plant(hard_wall, officer), "The S-4 would not go on a reinforced wall.")
 	second.detonate()
 	TEST_ASSERT(!isclosedturf(changed_spot), "The S-4 did not breach the reinforced wall, as C-4 would.")
+
+	// Stuck to someone who walks off, it goes off where they are, and where they last were if they are gone
+	var/obj/item/breaching_charge/third = allocate(/obj/item/breaching_charge)
+	officer.put_in_active_hand(third)
+	TEST_ASSERT(third.plant(bystander, officer), "The S-4 would not go on a person.")
+	var/turf/walked_to = locate(stand.x + 2, stand.y + 2, stand.z)
+	bystander.forceMove(walked_to)
+	qdel(bystander)
+	TEST_ASSERT_NULL(third.target, "The S-4 still counts as stuck to someone who is gone.")
+	TEST_ASSERT_EQUAL(third.breach_spot, walked_to, "The S-4 would go off where it was planted, not where its target last was.")
+	qdel(third)
 
 /datum/unit_test/amas_s4_handling/Destroy()
 	changed_spot?.ChangeTurf(changed_from)

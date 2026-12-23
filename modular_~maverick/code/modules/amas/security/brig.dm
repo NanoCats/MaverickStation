@@ -16,6 +16,8 @@
 /datum/amas_wanted
 	/// The brig locker holding the prisoner's belongings, unlocked when they are released
 	var/datum/weakref/belongings_locker_ref
+	/// What they dropped while security was after them, as weakrefs, for whichever officer cuffs them to pick up
+	var/list/dropped_evidence = list()
 
 /// Whether an item is contraband or dangerous enough to keep from a prisoner for good
 /proc/amas_is_contraband(obj/item/item, mob/living/owner)

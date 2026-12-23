@@ -746,29 +746,43 @@
 /proc/amas_outgoing_crate(obj/structure/closet/crate/box)
 	if(!istype(box) || !isturf(box.loc) || !amas_crate_empty(box))
 		return FALSE
-	return GLOB.amas.export_crates[box] || ((locate(/obj/machinery/conveyor) in box.loc) && !amas_crate_needs_delivery(box))
+	if(GLOB.amas.export_crates[box])
+		return TRUE
+	// An empty crate on a belt or already aboard the shuttle is going out, whoever put it there. Unloading it would only
+	// have someone carry it back on.
+	if(amas_crate_needs_delivery(box))
+		return FALSE
+	return (locate(/obj/machinery/conveyor) in box.loc) || istype(get_area(box), /area/shuttle/supply)
 
-/// Leave freight on a running line to the operator, while the line can move it. A crate stuck against a shut blast door,
-/// or behind others that are, is not on its way anywhere.
+/**
+ * Leave freight on a running line to the operator, while the line can move it. Follows the line ahead of the freight:
+ * a closed door, a wall, or anything else solid in the way that is not more freight on the belt means the queue is
+ * stuck, and the crew deals with it by hand. A queue longer than any cargo line is stuck too.
+ */
 /proc/amas_freight_moving(atom/freight)
 	if(!isturf(freight?.loc))
 		return FALSE
 	var/turf/spot = freight.loc
-	for(var/i in 1 to 10)
+	for(var/i in 1 to AMAS_FREIGHT_QUEUE_LIMIT)
 		var/obj/machinery/conveyor/belt = locate() in spot
 		if(!belt?.operating || !belt.movedir)
 			return FALSE
 		var/turf/ahead = get_step(spot, belt.movedir)
 		if(isnull(ahead) || isclosedturf(ahead))
 			return FALSE
-		for(var/obj/machinery/door/door in ahead)
-			if(door.density)
-				return FALSE
-		// The tile ahead is clear, or holds more freight that may be moving: follow the line to see
-		if(!(locate(/obj/structure/closet) in ahead))
+		var/more_freight = FALSE
+		for(var/atom/movable/thing as anything in ahead)
+			if(!thing.density || thing == freight)
+				continue
+			if(istype(thing, /obj/structure/closet) && !thing.anchored)
+				more_freight = TRUE
+				continue
+			// A closed door, a machine, a person or anything else solid stops the line
+			return FALSE
+		if(!more_freight)
 			return TRUE
 		spot = ahead
-	return TRUE
+	return FALSE
 
 /// Route around the hold from the infeed to the outfeed. Keep the central aisle and the
 /// route to the delivery pads clear. Both ports must face the same quay. No guesses across missing floor.
@@ -877,7 +891,9 @@
 		for(var/obj/machinery/button/door/button in tile)
 			buttons += button
 		var/obj/machinery/conveyor/belt = locate() in tile
-		if(belt?.operating)
+		// Freight on a running belt is the operator's: wait for it. A running belt alone is fine, since the borgs keep
+		// the bay's belts running (Aeri), and the shuttle's own loading belts share their switch.
+		if(belt?.operating && ((locate(/obj/structure/closet) in tile) || (locate(/obj/item) in tile)))
 			return
 		if(belt?.id == "cargoload")
 			inlet = belt
@@ -932,6 +948,8 @@
 		budget[/datum/material/glass] = 2 * SMALL_MATERIAL_AMOUNT
 	if((remaining || !installed) && !amas_silo_has(budget))
 		return
+	// The lane's own switch stays off until the lane is finished, so a half-built line never runs
+	SSamas.supply_lane_ready = installed && !missing
 	if(missing)
 		. += missing
 	else if(!installed)

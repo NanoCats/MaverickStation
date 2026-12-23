@@ -15,6 +15,8 @@
 	var/list/cargo_belts_left_off = list()
 	/// When the supply shuttle was last held for a blocked blast door, so the radio call is not repeated
 	var/next_cargo_door_call = 0
+	/// Whether the freight lane a cargo borg fits on the shuttle is finished, so its switch may be turned on
+	var/supply_lane_ready = FALSE
 
 /// Whether a conveyor switch runs the cargo bay's belts: the loading and unloading lines, or the shuttle lane we fit
 /proc/amas_cargo_belt_switch(obj/machinery/conveyor_switch/lever)
@@ -46,6 +48,9 @@
 	var/left_off_until = SSamas.cargo_belts_left_off[lever_ref]
 	if(left_off_until && left_off_until > world.time)
 		return FALSE
+	// The shuttle lane we fit runs only once it is finished: a half-built line would carry freight into nowhere
+	if(findtext(lever.id, "amas_lane_") && !SSamas.supply_lane_ready)
+		return FALSE
 	return TRUE
 
 /datum/amas_task/run_cargo_belts/describe()
@@ -76,15 +81,18 @@
 				if(findtext(door.id, "cargoload") || findtext(door.id, "cargounload"))
 					. |= door
 
-/// What stands in a blast door's doorway and would stop it shutting, or null
+/**
+ * What stands in a blast door's doorway and would stop it shutting, or null. Only someone standing there, or something
+ * solid that can be moved, like a crate. Plastic flaps, belts and anything else fixed in place are part of the doorway,
+ * and loose items on the floor do not stop a blast door.
+ */
 /proc/amas_doorway_blocker(obj/machinery/door/poddoor/door)
 	for(var/atom/movable/thing in get_turf(door))
-		if(thing == door || thing.invisibility || iseffect(thing))
+		if(thing == door || thing.invisibility || iseffect(thing) || isobserver(thing))
 			continue
-		if(isliving(thing) || isobj(thing))
-			var/obj/machinery/machine = thing
-			if(istype(machine) && machine.anchored)
-				continue
+		if(isliving(thing))
+			return thing
+		if(thing.density && !thing.anchored)
 			return thing
 	return null
 
@@ -96,9 +104,12 @@
 /proc/amas_shut_supply_blast_doors(mob/living/worker, datum/amas_brain/brain)
 	var/all_shut = TRUE
 	for(var/obj/machinery/door/poddoor/door as anything in amas_supply_blast_doors())
-		if(door.density)
+		// Shut means closed and done moving: a door still on its way down does not count yet
+		if(door.density && !door.operating)
 			continue
 		all_shut = FALSE
+		if(door.operating)
+			continue
 		var/atom/movable/blocker = amas_doorway_blocker(door)
 		if(blocker)
 			brain.set_doing("Holding the supply shuttle, [blocker] is in a blast doorway")

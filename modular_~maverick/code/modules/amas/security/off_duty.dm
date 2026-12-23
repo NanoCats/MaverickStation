@@ -141,6 +141,10 @@
 
 /// Takes an item off us, from a hand, a slot or a bag, and puts it down here
 /datum/amas_brain/security/proc/hand_over(obj/item/item, atom/destination)
+	// A cyborg carries evidence inside its chassis, not in an inventory slot
+	if(item.loc == body && iscyborg(body))
+		item.forceMove(destination)
+		return TRUE
 	if(item.loc == body)
 		return body.transferItemToLoc(item, destination)
 	if(item.loc?.atom_storage)

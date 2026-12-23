@@ -31,6 +31,7 @@
 		return
 	var/obj/machinery/status_display/door_timer/timer = arrest.cell_timer_ref?.resolve()
 	if(timer)
+		TEST_ASSERT(amas_brig_cell_rank(timer) <= 2, "The officer took the prisoner to [timer.name], a department post's holding cell.")
 		var/main_brig_free = FALSE
 		for(var/obj/machinery/status_display/door_timer/other as anything in SSmachines.get_machines_by_type(/obj/machinery/status_display/door_timer))
 			if(other.z == officer.body.z && !other.timing && !(other.machine_stat & (NOPOWER|BROKEN)) && amas_cell_inside(other) && amas_brig_cell_rank(other) == 1)
@@ -82,17 +83,146 @@
 	TEST_ASSERT_EQUAL(assistant.stranded_until, 0, "The unit kept waiting after its door was opened.")
 	TEST_ASSERT_EQUAL(assistant.give_ups_in_a_row, 0, "The unit remembered its failed routes after its door was opened.")
 
-/// The strike shuttle's doors open for whoever it brings: station officers sent as backup sat behind the ferry's brig door
+/**
+ * The strike shuttle seats a team where it can walk off: station officers sent as backup sat behind the ferry's
+ * CentCom brig door. The doors keep their access, so nothing else aboard opens up for the crew.
+ */
 /datum/unit_test/amas_strike_shuttle_doors
 
 /datum/unit_test/amas_strike_shuttle_doors/Run()
 	var/obj/docking_port/stationary/dock = SSshuttle.getDock(AMAS_STRIKE_SHUTTLE_DOCK)
 	if(isnull(dock) || dock.get_docked())
-		TEST_NOTICE(src, "No free ferry dock on this map, so the strike shuttle doors were not checked.")
+		TEST_NOTICE(src, "No free ferry dock on this map, so the strike shuttle seating was not checked.")
 		return
 	var/datum/amas_strike_shuttle/run = SSamas.build_strike_shuttle()
 	TEST_ASSERT(run, "No strike shuttle was built.")
+	var/list/zone = run.open_zone()
+	TEST_ASSERT(length(zone), "The strike shuttle has no part anyone can walk out of.")
+	var/locked_doors = 0
 	for(var/turf/spot as anything in run.shuttle_turfs())
 		for(var/obj/machinery/door/door in spot)
-			TEST_ASSERT(!length(door.req_access) && !length(door.req_one_access), "[door] on the strike shuttle still wants access, so a team could be shut in.")
+			if(length(door.req_access) || length(door.req_one_access))
+				locked_doors++
+	var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(amas_test_person(run_loc_floor_bottom_left, "Seating Target"))
+	run.board_team(entry, AMAS_REINFORCEMENT_COUNT, /datum/amas_brain/security/reinforcement, AMAS_MAXTAC_SQUAD_ROLES)
+	for(var/mob/living/member as anything in run.crew_bodies())
+		allocated += member
+		TEST_ASSERT(zone[get_turf(member)], "[member] was seated behind a door they may not be able to open.")
+	var/locked_after = 0
+	for(var/turf/spot as anything in run.shuttle_turfs())
+		for(var/obj/machinery/door/door in spot)
+			if(length(door.req_access) || length(door.req_one_access))
+				locked_after++
+	TEST_ASSERT_EQUAL(locked_after, locked_doors, "Boarding a team changed the access on the shuttle's doors.")
 	qdel(run)
+	amas_test_reset_wanted()
+
+/// The permanent brig: once booked, the prisoner stays booked. No grudge recuffs them, and a new charge does not read as a release.
+/datum/unit_test/amas_perma_no_loop
+
+/datum/unit_test/amas_perma_no_loop/Run()
+	var/turf/start = run_loc_floor_bottom_left
+	var/datum/amas_brain/security/officer = amas_test_responder(start, /datum/job/security_officer, /datum/amas_brain/security)
+	allocated += officer.body
+	officer.paused = TRUE
+	var/mob/living/carbon/human/prisoner = amas_test_person(locate(start.x + 1, start.y, start.z), "Perma Test")
+	allocated += prisoner
+	var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(prisoner)
+	entry.add_charge("Perma test", AMAS_STARS_LETHAL, "test", prisoner)
+	officer.hostile_until[WEAKREF(prisoner)] = world.time + 5 MINUTES
+	var/datum/amas_task/arrest/arrest = new(officer)
+	arrest.set_suspect(prisoner)
+	officer.give_task(arrest)
+	prisoner.set_handcuffed(new /obj/item/restraints/handcuffs(prisoner))
+	arrest.start_escort(officer.body)
+	if(isnull(arrest.cell_turf))
+		TEST_NOTICE(src, "This map has no permanent brig, so the perma loop was not checked.")
+		amas_test_reset_wanted()
+		return
+	TEST_ASSERT_NULL(arrest.cell_timer_ref, "A four star prisoner went to a timed cell, not the permanent brig.")
+	prisoner.forceMove(arrest.cell_turf)
+	officer.body.forceMove(get_step(arrest.cell_turf, NORTH) || arrest.cell_turf)
+	arrest.jail(officer.body)
+	TEST_ASSERT(entry.jailed, "The prisoner was not booked into the permanent brig.")
+	TEST_ASSERT_EQUAL(officer.priority_of(prisoner), 0, "The officer still wants a booked perma prisoner, so they would be cuffed again.")
+	entry.add_charge("Second perma charge", 2, "test", prisoner)
+	entry.check_sentence()
+	TEST_ASSERT(entry.jailed, "A new charge on a perma prisoner released them.")
+	TEST_ASSERT(entry in SSamas.wanted, "A new charge on a perma prisoner cleared their booking.")
+	amas_test_reset_wanted()
+
+/// A humanoid unit left at reduced health once the danger is over goes in for repairs, rather than living with the damage
+/datum/unit_test/amas_injured_seeks_repair
+
+/datum/unit_test/amas_injured_seeks_repair/Run()
+	var/datum/amas_brain/janitor/janitor = amas_test_responder(run_loc_floor_bottom_left, /datum/job/janitor, /datum/amas_brain/janitor)
+	allocated += janitor.body
+	janitor.paused = TRUE
+	janitor.body.adjust_brute_loss(janitor.body.maxHealth * 0.3)
+	var/datum/amas_task/seek_repair/probe = new(janitor)
+	var/robotics_reachable = probe.pick_target()
+	qdel(probe)
+	if(!robotics_reachable)
+		TEST_NOTICE(src, "Robotics cannot be reached from the test room on this map, so the repair trip was not checked.")
+		return
+	janitor.next_repair_check = 0
+	janitor.check_repairs()
+	TEST_ASSERT(istype(janitor.current_task, /datum/amas_task/seek_repair), "A humanoid unit at 70% health did not go for repairs.")
+
+/**
+ * Cargo's belts and blast doors: a crate queued against something solid on a running belt is stuck, not moving; plastic
+ * flaps and belts in a blast doorway are part of it, and only something solid that can be moved blocks it; an empty
+ * crate already aboard the supply shuttle is going out, not something to unload.
+ */
+/datum/unit_test/amas_cargo_belt_checks
+
+/datum/unit_test/amas_cargo_belt_checks/Run()
+	var/turf/start = run_loc_floor_bottom_left
+	var/list/belts = list()
+	for(var/i in 0 to 2)
+		var/obj/machinery/conveyor/belt = allocate(/obj/machinery/conveyor, locate(start.x + i, start.y, start.z), EAST, "amas_test_belt")
+		belt.set_operating(1) // forwards
+		belts += belt
+	var/obj/structure/closet/crate/first = allocate(/obj/structure/closet/crate, start)
+	var/obj/structure/closet/crate/second = allocate(/obj/structure/closet/crate, locate(start.x + 1, start.y, start.z))
+	TEST_ASSERT(amas_freight_moving(first), "A short queue on a running belt with a clear way ahead did not count as moving.")
+	// Something solid at the end of the line: the whole queue is stuck
+	var/turf/end_spot = locate(start.x + 3, start.y, start.z)
+	var/obj/structure/table/blocker = allocate(/obj/structure/table, end_spot)
+	second.forceMove(locate(start.x + 2, start.y, start.z))
+	var/obj/structure/closet/crate/middle = allocate(/obj/structure/closet/crate, locate(start.x + 1, start.y, start.z))
+	TEST_ASSERT(!amas_freight_moving(first), "A crate queued behind a table at the end of a running belt counted as moving.")
+	qdel(blocker)
+	qdel(middle)
+	for(var/obj/machinery/conveyor/belt as anything in belts)
+		belt.set_operating(0)
+
+	// A blast doorway: flaps and a belt are part of it, a crate in it is in the way
+	var/turf/door_spot = locate(start.x + 1, start.y + 2, start.z)
+	var/obj/machinery/door/poddoor/door = allocate(/obj/machinery/door/poddoor, door_spot)
+	door.open()
+	allocate(/obj/structure/plasticflaps, door_spot)
+	TEST_ASSERT_NULL(amas_doorway_blocker(door), "Plastic flaps counted as something blocking a blast door.")
+	var/obj/structure/closet/crate/stuck = allocate(/obj/structure/closet/crate, door_spot)
+	TEST_ASSERT_EQUAL(amas_doorway_blocker(door), stuck, "A crate in a blast doorway did not count as blocking it.")
+
+	// An empty crate aboard the docked supply shuttle is outgoing
+	if(!amas_supply_shuttle_ready())
+		TEST_NOTICE(src, "The supply shuttle is not at the station on this map, so outgoing crates were not checked.")
+		return
+	var/turf/open/floor/aboard
+	for(var/turf/open/floor/spot in SSshuttle.supply.return_turfs())
+		if(!spot.is_blocked_turf() && !(locate(/obj/machinery/conveyor) in spot))
+			aboard = spot
+			break
+	if(isnull(aboard))
+		TEST_NOTICE(src, "The supply shuttle has no free floor, so outgoing crates were not checked.")
+		return
+	var/obj/structure/closet/crate/empty = allocate(/obj/structure/closet/crate, aboard)
+	TEST_ASSERT(amas_outgoing_crate(empty), "An empty crate aboard the supply shuttle did not count as going out.")
+	var/datum/amas_brain/cargo/tech = amas_test_responder(start, /datum/job/cargo_technician, /datum/amas_brain/cargo)
+	allocated += tech.body
+	tech.paused = TRUE
+	var/datum/amas_task/unload_supply_shuttle/unload = new(tech)
+	TEST_ASSERT(!unload.needs_job(empty), "Cargo would unload an empty crate that is going out.")
+	qdel(unload)

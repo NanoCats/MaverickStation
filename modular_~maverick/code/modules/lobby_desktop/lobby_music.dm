@@ -546,7 +546,7 @@ GLOBAL_DATUM(maverick_lobby_alert_listener, /datum/maverick_lobby_alert_listener
 
 /// Length in seconds, or 0 when we can't tell (tracker formats like .mod).
 /proc/maverick_track_length(path)
-	var/static/list/measurable = list("ogg", "wav", "mp3")
+	var/list/measurable = list("ogg", "wav", "mp3")
 	var/list/parts = splittext(path, ".")
 	if(!(LOWER_TEXT(parts[length(parts)]) in measurable))
 		return 0

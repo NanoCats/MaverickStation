@@ -1,5 +1,6 @@
 /**
- * Units look after themselves. One that has taken a beating, below half its health, stops what it is doing once the
+ * Units look after themselves. One that has taken a beating (below three quarters of its health for a humanoid, below
+ * half for a cyborg, which can also weld its own dents), stops what it is doing once the
  * fight is over and walks to Robotics, where it waits on a table or bed for the roboticist. Robotics sees a damaged
  * machine waiting and calls a roboticist if nobody is there. Security goes to the brig infirmary instead while a brig
  * physician is on duty. A unit nobody repairs for a long while gives up waiting and goes back to work.
@@ -34,7 +35,8 @@
 	if(istype(src, /datum/amas_brain/robotics))
 		if(amas_in_robotics(body) || amas_frame_damage(body) < AMAS_REPAIR_DAMAGE)
 			return
-	else if(health_left > AMAS_SEEK_REPAIR_HEALTH)
+	// A humanoid has no welder of its own, so it goes in for repairs sooner rather than living with the damage
+	else if(health_left > (ishuman(body) ? AMAS_SEEK_REPAIR_HEALTH_HUMANOID : AMAS_SEEK_REPAIR_HEALTH))
 		return
 	if(current_task?.ordered || istype(current_task, /datum/amas_task/seek_repair) || istype(current_task, /datum/amas_task/report_for_repairs) || istype(current_task, /datum/amas_task/recharge))
 		return

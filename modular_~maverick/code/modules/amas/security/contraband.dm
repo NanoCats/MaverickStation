@@ -115,13 +115,14 @@
 
 /datum/amas_task/seize_contraband/pick_target()
 	var/datum/amas_brain/security/officer = brain
-	if(!ishuman(officer.body) || officer.handing_off || amas_weapons_free())
+	if(officer.handing_off || amas_weapons_free())
 		return FALSE
+	// Evidence we carry from an arrest goes in, cyborg or not. Only a person goes picking up more.
 	if(length(officer.seized_items()))
 		target = officer.find_evidence_locker()
 		carrying = TRUE
 		return !isnull(target)
-	if(isnull(officer.find_evidence_locker()))
+	if(!ishuman(officer.body) || isnull(officer.find_evidence_locker()))
 		return FALSE
 	var/closest_distance = INFINITY
 	for(var/obj/item/item in view(AMAS_WITNESS_RANGE, officer.body))

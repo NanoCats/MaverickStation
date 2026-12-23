@@ -88,10 +88,48 @@
 	var/turf/spot = get_turf(thing)
 	return spot && (spot in shuttle_turfs())
 
-/// Seats aboard with nobody in them or standing on them, but for the one asking
+/**
+ * The part of the shuttle anyone can walk out of: every tile reachable from its outer airlocks without a door that wants
+ * access. The ferry's brig sits behind a CentCom door, and station officers sent as backup have no CentCom access, so a
+ * team seated in there was shut in for the whole job. Teams only sit and stand out here. The doors keep their access.
+ */
+/datum/amas_strike_shuttle/proc/open_zone()
+	var/list/turfs = shuttle_turfs()
+	var/list/aboard = list()
+	for(var/turf/spot as anything in turfs)
+		aboard[spot] = TRUE
+	var/list/zone = list()
+	var/list/queue = list()
+	for(var/turf/spot as anything in turfs)
+		if(!(locate(/obj/machinery/door/airlock) in spot))
+			continue
+		for(var/dir in GLOB.cardinals)
+			var/turf/outside = get_step(spot, dir)
+			if(outside && !aboard[outside])
+				zone[spot] = TRUE
+				queue += spot
+				break
+	var/index = 1
+	while(index <= length(queue))
+		var/turf/spot = queue[index]
+		index++
+		for(var/dir in GLOB.cardinals)
+			var/turf/next = get_step(spot, dir)
+			if(isnull(next) || !aboard[next] || zone[next])
+				continue
+			if(amas_edge(spot, next, dir) != TRUE)
+				continue
+			zone[next] = TRUE
+			queue += next
+	return zone
+
+/// Seats aboard with nobody in them or standing on them, but for the one asking, that anyone can walk out from
 /datum/amas_strike_shuttle/proc/free_seats(mob/living/for_whom)
 	var/list/seats = list()
+	var/list/zone = open_zone()
 	for(var/turf/spot as anything in shuttle_turfs())
+		if(length(zone) && !zone[spot])
+			continue
 		var/taken = FALSE
 		for(var/mob/living/someone in spot)
 			if(someone != for_whom)
@@ -115,7 +153,10 @@
 /// Free floor aboard for the team to stand on
 /datum/amas_strike_shuttle/proc/free_floors()
 	var/list/floors = list()
+	var/list/zone = open_zone()
 	for(var/turf/open/floor/spot in shuttle_turfs())
+		if(length(zone) && !zone[spot])
+			continue
 		if(!spot.is_blocked_turf(exclude_mobs = FALSE))
 			floors += spot
 	return floors
@@ -174,14 +215,10 @@
 	run.dock = dock
 	run.reservation = reservation
 	shuttle.name = "AMAS strike shuttle"
-	// Nobody flies it but the AMAS core. Its doors open for anyone aboard: the ferry's brig door wants CentCom access,
-	// and station officers sent as backup do not have it, so they sat behind it for the whole job.
+	// Nobody flies it but the AMAS core
 	for(var/turf/spot as anything in shuttle.return_turfs())
 		for(var/obj/machinery/computer/shuttle/console in spot)
 			qdel(console)
-		for(var/obj/machinery/door/door in spot)
-			door.req_access = null
-			door.req_one_access = null
 	var/obj/docking_port/stationary/amas_strike_bay/bay = new(get_turf(shuttle))
 	bay.setDir(shuttle.dir)
 	bay.width = shuttle.width

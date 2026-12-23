@@ -45,7 +45,7 @@
 	. = ..()
 	if(.)
 		return
-	var/static/list/modes = list(TF_TOOLGUN_SAMPLE, TF_TOOLGUN_TRANSFORM, TF_TOOLGUN_RESTORE)
+	var/list/modes = list(TF_TOOLGUN_SAMPLE, TF_TOOLGUN_TRANSFORM, TF_TOOLGUN_RESTORE)
 	var/index = modes.Find(mode) + 1
 	mode = modes[index > length(modes) ? 1 : index]
 	balloon_alert(user, "mode: [mode]")

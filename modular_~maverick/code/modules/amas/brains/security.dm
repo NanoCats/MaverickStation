@@ -61,6 +61,7 @@
 		/datum/amas_task/dispose_changeling,
 		/datum/amas_task/weapon_check,
 		/datum/amas_task/trespass_check,
+		/datum/amas_task/seize_contraband,
 		/datum/amas_task/search,
 		/datum/amas_task/patrol,
 	)
@@ -564,23 +565,15 @@
 	var/datum/weakref/cell_timer_ref
 	/// Tries so far at walking the prisoner into the cell, or at walking out of it
 	var/cell_tries = 0
-	/// What the suspect dropped while we were after them, as weakrefs: picked up as evidence once they are cuffed
+	/// What the suspect dropped while we were after them, when they have no charges to note it on, as weakrefs
 	var/list/dropped_by_suspect = list()
-	/// Evidence we picked up off the floor and carry to the brig, as weakrefs
-	var/list/seized = list()
 
 /datum/amas_task/arrest/Destroy()
 	var/mob/living/suspect = get_suspect()
 	if(suspect)
 		UnregisterSignal(suspect, COMSIG_MOB_DROPPED_ITEM)
-	// Anything we still carry for the brig is put down where we are, not kept in our pockets
-	var/turf/here = get_turf(brain?.body)
-	for(var/datum/weakref/item_ref as anything in seized)
-		var/obj/item/item = item_ref.resolve()
-		if(item && here && item.loc == brain.body)
-			item.forceMove(here)
+	// Evidence we already picked up stays with us, and goes to the evidence locker once we are free: see seize_contraband
 	dropped_by_suspect = null
-	seized = null
 	suspect_ref = null
 	entry_ref = null
 	cell_turf = null
@@ -604,10 +597,17 @@
 /datum/amas_task/arrest/proc/get_suspect()
 	return suspect_ref?.resolve()
 
-/// The suspect let go of something while we were after them: a gun knocked from their hand, or a bag thrown down
+/**
+ * The suspect let go of something while we were after them: a gun knocked from their hand, or a bag thrown down.
+ * It is noted on their charges, so whichever officer cuffs them in the end picks it up, even after an escape.
+ */
 /datum/amas_task/arrest/proc/suspect_dropped(mob/living/source, obj/item/item)
 	SIGNAL_HANDLER
-	dropped_by_suspect[WEAKREF(item)] = TRUE
+	var/datum/amas_wanted/entry = entry_ref?.resolve()
+	if(entry)
+		entry.dropped_evidence[WEAKREF(item)] = TRUE
+	else
+		dropped_by_suspect[WEAKREF(item)] = TRUE
 
 /**
  * Once they are cuffed, we pick up what they dropped nearby, the way an officer bags a dropped gun before walking off.
@@ -615,42 +615,53 @@
  * end up in the brig with them and not on the floor where they were caught.
  */
 /datum/amas_task/arrest/proc/collect_evidence(mob/living/worker, mob/living/suspect)
+	var/datum/amas_brain/security/officer = brain
+	var/datum/amas_wanted/entry = get_entry()
+	var/list/dropped = dropped_by_suspect.Copy()
+	if(entry)
+		dropped |= entry.dropped_evidence
 	var/picked = 0
-	for(var/datum/weakref/item_ref as anything in dropped_by_suspect)
+	for(var/datum/weakref/item_ref as anything in dropped)
 		var/obj/item/item = item_ref.resolve()
-		if(QDELETED(item) || !isturf(item.loc) || item.anchored || item.z != worker.z)
+		if(QDELETED(item))
+			entry?.dropped_evidence -= item_ref
+			continue
+		if(!isturf(item.loc) || item.anchored || item.z != worker.z)
 			continue
 		var/distance = get_dist(item, suspect)
 		if(distance > AMAS_EVIDENCE_RANGE && get_dist(item, worker) > AMAS_EVIDENCE_RANGE)
 			continue
 		if(distance > 1 && !amas_is_contraband(item, suspect))
 			continue
-		item.forceMove(worker)
-		seized += WEAKREF(item)
+		// A cyborg has no hands to carry things in, so it stows them inside its chassis
+		if(iscyborg(worker) || !officer.take_item(item))
+			item.forceMove(worker)
+		officer.seized += WEAKREF(item)
+		entry?.dropped_evidence -= item_ref
 		picked++
 	dropped_by_suspect.Cut()
 	if(picked)
 		worker.visible_message(span_notice("[worker] picks up [picked == 1 ? "something" : "[picked] things"] [suspect] dropped."))
 		brain.log_activity("Picked up [picked] [picked == 1 ? "thing" : "things"] [suspect] dropped, for evidence.")
 
-/// Puts what we picked up into the evidence locker, or the brig locker for what is not contraband. Returns how many went in.
+/**
+ * Puts what we picked up into the evidence locker, or the brig locker for what is not contraband. That includes
+ * anything we still carried from an arrest that fell through. Returns how many went in.
+ */
 /datum/amas_task/arrest/proc/hand_in_evidence(mob/living/worker, mob/living/prisoner, datum/amas_wanted/entry)
+	var/datum/amas_brain/security/officer = brain
 	var/count = 0
 	var/turf/here = get_turf(worker)
 	var/obj/structure/closet/evidence = amas_evidence_locker(here)
 	var/obj/structure/closet/locker = entry?.belongings_locker_ref?.resolve()
-	for(var/datum/weakref/item_ref as anything in seized)
-		var/obj/item/item = item_ref.resolve()
-		if(QDELETED(item) || item.loc != worker)
-			continue
-		if(amas_is_contraband(item, prisoner) || isnull(locker))
-			if(evidence?.opened)
-				evidence.close()
-			item.forceMove(evidence || here)
-		else
-			item.forceMove(locker)
+	for(var/obj/item/item as anything in officer.seized_items())
+		var/atom/destination = (amas_is_contraband(item, prisoner) || isnull(locker)) ? (evidence || here) : locker
+		if(evidence?.opened && destination == evidence)
+			evidence.close()
+		if(!officer.hand_over(item, destination))
+			item.forceMove(destination)
 		count++
-	seized.Cut()
+	officer.seized.Cut()
 	return count
 
 /// The charges, even if the suspect changed clothes or hid their face on the way
@@ -933,9 +944,9 @@
 	return "going after [suspect ? suspect : "a suspect"]"
 
 /**
- * A powered brig cell timer that is not running, or null. Prisoners go to the main brig, where the evidence and the
- * brig lockers are and where the warden keeps an eye on them. A department's security post holding cell is only used
- * when the main brig has no free cell, so a prisoner's things never end up in a different wing from the prisoner.
+ * A powered brig cell timer that is not running, or null. Prisoners are always processed at central security, where the
+ * evidence and the brig lockers are and where the warden keeps an eye on them (Aeri). A department's security post
+ * holding cell is never used, so a prisoner's things never end up in a different wing from the prisoner.
  */
 /proc/amas_free_brig_cell(mob/living/officer)
 	var/obj/machinery/status_display/door_timer/best
@@ -947,6 +958,8 @@
 		if(isnull(inside) || (locate(/mob/living/carbon) in inside))
 			continue
 		var/rank = amas_brig_cell_rank(timer)
+		if(rank > 2)
+			continue
 		if(isnull(best) || rank < best_rank || (rank == best_rank && get_dist(officer, timer) < get_dist(officer, best)))
 			best = timer
 			best_rank = rank

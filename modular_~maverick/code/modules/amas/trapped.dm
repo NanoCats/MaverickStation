@@ -97,14 +97,23 @@
 	return TRUE
 
 /**
- * The AMAS core opens a door for a unit shut in behind it, as a crew AI would for a person. It does not for anyone
- * wanted by security, out of a brig cell or the permanent brig, or while a player AI is aboard to make the call.
+ * The AMAS core opens a door for a unit shut in behind it, as a crew AI would for a person. It only ever opens a plain
+ * shut door, so it never undoes containment or a lockdown:
+ * - not while a player AI is aboard to make the call;
+ * - not for anyone wanted by security, cuffed, or strapped down;
+ * - not out of the permanent brig, a holding cell, an interrogation room or an execution chamber;
+ * - not a brig cell door, a bolted or welded door, or one whose AI control is cut;
+ * - not a door into the armory, the AI upload, the vault or any other room the core guards;
+ * - not a door with vacuum on the far side.
  */
 /datum/controller/subsystem/amas/proc/let_out(datum/amas_brain/brain, list/exits)
 	var/mob/living/unit = brain.body
 	if(!core_online() || player_ai_on_duty() || stars_on(unit) > 0)
 		return FALSE
-	if(istype(get_area(unit), /area/station/security/prison))
+	var/mob/living/carbon/held = unit
+	if(unit.buckled || (istype(held) && held.handcuffed))
+		return FALSE
+	if(is_type_in_list(get_area(unit), list(/area/station/security/prison, /area/station/security/holding_cell, /area/station/security/interrogation, /area/station/security/execution)))
 		return FALSE
 	var/obj/machinery/door/best
 	for(var/obj/machinery/door/door as anything in exits)
@@ -113,7 +122,12 @@
 		if(istype(door, /obj/machinery/door/window/brigdoor))
 			continue
 		var/obj/machinery/door/airlock/airlock = door
-		if(istype(airlock) && airlock.aiControlDisabled != AI_WIRE_NORMAL)
+		if(istype(airlock) && (airlock.locked || airlock.aiControlDisabled != AI_WIRE_NORMAL))
+			continue
+		if(amas_door_guards_room(door))
+			continue
+		var/turf/far_side = get_step(door, get_dir(unit, door))
+		if(isnull(far_side) || !amas_breach_opens_nothing(far_side))
 			continue
 		if(isnull(best) || get_dist(unit, door) < get_dist(unit, best))
 			best = door
@@ -128,9 +142,9 @@
 	if(QDELETED(door) || QDELETED(brain) || QDELETED(brain.body) || !door.density)
 		return
 	var/obj/machinery/door/airlock/airlock = door
+	// Bolted since we asked: someone locked it down, so it stays shut
 	if(istype(airlock) && airlock.locked)
-		airlock.unbolt()
-		new /datum/amas_door_escort(airlock, brain.body)
+		return
 	INVOKE_ASYNC(door, TYPE_PROC_REF(/obj/machinery/door, open))
 	playsound(door, 'sound/machines/ping.ogg', 50, FALSE, SILENCED_SOUND_EXTRARANGE, ignore_walls = FALSE)
 	door.say("Opening for [brain.body.name].", forced = "AMAS let out")
@@ -143,3 +157,8 @@
 	brain.stranded_until = 0
 	brain.trapped_since = 0
 	brain.trapped_called = FALSE
+
+/// Whether a door keeps a room the core never opens up, whoever is asking: the armory, the AI upload, the vault and the like
+/proc/amas_door_guards_room(obj/machinery/door/door)
+	var/list/guarded = list(ACCESS_ARMORY, ACCESS_AI_UPLOAD, ACCESS_VAULT, ACCESS_CAPTAIN, ACCESS_HOS, ACCESS_WEAPONS)
+	return length((door.req_access || list()) & guarded) || length((door.req_one_access || list()) & guarded)

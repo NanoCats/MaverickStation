@@ -43,7 +43,7 @@ GLOBAL_LIST_EMPTY(maverick_startup_heard)
 		"startup" = 'modular_~maverick/sound/lobby_desktop/desktop_startup.ogg',
 		"shutdown" = 'modular_~maverick/sound/lobby_desktop/desktop_shutdown.ogg',
 	)
-	var/static/list/gaps = list("click" = 0.05 SECONDS, "error" = 0.15 SECONDS)
+	var/list/gaps = list("click" = 0.05 SECONDS, "error" = 0.15 SECONDS)
 	var/file = sounds[kind]
 	if(!file)
 		return FALSE
@@ -87,7 +87,7 @@ GLOBAL_LIST_EMPTY(maverick_startup_heard)
 /mob/dead/new_player/proc/maverick_cycle_desktop_sounds()
 	if(!client?.prefs)
 		return
-	var/static/list/order = list(LOBBY_DESKTOP_SOUNDS_ALL, LOBBY_DESKTOP_SOUNDS_QUIET, LOBBY_DESKTOP_SOUNDS_OFF)
+	var/list/order = list(LOBBY_DESKTOP_SOUNDS_ALL, LOBBY_DESKTOP_SOUNDS_QUIET, LOBBY_DESKTOP_SOUNDS_OFF)
 	var/next = order[(order.Find(client.maverick_desktop_sound_mode()) % length(order)) + 1]
 	client.prefs.write_preference(GLOB.preference_entries[/datum/preference/choiced/maverick_desktop_sounds], next)
 	client.prefs.save_preferences() // write_preference only changes the copy in memory
