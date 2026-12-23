@@ -29,6 +29,11 @@ Done: `config/admins.txt` keeps its format header and lists no admins. The 147 /
 Checked: no other config file lists admins. The host still gets full rights from ENABLE_LOCALHOST_RANK.
 Not checked: the permissions panel in game.
 Decisions: did not add leadership's own ckey, because localhost already covers her.
+## 2026-12-13 pride-pin-preset Pride pin keeps the flag picked in the loadout
+Done: the pin now has one reskin component, using the downstream flag set (the one that matches its sprites), reusable, and the loadout entry points at the same set. Before, two sets folded into one single use component that the loadout's pick could not find.
+Checked: unit test pride_pin_preset (pin attached to a jumpsuit, loadout pick "Lesbian Pride", pin and its jumpsuit overlay show pride_lesbian, the pin can still be reskinned). Enforcement checks pass.
+Not checked: in game. The cause is from reading the code, not from her log, so it needs her eyes.
+Decisions: the downstream "Man-Loving-Man / Gay Pride" flag is renamed "Gay Pride" to match the base game name, so saved picks still find it.
 Waiting on: leadership playtest.
 Next: none.
 ## 2026-12-09 szot-gunsets (#80) Carwo and Szot gun catalogue
