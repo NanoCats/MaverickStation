@@ -14,6 +14,22 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-23 playtest | Snapshot 39 Aeri's snapshot 38 review fixes
+Done: Consolidation and regression fixes from Aeri's snapshot 38 review.
+- S-4 (obstructions.dm): people, floors and items are valid targets, like C-4. Pacifists can't plant on living things. A charge on a moving target remembers the last turf, so the blast goes off where the target is, and it follows the target if the target is deleted. The radio credits the ID that passed the access check (worn first, then held). Examine shows the seconds left. The vacuum interlock now also refuses a floor with space under it. AMAS officers still only breach their own list.
+- Security: arrests only use central brig cells, never department holding cells (Aeri). Dropped evidence is stored on the wanted entry (dropped_evidence), so another officer picks it up later. Evidence the officer carries when an arrest falls through stays with the officer, and seize_contraband takes it to evidence.
+- Strike shuttle: the door access change from snapshot 38 is reverted. Teams are seated only on turfs that can reach an outer airlock (open_zone), which was the real cause of SWAT being shut in.
+- Trapped units: the core never opens a bolted, welded, unpowered or AI-cut door, a brig door, a cell, the armory or other guarded rooms, or a door to vacuum, and never for a wanted, cuffed or buckled unit.
+- Humanoid units seek repair below 75% health. Cyborgs stay at 50%.
+- Cargo: running belts no longer stop the conveyor builder; only freight on a running belt does. Shutters count as shut only when dense and not moving. Plastic flaps and anchored fixtures aren't doorway blockers. amas_freight_moving follows queues up to 30 crates. Empty crates on the shuttle or on a belt count as outgoing.
+- Static cap: the test build sat at BYOND's limit again. Freed 9 static slots by turning rarely used var/static lists into locals.
+- Delta failures: all three were test setups. amas_rcf_setup picked a sealed room in Delta engineering with no tile to stand on. amas_cargo_delivery_lifecycle moved the automaton but not the crate it drags. amas_cargo_salvage then failed because the stranded delivery left Cargo busy.
+Checked: BYOND 516.1689, normal build 0 errors, test build 0 errors. All 256 AMAS and MULE tests pass on Delta and on runtimestation_minimal. On Delta, 4 tests returned early (cobwebs, engine, injured_seeks_repair, solar_delta) and 2 skipped one part. On Runtime Station about 40 returned early for missing rooms or machines. New tests: amas_evidence_survives, amas_perma_no_loop, amas_injured_seeks_repair, amas_cargo_belt_checks.
+Not checked: a live round, Windows, a human playing against the S-4.
+Decisions: blast size stays (0, 0, 1). Trapped-door guarded access list: armory, AI upload, vault, captain, HoS, weapons.
+Waiting on: playtest, maverick/playtest/playtest-snapshot-39.md.
+Next: whatever the playtest finds.
+
 ## 2026-12-23 playtest | Snapshot 38 Security, S-4 like C-4, cargo belts
 Done: The security list Codex could not publish, plus Aeri's cargo belt call.
 - S-4 (obstructions.dm) now follows TG's C-4 in code/game/objects/items/grenades/plastic.dm: it sticks to what it is planted on (moves to nullspace and shows as an overlay), goes on any solid non-living target including doors and reinforced walls, and the blast is EX_ACT heavy on the target plus explosion(0, 0, 1). It keeps the security access lock, refuses people and bare floor, keeps the vacuum interlock, and always clears a plain wall, window, grille or barricade so AMAS officers can rely on it. It is not a grenade subtype on purpose: AMAS treats grenades as contraband.
