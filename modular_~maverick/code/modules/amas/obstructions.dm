@@ -618,10 +618,9 @@
 
 /// Logs the arming with Nanotrasen: the charge beeps on the security channel what it is on, who armed it and when it goes
 /obj/item/breaching_charge/proc/report_arming(mob/living/user, turf/spot)
-	var/who = user.name
-	if(ishuman(user))
-		var/mob/living/carbon/human/person = user
-		who = person.get_authentification_name()
+	// Named by the ID that armed it, worn or held
+	var/obj/item/card/id/card = user.get_idcard(hand_first = TRUE)
+	var/who = card?.registered_name || user.name
 	var/list/targets = amas_breach_targets(spot)
 	var/atom/on = length(targets) ? targets[1] : spot
 	if(QDELETED(radio))
