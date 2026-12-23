@@ -379,7 +379,7 @@ ROUNDSTART_RACES felinid
 ROUNDSTART_RACES moth
 ROUNDSTART_RACES plasmaman
 #ROUNDSTART_RACES shadow
-ROUNDSTART_RACES teshari
+#ROUNDSTART_RACES teshari # MAVERICK EDIT - cut from the build by Operation Angle Grinder
 ROUNDSTART_RACES snail
 
 ## Races that are better than humans in some ways, but worse in others
@@ -410,18 +410,18 @@ ROUNDSTART_RACES xeno
 ROUNDSTART_RACES slimeperson
 ROUNDSTART_RACES podweak
 ROUNDSTART_RACES dwarf
-ROUNDSTART_RACES vox
+#ROUNDSTART_RACES vox # MAVERICK EDIT - cut from the build by Operation Angle Grinder
 ROUNDSTART_RACES aquatic
 ROUNDSTART_RACES insect
 ROUNDSTART_RACES synth
 ROUNDSTART_RACES ghoul
-ROUNDSTART_RACES shadekin
+#ROUNDSTART_RACES shadekin # MAVERICK EDIT - cut from the build by Operation Angle Grinder
 
 ## BUBBER RACES DOWN HERE
 ROUNDSTART_RACES lesser_abductor
 ROUNDSTART_RACES zombie
 ROUNDSTART_RACES protean
-ROUNDSTART_RACES cursekin
+#ROUNDSTART_RACES cursekin # MAVERICK EDIT - cut from the build by Operation Angle Grinder
 ROUNDSTART_RACES serpentid
 
 ##-------------------------------------------------------------------------------------------

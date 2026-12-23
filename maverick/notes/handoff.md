@@ -14,14 +14,20 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-13 lone-op-respawn-fixes Run 4 fixes: nukie base atmos, held item runtime, respawn after round end, stale species config
+Done: lazy templates (the nuke ops base) now set up turf air before the machines and mobs on them, and hold new atmos machines until the template is built, which stops the burst of null air runtimes when the base loads. Mobs that lose their AI controller no longer runtime in the held item element. Respawn says "Sorry, the round is over! Maybe next time." once the round has ended. Teshari, Vox, Shadekin and Cursekin are commented out of ROUNDSTART_RACES, since Angle Grinder cuts them.
+Checked: unit tests `lazy_template_atmos_hold` and `protean_nukie_suit` pass in CI. The protean test equips the full lone op kit (minus uplink, implants and base load) and the suit comes out switched on, sealed, nukie skin, with the jetpack. So the run 4 suit failure did not reproduce in tests.
+Not checked: a real protean lone op spawn in game. If the suit still fails there, suspect the post_equip steps or the old base load runtimes, not the suit absorb. The respawn refusal has no test.
+Decisions: the config cleanup for MAVERICK_SPECIES_DISABLED lines that name cut species belongs on #88, so it is not here.
+Waiting on: playtest. Whether a lone op should load the player's own character instead of TG's random body and name.
+Next: none.
+
 ## 2026-12-13 run 5 follow-ups (#131, #129, #133) Protean nukie visor and pins, Makeover, holodeck runtime
 Done: #131: set_up_parts() makes new suit parts, so modules that draw on parts (the nuke ops visor) are hooked to the new parts after every rebuild (module_overlay_rebind.dm). A protean taking in a suit pins the same modules again, including the suit's default pins (protean_modsuit_pins.dm). #129: the Makeover button recolors every GAGS item you carry in one press, no color menu, and paints a GAGS MODsuit. The reality overwrite turns every PDA you carry pink, not only ones registered to you. #133: the holodeck console's Destroy left the holodeck area a power list of one entry (list(7)), which is the areas.dm:550 "list index out of bounds"; the area gets a proper list again.
 Checked: ticked file enforcement. Compile and tests in CI, including new asserts for the visor overlay and pins and a Makeover test.
 Not checked: the visor in game. The holodeck cause is from reading the code; her log does not say which area ran it.
 Decisions: Makeover palette is hot pink, white, LustWish pink, violet, soft pink (BIMBO_MAKEOVER_PALETTE). The overwrite only imprints carried PDAs that are blank or already hers.
 Waiting on: playtest.
-Next: none.
-
 ## 2026-12-13 run5-fixes Boot screen percentage, respawn grace period, build version
 Done: the boot screen throws out bad startup times from the progress cache (a startup past midnight saved negative times, so it showed 59971% and -611566%) and never shows under 0% or over 100%. RESPAWN_GRACE_PERIOD is 0 in bubbers_config.txt, so the respawn timer applies from the start of the round. New MAVERICK_VERSION define with the short commit, shown in the Status tab ("Build:") and in the corner of the lobby desktop.
 Checked: JS syntax with node --check, ticked file enforcement. Compile and tests in CI.
@@ -29,7 +35,6 @@ Not checked: how the build tag looks on the desktop in game. The poisoned cache 
 Decisions: version follows Minecraft Java (leadership, 2026-12-13): year.drop.hotfix, playtest builds are snapshots of the next drop. Starts at 26.1-snapshot-6, since run 6 is the next build. Grace period off rather than shortened.
 Waiting on: playtest.
 Next: bump the snapshot number in MAVERICK_VERSION on the playtest branch for each new build, set it to 26.1 when the batch merges, and say the number in the ready message.
-
 ## 2026-12-13 admin-rejoin-character Admins can late join again as a played character
 Done: with ALLOW_RESPAWN 2, an admin who picks a character they already played this round gets a Yes/No prompt to use their permissions and join as them anyway, like the respawn wait bypass. The join is logged with log_admin. Players without admin rights get the upstream refusal as before.
 Checked: ticked file enforcement. Compile in CI.
