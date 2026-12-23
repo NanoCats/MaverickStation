@@ -234,3 +234,53 @@
 	var/datum/amas_task/unload_supply_shuttle/unload = new(tech)
 	TEST_ASSERT(!unload.needs_job(empty), "Cargo would unload an empty crate that is going out.")
 	qdel(unload)
+
+/**
+ * Evidence outlasts the arrest it was picked up in: what a suspect drops is noted on their charges, so a second officer
+ * picks it up after the first loses them, and evidence an officer still carries when an arrest falls through gets
+ * taken to the evidence locker.
+ */
+/datum/unit_test/amas_evidence_survives
+
+/datum/unit_test/amas_evidence_survives/Run()
+	var/turf/start = run_loc_floor_bottom_left
+	var/datum/amas_brain/security/first_officer = amas_test_responder(start, /datum/job/security_officer, /datum/amas_brain/security)
+	allocated += first_officer.body
+	first_officer.paused = TRUE
+	var/datum/amas_brain/security/second_officer = amas_test_responder(locate(start.x + 1, start.y + 1, start.z), /datum/job/security_officer, /datum/amas_brain/security)
+	allocated += second_officer.body
+	second_officer.paused = TRUE
+	var/mob/living/carbon/human/suspect = amas_test_person(locate(start.x + 1, start.y, start.z), "Evidence Test")
+	allocated += suspect
+	var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(suspect)
+	entry.add_charge("Evidence test", 2, "test", suspect)
+
+	// The first officer chases them, they drop a gun, and the first officer loses them
+	var/datum/amas_task/arrest/first_arrest = new(first_officer)
+	first_arrest.set_suspect(suspect)
+	first_officer.give_task(first_arrest)
+	var/obj/item/gun/energy/laser/gun = allocate(/obj/item/gun/energy/laser)
+	suspect.put_in_hands(gun)
+	suspect.dropItemToGround(gun)
+	TEST_ASSERT(WEAKREF(gun) in entry.dropped_evidence, "The dropped gun was not noted on the suspect's charges.")
+	first_officer.end_task()
+
+	// A second officer catches them and picks the gun up
+	var/datum/amas_task/arrest/second_arrest = new(second_officer)
+	second_arrest.set_suspect(suspect)
+	second_officer.give_task(second_arrest)
+	suspect.set_handcuffed(new /obj/item/restraints/handcuffs(suspect))
+	second_arrest.collect_evidence(second_officer.body, suspect)
+	TEST_ASSERT(gun in second_officer.seized_items(), "The second officer did not pick up the gun the suspect dropped while the first chased them.")
+
+	// The arrest falls through before booking: the gun stays with the officer and goes to evidence
+	second_officer.end_task()
+	TEST_ASSERT(gun in second_officer.seized_items(), "Evidence was dropped when the arrest fell through.")
+	var/datum/amas_task/seize_contraband/turn_in = new(second_officer)
+	if(isnull(second_officer.find_evidence_locker()))
+		TEST_NOTICE(src, "No evidence locker can be reached from the test room, so turning the gun in was not checked.")
+	else
+		TEST_ASSERT(turn_in.pick_target(), "An officer carrying evidence does not take it to the evidence locker.")
+		TEST_ASSERT(turn_in.carrying, "An officer carrying evidence went looking for more instead of turning it in.")
+	qdel(turn_in)
+	amas_test_reset_wanted()
