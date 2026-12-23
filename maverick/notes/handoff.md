@@ -14,6 +14,21 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-23 playtest | Snapshot 40 Strike shuttle capacity
+Done: Aeri asked how many people the strike shuttle really carries.
+- Delta uses ferry_skyrat, the NAV Monarch (Skyrat's ferry): 8 seats. Snapshot 39 counted 1 as usable. 5 sit behind the "Bridge" windoor, which wants cent_general, and 2 share their tile with Skyrat wall lockers (/obj/structure/closet/emcloset/wall), which are dense but walkable (TG's closet CanAllowThrough lets anyone through a wall_mounted closet).
+- Reachability (strike_shuttle.dm open_zone) now uses the passenger's own access and the pathfinder's own step test (LinkBlockedWithAccess), walking back from the outer airlocks.
+- Each team member gets AMAS_STRIKE_SHUTTLE_ACCESS on their ID. When the shuttle is built, each door aboard that wants one access also takes that key (key_doors). The key opens nothing else, and nobody gets CentCom access. A door that wants several accesses at once is left alone and logged.
+- pathing.dm: the pathfinder walks under a wall locker that hangs over a seat. Not over bare floor: the Monarch's two lockers beside the bridge door sit on dead-end tiles behind a directional window, and opening those made JPS lose routes out of the bridge (probe: 0 steps from 56,29 and 58,29 to the side airlocks).
+- trespass.dm: amas_edge and amas_can_stand_on ignore wall-mounted closets.
+- board_team: each member steps in at an airlock, takes the nearest seat they could walk out from, else free floor they could walk out from (never a doorway). With neither, they and the rest of the team pod into arrivals. No fallback to a random shuttle tile, also on the way home.
+- Diagnostics: run.report() gives template, total seats, usable seats, assigned, standing, podded and how many walked off. Logged at boarding, docking and departure.
+Checked: test build 0 errors, normal build 0 errors. New test amas_strike_shuttle_capacity on Delta: 8 of 8 seats usable, 10 members board (8 seated, 2 standing, 0 podded), every one plans a route with its own access, opens each door on it and walks to an airlock. Full AMAS and MULE run on Delta: 258 of 258.
+Not checked: the overflow pod path in a test, a live round, stepping off onto a real dock (the test shuttle waits in transit space).
+Decisions: the key-on-ID approach; lockers over bare floor stay unwalkable for the pathfinder.
+Waiting on: playtest.
+Next: whatever the playtest finds.
+
 ## 2026-12-23 playtest | Snapshot 39 Aeri's snapshot 38 review fixes
 Done: Consolidation and regression fixes from Aeri's snapshot 38 review.
 - S-4 (obstructions.dm): people, floors and items are valid targets, like C-4. Pacifists can't plant on living things. A charge on a moving target remembers the last turf, so the blast goes off where the target is, and it follows the target if the target is deleted. The radio credits the ID that passed the access check (worn first, then held). Examine shows the seconds left. The vacuum interlock now also refuses a floor with space under it. AMAS officers still only breach their own list.
