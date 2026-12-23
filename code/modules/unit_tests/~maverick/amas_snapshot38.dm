@@ -345,8 +345,10 @@
 	for(var/mob/living/member as anything in queue)
 		var/turf/exit = get_closest_atom(/turf, exits, member)
 		var/list/path = get_path_to(member, exit, 30, access = amas_carried_access(member), simulated_only = FALSE)
-		if(get_turf(member) != exit)
-			TEST_ASSERT(length(path), "[member] finds no way from [get_turf(member)] to the shuttle's airlock.")
+		if(get_turf(member) != exit && !length(path))
+			var/turf/here = get_turf(member)
+			TEST_FAIL("[member] finds no way from [here.x],[here.y] to the airlock at [exit.x],[exit.y]. In the open zone: [!!run.open_zone(member)[here]]. Buckled [member.buckled], move type [member.movement_type], pass flags [member.pass_flags], size [member.mob_size], density [member.density]. Here: [json_encode(here.contents)]")
+			continue
 		for(var/turf/next as anything in path)
 			for(var/obj/machinery/door/door in get_turf(member))
 				if(door.density && istype(door, /obj/machinery/door/window) && door.dir == get_dir(member, next))
