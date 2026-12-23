@@ -59,7 +59,7 @@
 
 /datum/unit_test/bimbo_makeover_schemes/Run()
 	TEST_ASSERT(length(GLOB.bimbo_makeover_schemes) >= 3, "The Makeover menu has too few schemes")
-	var/static/regex/hex_color = new(@"^#[0-9a-fA-F]{6}$")
+	var/regex/hex_color = new(@"^#[0-9a-fA-F]{6}$")
 	for(var/scheme in GLOB.bimbo_makeover_schemes)
 		var/list/palette = GLOB.bimbo_makeover_schemes[scheme]
 		TEST_ASSERT(islist(palette) && length(palette), "The [scheme] scheme has no colors")

@@ -34,7 +34,7 @@
 				SEND_SOUND(src, sound(pick('sound/effects/footstep/clownstep1.ogg', 'sound/effects/footstep/clownstep2.ogg'), volume = 50))
 			return TRUE
 		// Clown.exe's error windows each make one silly noise as they pop up
-		var/static/list/clown_noises = list(
+		var/list/clown_noises = list(
 			"bikehorn" = 'sound/items/bikehorn.ogg',
 			"squeak1" = 'sound/items/toy_squeak/toysqueak1.ogg',
 			"squeak2" = 'sound/items/toy_squeak/toysqueak2.ogg',

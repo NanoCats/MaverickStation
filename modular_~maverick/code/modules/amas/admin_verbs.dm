@@ -114,7 +114,7 @@ ADMIN_VERB(amas_freeze_wanted, R_ADMIN, "AMAS Freeze Wanted System", "Stop or re
 	BLACKBOX_LOG_ADMIN_VERB("AMAS Freeze Wanted System")
 
 ADMIN_VERB(amas_security_banner, R_ADMIN, "AMAS Security Banner", "Force the banner across everyone's screen, or hand it back to the wanted system.", ADMIN_CATEGORY_DEBUG)
-	var/static/list/choices = list(
+	var/list/choices = list(
 		"Automatic" = null,
 		"Security assault (yellow)" = AMAS_BANNER_ASSAULT,
 		"Locked on (red)" = AMAS_BANNER_LOCKED_ON,
