@@ -117,6 +117,11 @@ SUBSYSTEM_DEF(timer)
 			break
 
 		var/datum/callback/callBack = ctime_timer.callBack
+		// MAVERICK EDIT BEGIN - A client-time timer that already ran and was deleted can be left in the list
+		// when another timer lands in front of it before the cleanup. Skip it, the cleanup below removes it.
+		if (!callBack && ctime_timer.spent && QDELETED(ctime_timer))
+			continue
+		// MAVERICK EDIT END
 		if (!callBack)
 			CRASH("Invalid timer: [get_timer_debug_string(ctime_timer)] world.time: [world.time], \
 				head_offset: [head_offset], practical_offset: [practical_offset], REALTIMEOFDAY: [REALTIMEOFDAY]")
