@@ -383,6 +383,7 @@
 #include "~maverick\elephant_probes.dm"
 #include "~maverick\gunset_catalog.dm"
 #include "~maverick\loadout_uniforms.dm"
+#include "~maverick\lazy_template_atmos.dm"
 #include "~maverick\marked_cargo_bays.dm"
 #include "~maverick\maxtac.dm"
 #include "~maverick\mob_rename_case_key.dm"
@@ -396,6 +397,7 @@
 #include "~maverick\privacy_policy_missing.dm"
 #include "~maverick\relocate_airs_torn_pipenet.dm"
 #include "~maverick\pride_pin_preset.dm"
+#include "~maverick\protean_nukie_suit.dm"
 #include "~maverick\sign_indestructible_walls.dm"
 #include "~maverick\succubus_burst.dm"
 // MAVERICK EDIT END
