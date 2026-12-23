@@ -24,6 +24,11 @@ Done: two one-line `MAVERICK EDIT`s. `relocate_airs()` on atmos components (comp
 Checked: unit test `relocate_airs_torn_pipenet` gives a pump a neighbour with no pipenet and checks the gas reaches the room. Ticked file enforcement passes.
 Not checked: the fix has not been seen in game after an engine explosion.
 Decisions: an upstream edit instead of an override, because the fix is one condition inside a longer proc.
+## 2026-12-14 no-tg-admins Drop the inherited /tg/station admin list
+Done: `config/admins.txt` keeps its format header and lists no admins. The 147 /tg/station admins inherited from upstream are gone. `admin_ranks.txt` is unchanged: it defines ranks, not people. SQL admin loading is off, so there is no database list to clean.
+Checked: no other config file lists admins. The host still gets full rights from ENABLE_LOCALHOST_RANK.
+Not checked: the permissions panel in game.
+Decisions: did not add leadership's own ckey, because localhost already covers her.
 Waiting on: leadership playtest.
 Next: none.
 ## 2026-12-09 szot-gunsets (#80) Carwo and Szot gun catalogue
