@@ -14,6 +14,11 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-13 loadout-hazard-jumpsuit Engineer's hazard jumpsuit in the loadout
+Done: new loadout uniform "Engineer's Hazard Jumpsuit", open to every job, in `modular_~maverick/code/modules/loadout/categories/uniforms.dm`.
+Checked: unit test loadout_hazard_jumpsuit (entry exists, no job lock). Enforcement checks pass.
+Not checked: in game.
+Decisions: no job lock, following the rule that anything harmless goes in the loadout.
 ## 2026-12-13 pride-pin-preset Pride pin keeps the flag picked in the loadout
 Done: the pin now has one reskin component, using the downstream flag set (the one that matches its sprites), reusable, and the loadout entry points at the same set. Before, two sets folded into one single use component that the loadout's pick could not find.
 Checked: unit test pride_pin_preset (pin attached to a jumpsuit, loadout pick "Lesbian Pride", pin and its jumpsuit overlay show pride_lesbian, the pin can still be reskinned). Enforcement checks pass.
