@@ -51,6 +51,7 @@
 		/datum/amas_task/run_supply_console,
 		/datum/amas_task/sort_mail,
 		/datum/amas_task/fit_supply_lane,
+		/datum/amas_task/run_cargo_belts,
 		/datum/amas_task/export_empty_crate,
 		/datum/amas_task/export_empty_crate/maintenance,
 		/datum/amas_task/clear_supply_floor/salvage,
@@ -423,6 +424,10 @@
 		brain.log_activity("Called the supply shuttle in for [length(SSshuttle.shopping_list)] order\s.")
 		worker.investigate_log("called the supply shuttle (AMAS).", INVESTIGATE_CARGO)
 	else if(action == "send")
+		// Every cargo blast door shut before it goes. One that is not holds it for now.
+		if(!amas_shut_supply_blast_doors(worker, brain))
+			target = null
+			return
 		SSshuttle.moveShuttle(console.cargo_shuttle, console.docking_away, TRUE)
 		console.say("The supply shuttle is departing.")
 		brain.log_activity("Sent the empty supply shuttle out to fetch [length(SSshuttle.shopping_list)] order\s.")
@@ -743,12 +748,27 @@
 		return FALSE
 	return GLOB.amas.export_crates[box] || ((locate(/obj/machinery/conveyor) in box.loc) && !amas_crate_needs_delivery(box))
 
-/// Leave freight on a running line to the operator.
+/// Leave freight on a running line to the operator, while the line can move it. A crate stuck against a shut blast door,
+/// or behind others that are, is not on its way anywhere.
 /proc/amas_freight_moving(atom/freight)
 	if(!isturf(freight?.loc))
 		return FALSE
-	var/obj/machinery/conveyor/belt = locate() in freight.loc
-	return !!belt?.operating
+	var/turf/spot = freight.loc
+	for(var/i in 1 to 10)
+		var/obj/machinery/conveyor/belt = locate() in spot
+		if(!belt?.operating || !belt.movedir)
+			return FALSE
+		var/turf/ahead = get_step(spot, belt.movedir)
+		if(isnull(ahead) || isclosedturf(ahead))
+			return FALSE
+		for(var/obj/machinery/door/door in ahead)
+			if(door.density)
+				return FALSE
+		// The tile ahead is clear, or holds more freight that may be moving: follow the line to see
+		if(!(locate(/obj/structure/closet) in ahead))
+			return TRUE
+		spot = ahead
+	return TRUE
 
 /// Route around the hold from the infeed to the outfeed. Keep the central aisle and the
 /// route to the delivery pads clear. Both ports must face the same quay. No guesses across missing floor.

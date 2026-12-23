@@ -55,6 +55,8 @@
 	var/first_back_at
 	/// Riders we told to get off, keyed by REF(), with when we may tell them again
 	var/list/warned = list()
+	/// Teams that boarded on the way in, as lists of the team and what to do once they are on the ground
+	var/list/arrivals = list()
 
 /datum/amas_strike_shuttle/Destroy()
 	STOP_PROCESSING(SSprocessing, src)
@@ -66,6 +68,7 @@
 		if(brain?.riding_shuttle == src)
 			brain.riding_shuttle = null
 	crew.Cut()
+	arrivals.Cut()
 	if(!QDELETED(shuttle))
 		shuttle.jumpToNullSpace()
 	shuttle = null
@@ -171,10 +174,14 @@
 	run.dock = dock
 	run.reservation = reservation
 	shuttle.name = "AMAS strike shuttle"
-	// Nobody flies it but the AMAS core
+	// Nobody flies it but the AMAS core. Its doors open for anyone aboard: the ferry's brig door wants CentCom access,
+	// and station officers sent as backup do not have it, so they sat behind it for the whole job.
 	for(var/turf/spot as anything in shuttle.return_turfs())
 		for(var/obj/machinery/computer/shuttle/console in spot)
 			qdel(console)
+		for(var/obj/machinery/door/door in spot)
+			door.req_access = null
+			door.req_one_access = null
 	var/obj/docking_port/stationary/amas_strike_bay/bay = new(get_turf(shuttle))
 	bay.setDir(shuttle.dir)
 	bay.width = shuttle.width
@@ -242,7 +249,11 @@
 		team += member
 	log_game("AMAS: [count] [ispath(brain_type, /datum/amas_brain/security/enforcer) ? "enforcers" : "officers"] for [entry.name] boarded the strike shuttle.")
 	SSamas.tell_ghosts_team_sent(entry, team, brain_type, roles)
-	on_arrival?.Invoke(team)
+	// A radio call from the shuttle in flight reaches nobody, so the team calls in once it is on the ground
+	if(state == AMAS_STRIKE_DOCKED)
+		radio_arrival(team, entry, on_arrival)
+	else
+		arrivals += list(list(team, entry, on_arrival))
 
 /// Sets off for the station
 /datum/amas_strike_shuttle/proc/launch()
@@ -298,8 +309,28 @@
 	log_game("AMAS: the strike shuttle docked at [AREACOORD(dock)].")
 	deploy_all()
 
+/// A team on the ground tells security it is here and who it is after
+/datum/amas_strike_shuttle/proc/radio_arrival(list/team, datum/amas_wanted/entry, datum/callback/on_arrival)
+	var/list/standing = list()
+	for(var/mob/living/member as anything in team)
+		if(!QDELETED(member) && member.stat == CONSCIOUS)
+			standing += member
+	if(!length(standing))
+		return
+	if(on_arrival)
+		on_arrival.Invoke(standing)
+		return
+	if(QDELETED(entry))
+		return
+	var/turf/last_seen = entry.last_seen_turf
+	SSamas.security_radio(standing[1], "Response team on station at [get_area_name(standing[1], TRUE)]. Moving on [entry.spoken_name()][last_seen ? ", last seen in [get_area_name(last_seen, TRUE)]" : ""].")
+
 /// Lets the team off the shuttle and onto the job
 /datum/amas_strike_shuttle/proc/deploy_all()
+	var/list/landed = arrivals
+	arrivals = list()
+	for(var/list/arrival as anything in landed)
+		radio_arrival(arrival[1], arrival[2], arrival[3])
 	for(var/mob/living/member in crew_bodies())
 		var/datum/amas_brain/brain = SSamas.brain_of(member)
 		if(brain?.riding_shuttle == src)

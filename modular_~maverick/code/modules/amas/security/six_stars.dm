@@ -188,7 +188,12 @@
 /// The first of a reinforcement team radios that they are coming
 /datum/controller/subsystem/amas/proc/announce_reinforcements(datum/amas_wanted/entry, list/team)
 	if(length(team) && !QDELETED(entry))
-		security_radio(team[1], "Reinforcements inbound for [entry.spoken_name()].")
+		var/mob/living/caller_body = team[1]
+		var/turf/landed = get_turf(caller_body)
+		if(isnull(landed) || !is_station_level(landed.z) || !isturf(caller_body.loc))
+			security_radio(team[1], "Reinforcements inbound for [entry.spoken_name()].")
+			return
+		security_radio(team[1], "Backup on station at [get_area_name(landed, TRUE)]. Moving on [entry.spoken_name()][entry.last_seen_turf ? ", last seen in [get_area_name(entry.last_seen_turf, TRUE)]" : ""].")
 
 /// Someone with four stars or more sat still off the station for too long. Two enforcers come for them.
 /datum/controller/subsystem/amas/proc/send_kill_squad(datum/amas_wanted/entry, mob/living/person)
