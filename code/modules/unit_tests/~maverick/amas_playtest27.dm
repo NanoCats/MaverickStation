@@ -218,14 +218,25 @@
 	charge.radio = new(charge)
 	RegisterSignal(charge.radio, COMSIG_RADIO_NEW_MESSAGE, PROC_REF(heard_radio))
 	TEST_ASSERT_EQUAL(charge.interact_with_atom(wall, officer), ITEM_INTERACT_SUCCESS, "The S-4 did not plant on a plain wall for an officer.")
-	TEST_ASSERT(charge.armed && charge.anchored, "The planted S-4 is not armed and stuck in place.")
-	TEST_ASSERT_EQUAL(get_turf(charge), stand, "The S-4 was not stuck to the wall from the officer's side.")
+	TEST_ASSERT(charge.armed, "The planted S-4 is not armed.")
+	TEST_ASSERT_EQUAL(charge.target, wall, "The S-4 did not stick to the wall, as C-4 would.")
+	TEST_ASSERT_NULL(charge.loc, "The planted S-4 stayed in hand or on the floor instead of on the wall.")
 	TEST_ASSERT_EQUAL(length(radio_reports), 1, "The S-4 did not report its arming on the radio once.")
 	var/list/report = radio_reports[1]
 	TEST_ASSERT_EQUAL(report[2], RADIO_CHANNEL_SECURITY, "The S-4 reported on [report[2]], not the security channel.")
 	TEST_ASSERT(findtext(report[1], "Test Officer") && findtext(report[1], "30 seconds"), "The S-4's report does not say who armed it and its timer: [report[1]]")
 	charge.detonate()
 	TEST_ASSERT(!isclosedturf(changed_spot), "The S-4 did not breach the plain wall.")
+
+	// Like C-4, it takes a reinforced wall too, and it says why it will not go on bare floor
+	var/turf/hard_wall = changed_spot.ChangeTurf(/turf/closed/wall/r_wall)
+	var/obj/item/breaching_charge/second = allocate(/obj/item/breaching_charge)
+	officer.put_in_active_hand(second)
+	TEST_ASSERT_EQUAL(second.interact_with_atom(stand, officer), ITEM_INTERACT_BLOCKING, "The S-4 said nothing when pointed at bare floor.")
+	TEST_ASSERT(!second.armed, "The S-4 armed on bare floor.")
+	TEST_ASSERT(second.plant(hard_wall, officer), "The S-4 would not go on a reinforced wall.")
+	second.detonate()
+	TEST_ASSERT(!isclosedturf(changed_spot), "The S-4 did not breach the reinforced wall, as C-4 would.")
 
 /datum/unit_test/amas_s4_handling/Destroy()
 	changed_spot?.ChangeTurf(changed_from)

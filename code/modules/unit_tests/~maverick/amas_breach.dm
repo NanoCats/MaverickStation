@@ -53,8 +53,9 @@
 	officer.body.forceMove(stand)
 	officer.work_obstruction()
 	TEST_ASSERT(officer.obstruction_work_until > world.time, "Security did not plant a charge on the wall.")
-	var/obj/item/breaching_charge/charge = locate() in stand
-	TEST_ASSERT_NOTNULL(charge, "The charge was not set down in front of the wall.")
+	var/obj/item/breaching_charge/charge = officer.planted_charge?.resolve()
+	TEST_ASSERT_NOTNULL(charge, "The charge was not stuck to the wall.")
+	TEST_ASSERT_EQUAL(charge.target, breach_spot, "The charge was stuck to something other than the wall.")
 	TEST_ASSERT_NOTEQUAL(get_turf(officer.body), stand, "The officer did not stand back from the charge.")
 	charge.detonate()
 	TEST_ASSERT(!isclosedturf(breach_spot), "The breaching charge left the plain wall standing.")

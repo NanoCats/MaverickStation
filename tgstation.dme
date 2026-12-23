@@ -10807,6 +10807,7 @@
 #include "modular_~maverick\code\modules\amas\telemetry.dm"
 #include "modular_~maverick\code\modules\amas\telemetry_interactions.dm"
 #include "modular_~maverick\code\modules\amas\transit_tubes.dm"
+#include "modular_~maverick\code\modules\amas\trapped.dm"
 #include "modular_~maverick\code\modules\amas\watchdog.dm"
 #include "modular_~maverick\code\modules\amas\workplace_safety.dm"
 #include "modular_~maverick\code\modules\amas\brains\atmospherics.dm"

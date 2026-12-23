@@ -1014,6 +1014,12 @@
  */
 /datum/amas_brain/proc/become_stranded()
 	give_ups_in_a_row = 0
+	// Shut in a room is not bad luck with routes: ask to be let out, and look again soon
+	if(check_trapped())
+		end_task()
+		stop_moving()
+		stranded_until = world.time + AMAS_TRAPPED_RETRY
+		return
 	times_stranded++
 	var/wait = min(AMAS_GIVE_UP_BACKOFF * (2 ** (times_stranded - 1)), AMAS_GIVE_UP_BACKOFF_MAX)
 	stranded_until = world.time + wait

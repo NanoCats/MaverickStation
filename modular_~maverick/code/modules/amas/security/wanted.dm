@@ -113,6 +113,8 @@
 	var/datum/record/crew/record = get_record()
 	if(record)
 		record.crimes += new /datum/crime(name = crime, details = "Reported by [reported_by].", author = "AMAS")
+	// Someone already serving time stays a prisoner on the record. A new charge used to read as security setting them free.
+	if(record && !jailed)
 		if(stars >= 2)
 			set_wanted_status(record, WANTED_ARREST, "AMAS")
 		else if(record.wanted_status == WANTED_NONE)

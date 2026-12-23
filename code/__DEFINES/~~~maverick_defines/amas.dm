@@ -684,6 +684,14 @@
 #define AMAS_CELL_PLACE_TRIES 12
 /// How long a prisoner stays down after the cuffs come off in the cell, so they cannot follow the officer out
 #define AMAS_CELL_PIN_TIME (4 SECONDS)
+/// How far from the suspect, or from us, an officer picks up what the suspect dropped during the arrest
+#define AMAS_EVIDENCE_RANGE 3
+/// How many tiles the trapped check walks before deciding the space is too big to be a trap
+#define AMAS_TRAPPED_SEARCH_TILES 600
+/// How long a unit shut in a room waits before it looks again, and asks again
+#define AMAS_TRAPPED_RETRY (30 SECONDS)
+/// How long an officer waits before giving the same kind of status report on the radio again
+#define AMAS_STATUS_RADIO_COOLDOWN (1 MINUTES)
 
 // Monsters the game runs when no ghost takes the role
 

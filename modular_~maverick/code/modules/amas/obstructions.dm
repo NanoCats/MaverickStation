@@ -33,6 +33,8 @@
 	var/list/obstruction_failed = list()
 	/// The tile we are climbing onto, while the climb takes its time
 	var/turf/climbing_onto
+	/// The last breaching charge we planted, while it counts down
+	var/datum/weakref/planted_charge
 
 /datum/amas_brain/engineering
 	obstruction_skills = AMAS_CLEAR_SHOVE | AMAS_CLEAR_DECONSTRUCT
@@ -378,7 +380,9 @@
 	var/station_part = isturf(blocker) || amas_breachable_pane(blocker)
 	if(station_part && !may_breach_walls_for(quarry))
 		return FALSE
-	charge.plant(obstruction, body, 5 SECONDS)
+	if(!charge.plant(blocker, body, 5 SECONDS))
+		return FALSE
+	planted_charge = WEAKREF(charge)
 	log_activity("Planted a breaching charge on [blocker] at [get_area_name(obstruction, TRUE)].")
 	if(station_part)
 		log_game("AMAS: [body.real_name] breached [blocker] at [AREACOORD(obstruction)] to reach [key_name(quarry)].")
@@ -487,14 +491,16 @@
 		log_game("AMAS: [worker.real_name] cleared a blocked way at [AREACOORD(spot)].")
 
 /**
- * A breaching charge: a small orange shaped charge. It knocks a hole through a plain wall, a plain window or a grille,
- * and takes apart barricades, tables, crates and the like, on one tile. It leaves reinforced walls, machines and people
- * alone, past a bang for anyone right next to it.
+ * The S-4 breaching charge: Nanotrasen's answer to C-4, and built on the same idea.
  *
- * It handles like C-4: use it in hand to set the timer, then hold it to the target for a few seconds to plant it, and it
- * counts down from there. Security carries a few. Anyone can print one once security research is in, but only a
- * security ID arms it, its interlock will not fire where the hole would let air out, and it reports every arming on
- * the security channel through its own radio.
+ * It handles like C-4. Use it in hand to set the timer, hold it to what you want gone for three seconds, and it sticks
+ * there and counts down. It goes on anything solid that C-4 would take: walls, reinforced ones included, doors,
+ * windows, grilles, machines and barricades. The blast hits what it is stuck to as hard as C-4 does, and makes a smaller
+ * bang around it.
+ *
+ * What it adds is the corporate liability: only a security ID arms it, it will not go on a person or on bare floor, its
+ * interlock will not arm where the hole would let air out, and it reports every arming on the security channel. It
+ * always clears a plain wall, a plain window, a grille or a barricade outright, so AMAS officers can count on it.
  */
 /obj/item/breaching_charge
 	name = "S-4 charge"
@@ -515,17 +521,27 @@
 	verb_yell = "beeps"
 	/// How long from planting to the blast. Set in hand, like C-4.
 	var/fuse = 10 SECONDS
-	/// The shortest and longest timer a person can set
+	/// The shortest and longest timer a person can set. C-4's shortest is 10 seconds too.
 	var/minimum_fuse = 10 SECONDS
 	var/maximum_fuse = 60 SECONDS
-	/// How long a person holds it to the target to plant it
+	/// How long a person holds it to the target to plant it, as for C-4
 	var/plant_time = 3 SECONDS
-	/// The tile the blast is aimed at. A charge on a wall or window sits on the tile in front of it.
+	/// The bang around the target: devastation, heavy, light. C-4's is 0, 0, 3.
+	var/list/boom_sizes = list(0, 0, 1)
+	/// What it is stuck to
+	var/atom/target
+	/// The tile it was stuck on, so it still goes off there if the target is gone first
 	var/turf/breach_spot
-	/// Its own radio, so the arming report goes out from where the charge is
+	/// How it shows on what it is stuck to
+	var/mutable_appearance/planted_overlay
+	/// Its own radio, so the arming report goes out from the charge
 	var/obj/item/radio/amas_security/radio
-	/// Set once planted, so it cannot be picked up or planted twice
+	/// Set once planted, so it cannot be planted twice
 	var/armed = FALSE
+
+/obj/item/breaching_charge/Initialize(mapload)
+	. = ..()
+	planted_overlay = mutable_appearance(icon, "charge_planted", HIGH_OBJ_LAYER)
 
 /obj/item/breaching_charge/examine(mob/user)
 	. = ..()
@@ -534,6 +550,7 @@
 	. += span_notice("You know what they say. If there's a sign, there's a story.")
 
 /obj/item/breaching_charge/Destroy()
+	unstick()
 	breach_spot = null
 	QDEL_NULL(radio)
 	return ..()
@@ -551,103 +568,139 @@
 	to_chat(user, span_warning(text))
 	playsound(src, 'sound/machines/buzz/buzz-sigh.ogg', 30, TRUE)
 
+/**
+ * Why the charge would not go on a thing, as a short alert and a line of chat, or null if it would.
+ * The person's access is checked apart from this, so it is not repeated here.
+ */
+/obj/item/breaching_charge/proc/why_not(atom/thing)
+	if(isliving(thing))
+		return list("not on people!", "[src]'s interlock will not arm against a person.")
+	if(isopenturf(thing))
+		return list("nothing to breach!", "[src] needs something solid to stick to: a wall, a door, a window or a machine.")
+	if(isitem(thing) || !(isclosedturf(thing) || isobj(thing)))
+		return list("nothing to breach!", "[src] needs something solid to stick to: a wall, a door, a window or a machine.")
+	var/obj/as_object = thing
+	if(istype(as_object) && !as_object.density && !as_object.anchored)
+		return list("nothing to breach!", "[src] needs something solid to stick to: a wall, a door, a window or a machine.")
+	if(thing.resistance_flags & INDESTRUCTIBLE)
+		return list("won't scratch that!", "[src] would not even scratch [thing].")
+	if(!amas_breach_opens_nothing(get_turf(thing)))
+		return list("vacuum behind it!", "[src]'s interlock refuses: the hole would let air out.")
+	return null
+
 /obj/item/breaching_charge/interact_with_atom(atom/interacting_with, mob/living/user, list/modifiers)
-	if(armed)
+	if(armed || isdead(interacting_with))
 		return NONE
 	var/turf/spot = get_turf(interacting_with)
-	if(isnull(spot) || !user.Adjacent(spot))
+	if(isnull(spot) || !user.Adjacent(interacting_with))
 		return NONE
 	// The access check comes first, so anyone without it hears why whatever they point it at
 	if(!allowed(user))
 		refuse(user, "needs security access!", "[src] flashes red: SECURITY ACCESS REQUIRED. It will not arm without a security ID.")
 		return ITEM_INTERACT_BLOCKING
-	if(isliving(interacting_with))
-		refuse(user, "not on people!", "[src]'s interlock will not arm against a person.")
-		return ITEM_INTERACT_BLOCKING
-	if(!length(amas_breach_targets(spot)))
-		refuse(user, "can't breach that!", "[src] only breaches plain walls, plain windows, grilles and barricades.")
-		return ITEM_INTERACT_BLOCKING
-	if(!amas_breach_opens_nothing(spot))
-		refuse(user, "vacuum behind it!", "[src]'s interlock refuses: the hole would let air out.")
+	var/list/refusal = why_not(interacting_with)
+	if(refusal)
+		refuse(user, refusal[1], refusal[2])
 		return ITEM_INTERACT_BLOCKING
 	to_chat(user, span_notice("You start planting [src]. The timer is set to [round(fuse / (1 SECONDS))] seconds..."))
 	if(!do_after(user, plant_time, target = interacting_with))
 		return ITEM_INTERACT_BLOCKING
 	// Things may have changed while it was held there
-	if(armed || !allowed(user) || !length(amas_breach_targets(spot)) || !amas_breach_opens_nothing(spot))
+	if(armed || QDELETED(interacting_with) || !allowed(user))
 		balloon_alert(user, "can't plant it now!")
 		return ITEM_INTERACT_BLOCKING
-	plant(spot, user)
+	refusal = why_not(interacting_with)
+	if(refusal)
+		refuse(user, refusal[1], refusal[2])
+		return ITEM_INTERACT_BLOCKING
+	if(!plant(interacting_with, user))
+		return ITEM_INTERACT_BLOCKING
 	to_chat(user, span_notice("You plant [src]. Timer counting down from [round(fuse / (1 SECONDS))]."))
 	return ITEM_INTERACT_SUCCESS
 
 /**
- * Sets the charge down at a tile and lights the fuse. A wall or window gets the charge stuck to it from the planter's
- * side. Fuse_time overrides the timer, as for AMAS officers, who plant it in one go and stand back.
+ * Sticks the charge to a thing and lights the fuse, the way C-4 does: the charge leaves the hand and shows on the
+ * target. Fuse_time overrides the timer, as for AMAS officers, who plant it in one go and stand back.
  */
-/obj/item/breaching_charge/proc/plant(turf/spot, mob/living/user, fuse_time)
+/obj/item/breaching_charge/proc/plant(atom/bomb_target, mob/living/user, fuse_time)
+	if(armed || QDELETED(bomb_target))
+		return FALSE
 	if(fuse_time)
 		fuse = fuse_time
-	armed = TRUE
-	breach_spot = spot
-	var/turf/set_on = spot
-	if(user && (isclosedturf(spot) || spot.is_blocked_turf(exclude_mobs = TRUE)))
-		set_on = get_turf(user)
+	// The report goes out while the charge is still in hand, so it has somewhere to send from
 	if(user)
+		report_arming(user, bomb_target)
 		user.temporarilyRemoveItemFromInventory(src, force = TRUE)
-		user.visible_message(span_warning("[user] plants [src] on [isclosedturf(spot) ? spot : "[get_area_name(spot)]"]!"))
-		log_bomber(user, "planted", src, "at [AREACOORD(spot)] with a [round(fuse / (1 SECONDS))] second fuse")
-	forceMove(set_on)
-	anchored = TRUE
-	if(set_on != spot)
-		var/facing = get_dir(set_on, spot)
-		pixel_x = (facing & EAST) ? 12 : ((facing & WEST) ? -12 : 0)
-		pixel_y = (facing & NORTH) ? 12 : ((facing & SOUTH) ? -12 : 0)
-	icon_state = "charge_planted"
-	playsound(src, 'sound/items/weapons/armbomb.ogg', 50, TRUE)
-	if(user)
-		report_arming(user, spot)
+		user.visible_message(span_warning("[user] plants [src] on [bomb_target]!"), span_notice("You plant [src] on [bomb_target]."))
+		log_bomber(user, "planted", src, "on [bomb_target] at [AREACOORD(bomb_target)] with a [round(fuse / (1 SECONDS))] second fuse")
+		notify_ghosts(
+			"[user.real_name] has planted \a [src] on [bomb_target] with a [round(fuse / (1 SECONDS))] second fuse!",
+			source = bomb_target,
+			header = "Breaching Charge Planted",
+			notify_flags = NOTIFY_CATEGORY_NOFLASH,
+		)
+	armed = TRUE
+	target = bomb_target
+	breach_spot = get_turf(bomb_target)
+	RegisterSignal(target, COMSIG_QDELETING, PROC_REF(target_gone))
+	moveToNullspace()
+	planted_overlay.layer = isopenturf(target) ? ABOVE_OPEN_TURF_LAYER : HIGH_OBJ_LAYER
+	target.add_overlay(planted_overlay)
+	playsound(breach_spot, 'sound/items/weapons/armbomb.ogg', 50, TRUE)
 	addtimer(CALLBACK(src, PROC_REF(detonate)), fuse)
+	return TRUE
 
-/obj/item/breaching_charge/attack_hand(mob/user, list/modifiers)
-	// A live charge stays where it was planted
-	if(armed)
-		balloon_alert(user, "it's armed!")
-		return TRUE
-	return ..()
+/// What it was stuck to went away first: it stays where it was, and goes off there
+/obj/item/breaching_charge/proc/target_gone(datum/source)
+	SIGNAL_HANDLER
+	unstick()
+
+/obj/item/breaching_charge/proc/unstick()
+	if(isnull(target))
+		return
+	UnregisterSignal(target, COMSIG_QDELETING)
+	target.cut_overlay(planted_overlay)
+	target = null
 
 /// Logs the arming with Nanotrasen: the charge beeps on the security channel what it is on, who armed it and when it goes
-/obj/item/breaching_charge/proc/report_arming(mob/living/user, turf/spot)
+/obj/item/breaching_charge/proc/report_arming(mob/living/user, atom/on)
 	// Named by the ID that armed it, worn or held
 	var/obj/item/card/id/card = user.get_idcard(hand_first = TRUE)
 	var/who = card?.registered_name || user.name
-	var/list/targets = amas_breach_targets(spot)
-	var/atom/on = length(targets) ? targets[1] : spot
 	if(QDELETED(radio))
 		radio = new(src)
-	radio.talk_into(src, "Charge planted on \the [on] by [who]. Detonation in [round(fuse / (1 SECONDS))] seconds. Please stand clear.", RADIO_CHANNEL_SECURITY)
+	radio.talk_into(src, "Charge planted on \the [on] by [who] in [get_area_name(on, TRUE)]. Detonation in [round(fuse / (1 SECONDS))] seconds. Please stand clear.", RADIO_CHANNEL_SECURITY)
 
+/**
+ * The blast. What it is stuck to takes the heavy hit C-4 gives its target, then a small bang goes off around it.
+ * A plain wall, plain window, grille or barricade on that tile always comes down. If the air around it went bad since it
+ * was planted, the interlock holds it to the bang alone.
+ */
 /obj/item/breaching_charge/proc/detonate()
-	var/turf/spot = breach_spot || get_turf(src)
+	if(QDELETED(src))
+		return
+	var/turf/spot = breach_spot || get_turf(target) || get_turf(src)
+	var/atom/stuck_to = target
+	unstick()
 	if(spot)
-		playsound(spot, 'sound/effects/explosion/explosion1.ogg', 60, TRUE)
-		new /obj/effect/temp_visual/explosion/fast(spot)
-		// The interlock: if the air around the target went bad since it was planted, it only goes bang
 		if(amas_breach_opens_nothing(spot))
 			for(var/atom/thing as anything in amas_breach_targets(spot))
+				if(thing == stuck_to)
+					stuck_to = null
 				if(iswallturf(thing))
 					var/turf/closed/wall/wall = thing
 					wall.dismantle_wall(devastated = TRUE)
 				else if(isobj(thing))
 					var/obj/blasted = thing
 					blasted.deconstruct(FALSE)
-		for(var/mob/living/person in range(1, spot))
-			person.soundbang_act(1, 0, 1, 0)
+			if(!QDELETED(stuck_to) && !ismob(stuck_to))
+				EX_ACT(stuck_to, EXPLODE_HEAVY, stuck_to)
+		explosion(spot, devastation_range = boom_sizes[1], heavy_impact_range = boom_sizes[2], light_impact_range = boom_sizes[3], explosion_cause = src)
 	qdel(src)
 
 /datum/design/breaching_charge
 	name = "S-4 Charge"
-	desc = "A safety-orange breaching charge for plain walls, windows and barricades. Only a security ID arms it."
+	desc = "A safety-orange breaching charge that handles like C-4. Only a security ID arms it."
 	build_type = PROTOLATHE
 	materials = list(/datum/material/plasma = SHEET_MATERIAL_AMOUNT, /datum/material/titanium = HALF_SHEET_MATERIAL_AMOUNT)
 	build_path = /obj/item/breaching_charge
@@ -677,7 +730,7 @@
 // Priced like the Syndicate's bag of ten C-4: 5 telecrystals, where 3 telecrystals buy a briefcase of 5000 credits
 /datum/supply_pack/security/armory/breaching_charges
 	name = "S-4 Charge Satchel"
-	desc = "Contains a satchel of ten S-4 charges for breaching plain walls, windows and barricades. Each needs security access to arm."
+	desc = "Contains a satchel of ten S-4 charges for breaching walls, doors, windows and barricades. Each needs security access to arm."
 	cost = CARGO_CRATE_VALUE * 42
 	contains = list(/obj/item/storage/backpack/satchel/eng/breaching_charges)
 	crate_name = "S-4 charge crate"

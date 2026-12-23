@@ -48,6 +48,10 @@
 	/// world.time we next check whether to put our weapons away
 	var/next_holster_check = 0
 
+/datum/amas_brain/security
+	/// When we may next give each kind of status report on the radio, keyed by kind and person
+	var/list/status_said_at = list()
+
 /// The security cyborg runs on its cell, so it recharges itself rather than its gun
 /datum/amas_brain/security/unit
 	name = "Security unit"
@@ -149,6 +153,24 @@
 	arrest.set_suspect(suspect)
 	give_task(arrest)
 	body.say(halt_line(suspect), forced = "AMAS security")
+	status_radio("pursuit [REF(suspect)]", "[amas_status_name(suspect, wanted_for(suspect))] spotted in [get_area_name(suspect, TRUE)]. Moving in.")
+
+/**
+ * Tells the rest of security what we are doing, the way an officer keeps dispatch posted: who we are after, who we have
+ * in custody, who got away. Each kind of report waits a while before it repeats, so a chase is not a wall of radio.
+ */
+/datum/amas_brain/security/proc/status_radio(key, message, cooldown = AMAS_STATUS_RADIO_COOLDOWN)
+	if(status_said_at[key] > world.time)
+		return FALSE
+	status_said_at[key] = world.time + cooldown
+	SSamas.security_radio(body, message)
+	return TRUE
+
+/// How a status report names someone: by the name on their charges, else by what we can see
+/proc/amas_status_name(mob/living/person, datum/amas_wanted/entry)
+	if(entry)
+		return entry.spoken_name()
+	return amas_seen_name(person)
 
 /// With no suspect in sight, goes after any dangerous creature we can see
 /datum/amas_brain/security/proc/check_wildlife()
@@ -542,8 +564,23 @@
 	var/datum/weakref/cell_timer_ref
 	/// Tries so far at walking the prisoner into the cell, or at walking out of it
 	var/cell_tries = 0
+	/// What the suspect dropped while we were after them, as weakrefs: picked up as evidence once they are cuffed
+	var/list/dropped_by_suspect = list()
+	/// Evidence we picked up off the floor and carry to the brig, as weakrefs
+	var/list/seized = list()
 
 /datum/amas_task/arrest/Destroy()
+	var/mob/living/suspect = get_suspect()
+	if(suspect)
+		UnregisterSignal(suspect, COMSIG_MOB_DROPPED_ITEM)
+	// Anything we still carry for the brig is put down where we are, not kept in our pockets
+	var/turf/here = get_turf(brain?.body)
+	for(var/datum/weakref/item_ref as anything in seized)
+		var/obj/item/item = item_ref.resolve()
+		if(item && here && item.loc == brain.body)
+			item.forceMove(here)
+	dropped_by_suspect = null
+	seized = null
 	suspect_ref = null
 	entry_ref = null
 	cell_turf = null
@@ -554,7 +591,11 @@
 	return FALSE
 
 /datum/amas_task/arrest/proc/set_suspect(mob/living/suspect)
+	var/mob/living/old_suspect = get_suspect()
+	if(old_suspect)
+		UnregisterSignal(old_suspect, COMSIG_MOB_DROPPED_ITEM)
 	suspect_ref = WEAKREF(suspect)
+	RegisterSignal(suspect, COMSIG_MOB_DROPPED_ITEM, PROC_REF(suspect_dropped))
 	target = suspect
 	last_seen_at = world.time
 	var/datum/amas_wanted/entry = brain.wanted_for(suspect)
@@ -562,6 +603,55 @@
 
 /datum/amas_task/arrest/proc/get_suspect()
 	return suspect_ref?.resolve()
+
+/// The suspect let go of something while we were after them: a gun knocked from their hand, or a bag thrown down
+/datum/amas_task/arrest/proc/suspect_dropped(mob/living/source, obj/item/item)
+	SIGNAL_HANDLER
+	dropped_by_suspect[WEAKREF(item)] = TRUE
+
+/**
+ * Once they are cuffed, we pick up what they dropped nearby, the way an officer bags a dropped gun before walking off.
+ * Contraband and weapons always come along. Anything else they dropped right beside them comes too, so their things
+ * end up in the brig with them and not on the floor where they were caught.
+ */
+/datum/amas_task/arrest/proc/collect_evidence(mob/living/worker, mob/living/suspect)
+	var/picked = 0
+	for(var/datum/weakref/item_ref as anything in dropped_by_suspect)
+		var/obj/item/item = item_ref.resolve()
+		if(QDELETED(item) || !isturf(item.loc) || item.anchored || item.z != worker.z)
+			continue
+		var/distance = get_dist(item, suspect)
+		if(distance > AMAS_EVIDENCE_RANGE && get_dist(item, worker) > AMAS_EVIDENCE_RANGE)
+			continue
+		if(distance > 1 && !amas_is_contraband(item, suspect))
+			continue
+		item.forceMove(worker)
+		seized += WEAKREF(item)
+		picked++
+	dropped_by_suspect.Cut()
+	if(picked)
+		worker.visible_message(span_notice("[worker] picks up [picked == 1 ? "something" : "[picked] things"] [suspect] dropped."))
+		brain.log_activity("Picked up [picked] [picked == 1 ? "thing" : "things"] [suspect] dropped, for evidence.")
+
+/// Puts what we picked up into the evidence locker, or the brig locker for what is not contraband. Returns how many went in.
+/datum/amas_task/arrest/proc/hand_in_evidence(mob/living/worker, mob/living/prisoner, datum/amas_wanted/entry)
+	var/count = 0
+	var/turf/here = get_turf(worker)
+	var/obj/structure/closet/evidence = amas_evidence_locker(here)
+	var/obj/structure/closet/locker = entry?.belongings_locker_ref?.resolve()
+	for(var/datum/weakref/item_ref as anything in seized)
+		var/obj/item/item = item_ref.resolve()
+		if(QDELETED(item) || item.loc != worker)
+			continue
+		if(amas_is_contraband(item, prisoner) || isnull(locker))
+			if(evidence?.opened)
+				evidence.close()
+			item.forceMove(evidence || here)
+		else
+			item.forceMove(locker)
+		count++
+	seized.Cut()
+	return count
 
 /// The charges, even if the suspect changed clothes or hid their face on the way
 /datum/amas_task/arrest/proc/get_entry()
@@ -593,6 +683,7 @@
 			stage = ARREST_SUBDUE
 			target = suspect
 			officer.body.stop_pulling()
+			officer.status_radio("free [REF(suspect)]", "[amas_status_name(suspect, entry)] broke free in [get_area_name(suspect, TRUE)]!")
 			return TRUE
 		// We lost hold of them on the way: go back and pick them up
 		if(officer.body.pulling != prisoner && target != prisoner)
@@ -603,6 +694,7 @@
 		entry?.seen(suspect)
 	else if(world.time - last_seen_at > AMAS_PURSUIT_MEMORY)
 		officer.log_activity("Lost sight of [suspect].")
+		officer.status_radio("lost [REF(suspect)]", "Lost sight of [amas_status_name(suspect, entry)] near [get_area_name(entry?.last_seen_turf || suspect, TRUE)]. Searching.")
 		return FALSE
 	if(entry?.jailed)
 		return FALSE
@@ -747,7 +839,9 @@
 	var/datum/amas_brain/security/officer = brain
 	var/mob/living/suspect = get_suspect()
 	var/datum/amas_wanted/entry = get_entry()
-	var/permanent = !entry || entry.stars >= AMAS_STARS_LETHAL
+	collect_evidence(worker, suspect)
+	// Someone we only have on attacking us, with no charges filed, still gets a timed cell, not the permanent brig
+	var/permanent = entry && entry.stars >= AMAS_STARS_LETHAL
 	var/obj/machinery/status_display/door_timer/timer
 	if(!permanent)
 		timer = amas_free_brig_cell(worker)
@@ -760,6 +854,7 @@
 	if(isnull(cell_turf))
 		officer.log_activity("No brig cell free for [suspect]. Letting them go with the charges standing.")
 		worker.say("No cells free. Consider yourself warned.", forced = "AMAS security")
+		officer.status_radio("nocell", "No brig cell free. Releasing [amas_status_name(suspect, entry)] with the charges standing.")
 		entry?.active = FALSE
 		officer.finish_task()
 		return
@@ -768,6 +863,7 @@
 	worker.start_pulling(suspect)
 	worker.say(officer.amas_line("arrest"), forced = "AMAS security")
 	officer.set_doing("Taking [suspect] to [timer ? timer.name : "the permanent brig"] ([officer.get_reason()])")
+	officer.status_radio("custody [REF(suspect)]", "[amas_status_name(suspect, entry)] in custody in [get_area_name(suspect, TRUE)]. Bringing them to [timer ? timer.name : "the permanent brig"].", 2 MINUTES)
 
 /datum/amas_task/arrest/proc/jail(mob/living/worker)
 	var/datum/amas_brain/security/officer = brain
@@ -779,7 +875,14 @@
 	var/obj/machinery/status_display/door_timer/timer = cell_timer_ref?.resolve()
 	// Booking: contraband to evidence, the rest of their things to a brig locker. The permanent brig gets prison clothes.
 	var/booked = amas_book_prisoner(prisoner, timer, cell_turf, entry, prison_clothes = isnull(timer))
+	var/handed_in = hand_in_evidence(worker, prisoner, entry)
+	if(handed_in)
+		booked = "[booked ? "[booked], " : ""][handed_in] picked up at the arrest"
 	entry?.identify(prisoner)
+	// Booking settles it: nobody holds a grudge against someone in a cell, or they would be cuffed and booked again
+	for(var/datum/amas_brain/unit as anything in SSamas.all_brains())
+		unit.hostile_until -= WEAKREF(prisoner)
+		unit.grievances -= WEAKREF(prisoner)
 	// Whatever they still wear after booking was seen and dealt with, so it does not set off another sighting
 	SSamas.pardon_threats(prisoner)
 	prisoner.uncuff()
@@ -829,18 +932,34 @@
 			return "leaving [suspect]'s cell"
 	return "going after [suspect ? suspect : "a suspect"]"
 
-/// A powered brig cell timer that is not running, closest to the officer, or null
+/**
+ * A powered brig cell timer that is not running, or null. Prisoners go to the main brig, where the evidence and the
+ * brig lockers are and where the warden keeps an eye on them. A department's security post holding cell is only used
+ * when the main brig has no free cell, so a prisoner's things never end up in a different wing from the prisoner.
+ */
 /proc/amas_free_brig_cell(mob/living/officer)
 	var/obj/machinery/status_display/door_timer/best
+	var/best_rank
 	for(var/obj/machinery/status_display/door_timer/timer as anything in SSmachines.get_machines_by_type(/obj/machinery/status_display/door_timer))
 		if(timer.z != officer.z || timer.timing || (timer.machine_stat & (NOPOWER|BROKEN)))
 			continue
 		var/turf/inside = amas_cell_inside(timer)
 		if(isnull(inside) || (locate(/mob/living/carbon) in inside))
 			continue
-		if(isnull(best) || get_dist(officer, timer) < get_dist(officer, best))
+		var/rank = amas_brig_cell_rank(timer)
+		if(isnull(best) || rank < best_rank || (rank == best_rank && get_dist(officer, timer) < get_dist(officer, best)))
 			best = timer
+			best_rank = rank
 	return best
+
+/// How much we would rather use a cell: 1 in the main brig, 2 elsewhere in security, 3 at a department's security post
+/proc/amas_brig_cell_rank(obj/machinery/status_display/door_timer/timer)
+	var/area/place = get_area(timer)
+	if(istype(place, /area/station/security/brig))
+		return 1
+	if(istype(place, /area/station/security/checkpoint) || !istype(place, /area/station/security))
+		return 3
+	return 2
 
 /// The turf inside a timer's cell: across its window door, on the side away from the timer
 /proc/amas_cell_inside(obj/machinery/status_display/door_timer/timer)
