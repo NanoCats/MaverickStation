@@ -14,6 +14,11 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-14 relocate-airs-null No null.air runtimes when exploded atmos parts release gas
+Done: two one-line `MAVERICK EDIT`s. `relocate_airs()` on atmos components (components_base.dm) and on machine gas connectors (machine_connector.dm) now let their gas out into the room when the pipenet was already torn down, instead of reading `.air` from a null pipenet. That happened after explosions, when neighbouring pipes go first.
+Checked: unit test `relocate_airs_torn_pipenet` gives a pump a neighbour with no pipenet and checks the gas reaches the room. Ticked file enforcement passes.
+Not checked: the fix has not been seen in game after an engine explosion.
+Decisions: an upstream edit instead of an override, because the fix is one condition inside a longer proc.
 ## 2026-12-14 startup-warnings Quiet two false startup warnings
 Done: the "No /obj/docking_port/mobile/arrivals placed on the map!" mapping warning no longer fires when the Interlink arrivals relay (`/obj/docking_port/mobile/arrivals_skyrat`) exists, which is how every map here handles arrivals. `config/maps.txt` comments out `eventmap`, an upstream server-only map that this repo does not ship.
 Checked: no station map places the stock arrivals port, so the warning fired on every map, not only Delta. SSshuttle initializes after SSatoms, so the relay is registered before the check.
