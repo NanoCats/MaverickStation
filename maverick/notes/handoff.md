@@ -14,6 +14,11 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-23 claude/project-thread-di9g8o BYOND 516.1694 test
+Done: pin moved to 516.1694 (guard still allows 516.1692). Docs and known-issues updated.
+Checked: full CI green on 516.1694. Headless Metastation rounds (harness at 69c5d822): the playtest branch on 1693 and on 1694 has 38 null keys in `global.vars`, and with the guards stripped the server never finishes starting on either version. With Codex's guards, playtest on 1694 ran clean (142 of 147 energy guns cycled 10 times, no bad index). PR 147 on 1694 has no null keys and ran clean. So 1694 is safe, but it does not fix the null keys, and the guards must stay.
+Not checked: a local compile or a live round with a player connected.
+
 ## 2026-12-20 claude/project-thread-di9g8o BYOND 516.1693
 Done: pin moved to 516.1693 in `dependencies.sh` and `.tgs.yml`, docs updated. The version guard still allows 516.1692, which also passed.
 Checked: full CI green on 516.1693 (two jobs needed one rerun after GitHub's runner hung installing system packages, before BYOND ran). The headless Metastation soak (harness at 78c13c28) matched master on 516.1689: 140 of 145 energy guns cycled 10 times, clean exit, same 4 config runtimes.
