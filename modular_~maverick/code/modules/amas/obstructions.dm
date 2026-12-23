@@ -378,7 +378,7 @@
 	var/station_part = isturf(blocker) || amas_breachable_pane(blocker)
 	if(station_part && !may_breach_walls_for(quarry))
 		return FALSE
-	charge.plant(obstruction, body)
+	charge.plant(obstruction, body, 5 SECONDS)
 	log_activity("Planted a breaching charge on [blocker] at [get_area_name(obstruction, TRUE)].")
 	if(station_part)
 		log_game("AMAS: [body.real_name] breached [blocker] at [AREACOORD(obstruction)] to reach [key_name(quarry)].")
@@ -491,8 +491,10 @@
  * and takes apart barricades, tables, crates and the like, on one tile. It leaves reinforced walls, machines and people
  * alone, past a bang for anyone right next to it.
  *
- * Security carries a few. Anyone can print one once security research is in, but only a security ID arms it, and its
- * interlock will not fire where the hole would let air out.
+ * It handles like C-4: use it in hand to set the timer, then hold it to the target for a few seconds to plant it, and it
+ * counts down from there. Security carries a few. Anyone can print one once security research is in, but only a
+ * security ID arms it, its interlock will not fire where the hole would let air out, and it reports every arming on
+ * the security channel through its own radio.
  */
 /obj/item/breaching_charge
 	name = "S-4 charge"
@@ -503,50 +505,98 @@
 	lefthand_file = 'modular_~maverick/icons/mob/inhands/weapons/breaching_charge_lefthand.dmi'
 	righthand_file = 'modular_~maverick/icons/mob/inhands/weapons/breaching_charge_righthand.dmi'
 	w_class = WEIGHT_CLASS_NORMAL
+	// Clicking something with it plants it or says why not, it never just thumps the wall
+	item_flags = NOBLUDGEON
 	req_access = list(ACCESS_SECURITY)
 	custom_materials = list(/datum/material/plasma = SHEET_MATERIAL_AMOUNT, /datum/material/titanium = HALF_SHEET_MATERIAL_AMOUNT)
 	verb_say = "beeps"
 	verb_ask = "beeps"
 	verb_exclaim = "beeps"
 	verb_yell = "beeps"
-	/// How long from planting to the blast
-	var/fuse = 5 SECONDS
+	/// How long from planting to the blast. Set in hand, like C-4.
+	var/fuse = 10 SECONDS
+	/// The shortest and longest timer a person can set
+	var/minimum_fuse = 10 SECONDS
+	var/maximum_fuse = 60 SECONDS
+	/// How long a person holds it to the target to plant it
+	var/plant_time = 3 SECONDS
 	/// The tile the blast is aimed at. A charge on a wall or window sits on the tile in front of it.
 	var/turf/breach_spot
+	/// Its own radio, so the arming report goes out from where the charge is
+	var/obj/item/radio/amas_security/radio
+	/// Set once planted, so it cannot be picked up or planted twice
+	var/armed = FALSE
 
 /obj/item/breaching_charge/examine(mob/user)
 	. = ..()
+	. += span_notice("Its timer is set to [round(fuse / (1 SECONDS))] seconds. Use it in hand to change it.")
 	. += span_notice("A conspicuous sticker depicts a table contained within a not allowed symbol.")
 	. += span_notice("You know what they say. If there's a sign, there's a story.")
 
 /obj/item/breaching_charge/Destroy()
 	breach_spot = null
+	QDEL_NULL(radio)
 	return ..()
 
+/obj/item/breaching_charge/attack_self(mob/user)
+	var/new_time = tgui_input_number(user, "Set the timer, in seconds", "S-4 Timer", round(fuse / (1 SECONDS)), round(maximum_fuse / (1 SECONDS)), round(minimum_fuse / (1 SECONDS)))
+	if(!new_time || QDELETED(user) || QDELETED(src) || armed || !user.can_perform_action(src, FORBID_TELEKINESIS_REACH))
+		return
+	fuse = clamp(new_time SECONDS, minimum_fuse, maximum_fuse)
+	to_chat(user, span_notice("Timer set for [round(fuse / (1 SECONDS))] seconds."))
+
+/// Tells the person why the charge will not go on, in chat and over the charge
+/obj/item/breaching_charge/proc/refuse(mob/user, alert, text)
+	balloon_alert(user, alert)
+	to_chat(user, span_warning(text))
+	playsound(src, 'sound/machines/buzz/buzz-sigh.ogg', 30, TRUE)
+
 /obj/item/breaching_charge/interact_with_atom(atom/interacting_with, mob/living/user, list/modifiers)
-	var/turf/spot = get_turf(interacting_with)
-	if(isnull(spot) || !user.Adjacent(spot) || !length(amas_breach_targets(spot)))
+	if(armed)
 		return NONE
+	var/turf/spot = get_turf(interacting_with)
+	if(isnull(spot) || !user.Adjacent(spot))
+		return NONE
+	// The access check comes first, so anyone without it hears why whatever they point it at
 	if(!allowed(user))
-		balloon_alert(user, "needs security access!")
+		refuse(user, "needs security access!", "[src] flashes red: SECURITY ACCESS REQUIRED. It will not arm without a security ID.")
+		return ITEM_INTERACT_BLOCKING
+	if(isliving(interacting_with))
+		refuse(user, "not on people!", "[src]'s interlock will not arm against a person.")
+		return ITEM_INTERACT_BLOCKING
+	if(!length(amas_breach_targets(spot)))
+		refuse(user, "can't breach that!", "[src] only breaches plain walls, plain windows, grilles and barricades.")
 		return ITEM_INTERACT_BLOCKING
 	if(!amas_breach_opens_nothing(spot))
-		balloon_alert(user, "vacuum behind it!")
+		refuse(user, "vacuum behind it!", "[src]'s interlock refuses: the hole would let air out.")
+		return ITEM_INTERACT_BLOCKING
+	to_chat(user, span_notice("You start planting [src]. The timer is set to [round(fuse / (1 SECONDS))] seconds..."))
+	if(!do_after(user, plant_time, target = interacting_with))
+		return ITEM_INTERACT_BLOCKING
+	// Things may have changed while it was held there
+	if(armed || !allowed(user) || !length(amas_breach_targets(spot)) || !amas_breach_opens_nothing(spot))
+		balloon_alert(user, "can't plant it now!")
 		return ITEM_INTERACT_BLOCKING
 	plant(spot, user)
+	to_chat(user, span_notice("You plant [src]. Timer counting down from [round(fuse / (1 SECONDS))]."))
 	return ITEM_INTERACT_SUCCESS
 
-/// Sets the charge down at a tile and lights the fuse. A wall or window gets the charge stuck to it from the planter's side.
-/obj/item/breaching_charge/proc/plant(turf/spot, mob/living/user)
+/**
+ * Sets the charge down at a tile and lights the fuse. A wall or window gets the charge stuck to it from the planter's
+ * side. Fuse_time overrides the timer, as for AMAS officers, who plant it in one go and stand back.
+ */
+/obj/item/breaching_charge/proc/plant(turf/spot, mob/living/user, fuse_time)
+	if(fuse_time)
+		fuse = fuse_time
+	armed = TRUE
 	breach_spot = spot
 	var/turf/set_on = spot
 	if(user && (isclosedturf(spot) || spot.is_blocked_turf(exclude_mobs = TRUE)))
 		set_on = get_turf(user)
 	if(user)
-		user.temporarilyRemoveItemFromInventory(src)
+		user.temporarilyRemoveItemFromInventory(src, force = TRUE)
 		user.visible_message(span_warning("[user] plants [src] on [isclosedturf(spot) ? spot : "[get_area_name(spot)]"]!"))
-		log_bomber(user, "planted", src, "at [AREACOORD(spot)]")
-		report_arming(user, spot)
+		log_bomber(user, "planted", src, "at [AREACOORD(spot)] with a [round(fuse / (1 SECONDS))] second fuse")
 	forceMove(set_on)
 	anchored = TRUE
 	if(set_on != spot)
@@ -555,7 +605,16 @@
 		pixel_y = (facing & NORTH) ? 12 : ((facing & SOUTH) ? -12 : 0)
 	icon_state = "charge_planted"
 	playsound(src, 'sound/items/weapons/armbomb.ogg', 50, TRUE)
+	if(user)
+		report_arming(user, spot)
 	addtimer(CALLBACK(src, PROC_REF(detonate)), fuse)
+
+/obj/item/breaching_charge/attack_hand(mob/user, list/modifiers)
+	// A live charge stays where it was planted
+	if(armed)
+		balloon_alert(user, "it's armed!")
+		return TRUE
+	return ..()
 
 /// Logs the arming with Nanotrasen: the charge beeps on the security channel what it is on, who armed it and when it goes
 /obj/item/breaching_charge/proc/report_arming(mob/living/user, turf/spot)
@@ -565,7 +624,9 @@
 		who = person.get_authentification_name()
 	var/list/targets = amas_breach_targets(spot)
 	var/atom/on = length(targets) ? targets[1] : spot
-	SSamas.security_radio(src, "Charge planted on \the [on] by [who]. Detonation in [round(fuse / (1 SECONDS))] seconds. Please stand clear.")
+	if(QDELETED(radio))
+		radio = new(src)
+	radio.talk_into(src, "Charge planted on \the [on] by [who]. Detonation in [round(fuse / (1 SECONDS))] seconds. Please stand clear.", RADIO_CHANNEL_SECURITY)
 
 /obj/item/breaching_charge/proc/detonate()
 	var/turf/spot = breach_spot || get_turf(src)

@@ -172,3 +172,61 @@
 	silo.materials.use_amount_mat(silo.materials.get_material_amount(iron) - iron_before, iron)
 	if(had_bluespace)
 		silo.materials.insert_amount_mat(had_bluespace, bluespace)
+
+/**
+ * The S-4 in a person's hands, like C-4: without security access it says so whatever it is pointed at, it refuses
+ * people and things it cannot breach out loud, and with access it is held to a plain wall, planted with its timer and
+ * reports the arming on the security channel through its own radio.
+ */
+/datum/unit_test/amas_s4_handling
+	var/turf/changed_spot
+	var/changed_from
+	var/list/radio_reports = list()
+
+/datum/unit_test/amas_s4_handling/proc/heard_radio(datum/source, atom/movable/talker, message, channel)
+	SIGNAL_HANDLER
+	radio_reports += list(list(message, channel))
+
+/datum/unit_test/amas_s4_handling/Run()
+	var/turf/stand = run_loc_floor_bottom_left
+	changed_spot = locate(stand.x + 1, stand.y, stand.z)
+	changed_from = changed_spot.type
+	var/turf/wall = changed_spot.ChangeTurf(/turf/closed/wall)
+
+	var/mob/living/carbon/human/consistent/stranger = allocate(/mob/living/carbon/human/consistent, stand)
+	var/obj/item/breaching_charge/charge = allocate(/obj/item/breaching_charge)
+	stranger.put_in_active_hand(charge)
+	var/result = charge.interact_with_atom(wall, stranger)
+	TEST_ASSERT_EQUAL(result, ITEM_INTERACT_BLOCKING, "Without security access, the S-4 did not answer at all.")
+	TEST_ASSERT(!charge.armed, "The S-4 armed for someone without security access.")
+	qdel(stranger)
+
+	var/mob/living/carbon/human/consistent/officer = allocate(/mob/living/carbon/human/consistent, stand)
+	var/obj/item/card/id/advanced/card = allocate(/obj/item/card/id/advanced)
+	card.access = list(ACCESS_SECURITY)
+	card.registered_name = "Test Officer"
+	officer.equip_to_slot_if_possible(card, ITEM_SLOT_ID)
+	officer.put_in_active_hand(charge)
+	TEST_ASSERT(charge.allowed(officer), "The test officer's ID does not arm the S-4.")
+	var/mob/living/carbon/human/consistent/bystander = allocate(/mob/living/carbon/human/consistent, locate(stand.x, stand.y + 1, stand.z))
+	TEST_ASSERT_EQUAL(charge.interact_with_atom(bystander, officer), ITEM_INTERACT_BLOCKING, "The S-4 said nothing when pointed at a person.")
+	TEST_ASSERT(!charge.armed, "The S-4 armed against a person.")
+	qdel(bystander)
+
+	charge.fuse = 30 SECONDS
+	charge.radio = new(charge)
+	RegisterSignal(charge.radio, COMSIG_RADIO_NEW_MESSAGE, PROC_REF(heard_radio))
+	TEST_ASSERT_EQUAL(charge.interact_with_atom(wall, officer), ITEM_INTERACT_SUCCESS, "The S-4 did not plant on a plain wall for an officer.")
+	TEST_ASSERT(charge.armed && charge.anchored, "The planted S-4 is not armed and stuck in place.")
+	TEST_ASSERT_EQUAL(get_turf(charge), stand, "The S-4 was not stuck to the wall from the officer's side.")
+	TEST_ASSERT_EQUAL(length(radio_reports), 1, "The S-4 did not report its arming on the radio once.")
+	var/list/report = radio_reports[1]
+	TEST_ASSERT_EQUAL(report[2], RADIO_CHANNEL_SECURITY, "The S-4 reported on [report[2]], not the security channel.")
+	TEST_ASSERT(findtext(report[1], "Test Officer") && findtext(report[1], "30 seconds"), "The S-4's report does not say who armed it and its timer: [report[1]]")
+	charge.detonate()
+	TEST_ASSERT(!isclosedturf(changed_spot), "The S-4 did not breach the plain wall.")
+
+/datum/unit_test/amas_s4_handling/Destroy()
+	changed_spot?.ChangeTurf(changed_from)
+	changed_spot = null
+	return ..()
