@@ -284,3 +284,80 @@
 		TEST_ASSERT(turn_in.carrying, "An officer carrying evidence went looking for more instead of turning it in.")
 	qdel(turn_in)
 	amas_test_reset_wanted()
+
+/**
+ * The strike shuttle seats as many as it can carry. Seats under wall lockers count, a team opens its own shuttle's doors
+ * (the CentCom bridge door on the Monarch included) with the key it carries and no CentCom access, everyone rides in a seat
+ * or on floor they can walk out from, and nobody is left where they cannot. Then every member walks off.
+ */
+/datum/unit_test/amas_strike_shuttle_capacity
+
+/datum/unit_test/amas_strike_shuttle_capacity/Run()
+	var/obj/docking_port/stationary/dock = SSshuttle.getDock(AMAS_STRIKE_SHUTTLE_DOCK)
+	if(isnull(dock) || dock.get_docked())
+		TEST_NOTICE(src, "No free ferry dock on this map, so the strike shuttle capacity was not checked.")
+		return
+	var/datum/amas_strike_shuttle/run = SSamas.build_strike_shuttle()
+	TEST_ASSERT(run, "No strike shuttle was built.")
+	TEST_ASSERT(run.total_seats > 0, "The strike shuttle has no seats.")
+	var/list/zone = run.open_zone()
+	var/list/turfs = run.shuttle_turfs()
+	for(var/turf/spot as anything in turfs)
+		var/obj/structure/chair/seat = locate() in spot
+		var/obj/structure/closet/locker = locate() in spot
+		if(seat && locker?.wall_mounted)
+			TEST_ASSERT(zone[spot], "A seat under a wall locker at [spot.x],[spot.y] counts as out of reach.")
+	var/key_seats = length(run.free_seats())
+	if(findtext(run.template_id, "ferry_skyrat"))
+		TEST_ASSERT_EQUAL(key_seats, run.total_seats, "Only [key_seats] of the Monarch's [run.total_seats] seats can be used by a team with the shuttle's key.")
+
+	var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(amas_test_person(run_loc_floor_bottom_left, "Capacity Target"))
+	// Station officers first: no CentCom access, only the key
+	run.board_team(entry, AMAS_REINFORCEMENT_COUNT, /datum/amas_brain/security/reinforcement, AMAS_MAXTAC_SQUAD_ROLES)
+	for(var/mob/living/member as anything in run.crew_bodies())
+		TEST_ASSERT(!(ACCESS_CENT_GENERAL in amas_carried_access(member)), "A station officer sent as backup was given CentCom access.")
+	TEST_ASSERT_EQUAL(run.usable_seats, key_seats, "A station officer could use fewer seats than the shuttle's key opens.")
+	run.board_team(entry, AMAS_ENFORCER_TEAM_SIZE, /datum/amas_brain/security/enforcer, AMAS_MAXTAC_SQUAD_ROLES)
+	run.board_team(entry, AMAS_ENFORCER_TEAM_SIZE, /datum/amas_brain/security/enforcer, AMAS_MAXTAC_SQUAD_ROLES)
+	var/list/crew = run.crew_bodies()
+	for(var/mob/living/member as anything in crew)
+		allocated += member
+	var/sent = AMAS_REINFORCEMENT_COUNT + AMAS_ENFORCER_TEAM_SIZE * 2
+	TEST_ASSERT_EQUAL(length(crew) + run.podded, sent, "Members went missing while boarding: [run.report()]")
+	TEST_ASSERT_EQUAL(run.assigned_seats, min(key_seats, sent), "Members rode standing with seats free: [run.report()]")
+	for(var/mob/living/member as anything in crew)
+		TEST_ASSERT(run.open_zone(member)[get_turf(member)], "[member] rode in where they could not walk out from.")
+	TEST_NOTICE(src, "Strike shuttle: [run.report()]")
+
+	// Docked: everyone walks out through the doors with what they carry, and steps off
+	run.state = AMAS_STRIKE_DOCKED
+	run.deploy_all()
+	var/list/exits = run.exits()
+	TEST_ASSERT(length(exits), "The strike shuttle has no way off.")
+	for(var/mob/living/member as anything in crew)
+		var/datum/amas_brain/brain = SSamas.brain_of(member)
+		brain.paused = TRUE
+		var/turf/exit = get_closest_atom(/turf, exits, member)
+		var/list/path = get_path_to(member, exit, 30, access = amas_carried_access(member), simulated_only = FALSE)
+		if(get_turf(member) != exit)
+			TEST_ASSERT(length(path), "[member] finds no way from [get_turf(member)] to the shuttle's airlock.")
+		for(var/turf/next as anything in path)
+			for(var/obj/machinery/door/door in get_turf(member))
+				if(door.density && istype(door, /obj/machinery/door/window) && door.dir == get_dir(member, next))
+					TEST_ASSERT(door.allowed(member), "[door] on [member]'s way out does not open for them.")
+					door.open(BYPASS_DOOR_CHECKS)
+			for(var/obj/machinery/door/door in next)
+				if(door.density)
+					TEST_ASSERT(door.allowed(member), "[door] on [member]'s way out does not open for them.")
+					door.open(BYPASS_DOOR_CHECKS)
+			member.Move(next, get_dir(member, next))
+		TEST_ASSERT_EQUAL(get_turf(member), exit, "[member] could not walk to the airlock.")
+		for(var/dir in GLOB.cardinals)
+			var/turf/outside = get_step(exit, dir)
+			if(outside && !(outside in turfs) && !isclosedturf(outside))
+				member.forceMove(outside)
+				break
+	run.note_disembarked()
+	TEST_ASSERT_EQUAL(length(run.disembarked), length(crew), "Not every member got off the strike shuttle: [run.report()]")
+	qdel(run)
+	amas_test_reset_wanted()

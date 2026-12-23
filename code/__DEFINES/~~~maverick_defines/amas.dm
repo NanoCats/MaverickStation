@@ -273,6 +273,8 @@
 #define AMAS_KILL_SQUAD_SIZE 2
 /// Officers sent as outside help at five stars
 #define AMAS_REINFORCEMENT_COUNT 2
+/// The access a strike team carries for the doors of its own strike shuttle, and nothing else
+#define AMAS_STRIKE_SHUTTLE_ACCESS "amas_strike_shuttle"
 
 /// MaxTac squad roles for AMAS enforcers. Each picks its kit and how it fights, and starts its name: "Mantis Ramirez".
 #define AMAS_MAXTAC_COMMANDER "Commander"

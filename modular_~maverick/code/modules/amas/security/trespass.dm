@@ -88,7 +88,7 @@
 			continue
 		if(istype(thing, /obj/structure/plasticflaps))
 			return null
-		if(thing.density && !(thing.flags_1 & ON_BORDER_1))
+		if(thing.density && !(thing.flags_1 & ON_BORDER_1) && !amas_wall_mounted(thing))
 			return null
 	return length(locked) ? locked : TRUE
 
@@ -111,9 +111,16 @@
 			if(!istype(door, /obj/machinery/door/window) && !istype(door, /obj/machinery/door/firedoor) && door.requires_access())
 				return FALSE
 			continue
-		if(thing.density && !(thing.flags_1 & ON_BORDER_1))
+		if(thing.density && !(thing.flags_1 & ON_BORDER_1) && !amas_wall_mounted(thing))
 			return FALSE
 	return TRUE
+
+/// A closet hung on the wall, that anyone walks under
+/proc/amas_wall_mounted(obj/thing)
+	if(!istype(thing, /obj/structure/closet))
+		return FALSE
+	var/obj/structure/closet/box = thing
+	return box.wall_mounted
 
 /// Walks out from the hallways and maintenance through every way that wants no access, and marks each area it reaches public
 /datum/controller/subsystem/amas/proc/find_public_areas()

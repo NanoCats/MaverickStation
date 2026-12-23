@@ -11,6 +11,16 @@
 	return ..()
 
 /**
+ * A wall-mounted closet hangs on the wall over the floor, and anyone walks across that floor (see the closet's
+ * CanAllowThrough). It is still dense, so the pathfinder treated the tile as a wall. On shuttles that put lockers over
+ * seats, units planned no route to or from those seats.
+ */
+/obj/structure/closet/CanAStarPass(to_dir, datum/can_pass_info/pass_info)
+	if(wall_mounted)
+		return TRUE
+	return ..()
+
+/**
  * A welded airlock does not open for anyone, but the pathfinder let anyone with access plan a route through it.
  * Units then walked into the weld over and over in maintenance. Paths now go around welded airlocks.
  */

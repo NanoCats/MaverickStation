@@ -57,6 +57,20 @@
 	var/list/warned = list()
 	/// Teams that boarded on the way in, as lists of the team and what to do once they are on the ground
 	var/list/arrivals = list()
+	/// The ferry template it was built from
+	var/template_id
+	/// Every seat aboard, reachable or not
+	var/total_seats = 0
+	/// Seats the team could walk out from, with their own access, when the first member boarded
+	var/usable_seats = 0
+	/// Members strapped into a seat
+	var/assigned_seats = 0
+	/// Members who rode in standing, with the seats taken
+	var/standing = 0
+	/// Members with no room aboard, who podded in instead
+	var/podded = 0
+	/// Members who walked off the shuttle after it docked, as weakrefs
+	var/list/datum/weakref/disembarked = list()
 
 /datum/amas_strike_shuttle/Destroy()
 	STOP_PROCESSING(SSprocessing, src)
@@ -89,47 +103,58 @@
 	return spot && (spot in shuttle_turfs())
 
 /**
- * The part of the shuttle anyone can walk out of: every tile reachable from its outer airlocks without a door that wants
- * access. The ferry's brig sits behind a CentCom door, and station officers sent as backup have no CentCom access, so a
- * team seated in there was shut in for the whole job. Teams only sit and stand out here. The doors keep their access.
+ * The part of the shuttle someone can walk out of: every tile from which they reach an outer airlock, going through only
+ * the doors their own access opens, the way the pathfinder plans their route. A strike team carries the key to its own
+ * shuttle (AMAS_STRIKE_SHUTTLE_ACCESS), so a station officer sent as backup can use the CentCom bridge door on this copy of
+ * the ferry, and on no other door. With nobody given, the zone is worked out for the key alone.
  */
-/datum/amas_strike_shuttle/proc/open_zone()
+/datum/amas_strike_shuttle/proc/open_zone(mob/living/passenger)
 	var/list/turfs = shuttle_turfs()
 	var/list/aboard = list()
 	for(var/turf/spot as anything in turfs)
 		aboard[spot] = TRUE
+	var/datum/can_pass_info/pass_info = new(passenger, passenger ? amas_carried_access(passenger) : list(AMAS_STRIKE_SHUTTLE_ACCESS))
 	var/list/zone = list()
 	var/list/queue = list()
-	for(var/turf/spot as anything in turfs)
-		if(!(locate(/obj/machinery/door/airlock) in spot))
-			continue
-		for(var/dir in GLOB.cardinals)
-			var/turf/outside = get_step(spot, dir)
-			if(outside && !aboard[outside])
-				zone[spot] = TRUE
-				queue += spot
-				break
+	for(var/turf/spot as anything in exits())
+		zone[spot] = TRUE
+		queue += spot
 	var/index = 1
 	while(index <= length(queue))
 		var/turf/spot = queue[index]
 		index++
 		for(var/dir in GLOB.cardinals)
 			var/turf/next = get_step(spot, dir)
-			if(isnull(next) || !aboard[next] || zone[next])
+			if(isnull(next) || !aboard[next] || zone[next] || next.density)
 				continue
-			if(amas_edge(spot, next, dir) != TRUE)
+			// Walking out goes from next to spot
+			if(next.LinkBlockedWithAccess(spot, pass_info))
 				continue
 			zone[next] = TRUE
 			queue += next
 	return zone
 
-/// Seats aboard with nobody in them or standing on them, but for the one asking, that anyone can walk out from
+/// The airlock tiles on the edge of the shuttle, that lead off it
+/datum/amas_strike_shuttle/proc/exits()
+	var/list/turfs = shuttle_turfs()
+	var/list/aboard = list()
+	for(var/turf/spot as anything in turfs)
+		aboard[spot] = TRUE
+	. = list()
+	for(var/turf/spot as anything in turfs)
+		if(!(locate(/obj/machinery/door/airlock) in spot))
+			continue
+		for(var/dir in GLOB.cardinals)
+			var/turf/outside = get_step(spot, dir)
+			if(outside && !aboard[outside] && !isclosedturf(outside))
+				. += spot
+				break
+
+/// Seats aboard with nobody in them or standing on them, but for the one asking, that the one asking can walk out from
 /datum/amas_strike_shuttle/proc/free_seats(mob/living/for_whom)
 	var/list/seats = list()
-	var/list/zone = open_zone()
-	for(var/turf/spot as anything in shuttle_turfs())
-		if(length(zone) && !zone[spot])
-			continue
+	var/list/zone = open_zone(for_whom)
+	for(var/turf/spot as anything in zone)
 		var/taken = FALSE
 		for(var/mob/living/someone in spot)
 			if(someone != for_whom)
@@ -142,6 +167,13 @@
 				seats += seat
 	return seats
 
+/// Every seat aboard, reachable or not
+/datum/amas_strike_shuttle/proc/count_seats()
+	. = 0
+	for(var/turf/spot as anything in shuttle_turfs())
+		for(var/obj/structure/chair/seat in spot)
+			.++
+
 /// Sits a member down and straps them in, the way a team rides in and out (Aeri)
 /proc/amas_strap_in(mob/living/member, obj/structure/chair/seat)
 	if(QDELETED(seat) || length(seat.buckled_mobs))
@@ -150,16 +182,35 @@
 		member.forceMove(seat.loc)
 	return seat.buckle_mob(member, force = TRUE, check_loc = FALSE)
 
-/// Free floor aboard for the team to stand on
-/datum/amas_strike_shuttle/proc/free_floors()
+/// Free floor aboard for someone to stand on, that they can walk out from. Never a doorway.
+/datum/amas_strike_shuttle/proc/free_floors(mob/living/for_whom)
 	var/list/floors = list()
-	var/list/zone = open_zone()
-	for(var/turf/open/floor/spot in shuttle_turfs())
-		if(length(zone) && !zone[spot])
+	var/list/zone = open_zone(for_whom)
+	for(var/turf/open/floor/spot in zone)
+		if(locate(/obj/machinery/door) in spot)
 			continue
-		if(!spot.is_blocked_turf(exclude_mobs = FALSE))
+		if(!spot.is_blocked_turf(exclude_mobs = FALSE, source_atom = for_whom))
 			floors += spot
 	return floors
+
+/// Gives the door keys of this shuttle to whoever rides it: each door with access also opens for AMAS_STRIKE_SHUTTLE_ACCESS.
+/// A door that needs several accesses at once keeps them as they are, since an either-or list cannot say that.
+/datum/amas_strike_shuttle/proc/key_doors()
+	for(var/turf/spot as anything in shuttle_turfs())
+		for(var/obj/machinery/door/door in spot)
+			if(!door.requires_access())
+				continue
+			if(length(door.req_access) > 1 || (length(door.req_access) && length(door.req_one_access)))
+				log_game("AMAS: the [door.name] on the strike shuttle needs several accesses at once, so the team has no key for it.")
+				continue
+			var/list/either = (door.req_one_access || list()) + (door.req_access || list())
+			either |= AMAS_STRIKE_SHUTTLE_ACCESS
+			door.req_access = null
+			door.req_one_access = either
+
+/// What the strike shuttle did, for the logs and the tests
+/datum/amas_strike_shuttle/proc/report()
+	return "[template_id]: [total_seats] seats, [usable_seats] usable, [assigned_seats] assigned, [standing] standing, [podded] podded in, [length(disembarked)] of [length(crew)] walked off"
 
 /**
  * Builds a strike shuttle in a reserved patch of space, ready to fly to the station's ferry dock.
@@ -211,6 +262,7 @@
 		qdel(reservation)
 		return null
 	var/datum/amas_strike_shuttle/run = new
+	run.template_id = "[template.shuttle_id] ([template.name])"
 	run.shuttle = shuttle
 	run.dock = dock
 	run.reservation = reservation
@@ -219,6 +271,8 @@
 	for(var/turf/spot as anything in shuttle.return_turfs())
 		for(var/obj/machinery/computer/shuttle/console in spot)
 			qdel(console)
+	run.key_doors()
+	run.total_seats = run.count_seats()
 	var/obj/docking_port/stationary/amas_strike_bay/bay = new(get_turf(shuttle))
 	bay.setDir(shuttle.dir)
 	bay.width = shuttle.width
@@ -267,30 +321,62 @@
 	var/list/team = drop_team(entry, count, drop_zone, brain_type, roles)
 	on_arrival?.Invoke(team)
 
-/// Puts a team aboard. Each member waits until the shuttle docks.
+/**
+ * Puts a team aboard. Each member waits until the shuttle docks. Every member gets the key to the shuttle's doors, steps in
+ * at an airlock, and takes the nearest seat they could walk out from with their own access, or else floor they could walk
+ * out from. With neither left, the rest of the team pods into arrivals, rather than being stood where they could not leave.
+ */
 /datum/amas_strike_shuttle/proc/board_team(datum/amas_wanted/entry, count, brain_type, list/roles, datum/callback/on_arrival)
-	var/list/seats = free_seats()
-	var/list/floors = free_floors()
 	var/list/team = list()
+	var/list/turfs = shuttle_turfs()
+	var/list/doorways = exits()
+	var/turf/way_in = length(doorways) ? doorways[1] : null
+	var/left_over = 0
 	for(var/i in 1 to count)
-		var/obj/structure/chair/seat = length(seats) ? pick_n_take(seats) : null
-		var/turf/spot = seat ? get_turf(seat) : (length(floors) ? pick_n_take(floors) : pick(shuttle_turfs()))
-		floors -= spot
-		var/mob/living/carbon/human/member = SSamas.make_team_member(spot, entry, brain_type, roles[(i - 1) % length(roles) + 1])
-		if(seat)
-			amas_strap_in(member, seat)
+		if(isnull(way_in))
+			left_over = count - i + 1
+			break
+		var/mob/living/carbon/human/member = SSamas.make_team_member(way_in, entry, brain_type, roles[(i - 1) % length(roles) + 1])
+		amas_give_strike_key(member)
+		var/list/seats = free_seats(member)
+		if(!length(team) && !assigned_seats && !standing)
+			usable_seats = length(seats)
+		var/obj/structure/chair/seat = get_closest_atom(/obj/structure/chair, seats, member)
+		var/turf/spot = seat ? get_turf(seat) : null
+		if(isnull(spot))
+			var/list/floors = free_floors(member)
+			spot = length(floors) ? get_closest_atom(/turf, floors, member) : null
+		if(isnull(spot) || !(spot in turfs))
+			// No room aboard: this one and the rest go by pod
+			qdel(member)
+			left_over = count - i + 1
+			break
+		member.forceMove(spot)
+		if(seat && amas_strap_in(member, seat))
+			assigned_seats++
+		else
+			standing++
 		var/datum/amas_brain/brain = SSamas.brain_of(member)
 		brain.riding_shuttle = src
 		brain.home = dock
 		crew += WEAKREF(member)
 		team += member
-	log_game("AMAS: [count] [ispath(brain_type, /datum/amas_brain/security/enforcer) ? "enforcers" : "officers"] for [entry.name] boarded the strike shuttle.")
-	SSamas.tell_ghosts_team_sent(entry, team, brain_type, roles)
-	// A radio call from the shuttle in flight reaches nobody, so the team calls in once it is on the ground
-	if(state == AMAS_STRIKE_DOCKED)
-		radio_arrival(team, entry, on_arrival)
-	else
-		arrivals += list(list(team, entry, on_arrival))
+	if(length(team))
+		log_game("AMAS: [length(team)] [ispath(brain_type, /datum/amas_brain/security/enforcer) ? "enforcers" : "officers"] for [entry.name] boarded the strike shuttle. [report()]")
+		SSamas.tell_ghosts_team_sent(entry, team, brain_type, roles)
+		// A radio call from the shuttle in flight reaches nobody, so the team calls in once it is on the ground
+		if(state == AMAS_STRIKE_DOCKED)
+			radio_arrival(team, entry, on_arrival)
+		else
+			arrivals += list(list(team, entry, on_arrival))
+	if(left_over)
+		podded += left_over
+		var/list/rest_roles = list()
+		for(var/i in 1 to length(roles))
+			rest_roles += roles[(count - left_over + i - 1) % length(roles) + 1]
+		log_game("AMAS: no room left on the strike shuttle. [left_over] of the team for [entry.name] pod in instead. [report()]")
+		// The ones aboard make the arrival call; the podded ones only get the job
+		SSamas.pod_team_in(entry, left_over, brain_type, rest_roles, length(team) ? null : on_arrival)
 
 /// Sets off for the station
 /datum/amas_strike_shuttle/proc/launch()
@@ -320,6 +406,7 @@
 				deploy_all()
 				qdel(src)
 		if(AMAS_STRIKE_DOCKED)
+			note_disembarked()
 			if(ready_to_leave())
 				depart()
 		if(AMAS_STRIKE_OUTBOUND)
@@ -343,8 +430,15 @@
 
 /datum/amas_strike_shuttle/proc/arrive()
 	state = AMAS_STRIKE_DOCKED
-	log_game("AMAS: the strike shuttle docked at [AREACOORD(dock)].")
+	log_game("AMAS: the strike shuttle docked at [AREACOORD(dock)]. [report()]")
 	deploy_all()
+
+/// Counts each member who has walked off the shuttle since it docked
+/datum/amas_strike_shuttle/proc/note_disembarked()
+	for(var/mob/living/member in crew_bodies())
+		var/datum/weakref/member_ref = WEAKREF(member)
+		if(!(member_ref in disembarked) && !is_aboard(member) && isturf(member.loc))
+			disembarked += member_ref
 
 /// A team on the ground tells security it is here and who it is after
 /datum/amas_strike_shuttle/proc/radio_arrival(list/team, datum/amas_wanted/entry, datum/callback/on_arrival)
@@ -410,8 +504,9 @@
 		var/datum/amas_brain/brain = SSamas.brain_of(member)
 		if(!is_aboard(member) && brain?.riding_shuttle == src)
 			brain.riding_shuttle = null
+	note_disembarked()
 	state = AMAS_STRIKE_OUTBOUND
-	log_game("AMAS: the strike shuttle is leaving.")
+	log_game("AMAS: the strike shuttle is leaving. [report()]")
 	shuttle.request(bay)
 
 /// Everyone aboard, living or dead, who is not one of ours
@@ -476,11 +571,9 @@
 		set_doing("Aboard the strike shuttle, waiting to leave")
 		return TRUE
 	var/turf/seat = chair ? get_turf(chair) : null
+	// Only floor we could walk off again. With none left, we stay behind and slip away when the shuttle leaves.
 	if(isnull(seat))
-		var/list/floors = run.free_floors()
-		if(!length(floors))
-			floors = run.shuttle_turfs()
-		seat = get_closest_atom(/turf, floors, body)
+		seat = get_closest_atom(/turf, run.free_floors(body), body)
 	if(isnull(seat) || seat.z != body.z)
 		return FALSE
 	set_doing("Heading back to the strike shuttle")
@@ -567,3 +660,16 @@
 	return ..()
 
 #undef AMAS_STRIKE_SHUTTLE_TEMPLATES
+
+/// The doors of a strike shuttle open for its own team: they carry its key on their ID, and the key opens nothing else
+/proc/amas_give_strike_key(mob/living/member)
+	var/obj/item/card/id/card = member.get_idcard(hand_first = FALSE)
+	if(card)
+		card.access |= AMAS_STRIKE_SHUTTLE_ACCESS
+
+/// The access someone carries on their ID, the way the pathfinder sees it
+/proc/amas_carried_access(mob/living/someone)
+	if(iscyborg(someone))
+		return SSid_access.get_region_access_list(list(REGION_ALL_STATION))
+	var/obj/item/card/id/card = someone.get_idcard(hand_first = FALSE)
+	return card ? card.GetAccess() : list()
