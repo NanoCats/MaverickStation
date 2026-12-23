@@ -223,10 +223,12 @@
 	TEST_ASSERT_NULL(charge.why_not(stand, officer), "The S-4 refused a floor, which C-4 takes.")
 
 	// Pulled away halfway through planting: nothing armed, and the charge is still in hand
+	var/turf/away = locate(stand.x, stand.y + 1, stand.z)
+	bystander.forceMove(locate(stand.x + 1, stand.y + 1, stand.z))
 	INVOKE_ASYNC(charge, TYPE_PROC_REF(/obj/item, interact_with_atom), wall, officer)
-	sleep(1 SECONDS)
-	officer.forceMove(locate(stand.x, stand.y + 2, stand.z))
-	sleep(3 SECONDS)
+	officer.Move(away, NORTH)
+	TEST_ASSERT_EQUAL(get_turf(officer), away, "The test could not walk the officer away from the wall.")
+	sleep(4 SECONDS)
 	TEST_ASSERT(!charge.armed, "The S-4 armed though planting was interrupted.")
 	TEST_ASSERT_EQUAL(charge.loc, officer, "The S-4 left the officer's hand when planting was interrupted.")
 	officer.forceMove(stand)

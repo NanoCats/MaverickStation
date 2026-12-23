@@ -179,23 +179,25 @@
 /datum/unit_test/amas_cargo_belt_checks/Run()
 	var/turf/start = run_loc_floor_bottom_left
 	var/list/belts = list()
-	for(var/i in 0 to 2)
+	for(var/i in 0 to 1)
 		var/obj/machinery/conveyor/belt = allocate(/obj/machinery/conveyor, locate(start.x + i, start.y, start.z), EAST, "amas_test_belt")
 		belt.set_operating(1) // forwards
 		belts += belt
+	var/turf/second_spot = locate(start.x + 1, start.y, start.z)
+	var/turf/end_spot = locate(start.x + 2, start.y, start.z)
+	TEST_ASSERT(isopenturf(end_spot) && !end_spot.is_blocked_turf(), "The test room has no clear floor past the test belts.")
 	var/obj/structure/closet/crate/first = allocate(/obj/structure/closet/crate, start)
-	var/obj/structure/closet/crate/second = allocate(/obj/structure/closet/crate, locate(start.x + 1, start.y, start.z))
-	TEST_ASSERT(amas_freight_moving(first), "A short queue on a running belt with a clear way ahead did not count as moving.")
-	// Something solid at the end of the line: the whole queue is stuck
-	var/turf/end_spot = locate(start.x + 3, start.y, start.z)
+	TEST_ASSERT(amas_freight_moving(first), "A crate on a running belt with a clear way ahead did not count as moving.")
+	// Another crate ahead on the belt, then something solid past the end: the whole queue is stuck
+	var/obj/structure/closet/crate/second = allocate(/obj/structure/closet/crate, second_spot)
+	TEST_ASSERT(amas_freight_moving(first), "A crate queued behind another on a clear running belt did not count as moving.")
 	var/obj/structure/table/blocker = allocate(/obj/structure/table, end_spot)
-	second.forceMove(locate(start.x + 2, start.y, start.z))
-	var/obj/structure/closet/crate/middle = allocate(/obj/structure/closet/crate, locate(start.x + 1, start.y, start.z))
 	TEST_ASSERT(!amas_freight_moving(first), "A crate queued behind a table at the end of a running belt counted as moving.")
 	qdel(blocker)
-	qdel(middle)
+	qdel(second)
 	for(var/obj/machinery/conveyor/belt as anything in belts)
 		belt.set_operating(0)
+	TEST_ASSERT(!amas_freight_moving(first), "A crate on a stopped belt counted as moving.")
 
 	// A blast doorway: flaps and a belt are part of it, a crate in it is in the way
 	var/turf/door_spot = locate(start.x + 1, start.y + 2, start.z)
