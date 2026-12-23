@@ -394,10 +394,23 @@
 		return FALSE
 	if(istype(get_area(candidate), /area/shuttle/supply) || !amas_crate_empty(candidate))
 		return FALSE
-	return isnull(candidate.pulledby) || candidate.pulledby == brain.body
+	return !amas_freight_moving(candidate) && (isnull(candidate.pulledby) || candidate.pulledby == brain.body)
+
+/// Another worker or the crew may already be unloading this shipment.
+/proc/amas_inbound_crates()
+	if(!amas_supply_shuttle_ready())
+		return FALSE
+	for(var/turf/spot as anything in SSshuttle.supply.return_turfs())
+		for(var/obj/structure/closet/crate/box in spot)
+			if(!box.anchored && !amas_outgoing_crate(box))
+				return TRUE
+	return FALSE
 
 /datum/amas_task/export_empty_crate/pick_target()
 	. = ..()
+	if(. && amas_inbound_crates())
+		target = null
+		return FALSE
 	if(.)
 		crate = target
 		stage = EXPORT_FETCH

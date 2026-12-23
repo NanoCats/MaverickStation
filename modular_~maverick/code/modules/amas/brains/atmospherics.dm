@@ -333,7 +333,7 @@
 	// Too much of a gas is bad gas to scrub. Too little, like oxygen in thin air, is the air being thin.
 	var/total_moles = air.total_moles()
 	if(total_moles)
-		for(var/datum/gas/gas_path as anything in air.moles)
+		for(var/datum/gas/gas_path as anything in GLOB.meta_gas_info[META_GAS_ID])
 			var/datum/tlv/gas_tlv = alarm.tlv_collection[gas_path]
 			var/partial = pressure * (air.moles[gas_path] || 0) / total_moles
 			if(isnull(gas_tlv) || !gas_tlv.check_value(partial))
@@ -414,6 +414,13 @@
 		SSamas.air_alarms_adjusted -= checked
 		return null
 	var/area/room = get_area(checked)
+	// A selected preset can outlive a changed scrubber setting. Check the actual filters.
+	if(faults & AMAS_AIR_BAD_GAS)
+		if(!amas_scrubbing_room(checked))
+			if(!dry_run)
+				target = checked
+			return AMAS_AIR_STEP_SCRUB
+		return null
 	if(faults & (AMAS_AIR_COLD|AMAS_AIR_HOT))
 		var/obj/machinery/space_heater/heat_pump/idle = amas_idle_heat_pump(room)
 		if(idle)
@@ -433,11 +440,11 @@
 					if(!dry_run)
 						target = lathe
 					return AMAS_AIR_STEP_PRINT
-	if(faults & (AMAS_AIR_BAD_GAS|AMAS_AIR_THICK) && !istype(checked.selected_mode, /datum/air_alarm_mode/contaminated))
+	if((faults & AMAS_AIR_THICK) && !istype(checked.selected_mode, /datum/air_alarm_mode/contaminated))
 		if(!dry_run)
 			target = checked
 		return AMAS_AIR_STEP_SCRUB
-	if((faults & AMAS_AIR_THIN) && !(faults & (AMAS_AIR_BAD_GAS|AMAS_AIR_THICK)) && !istype(checked.selected_mode, /datum/air_alarm_mode/refill))
+	if((faults & AMAS_AIR_THIN) && !(faults & AMAS_AIR_THICK))
 		if(!dry_run)
 			target = checked
 		return AMAS_AIR_STEP_REFILL
@@ -469,11 +476,17 @@
 		if(AMAS_AIR_STEP_SCRUB)
 			alarm.select_mode(worker, /datum/air_alarm_mode/contaminated)
 			SSamas.air_alarms_adjusted[alarm] = /datum/air_alarm_mode/contaminated
+			for(var/obj/machinery/atmospherics/components/unary/vent_scrubber/scrubber as anything in room.air_scrubbers)
+				scrubber.atmos_conditions_changed()
 			brain.log_activity("Set the scrubbers in [get_area_name(room, TRUE)] to clear the air.")
 		if(AMAS_AIR_STEP_REFILL)
-			alarm.select_mode(worker, /datum/air_alarm_mode/refill)
-			SSamas.air_alarms_adjusted[alarm] = /datum/air_alarm_mode/refill
-			brain.log_activity("Set the vents in [get_area_name(room, TRUE)] to refill the room.")
+			// The inherited Refill preset targets three atmospheres. Use the normal one-atmosphere supply.
+			alarm.select_mode(worker, /datum/air_alarm_mode/contaminated)
+			SSamas.air_alarms_adjusted[alarm] = /datum/air_alarm_mode/contaminated
+			if(amas_exchange_air(alarm))
+				brain.log_activity("Replacing nitrogen-rich air in [get_area_name(room, TRUE)] with station air.")
+			else
+				brain.log_activity("Set the vents in [get_area_name(room, TRUE)] to normal pressure. Waiting for breathable air.")
 		if(AMAS_AIR_STEP_HEAT_PUMP_ON)
 			amas_run_heat_pump(target, worker)
 			brain.log_activity("Switched on [target] in [get_area_name(room, TRUE)].")
@@ -481,7 +494,10 @@
 			mount_heat_pump(worker, room)
 		if(AMAS_AIR_STEP_PRINT)
 			print_heat_pump(worker)
-	brain.skip_until[REF(alarm)] = world.time + (step == AMAS_AIR_STEP_PRINT ? 0 : AMAS_AIR_ALARM_REST)
+	var/rest = step == AMAS_AIR_STEP_PRINT ? 0 : AMAS_AIR_ALARM_REST
+	if(step == AMAS_AIR_STEP_SCRUB || step == AMAS_AIR_STEP_REFILL)
+		rest = 20 SECONDS
+	brain.skip_until[REF(alarm)] = world.time + rest
 	step = null
 
 /// Mounts a heat pump from the kit on the wall beside the tile we stand on, and sets it running
@@ -490,7 +506,7 @@
 	// The walk ends beside the spot, so step onto it to face the wall
 	if(get_turf(worker) != target && get_dist(worker, target) == 1)
 		worker.Move(target, get_dir(worker, target))
-	if(!length(frames) || get_turf(worker) != target)
+	if(!length(frames) || get_turf(worker) != target || !amas_pump_clearance(target, room))
 		return
 	var/turf/closed/wall = amas_heat_pump_wall(target)
 	if(isnull(wall))
@@ -587,16 +603,32 @@
 		return wall
 	return null
 
-/// The floor tile, close to an alarm and in its room, that a heat pump could be mounted from
+/// Keep wall units apart even if two technicians planned the same installation.
+/proc/amas_pump_clearance(turf/spot, area/room)
+	var/distance = INFINITY
+	var/count = 0
+	for(var/obj/machinery/space_heater/heat_pump/pump in room)
+		if(pump.z != spot.z)
+			continue
+		count++
+		distance = min(distance, get_dist(spot, pump))
+	if(count >= AMAS_HEAT_PUMPS_PER_ROOM || distance < 4)
+		return 0
+	return distance
+
+/// Prefer an accessible wall far from existing pumps, breaking ties by alarm distance.
 /proc/amas_heat_pump_spot(obj/machinery/airalarm/checked, datum/amas_brain/brain)
 	var/area/room = get_area(checked)
 	var/turf/best
 	var/best_distance = INFINITY
+	var/best_clearance = 0
 	for(var/turf/open/floor/spot in range(7, checked))
 		if(get_area(spot) != room || spot.is_blocked_turf(exclude_mobs = TRUE) || isnull(amas_heat_pump_wall(spot)) || !brain.is_reachable(spot))
 			continue
+		var/clearance = amas_pump_clearance(spot, room)
 		var/distance = get_dist(spot, checked)
-		if(distance < best_distance)
+		if(clearance && (clearance > best_clearance || (clearance == best_clearance && distance < best_distance)))
+			best_clearance = clearance
 			best = spot
 			best_distance = distance
 	return best
@@ -646,3 +678,45 @@
 /datum/controller/subsystem/amas
 	/// Atmospheric problems the atmos techs dealt with this shift, by kind
 	var/list/atmos_incidents = list()
+
+/proc/amas_scrubbing_room(obj/machinery/airalarm/alarm)
+	if(!istype(alarm.selected_mode, /datum/air_alarm_mode/contaminated))
+		return FALSE
+	var/area/room = get_area(alarm)
+	var/datum/gas_mixture/air = alarm.loc.return_air()
+	for(var/obj/machinery/atmospherics/components/unary/vent_scrubber/scrubber as anything in room.air_scrubbers)
+		if(!scrubber.on || !scrubber.widenet || scrubber.scrubbing != ATMOS_DIRECTION_SCRUBBING)
+			return FALSE
+		for(var/gas in air.moles)
+			if(air.moles[gas] && gas != /datum/gas/oxygen && gas != /datum/gas/nitrogen && gas != /datum/gas/pluoxium && !(gas in scrubber.filter_types))
+				return FALSE
+	return TRUE
+
+/// Normal-pressure nitrogen can leave no room for incoming air. Only exchange it with a live, oxygenated supply.
+/proc/amas_exchange_air(obj/machinery/airalarm/alarm)
+	var/area/room = get_area(alarm)
+	var/datum/gas_mixture/air = alarm.loc.return_air()
+	if(!air || air.return_pressure() < ONE_ATMOSPHERE * 0.95 || !air.moles[/datum/gas/nitrogen])
+		return FALSE
+	var/supplied = FALSE
+	for(var/obj/machinery/atmospherics/components/unary/vent_pump/vent as anything in room.air_vents)
+		var/datum/gas_mixture/supply = vent.airs[1]
+		if(!vent.is_operational || !vent.on || vent.welded || !vent.nodes[1] || !supply || supply.return_pressure() < ONE_ATMOSPHERE)
+			continue
+		if(supply.moles[/datum/gas/oxygen] >= 0.20 * supply.total_moles())
+			supplied = TRUE
+			break
+	if(!supplied)
+		return FALSE
+	for(var/obj/machinery/atmospherics/components/unary/vent_scrubber/scrubber as anything in room.air_scrubbers)
+		if(!scrubber.is_operational || !scrubber.on || scrubber.welded || !scrubber.nodes[1] || (/datum/gas/nitrogen in scrubber.filter_types))
+			continue
+		scrubber.toggle_filters(/datum/gas/nitrogen)
+		addtimer(CALLBACK(scrubber, TYPE_PROC_REF(/obj/machinery/atmospherics/components/unary/vent_scrubber, amas_end_exchange), scrubber.filter_types), 2 SECONDS)
+		return TRUE
+	return FALSE
+
+/// A preset change replaces the filter list. Never undo a later user selection.
+/obj/machinery/atmospherics/components/unary/vent_scrubber/proc/amas_end_exchange(list/previous)
+	if(filter_types == previous)
+		remove_filters(/datum/gas/nitrogen)

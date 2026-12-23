@@ -1,7 +1,7 @@
 /**
  * Engineering's rapid construction fabricator (RCF), the way Aeri's recording does it: engineering buys the
  * colonization kit, cargo brings it over, an engineer opens it and sets the RCF up somewhere tidy and out of the way,
- * and an engineering cyborg lets itself into the vault to link the RCF, or any other lathe left off the network, to
+ * and an equipped engineer or cyborg visits the vault to link the RCF, or any other lathe left off the network, to
  * the ore silo.
  */
 
@@ -122,14 +122,18 @@
 		return
 	if(istype(target, /obj/structure/closet/crate))
 		var/obj/structure/closet/crate/crate = target
-		if(!crate.open(worker))
+		var/obj/item/flatpacked_machine/rcf
+		for(var/obj/item/flatpacked_machine/folded in crate)
+			if(folded.type == /obj/item/flatpacked_machine)
+				rcf = folded
+				break
+		if(!rcf || !crate.open(worker))
 			brain.log_activity("Could not open [crate].")
 			brain.skip_until[REF(crate)] = world.time + AMAS_CANCEL_SKIP_TIME
 			target = null
 			return
-		target = locate(/obj/item/flatpacked_machine) in get_turf(crate)
-		if(isnull(target) || target.type != /obj/item/flatpacked_machine)
-			target = null
+		// The starter kit contains other flat packs too. Only unfold the RCF from this crate.
+		target = rcf.loc == get_turf(crate) ? rcf : null
 		return
 	pack = target
 	var/turf/spot = amas_tidy_machine_spot(get_turf(pack), brain, 12)
@@ -140,7 +144,7 @@
 		target = null
 		return
 	// A cyborg carries the folded machine internally. It cannot equip a human hand slot.
-	if(!(iscyborg(worker) ? pack.forceMove(worker) : worker.put_in_hands(pack)))
+	if(!brain.take_supply(pack))
 		brain.skip_until[REF(pack)] = world.time + AMAS_CANCEL_SKIP_TIME
 		pack = null
 		target = null
@@ -241,9 +245,16 @@
 		worker.visible_message(span_notice("[worker] holds a multitool to [target] and saves its link."))
 		target = lathe
 		return
-	if(lathe.materials.OnMultitool(lathe, worker, tool) == ITEM_INTERACT_SUCCESS)
+	if(!GLOB.ore_silo_default || tool.buffer != GLOB.ore_silo_default)
+		brain.log_activity("Silo link changed. Fetching a fresh link.")
+		target = null
+		return
+	if(lathe.materials.OnMultitool(lathe, worker, tool) == ITEM_INTERACT_SUCCESS && lathe.materials.silo == GLOB.ore_silo_default)
 		brain.log_activity("Linked [lathe] in [get_area_name(lathe, TRUE)] to the ore silo.")
 		log_game("AMAS: [worker.real_name] linked [lathe] at [AREACOORD(lathe)] to the ore silo.")
+	else
+		brain.log_activity("Could not verify the silo link for [lathe].")
+		brain.skip_until[REF(lathe)] = world.time + 30 SECONDS
 	target = null
 
 /// A multitool the body carries, a cyborg's included

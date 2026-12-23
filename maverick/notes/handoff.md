@@ -14,6 +14,17 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-22 playtest | Snapshot 36 Cargo, Engineering and Atmos
+Done: AMAS Cargo uses Treads with the original Cargo tools and access. Both Corrupt skins are removed from the inherited mining selector for players too. No art files changed.
+Done: Cargo appraises loose maintenance items with the existing exporter in dry-run mode, puts valuables and loose unsellable freight on bay tables, and takes empty crates to the shuttle. Real orders interrupt scavenging. A unit already carrying a loose item finishes shelving it. Running belts and empty exports on belts are left to the operator. Unload inbound crates before starting a return.
+Done: On a quiet docked shuttle, the Cargo cyborg infers a perimeter lane from the load and unload ports. It checks both directions of each segment, feeds marked pads into it, fits a separate switch, and pairs factory-prefixed onboard blast door controls with matching dock channels. No automatic door cycling or belt startup. Custom channels and competing lines are left alone. The inherited shuttle prefix explains the split controls.
+Done: Engineers can unpack the correct RCF from mixed kits, place it against a clear wall and verify the lathe link to the silo. Atmos checks missing oxygen and actual filters, addresses contamination first and spaces heat pumps at least four tiles apart with a cap of two per room.
+Checked: BYOND 516.1693 under QEMU, CBT and UNIT_TESTS, zero errors and four warnings. All 251 focused AMAS and custom MULE tests passed on runtimestation_minimal using cached UI. Temporary focus only. Include order passed and no map icon differences. The lane test caught the inherited quarter-turn corner convention before release.
+Not checked: Windows, live Delta freight flow, live room gas trends or the full upstream suite.
+Decisions: Delta map comparison against Yamika's Snapshot 35 recording gives 18 perimeter placements and three pad feeders. Added one corner to reach the unloading port, for 22 belts plus a switch. Preflight remaining materials, then charge the silo per installed piece at recipe cost. Do not repeat the accidental screwdriver inversions. Only build on compatible holds with clear floor and matching controls. Use ordinary one-atmosphere vents, with a short nitrogen exchange only when a breathable supply is connected.
+Waiting on: Playtest on Delta. Leave the empty shuttle at station with no queued orders. Check the silo log, paired buttons, forward unload and reverse travel, plus an order during scavenging. Try a mixed colonization kit in Engineering, plasma with an incorrect filter, oxygen-poor air at normal pressure and a second pump in a cold room.
+Next: Duet should work from playtest directly. Check other shuttle shapes before extending the planner. Keep unsupported layouts on manual handling.
+
 ## 2026-12-22 playtest | Snapshot 35 departmental orders and Warden housekeeping
 Status: Integrated on playtest after the notes-only commit c205b04. Check for 26.1-snapshot-35 in Status. Duet can work from this branch directly. Do not reapply the draft patch.
 Done: Workers announce a specific pack 30 seconds in advance on their department channel, or locally without that channel. Browsing does not interrupt. Placing a crew order does. Recheck demand at purchase time and never silently switch packs.

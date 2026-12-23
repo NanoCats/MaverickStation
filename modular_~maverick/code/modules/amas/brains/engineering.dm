@@ -33,6 +33,8 @@
 		/datum/amas_task/smes_setup,
 		/datum/amas_task/choose_engine,
 		/datum/amas_task/start_engine,
+		/datum/amas_task/deploy_rcf,
+		/datum/amas_task/link_silo,
 		/datum/amas_task/exterminate,
 		/datum/amas_task/fix_cable,
 		/datum/amas_task/clear_obstruction,
@@ -40,13 +42,18 @@
 		/datum/amas_task/refit_hull,
 		/datum/amas_task/request_shield_sats,
 		/datum/amas_task/deploy_shield_sat,
-		/datum/amas_task/deploy_rcf,
 		/datum/amas_task/patrol,
 	)
 
 /datum/amas_brain/engineering/automaton/setup_body()
 	var/mob/living/carbon/human/automaton = body
-	if(!istype(automaton) || locate(/obj/item/lightreplacer) in automaton.get_all_contents())
+	if(!istype(automaton))
+		return
+	if(!amas_multitool(automaton))
+		var/obj/item/multitool/tool = new(automaton)
+		if(!automaton.equip_to_storage(tool, ITEM_SLOT_BACK, indirect_action = TRUE) && !automaton.put_in_hands(tool))
+			tool.forceMove(automaton.drop_location())
+	if(locate(/obj/item/lightreplacer) in automaton.get_all_contents())
 		return
 	var/obj/item/lightreplacer/replacer = new(automaton)
 	var/obj/item/stack/sheet/glass/glass = new(automaton, 10)

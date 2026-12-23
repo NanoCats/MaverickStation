@@ -159,7 +159,12 @@ GLOBAL_LIST_EMPTY(cyborg_factory_fallbacks)
 	var/obj/item/robot_model/model = unit.model
 	var/list/choices
 	if(istype(model, /obj/item/robot_model/cargo))
-		choices = list("Technician", "Miss M")
+		// Borrow the industrial chassis only. Keep the Cargo model, equipment and access.
+		model.cyborg_icon_override = CYBORG_ICON_ENG
+		model.cyborg_base_icon = "engi-tread"
+		model.special_light_key = "engineer"
+		unit.update_icons()
+		return
 	else if(istype(model, /obj/item/robot_model/miner))
 		choices = list("Lavaland", "Asteroid")
 	else if(istype(model, /obj/item/robot_model/engineering))
@@ -181,8 +186,8 @@ GLOBAL_LIST_EMPTY(cyborg_factory_fallbacks)
 		model.special_light_key = skin[SKIN_LIGHT_KEY]
 		unit.update_icons()
 		return
-	// The inherited Cargo default has no matching base sprite on the stock sheet.
-	if(istype(model, /obj/item/robot_model/cargo))
-		model.cyborg_icon_override = CYBORG_ICON_CARGO
-		model.cyborg_base_icon = "cargoborg"
-		unit.update_icons()
+
+/// Station-wide miner selection, including player-controlled cyborgs. Filter after Bubber adds its skins.
+/obj/item/robot_model/miner/Initialize(mapload)
+	. = ..()
+	borg_skins -= list("Corrupt", "Corrupt Alt")

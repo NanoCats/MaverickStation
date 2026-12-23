@@ -116,6 +116,7 @@
 	TEST_ASSERT(pump.on, "The heat pump went up switched off.")
 	TEST_ASSERT_EQUAL(pump.target_temperature, T20C, "The heat pump is not set to room temperature.")
 	TEST_ASSERT_EQUAL(length(amas_heat_pump_frames(tech.body)), 2, "Mounting a heat pump did not use one from the kit.")
+	TEST_ASSERT(!amas_pump_clearance(get_step(mount_spot, WEST), get_area(alarm)), "A second pump could be mounted right beside the first.")
 	air.temperature = old_temperature
 	SSamas.heat_pumps_mounted -= get_area(alarm)
 	wall_spot.ChangeTurf(old_wall_type)
@@ -194,3 +195,52 @@
 	SSamas.air_alarms_adjusted -= alarm
 	qdel(task)
 	qdel(tech)
+
+/datum/unit_test/amas_atmos_missing_oxygen/Run()
+	var/turf/open/spot = run_loc_floor_bottom_left
+	var/obj/machinery/airalarm/alarm = allocate(/obj/machinery/airalarm, spot)
+	var/datum/gas_mixture/air = spot.return_air()
+	var/old_oxygen = air.moles[/datum/gas/oxygen]
+	var/old_nitrogen = air.moles[/datum/gas/nitrogen]
+	air.moles[/datum/gas/nitrogen] += old_oxygen
+	air.moles[/datum/gas/oxygen] = 0
+	air.garbage_collect()
+	var/faults = amas_air_alarm_faults(alarm)
+	var/exchanged = amas_exchange_air(alarm)
+	air.moles[/datum/gas/oxygen] = old_oxygen
+	air.moles[/datum/gas/nitrogen] = old_nitrogen
+	TEST_ASSERT(faults & AMAS_AIR_THIN, "Normal-pressure nitrogen passed as breathable air.")
+	TEST_ASSERT(!exchanged, "Started removing nitrogen with no working supply.")
+	TEST_ASSERT(!(amas_air_alarm_faults(alarm) & AMAS_AIR_THIN), "Restored oxygen still read as missing.")
+
+/datum/unit_test/amas_atmos_filters/Run()
+	var/turf/open/spot = run_loc_floor_bottom_left
+	var/obj/machinery/airalarm/alarm = allocate(/obj/machinery/airalarm, spot)
+	var/obj/machinery/atmospherics/components/unary/vent_scrubber/scrubber = allocate(/obj/machinery/atmospherics/components/unary/vent_scrubber, get_step(spot, NORTH))
+	var/datum/gas_mixture/air = spot.return_air()
+	var/old_temp = air.temperature
+	air.temperature = T0C - 20
+	air.moles[/datum/gas/plasma] += 20
+	var/datum/amas_brain/atmospherics/tech = amas_test_responder(spot, /datum/job/atmospheric_technician, /datum/amas_brain/atmospherics/automaton)
+	var/datum/amas_task/fix_air_alarm/task = new(tech)
+	task.alarm = alarm
+	task.step = task.plan_for(alarm)
+	TEST_ASSERT_EQUAL(task.step, AMAS_AIR_STEP_SCRUB, "Contamination did not come first.")
+	task.do_job(tech.body)
+	TEST_ASSERT(/datum/gas/plasma in scrubber.filter_types, "Plasma filter was not enabled.")
+	scrubber.remove_filters(/datum/gas/plasma)
+	var/recheck = task.plan_for(alarm)
+	air.temperature = old_temp
+	air.moles[/datum/gas/plasma] = 0
+	air.garbage_collect()
+	SSamas.air_alarms_adjusted -= alarm
+	qdel(task)
+	qdel(tech)
+	TEST_ASSERT_EQUAL(recheck, AMAS_AIR_STEP_SCRUB, "Alarm preset masked a missing plasma filter.")
+
+/datum/unit_test/amas_pump_distance/Run()
+	var/turf/start = run_loc_floor_bottom_left
+	var/obj/machinery/space_heater/heat_pump/pump = allocate(/obj/machinery/space_heater/heat_pump, start)
+	var/turf/distant = locate(start.x + 4, start.y, start.z)
+	TEST_ASSERT_EQUAL(amas_pump_clearance(distant, get_area(pump)), 4, "A separated wall position was rejected.")
+	TEST_ASSERT(!amas_pump_clearance(get_step(distant, WEST), get_area(pump)), "Pumps may cluster within four tiles.")

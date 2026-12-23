@@ -420,6 +420,9 @@
 	var/mob/living/silicon/robot/unit = allocate(/mob/living/silicon/robot, run_loc_floor_bottom_left)
 	unit.model.transform_to(/obj/item/robot_model/cargo, forced = TRUE, transform = FALSE)
 	amas_fit_factory_skin(unit)
+	TEST_ASSERT(istype(unit.model, /obj/item/robot_model/cargo), "Changing the chassis changed the Cargo module.")
+	TEST_ASSERT_EQUAL(unit.model.cyborg_base_icon, "engi-tread", "AMAS Cargo did not get the treaded chassis.")
+	TEST_ASSERT_EQUAL(unit.icon, CYBORG_ICON_ENG, "AMAS Cargo is using the wrong icon sheet.")
 	TEST_ASSERT(unit.icon_state in icon_states(unit.icon), "The Cargo unit has no visible base sprite.")
 	var/turf/floor = run_loc_floor_bottom_left
 	var/mutable_appearance/mark = mutable_appearance('icons/turf/decals.dmi', "delivery")
@@ -464,3 +467,9 @@
 	TEST_ASSERT(SSamas.claim_trespass_fine(WEAKREF(person)), "First bill was blocked.")
 	TEST_ASSERT(!SSamas.claim_trespass_fine(WEAKREF(person)), "Second officer billed the same account.")
 	SSamas.trespass_fined_until -= WEAKREF(person)
+
+/datum/unit_test/amas_miner_appearance/Run()
+	var/mob/living/silicon/robot/unit = allocate(/mob/living/silicon/robot/model/miner, run_loc_floor_bottom_left)
+	var/list/choices = unit.model.borg_skins
+	TEST_ASSERT(!("Corrupt" in choices) && !("Corrupt Alt" in choices), "Corrupt skins returned to the miner selector.")
+	TEST_ASSERT(("Lavaland" in choices) && ("Asteroid" in choices), "Missing normal miner skins.")

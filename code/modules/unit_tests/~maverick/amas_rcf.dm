@@ -122,3 +122,67 @@
 	qdel(deploy)
 	qdel(link)
 	qdel(brain)
+
+/// Always run the actual flatpack and silo interaction, even on maps without a station engine.
+/datum/unit_test/amas_rcf_workshop
+	var/turf/pad
+	var/area/previous_room
+	var/previous_floor
+	var/obj/machinery/ore_silo/previous_silo
+	var/datum/amas_brain/engineering/automaton/engineer
+
+/datum/unit_test/amas_rcf_workshop/Run()
+	previous_silo = GLOB.ore_silo_default
+	var/turf/start = get_step(run_loc_floor_bottom_left, NORTHEAST)
+	pad = get_step(run_loc_floor_bottom_left, EAST)
+	previous_room = pad.loc
+	previous_floor = pad.type
+	var/area/room = GLOB.areas_by_type[/area/station/engineering/main] || new /area/station/engineering/main
+	set_turf_to_area(run_loc_floor_bottom_left, room)
+	set_turf_to_area(pad, room)
+	pad = pad.ChangeTurf(/turf/open/floor/iron)
+	var/obj/machinery/ore_silo/silo = allocate(/obj/machinery/ore_silo, get_step(start, EAST))
+	GLOB.ore_silo_default = silo
+	var/datum/job/job = SSjob.get_job_type(/datum/job/station_engineer)
+	var/mob/living/carbon/human/worker = create_amas_automaton(start, job)
+	allocated += worker
+	engineer = new(worker, start, null, job)
+	engineer.paused = TRUE
+	TEST_ASSERT(/datum/amas_task/link_silo in engineer.task_types, "The humanoid cannot take a linking job.")
+	TEST_ASSERT_NOTNULL(amas_multitool(worker), "The engineer needs a multitool.")
+	var/obj/structure/closet/crate/box = allocate(/obj/structure/closet/crate/engineering, run_loc_floor_bottom_left)
+	var/obj/item/flatpacked_machine/other = new /obj/item/flatpacked_machine/organics_printer(box)
+	allocated += other
+	var/obj/item/flatpacked_machine/pack = new(box)
+	allocated += pack
+	var/datum/amas_task/deploy_rcf/setup = new(engineer)
+	allocated += setup
+	setup.target = box
+	TEST_ASSERT(setup.still_needed(), "The kit was ignored.")
+	setup.do_job(worker)
+	TEST_ASSERT_EQUAL(setup.target, pack, "Selected a different machine from the kit.")
+	setup.do_job(worker)
+	TEST_ASSERT_EQUAL(pack.loc, worker, "Could not take the RCF.")
+	TEST_ASSERT_EQUAL(setup.target, pad, "No clear wall spot found.")
+	setup.do_job(worker)
+	var/obj/machinery/rnd/production/colony_lathe/lathe = locate() in pad
+	TEST_ASSERT_NOTNULL(lathe, "No RCF deployed.")
+	allocated += lathe
+	var/datum/amas_task/link_silo/link = new(engineer)
+	allocated += link
+	TEST_ASSERT(link.needs_job(lathe), "The RCF wasn't eligible for linking.")
+	link.lathe = lathe
+	link.target = silo
+	link.do_job(worker)
+	link.do_job(worker)
+	TEST_ASSERT_EQUAL(lathe.materials.silo, silo, "The humanoid did not actually link the RCF.")
+	TEST_ASSERT(!link.needs_job(lathe), "An already linked RCF still requested setup.")
+
+/datum/unit_test/amas_rcf_workshop/Destroy()
+	QDEL_NULL(engineer)
+	GLOB.ore_silo_default = previous_silo
+	if(previous_room)
+		set_turf_to_area(run_loc_floor_bottom_left, previous_room)
+		pad.ChangeTurf(previous_floor)
+		set_turf_to_area(pad, previous_room)
+	return ..()

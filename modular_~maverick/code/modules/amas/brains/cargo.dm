@@ -16,10 +16,13 @@
 		/datum/amas_task/load_mule,
 		/datum/amas_task/private_order_to_lobby,
 		/datum/amas_task/unload_supply_shuttle,
+		/datum/amas_task/clear_supply_floor,
 		/datum/amas_task/run_supply_console,
 		/datum/amas_task/deploy_mail_sorter,
 		/datum/amas_task/sort_mail,
 		/datum/amas_task/export_empty_crate,
+		/datum/amas_task/export_empty_crate/maintenance,
+		/datum/amas_task/clear_supply_floor/salvage,
 		/datum/amas_task/patrol,
 	)
 
@@ -44,9 +47,13 @@
 		/datum/amas_task/switch_on_mule,
 		/datum/amas_task/load_mule,
 		/datum/amas_task/unload_supply_shuttle,
+		/datum/amas_task/clear_supply_floor,
 		/datum/amas_task/run_supply_console,
 		/datum/amas_task/sort_mail,
+		/datum/amas_task/fit_supply_lane,
 		/datum/amas_task/export_empty_crate,
+		/datum/amas_task/export_empty_crate/maintenance,
+		/datum/amas_task/clear_supply_floor/salvage,
 		/datum/amas_task/patrol,
 	)
 
@@ -155,7 +162,7 @@
 	return amas_cargo_bay_crates(brain.body.z)
 
 /datum/amas_task/load_mule/needs_job(obj/structure/closet/crate/candidate)
-	if(!amas_crate_needs_delivery(candidate))
+	if(amas_freight_moving(candidate) || !amas_crate_needs_delivery(candidate))
 		return FALSE
 	// Someone else is already dragging this one
 	return isnull(candidate.pulledby) || candidate.pulledby == brain.body
@@ -337,7 +344,9 @@
 				if(aboard.stat != DEAD)
 					. += thing
 			// Our own empty crates are what is meant to go. One something got put in since is not, and holds the shuttle.
-			else if(GLOB.amas.export_crates[thing] && amas_crate_empty(thing))
+			else if(amas_outgoing_crate(thing))
+				continue
+			else if(isitem(thing) && amas_loose_freight(thing) && amas_sale_value(thing) > 0)
 				continue
 			else if(istype(thing, /obj/structure/closet) || isitem(thing))
 				. += thing
@@ -449,7 +458,7 @@
 /datum/amas_task/unload_supply_shuttle/needs_job(obj/structure/closet/crate/candidate)
 	if(!istype(candidate) || candidate.anchored || !isturf(candidate.loc) || !istype(get_area(candidate), /area/shuttle/supply))
 		return FALSE
-	if(SSshuttle.supply.mode != SHUTTLE_IDLE)
+	if(SSshuttle.supply.mode != SHUTTLE_IDLE || amas_freight_moving(candidate) || amas_outgoing_crate(candidate))
 		return FALSE
 	// A MULE is free to take it straight to its department
 	if(amas_crate_needs_delivery(candidate) && amas_find_free_mule(candidate, brain))
@@ -544,3 +553,417 @@
 
 #undef UNLOAD_FETCH
 #undef UNLOAD_DRAG
+
+/// Ignore equipment in use, private orders and items fastened to the shuttle.
+/proc/amas_loose_freight(obj/item/item)
+	return istype(item) && isturf(item.loc) && !item.anchored && !item.pulledby && !item.invisibility && !istype(item, /obj/item/storage/lockbox/order) && !HAS_TRAIT(item, TRAIT_NODROP)
+
+/// Use the station's exporter in appraisal mode. Never count the sale of a container as consent to sell its contents.
+/proc/amas_sale_value(obj/item/item)
+	if(HAS_TRAIT(item, TRAIT_BANNED_FROM_CARGO_SHUTTLE) || is_type_in_typecache(item, GLOB.blacklisted_cargo_types) || length(item.contents))
+		return 0
+	var/datum/export_report/report = export_single_item(item, delete_unsold = FALSE, dry_run = TRUE)
+	var/value = 0
+	if(report.all_contents_scannable)
+		for(var/key in report.total_value)
+			value += report.total_value[key]
+	qdel(report)
+	return value
+
+/// Do not send a scavenger out while an order needs approval, transit or a handoff.
+/datum/controller/subsystem/amas
+	var/next_bay_check = 0
+	var/bay_waiting = FALSE
+
+/proc/amas_cargo_quiet()
+	if(length(SSshuttle.shopping_list) || length(SSshuttle.request_list) || length(GLOB.amas.deliveries) || (SSshuttle.supply && SSshuttle.supply.mode != SHUTTLE_IDLE))
+		return FALSE
+	// Count arrived orders as well, even below the staffing watchdog's threshold.
+	if(world.time >= SSamas.next_bay_check)
+		SSamas.next_bay_check = world.time + 5 SECONDS
+		SSamas.bay_waiting = amas_bay_has_orders()
+	return !SSamas.bay_waiting
+
+/proc/amas_bay_has_orders()
+	for(var/obj/item/storage/lockbox/order/box as anything in GLOB.amas.private_orders)
+		if(isturf(box.loc) && amas_in_cargo_bay(box))
+			return TRUE
+	for(var/z_level in SSmapping.levels_by_trait(ZTRAIT_STATION))
+		for(var/obj/structure/closet/crate/crate as anything in amas_cargo_bay_crates(z_level))
+			if(amas_crate_needs_delivery(crate))
+				return TRUE
+	return FALSE
+
+/datum/amas_brain/cargo
+	var/next_salvage_scan = 0
+	var/maint_room_index = 1
+	var/maint_tile_index = 1
+	var/list/maint_finds = list()
+
+/// Check a bounded slice of maintenance per visit. Keep only this scan's candidates, shared by both idle tasks.
+/datum/amas_brain/cargo/proc/scan_maintenance()
+	if(world.time < next_salvage_scan)
+		return maint_finds
+	next_salvage_scan = world.time + 10 SECONDS
+	maint_finds = list()
+	var/budget = 120
+	var/rooms_left = length(GLOB.areas)
+	while(rooms_left-- > 0 && budget > 0)
+		if(maint_room_index > length(GLOB.areas))
+			maint_room_index = 1
+			maint_tile_index = 1
+		var/area/place = GLOB.areas[maint_room_index]
+		if(istype(place, /area/station/maintenance))
+			var/list/tiles = place.get_turfs_by_zlevel(body.z)
+			while(maint_tile_index <= length(tiles) && budget > 0)
+				var/turf/spot = tiles[maint_tile_index++]
+				budget--
+				if(!isopenturf(spot) || (locate(/obj/structure/table) in spot) || (locate(/obj/structure/rack) in spot))
+					continue
+				for(var/obj/structure/closet/crate/box in spot)
+					if(!box.anchored && !box.locked && amas_crate_empty(box))
+						maint_finds += WEAKREF(box)
+				for(var/obj/item/item in spot)
+					if(amas_loose_freight(item) && amas_sale_value(item) > 0)
+						maint_finds += WEAKREF(item)
+			if(maint_tile_index <= length(tiles))
+				break
+		maint_tile_index = 1
+		maint_room_index++
+	return maint_finds
+
+/datum/amas_task/export_empty_crate/maintenance
+	name = "Recovering an empty maintenance crate"
+
+/datum/amas_task/export_empty_crate/maintenance/get_candidates()
+	. = list()
+	var/datum/amas_brain/cargo/tech = brain
+	if(!istype(tech) || !amas_cargo_quiet() || !amas_supply_shuttle_ready())
+		return
+	for(var/datum/weakref/key as anything in tech.scan_maintenance())
+		var/obj/structure/closet/crate/box = key.resolve()
+		if(istype(box) && !box.locked && istype(get_area(box), /area/station/maintenance) && isnull(GLOB.amas.shipped_crates[key]))
+			. += box
+
+/datum/amas_task/export_empty_crate/maintenance/still_needed()
+	return amas_cargo_quiet() && ..()
+
+/datum/amas_task/clear_supply_floor
+	name = "Removing unsellable freight"
+	continuous = TRUE
+	steps_count_as_progress = TRUE
+	work_time = 1 SECONDS
+	var/obj/item/freight
+
+/datum/amas_task/clear_supply_floor/get_candidates()
+	if(!amas_supply_shuttle_ready())
+		return list()
+	return amas_supply_shuttle_cargo()
+
+/datum/amas_task/clear_supply_floor/needs_job(atom/candidate)
+	return isitem(candidate) && amas_loose_freight(candidate) && !amas_freight_moving(candidate) && istype(get_area(candidate), /area/shuttle/supply) && amas_supply_shuttle_ready() && amas_sale_value(candidate) <= 0
+
+/datum/amas_task/clear_supply_floor/salvage
+	name = "Collecting valuables in maintenance"
+
+/datum/amas_task/clear_supply_floor/salvage/get_candidates()
+	. = list()
+	var/datum/amas_brain/cargo/tech = brain
+	if(!istype(tech) || !amas_cargo_quiet())
+		return
+	for(var/datum/weakref/key as anything in tech.scan_maintenance())
+		var/obj/item/item = key.resolve()
+		if(istype(item))
+			. += item
+
+/datum/amas_task/clear_supply_floor/salvage/needs_job(obj/item/candidate)
+	return amas_cargo_quiet() && amas_loose_freight(candidate) && istype(get_area(candidate), /area/station/maintenance) && amas_sale_value(candidate) > 0
+
+/// Leave the lobby for private orders and keep the mail and conveyor lines clear.
+/datum/amas_task/clear_supply_floor/proc/find_table()
+	var/turf/best
+	var/best_score = INFINITY
+	for(var/area/station/cargo/place in GLOB.areas)
+		if(!(place.type in list(/area/station/cargo, /area/station/cargo/storage, /area/station/cargo/warehouse, /area/station/cargo/office, /area/station/cargo/lower)))
+			continue
+		for(var/turf/spot as anything in place.get_turfs_by_zlevel(brain.body.z))
+			if(!(locate(/obj/structure/table) in spot) || (locate(/obj/machinery) in spot) || !brain.is_reachable(spot) || brain.in_danger_zone(spot))
+				continue
+			var/count = 0
+			for(var/obj/item/other in spot)
+				count++
+			var/score = count * 1000 + get_dist(spot, brain.body)
+			if(count < 6 && score < best_score)
+				best = spot
+				best_score = score
+	return best
+
+/datum/amas_task/clear_supply_floor/still_needed()
+	if(QDELETED(target))
+		return FALSE
+	if(freight)
+		return !QDELETED(freight) && freight.loc == brain.body && (locate(/obj/structure/table) in target)
+	return needs_job(target)
+
+/datum/amas_task/clear_supply_floor/do_job(mob/living/worker)
+	if(!still_needed() || !worker.Adjacent(target))
+		return
+	if(!freight)
+		var/turf/table = find_table()
+		if(!table || !brain.take_supply(target))
+			brain.skip_until[REF(target)] = world.time + 1 MINUTES
+			target = null
+			return
+		freight = target
+		target = table
+		return
+	if(iscyborg(worker))
+		freight.forceMove(target)
+	else
+		worker.transferItemToLoc(freight, target)
+	if(freight.loc == target)
+		brain.log_activity("Put [freight] on the table in [get_area_name(target, TRUE)].")
+		freight = null
+	target = null
+
+/datum/amas_task/clear_supply_floor/describe()
+	return freight ? "bringing [freight] to a Cargo table" : ..()
+
+/datum/amas_task/clear_supply_floor/on_end(mob/living/worker)
+	if(!QDELETED(freight) && worker && freight.loc == worker)
+		if(iscyborg(worker))
+			freight.forceMove(get_turf(worker))
+		else
+			worker.dropItemToGround(freight)
+	freight = null
+
+/// Crew loading empty crates by belt should not have to fight the unloading crew.
+/proc/amas_outgoing_crate(obj/structure/closet/crate/box)
+	if(!istype(box) || !isturf(box.loc) || !amas_crate_empty(box))
+		return FALSE
+	return GLOB.amas.export_crates[box] || ((locate(/obj/machinery/conveyor) in box.loc) && !amas_crate_needs_delivery(box))
+
+/// Leave freight on a running line to the operator.
+/proc/amas_freight_moving(atom/freight)
+	if(!isturf(freight?.loc))
+		return FALSE
+	var/obj/machinery/conveyor/belt = locate() in freight.loc
+	return !!belt?.operating
+
+/// Route around the hold from the infeed to the outfeed. Keep the central aisle and the
+/// route to the delivery pads clear. Both ports must face the same quay. No guesses across missing floor.
+/proc/amas_freight_lane(list/deck, turf/inlet, turf/outlet, inward)
+	if(!inlet || !outlet || !(inward in GLOB.cardinals))
+		return
+	var/across = get_dir(inlet, outlet)
+	if(!(across in GLOB.cardinals) || across == inward || across == REVERSE_DIR(inward) || get_dist(inlet, outlet) < 3)
+		return
+	var/turf/start = get_step(inlet, inward)
+	var/turf/end = get_step(outlet, inward)
+	if(!(start in deck) || !(end in deck))
+		return
+	var/turf/low = get_step(start, REVERSE_DIR(across))
+	var/turf/high = get_step(end, across)
+	if(get_step(high, across) in deck)
+		high = get_step(high, across)
+	var/turf/far_low = low
+	var/turf/far_high = high
+	while((get_step(far_low, inward) in deck) && (get_step(far_high, inward) in deck) && get_dist(low, far_low) < 6)
+		far_low = get_step(far_low, inward)
+		far_high = get_step(far_high, inward)
+	if(get_dist(low, far_low) < 2)
+		return
+	var/list/path = list(start)
+	var/turf/here = start
+	for(var/turf/corner as anything in list(low, far_low, far_high, high, end))
+		while(here != corner)
+			here = get_step(here, get_dir(here, corner))
+			if(!(here in deck) || (here in path) || length(path) >= 24)
+				return
+			path += here
+	return path
+
+/// Marked pads just outside the long loading run feed into it, without turning the whole hold into belts.
+/proc/amas_freight_feeders(list/deck, list/path, turf/inlet, turf/outlet)
+	var/list/feeders = list()
+	var/across = get_dir(inlet, outlet)
+	for(var/turf/tile as anything in path)
+		if(!(get_step(tile, REVERSE_DIR(across)) in path) && !(get_step(tile, across) in path))
+			var/turf/pad = get_step(tile, REVERSE_DIR(across))
+			if((pad in deck) && amas_bay_marking(pad) > 0)
+				feeders[pad] = across
+	return feeders
+
+/// The inherited corner sprite faces a quarter turn counterclockwise from its two ports. Check actual travel in both directions.
+/proc/amas_align_freight_belt(obj/machinery/conveyor/belt, back, ahead)
+	belt.inverted = FALSE
+	belt.flipped = FALSE
+	belt.setDir(back == REVERSE_DIR(ahead) ? ahead : turn(back | ahead, 90))
+	belt.update_move_direction()
+	if(belt.forwards != ahead)
+		belt.flipped = TRUE
+		belt.update_move_direction()
+	return belt.forwards == ahead && belt.backwards == back
+
+/// The shuttle prefixes its blast door and button IDs on initialization. Restore only a
+/// matched factory pair at this berth. Do not cycle doors or touch custom controllers.
+/proc/amas_match_freight_button(obj/machinery/button/button, obj/machinery/door/poddoor/door, channel, prefix)
+	var/obj/item/assembly/control/blast_door/control = button?.device
+	if(!istype(control) || button.panel_open || !door || door.id != "[prefix]_[channel]" || button.id != door.id || control.id != door.id)
+		return FALSE
+	for(var/obj/machinery/button/other in range(6, button))
+		var/obj/item/assembly/control/blast_door/peer = other.device
+		if(other.panel_open || other.id != channel || !istype(peer) || peer.id != channel || !amas_in_cargo_bay(other) || istype(get_area(other), /area/shuttle))
+			continue
+		door.id = channel
+		button.id = channel
+		button.setup_device()
+		return TRUE
+	return FALSE
+
+/datum/amas_task/fit_supply_lane
+	name = "Fitting the cargo shuttle conveyors"
+	work_time = 1 SECONDS
+	var/back
+	var/ahead
+	var/channel
+	var/obj/machinery/door/poddoor/port_door
+	var/list/cost
+
+/datum/amas_task/fit_supply_lane/Destroy()
+	port_door = null
+	return ..()
+
+/datum/controller/subsystem/amas
+	var/next_lane_check = 0
+
+/datum/amas_task/fit_supply_lane/get_candidates()
+	. = list()
+	if(world.time < SSamas.next_lane_check || !amas_supply_shuttle_ready() || !amas_cargo_quiet())
+		return
+	SSamas.next_lane_check = world.time + 20 SECONDS
+	var/obj/docking_port/mobile/supply/shuttle = SSshuttle.supply
+	var/list/deck = list()
+	var/obj/machinery/conveyor/inlet
+	var/obj/machinery/conveyor/outlet
+	var/list/buttons = list()
+	channel = "amas_lane_[REF(shuttle)]"
+	for(var/turf/open/floor/tile in shuttle.return_turfs())
+		if(locate(/obj/structure/closet) in tile)
+			return
+		for(var/mob/living/occupant in tile)
+			if(occupant != brain.body)
+				return
+		for(var/obj/machinery/button/door/button in tile)
+			buttons += button
+		var/obj/machinery/conveyor/belt = locate() in tile
+		if(belt?.operating)
+			return
+		if(belt?.id == "cargoload")
+			inlet = belt
+		else if(belt?.id == "cargounload")
+			outlet = belt
+		else if(!tile.is_blocked_turf(TRUE) && !(locate(/obj/machinery/door) in tile))
+			deck += tile
+	if(!inlet || !outlet || inlet.forwards != REVERSE_DIR(outlet.forwards))
+		return
+	var/list/path = amas_freight_lane(deck, inlet.loc, outlet.loc, inlet.forwards)
+	if(!length(path))
+		return
+	var/turf/panel
+	var/turf/missing
+	var/remaining = 0
+	var/installed = FALSE
+	for(var/obj/machinery/button/door/button as anything in buttons)
+		if(button.id == "cargoload" || button.id == "[shuttle.shuttle_id]_cargoload")
+			panel = get_turf(button)
+	if(!panel || (panel in path))
+		return
+	for(var/obj/machinery/conveyor_switch/lever in panel)
+		if(lever.id != channel || lever.position)
+			return
+		installed = TRUE
+	var/list/feeders = amas_freight_feeders(deck, path, inlet.loc, outlet.loc)
+	var/list/segments = path.Copy()
+	for(var/turf/pad as anything in feeders)
+		segments += pad
+	for(var/i in 1 to length(segments))
+		var/turf/tile = segments[i]
+		var/obj/machinery/conveyor/belt = locate() in tile
+		if(belt && belt.id != channel)
+			return
+		if(!belt)
+			remaining++
+		var/to_dir = feeders[tile]
+		var/from_dir
+		if(to_dir)
+			from_dir = REVERSE_DIR(to_dir)
+		else
+			from_dir = get_dir(tile, i == 1 ? get_turf(inlet) : path[i - 1])
+			to_dir = get_dir(tile, i == length(path) ? get_turf(outlet) : path[i + 1])
+		if(!missing && (!belt || belt.forwards != to_dir || belt.backwards != from_dir))
+			missing = tile
+			back = from_dir
+			ahead = to_dir
+			cost = belt ? null : list(/datum/material/iron = 1.5 * SHEET_MATERIAL_AMOUNT)
+	var/list/budget = list(/datum/material/iron = remaining * 1.5 * SHEET_MATERIAL_AMOUNT)
+	if(!installed)
+		budget[/datum/material/iron] += 4.5 * SMALL_MATERIAL_AMOUNT
+		budget[/datum/material/glass] = 2 * SMALL_MATERIAL_AMOUNT
+	if((remaining || !installed) && !amas_silo_has(budget))
+		return
+	if(missing)
+		. += missing
+	else if(!installed)
+		cost = budget
+		. += panel
+	else
+		for(var/obj/machinery/button/door/button as anything in buttons)
+			for(var/obj/machinery/conveyor/port as anything in list(inlet, outlet))
+				if(button.id != "[shuttle.shuttle_id]_[port.id]" || brain.skip_until[REF(button)] > world.time)
+					continue
+				port_door = locate() in port.loc
+				if(port_door && port_door.id == button.id)
+					channel = port.id
+					. += button
+					break
+			if(length(.))
+				break
+	if(length(.))
+		SSamas.next_lane_check = world.time + 1 SECONDS
+
+/datum/amas_task/fit_supply_lane/needs_job(atom/candidate)
+	if(!amas_supply_shuttle_ready() || !amas_cargo_quiet() || !istype(get_area(candidate), /area/shuttle/supply))
+		return FALSE
+	if(port_door)
+		return !QDELETED(port_door) && port_door.z == candidate.z
+	var/turf/spot = candidate
+	if(!isturf(spot) || spot.is_blocked_turf(TRUE) || (locate(/obj/structure/closet) in spot))
+		return FALSE
+	var/obj/machinery/conveyor/belt = locate() in candidate
+	if(!ahead)
+		return !belt && !(locate(/obj/machinery/conveyor_switch) in candidate)
+	return cost ? !belt : belt && !belt.operating && belt.id == channel
+
+/datum/amas_task/fit_supply_lane/do_job(mob/living/worker)
+	if(!still_needed())
+		return
+	if(port_door)
+		if(!amas_match_freight_button(target, port_door, channel, SSshuttle.supply.shuttle_id))
+			brain.skip_until[REF(target)] = world.time + 2 MINUTES
+			return
+		worker.visible_message(span_notice("[worker] synchronizes the cargo door controls."))
+		return
+	if(cost && !amas_silo_pay(cost, ahead ? "a shuttle conveyor" : "a shuttle conveyor switch", worker))
+		return
+	if(!ahead)
+		new /obj/machinery/conveyor_switch(target, channel)
+		worker.visible_message(span_notice("[worker] installs a conveyor switch beside the door controls."))
+		return
+	var/obj/machinery/conveyor/belt = locate() in target
+	if(!belt)
+		belt = new(target, ahead, channel)
+	if(!amas_align_freight_belt(belt, back, ahead))
+		brain.log_activity("Could not align the freight belt at [AREACOORD(target)].")
+		return
+	worker.visible_message(span_notice("[worker] fits [belt] into the freight line."))

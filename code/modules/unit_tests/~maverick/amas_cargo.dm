@@ -536,3 +536,113 @@
 	GLOB.amas.order_wishlists[DEPARTMENT_SERVICE] = previous_wishlist
 	SSamas.order_idle_time = previous_idle_time
 	return ..()
+
+/datum/unit_test/amas_cargo_salvage
+	var/list/old_areas = list()
+	var/datum/amas_brain/cargo/unit/tech
+	var/datum/supply_order/incoming
+
+/datum/unit_test/amas_cargo_salvage/Run()
+	var/turf/start = run_loc_floor_bottom_left
+	var/turf/source = get_step(start, EAST)
+	var/turf/drop = get_step(start, NORTH)
+	old_areas[source] = source.loc
+	old_areas[drop] = drop.loc
+	var/area/maint = GLOB.areas_by_type[/area/station/maintenance] || new /area/station/maintenance
+	var/area/bay = GLOB.areas_by_type[/area/station/cargo/storage] || new /area/station/cargo/storage
+	set_turf_to_area(source, maint)
+	set_turf_to_area(drop, bay)
+	allocate(/obj/structure/table, drop)
+	var/mob/living/silicon/robot/unit = allocate(/mob/living/silicon/robot/model/cargo, start)
+	tech = new(unit, start, null)
+	tech.paused = TRUE
+	var/obj/item/wrench/tool = allocate(/obj/item/wrench, source)
+	var/datum/amas_task/clear_supply_floor/salvage/task = new(tech)
+	allocated += task
+	TEST_ASSERT(amas_sale_value(tool) > 0 && tool.loc == source, "Appraisal consumed or missed a valuable item.")
+	TEST_ASSERT(WEAKREF(tool) in tech.scan_maintenance(), "The maintenance scan missed a loose item.")
+	task.target = tool
+	TEST_ASSERT(task.still_needed(), "Idle Cargo ignored maintenance salvage.")
+	incoming = new(SSshuttle.supply_packs[/datum/supply_pack/service/lightbulbs], "Test", "Janitor", null, "Test")
+	SSshuttle.shopping_list += incoming
+	TEST_ASSERT(!task.still_needed(), "A new order did not interrupt a salvage run.")
+	SSshuttle.shopping_list -= incoming
+	task.do_job(unit)
+	TEST_ASSERT_EQUAL(tool.loc, unit, "The borg missed the pickup.")
+	SSshuttle.shopping_list += incoming
+	task.do_job(unit)
+	TEST_ASSERT_EQUAL(tool.loc, drop, "The borg abandoned a carried item instead of shelving it on return.")
+	TEST_ASSERT(!task.needs_job(tool), "A stored item was targeted again.")
+
+/datum/unit_test/amas_cargo_salvage/Destroy()
+	if(incoming)
+		SSshuttle.shopping_list -= incoming
+		QDEL_NULL(incoming)
+	QDEL_NULL(tech)
+	for(var/turf/spot as anything in old_areas)
+		set_turf_to_area(spot, old_areas[spot])
+	return ..()
+
+/// A small rectangular hold with opposite freight ports on one wall, as in the recording.
+/datum/unit_test/amas_freight_lane/Run()
+	var/turf/base = run_loc_floor_bottom_left
+	var/turf/inlet = get_step(base, NORTH)
+	var/turf/outlet = locate(base.x, base.y + 5, base.z)
+	var/list/deck = list()
+	for(var/x in 1 to 5)
+		for(var/y in 0 to 7)
+			deck += locate(base.x + x, base.y + y, base.z)
+	var/list/path = amas_freight_lane(deck, inlet, outlet, EAST)
+	TEST_ASSERT_EQUAL(length(path), 19, "Expected a perimeter run with a clear central aisle.")
+	var/turf/middle = locate(base.x + 3, base.y + 3, base.z)
+	TEST_ASSERT(!(middle in path), "Belt crosses the middle of the hold.")
+	var/obj/machinery/conveyor/belt = allocate(/obj/machinery/conveyor, base)
+	for(var/i in 1 to length(path))
+		var/turf/tile = path[i]
+		var/back = get_dir(tile, i == 1 ? inlet : path[i - 1])
+		var/ahead = get_dir(tile, i == length(path) ? outlet : path[i + 1])
+		belt.inverted = TRUE
+		TEST_ASSERT(amas_align_freight_belt(belt, back, ahead), "Could not route segment [i] both ways.")
+		TEST_ASSERT_EQUAL(get_step(tile, belt.forwards), (i == length(path) ? outlet : path[i + 1]), "Wrong exit at [i].")
+		TEST_ASSERT_EQUAL(get_step(tile, belt.backwards), (i == 1 ? inlet : path[i - 1]), "Wrong reverse exit at [i].")
+	var/turf/pad = get_step(base, EAST)
+	var/mutable_appearance/mark = mutable_appearance('icons/turf/decals.dmi', "delivery")
+	pad.add_overlay(mark)
+	var/list/feeders = amas_freight_feeders(list(pad), list(get_step(pad, NORTH)), inlet, outlet)
+	pad.cut_overlay(mark)
+	TEST_ASSERT_EQUAL(feeders[pad], NORTH, "Delivery pad did not feed into the line.")
+	deck -= path[3]
+	TEST_ASSERT_NULL(amas_freight_lane(deck, inlet, outlet, EAST), "Planned across a hole in the deck.")
+
+/datum/unit_test/amas_freight_controls
+	var/area/old_area
+
+/datum/unit_test/amas_freight_controls/Run()
+	var/turf/quay = run_loc_floor_bottom_left
+	var/turf/deck = get_step(quay, EAST)
+	old_area = quay.loc
+	var/area/bay = GLOB.areas_by_type[/area/station/cargo/storage] || new /area/station/cargo/storage
+	set_turf_to_area(quay, bay)
+	var/obj/machinery/button/door/shore = allocate(/obj/machinery/button/door, quay)
+	var/obj/machinery/button/door/aboard = allocate(/obj/machinery/button/door, deck)
+	var/obj/machinery/door/poddoor/gate = allocate(/obj/machinery/door/poddoor, get_step(deck, NORTH))
+	shore.id = "cargoload"
+	aboard.id = "test_cargoload"
+	for(var/obj/machinery/button/door/button as anything in list(shore, aboard))
+		button.setup_device(TRUE)
+		button.set_panel_open(FALSE)
+	var/was_closed = gate.density
+	gate.id = "crew_modified"
+	TEST_ASSERT(!amas_match_freight_button(aboard, gate, "cargoload", "test"), "Overwrote a custom door.")
+	gate.id = aboard.id
+	TEST_ASSERT(amas_match_freight_button(aboard, gate, "cargoload", "test"), "Failed to match dock controls.")
+	var/obj/item/assembly/control/blast_door/controller = aboard.device
+	TEST_ASSERT_EQUAL(controller.id, shore.id, "The actual controller is still on a different channel.")
+	TEST_ASSERT_EQUAL(gate.id, shore.id, "The door did not follow the button.")
+	TEST_ASSERT_EQUAL(gate.density, was_closed, "Pairing unexpectedly moved the gate.")
+	TEST_ASSERT(!amas_match_freight_button(aboard, gate, "cargoload", "test"), "Already synchronized door was reconfigured.")
+
+/datum/unit_test/amas_freight_controls/Destroy()
+	if(old_area)
+		set_turf_to_area(run_loc_floor_bottom_left, old_area)
+	return ..()
