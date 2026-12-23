@@ -313,7 +313,7 @@
 /datum/amas_strike_shuttle/proc/radio_arrival(list/team, datum/amas_wanted/entry, datum/callback/on_arrival)
 	var/list/standing = list()
 	for(var/mob/living/member as anything in team)
-		if(!QDELETED(member) && member.stat == CONSCIOUS)
+		if(!QDELETED(member) && member.stat == STABLE)
 			standing += member
 	if(!length(standing))
 		return
