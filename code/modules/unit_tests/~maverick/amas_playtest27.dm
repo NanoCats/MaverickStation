@@ -199,6 +199,7 @@
 	var/result = charge.interact_with_atom(wall, stranger)
 	TEST_ASSERT_EQUAL(result, ITEM_INTERACT_BLOCKING, "Without security access, the S-4 did not answer at all.")
 	TEST_ASSERT(!charge.armed, "The S-4 armed for someone without security access.")
+	stranger.dropItemToGround(charge)
 	qdel(stranger)
 
 	var/mob/living/carbon/human/consistent/officer = allocate(/mob/living/carbon/human/consistent, stand)
