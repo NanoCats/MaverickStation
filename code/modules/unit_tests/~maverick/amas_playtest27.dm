@@ -223,6 +223,8 @@
 	TEST_ASSERT_NULL(charge.why_not(stand, officer), "The S-4 refused a floor, which C-4 takes.")
 
 	// Pulled away halfway through planting: nothing armed, and the charge is still in hand
+	// Test dummies do timed actions instantly, so this one is given an ordinary person's speed
+	officer.cached_multiplicative_actions_slowdown = 1
 	var/turf/away = locate(stand.x, stand.y + 1, stand.z)
 	bystander.forceMove(locate(stand.x + 1, stand.y + 1, stand.z))
 	INVOKE_ASYNC(charge, TYPE_PROC_REF(/obj/item, interact_with_atom), wall, officer)

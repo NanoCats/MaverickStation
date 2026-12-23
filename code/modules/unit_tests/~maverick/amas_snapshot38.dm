@@ -181,7 +181,9 @@
 	var/list/belts = list()
 	for(var/i in 0 to 1)
 		var/obj/machinery/conveyor/belt = allocate(/obj/machinery/conveyor, locate(start.x + i, start.y, start.z), EAST, "amas_test_belt")
-		belt.set_operating(1) // forwards
+		// As a switch does it: the belt remembers the command, or the next power update turns it back off
+		belt.last_command = 1
+		belt.set_operating(1)
 		belts += belt
 	var/turf/second_spot = locate(start.x + 1, start.y, start.z)
 	var/turf/end_spot = locate(start.x + 2, start.y, start.z)
@@ -196,6 +198,7 @@
 	qdel(blocker)
 	qdel(second)
 	for(var/obj/machinery/conveyor/belt as anything in belts)
+		belt.last_command = 0
 		belt.set_operating(0)
 	TEST_ASSERT(!amas_freight_moving(first), "A crate on a stopped belt counted as moving.")
 
