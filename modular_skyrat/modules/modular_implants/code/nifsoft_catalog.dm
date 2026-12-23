@@ -108,7 +108,12 @@ GLOBAL_LIST_INIT(purchasable_nifsofts, list(
 
 			var/amount_to_charge = (params["product_cost"])
 			var/rewards_purchase = (params["rewards_purchase"])
-			var/obj/item/organ/cyberimp/brain/nif/buyer_nif = target_nif.resolve()
+			var/obj/item/organ/cyberimp/brain/nif/buyer_nif = target_nif?.resolve() // MAVERICK EDIT - no weakref when the buyer has no NIF
+			// MAVERICK EDIT BEGIN - say so instead of runtiming when there is no NIF to install into
+			if(!buyer_nif)
+				paying_account.bank_card_talk("You need a NIF to install NIFSofts.")
+				return FALSE
+			// MAVERICK EDIT END
 
 			if(rewards_purchase)
 				if(buyer_nif.rewards_points < amount_to_charge)
