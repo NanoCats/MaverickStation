@@ -378,6 +378,7 @@
 #include "wizard_loadout.dm"
 // MAVERICK EDIT BEGIN - Maverick unit tests
 #include "~maverick\citation_payments.dm"
+#include "~maverick\copy_status.dm"
 #include "~maverick\default_language.dm"
 #include "~maverick\elephant_probes.dm"
 #include "~maverick\gunset_catalog.dm"
