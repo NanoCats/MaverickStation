@@ -3,7 +3,7 @@
  *
  * Cyborgs are the easiest crew to run, so AMAS keeps a baseline of each station model on shift from roundstart, beside
  * any automatons a watchdog sends, rather than only when something runs short. Each one steps back when a player
- * takes the job it stands in for, and comes back if that job empties again. A lost one is rebuilt at the factory.
+ * actively covers its job, and comes back when that coverage lapses. A lost one is rebuilt at the factory.
  * Heads of staff are not in these jobs: a Chief Engineer joining leaves the engineering borgs at work.
  * The clown borg is rare: it only comes on some shifts.
  *
@@ -52,14 +52,190 @@
 	var/list/standing = standing_units_for(key)
 	return length(standing) ? standing[1] : null
 
-/// How many living players hold any of these jobs, heads of staff never counted
-/datum/controller/subsystem/amas/proc/job_player_count(list/job_types)
-	. = 0
+/// One worker can cover at most one post. Reconcile changes of role here, before counting anyone.
+/datum/controller/subsystem/amas/proc/standing_coverage()
+	var/list/coverage = list()
 	for(var/mob/living/player in GLOB.player_list)
-		if(player.stat == DEAD || (player in automatons))
+		var/datum/component/amas_shift_work/work = player.GetComponent(/datum/component/amas_shift_work)
+		var/post
+		if(player.client && player.stat == CONSCIOUS && player.mind?.assigned_role && !(player in automatons) && !(player in units))
+			for(var/key in GLOB.amas.standing_units)
+				var/list/entry = GLOB.amas.standing_units[key]
+				var/list/jobs = entry[3]
+				if(length(jobs) && is_type_in_list(player.mind.assigned_role, jobs))
+					post = key
+					break
+		if(work && work.post != post)
+			QDEL_NULL(work)
+		if(!post)
 			continue
-		if(is_type_in_list(player.mind?.assigned_role, job_types))
+		if(!work)
+			work = player.AddComponent(/datum/component/amas_shift_work, post)
+		if(work?.covers_post(world.time))
+			coverage[post]++
+	return coverage
+
+/datum/component/amas_shift_work/proc/covers_post(now)
+	return now < covered_until
+
+/// Evidence belongs to one body and one assignment. Only watch roster candidates.
+/datum/component/amas_shift_work
+	dupe_mode = COMPONENT_DUPE_UNIQUE
+	var/post
+	var/last_work
+	var/covered_until = 0
+	var/check_after = 0
+	var/session = 0
+
+/datum/component/amas_shift_work/Initialize(key_name)
+	if(!isliving(parent))
+		return COMPONENT_INCOMPATIBLE
+	post = key_name
+
+/datum/component/amas_shift_work/RegisterWithParent()
+	RegisterSignal(parent, COMSIG_MOB_LOGOUT, PROC_REF(reset_work))
+	switch(post)
+		if("mining")
+			RegisterSignal(parent, COMSIG_MOB_MINED, PROC_REF(on_mined))
+		if("cargo", "security")
+			RegisterSignal(parent, COMSIG_MOVABLE_MOVED, PROC_REF(on_haul))
+	if(post != "mining" && post != "cargo")
+		RegisterSignal(parent, COMSIG_MOB_CLICKON, PROC_REF(check_work))
+
+/datum/component/amas_shift_work/UnregisterFromParent()
+	UnregisterSignal(parent, list(COMSIG_MOB_LOGOUT, COMSIG_MOB_MINED, COMSIG_MOVABLE_MOVED, COMSIG_MOB_CLICKON))
+
+/datum/component/amas_shift_work/proc/reset_work()
+	SIGNAL_HANDLER
+	session++
+	check_after = 0
+	last_work = null
+	covered_until = 0
+
+/// Ignore bursts. Require two observations within five minutes, then renew on further work.
+/datum/component/amas_shift_work/proc/record_work(now)
+	if(!isnull(last_work) && now < last_work + 5 SECONDS)
+		return
+	if(!isnull(last_work) && (covers_post(now) || now <= last_work + 5 MINUTES))
+		covered_until = now + 10 MINUTES
+	last_work = now
+
+/datum/component/amas_shift_work/proc/on_mined()
+	SIGNAL_HANDLER
+	record_work(world.time)
+
+/datum/component/amas_shift_work/proc/on_haul(mob/living/worker, atom/old_location)
+	SIGNAL_HANDLER
+	if(!isturf(old_location) || !isturf(worker.loc) || old_location == worker.loc)
+		return
+	if(post == "cargo" && istype(worker.pulling, /obj/structure/closet/crate))
+		record_work(world.time)
+	else if(post == "security" && iscarbon(worker.pulling))
+		var/mob/living/carbon/prisoner = worker.pulling
+		if(prisoner.handcuffed)
+			record_work(world.time)
+
+/// A click only starts an observation. Check the outcome after the interaction has had time to finish.
+/datum/component/amas_shift_work/proc/check_work(mob/living/worker, atom/target, list/modifiers)
+	SIGNAL_HANDLER
+	if(LAZYACCESS(modifiers, SHIFT_CLICK) || LAZYACCESS(modifiers, CTRL_CLICK) || LAZYACCESS(modifiers, ALT_CLICK) || LAZYACCESS(modifiers, MIDDLE_CLICK))
+		return
+	if(world.time < check_after || worker.stat != CONSCIOUS || !istype(target) || !worker.Adjacent(target))
+		return
+	var/obj/item/tool = worker.get_active_held_item()
+	var/before
+	switch(post)
+		if("engineering")
+			if(isturf(target) && istype(tool, /obj/item/stack/cable_coil))
+				before = count_cables(target)
+			else if(istype(target, /obj/machinery/power/emitter))
+				var/obj/machinery/power/emitter/beam = target
+				before = beam.active
+			else if(istype(target, /obj/machinery/power/smes))
+				before = smes_settings(target)
+			else if(istype(target, /obj/machinery/power/solar_control))
+				var/obj/machinery/power/solar_control/console = target
+				before = console.track
+		if("science")
+			if(istype(tool, /obj/item/storage/part_replacer) && istype(target, /obj/machinery))
+				before = parts_score(target)
+		if("janitor")
+			if(istype(tool, /obj/item/mop))
+				target = locate(/obj/effect/decal/cleanable) in get_turf(target)
+				if(target)
+					before = TRUE
+		if("medical")
+			if(isliving(target) && target != worker && tool)
+				var/mob/living/patient = target
+				if(patient.health < patient.maxHealth)
+					before = patient.health
+		if("security")
+			if(iscarbon(target) && istype(tool, /obj/item/restraints/handcuffs))
+				var/mob/living/carbon/suspect = target
+				if(!suspect.handcuffed)
+					before = FALSE
+		if("service")
+			if(istype(target, /obj/item/reagent_containers/cup) && target.reagents)
+				before = target.reagents.total_volume
+		if("clown")
+			if(istype(tool, /obj/item/bikehorn) && target == tool)
+				record_work(world.time)
+	if(isnull(before))
+		return
+	check_after = world.time + 6 SECONDS
+	addtimer(CALLBACK(src, PROC_REF(check_result), WEAKREF(target), before, session), 6 SECONDS)
+
+/datum/component/amas_shift_work/proc/count_cables(turf/floor_tile)
+	. = 0
+	for(var/obj/structure/cable/wire in floor_tile)
+		if(!QDELETED(wire))
 			.++
+
+/datum/component/amas_shift_work/proc/smes_settings(obj/machinery/power/smes/battery)
+	return "[battery.input_attempt]-[battery.output_attempt]-[battery.input_level]-[battery.output_level]"
+
+/datum/component/amas_shift_work/proc/parts_score(obj/machinery/machine)
+	. = 0
+	for(var/datum/stock_part/part in machine.component_parts)
+		. += part.get_part_rating()
+
+/datum/component/amas_shift_work/proc/check_result(datum/weakref/observed, before, observed_session)
+	var/mob/living/worker = parent
+	if(session != observed_session || QDELETED(worker) || !worker.client || worker.stat != CONSCIOUS)
+		return
+	var/atom/target = observed.resolve()
+	if(!target)
+		if(post == "janitor")
+			record_work(world.time)
+		return
+	switch(post)
+		if("engineering")
+			if(isturf(target) && count_cables(target) > before)
+				record_work(world.time)
+			else if(istype(target, /obj/machinery/power/emitter))
+				var/obj/machinery/power/emitter/beam = target
+				if(beam.active && !before)
+					record_work(world.time)
+			else if(istype(target, /obj/machinery/power/smes) && smes_settings(target) != before)
+				record_work(world.time)
+			else if(istype(target, /obj/machinery/power/solar_control))
+				var/obj/machinery/power/solar_control/console = target
+				if(console.track != before)
+					record_work(world.time)
+		if("science")
+			if(parts_score(target) > before)
+				record_work(world.time)
+		if("medical")
+			var/mob/living/patient = target
+			if(patient.health > before)
+				record_work(world.time)
+		if("security")
+			var/mob/living/carbon/suspect = target
+			if(suspect.handcuffed)
+				record_work(world.time)
+		if("service")
+			if(target.reagents?.total_volume > before)
+				record_work(world.time)
 
 /**
  * A cyborg a watchdog sent for a shortfall that could fill an empty place on the roster instead: same model and brain,
@@ -89,13 +265,14 @@
 
 /**
  * Keeps the standing units on shift. The first pass puts every one at its department's post at once. After that a
- * lost one is rebuilt at the factory, one at a time. A unit whose job a player holds steps back to the factory.
+ * lost one is rebuilt at the factory, one at a time. A unit whose work a player covers steps back to the factory.
  */
 /datum/controller/subsystem/amas/proc/keep_standing_units()
 	if(!roundstart_staffing_done)
 		return
 	var/first_pass = !standing_units_started
 	standing_units_started = TRUE
+	var/list/coverage = standing_coverage()
 	for(var/key in GLOB.amas.standing_units)
 		var/list/entry = GLOB.amas.standing_units[key]
 		var/model_type = entry[1]
@@ -105,7 +282,7 @@
 		var/baseline = length(entry) >= 5 ? entry[5] : 1
 		if(isnull(standing_rolls[key]))
 			standing_rolls[key] = prob(chance)
-		var/wanted = standing_rolls[key] ? max(0, baseline - (length(jobs) ? job_player_count(jobs) : 0)) : 0
+		var/wanted = standing_rolls[key] ? max(0, baseline - (coverage[key] || 0)) : 0
 		var/list/standing = standing_units_for(key)
 		if(key == "security" && length(standing) >= wanted)
 			security_vacant_at = 0
@@ -122,7 +299,7 @@
 				standing -= extra
 				extra.log_activity("Continuing the mining trip as a relief miner.")
 				continue
-			extra.recall(wanted < baseline ? "a crew member took the job" : "the standing post is already filled")
+			extra.recall(wanted < baseline ? "a crew member is covering the job" : "the standing post is already filled")
 			standing -= extra
 		while(length(standing) < wanted)
 			// A unit sent for a shortfall fills the place, rather than the factory building a second one

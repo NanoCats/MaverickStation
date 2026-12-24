@@ -14,6 +14,12 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## playtest | Standing staffing relief
+Done: Standing borgs yield one slot per conscious player with two role observations 5 seconds to 5 minutes apart. Work renews coverage for 10 minutes. Orders and existing factory limits still apply.
+Checked: Static review only. Added amas_standing_work to the included AMAS tests. BYOND executor unavailable.
+Decisions: Mining uses drilling, Cargo and Security use hauling, Clown uses the held horn. Other checks sample outcomes six seconds after relevant interactions (cables, power settings, upgrades, cleaning, patient health, cuffs and drinks). Estimates can miss work or attribute nearby changes to the wrong worker. No general click or proximity credit.
+Next: Run the test and latejoin as engineer. Stay idle through two roster checks, lay cable twice at least seven seconds apart and wait for the next check. Expect two borgs, then one, then a refill after ten idle minutes. Verify an ordered unit stays. Separate department head-start and watchdog policies are unchanged.
+
 ## playtest | Snapshot 53 Trappiste examine hint
 Done: Corrected the second Wespe examine definition in Skyrat's pistol.dm to target the Skild. A downstream override would leave the duplicate definition in place.
 Checked: Compared the two examine and examine_more paths and the four base states in the new GAGS config.
