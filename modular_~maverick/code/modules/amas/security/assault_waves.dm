@@ -21,8 +21,8 @@
 	var/deathsquad_limit = 1
 	/// How many Deathsquads were sent this round
 	var/deathsquads_sent = 0
-	/// Who the second rung sends: ERT, SolGov or Random
-	var/second_wave_choice = AMAS_SECOND_WAVE_RANDOM
+	/// Who the second rung sends: ERT, SolGov or Random. Nanotrasen's own ERT by default, so a round climbs officers, ERT, MaxTac.
+	var/second_wave_choice = AMAS_SECOND_WAVE_ERT
 
 /// What each wave role wears and what goes before their name
 /datum/amas_globals/var/list/wave_kits = list(
