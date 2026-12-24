@@ -29,3 +29,21 @@
 /proc/amas_fit_laser_sights(mob/living/carrier)
 	for(var/obj/item/gun/gun in carrier.get_all_contents())
 		gun.AddComponent(/datum/component/laser_sight)
+
+/// How much of its usual miss chance a unit keeps while it aims a gun with a switched-on laser sight
+#define AMAS_LASER_SIGHT_MISS_FACTOR 0.75
+
+/**
+ * The aim boost. A player with a sight gets tighter spread; an AMAS unit's misses come from its own miss roll instead,
+ * so a sighted gun in hand takes a quarter off that roll. The spread bonus applies to unit shots as well.
+ */
+/datum/amas_brain/miss_chance()
+	. = ..()
+	if(isnull(body))
+		return
+	for(var/obj/item/gun/held in body.held_items)
+		var/datum/component/laser_sight/sight = held.GetComponent(/datum/component/laser_sight)
+		if(sight?.laser_active)
+			return round(. * AMAS_LASER_SIGHT_MISS_FACTOR, 0.1)
+
+#undef AMAS_LASER_SIGHT_MISS_FACTOR
