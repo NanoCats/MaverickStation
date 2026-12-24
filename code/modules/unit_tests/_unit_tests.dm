@@ -464,6 +464,7 @@
 #include "~maverick\sign_indestructible_walls.dm"
 #include "~maverick\smart_reactive.dm"
 #include "~maverick\smart_reactive_counts.dm"
+#include "~maverick\sol_ammo_on_cargo.dm"
 #include "~maverick\starting_id_in_pda.dm"
 #include "~maverick\storyteller_untether.dm"
 #include "~maverick\succubus_burst.dm"

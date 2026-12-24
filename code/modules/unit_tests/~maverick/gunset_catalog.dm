@@ -1,4 +1,4 @@
-/// Holds the Carwo and Szot order console catalogue to the rules in gunset_catalog.dm:
+/// Holds the Carwo, Szot and Trappiste order console catalogue to the rules in gunset_catalog.dm:
 /// * none of their guns is ever sold loose, only inside a gunset
 /// * a Single-Pack is one gunset in Goodies, private purchase only, listed to permit holders
 /// * anything else that sells a gunset is a locked crate

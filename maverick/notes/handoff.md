@@ -168,8 +168,6 @@ Checked: ticked file enforcement. Compile and tests in CI, including new asserts
 Not checked: the visor in game. The holodeck cause is from reading the code; her log does not say which area ran it.
 Decisions: Makeover palette is hot pink, white, LustWish pink, violet, soft pink (BIMBO_MAKEOVER_PALETTE). The overwrite only imprints carried PDAs that are blank or already hers.
 Waiting on: playtest.
-Next: none.
-
 ## 2026-12-13 run5-fixes Boot screen percentage, respawn grace period, build version
 Done: the boot screen throws out bad startup times from the progress cache (a startup past midnight saved negative times, so it showed 59971% and -611566%) and never shows under 0% or over 100%. RESPAWN_GRACE_PERIOD is 0 in bubbers_config.txt, so the respawn timer applies from the start of the round. New MAVERICK_VERSION define with the short commit, shown in the Status tab ("Build:") and in the corner of the lobby desktop.
 Checked: JS syntax with node --check, ticked file enforcement. Compile and tests in CI.

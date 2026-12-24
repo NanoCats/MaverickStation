@@ -10922,6 +10922,7 @@
 #include "modular_~maverick\code\modules\cargo\markets\lizard_gas_boards.dm"
 #include "modular_~maverick\code\modules\cargo\packs\baton_skin_packs.dm"
 #include "modular_~maverick\code\modules\cargo\packs\shotgun_packs.dm"
+#include "modular_~maverick\code\modules\cargo\packs\sol_ammo_packs.dm"
 #include "modular_~maverick\code\modules\carwo_revival\carwo_cases.dm"
 #include "modular_~maverick\code\modules\carwo_revival\carwo_designs.dm"
 #include "modular_~maverick\code\modules\carwo_revival\carwo_gags.dm"
@@ -11007,6 +11008,7 @@
 #include "modular_~maverick\code\modules\object_tf\tf_toolgun.dm"
 #include "modular_~maverick\code\modules\projectiles\ammo_box_belt_sprite.dm"
 #include "modular_~maverick\code\modules\projectiles\tech_shell_box_refit.dm"
+#include "modular_~maverick\code\modules\projectiles\ammunition\plain_ammo_names.dm"
 #include "modular_~maverick\code\modules\projectiles\boxes_magazines\ammo_boxes.dm"
 #include "modular_~maverick\code\modules\research\research_on_deconstruct.dm"
 #include "modular_~maverick\code\modules\respawn\respawn_round_over.dm"
@@ -11036,6 +11038,7 @@
 #include "modular_~maverick\code\modules\synths\power_cord_optional.dm"
 #include "modular_~maverick\code\modules\szot_gunsets\gunset_catalog.dm"
 #include "modular_~maverick\code\modules\szot_gunsets\szot_gunsets.dm"
+#include "modular_~maverick\code\modules\trappiste_gunsets\trappiste_gunsets.dm"
 #include "modular_~maverick\code\modules\vending\access_vendor_colors.dm"
 #include "modular_~maverick\code\modules\vending\robo_wardrobe_mech_suit.dm"
 // END_INCLUDE
