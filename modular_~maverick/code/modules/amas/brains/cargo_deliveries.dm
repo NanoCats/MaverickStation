@@ -538,3 +538,9 @@
 		return
 	worker.visible_message(span_notice("[worker] flips [mule]'s power switch on."))
 	brain.log_activity("Switched on [mule] in [get_area_name(mule, TRUE)] to carry a crate.")
+
+#undef AMAS_DELIVERY_SENDS
+#undef AMAS_DELIVERY_TIMEOUT
+#undef AMAS_DELIVERY_LAST_LEG
+#undef AMAS_EMPTY_CRATE_WAIT
+#undef AMAS_DELIVERY_CHECK_TIME

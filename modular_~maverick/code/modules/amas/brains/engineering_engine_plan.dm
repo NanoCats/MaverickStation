@@ -67,7 +67,7 @@
 /datum/amas_engine_plan
 	var/obj/machinery/power/supermatter_crystal/crystal
 	/// Every slot, in the order they get built: boxes from the chamber out, then emitters from the chamber out
-	var/list/slots = list()
+	var/list/datum/amas_engine_slot/slots = list()
 	/// Tiles against the walls where spare reflectors and emitters are stacked, in the order they fill
 	var/list/storage = list()
 	/// How many emitters the plan has room for
