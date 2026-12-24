@@ -30,6 +30,19 @@
 	bimbo.lipstick_color = color
 	bimbo.set_baseline(intensity, TRUE)
 
+/// Issue once during character setup. Mind transfers and later transformations skip add_unique.
+/datum/quirk/bimbo/add_unique(client/client_source)
+	. = ..()
+	var/mob/living/carbon/human/holder = quirk_holder
+	if(!istype(holder))
+		return
+	var/obj/item/storage/box/kit = new(holder)
+	kit.name = "LustWish welcome box"
+	new /obj/item/condom_pack(kit)
+	new /obj/item/clothing/sextoy/vibrator(kit)
+	if(!holder.back?.atom_storage?.attempt_insert(kit, holder, messages = FALSE))
+		holder.put_in_hands(kit)
+
 /datum/quirk/bimbo/remove()
 	var/datum/component/bimbo/bimbo = quirk_holder.GetComponent(/datum/component/bimbo)
 	bimbo?.set_baseline(0, FALSE)

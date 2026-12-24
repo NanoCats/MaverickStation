@@ -29,11 +29,17 @@
  * A tidy spot for a machine near a tile: floor in engineering against a wall, clear of doors, with open floor in
  * front of it so people can walk up and use it. The closest one the unit can reach, or null.
  */
-/proc/amas_tidy_machine_spot(turf/near, datum/amas_brain/brain, range = 6)
+/proc/amas_tidy_machine_spot(turf/near, datum/amas_brain/brain, range = 6, shared_only = FALSE)
 	var/turf/best
 	var/best_dist = INFINITY
 	for(var/turf/open/floor/spot in range(range, near))
-		if(!amas_in_engineering(spot) || spot.is_blocked_turf(TRUE))
+		if(!amas_in_engineering(spot))
+			continue
+		var/area/room = get_area(spot)
+		var/shared = (room.type in list(/area/station/engineering/main, /area/station/engineering/lobby, /area/station/engineering/storage_shared))
+		if(shared_only && !shared)
+			continue
+		if(spot.is_blocked_turf(TRUE))
 			continue
 		if(locate(/obj/machinery/door) in range(1, spot))
 			continue
@@ -52,8 +58,7 @@
 		if(locate(/obj/structure) in spot)
 			continue
 		var/dist = get_dist(spot, near)
-		var/area/room = get_area(spot)
-		if(!istype(room, /area/station/engineering/main) && !istype(room, /area/station/engineering/lobby) && !istype(room, /area/station/engineering/storage_shared))
+		if(!shared)
 			dist += range + 1
 		if(dist < best_dist && (isnull(brain) || brain.is_reachable(spot)))
 			best = spot
@@ -136,9 +141,9 @@
 		target = rcf.loc == get_turf(crate) ? rcf : null
 		return
 	pack = target
-	var/turf/spot = amas_tidy_machine_spot(get_turf(pack), brain, 12)
+	var/turf/spot = amas_tidy_machine_spot(get_turf(pack), brain, 20, shared_only = TRUE)
 	if(isnull(spot))
-		brain.log_activity("Found no tidy spot in engineering for the RCF.")
+		brain.log_activity("No clear wall space for the RCF in main Engineering, the lobby or shared storage.")
 		brain.skip_until[REF(pack)] = world.time + AMAS_CANCEL_SKIP_TIME
 		pack = null
 		target = null

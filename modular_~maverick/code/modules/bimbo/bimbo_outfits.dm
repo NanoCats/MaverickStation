@@ -43,6 +43,7 @@ GLOBAL_LIST_INIT(bimbo_coded_outfits, typecacheof(list(
 	/obj/item/clothing/suit/costume/cheongsam_red,
 	/obj/item/clothing/suit/costume/cheongsam_blue,
 	// Gloves
+	/obj/item/clothing/gloves/cat,
 	/obj/item/clothing/gloves/ba_cheerleader,
 	/obj/item/clothing/gloves/evening,
 	// Shoes

@@ -213,7 +213,13 @@
 
 /// Whether a room is safe enough to clear its fire alarm: no hull work left in it, and the air by the alarm is fit to breathe
 /proc/amas_room_holds_air(obj/machinery/firealarm/alarm)
-	return amas_spot_holds_air(get_turf(alarm))
+	var/area/room = get_area(alarm)
+	if(!room || !amas_spot_holds_air(get_turf(alarm)) || !amas_area_safe_for_firelocks(room))
+		return FALSE
+	for(var/turf/spot as anything in SSamas.hull_faults())
+		if(get_area(spot) == room)
+			return FALSE
+	return TRUE
 
 /// Whether the air on a tile is fit to breathe and at a safe pressure
 /proc/amas_spot_holds_air(turf/open/spot)

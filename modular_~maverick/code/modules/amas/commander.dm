@@ -97,12 +97,12 @@
 	return list(AMAS_DIRECTIVE_IN_PROGRESS, "Nothing of this kind needs doing right now. It is watching for more.")
 
 /datum/amas_directive/stand_by
-	name = "Stand By"
+	name = "Stand by"
 	desc = "Stops its routine work and waits where it is. It still runs from danger and boards the evacuation shuttle."
 	standby = TRUE
 
 /datum/amas_directive/start_supermatter
-	name = "Start Supermatter"
+	name = "Start the supermatter"
 	desc = "Orders the supermatter if nobody has, sets the chamber up and turns the emitters on."
 	department = DEPARTMENT_ENGINEERING
 	task_types = list(/datum/amas_task/choose_engine, /datum/amas_task/start_engine)
@@ -157,7 +157,7 @@
 	return list(AMAS_DIRECTIVE_WAITING_EQUIPMENT, "The emitters are not ready to fire at the crystal yet.")
 
 /datum/amas_directive/deploy_solars
-	name = "Deploy Solar Arrays"
+	name = "Set up the solar arrays"
 	desc = "Wires every solar array it can reach to its console and sets the console tracking the sun."
 	department = DEPARTMENT_ENGINEERING
 	task_types = list(/datum/amas_task/wire_solars, /datum/amas_task/solar_tracking)
@@ -203,7 +203,7 @@
 	return list(AMAS_DIRECTIVE_NO_PATH, "The arrays left unwired have no stretch of cable it can get to.")
 
 /datum/amas_directive/restore_power
-	name = "Restore Power Distribution"
+	name = "Restore station power"
 	desc = "Gets power from the SMES units out to the station: charges and outputs set, broken APCs and cables fixed."
 	department = DEPARTMENT_ENGINEERING
 	task_types = list(/datum/amas_task/smes_setup, /datum/amas_task/fix_apc, /datum/amas_task/fix_cable, /datum/amas_task/solar_tracking)
@@ -223,17 +223,17 @@
 	return list(AMAS_DIRECTIVE_WAITING_EQUIPMENT, "Nothing it can fix is left, but power is still short: [watchdog?.status_text]. The station may need an engine or more solars.")
 
 /datum/amas_directive/repair_damage
-	name = "Repair Station Damage"
+	name = "Repair station damage"
 	desc = "Seals hull breaches, refits the hull, and fixes broken APCs and cut cables."
 	department = DEPARTMENT_ENGINEERING
 	task_types = list(/datum/amas_task/seal_hull, /datum/amas_task/refit_hull, /datum/amas_task/fix_apc, /datum/amas_task/fix_cable)
 	done_when_no_work = TRUE
 
 /datum/amas_directive/repair_damage/done_text()
-	return "No damage left that it can repair."
+	return "I found no further repairs in the areas I checked."
 
 /datum/amas_directive/atmos_emergencies
-	name = "Respond to Atmospheric Emergencies"
+	name = "Handle fires and air leaks"
 	desc = "Answers fires, hull breaches and air alarms ahead of anything else, for as long as the order stands."
 	department = DEPARTMENT_ENGINEERING
 	task_types = list(/datum/amas_task/fight_fire, /datum/amas_task/seal_hull, /datum/amas_task/fix_air_alarm, /datum/amas_task/reset_fire_alarm, /datum/amas_task/refill_extinguisher)
@@ -659,6 +659,12 @@
 		set_doing("[capitalize(task.describe())] ([get_reason()])")
 		return TRUE
 	if(!found_work && directive.done_when_no_work)
+		if(istype(directive, /datum/amas_directive/repair_damage))
+			var/list/faults = SSamas.hull_faults(refit = TRUE)
+			if(length(faults))
+				order.state = AMAS_DIRECTIVE_IN_PROGRESS
+				order.blocker = hull_holdups() || "[length(faults)] damaged tile(s) still need attention. Checking again shortly."
+				return FALSE
 		finish_directive(order, directive.done_text())
 		return FALSE
 	var/list/why = directive.blocker(src, unreachable)

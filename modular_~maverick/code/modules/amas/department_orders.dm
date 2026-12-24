@@ -516,7 +516,13 @@
 			SSamas.receiving -= key
 			continue
 		if(!box.opened && !amas_crate_empty(box))
-			if((ticket.department == DEPARTMENT_SECURITY && amas_is_armory_crate(box)) || (locate(/obj/item/flatpacked_machine) in box) || (locate(/mob/living) in box))
+			var/has_rcf = FALSE
+			if(ticket.department == DEPARTMENT_ENGINEERING)
+				for(var/obj/item/flatpacked_machine/pack in box)
+					if(pack.type == /obj/item/flatpacked_machine)
+						has_rcf = TRUE
+						break
+			if((ticket.department == DEPARTMENT_SECURITY && amas_is_armory_crate(box)) || has_rcf || (locate(/mob/living) in box))
 				continue
 			target = box
 			return TRUE
@@ -531,7 +537,8 @@
 					continue
 				if(ticket.department == DEPARTMENT_SECURITY && amas_armory_category(item))
 					continue
-				if(istype(item, /obj/item/flatpacked_machine) || !brain.is_reachable(item) || brain.in_danger_zone(item))
+				// Engineering deploys the base RCF. Store the kit's other flat packs with the supplies.
+				if((ticket.department == DEPARTMENT_ENGINEERING && item.type == /obj/item/flatpacked_machine) || !brain.is_reachable(item) || brain.in_danger_zone(item))
 					continue
 				if(!brain.supply_shelf(item))
 					brain.supply_hold = "No free shelf for [item] in [brain.department]"

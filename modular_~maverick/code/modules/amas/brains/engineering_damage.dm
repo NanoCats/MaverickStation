@@ -14,6 +14,15 @@
 	/// world.time each damage zone was marked, so a zone is not dropped before the damage behind it lands
 	var/list/turf/blast_zone_times = list()
 
+/// Rod impacts bypass the explosion alarm. Record the site before Bump deletes the window
+/// or queues the turf for destruction. Reuse the blueprint scan and delayed damage grace period.
+/obj/effect/immovablerod/Bump(atom/clong)
+	if(isturf(clong) || istype(clong, /obj/structure/window) || istype(clong, /obj/structure/grille))
+		var/turf/impact = get_turf(clong)
+		if(impact && is_station_level(impact.z) && istype(impact.loc, /area/station))
+			INVOKE_ASYNC(SSamas, TYPE_PROC_REF(/datum/controller/subsystem/amas, note_blast_zone), impact, 0, 0, 1)
+	return ..()
+
 /obj/effect/meteor/ram_turf(turf/rammed)
 	. = ..()
 	// The damage itself lands a moment later, through the explosion subsystem

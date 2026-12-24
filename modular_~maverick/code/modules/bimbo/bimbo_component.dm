@@ -21,6 +21,8 @@
 	var/clarity_until = 0
 	/// world.time until which the holder is satisfied and the arousal floor is off. Climax starts it, met needs keep it going.
 	var/satiated_until = 0
+	/// Start counting only after the first check on a living, opted-in holder.
+	var/needs_unmet_since
 	/// Counts life ticks so the slow checks only run every few ticks
 	var/life_ticks = 0
 	COOLDOWN_DECLARE(examine_arousal_cooldown)
@@ -64,6 +66,7 @@
 	holder.clear_mood_event("bimbo_fashion")
 	holder.clear_mood_event("bimbo_heels")
 	holder.clear_mood_event("bimbo_bliss")
+	holder.clear_mood_event("bimbo_restless")
 	holder.clear_alert(ALERT_BIMBO_HEAT)
 	stop_onset_glow()
 	QDEL_NULL(restyle_action)
@@ -160,6 +163,7 @@
 	apply_lipstick()
 	update_fashion_mood()
 	update_heels_mood()
+	update_needs_mood()
 	update_bliss()
 	if(hardcore)
 		hardcore_upkeep()

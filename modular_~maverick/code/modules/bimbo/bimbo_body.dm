@@ -186,9 +186,11 @@
 /datum/component/bimbo/proc/repaint_modsuit()
 	var/mob/living/carbon/human/holder = parent
 	var/obj/item/mod/control/suit = holder.back
-	if(!istype(suit) || !suit.bimbo_paint(BIMBO_LUSTWISH_SUIT_PALETTE))
+	if(!istype(suit))
 		return
-	suit.lustwish_painted = TRUE
+	suit.fit_lustwish_modules(holder)
+	if(suit.bimbo_paint(BIMBO_LUSTWISH_SUIT_PALETTE))
+		suit.lustwish_painted = TRUE
 
 /obj/item/mod/control
 	/// Painted in LustWish colors by a reality overwrite. Bimbos find it cute.
@@ -346,6 +348,7 @@
 		if(!pda.saved_identification || pda.saved_identification == holder.real_name)
 			pda.imprint_id(holder.real_name, BIMBO_ID_ASSIGNMENT)
 		pda.device_theme = PDA_THEME_BIMBO
+	holder.update_ID_card()
 
 /**
  * Plain cards turn LustWish black. Gold cards stay gold, as proof of how you got there.

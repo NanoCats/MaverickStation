@@ -55,8 +55,10 @@ GLOBAL_LIST_INIT(bimbo_makeover_schemes, list(
 	// MODsuit parts follow their suit's paint, so they are only painted through the suit
 	var/list/suit_parts = list()
 	var/obj/item/mod/control/suit = holder.back
-	if(istype(suit) && suit.bimbo_paint(palette))
-		.++
+	if(istype(suit))
+		. += suit.fit_lustwish_modules(holder)
+		if(suit.bimbo_paint(palette))
+			.++
 	for(var/obj/item/mod/control/carried_suit in carried)
 		suit_parts |= carried_suit.get_parts(all = TRUE)
 	for(var/obj/item/item in carried)

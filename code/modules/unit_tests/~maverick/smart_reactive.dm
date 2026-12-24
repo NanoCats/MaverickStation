@@ -197,6 +197,10 @@
 
 	var/weight_before = director.family_weight(threatening_wave)
 	director.family_picks[director.event_family(normal_wave)] = list(world.time)
+	var/datum/round_event_control/rod = locate(/datum/round_event_control/immovable_rod) in SSgamemode.control
+	TEST_ASSERT_NOTNULL(rod, "Missing rod event.")
+	TEST_ASSERT(!director.family_ready(rod), "A rod bypassed the meteor cooldown.")
+	TEST_ASSERT_EQUAL(director.family_weight(rod), director.family_weight(normal_wave), "Impact events have different repeat penalties.")
 	TEST_ASSERT(!director.family_ready(threatening_wave), "A threatening wave was ready right after a normal one was picked.")
 	TEST_ASSERT(director.family_weight(threatening_wave) < weight_before, "A recent meteor pick did not lower the family's weight.")
 	director.family_picks[director.event_family(normal_wave)] = list(world.time - SMART_REACTIVE_METEOR_COOLDOWN)

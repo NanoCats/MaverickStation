@@ -217,12 +217,14 @@
 
 /// The family an event belongs to: every meteor wave is one family, every anomaly another, and so on
 /datum/storyteller/smart_reactive/proc/event_family(datum/round_event_control/event)
+	if(istype(event, /datum/round_event_control/immovable_rod))
+		return "meteor_wave"
 	var/list/parts = splittext("[event.type]", "/")
 	// "", "datum", "round_event_control", family, variant...
 	return length(parts) >= 4 ? parts[4] : REF(event) // A bare control (made up by a test or an admin) is its own family
 
 /datum/storyteller/smart_reactive/proc/is_meteor_event(datum/round_event_control/event)
-	return istype(event, /datum/round_event_control/meteor_wave)
+	return istype(event, /datum/round_event_control/meteor_wave) || istype(event, /datum/round_event_control/immovable_rod)
 
 /// FALSE while the event's family is still cooling down from our last pick of it
 /datum/storyteller/smart_reactive/proc/family_ready(datum/round_event_control/event)

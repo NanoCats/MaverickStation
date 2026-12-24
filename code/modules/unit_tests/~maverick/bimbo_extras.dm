@@ -1,3 +1,17 @@
+/// A suit must have room for all three at any complexity, and fitting one must not turn it on.
+/datum/unit_test/bimbo_mod_accessories/Run()
+	var/obj/item/mod/control/suit = allocate(/obj/item/mod/control/pre_equipped/atmospheric)
+	var/original_complexity = suit.complexity
+	for(var/module_path in list(/obj/item/mod/module/lustwish_accessory/plug, /obj/item/mod/module/lustwish_accessory/gag, /obj/item/mod/module/lustwish_accessory/vibrator))
+		var/obj/item/mod/module/accessory = allocate(module_path)
+		TEST_ASSERT(suit.install(accessory, silent = TRUE), "[module_path] failed to install.")
+		TEST_ASSERT_EQUAL(accessory.module_type, MODULE_TOGGLE, "[module_path] lacks a toggle.")
+		TEST_ASSERT(!accessory.active, "[module_path] started on.")
+		TEST_ASSERT_EQUAL(suit.complexity, original_complexity, "[module_path] consumed complexity.")
+		TEST_ASSERT(!accessory.active_power_cost && !accessory.idle_power_cost && !accessory.use_energy_cost, "[module_path] uses charge.")
+		var/obj/item/mod/module/duplicate = allocate(module_path)
+		TEST_ASSERT(!suit.install(duplicate, silent = TRUE), "Installed [module_path] twice.")
+
 /// Every bimbo gets the Makeover button, and it goes away with the component.
 /datum/unit_test/bimbo_restyle_action
 
@@ -125,6 +139,8 @@
 /datum/unit_test/bimbo_keeps_lustwish_wear
 
 /datum/unit_test/bimbo_keeps_lustwish_wear/Run()
+	var/obj/item/clothing/gloves/cat/paws = allocate(/obj/item/clothing/gloves/cat)
+	TEST_ASSERT(is_thematic_piece(paws), "Cat Gloves must survive the reality overwrite.")
 	for(var/path in list(/obj/item/clothing/neck/kink_collar, /obj/item/clothing/neck/human_petcollar/choker, /obj/item/clothing/gloves/ball_mittens, /obj/item/clothing/neck/flower_collar))
 		var/obj/item/piece = allocate(path)
 		TEST_ASSERT(is_thematic_piece(piece), "[path] from the LustWish is not kept by the Bimbo overwrite")

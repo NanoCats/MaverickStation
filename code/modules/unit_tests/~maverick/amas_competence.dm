@@ -416,6 +416,18 @@
 	TEST_ASSERT_EQUAL(brain.danger_reason, AMAS_REASON_HEAT, "Heat was not given as the reason.")
 	air.temperature = old_temperature
 
+/datum/unit_test/amas_factory_science_janitor/Run()
+	for(var/model_path in list(/obj/item/robot_model/sci, /obj/item/robot_model/janitor))
+		var/mob/living/silicon/robot/unit = allocate(/mob/living/silicon/robot, run_loc_floor_bottom_left)
+		unit.model.transform_to(model_path, forced = TRUE, transform = FALSE)
+		amas_fit_factory_skin(unit)
+		TEST_ASSERT(istype(unit.model, model_path), "Factory skin replaced the job module.")
+		TEST_ASSERT(unit.icon_state in icon_states(unit.icon), "Invisible [model_path] chassis.")
+		if(model_path == /obj/item/robot_model/sci)
+			TEST_ASSERT_EQUAL(unit.model.cyborg_base_icon, "robot", "Unexpected Science chassis.")
+		else
+			TEST_ASSERT(unit.model.cyborg_base_icon in list("janitor", "zoomba_jani"), "Unexpected Janitor chassis.")
+
 /datum/unit_test/amas_cargo_appearance/Run()
 	var/mob/living/silicon/robot/unit = allocate(/mob/living/silicon/robot, run_loc_floor_bottom_left)
 	unit.model.transform_to(/obj/item/robot_model/cargo, forced = TRUE, transform = FALSE)

@@ -39,6 +39,18 @@
 	TEST_ASSERT(istype(body.back, /obj/item/mod/control/pre_equipped/atmospheric), "The atmos tech automaton wears [body.back || "nothing"] on its back, not its atmospherics suit.")
 	TEST_ASSERT(amas_is_built_in_suit(body.back), "The atmos tech's suit is not marked as built in.")
 	TEST_ASSERT_EQUAL(length(amas_heat_pump_frames(body)), 3, "The atmos tech does not start with three heat pumps.")
+	var/datum/amas_brain/atmospherics/automaton/worker = tech
+	var/obj/item/mod/control/suit = body.back
+	worker.safe_since = world.time - 11 SECONDS
+	worker.check_atmos_suit()
+	if(suit.check_retracted())
+		TEST_ASSERT(!suit.active, "A retracted atmos suit remained active.")
+		var/datum/amas_task/fight_fire/fire = new(worker)
+		worker.current_task = fire
+		worker.check_atmos_suit()
+		TEST_ASSERT(suit.active && !suit.check_retracted(), "The suit failed to seal for a fire.")
+		worker.current_task = null
+		qdel(fire)
 	var/obj/item/extinguisher/nozzle = tech.spray_tool()
 	TEST_ASSERT_NOTNULL(nozzle, "The atmos tech has nothing to spray with.")
 	TEST_ASSERT(tech.hold_tool(/obj/item/extinguisher), "The atmos tech could not take its mister in hand.")

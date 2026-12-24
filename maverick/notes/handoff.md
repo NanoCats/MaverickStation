@@ -14,6 +14,17 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## playtest | Snapshot 58 after the Delta test
+Done: Register rod impacts with hull repair. Keep incomplete hull orders open. Recheck room and firelock safety before an AMAS alarm reset. Group rods with meteor waves under the existing Smart Reactive weight and 45-minute cooldown.
+Done: Limit RCF sites to Engineering, its lobby and shared storage. Store other delivered flat packs. Refresh Trappiste overlays on spawn and repaint. Use the basic Science chassis and Default or Zoomba for Janitors. Retract the atmos technician's suit after ten seconds of safe conditions.
+Done: Preserve Cat Gloves, refresh the worn ID HUD after the overwrite, and issue the quirk's welcome box once.
+Checked: Source only. Added factory, glove and cooldown regression cases. Workspace startup failed. Neither the runtime paste nor round-13.23.43.rar was readable here.
+Next: Compile and run AMAS tests. On Delta compare a manual alarm with an actual pressure drop at the shutter. Inspect issue_turfs, fire_detect, ignore_alarms and room.fire. Confirm AMAS cannot reset while breached. Check rod wall and window restoration, plating after repressurization and re-sealing across doors. The rod hook records structural hits. It does not reconstruct every destroyed machine.
+Next: Try repainting a loaded Skild. Test fresh character spawn with a full bag. Check RCF deployment from a kit delivered to storage, spare packs and silo linking. Verify that the Science icon and Janitor lights render. Inspect the atmos technician's resin mister and check for dropped gear when retracting.
+Bimbo: Both tiers gain a single restless mood after ten unmet minutes (-2 standard, -5 Hardcore). Existing satisfaction, mirror, attention and fashion checks provide relief. Makeover and overwrite fit three zero-complexity, zero-power modules to the worn MOD when the wearer enables both preferences. Each starts off and the wearer can toggle it.
+Check: Test with preferences on and off. Repaint twice. Confirm one of each, no charge change attributable to the modules, and ordinary speech after retracting the helmet, removing a module or changing wearers. Confirm the restless mood clears and does not stack.
+Pending: Diagnose the actual runtimes and test automatic firelock triggering at a pressure boundary.
+
 ## playtest | Standing staffing relief
 Done: Standing borgs yield one slot per conscious player with two role observations 5 seconds to 5 minutes apart. Work renews coverage for 10 minutes. Orders and existing factory limits still apply.
 Checked: Static review only. Added amas_standing_work to the included AMAS tests. BYOND executor unavailable.

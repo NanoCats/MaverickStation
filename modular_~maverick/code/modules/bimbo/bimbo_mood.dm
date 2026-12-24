@@ -60,7 +60,7 @@
 		return
 	var/negative_total = 0
 	for(var/category in mood.mood_events)
-		if(category == "bimbo_bliss" || category == "bimbo_fashion")
+		if(category == "bimbo_bliss" || category == "bimbo_fashion" || category == "bimbo_restless")
 			continue
 		var/datum/mood_event/event = mood.mood_events[category]
 		if(event.mood_change < 0)
@@ -78,6 +78,32 @@
 	if(bliss && bliss.mood_change != offset)
 		bliss.mood_change = offset
 		mood.update_mood()
+
+/// Reuse the same sources of satisfaction as the existing satiety system.
+/datum/component/bimbo/proc/update_needs_mood()
+	var/mob/living/carbon/human/holder = parent
+	var/datum/mood_event/current = holder.mob_mood?.mood_events["bimbo_restless"]
+	var/desired
+	if(!(from_quirk || hardcore) || !holder.mob_mood || world.time < satiated_until || needs_met() || !holder.mob_consents(/datum/preference/toggle/erp))
+		needs_unmet_since = null
+	else if(isnull(needs_unmet_since))
+		needs_unmet_since = world.time
+	else if(world.time >= needs_unmet_since + BIMBO_SATIETY_DURATION)
+		desired = hardcore ? /datum/mood_event/bimbo_restless/hardcore : /datum/mood_event/bimbo_restless
+	if(current?.type == desired)
+		return
+	if(current)
+		holder.clear_mood_event("bimbo_restless")
+	if(desired)
+		holder.add_mood_event("bimbo_restless", desired)
+
+/datum/mood_event/bimbo_restless
+	description = span_userlove("I could use a little attention. Even a mirror would do.")
+	mood_change = -2
+
+/datum/mood_event/bimbo_restless/hardcore
+	description = span_userlove("Okay, seriously. When did I turn invisible?")
+	mood_change = -5
 
 /datum/mood_event/bimbo_attention
 	description = span_userlove("Ooh, somebody's paying attention to me!")

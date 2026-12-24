@@ -20,6 +20,12 @@
 	. = ..()
 	if(greyscale_config)
 		AddElement(/datum/element/gags_recolorable)
+		update_appearance(UPDATE_OVERLAYS)
+
+/obj/item/gun/ballistic/automatic/pistol/sol/update_greyscale()
+	. = ..()
+	if(greyscale_config && (flags_1 & INITIALIZED_1))
+		update_appearance(UPDATE_OVERLAYS)
 
 // The tacticool black Wespe is a deliberate look, so it keeps its own sprites.
 /obj/item/gun/ballistic/automatic/pistol/sol/evil
@@ -40,6 +46,12 @@
 	. = ..()
 	if(greyscale_config)
 		AddElement(/datum/element/gags_recolorable)
+		update_appearance(UPDATE_OVERLAYS)
+
+/obj/item/gun/ballistic/revolver/sol/update_greyscale()
+	. = ..()
+	if(greyscale_config && (flags_1 & INITIALIZED_1))
+		update_appearance(UPDATE_OVERLAYS)
 
 // Skild
 
@@ -53,6 +65,12 @@
 	. = ..()
 	if(greyscale_config)
 		AddElement(/datum/element/gags_recolorable)
+		update_appearance(UPDATE_OVERLAYS)
+
+/obj/item/gun/ballistic/automatic/pistol/trappiste/update_greyscale()
+	. = ..()
+	if(greyscale_config && (flags_1 & INITIALIZED_1))
+		update_appearance(UPDATE_OVERLAYS)
 
 // Takbok
 
@@ -66,6 +84,12 @@
 	. = ..()
 	if(greyscale_config)
 		AddElement(/datum/element/gags_recolorable)
+		update_appearance(UPDATE_OVERLAYS)
+
+/obj/item/gun/ballistic/revolver/takbok/update_greyscale()
+	. = ..()
+	if(greyscale_config && (flags_1 & INITIALIZED_1))
+		update_appearance(UPDATE_OVERLAYS)
 
 #undef TRAPPISTE_DEFAULT_COLORS
 #undef TRAPPISTE_PREVIEW_32
