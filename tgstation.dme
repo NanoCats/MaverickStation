@@ -10862,6 +10862,7 @@
 #include "modular_~maverick\code\modules\amas\security\hud.dm"
 #include "modular_~maverick\code\modules\amas\security\identity.dm"
 #include "modular_~maverick\code\modules\amas\security\irredeemable.dm"
+#include "modular_~maverick\code\modules\amas\security\laser_sights.dm"
 #include "modular_~maverick\code\modules\amas\security\monsters.dm"
 #include "modular_~maverick\code\modules\amas\security\music.dm"
 #include "modular_~maverick\code\modules\amas\security\off_duty.dm"
