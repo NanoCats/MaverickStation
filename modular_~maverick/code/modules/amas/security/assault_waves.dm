@@ -21,8 +21,6 @@
 	var/deathsquad_limit = 1
 	/// How many Deathsquads were sent this round
 	var/deathsquads_sent = 0
-	/// Who the second rung sends: ERT, SolGov or Random. Nanotrasen's own ERT by default, so a round climbs officers, ERT, MaxTac.
-	var/second_wave_choice = AMAS_SECOND_WAVE_ERT
 
 /// What each wave role wears and what goes before their name
 /datum/amas_globals/var/list/wave_kits = list(
@@ -52,7 +50,7 @@
 	// A team that flew in late still gets its full window from landing, not from dispatch
 	if(world.time < team_since + AMAS_WAVE_RESPONSE_WINDOW)
 		return FALSE
-	if(wave != AMAS_WAVE_OFFICERS && wave != AMAS_WAVE_RESPONSE)
+	if(wave != AMAS_WAVE_OFFICERS && wave != AMAS_WAVE_RESPONSE && wave != AMAS_WAVE_SOLGOV)
 		return FALSE
 	if(!amas_is_killing_charge(crime) && findtext(crime, "Assault") != 1)
 		return FALSE
@@ -63,11 +61,14 @@
 	if(entry.stars < AMAS_STARS_REINFORCEMENTS || !entry.stalled_wave(crime) || !wave_standing(entry))
 		return
 	log_game("AMAS: wave [entry.wave] still deployed for [entry.name]. Fresh violence after the response window: [crime].")
-	if(entry.wave == AMAS_WAVE_OFFICERS)
-		send_response_team(entry, "The officers pursuing [entry.spoken_name()] have requested support following a further attack.")
-		return
-	// Preserve the loss flag for actual losses. lock_on prevents another promotion during muster.
-	entry.set_stars(AMAS_STARS_LOCK_ON, "continued violence after the response team deployed")
+	switch(entry.wave)
+		if(AMAS_WAVE_OFFICERS)
+			send_response_team(entry, "The officers pursuing [entry.spoken_name()] have requested support following a further attack.")
+		if(AMAS_WAVE_RESPONSE)
+			send_solgov_team(entry, "The Emergency Response Team pursuing [entry.spoken_name()] has requested support following a further attack.")
+		if(AMAS_WAVE_SOLGOV)
+			// Preserve the loss flag for actual losses. lock_on prevents another promotion during muster.
+			entry.set_stars(AMAS_STARS_LOCK_ON, "continued violence after the response team deployed")
 
 /// Checks every wave in the field: one that is all down sends the next rung
 /datum/controller/subsystem/amas/proc/check_waves()
@@ -94,7 +95,9 @@
 		if(AMAS_WAVE_OFFICERS)
 			send_response_team(entry, "Contact has been lost with the security officers pursuing [announced_name]. The suspect is to be considered EXTREMELY DANGEROUS. Crew are advised to stay clear.")
 		if(AMAS_WAVE_RESPONSE)
-			priority_announce("The response team pursuing [announced_name] has been lost. The suspect is EXTREMELY DANGEROUS. Lethal force is authorized. A Justice Enforcer Team is being deployed.", "Central Command Security Directive", has_important_message = TRUE)
+			send_solgov_team(entry, "Contact has been lost with the Emergency Response Team pursuing [announced_name]. The suspect is EXTREMELY DANGEROUS.")
+		if(AMAS_WAVE_SOLGOV)
+			priority_announce("The Terran Government team pursuing [announced_name] has been lost. The suspect is EXTREMELY DANGEROUS. Lethal force is authorized. A Justice Enforcer Team is being deployed.", "Central Command Security Directive", has_important_message = TRUE)
 			entry.response_team_lost = TRUE
 			entry.set_stars(AMAS_STARS_LOCK_ON, "a response team was lost")
 		else
@@ -112,20 +115,21 @@
 	entry.next_team_at = world.time + AMAS_WAVE_RESPONSE_WINDOW
 	entry.team_since = world.time
 
-/// The second rung: an ERT or SolGov, as the panel says
+/// The second rung: Nanotrasen's own Emergency Response Team
 /datum/controller/subsystem/amas/proc/send_response_team(datum/amas_wanted/entry, lead_in)
-	var/choice = second_wave_choice
-	if(choice == AMAS_SECOND_WAVE_RANDOM)
-		choice = pick(AMAS_SECOND_WAVE_ERT, AMAS_SECOND_WAVE_SOLGOV)
 	start_wave(entry, AMAS_WAVE_RESPONSE)
-	if(choice == AMAS_SECOND_WAVE_SOLGOV)
-		priority_announce("[lead_in] The Terran Government has answered the station's distress call. Marshals and a SWAT team are en route.", "Terran Government Marshal Department", has_important_message = TRUE)
-		send_wave_team(entry, AMAS_WAVE_TEAM_SIZE, list(AMAS_WAVE_MARSHAL, AMAS_WAVE_SWAT, AMAS_WAVE_SWAT, AMAS_WAVE_SWAT))
-	else
-		priority_announce("[lead_in] A Central Command Emergency Response Team has been dispatched.", "Central Command Security Directive", has_important_message = TRUE)
-		send_wave_team(entry, AMAS_WAVE_TEAM_SIZE, list(AMAS_WAVE_ERT_LEAD, AMAS_WAVE_ERT_OFFICER, AMAS_WAVE_ERT_OFFICER, AMAS_WAVE_ERT_OFFICER))
+	priority_announce("[lead_in] A Central Command Emergency Response Team has been dispatched.", "Central Command Security Directive", has_important_message = TRUE)
+	send_wave_team(entry, AMAS_WAVE_TEAM_SIZE, list(AMAS_WAVE_ERT_LEAD, AMAS_WAVE_ERT_OFFICER, AMAS_WAVE_ERT_OFFICER, AMAS_WAVE_ERT_OFFICER))
 	request_alert(SEC_LEVEL_RED, "a response team was sent for [entry.name]")
-	note_squad(entry, "[choice] response team sent")
+	note_squad(entry, "ERT sent")
+
+/// The third rung: the Terran Government answers the station's distress call with Marshals and SWAT
+/datum/controller/subsystem/amas/proc/send_solgov_team(datum/amas_wanted/entry, lead_in)
+	start_wave(entry, AMAS_WAVE_SOLGOV)
+	priority_announce("[lead_in] The Terran Government has answered the station's distress call. Marshals and a SWAT team are en route.", "Terran Government Marshal Department", has_important_message = TRUE)
+	send_wave_team(entry, AMAS_WAVE_TEAM_SIZE, list(AMAS_WAVE_MARSHAL, AMAS_WAVE_SWAT, AMAS_WAVE_SWAT, AMAS_WAVE_SWAT))
+	request_alert(SEC_LEVEL_RED, "a Terran Government team was sent for [entry.name]")
+	note_squad(entry, "SolGov Marshals and SWAT sent")
 
 /// The top rung
 /datum/controller/subsystem/amas/proc/send_deathsquad(datum/amas_wanted/entry, announced_name)

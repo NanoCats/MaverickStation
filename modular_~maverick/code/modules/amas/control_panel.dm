@@ -34,7 +34,7 @@ ADMIN_VERB(amas_control_panel, R_DEBUG, "AMAS Control Panel", "See every AMAS bo
 	data["paused"] = SSamas.paused
 	data["round_time"] = round_timestamp()
 	data["pathing"] = SSamas.path_report
-	data["ladder"] = "Second wave: [SSamas.second_wave_choice]. Deathsquads: [SSamas.deathsquads_sent] sent, limit [SSamas.deathsquad_limit < 0 ? "none" : SSamas.deathsquad_limit]. Response timing: [SSamas.instant_response ? "instant, for combat tests" : "human, units take a moment to notice and outside help musters first"]."
+	data["ladder"] = "Ladder: station officers, five star backup, ERT, Terran Government, MaxTac, Deathsquad. Deathsquads: [SSamas.deathsquads_sent] sent, limit [SSamas.deathsquad_limit < 0 ? "none" : SSamas.deathsquad_limit]. Response timing: [SSamas.instant_response ? "instant, for combat tests" : "human, units take a moment to notice and outside help musters first"]."
 
 	var/list/departments = list()
 	var/list/units = list()
@@ -264,16 +264,13 @@ ADMIN_VERB(amas_control_panel, R_DEBUG, "AMAS Control Panel", "See every AMAS bo
 			if(!check_rights_for(user.client, R_SPAWN))
 				to_chat(user, span_warning("The escalation ladder needs spawn rights."))
 				return FALSE
-			var/choice = tgui_input_list(user, "Who comes once the five star officers are down?", "AMAS Escalation Ladder", list(AMAS_SECOND_WAVE_RANDOM, AMAS_SECOND_WAVE_ERT, AMAS_SECOND_WAVE_SOLGOV), SSamas.second_wave_choice)
-			if(choice)
-				SSamas.second_wave_choice = choice
 			var/limit = tgui_input_number(user, "How many Deathsquads may this round see? -1 for no limit, 0 for never. [SSamas.deathsquads_sent] sent so far.", "AMAS Escalation Ladder", SSamas.deathsquad_limit, max_value = 20, min_value = -1)
 			if(!isnull(limit))
 				SSamas.deathsquad_limit = limit
 			var/timing = tgui_alert(user, "Response timing. Human: units take a moment to notice a threat, and outside help takes a minute or two to gear up. Instant: sightings land at once and help sets off right away, for combat tests.", "AMAS Escalation Ladder", list("Human", "Instant"))
 			if(timing)
 				SSamas.instant_response = (timing == "Instant")
-			admin_log(user, "set the AMAS escalation ladder: second wave [SSamas.second_wave_choice], Deathsquad limit [SSamas.deathsquad_limit], [SSamas.instant_response ? "instant" : "human"] response timing")
+			admin_log(user, "set the AMAS escalation ladder: Deathsquad limit [SSamas.deathsquad_limit], [SSamas.instant_response ? "instant" : "human"] response timing")
 			return TRUE
 		if("pause_all")
 			SSamas.paused = !SSamas.paused

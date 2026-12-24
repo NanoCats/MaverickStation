@@ -290,17 +290,14 @@
 #define AMAS_WAVE_NONE 0
 /// Two station officer automatons in SWAT gear, at five stars
 #define AMAS_WAVE_OFFICERS 1
-/// A Central Command Emergency Response Team or SolGov Marshals and SWAT, once the officers are down
+/// A Central Command Emergency Response Team, once the officers are down
 #define AMAS_WAVE_RESPONSE 2
+/// Terran Government Marshals and SWAT, answering the distress call once the ERT is down
+#define AMAS_WAVE_SOLGOV 3
 /// The Justice Enforcer Team, MaxTac, at six stars
-#define AMAS_WAVE_MAXTAC 3
+#define AMAS_WAVE_MAXTAC 4
 /// The Deathsquad, once a MaxTac team is down, if the round still allows one
-#define AMAS_WAVE_DEATHSQUAD 4
-
-/// Who the second rung sends
-#define AMAS_SECOND_WAVE_ERT "ERT"
-#define AMAS_SECOND_WAVE_SOLGOV "SolGov"
-#define AMAS_SECOND_WAVE_RANDOM "Random"
+#define AMAS_WAVE_DEATHSQUAD 5
 
 /// Roles in the assault waves. Each has a kit in GLOB.amas.wave_kits.
 #define AMAS_WAVE_ERT_LEAD "ERT Commander"
@@ -647,6 +644,18 @@
 #define AMAS_BREACH_STARS 3
 /// Breaching charges each security unit carries
 #define AMAS_BREACH_CHARGES 2
+/// The service pistol a station officer automaton carries as its lethal gun: Trappiste's Wespe, a down to earth cop's sidearm
+#define AMAS_OFFICER_SIDEARM /obj/item/gun/ballistic/automatic/pistol/sol
+/// Spare magazines for the service pistol
+#define AMAS_OFFICER_SIDEARM_MAGAZINE /obj/item/ammo_box/magazine/c35sol_pistol
+#define AMAS_OFFICER_SPARE_MAGAZINES 2
+/// The box of loose rounds that goes with them
+#define AMAS_OFFICER_AMMO_BOX /obj/item/ammo_box/c35sol
+/// What an officer automaton spends each of its security vouchers on
+#define AMAS_OFFICER_VOUCHER_SETS list(\
+	/obj/item/security_voucher/primary = /datum/voucher_set/security/primary/advanced_taser,\
+	/obj/item/security_voucher/utility = /datum/voucher_set/security/utility/sec_projector,\
+)
 /// What going through a wall or window costs in the search for a way past, against one clear step, so a unit blows a hole only when the way round is much longer
 #define AMAS_BREACH_COST 30
 /// The stars for being seen overriding the emergency shuttle console

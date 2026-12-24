@@ -386,6 +386,8 @@
 	TEST_ASSERT(entry.stalled_wave("Assault on an officer"), "Fresh violence did not qualify.")
 	entry.wave = AMAS_WAVE_RESPONSE
 	TEST_ASSERT(entry.stalled_wave("Destroying a security unit"), "Second team stalled.")
+	entry.wave = AMAS_WAVE_SOLGOV
+	TEST_ASSERT(entry.stalled_wave("Assault"), "The Terran Government team stalled the ladder.")
 	person.set_handcuffed(new /obj/item/restraints/handcuffs(person))
 	TEST_ASSERT(!entry.stalled_wave("Assault"), "A restrained suspect drew another team.")
 	person.set_handcuffed(null)

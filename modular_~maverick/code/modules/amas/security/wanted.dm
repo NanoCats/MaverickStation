@@ -494,7 +494,7 @@
 /datum/controller/subsystem/amas/proc/on_stars_changed(datum/amas_wanted/entry, old_stars, from_crime = FALSE)
 	if(QDELETED(entry))
 		return
-	// Crimes alone never bring MaxTac: it locks on once a response team is lost, when a standing response team gets fresh violence after its window, or when an admin sets six stars
+	// Crimes alone never bring MaxTac: it locks on once a response team is lost, when a standing Terran Government team gets fresh violence after its window, or when an admin sets six stars
 	if(entry.stars >= AMAS_STARS_LOCK_ON && !entry.locked_on && (!from_crime || entry.response_team_lost))
 		lock_on(entry)
 	else if(entry.stars >= AMAS_STARS_REINFORCEMENTS && !entry.reinforcements_sent)
