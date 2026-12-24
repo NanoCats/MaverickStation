@@ -1,4 +1,4 @@
-// The Carwo and Szot gun catalogue on the order console. Every supply pack that sells one of their guns
+// The Carwo, Szot and Trappiste gun catalogue on the order console. Every supply pack that sells one of their guns
 // is set here and nowhere else, so this file is the whole answer to "how do I get this gun from cargo".
 // It loads after the upstream files that first define these packs, so its values win.
 //
@@ -63,6 +63,24 @@
 	access_view = ACCESS_WEAPONS
 	contains = list(/obj/item/storage/toolbox/guncase/skyrat/szot_case/compact/bobr)
 
+// Trappiste's two .35 Sol handguns. Bubber sold them as loose Single Packs at PAYCHECK_COMMAND * 10 each,
+// and Skyrat's security three-packs at CARGO_CRATE_VALUE * 12, until Bubber removed both. These are those
+// prices with the markup above, since each gun now comes in a gunset with its ammunition.
+
+/datum/supply_pack/goody/sol_pistol_single
+	name = "Trappiste 'Wespe' Pistol Gunset Single-Pack"
+	desc = "The standard issue service pistol of the Terran Government's various military branches, with an attached light. Includes a spare magazine, a box of ammunition and a box of rubber rounds."
+	cost = PAYCHECK_COMMAND * 11
+	access_view = ACCESS_WEAPONS
+	contains = list(/obj/item/storage/toolbox/guncase/skyrat/trappiste_case/wespe)
+
+/datum/supply_pack/goody/sol_revolver_single
+	name = "Trappiste 'Eland' Revolver Gunset Single-Pack"
+	desc = "A stubby eight shot revolver chiefly found in the hands of private security forces, thanks to its cheap price and decent stopping power. Includes a box of ammunition and a box of rubber rounds."
+	cost = PAYCHECK_COMMAND * 11
+	access_view = ACCESS_WEAPONS
+	contains = list(/obj/item/storage/toolbox/guncase/skyrat/trappiste_case/eland)
+
 // Crates
 
 /datum/supply_pack/security/armory/sindano_pack
@@ -108,6 +126,24 @@
 	contains = list(/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/kiboko)
 	crate_name = "Carwo 'Kiboko' gunset crate"
 	crate_type = /obj/structure/closet/crate/secure/weapon/carwo
+
+/datum/supply_pack/security/wespe
+	name = "Trappiste 'Wespe' Pistol Gunsets (x3)"
+	desc = "Three Wespe pistol gunsets, one per officer. Each has a spare magazine, a box of ammunition and a box of rubber rounds."
+	cost = CARGO_CRATE_VALUE * 14.5
+	access_view = ACCESS_WEAPONS
+	contains = list(/obj/item/storage/toolbox/guncase/skyrat/trappiste_case/wespe = 3)
+	crate_name = "Trappiste 'Wespe' gunsets crate"
+	crate_type = /obj/structure/closet/crate/secure/weapon
+
+/datum/supply_pack/security/eland
+	name = "Trappiste 'Eland' Revolver Gunsets (x3)"
+	desc = "Three Eland revolver gunsets, one per officer. Each has a box of ammunition and a box of rubber rounds."
+	cost = CARGO_CRATE_VALUE * 14.5
+	access_view = ACCESS_WEAPONS
+	contains = list(/obj/item/storage/toolbox/guncase/skyrat/trappiste_case/eland = 3)
+	crate_name = "Trappiste 'Eland' gunsets crate"
+	crate_type = /obj/structure/closet/crate/secure/weapon
 
 /datum/supply_pack/security/miecz
 	name = "Szot 'Miecz' SMG Gunsets (x3)"
