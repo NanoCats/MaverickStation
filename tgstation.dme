@@ -10990,6 +10990,8 @@
 #include "modular_~maverick\code\modules\mod\gags\mod_gags.dm"
 #include "modular_~maverick\code\modules\mod\gags\mod_gags_hooks.dm"
 #include "modular_~maverick\code\modules\mod\gags\mod_gags_skins.dm"
+#include "modular_~maverick\code\modules\modular_computers\computers\item\role_tablet_presets.dm"
+#include "modular_~maverick\code\modules\modular_computers\file_system\programs\powermonitor.dm"
 #include "modular_~maverick\code\modules\mulebot_custom\mule_custom.dm"
 #include "modular_~maverick\code\modules\mulebot_custom\mule_custom_ai.dm"
 #include "modular_~maverick\code\modules\mulebot_custom\mule_custom_dialogue.dm"
