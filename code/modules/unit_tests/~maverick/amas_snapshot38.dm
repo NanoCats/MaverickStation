@@ -440,7 +440,7 @@
 
 /// Joining, a single action and repeated signals from one action must leave the standing unit in service.
 /datum/unit_test/amas_standing_work/Run()
-	var/mob/living/carbon/human/worker = allocate(/mob/living/carbon/human)
+	var/mob/living/carbon/human/worker = allocate(/mob/living/carbon/human/consistent)
 	var/datum/component/amas_shift_work/work = worker.AddComponent(/datum/component/amas_shift_work, "mining")
 	TEST_ASSERT(!work.covers_post(0), "Job assignment alone relieved a miner.")
 	work.record_work(0)

@@ -164,9 +164,9 @@ GLOBAL_LIST_EMPTY(cyborg_factory_fallbacks)
 	var/obj/item/robot_model/model = unit.model
 	var/list/choices
 	if(istype(model, /obj/item/robot_model/cargo))
-		// Borrow the industrial chassis only. Keep the Cargo model, equipment and access.
-		model.cyborg_icon_override = CYBORG_ICON_ENG
-		model.cyborg_base_icon = "engi-tread"
+		// The industrial treaded chassis, repainted cargo brown. Keep the Cargo model, equipment and access.
+		model.cyborg_icon_override = 'modular_~maverick/icons/mob/silicon/amas_cargo_borg.dmi'
+		model.cyborg_base_icon = "cargo-tread"
 		model.special_light_key = "engineer"
 		unit.update_icons()
 		return
