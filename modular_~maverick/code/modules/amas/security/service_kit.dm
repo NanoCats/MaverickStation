@@ -1,0 +1,65 @@
+/**
+ * A station officer's own kit.
+ *
+ * Maverick security is ballistic first: an officer carries a service pistol for lethal force and a hybrid taser for
+ * everything less. The taser comes from the officer's primary security voucher, spent the way a crew officer spends it
+ * at the security vendor, so nothing is handed out that a player officer could not get. Energy guns still turn up from
+ * the armory racks when the alert calls for them.
+ *
+ * A dead officer keeps what it carried: the pistol with whatever was left in its magazine, its spare magazines and the
+ * box of rounds.
+ */
+/datum/amas_brain/security
+	/// The service pistol this officer was issued
+	var/datum/weakref/sidearm_ref
+
+/// Spends each security voucher we carry on a fixed set, the way a crew officer would at the vendor
+/datum/amas_brain/security/proc/spend_vouchers()
+	var/list/voucher_sets = AMAS_OFFICER_VOUCHER_SETS
+	for(var/obj/item/security_voucher/voucher in body.get_all_contents())
+		var/set_type = voucher_sets[voucher.type]
+		if(isnull(set_type))
+			continue
+		var/datum/voucher_set/bought = new set_type
+		for(var/item_type in bought.set_items)
+			if(ispath(item_type, /obj/item/gun))
+				give_gear(item_type)
+			else
+				stow_gear(new item_type(body))
+		qdel(bought)
+		log_activity("Spent a [voucher.name].")
+		qdel(voucher)
+
+/// Issues the service pistol, loaded, with its spare magazines and a box of rounds
+/datum/amas_brain/security/proc/issue_sidearm()
+	if(own_sidearm())
+		return
+	var/obj/item/gun/ballistic/sidearm = locate(AMAS_OFFICER_SIDEARM) in body.get_all_contents()
+	if(isnull(sidearm))
+		give_gear(AMAS_OFFICER_SIDEARM)
+		sidearm = locate(AMAS_OFFICER_SIDEARM) in body.get_all_contents()
+	if(isnull(sidearm))
+		return
+	sidearm_ref = WEAKREF(sidearm)
+	for(var/i in 1 to AMAS_OFFICER_SPARE_MAGAZINES)
+		stow_gear(new AMAS_OFFICER_SIDEARM_MAGAZINE(body))
+	stow_gear(new AMAS_OFFICER_AMMO_BOX(body))
+
+/// The service pistol we carry, or null
+/datum/amas_brain/security/proc/own_sidearm()
+	var/obj/item/gun/ballistic/sidearm = sidearm_ref?.resolve()
+	if(QDELETED(sidearm) || get(sidearm, /mob/living) != body)
+		return null
+	return sidearm
+
+/// Our service pistol, loaded and in hand, or null if we carry none or it is dry
+/datum/amas_brain/security/proc/ready_sidearm()
+	var/obj/item/gun/ballistic/sidearm = own_sidearm()
+	if(isnull(sidearm))
+		return null
+	reload(sidearm)
+	if(!sidearm.can_shoot())
+		return null
+	if(!(sidearm in body.held_items) && (!free_a_hand() || !body.put_in_hands(sidearm)))
+		return null
+	return sidearm

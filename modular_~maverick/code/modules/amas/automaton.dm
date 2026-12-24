@@ -30,6 +30,9 @@
 		automaton.apply_pref_name(name_preference)
 
 	automaton.update_body(is_creating = TRUE)
+	// The same starting kit crew get: the ID card inside the PDA, the PDA in the ID slot
+	if(CONFIG_GET(flag/maverick_id_in_pda))
+		maverick_tuck_id_in_pda(automaton)
 	SSamas.register_automaton(automaton)
 	if(job.job_flags & JOB_CREW_MANIFEST)
 		amas_add_records(automaton)

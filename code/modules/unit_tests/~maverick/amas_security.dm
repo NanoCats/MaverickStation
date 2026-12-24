@@ -160,15 +160,26 @@
 	var/datum/amas_brain/security/officer = new(officer_body, run_loc_floor_bottom_left, null, job)
 	STOP_PROCESSING(SSprocessing, officer)
 	TEST_ASSERT_NOTNULL(locate(/obj/item/melee/baton/security) in officer_body.get_all_contents(), "The officer automaton has no baton.")
-	TEST_ASSERT_NOTNULL(locate(/obj/item/gun/energy) in officer_body.get_all_contents(), "The officer automaton has no gun.")
+	TEST_ASSERT_NOTNULL(locate(/obj/item/gun/energy/e_gun/advtaser) in officer_body.get_all_contents(), "The officer automaton has no taser.")
+	TEST_ASSERT_NULL(locate(/obj/item/security_voucher) in officer_body.get_all_contents(), "The officer automaton never spent its vouchers.")
+	TEST_ASSERT(istype(officer_body.belt, /obj/item/storage/belt/security), "The officer automaton wears no security belt.")
+	var/obj/item/modular_computer/pda/pda = officer_body.wear_id
+	TEST_ASSERT(istype(pda) && pda.stored_id, "The officer automaton's ID is not in a PDA in its ID slot.")
+	var/obj/item/gun/ballistic/pistol = officer.own_sidearm()
+	TEST_ASSERT(istype(pistol, AMAS_OFFICER_SIDEARM), "The officer automaton has no service pistol.")
+	var/spare_mags = 0
+	for(var/obj/item/ammo_box/magazine/mag in officer_body.get_all_contents())
+		if(mag.loc != pistol && istype(mag, AMAS_OFFICER_SIDEARM_MAGAZINE))
+			spare_mags++
+	TEST_ASSERT_EQUAL(spare_mags, AMAS_OFFICER_SPARE_MAGAZINES, "The officer automaton has the wrong number of spare magazines.")
+	TEST_ASSERT_NOTNULL(locate(AMAS_OFFICER_AMMO_BOX) in officer_body.get_all_contents(), "The officer automaton has no box of rounds.")
 
-	var/obj/item/gun/energy/gun = officer.get_gun(lethal = TRUE)
-	TEST_ASSERT_NOTNULL(gun, "The officer could not draw its gun.")
+	TEST_ASSERT_EQUAL(officer.get_gun(lethal = TRUE), pistol, "Lethal force did not draw the service pistol.")
+	var/obj/item/gun/energy/gun = officer.get_gun(lethal = FALSE)
+	TEST_ASSERT(istype(gun), "Less-lethal force did not draw the taser.")
 	var/obj/item/ammo_casing/energy/shot = gun.ammo_type[gun.select]
-	TEST_ASSERT(shot.harmful, "Lethal mode did not pick a lethal shot.")
-	gun = officer.get_gun(lethal = FALSE)
-	shot = gun.ammo_type[gun.select]
 	TEST_ASSERT(!shot.harmful, "Less-lethal mode picked a lethal shot.")
+	TEST_ASSERT(!(pistol in officer_body.held_items), "The pistol stayed in hand for less-lethal force.")
 	TEST_ASSERT_NOTNULL(officer.get_baton(), "The officer could not ready its baton.")
 
 	var/mob/living/carbon/human/suspect = amas_test_person(locate(run_loc_floor_bottom_left.x + 3, run_loc_floor_bottom_left.y, run_loc_floor_bottom_left.z), "Suspect Test")

@@ -51,14 +51,14 @@
 	var/datum/amas_brain/security/officer = amas_test_responder(start, /datum/job/security_officer, /datum/amas_brain/security)
 	allocated += officer.body
 	officer.paused = TRUE
-	var/obj/item/gun/energy/e_gun/own = locate() in officer.body.get_all_contents()
-	TEST_ASSERT(own, "The officer has no energy gun of its own.")
+	var/obj/item/gun/own = officer.own_sidearm()
+	TEST_ASSERT(own, "The officer has no service pistol of its own.")
 	var/obj/item/gun/ballistic/automatic/wt550/rifle = allocate(/obj/item/gun/ballistic/automatic/wt550, rack)
 	officer.body.drop_all_held_items()
 	TEST_ASSERT(officer.body.put_in_hands(rifle), "The officer could not take the rifle.")
 	officer.armory_gun_ref = WEAKREF(rifle)
-	TEST_ASSERT_EQUAL(officer.deposit_own_gun(rack), own, "The officer did not leave its energy gun on the rack.")
-	TEST_ASSERT_EQUAL(own.loc, rack, "The energy gun is not on the rack.")
+	TEST_ASSERT_EQUAL(officer.deposit_own_gun(rack), own, "The officer did not leave its service pistol on the rack.")
+	TEST_ASSERT_EQUAL(own.loc, rack, "The service pistol is not on the rack.")
 	TEST_ASSERT(rifle in officer.body.get_all_contents(), "The officer left the armory gun behind instead.")
 
 	var/mob/living/carbon/human/warden = amas_test_person(locate(start.x + 2, start.y, start.z), "Rack Warden")
@@ -67,8 +67,8 @@
 	TEST_ASSERT_EQUAL(SSamas.stars_on(warden), 0, "Picking up a gun left on the rack was charged as theft.")
 
 	own.forceMove(rack)
-	TEST_ASSERT_EQUAL(officer.take_back_own_gun(), own, "The officer did not take its energy gun back.")
-	TEST_ASSERT(own in officer.body.get_all_contents(), "The energy gun is not on the officer.")
+	TEST_ASSERT_EQUAL(officer.take_back_own_gun(), own, "The officer did not take its service pistol back.")
+	TEST_ASSERT(own in officer.body.get_all_contents(), "The service pistol is not on the officer.")
 	amas_test_reset_wanted()
 
 /datum/unit_test/amas_armory_swap/Destroy()

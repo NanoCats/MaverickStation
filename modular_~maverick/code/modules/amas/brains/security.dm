@@ -82,8 +82,11 @@
 		return
 	wear_security_belt()
 	give_gear(/obj/item/melee/baton/security/loaded)
+	// The pistol first, so it takes the holster. The taser rides in the bag.
+	issue_sidearm()
+	spend_vouchers()
 	if(!locate(/obj/item/gun/energy) in body.get_all_contents())
-		give_gear(/obj/item/gun/energy/e_gun)
+		give_gear(/obj/item/gun/energy/e_gun/advtaser)
 
 /**
  * Officers wear a stocked security belt, the one every officer's locker holds: baton, cuffs, flash, pepper spray and a
@@ -321,7 +324,7 @@
 	var/datum/amas_wanted/entry = wanted_for(person)
 	return entry?.stars >= AMAS_STARS_LOCK_ON
 
-/// Our gun, in hand and set to the right mode. A cyborg only has a lethal gun while emagged.
+/// Our gun, in hand and set to the right mode: the armory gun or service pistol to kill, the taser for anything less. A cyborg only has a lethal gun while emagged.
 /datum/amas_brain/security/proc/get_gun(lethal)
 	if(iscyborg(body))
 		var/mob/living/silicon/robot/unit = body
@@ -334,10 +337,17 @@
 		var/obj/item/gun/real_gun = ready_armory_gun()
 		if(real_gun)
 			return real_gun
-	// The armory gun is for lethal force only. Anything less goes back in the holster for the service gun.
+	if(lethal)
+		var/obj/item/gun/sidearm = ready_sidearm()
+		if(sidearm)
+			return sidearm
+	// The armory gun and the service pistol are for lethal force only. Anything less goes to the taser.
 	var/obj/item/gun/drawn = armory_gun()
 	if(drawn && (drawn in body.held_items))
 		stow(drawn)
+	var/obj/item/gun/pistol = own_sidearm()
+	if(!lethal && pistol && (pistol in body.held_items))
+		stow(pistol)
 	var/obj/item/gun/energy/gun
 	for(var/obj/item/gun/energy/held in body.held_items)
 		if(held != drawn)
