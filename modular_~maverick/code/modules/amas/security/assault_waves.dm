@@ -44,6 +44,28 @@
 			return TRUE
 	return FALSE
 
+/// Only fresh violence after the current team's grace period can bypass a stalled response.
+/// A quiet trail, ordinary theft, custody and the top two rungs never qualify.
+/datum/amas_wanted/proc/stalled_wave(crime)
+	if(!active || jailed || locked_on || hunted || SSamas.wanted_frozen || world.time < next_team_at)
+		return FALSE
+	if(wave != AMAS_WAVE_OFFICERS && wave != AMAS_WAVE_RESPONSE)
+		return FALSE
+	if(!amas_is_killing_charge(crime) && findtext(crime, "Assault") != 1)
+		return FALSE
+	var/mob/living/person = get_person()
+	return !amas_is_neutralized(person) && !amas_in_cuffs(person) && !amas_custodian(person)
+
+/datum/controller/subsystem/amas/proc/check_stalled_wave(datum/amas_wanted/entry, crime)
+	if(entry.stars < AMAS_STARS_REINFORCEMENTS || !entry.stalled_wave(crime) || !wave_standing(entry))
+		return
+	log_game("AMAS: wave [entry.wave] still deployed for [entry.name]. Fresh violence after the response window: [crime].")
+	if(entry.wave == AMAS_WAVE_OFFICERS)
+		send_response_team(entry, "The officers pursuing [entry.spoken_name()] have requested support following a further attack.")
+		return
+	// Preserve the loss flag for actual losses. lock_on prevents another promotion during muster.
+	entry.set_stars(AMAS_STARS_LOCK_ON, "continued violence after the response team deployed")
+
 /// Checks every wave in the field: one that is all down sends the next rung
 /datum/controller/subsystem/amas/proc/check_waves()
 	for(var/datum/amas_wanted/entry as anything in wanted)
@@ -52,7 +74,7 @@
 		if(entry.stars < AMAS_STARS_REINFORCEMENTS)
 			continue
 		var/mob/living/person = entry.get_person()
-		if(isnull(person) || amas_is_neutralized(person))
+		if(isnull(person) || amas_is_neutralized(person) || amas_in_cuffs(person) || amas_custodian(person))
 			continue
 		if(wave_standing(entry))
 			continue

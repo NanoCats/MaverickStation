@@ -172,6 +172,8 @@
 		log_activity("Stepped aside for [blocker].")
 		return TRUE
 	// One tile wide with no room for either: squeeze past. Whatever either was pulling comes along.
+	if(!amas_turf_is_safe(here, blocker) || !amas_turf_is_safe(next, body))
+		return FALSE
 	var/atom/movable/our_load = body.pulling
 	var/atom/movable/their_load = blocker.pulling
 	blocker.forceMove(here)
@@ -546,7 +548,7 @@
 			continue
 		for(var/direction in GLOB.cardinals)
 			var/turf/next = get_step(current, direction)
-			if(isnull(next) || !isnull(depth[next]) || next.density || current.LinkBlockedWithAccess(next, pass_info))
+			if(isnull(next) || !isnull(depth[next]) || next.density || !amas_turf_is_safe(next, body) || current.LinkBlockedWithAccess(next, pass_info))
 				continue
 			depth[next] = steps + 1
 			queue += next

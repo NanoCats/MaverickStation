@@ -64,6 +64,11 @@ GLOBAL_LIST_EMPTY(cyborg_factory_fallbacks)
 	// A unit staffed at roundstart starts the shift at its post, the way crew do, rather than rolling off the line.
 	// The factory is still its home to go back to.
 	var/mob/living/silicon/robot/unit = new model_type(spot || loc, amas_lawset(), null, FALSE, FALSE)
+	// The inherited chassis starts with an organic MMI. Only replace the factory placeholder, before staffing.
+	var/obj/item/brain_processor/old_processor = unit.mmi
+	if(istype(old_processor, /obj/item/brain_processor/organic) && !old_processor.brainmob?.mind && !old_processor.brainmob?.key)
+		unit.mmi = new /obj/item/brain_processor/positronic(unit, FALSE)
+		qdel(old_processor)
 	amas_fit_factory_skin(unit)
 	unit.fully_replace_character_name(unit.real_name, "AMAS [amas_unit_tag(unit.model)]-[rand(100, 999)]")
 	unit.custom_name = unit.real_name

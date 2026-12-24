@@ -133,6 +133,9 @@
 	// Handing over to player security: we finish what we started and pick up nothing new
 	if(handing_off || current_task?.ordered)
 		return
+	// Do not replace the retreat with a fresh pursuit on the very next tick.
+	if(!fights_to_the_end() && body.health < body.maxHealth * AMAS_RETREAT_HEALTH && (istype(current_task, /datum/amas_task/seek_repair) || istype(current_task, /datum/amas_task/report_for_repairs) || istype(current_task, /datum/amas_task/flee)))
+		return
 	var/mob/living/suspect = find_suspect()
 	if(isnull(suspect))
 		check_wildlife()
@@ -153,6 +156,8 @@
 	arrest = new(src)
 	arrest.set_suspect(suspect)
 	give_task(arrest)
+	if(amas_in_cuffs(suspect))
+		return
 	body.say(halt_line(suspect), forced = "AMAS security")
 	status_radio("pursuit [REF(suspect)]", "[amas_status_name(suspect, wanted_for(suspect))] spotted in [get_area_name(suspect, TRUE)]. Moving in.")
 
@@ -521,6 +526,9 @@
 			return
 		gun.select_fire(null)
 
+/proc/amas_in_cuffs(mob/living/carbon/person)
+	return istype(person) && !!person.handcuffed
+
 /// Whether someone has been put down: knocked over, stunned, out cold, or lying there with empty hands
 /proc/amas_is_subdued(mob/living/person)
 	if(amas_is_complying(person))
@@ -579,6 +587,11 @@
 	cell_turf = null
 	cell_timer_ref = null
 	return ..()
+
+/// Abandoning a failed escort must release the grab as well as the path.
+/datum/amas_task/arrest/on_end(mob/living/worker)
+	if(worker?.pulling && worker.pulling == get_suspect())
+		worker.stop_pulling()
 
 /datum/amas_task/arrest/pick_target()
 	return FALSE
@@ -719,7 +732,7 @@
 		return FALSE
 	var/datum/amas_brain/security/officer = brain
 	var/mob/living/suspect = get_suspect()
-	if(isnull(suspect) || get_dist(worker, suspect) <= 1 || !(suspect in view(AMAS_WITNESS_RANGE, worker)))
+	if(isnull(suspect) || amas_in_cuffs(suspect) || get_dist(worker, suspect) <= 1 || !(suspect in view(AMAS_WITNESS_RANGE, worker)))
 		return FALSE
 	var/kill = officer.kill_on_sight(suspect)
 	if(!kill && amas_is_subdued(suspect))
@@ -732,6 +745,9 @@
 	var/mob/living/suspect = get_suspect()
 	switch(stage)
 		if(ARREST_SUBDUE)
+			if(amas_in_cuffs(suspect))
+				start_escort(worker)
+				return
 			// A changeling gets back up from anything short of the crematorium
 			if(officer.start_disposal(suspect))
 				return
@@ -871,7 +887,11 @@
 		return
 	stage = ARREST_ESCORT
 	target = cell_turf
-	worker.start_pulling(suspect)
+	if(worker.pulling != suspect)
+		worker.start_pulling(suspect)
+	if(worker.pulling == suspect && worker.grab_state == GRAB_AGGRESSIVE)
+		worker.setGrabState(GRAB_PASSIVE)
+	entry?.update_stars()
 	worker.say(officer.amas_line("arrest"), forced = "AMAS security")
 	officer.set_doing("Taking [suspect] to [timer ? timer.name : "the permanent brig"] ([officer.get_reason()])")
 	officer.status_radio("custody [REF(suspect)]", "[amas_status_name(suspect, entry)] in custody in [get_area_name(suspect, TRUE)]. Bringing them to [timer ? timer.name : "the permanent brig"].", 2 MINUTES)
@@ -1269,10 +1289,10 @@
 	if(QDELETED(body) || !isliving(taker) || taker == body || SSamas.brain_of(taker) || amas_is_officer(taker) || !amas_is_lawful_subject(taker))
 		return
 	var/crime = "Stealing an officer's weapon"
-	log_activity("[taker] took my [item.name].")
+	log_activity("[taker] took [item.name].")
 	if(SSamas.crime_seen(taker, crime, 3, body) || emag_master_ref || body.stat != STABLE)
 		return
 	var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(taker)
 	entry.add_charge(crime, 3, body.real_name, taker)
 	entry.seen(taker)
-	SSamas.security_radio(body, "[entry.spoken_name()] took my [item.name]!")
+	SSamas.security_radio(body, "[entry.spoken_name()] took an officer's [item.name]!")

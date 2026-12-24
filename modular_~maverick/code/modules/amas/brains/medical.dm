@@ -157,7 +157,10 @@
 		patient.adjust_oxy_loss(-AMAS_TREATMENT_OXY_HEAL)
 	patient.heal_overall_damage(brute = AMAS_TREATMENT_HEAL, burn = AMAS_TREATMENT_HEAL)
 	patient.adjust_tox_loss(-AMAS_TREATMENT_HEAL / 2)
+	// A patch also makes progress on the tissue injury behind recurring burns.
 	for(var/datum/wound/wound as anything in patient.all_wounds)
+		if(istype(wound, /datum/wound/burn/flesh))
+			wound.on_synthflesh(AMAS_TREATMENT_HEAL)
 		if(wound.blood_flow)
 			wound.adjust_blood_flow(-AMAS_TREATMENT_BLEED_REDUCTION)
 	playsound(patient, 'sound/items/gauze/bandage_end1.ogg', 30, TRUE)

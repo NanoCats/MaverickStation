@@ -268,6 +268,26 @@
 		total += ore.amount
 	return total
 
+/// An empty landing pad is a crush hazard even while stranded or recalled.
+/// Keep walking out until the miner is actually clear, including the last tile.
+/datum/amas_brain/mining/think()
+	if(isturf(body.loc) && !body.buckled && !body.pulledby && (is_mining_level(body.z) || is_station_level(body.z)))
+		var/obj/docking_port/stationary/pad = amas_find_dock(is_mining_level(body.z) ? AMAS_MINING_AWAY_DOCK : AMAS_MINING_HOME_DOCK)
+		if(pad && pad.is_in_shuttle_bounds(body) && !pad.get_docked())
+			var/turf/exit = nearest_by_route(AMAS_MINER_ROUTE_STEPS, CALLBACK(src, PROC_REF(clear_of_pad), pad))
+			if(exit)
+				set_doing("Clearing the mining shuttle landing pad")
+				if(get_dist(body, exit) <= 1)
+					stop_moving()
+					body.Move(exit, get_dir(body, exit))
+				else
+					path_to(exit)
+				return
+	return ..()
+
+/datum/amas_brain/mining/proc/clear_of_pad(obj/docking_port/stationary/pad, turf/spot)
+	return isopenturf(spot) && !pad.is_in_shuttle_bounds(spot) && !isspaceturf(spot) && !spot.is_blocked_turf(exclude_mobs = FALSE) && !(locate(/obj/machinery/door) in spot) && is_reachable(spot) && amas_turf_is_safe(spot, body)
+
 /// The station's mining shuttle, or null on maps without one. Unlike SSshuttle.getShuttle() this does not warn when it is missing.
 /proc/amas_mining_shuttle()
 	for(var/obj/docking_port/mobile/port as anything in SSshuttle.mobile_docking_ports)
@@ -941,7 +961,7 @@
 	var/closest_distance = INFINITY
 	for(var/area/shuttle_area as anything in shuttle.shuttle_areas)
 		for(var/turf/open/floor in shuttle_area.get_turfs_from_all_zlevels())
-			if(floor.z != body.z || !seat_ok(shuttle, floor) || !brain.is_reachable(floor))
+			if(floor.z != body.z || !seat_ok(shuttle, floor))
 				continue
 			var/distance = get_dist(body, floor)
 			if(distance < closest_distance)
@@ -951,7 +971,7 @@
 
 /// Whether a tile is open floor aboard the shuttle with room to stand
 /datum/amas_task/mining_trip/proc/seat_ok(obj/docking_port/mobile/shuttle, turf/spot)
-	return isopenturf(spot) && (get_area(spot) in shuttle.shuttle_areas) && !spot.is_blocked_turf(exclude_mobs = FALSE) && isnull(locate(/obj/machinery/door) in spot)
+	return isopenturf(spot) && (get_area(spot) in shuttle.shuttle_areas) && brain.is_reachable(spot) && amas_turf_is_safe(spot, brain.body) && !spot.is_blocked_turf(exclude_mobs = FALSE) && isnull(locate(/obj/machinery/door) in spot)
 
 /**
  * Where to step off the docked shuttle: the closest safe floor off it, by a real route from where we stand, around the
@@ -971,7 +991,7 @@
 		return FALSE
 	if(spot.is_blocked_turf(exclude_mobs = FALSE) || !isnull(locate(/obj/machinery/door) in spot))
 		return FALSE
-	return amas_turf_is_safe(spot, brain.body)
+	return brain.is_reachable(spot) && amas_turf_is_safe(spot, brain.body)
 
 /// Why the unit should stop mining and head home, or null to keep going
 /datum/amas_task/mining_trip/proc/get_return_reason()

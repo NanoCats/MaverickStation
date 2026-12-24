@@ -434,7 +434,7 @@
 		slot_spots[slot.spot] = slot
 	var/emitters_short = FALSE
 	for(var/datum/amas_engine_slot/slot as anything in plan.slots)
-		if(slot.built() || !slot.chain_ready())
+		if(slot.built() || !slot.chain_ready() || !brain.is_reachable(slot.spot))
 			continue
 		if(slot.kind == AMAS_ENGINE_SLOT_BOX)
 			var/obj/machinery/power/emitter/welded_in = locate() in slot.spot
@@ -578,7 +578,7 @@
 /datum/amas_task/start_engine/proc/store_spare(datum/amas_engine_plan/plan, atom/movable/thing, list/slot_spots)
 	var/turf/free
 	for(var/turf/spot as anything in plan.storage)
-		if(!plan_blocker(spot) && !(locate(/obj/structure/reflector) in spot) && !(locate(/obj/machinery/power/emitter) in spot))
+		if(brain.is_reachable(spot) && !plan_blocker(spot) && !(locate(/obj/structure/reflector) in spot) && !(locate(/obj/machinery/power/emitter) in spot))
 			free = spot
 			break
 	if(isnull(free))

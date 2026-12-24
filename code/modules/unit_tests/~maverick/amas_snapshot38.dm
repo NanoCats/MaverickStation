@@ -368,3 +368,68 @@
 	TEST_ASSERT_EQUAL(length(run.disembarked), length(crew), "Not every member got off the strike shuttle: [run.report()]")
 	qdel(run)
 	amas_test_reset_wanted()
+
+/// Snapshot 41: a surviving team cannot suppress the next rung indefinitely.
+/datum/unit_test/amas_stalled_response/Run()
+	var/mob/living/carbon/human/person = amas_test_person(run_loc_floor_bottom_left, "Stalled Response Test")
+	allocated += person
+	var/datum/amas_wanted/entry = new("Unknown", person)
+	allocated += entry
+	entry.active = TRUE
+	entry.stars = AMAS_STARS_REINFORCEMENTS
+	SSamas.start_wave(entry, AMAS_WAVE_OFFICERS)
+	TEST_ASSERT(!entry.stalled_wave("Assault"), "The team got no response window.")
+	entry.next_team_at = world.time
+	TEST_ASSERT(!entry.stalled_wave("Theft"), "Theft bypassed the team.")
+	TEST_ASSERT(entry.stalled_wave("Assault on an officer"), "Fresh violence did not qualify.")
+	entry.wave = AMAS_WAVE_RESPONSE
+	TEST_ASSERT(entry.stalled_wave("Destroying a security unit"), "Second team stalled.")
+	person.set_handcuffed(new /obj/item/restraints/handcuffs(person))
+	TEST_ASSERT(!entry.stalled_wave("Assault"), "A restrained suspect drew another team.")
+	person.set_handcuffed(null)
+	entry.wave = AMAS_WAVE_MAXTAC
+	TEST_ASSERT(!entry.stalled_wave("Murder"), "The timer bypassed the final team loss rule.")
+
+/datum/unit_test/amas_identified_record/Run()
+	var/mob/living/carbon/human/person = amas_test_person(run_loc_floor_bottom_left, "Unmasked Test")
+	allocated += person
+	var/datum/record/crew/record = new(name = person.real_name)
+	allocated += record
+	var/datum/amas_wanted/entry = new("Unknown", person)
+	allocated += entry
+	entry.charges += "00:01:02 Assault (test)"
+	entry.stars = 3
+	entry.identify(person)
+	entry.identify(person)
+	TEST_ASSERT_EQUAL(length(record.crimes), 1, "Missed or duplicated the masked charge.")
+	TEST_ASSERT_EQUAL(record.wanted_status, WANTED_ARREST, "The named record would clear the pursuit.")
+
+/datum/unit_test/amas_factory_processor/Run()
+	var/obj/machinery/cyborg_factory/factory = allocate(/obj/machinery/cyborg_factory, run_loc_floor_bottom_left)
+	var/mob/living/silicon/robot/unit = factory.build_amas_unit(/mob/living/silicon/robot/model/sci, /datum/amas_brain/science, null, run_loc_floor_bottom_left)
+	allocated += unit
+	TEST_ASSERT(istype(unit.mmi, /obj/item/brain_processor/positronic) && unit.mmi.brainmob, "Expected a functioning positronic processor.")
+	var/datum/amas_brain/brain = SSamas.brain_of(unit)
+	brain.paused = TRUE
+	var/datum/amas_task/upgrade_machine/job = new(brain)
+	allocated += job
+	var/obj/machinery/holopad/pad = allocate(/obj/machinery/holopad, run_loc_floor_bottom_left)
+	var/obj/machinery/autolathe/lathe = allocate(/obj/machinery/autolathe, run_loc_floor_top_right)
+	TEST_ASSERT(job.candidate_cost(lathe) < job.candidate_cost(pad), "A nearby holopad outranked production.")
+
+/datum/unit_test/amas_phasic_materials/Run()
+	for(var/casing_type in list(/obj/item/ammo_casing/c357/phasic, /obj/item/ammo_casing/a223/phasic, /obj/item/ammo_casing/junk/phasic))
+		var/obj/item/ammo_casing/round_item = allocate(casing_type)
+		var/list/mats = round_item.get_material_composition()
+		TEST_ASSERT(mats[SSmaterials.get_material(/datum/material/bluespace)] && mats[SSmaterials.get_material(/datum/material/diamond)], "[casing_type] is missing rare materials.")
+
+/datum/unit_test/amas_recurring_damage/Run()
+	var/datum/amas_task/repair_machine/task = new(null)
+	allocated += task
+	TEST_ASSERT(!task.repeating_damage(30), "First repair counted as a repeat.")
+	for(var/pass in 1 to 3)
+		TEST_ASSERT(!task.repeating_damage(30), "Gave up too early.")
+	TEST_ASSERT(!task.repeating_damage(15), "Improvement did not reset the counter.")
+	for(var/pass in 1 to 3)
+		TEST_ASSERT(!task.repeating_damage(15), "Counter survived a successful repair.")
+	TEST_ASSERT(task.repeating_damage(15), "Recurring damage monopolized the roboticist.")

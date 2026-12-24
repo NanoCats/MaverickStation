@@ -172,6 +172,9 @@
 		if(body.equip_to_appropriate_slot(held, indirect_action = TRUE))
 			return TRUE
 	for(var/obj/item/held in body.held_items)
+		// A janitor still needs both tools after a temporary hand switch.
+		if(istype(src, /datum/amas_brain/janitor) && (istype(held, /obj/item/mop) || istype(held, /obj/item/storage/bag/trash)))
+			continue
 		if(body.dropItemToGround(held))
 			return TRUE
 	return FALSE
@@ -413,6 +416,10 @@
 		return
 
 	if(check_recall())
+		return
+
+	// Step off an airlock before going idle. Never interrupt travel, an order or a drag.
+	if(!current_task && !move_loop && !body.pulling && !standing_by() && (locate(/obj/machinery/door/airlock) in get_turf(body)) && step_aside(list()))
 		return
 
 	if(check_doze())
@@ -1128,11 +1135,15 @@
 	for(var/atom/candidate as anything in get_candidates())
 		if(claimed[candidate] || !is_station_level(candidate.z) || candidate.z != brain.body.z || !brain.is_reachable(candidate) || brain.in_danger_zone(candidate) || !needs_job(candidate))
 			continue
-		var/distance = get_dist(brain.body, candidate)
+		var/distance = candidate_cost(candidate)
 		if(distance < closest_distance)
 			closest_distance = distance
 			target = candidate
 	return !isnull(target)
+
+/// Jobs with priority classes can prefer more valuable work before breaking ties by distance.
+/datum/amas_task/proc/candidate_cost(atom/candidate)
+	return get_dist(brain.body, candidate)
 
 /// Everything this task could work on
 /datum/amas_task/proc/get_candidates()

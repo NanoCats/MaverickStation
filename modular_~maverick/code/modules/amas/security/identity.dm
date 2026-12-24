@@ -70,6 +70,10 @@
 	if(QDELETED(person) || person.stat == DEAD)
 		return
 	if(entry.name == "Unknown")
+		// Cameras can resolve a previously masked suspect when their face is visible on the same live trail.
+		if(entry.active && person == entry.get_person() && amas_seen_name(person) != "Unknown" && amas_camera_on(person))
+			entry.identify(person)
+			return
 		flag_person_of_interest(entry, person)
 		return
 	if(!entry.get_record() && amas_seen_name(person) == entry.name)

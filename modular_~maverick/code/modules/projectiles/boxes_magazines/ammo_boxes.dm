@@ -25,3 +25,26 @@
 	caliber = CALIBER_32
 
 #undef REVOLVER_BOX_CAPACITY
+
+// The workbench prices the actual casing, not the similarly named a357 variant.
+/obj/item/ammo_casing/c357/phasic
+	custom_materials = list(
+		/datum/material/iron = SMALL_MATERIAL_AMOUNT * 3,
+		/datum/material/bluespace = SMALL_MATERIAL_AMOUNT,
+		/datum/material/diamond = SMALL_MATERIAL_AMOUNT,
+	)
+
+/obj/item/ammo_casing/a223/phasic
+	custom_materials = list(
+		/datum/material/iron = SMALL_MATERIAL_AMOUNT * 2,
+		/datum/material/bluespace = SMALL_MATERIAL_AMOUNT,
+		/datum/material/diamond = SMALL_MATERIAL_AMOUNT,
+	)
+
+/obj/item/ammo_casing/junk/phasic
+	custom_materials = list(
+		/datum/material/iron = SMALL_MATERIAL_AMOUNT * 2,
+		/datum/material/glass = SMALL_MATERIAL_AMOUNT,
+		/datum/material/bluespace = SMALL_MATERIAL_AMOUNT,
+		/datum/material/diamond = SMALL_MATERIAL_AMOUNT,
+	)

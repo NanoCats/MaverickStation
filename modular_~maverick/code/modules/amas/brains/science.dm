@@ -99,6 +99,15 @@
 	machine = null
 	return ..()
 
+/// One tier outweighs the longest possible same-level walk. The normal filters still require a viable job.
+/datum/amas_task/upgrade_machine/candidate_cost(obj/machinery/candidate)
+	var/tier = 1
+	if(istype(candidate, /obj/machinery/rnd/production) || istype(candidate, /obj/machinery/autolathe) || istype(candidate, /obj/machinery/ammo_workbench) || istype(candidate, /obj/machinery/mecha_part_fabricator) || istype(candidate, /obj/machinery/bouldertech) || istype(candidate, /obj/machinery/mineral/ore_redemption))
+		tier = 0
+	else if(istype(candidate, /obj/machinery/holopad))
+		tier = 2
+	return tier * (max(world.maxx, world.maxy) + 1) + ..()
+
 /datum/amas_task/upgrade_machine/get_candidates()
 	return SSamas.survey_upgradable_machines()
 

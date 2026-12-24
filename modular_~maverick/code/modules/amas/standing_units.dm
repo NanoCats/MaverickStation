@@ -115,7 +115,14 @@
 				break
 			if(extra.current_task?.ordered || extra.has_head_order())
 				continue
-			extra.recall("a crew member took the job")
+			// A revived miner can overlap its replacement. An off-station miner cannot walk to the factory.
+			// Release the roster slot, keep working and let the normal trip bring the unit home.
+			if(key == "mining" && !is_station_level(extra.body.z))
+				extra.standing_key = null
+				standing -= extra
+				extra.log_activity("Continuing the mining trip as a relief miner.")
+				continue
+			extra.recall(wanted < baseline ? "a crew member took the job" : "the standing post is already filled")
 			standing -= extra
 		while(length(standing) < wanted)
 			// A unit sent for a shortfall fills the place, rather than the factory building a second one

@@ -281,7 +281,7 @@
 		if(isnull(room) || !room.fire)
 			continue
 		for(var/obj/machinery/firealarm/panel as anything in room.firealarms)
-			if(panel.is_operational && panel.can_reset && is_station_level(panel.z))
+			if(panel.is_operational && panel.can_reset && is_station_level(panel.z) && brain.is_reachable(panel))
 				panels += panel
 				break
 	return panels

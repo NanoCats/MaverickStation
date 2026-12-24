@@ -114,6 +114,9 @@
 	var/failed_reboots = 0
 	/// Welds and rewires in a row that fixed nothing, so a scratch the tools cannot reach does not keep us at it forever
 	var/wasted_passes = 0
+	/// Compare damage between visits too. A persistent fault can undo every repair before the next pass.
+	var/best_damage
+	var/repeated_passes = 0
 
 /datum/amas_task/repair_machine/Destroy()
 	machine = null
@@ -264,6 +267,11 @@
 			brain.log_activity("Diagnosed [machine]: [report].")
 		if(REPAIR_WELD, REPAIR_WIRE)
 			var/before = amas_frame_damage(machine)
+			if(repeating_damage(before))
+				brain.log_activity("Recurring damage on [machine]. Pausing repairs for other patients.")
+				brain.skip_until[REF(machine)] = world.time + AMAS_REPAIR_WAIT_LIMIT
+				wasted_passes = AMAS_REPAIR_MAX_WASTED
+				return
 			if(step == REPAIR_WELD)
 				heal(AMAS_REPAIR_HEAL, 0)
 				worker.visible_message(span_notice("[worker] finishes welding [part_name()]."))
@@ -291,6 +299,14 @@
 		return
 	plan_step()
 
+/// A pass can heal immediately yet lose all its progress to a persistent wound by the next pass.
+/datum/amas_task/repair_machine/proc/repeating_damage(before)
+	if(isnull(best_damage) || before < best_damage)
+		best_damage = before
+		repeated_passes = 0
+		return FALSE
+	return ++repeated_passes >= 4
+
 /// What the diagnostic finds, in a few words
 /datum/amas_task/repair_machine/proc/diagnosis()
 	var/list/faults = list()
@@ -307,6 +323,18 @@
 /// Heals one pass on the limb we are working on, or spread over the chassis for a cyborg
 /datum/amas_task/repair_machine/proc/heal(brute, burn)
 	if(working_on && working_on.owner == machine)
+		// Use the existing wound mechanics. Cooling can replace the wound, splicing can remove it.
+		var/mob/living/carbon/patient = machine
+		if(istype(patient) && length(patient.all_wounds))
+			for(var/datum/wound/wound as anything in patient.all_wounds.Copy())
+				if(QDELETED(wound) || wound.limb != working_on)
+					continue
+				if(istype(wound, /datum/wound/electrical_damage))
+					var/datum/wound/electrical_damage/fault = wound
+					fault.adjust_intensity(-fault.processing_full_shock_threshold * fault.wire_repair_percent)
+				else if(burn && istype(wound, /datum/wound/burn/robotic/overheat))
+					var/datum/wound/burn/robotic/overheat/hot = wound
+					hot.expose_temperature(BODYTEMP_NORMAL, 0.5)
 		working_on.heal_damage(brute, burn, required_bodytype = BODYTYPE_ROBOTIC)
 		machine.updatehealth()
 		return

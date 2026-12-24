@@ -123,6 +123,8 @@
 	SSamas.check_irredeemable(src)
 	activate()
 	SSamas.on_stars_changed(src, old_stars, from_crime = TRUE)
+	if(offender && offender == get_person())
+		SSamas.check_stalled_wave(src, crime)
 	SSamas.core_paperwork(src, force = TRUE)
 
 /// Sets the stars by hand, for admins. 0 clears them.
@@ -286,6 +288,11 @@
 	description = amas_outfit_description(person) || description
 	if(seen_name == "Unknown" || seen_name == name)
 		return
+	// Only our unfiled charges belong here. A second entry under the visible name already filed its own.
+	var/datum/record/crew/record = find_record(seen_name)
+	if(name == "Unknown" && record && length(charges))
+		for(var/charge in charges)
+			record.crimes += new /datum/crime(name = amas_charge_crime(charge), details = "Reported before identification. [charge]", author = "AMAS")
 	for(var/datum/amas_wanted/other as anything in SSamas.wanted.Copy())
 		if(other == src || other.name != seen_name)
 			continue
@@ -294,6 +301,9 @@
 		culprit_ref ||= other.culprit_ref
 		other.clear("folded into [name]'s booking")
 	log_game("AMAS: [name] identified as [seen_name].")
+	// Clearing the old named entry also cleared its warrant, so restore status after the merge.
+	if(name == "Unknown" && record && length(charges))
+		set_wanted_status(record, jailed ? WANTED_PRISONER : (stars >= 2 ? WANTED_ARREST : WANTED_SUSPECT), "AMAS")
 	name = seen_name
 	id_shown = null
 	SSamas.core_paperwork(src, force = TRUE)
@@ -329,7 +339,7 @@
 	var/mob/living/person = get_person()
 	update_observer_marker(person)
 	var/client/viewer = person?.client
-	if(!active || !stars || isnull(viewer))
+	if(!active || !stars || isnull(viewer) || (amas_in_cuffs(person) && amas_custodian(person)))
 		hide_stars()
 		return
 	if(shown_to != viewer)
