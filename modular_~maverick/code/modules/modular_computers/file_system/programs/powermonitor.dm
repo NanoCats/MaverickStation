@@ -1,6 +1,6 @@
 // AmpCheck on handhelds. A console reads the powernet it sits on. A PDA or laptop
-// has no wire, so it reads a console on its own Z level instead: either a power
-// monitoring console or a modular computer with AmpCheck installed.
+// has no wire, so it reads a console on the station (or on its own Z level) instead:
+// either a power monitoring console or a modular computer with AmpCheck installed.
 
 /datum/computer_file/program/power_monitor
 	can_run_on_flags = PROGRAM_ALL
@@ -11,30 +11,33 @@
 /datum/computer_file/program/power_monitor/proc/is_remote()
 	return !(computer?.hardware_flag & PROGRAM_CONSOLE)
 
-/// Consoles on the same Z level as the device that a handheld copy can read.
+/// Whether a handheld copy can read a console on this Z level: any station level, or the device's own.
+/datum/computer_file/program/power_monitor/proc/can_reach_level(z)
+	var/turf/here = get_turf(computer)
+	if(!here || !z)
+		return FALSE
+	return z == here.z || is_station_level(z)
+
+/// Consoles a handheld copy can read.
 /datum/computer_file/program/power_monitor/proc/get_remote_consoles()
 	. = list()
-	var/turf/here = get_turf(computer)
-	if(!here)
-		return
 	for(var/obj/machinery/computer/monitor/console as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/computer/monitor))
-		if(get_turf(console)?.z == here.z)
+		if(can_reach_level(get_turf(console)?.z))
 			. += console
 	for(var/obj/machinery/modular_computer/console as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/modular_computer))
-		if(get_turf(console)?.z == here.z && get_console_program(console))
+		if(can_reach_level(get_turf(console)?.z) && get_console_program(console))
 			. += console
 
-/// The AmpCheck installed on a modular console, if any.
+/// The AmpCheck installed on a modular console, if any. It does not have to be running.
 /datum/computer_file/program/power_monitor/proc/get_console_program(obj/machinery/modular_computer/console)
 	return locate(/datum/computer_file/program/power_monitor) in console.cpu?.stored_files
 
-/// The selected console, if it is still on this Z level and working.
+/// The selected console, if it is still in reach and working.
 /datum/computer_file/program/power_monitor/proc/get_remote_console()
 	var/obj/machinery/console = remote_console_ref?.resolve()
 	if(QDELETED(console) || !console.is_operational)
 		return null
-	var/turf/here = get_turf(computer)
-	if(!here || get_turf(console)?.z != here.z)
+	if(!can_reach_level(get_turf(console)?.z))
 		return null
 	if(istype(console, /obj/machinery/modular_computer) && !get_console_program(console))
 		return null
