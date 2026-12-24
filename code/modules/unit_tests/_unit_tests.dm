@@ -382,6 +382,7 @@
 #include "~maverick\default_language.dm"
 #include "~maverick\elephant_probes.dm"
 #include "~maverick\gunset_catalog.dm"
+#include "~maverick\laser_sight.dm"
 #include "~maverick\lazy_template_atmos.dm"
 #include "~maverick\loadout_uniforms.dm"
 #include "~maverick\marked_cargo_bays.dm"
