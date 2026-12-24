@@ -377,6 +377,7 @@
 #include "weird_food.dm"
 #include "wizard_loadout.dm"
 // MAVERICK EDIT BEGIN - Maverick unit tests
+#include "~maverick\ampcheck_pda.dm"
 #include "~maverick\citation_payments.dm"
 #include "~maverick\copy_status.dm"
 #include "~maverick\default_language.dm"
