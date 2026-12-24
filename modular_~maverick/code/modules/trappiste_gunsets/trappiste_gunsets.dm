@@ -1,8 +1,6 @@
-/// Trappiste factory yellow on the body, their red on the latches and on the X. Taken
-/// from Skyrat's yellow Trappiste case so the two read as the same maker. The shell's main body shade is
-/// 199 grey, so its red channel cannot reach the original's 222. The default keeps the original's hue
-/// instead and lands a little darker: (199, 163, 54) against (222, 182, 61).
-#define TRAPPISTE_COMPACT_COLORS "#FFD146#E33C4B#A52C37"
+/// Trappiste's vibrant factory yellow on the body, as on Skyrat's yellow Trappiste case. The latches are a
+/// darker red than that case's, and the five squares on the lid keep its red.
+#define TRAPPISTE_COMPACT_COLORS "#DEB63D#8A2030#A52C37"
 
 // Trappiste Fabriek's two .35 Sol handguns, the Wespe pistol and the Eland revolver, back on the order
 // console. Bubber took them off it along with most Sol weapons. They ship the way Carwo's and Szot's
@@ -12,18 +10,18 @@
 //
 // The Skild and the Takbok stay where they are. Bubber never sold either of them.
 //
-// The case is the compact signature shell, recolourable, painted in Trappiste's colours. The compile
-// time sprite is a sheet of that shell already painted at the default colours, so the spawn menu and
-// the loadout show the case that spawns. It is made by maverick/trappiste-tools/render_case.py in the
-// Claude project files.
+// The case is Trappiste's own recolourable compact case (see the greyscale config). The compile time
+// sprite is a sheet of it already painted at the default colours, so the spawn menu and the loadout show
+// the case that spawns. Both are made by maverick/trappiste-tools/make_trappiste_case.py in the Claude
+// project files.
 /obj/item/storage/toolbox/guncase/skyrat/trappiste_case
 	parent_type = /obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit
 	name = "\improper Trappiste Fabriek gunset"
 	desc = "A compact Pelican case in Trappiste yellow with a weapons permit reader set into the lid."
 	icon = 'modular_~maverick/icons/obj/trappiste_case_preview.dmi'
-	icon_state = "case_signature_compact"
-	post_init_icon_state = "case_signature_compact"
-	greyscale_config = /datum/greyscale_config/signature_case/compact
+	icon_state = "case_trappiste_compact"
+	post_init_icon_state = "case_trappiste_compact"
+	greyscale_config = /datum/greyscale_config/trappiste_case
 	greyscale_config_inhand_left = null
 	greyscale_config_inhand_right = null
 	greyscale_colors = TRAPPISTE_COMPACT_COLORS
