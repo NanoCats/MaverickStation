@@ -21,6 +21,6 @@
 /// Aim jumps longer than this many tiles snap instead of sweeping. 0 always snaps.
 #define LASER_SIGHT_SNAP_DISTANCE 5
 /// Deciseconds an NPC's aim keeps showing after its last point_at() call
-#define LASER_SIGHT_NPC_HOLD (2 SECONDS)
+#define LASER_SIGHT_NPC_HOLD (1.5 SECONDS)
 /// The cursor reticle, white so it can be tinted to the beam colour
 #define LASER_SIGHT_RETICLE_ICON 'modular_~maverick/icons/effects/mouse_pointers/laser_reticle.dmi'
