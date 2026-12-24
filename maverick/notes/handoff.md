@@ -14,6 +14,13 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-23 playtest | Snapshot 41 Response and recovery
+Done: AMAS now advances stalled first and second response waves on fresh violence, carries masked charges into existing records after identification, and releases escort grabs on abandonment. Updated custody, retreat, miner recall and pad clearance, blocked job selection, Science priorities, factory processors, recurring repairs, wound care, idle airlocks, janitor gear and phasic costs.
+Checked: BYOND 516.1693 focused test compile, 0 errors and 4 warnings. Reviewed Delta Snapshot 40 logs.
+Not checked: Final AMAS and MULE results unavailable after the executor failed to restart. Earlier MetaStation run failed amas_built_in_suit_paramedic line 20. No live Snapshot 41 sign-off.
+Decisions: Reuse the existing response window. Require a new witnessed assault or killing for a stalled live wave. Retain the loss rule and top-tier limits. Four recurring repair passes yield to other patients.
+Next: See [Duet's checklist](../playtest/playtest-snapshot-41.md) for all 29 observations, the remaining issues and Delta retests. Rerun tests before merging.
+
 ## 2026-12-23 playtest | Snapshot 40 Strike shuttle capacity
 Done: Aeri asked how many people the strike shuttle really carries.
 - Delta uses ferry_skyrat, the NAV Monarch (Skyrat's ferry): 8 seats. Snapshot 39 counted 1 as usable. 5 sit behind the "Bridge" windoor, which wants cent_general, and 2 share their tile with Skyrat wall lockers (/obj/structure/closet/emcloset/wall), which are dense but walkable (TG's closet CanAllowThrough lets anyone through a wall_mounted closet).
