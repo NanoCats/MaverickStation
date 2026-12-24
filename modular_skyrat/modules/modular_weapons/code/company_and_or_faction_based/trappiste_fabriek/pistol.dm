@@ -84,7 +84,7 @@
 /obj/item/gun/ballistic/automatic/pistol/trappiste/give_manufacturer_examine()
 	AddElement(/datum/element/manufacturer_examine, COMPANY_TRAPPISTE)
 
-/obj/item/gun/ballistic/automatic/pistol/sol/examine(mob/user)
+/obj/item/gun/ballistic/automatic/pistol/trappiste/examine(mob/user)
 	. = ..()
 	. += span_notice("You can <b>examine closer</b> to learn a little more about this weapon.")
 

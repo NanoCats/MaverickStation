@@ -14,6 +14,12 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## playtest | Snapshot 53 Trappiste examine hint
+Done: Corrected the second Wespe examine definition in Skyrat's pistol.dm to target the Skild. A downstream override would leave the duplicate definition in place.
+Checked: Compared the two examine and examine_more paths and the four base states in the new GAGS config.
+Not checked: BYOND build and live sprites. Try each pistol empty, loaded and recoloured, then the black Wespe.
+Next: Standing AMAS still subtracts job holders before any work is observed. Treat that separately from this visual update.
+
 ## 2026-12-23 playtest | Snapshot 41 Response and recovery
 Done: AMAS now advances stalled first and second response waves on fresh violence, carries masked charges into existing records after identification, and releases escort grabs on abandonment. Updated custody, retreat, miner recall and pad clearance, blocked job selection, Science priorities, factory processors, recurring repairs, wound care, idle airlocks, janitor gear and phasic costs.
 Checked: BYOND 516.1693 focused test compile, 0 errors and 4 warnings. Reviewed Delta Snapshot 40 logs.
