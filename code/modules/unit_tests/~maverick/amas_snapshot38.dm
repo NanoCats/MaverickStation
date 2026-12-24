@@ -380,6 +380,8 @@
 	SSamas.start_wave(entry, AMAS_WAVE_OFFICERS)
 	TEST_ASSERT(!entry.stalled_wave("Assault"), "The team got no response window.")
 	entry.next_team_at = world.time
+	TEST_ASSERT(!entry.stalled_wave("Assault"), "A team that just landed got no time on the ground.")
+	entry.team_since = world.time - AMAS_WAVE_RESPONSE_WINDOW
 	TEST_ASSERT(!entry.stalled_wave("Theft"), "Theft bypassed the team.")
 	TEST_ASSERT(entry.stalled_wave("Assault on an officer"), "Fresh violence did not qualify.")
 	entry.wave = AMAS_WAVE_RESPONSE

@@ -310,6 +310,8 @@
 #define AMAS_WAVE_COMMANDO "Commando"
 /// How many come in a response team or a Deathsquad
 #define AMAS_WAVE_TEAM_SIZE 4
+/// How long a wave gets on the ground before fresh violence can send the next rung past it
+#define AMAS_WAVE_RESPONSE_WINDOW (2 MINUTES)
 /// How hurt a squadmate has to be, as a share of their health, before the medic patches them up
 #define AMAS_MAXTAC_HEAL_BELOW 0.6
 /// How long a dismissed squad waits for its extraction pod before slipping away when nobody is looking

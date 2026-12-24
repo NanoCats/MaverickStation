@@ -172,11 +172,14 @@
 		if(body.equip_to_appropriate_slot(held, indirect_action = TRUE))
 			return TRUE
 	for(var/obj/item/held in body.held_items)
-		// A janitor still needs both tools after a temporary hand switch.
-		if(istype(src, /datum/amas_brain/janitor) && (istype(held, /obj/item/mop) || istype(held, /obj/item/storage/bag/trash)))
+		if(keeps_in_hand(held))
 			continue
 		if(body.dropItemToGround(held))
 			return TRUE
+	return FALSE
+
+/// Whether free_a_hand() should never drop this on the floor, because the job cannot go on without it
+/datum/amas_brain/proc/keeps_in_hand(obj/item/held)
 	return FALSE
 
 /**

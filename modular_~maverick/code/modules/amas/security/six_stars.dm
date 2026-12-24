@@ -159,7 +159,7 @@
  */
 /datum/controller/subsystem/amas/proc/after_muster(datum/amas_wanted/entry, min_time, max_time, datum/callback/send)
 	var/wait = instant_response ? 0 : rand(min_time, max_time)
-	entry.next_team_at = max(entry.next_team_at, world.time + wait + 2 MINUTES)
+	entry.next_team_at = max(entry.next_team_at, world.time + wait + AMAS_WAVE_RESPONSE_WINDOW)
 	if(!wait)
 		send.Invoke()
 		return

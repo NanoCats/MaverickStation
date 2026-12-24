@@ -323,13 +323,13 @@
 /// Heals one pass on the limb we are working on, or spread over the chassis for a cyborg
 /datum/amas_task/repair_machine/proc/heal(brute, burn)
 	if(working_on && working_on.owner == machine)
-		// Use the existing wound mechanics. Cooling can replace the wound, splicing can remove it.
+		// Wiring passes work the wounds the way a player's tools do: splicing eases an electrical fault, cooling an overheat.
 		var/mob/living/carbon/patient = machine
 		if(istype(patient) && length(patient.all_wounds))
 			for(var/datum/wound/wound as anything in patient.all_wounds.Copy())
 				if(QDELETED(wound) || wound.limb != working_on)
 					continue
-				if(istype(wound, /datum/wound/electrical_damage))
+				if(burn && istype(wound, /datum/wound/electrical_damage))
 					var/datum/wound/electrical_damage/fault = wound
 					fault.adjust_intensity(-fault.processing_full_shock_threshold * fault.wire_repair_percent)
 				else if(burn && istype(wound, /datum/wound/burn/robotic/overheat))

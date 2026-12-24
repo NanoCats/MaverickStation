@@ -13,6 +13,10 @@
 	/// The room we are cleaning now. We finish it before we go anywhere else.
 	var/area/work_room
 
+/// The mop and the trash bag go back in hand after a tool switch, so they are never dropped to free one
+/datum/amas_brain/janitor/keeps_in_hand(obj/item/held)
+	return istype(held, /obj/item/mop) || istype(held, /obj/item/storage/bag/trash)
+
 /// The janitor automaton brings its own advanced mop, which wets itself, so it needs no bucket on its rounds
 /datum/amas_brain/janitor/setup_body()
 	if(!ishuman(body) || (locate(/obj/item/mop) in body.get_all_contents()))

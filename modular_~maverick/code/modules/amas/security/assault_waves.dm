@@ -49,6 +49,9 @@
 /datum/amas_wanted/proc/stalled_wave(crime)
 	if(!active || jailed || locked_on || hunted || SSamas.wanted_frozen || world.time < next_team_at)
 		return FALSE
+	// A team that flew in late still gets its full window from landing, not from dispatch
+	if(world.time < team_since + AMAS_WAVE_RESPONSE_WINDOW)
+		return FALSE
 	if(wave != AMAS_WAVE_OFFICERS && wave != AMAS_WAVE_RESPONSE)
 		return FALSE
 	if(!amas_is_killing_charge(crime) && findtext(crime, "Assault") != 1)
@@ -106,7 +109,7 @@
 /datum/controller/subsystem/amas/proc/start_wave(datum/amas_wanted/entry, wave)
 	entry.wave = wave
 	entry.wave_team = list()
-	entry.next_team_at = world.time + 2 MINUTES
+	entry.next_team_at = world.time + AMAS_WAVE_RESPONSE_WINDOW
 	entry.team_since = world.time
 
 /// The second rung: an ERT or SolGov, as the panel says

@@ -274,6 +274,8 @@
 	if(isturf(body.loc) && !body.buckled && !body.pulledby && (is_mining_level(body.z) || is_station_level(body.z)))
 		var/obj/docking_port/stationary/pad = amas_find_dock(is_mining_level(body.z) ? AMAS_MINING_AWAY_DOCK : AMAS_MINING_HOME_DOCK)
 		if(pad && pad.is_in_shuttle_bounds(body) && !pad.get_docked())
+			if(move_loop && isturf(path_for) && clear_of_pad(pad, path_for))
+				return
 			var/turf/exit = nearest_by_route(AMAS_MINER_ROUTE_STEPS, CALLBACK(src, PROC_REF(clear_of_pad), pad))
 			if(exit)
 				set_doing("Clearing the mining shuttle landing pad")
