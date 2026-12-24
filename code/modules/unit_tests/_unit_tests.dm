@@ -438,6 +438,7 @@
 #include "~maverick\fashion_vest.dm"
 #include "~maverick\guncase_lock.dm"
 #include "~maverick\gunset_catalog.dm"
+#include "~maverick\laser_sight.dm"
 #include "~maverick\lazy_template_atmos.dm"
 #include "~maverick\loadout_icons.dm"
 #include "~maverick\loadout_uniforms.dm"
