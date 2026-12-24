@@ -14,6 +14,18 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-24 amas/firelock-crossings | Delta hallway investigation and AMAS crossings
+Done: Engineers and atmos techs can path through closed unwelded firelocks with shut panels. At the door they check local air, try a detour on danger and check protection before crossing hazardous tiles. A two-second timer asks the door to restore its alarm state without an indefinite hold. No player or alarm reset changes.
+Checked: BYOND 516.1689 under QEMU with -DCBT -DUNIT_TESTS compiled with 0 errors and 4 warnings. Added role, pressure, heat and safe-air assertions. Git diff whitespace check passed.
+Not checked: First server run aborted on memory allocation. Retry with qemu-i386 -R 4000M, MALLOC_ARENA_MAX=2, RAYON_NUM_THREADS=1 and TOKIO_WORKER_THREADS=1 reached Minimal Runtime Station generation. Unit tests pending. No live Delta playtest.
+Decisions: A quarter atmosphere difference triggers a detour. Cyborgs count as protected. Vacuum-rated automatons can enter cold or depressurized spaces. For heat and flammable gases an automaton needs its sealed atmos suit. Avoidance uses the existing one-turf detour, so a second hazardous door on a detour still requires protection. Two seconds follows AI door control. An active alarm determines whether the door closes.
+Waiting on: Delta reproduction. The crossing change alone does not resolve the reported hallway-wide opening.
+Next: Compare a breach with AMAS paused against the same breach with AMAS active. Log panel resets, room.fire, issue_turfs, alarm_type, active, ignore_alarms, being_held_open, affecting_areas.fire_detect and pressure on both sides before reset and after 3 seconds. Test a hole far from the panel and one across the Medbay boundary. Interrupt a crossing and confirm the active shutter closes.
+
+Round 13.23.43 predates Snapshot 58. Times below follow game.log. Rod at 18:38:21. Royce Levett, AMAS atmos, reset Aft Central alarms at 18:46:36, 18:46:51, 18:47:12, 18:47:30 and 18:48:05. Nearby Delta panels on z2 are (135,110), (147,104), (163,106), (171,105), (184,115). The map has 16 firelock tiles in Aft Central plus possible bordering doors. Fore Central is separate. A player triggered and reset its alarm at 18:47:56 and 18:48:02.
+Each firealarm.reset calls crack_open on every registered area door. release_constraints needs a retained alarm type and enabled detection after 3 seconds. Snapshot 58 checks panel air, known hull faults and in-area air near shutters. Hull faults only cover tracked damage zones and Canary leak areas. Check the other side of shared doors and untracked damage before assuming all holes are covered. Logs lack door state, so neither a persistent hold nor a failed reclose is proven.
+The round also logged 53 LINDA process_cell errors at LAST_SHARE_CHECK and 7 zero-volume reagent errors from the medbay reservoir. No demonstrated causal link to the hallway.
+
 ## playtest | Snapshot 58 after the Delta test
 Done: Register rod impacts with hull repair. Keep incomplete hull orders open. Recheck room and firelock safety before an AMAS alarm reset. Group rods with meteor waves under the existing Smart Reactive weight and 45-minute cooldown.
 Done: Limit RCF sites to Engineering, its lobby and shared storage. Store other delivered flat packs. Refresh Trappiste overlays on spawn and repaint. Use the basic Science chassis and Default or Zoomba for Janitors. Retract the atmos technician's suit after ten seconds of safe conditions.

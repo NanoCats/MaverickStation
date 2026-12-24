@@ -163,12 +163,32 @@
 	qdel(task)
 	qdel(tech)
 
-/// Only firefighters path through closed firelocks
+/// Engineers and firefighters can cross closed firelocks
 /datum/unit_test/amas_atmos_firelocks
 
 /datum/unit_test/amas_atmos_firelocks/Run()
 	var/datum/amas_brain/atmospherics/tech = amas_test_responder(run_loc_floor_bottom_left, /datum/job/atmospheric_technician, /datum/amas_brain/atmospherics/automaton)
 	var/datum/amas_brain/paramedic/medic = amas_test_responder(run_loc_floor_bottom_left, /datum/job/paramedic, /datum/amas_brain/paramedic)
+	var/datum/amas_brain/engineering/automaton/engineer = amas_test_responder(run_loc_floor_bottom_left, /datum/job/station_engineer, /datum/amas_brain/engineering/automaton)
+	TEST_ASSERT(amas_opens_firelocks(engineer.body), "The engineer cannot open firelocks.")
+	var/turf/open/center = locate(run_loc_floor_bottom_left.x + 2, run_loc_floor_bottom_left.y + 2, run_loc_floor_bottom_left.z)
+	var/obj/machinery/door/firedoor/door = allocate(/obj/machinery/door/firedoor, center)
+	var/turf/open/beyond = get_step(center, EAST)
+	var/datum/gas_mixture/air = beyond.return_air()
+	var/old_temperature = air.temperature
+	var/old_nitrogen = air.moles[/datum/gas/nitrogen]
+	air.moles[/datum/gas/nitrogen] += 40
+	var/pressure_hazard = door.amas_crossing_hazard()
+	air.moles[/datum/gas/nitrogen] = old_nitrogen
+	TEST_ASSERT(pressure_hazard, "A pressure difference across the shutter went unnoticed.")
+	TEST_ASSERT(engineer.amas_crossing_protected(pressure_hazard), "A pressure-resistant engineer cannot enter a breach.")
+	air.temperature = T0C + 300
+	var/hazard = door.amas_crossing_hazard()
+	air.temperature = old_temperature
+	TEST_ASSERT(hazard, "Hot air beyond the shutter went unnoticed.")
+	TEST_ASSERT(!engineer.amas_crossing_protected(hazard), "An unprotected engineer entered a fire.")
+	TEST_ASSERT(!door.amas_crossing_hazard(), "A safe crossing still requires a detour.")
+	qdel(engineer)
 	TEST_ASSERT(amas_opens_firelocks(tech.body), "The firefighter does not open firelocks.")
 	TEST_ASSERT(!amas_opens_firelocks(medic.body), "A paramedic opens firelocks.")
 	qdel(tech)

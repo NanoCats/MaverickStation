@@ -701,23 +701,89 @@
 	SSamas.water_tanks -= src
 	return ..()
 
-/// Fire fighters open firelocks on their way in, the way an atmos tech crowbars one open and holds it
+#define AMAS_CROSSING_PRESSURE 1
+#define AMAS_CROSSING_FIRE 2
+
+/// Check the air at the door and adjacent open tiles again when the worker reaches it.
 /obj/machinery/door/firedoor/CanAStarPass(to_dir, datum/can_pass_info/pass_info)
-	if(density && !welded && amas_opens_firelocks(pass_info.requester_ref?.resolve()))
-		return TRUE
+	if(density && amas_opens_firelocks(pass_info.requester_ref?.resolve()))
+		return !welded && !panel_open
 	return ..()
 
 /obj/machinery/door/firedoor/Bumped(atom/movable/bumper)
-	if(density && !welded && !operating && !panel_open && amas_opens_firelocks(bumper))
-		try_to_crowbar(null, bumper)
+	if(!density || !amas_opens_firelocks(bumper))
+		return ..()
+	if(welded || operating || panel_open || being_held_open)
 		return
-	return ..()
+	var/mob/living/worker = bumper
+	var/datum/amas_brain/brain = SSamas.brain_of(worker)
+	if(brain.paused || !brain.move_loop || worker.stat || worker.body_position != STANDING_UP)
+		return
+	var/turf/door_tile = get_turf(src)
+	var/hazard = amas_crossing_hazard()
+	if(hazard)
+		// Reuse the movement controller's detour. A failed search permits a protected crossing.
+		if(brain.no_detour_turf != door_tile && !brain.current_avoid_turf())
+			brain.avoid_turf = door_tile
+			brain.avoid_until = world.time + AMAS_AVOID_TIME
+			brain.stop_moving()
+			return
+		if(brain.current_avoid_turf() == door_tile || !brain.amas_crossing_protected(hazard))
+			return
+	// A timed opening, like AI control. No lasting crowbar hold if the job changes.
+	open(opener = worker)
+	if(!QDELETED(src))
+		addtimer(CALLBACK(src, PROC_REF(correct_state)), 2 SECONDS, TIMER_UNIQUE)
 
-/// Whether a mob is an AMAS firefighter, who opens firelocks to get through
-/proc/amas_opens_firelocks(mob/living/walker)
-	if(!isliving(walker))
+/obj/machinery/door/firedoor/proc/amas_crossing_hazard()
+	var/turf/center = get_turf(src)
+	var/lowest = INFINITY
+	var/highest = 0
+	var/hazard = NONE
+	for(var/turf/open/spot in RANGE_TURFS(1, center))
+		if(spot != center && !(get_dir(center, spot) in GLOB.cardinals))
+			continue
+		var/datum/gas_mixture/air = spot.return_air()
+		if(!air || spot.active_hotspot || air.temperature >= BODYTEMP_HEAT_WARNING_2)
+			return AMAS_CROSSING_FIRE
+		if(air.moles[/datum/gas/plasma] > MINIMUM_MOLE_COUNT || air.moles[/datum/gas/tritium] > MINIMUM_MOLE_COUNT)
+			return AMAS_CROSSING_FIRE
+		if(air.temperature <= BODYTEMP_COLD_WARNING_2)
+			hazard = AMAS_CROSSING_PRESSURE
+		var/pressure = air.return_pressure()
+		lowest = min(lowest, pressure)
+		highest = max(highest, pressure)
+	if(lowest < HAZARD_LOW_PRESSURE || highest > HAZARD_HIGH_PRESSURE || highest - lowest >= ONE_ATMOSPHERE / 4)
+		return AMAS_CROSSING_PRESSURE
+	return hazard
+
+/// Android workers tolerate vacuum and cold but can burn. Wait for the atmos suit to deploy.
+/datum/amas_brain/proc/amas_crossing_protected(hazard)
+	if(iscyborg(body))
+		return TRUE
+	var/mob/living/carbon/human/worker = body
+	if(!istype(worker))
 		return FALSE
-	return istype(SSamas.brain_of(walker), /datum/amas_brain/atmospherics)
+	var/obj/item/mod/control/suit = worker.back
+	if(istype(src, /datum/amas_brain/atmospherics) && amas_is_built_in_suit(suit) && suit.wearer == worker)
+		if(!suit.active && !suit.activating)
+			suit.quick_activation()
+		if(!suit.active || suit.activating)
+			return FALSE
+		for(var/datum/mod_part/part as anything in suit.get_part_datums())
+			if(!part.sealed || part.part_item?.loc != worker)
+				return FALSE
+		return TRUE
+	return hazard == AMAS_CROSSING_PRESSURE && HAS_TRAIT(worker, TRAIT_RESISTLOWPRESSURE) && HAS_TRAIT(worker, TRAIT_RESISTHIGHPRESSURE) && HAS_TRAIT(worker, TRAIT_RESISTCOLD)
+
+#undef AMAS_CROSSING_PRESSURE
+#undef AMAS_CROSSING_FIRE
+
+/proc/amas_opens_firelocks(mob/living/walker)
+	if(!isliving(walker) || walker.client)
+		return FALSE
+	var/datum/amas_brain/brain = SSamas.brain_of(walker)
+	return istype(brain, /datum/amas_brain/atmospherics) || istype(brain, /datum/amas_brain/engineering)
 
 #undef AMAS_FIRE_SPRAY_RANGE
 #undef AMAS_FIRE_SHOUT_WAIT
