@@ -58,7 +58,7 @@
 	for(var/mob/living/player in GLOB.player_list)
 		var/datum/component/amas_shift_work/work = player.GetComponent(/datum/component/amas_shift_work)
 		var/post
-		if(player.client && player.stat == CONSCIOUS && player.mind?.assigned_role && !(player in automatons) && !(player in units))
+		if(player.client && player.stat == STABLE && player.mind?.assigned_role && !(player in automatons) && !(player in units))
 			for(var/key in GLOB.amas.standing_units)
 				var/list/entry = GLOB.amas.standing_units[key]
 				var/list/jobs = entry[3]
@@ -140,7 +140,7 @@
 	SIGNAL_HANDLER
 	if(LAZYACCESS(modifiers, SHIFT_CLICK) || LAZYACCESS(modifiers, CTRL_CLICK) || LAZYACCESS(modifiers, ALT_CLICK) || LAZYACCESS(modifiers, MIDDLE_CLICK))
 		return
-	if(world.time < check_after || worker.stat != CONSCIOUS || !istype(target) || !worker.Adjacent(target))
+	if(world.time < check_after || worker.stat != STABLE || !istype(target) || !worker.Adjacent(target))
 		return
 	var/obj/item/tool = worker.get_active_held_item()
 	var/before
@@ -197,11 +197,13 @@
 /datum/component/amas_shift_work/proc/parts_score(obj/machinery/machine)
 	. = 0
 	for(var/datum/stock_part/part in machine.component_parts)
+		. += part.tier
+	for(var/obj/item/part in machine.component_parts)
 		. += part.get_part_rating()
 
 /datum/component/amas_shift_work/proc/check_result(datum/weakref/observed, before, observed_session)
 	var/mob/living/worker = parent
-	if(session != observed_session || QDELETED(worker) || !worker.client || worker.stat != CONSCIOUS)
+	if(session != observed_session || QDELETED(worker) || !worker.client || worker.stat != STABLE)
 		return
 	var/atom/target = observed.resolve()
 	if(!target)
