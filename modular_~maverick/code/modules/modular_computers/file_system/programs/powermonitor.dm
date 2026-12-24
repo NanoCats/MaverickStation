@@ -1,37 +1,50 @@
 // AmpCheck on handhelds. A console reads the powernet it sits on. A PDA or laptop
-// has no wire, so it reads a power monitoring console on its own Z level instead
-// and shows that console's feed.
+// has no wire, so it reads a console on its own Z level instead: either a power
+// monitoring console or a modular computer with AmpCheck installed.
 
 /datum/computer_file/program/power_monitor
 	can_run_on_flags = PROGRAM_ALL
 	tgui_id = "MaverickNtosAmpCheck"
-	/// The power monitoring console a handheld copy is reading from.
+	/// The console a handheld copy is reading from.
 	var/datum/weakref/remote_console_ref
 
 /datum/computer_file/program/power_monitor/proc/is_remote()
 	return !(computer?.hardware_flag & PROGRAM_CONSOLE)
 
-/// Power monitoring consoles on the same Z level as the device.
+/// Consoles on the same Z level as the device that a handheld copy can read.
 /datum/computer_file/program/power_monitor/proc/get_remote_consoles()
 	. = list()
 	var/turf/here = get_turf(computer)
 	if(!here)
 		return
 	for(var/obj/machinery/computer/monitor/console as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/computer/monitor))
-		var/turf/there = get_turf(console)
-		if(there?.z == here.z)
+		if(get_turf(console)?.z == here.z)
 			. += console
+	for(var/obj/machinery/modular_computer/console as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/modular_computer))
+		if(get_turf(console)?.z == here.z && get_console_program(console))
+			. += console
+
+/// The AmpCheck installed on a modular console, if any.
+/datum/computer_file/program/power_monitor/proc/get_console_program(obj/machinery/modular_computer/console)
+	return locate(/datum/computer_file/program/power_monitor) in console.cpu?.stored_files
 
 /// The selected console, if it is still on this Z level and working.
 /datum/computer_file/program/power_monitor/proc/get_remote_console()
-	var/obj/machinery/computer/monitor/console = remote_console_ref?.resolve()
+	var/obj/machinery/console = remote_console_ref?.resolve()
 	if(QDELETED(console) || !console.is_operational)
 		return null
 	var/turf/here = get_turf(computer)
-	var/turf/there = get_turf(console)
-	if(!here || there?.z != here.z)
+	if(!here || get_turf(console)?.z != here.z)
+		return null
+	if(istype(console, /obj/machinery/modular_computer) && !get_console_program(console))
 		return null
 	return console
+
+/datum/computer_file/program/power_monitor/proc/select_console(obj/machinery/console)
+	remote_console_ref = WEAKREF(console)
+	history["supply"] = list()
+	history["demand"] = list()
+	next_record = 0
 
 /datum/computer_file/program/power_monitor/on_start(mob/living/user)
 	. = ..()
@@ -39,7 +52,7 @@
 		return
 	var/list/consoles = get_remote_consoles()
 	if(length(consoles) == 1)
-		remote_console_ref = WEAKREF(consoles[1])
+		select_console(consoles[1])
 
 /datum/computer_file/program/power_monitor/search()
 	if(is_remote())
@@ -49,11 +62,21 @@
 /datum/computer_file/program/power_monitor/get_powernet()
 	if(!is_remote())
 		return ..()
-	var/obj/machinery/computer/monitor/console = get_remote_console()
-	return console ? console.get_powernet() : FALSE
+	var/obj/machinery/console = get_remote_console()
+	if(istype(console, /obj/machinery/computer/monitor))
+		var/obj/machinery/computer/monitor/monitor_console = console
+		return monitor_console.get_powernet()
+	if(istype(console, /obj/machinery/modular_computer))
+		var/datum/computer_file/program/power_monitor/console_program = get_console_program(console)
+		if(!console_program.get_powernet())
+			console_program.search()
+		return console_program.get_powernet()
+	return FALSE
 
+// A power monitoring console keeps its own feed, so only a modular console's
+// powernet is recorded here.
 /datum/computer_file/program/power_monitor/record()
-	if(is_remote())
+	if(is_remote() && !istype(get_remote_console(), /obj/machinery/modular_computer))
 		return
 	return ..()
 
@@ -62,19 +85,18 @@
 	if(!is_remote())
 		return data
 	data["remote"] = TRUE
-	var/obj/machinery/computer/monitor/selected = get_remote_console()
+	var/obj/machinery/selected = get_remote_console()
 	data["selected"] = selected ? REF(selected) : null
-	if(selected)
-		data["stored"] = selected.record_size
-		data["interval"] = selected.record_interval / 10
-		data["history"] = selected.history
-	else
-		data["history"] = list("supply" = list(), "demand" = list())
+	if(istype(selected, /obj/machinery/computer/monitor))
+		var/obj/machinery/computer/monitor/monitor_console = selected
+		data["stored"] = monitor_console.record_size
+		data["interval"] = monitor_console.record_interval / 10
+		data["history"] = monitor_console.history
 
 	var/list/consoles = list()
 	var/list/name_counts = list()
-	for(var/obj/machinery/computer/monitor/console as anything in get_remote_consoles())
-		var/console_name = get_area_name(console, TRUE)
+	for(var/obj/machinery/console as anything in get_remote_consoles())
+		var/console_name = "[get_area_name(console, TRUE)] [istype(console, /obj/machinery/modular_computer) ? "computer" : "power monitor"]"
 		name_counts[console_name] += 1
 		if(name_counts[console_name] > 1)
 			console_name += " ([name_counts[console_name]])"
@@ -90,8 +112,8 @@
 	. = ..()
 	if(. || action != "select_console" || !is_remote())
 		return
-	var/obj/machinery/computer/monitor/console = locate(params["ref"]) in get_remote_consoles()
+	var/obj/machinery/console = locate(params["ref"]) in get_remote_consoles()
 	if(!console)
 		return
-	remote_console_ref = WEAKREF(console)
+	select_console(console)
 	return TRUE
