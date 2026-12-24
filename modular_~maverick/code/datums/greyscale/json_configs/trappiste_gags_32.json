@@ -1,0 +1,467 @@
+{
+	"wespe": [
+		{
+			"type": "icon_state",
+			"icon_state": "wespe_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "wespe_metal",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "wespe_furniture",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "wespe_sights",
+			"blend_mode": "overlay",
+			"color_ids": [
+				3
+			]
+		}
+	],
+	"wespe_bolt": [
+		{
+			"type": "icon_state",
+			"icon_state": "wespe_bolt_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "wespe_bolt_metal",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "wespe_bolt_furniture",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "wespe_bolt_sights",
+			"blend_mode": "overlay",
+			"color_ids": [
+				3
+			]
+		}
+	],
+	"wespe_bolt_locked": [
+		{
+			"type": "icon_state",
+			"icon_state": "wespe_bolt_locked_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "wespe_bolt_locked_metal",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "wespe_bolt_locked_furniture",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "wespe_bolt_locked_sights",
+			"blend_mode": "overlay",
+			"color_ids": [
+				3
+			]
+		}
+	],
+	"wespe_mag_pistol_35_standard": [
+		{
+			"type": "icon_state",
+			"icon_state": "wespe_mag_pistol_35_standard_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "wespe_mag_pistol_35_standard_metal",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "wespe_mag_pistol_35_standard_furniture",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "wespe_mag_pistol_35_standard_sights",
+			"blend_mode": "overlay",
+			"color_ids": [
+				3
+			]
+		}
+	],
+	"wespe_mag_pistol_35_stended": [
+		{
+			"type": "icon_state",
+			"icon_state": "wespe_mag_pistol_35_stended_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "wespe_mag_pistol_35_stended_metal",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "wespe_mag_pistol_35_stended_furniture",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "wespe_mag_pistol_35_stended_sights",
+			"blend_mode": "overlay",
+			"color_ids": [
+				3
+			]
+		}
+	],
+	"skild": [
+		{
+			"type": "icon_state",
+			"icon_state": "skild_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "skild_metal",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "skild_furniture",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "skild_sights",
+			"blend_mode": "overlay",
+			"color_ids": [
+				3
+			]
+		}
+	],
+	"skild_bolt": [
+		{
+			"type": "icon_state",
+			"icon_state": "skild_bolt_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "skild_bolt_metal",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "skild_bolt_furniture",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "skild_bolt_sights",
+			"blend_mode": "overlay",
+			"color_ids": [
+				3
+			]
+		}
+	],
+	"skild_bolt_locked": [
+		{
+			"type": "icon_state",
+			"icon_state": "skild_bolt_locked_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "skild_bolt_locked_metal",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "skild_bolt_locked_furniture",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "skild_bolt_locked_sights",
+			"blend_mode": "overlay",
+			"color_ids": [
+				3
+			]
+		}
+	],
+	"skild_mag": [
+		{
+			"type": "icon_state",
+			"icon_state": "skild_mag_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "skild_mag_metal",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "skild_mag_furniture",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "skild_mag_sights",
+			"blend_mode": "overlay",
+			"color_ids": [
+				3
+			]
+		}
+	],
+	"eland": [
+		{
+			"type": "icon_state",
+			"icon_state": "eland_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "eland_metal",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "eland_furniture",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "eland_sights",
+			"blend_mode": "overlay",
+			"color_ids": [
+				3
+			]
+		}
+	],
+	"takbok": [
+		{
+			"type": "icon_state",
+			"icon_state": "takbok_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "takbok_metal",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "takbok_furniture",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "takbok_sights",
+			"blend_mode": "overlay",
+			"color_ids": [
+				3
+			]
+		}
+	],
+	"takbok_suppressor": [
+		{
+			"type": "icon_state",
+			"icon_state": "takbok_suppressor_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "takbok_suppressor_metal",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "takbok_suppressor_furniture",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "takbok_suppressor_sights",
+			"blend_mode": "overlay",
+			"color_ids": [
+				3
+			]
+		}
+	],
+	"eland_suppressor": [
+		{
+			"type": "icon_state",
+			"icon_state": "eland_suppressor_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "eland_suppressor_metal",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "eland_suppressor_furniture",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "eland_suppressor_sights",
+			"blend_mode": "overlay",
+			"color_ids": [
+				3
+			]
+		}
+	],
+	"skild_suppressor": [
+		{
+			"type": "icon_state",
+			"icon_state": "skild_suppressor_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "skild_suppressor_metal",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "skild_suppressor_furniture",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "skild_suppressor_sights",
+			"blend_mode": "overlay",
+			"color_ids": [
+				3
+			]
+		}
+	],
+	"wespe_suppressor": [
+		{
+			"type": "icon_state",
+			"icon_state": "wespe_suppressor_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "wespe_suppressor_metal",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "wespe_suppressor_furniture",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "wespe_suppressor_sights",
+			"blend_mode": "overlay",
+			"color_ids": [
+				3
+			]
+		}
+	]
+}
