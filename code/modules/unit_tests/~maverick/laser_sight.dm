@@ -21,7 +21,7 @@
 	component.process(0.2)
 	TEST_ASSERT_EQUAL(length(component.live_tracers), 1, "An NPC aim did not draw a beam.")
 	var/obj/effect/laser_sight_beam/beam = component.live_tracers[1]
-	TEST_ASSERT_EQUAL(beam.color, LASER_SIGHT_DEFAULT_COLOR, "The beam was not drawn in the sight's colour.")
+	TEST_ASSERT_EQUAL(LOWER_TEXT(beam.color), LOWER_TEXT(LASER_SIGHT_DEFAULT_COLOR), "The beam was not drawn in the sight's colour.")
 
 	component.laser_active = FALSE
 	component.process(0.2)
