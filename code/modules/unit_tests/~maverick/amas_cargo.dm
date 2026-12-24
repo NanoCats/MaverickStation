@@ -489,7 +489,7 @@
 	var/receive_index = brain.task_types.Find(/datum/amas_task/receive_supply)
 	TEST_ASSERT(receive_index && ispath(brain.task_types[receive_index + 1], /datum/amas_task/patrol), "Receiving should come immediately before patrol.")
 	TEST_ASSERT(program.amas_authorized(worker), "Janitor cannot use the Service console.")
-	var/mob/living/carbon/human/visitor = allocate(/mob/living/carbon/human, start)
+	var/mob/living/carbon/human/visitor = allocate(/mob/living/carbon/human/consistent, start)
 	SEND_SIGNAL(console.cpu, COMSIG_UI_DATA, visitor, list())
 	TEST_ASSERT(program.amas_can_order(), "A visitor without access held the console.")
 	TEST_ASSERT_NULL(program.amas_choice(worker), "Routine supplies skipped the crew grace period.")
