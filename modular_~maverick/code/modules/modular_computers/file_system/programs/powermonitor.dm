@@ -11,21 +11,22 @@
 /datum/computer_file/program/power_monitor/proc/is_remote()
 	return !(computer?.hardware_flag & PROGRAM_CONSOLE)
 
-/// Whether a handheld copy can read a console on this Z level: any station level, or the device's own.
-/datum/computer_file/program/power_monitor/proc/can_reach_level(z)
+/// Whether a handheld copy can read this console: it must be on a station level or the device's own level.
+/datum/computer_file/program/power_monitor/proc/can_reach(obj/machinery/console)
 	var/turf/here = get_turf(computer)
-	if(!here || !z)
+	var/turf/there = get_turf(console)
+	if(!here || !there)
 		return FALSE
-	return z == here.z || is_station_level(z)
+	return there.z == here.z || is_station_level(there.z)
 
 /// Consoles a handheld copy can read.
 /datum/computer_file/program/power_monitor/proc/get_remote_consoles()
 	. = list()
 	for(var/obj/machinery/computer/monitor/console as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/computer/monitor))
-		if(can_reach_level(get_turf(console)?.z))
+		if(can_reach(console))
 			. += console
 	for(var/obj/machinery/modular_computer/console as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/modular_computer))
-		if(can_reach_level(get_turf(console)?.z) && get_console_program(console))
+		if(can_reach(console) && get_console_program(console))
 			. += console
 
 /// The AmpCheck installed on a modular console, if any. It does not have to be running.
@@ -37,7 +38,7 @@
 	var/obj/machinery/console = remote_console_ref?.resolve()
 	if(QDELETED(console) || !console.is_operational)
 		return null
-	if(!can_reach_level(get_turf(console)?.z))
+	if(!can_reach(console))
 		return null
 	if(istype(console, /obj/machinery/modular_computer) && !get_console_program(console))
 		return null
