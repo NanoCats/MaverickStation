@@ -274,8 +274,8 @@
 	amount *= GET_PHYSIOLOGY(src, PHYS_COEFF_BLEED)
 	var/amount_bled = -adjust_blood_volume(-amount)
 
-	// Blood loss still happens in locker, floor stays clean
-	if(isturf(loc) && prob(sqrt(amount_bled) * BLOOD_DRIP_RATE_MOD))
+	// MAVERICK EDIT - Only positive blood loss can make a drip. Lockers keep the floor clean.
+	if(amount_bled > 0 && isturf(loc) && prob(sqrt(amount_bled) * BLOOD_DRIP_RATE_MOD))
 		add_splatter_floor(loc, (amount_bled <= 10))
 
 /mob/living/carbon/human/bleed(amount)
