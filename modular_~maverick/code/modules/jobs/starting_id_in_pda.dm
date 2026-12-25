@@ -20,12 +20,12 @@
  *
  * Returns TRUE if the card ended up in the PDA.
  */
-/proc/maverick_tuck_id_in_pda(mob/living/carbon/human/crew)
+/proc/maverick_tuck_id_in_pda(mob/living/carbon/human/crew, obj/item/modular_computer/pda/preferred)
 	var/obj/item/card/id/card = crew.wear_id
 	if(!istype(card))
 		return FALSE
-	var/obj/item/modular_computer/pda/pda = maverick_find_starting_pda(crew)
-	if(isnull(pda))
+	var/obj/item/modular_computer/pda/pda = preferred || maverick_find_starting_pda(crew)
+	if(isnull(pda) || pda.stored_id || istype(pda, /obj/item/modular_computer/pda/synth))
 		return FALSE
 
 	var/old_slot = crew.get_slot_by_item(pda)

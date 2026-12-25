@@ -101,6 +101,10 @@
 	var/list/personal_effects = visuals_only ? null : equipped_outfit.take_personal_effects(loadout_datums) // MAVERICK EDIT - Small items go in a personal effects box
 	// Equip the outfit loadout items included
 	if(!equipped_outfit.equip(src, visuals_only))
+		// MAVERICK EDIT - Discard a reserved device if the outfit failed.
+		if(istype(equipped_outfit, /datum/outfit/job))
+			var/datum/outfit/job/failed = equipped_outfit
+			QDEL_NULL(failed.displaced_job_pda)
 		return FALSE
 
 	// BUBBER EDIT ADDITION BEGIN

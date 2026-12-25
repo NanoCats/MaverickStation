@@ -384,6 +384,8 @@
 	var/wintercoat = /obj/item/clothing/suit/hooded/wintercoat
 
 	var/pda_slot = ITEM_SLOT_BELT
+	/// Job PDA displaced before the case exists. Consumed once during post_equip.
+	var/obj/item/modular_computer/pda/displaced_job_pda // MAVERICK EDIT
 
 /datum/outfit/job/pre_equip(mob/living/carbon/human/H, visuals_only = FALSE)
 	if(ispath(back, /obj/item/storage/backpack))
@@ -470,6 +472,13 @@
 		return
 
 	var/obj/item/modular_computer/pda/pda = equipped.get_item_by_slot(pda_slot)
+	// MAVERICK EDIT BEGIN - Imprint the actual job device, even with a full bag.
+	if(displaced_job_pda)
+		pda = displaced_job_pda
+		displaced_job_pda = null
+		if(CONFIG_GET(flag/maverick_id_in_pda) && !maverick_tuck_id_in_pda(equipped, pda) && !equipped.equip_to_storage(pda, ITEM_SLOT_BACK, indirect_action = TRUE))
+			equipped.put_in_hands(pda)
+	// MAVERICK EDIT END
 	if(pda && !istype(pda)) //we found something but it isn't a PDA, check if it's inside it instead.
 		pda = locate() in pda
 
@@ -481,6 +490,22 @@
 				break
 	// MAVERICK EDIT END
 
+	// MAVERICK EDIT - Outfits can lose the original PDA when a pocket cannot equip it.
+	if(!istype(pda) && CONFIG_GET(flag/maverick_id_in_pda) && istype(card))
+		var/device_type
+		switch(pda_slot)
+			if(ITEM_SLOT_LPOCKET)
+				device_type = initial(l_pocket)
+			if(ITEM_SLOT_RPOCKET)
+				device_type = initial(r_pocket)
+			if(ITEM_SLOT_BELT)
+				device_type = initial(belt)
+			if(ITEM_SLOT_SUITSTORE)
+				device_type = initial(suit_store)
+		if(ispath(device_type, /obj/item/modular_computer/pda) && !ispath(device_type, /obj/item/modular_computer/pda/synth))
+			pda = new device_type(equipped)
+			if(!maverick_tuck_id_in_pda(equipped, pda))
+				equipped.put_in_hands(pda)
 	if(!istype(pda)) //We couldn't find a PDA at all.
 		stack_trace("pda_slot was set but we couldn't find a PDA!")
 		return

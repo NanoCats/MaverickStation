@@ -34,6 +34,14 @@
 			for(var/i in 1 to number)
 				backpack_contents += path
 			continue
+		// The case is created after post_equip. Reserve the job PDA for imprinting first.
+		if(istype(src, /datum/outfit/job) && ispath(path, /obj/item/modular_computer/pda) && !ispath(path, /obj/item/modular_computer/pda/synth))
+			var/datum/outfit/job/job_outfit = src
+			if(job_outfit.pda_slot && !job_outfit.displaced_job_pda)
+				job_outfit.displaced_job_pda = new path(null)
+				if(!CONFIG_GET(flag/maverick_id_in_pda))
+					. += job_outfit.displaced_job_pda
+				number--
 		if(drop_shoes && ispath(path, /obj/item/clothing/shoes))
 			continue
 		for(var/i in 1 to number)
@@ -57,7 +65,11 @@
 	case.atom_storage.max_total_storage = max(case.atom_storage.max_total_storage, total_weight)
 	case.atom_storage.max_specific_storage = max(case.atom_storage.max_specific_storage, largest)
 	for(var/item_type in item_paths)
-		new item_type(case)
+		if(ispath(item_type))
+			new item_type(case)
+		else
+			var/obj/item/device = item_type
+			device.forceMove(case)
 	if(put_in_hands(case))
 		return
 	if(isturf(loc))
