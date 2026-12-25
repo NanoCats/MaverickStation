@@ -69,7 +69,11 @@
 	// Nobody is around to hear the "returning to standby" line
 	reported_idle = TRUE
 	log_activity("Nobody nearby. Standing by.")
-	if(!QDELETED(home) && get_turf(body) != get_turf(home) && !in_work_site())
+	if(length(work_site_roots) && !in_work_site())
+		var/turf/post = get_safe_random_station_turf(get_patrol_area_types())
+		if(post && post.z == body.z && is_reachable(post))
+			head_to(post)
+	else if(!iscyborg(body) && !QDELETED(home) && get_turf(body) != get_turf(home) && !in_work_site())
 		head_to(home)
 	set_doing("On standby, nobody nearby")
 

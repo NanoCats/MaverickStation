@@ -401,6 +401,16 @@
 	TEST_ASSERT(amas_frame_damage(automaton) < before, "The roboticist could not repair its own frame.")
 	qdel(self_repair)
 
+	var/datum/wound/muscle/robotic/moderate/fault = new
+	fault.apply_wound(automaton.get_bodypart(BODY_ZONE_L_ARM), silent = TRUE)
+	TEST_ASSERT_EQUAL(amas_robotic_wound(automaton), fault, "A mechanical wound was missed.")
+	var/datum/amas_task/repair_machine/service = new(brain)
+	service.target = automaton
+	service.do_job(automaton)
+	service.do_job(automaton)
+	TEST_ASSERT_NULL(amas_robotic_wound(automaton), "The roboticist left a mechanical wound untreated.")
+	qdel(service)
+
 	var/datum/job/janitor = SSjob.get_job_type(/datum/job/janitor)
 	var/mob/living/carbon/human/broken = create_amas_automaton(get_step(run_loc_floor_bottom_left, EAST), janitor)
 	allocated += broken

@@ -8,6 +8,7 @@
  */
 /datum/amas_brain/robotics
 	name = "Roboticist automaton"
+	work_site_roots = list(/area/station/science/robotics)
 	department = DEPARTMENT_SCIENCE
 	task_types = list(
 		/datum/amas_task/recore_protean,
@@ -71,7 +72,18 @@
 		return FALSE
 	if(machine.stat == DEAD)
 		return amas_can_reboot(machine)
-	return amas_frame_damage(machine) >= AMAS_REPAIR_DAMAGE
+	return amas_frame_damage(machine) >= AMAS_REPAIR_DAMAGE || !isnull(amas_robotic_wound(machine))
+
+/// Only mechanical wounds on attached robotic limbs. Never erase organic wounds.
+/proc/amas_robotic_wound(mob/living/carbon/patient)
+	if(!istype(patient))
+		return null
+	for(var/datum/wound/fault as anything in patient.all_wounds)
+		if(QDELETED(fault) || !fault.limb || fault.limb.owner != patient || !(fault.limb.bodytype & BODYTYPE_ROBOTIC))
+			continue
+		if(istype(fault, /datum/wound/electrical_damage) || istype(fault, /datum/wound/burn/robotic) || istype(fault, /datum/wound/blunt/robotic) || istype(fault, /datum/wound/muscle/robotic))
+			return fault
+	return null
 
 /// Every machine in Robotics that needs the roboticist
 /proc/amas_machines_to_repair()
@@ -84,6 +96,7 @@
 			machines += person
 	return machines
 
+#define REPAIR_WOUND "service limb"
 #define REPAIR_DIAGNOSE "diagnose"
 #define REPAIR_WELD "weld"
 #define REPAIR_WIRE "wire"
@@ -110,6 +123,7 @@
 	var/diagnosed = FALSE
 	/// The limb the current weld or wiring step is on, for humanoid machines
 	var/obj/item/bodypart/working_on
+	var/datum/weakref/fault_ref
 	/// Reboots tried that did not take
 	var/failed_reboots = 0
 	/// Welds and rewires in a row that fixed nothing, so a scratch the tools cannot reach does not keep us at it forever
@@ -122,6 +136,10 @@
 	machine = null
 	working_on = null
 	return ..()
+
+/datum/amas_task/repair_machine/candidate_cost(mob/living/candidate)
+	// A patient waiting in the workshop takes precedence over a roaming borg.
+	return ..() + (amas_in_robotics(candidate) ? 0 : world.maxx + world.maxy)
 
 /datum/amas_task/repair_machine/get_candidates()
 	return amas_machines_to_repair()
@@ -169,11 +187,19 @@
 /// Works out the next step from the state the machine is in
 /datum/amas_task/repair_machine/proc/plan_step()
 	working_on = null
+	fault_ref = null
 	target = machine
 	work_time = AMAS_REPAIR_TIME
 	if(!diagnosed)
 		step = REPAIR_DIAGNOSE
 		work_time = AMAS_REPAIR_DIAGNOSE_TIME
+		return
+	var/datum/wound/fault = amas_robotic_wound(machine)
+	if(fault)
+		step = REPAIR_WOUND
+		working_on = fault.limb
+		fault_ref = WEAKREF(fault)
+		work_time = AMAS_REPAIR_TIME * 2
 		return
 	var/dead = machine.stat == DEAD
 	if(machine.get_brute_loss() > 0 && (dead || amas_frame_damage(machine) >= AMAS_REPAIR_DAMAGE))
@@ -228,6 +254,13 @@
 			playsound(machine, 'sound/machines/ping.ogg', 40, TRUE)
 			worker.visible_message(span_notice("[worker] plugs a diagnostic cable into [machine]'s maintenance port."))
 			machine.balloon_alert_to_viewers("running diagnostics...")
+		if(REPAIR_WOUND)
+			var/datum/wound/fault = amas_robotic_wound(machine)
+			if(!fault)
+				return
+			var/wiring = istype(fault, /datum/wound/electrical_damage) || istype(fault, /datum/wound/burn/robotic)
+			brain.hold_tool(wiring ? /obj/item/wirecutters : /obj/item/screwdriver)
+			worker.visible_message(span_notice("[worker] opens [part_name()] to repair [fault.name]."))
 		if(REPAIR_WELD)
 			playsound(machine, 'sound/items/tools/welder.ogg', 50, TRUE)
 			worker.visible_message(span_notice("[worker] starts welding the dents out of [part_name()]."))
@@ -265,6 +298,13 @@
 			var/report = diagnosis()
 			worker.visible_message(span_notice("[worker] reads the fault list off [machine]: [report]."))
 			brain.log_activity("Diagnosed [machine]: [report].")
+		if(REPAIR_WOUND)
+			var/datum/wound/fault = amas_robotic_wound(machine)
+			if(fault && fault == fault_ref?.resolve() && fault.limb == working_on)
+				brain.log_activity("Serviced [fault.name] on [machine]'s [working_on.name].")
+				fault.remove_wound()
+				qdel(fault)
+				machine.updatehealth()
 		if(REPAIR_WELD, REPAIR_WIRE)
 			var/before = amas_frame_damage(machine)
 			if(repeating_damage(before))
@@ -294,7 +334,7 @@
 			take_defib(worker)
 		if(REPAIR_REBOOT)
 			reboot(worker)
-	if(machine.stat != DEAD && amas_frame_damage(machine) < AMAS_REPAIR_DAMAGE)
+	if(machine.stat != DEAD && amas_frame_damage(machine) < AMAS_REPAIR_DAMAGE && !amas_robotic_wound(machine))
 		brain.log_activity("Repaired [machine].")
 		return
 	plan_step()
@@ -310,6 +350,9 @@
 /// What the diagnostic finds, in a few words
 /datum/amas_task/repair_machine/proc/diagnosis()
 	var/list/faults = list()
+	var/datum/wound/fault = amas_robotic_wound(machine)
+	if(fault)
+		faults += fault.name
 	if(machine.get_brute_loss() > 0)
 		faults += "dented plating"
 	if(machine.get_fire_loss() > 0)
@@ -428,6 +471,7 @@
 		return isturf(thing.loc) && is_station_level(thing.z)
 	return FALSE
 
+#undef REPAIR_WOUND
 #undef REPAIR_DIAGNOSE
 #undef REPAIR_WELD
 #undef REPAIR_WIRE
