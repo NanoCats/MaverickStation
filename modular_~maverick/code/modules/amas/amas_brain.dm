@@ -425,6 +425,11 @@
 	if(!current_task && !move_loop && !body.pulling && !standing_by() && (locate(/obj/machinery/door/airlock) in get_turf(body)) && step_aside(list()))
 		return
 
+	if(waiting_door)
+		check_route_door()
+	if(SSamas.active_vines && world.time >= next_vine_survey)
+		next_vine_survey = world.time + 5 SECONDS
+		survey_vines()
 	if(check_doze())
 		return
 
@@ -503,6 +508,8 @@
 		return
 
 	if(!body.Adjacent(current_task.target))
+		if(get_dist(body, current_task.target) == 1 && request_route_door(current_task.target))
+			return
 		head_to(current_task.target)
 		return
 
@@ -670,7 +677,20 @@
 /// Asks each task type, in priority order, for a job. Returns a new task or null.
 /// With stop_at_type, only the task types listed before that one are asked.
 /datum/amas_brain/proc/find_task(stop_at_type)
+	var/check_vines = length(SSamas.vine_reports) && world.time >= next_vine_response && (!stop_at_type || stop_at_type == /datum/amas_task/patrol)
+	if(check_vines && (istype(src, /datum/amas_brain/janitor) || istype(src, /datum/amas_brain/botany)))
+		check_vines = FALSE
+		next_vine_response = world.time + 4 SECONDS
+		var/datum/amas_task/vine_work = vine_response()
+		if(vine_work)
+			return vine_work
 	for(var/task_type in task_types)
+		// Other responders finish their normal work before volunteering.
+		if(check_vines && ispath(task_type, /datum/amas_task/patrol))
+			next_vine_response = world.time + 4 SECONDS
+			var/datum/amas_task/support = vine_response()
+			if(support)
+				return support
 		// Between real work and a patrol, see whether the department's free order is going to waste
 		if(ispath(task_type, /datum/amas_task/patrol) && world.time >= next_order_check)
 			next_order_check = world.time + AMAS_ORDER_CHECK_TIME
@@ -1086,7 +1106,7 @@
 		hold_code = null
 		hold_reason = work_on_hold()
 		hold_checked_at = world.time
-	if(QDELETED(home) || get_turf(body) == get_turf(home))
+	if(iscyborg(body) || in_work_site() || QDELETED(home) || get_turf(body) == get_turf(home))
 		stop_moving()
 		set_doing(hold_reason ? "On standby, [hold_reason]" : "On standby")
 		return

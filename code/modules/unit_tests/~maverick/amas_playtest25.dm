@@ -145,6 +145,11 @@
 	TEST_ASSERT(!cycling.CanAStarPass(EAST, crew_pass), "Routes for anyone else changed at cycling airlocks.")
 	cycling.unbolt()
 	hand_bolted.unbolt()
+	hand_bolted.req_access = list(ACCESS_CAPTAIN)
+	hand_bolted.unres_sides = WEST
+	TEST_ASSERT(hand_bolted.CanAStarPass(WEST, unit_pass), "An AMAS miner cannot plan a free exit.")
+	TEST_ASSERT(!hand_bolted.CanAStarPass(EAST, unit_pass), "A free exit granted entry as well.")
+	TEST_ASSERT(!hand_bolted.amas_miner_may_unbolt(automaton), "A human miner can override an unrelated door.")
 
 /// Snapshot 25: a carp paid an automaton botanist no mind. Hostile wildlife sees AMAS crew as crew to go after.
 /datum/unit_test/amas_wildlife_targets_units
@@ -324,3 +329,64 @@
 	task.do_job(automaton)
 	TEST_ASSERT(QDELETED(web), "A janitor did not clear the cobweb.")
 	qdel(task)
+
+/datum/unit_test/amas_vine_control/Run()
+	var/datum/amas_brain/janitor/cleaner = amas_test_responder(run_loc_floor_bottom_left, /datum/job/janitor, /datum/amas_brain/janitor)
+	allocated += cleaner.body
+	var/obj/structure/spacevine/vine = allocate(/obj/structure/spacevine, get_step(cleaner.body, EAST))
+	SSamas.vine_reports |= vine
+	var/obj/item/scythe/tool = allocate(/obj/item/scythe, run_loc_floor_bottom_left)
+	var/datum/amas_task/fetch_scythe/fetch = new(cleaner)
+	TEST_ASSERT(fetch.needs_job(tool), "The janitor ignored an available scythe.")
+	fetch.target = tool
+	fetch.do_job(cleaner.body)
+	qdel(fetch)
+	TEST_ASSERT_EQUAL(cleaner.vine_weapon(), tool, "The janitor did not collect the scythe.")
+	var/datum/amas_task/cut_vines/cut = new(cleaner)
+	cut.target = vine
+	TEST_ASSERT(cut.needs_job(vine), "The janitor cannot target an ordinary vine.")
+	for(var/swing in 1 to 8)
+		if(!cut.still_needed())
+			break
+		cut.do_job(cleaner.body)
+	TEST_ASSERT(QDELETED(vine), "The janitor could not clear ordinary growth in eight swings.")
+	TEST_ASSERT(!(vine in SSamas.vine_reports), "A cleared vine is still reported.")
+	qdel(cut)
+	qdel(cleaner)
+
+/datum/unit_test/amas_windoor_exit/Run()
+	var/turf/here = run_loc_floor_bottom_left
+	var/turf/beyond = get_step(here, EAST)
+	var/datum/amas_brain/generic/worker = amas_test_responder(here, /datum/job/assistant, /datum/amas_brain/generic)
+	allocated += worker.body
+	var/obj/machinery/door/window/door = allocate(/obj/machinery/door/window, here)
+	door.setDir(EAST)
+	door.req_access = list(ACCESS_CAPTAIN)
+	door.unres_sides = WEST
+	var/datum/can_pass_info/pass = new(worker.body, worker.get_path_access())
+	if(door.hasPower())
+		TEST_ASSERT(!here.LinkBlockedWithAccess(beyond, pass), "AMAS cannot leave through a one-way windoor.")
+		TEST_ASSERT(beyond.LinkBlockedWithAccess(here, pass), "AMAS could enter through an exit.")
+		TEST_ASSERT(!door.amas_route_assistance(worker.body), "The core would grant captain access.")
+		worker.waiting_door = WEAKREF(door)
+		worker.waiting_target = WEAKREF(beyond)
+		worker.door_retry_at = world.time + 5 SECONDS
+		worker.skip_until[REF(beyond)] = world.time + 1 MINUTES
+		door.density = FALSE
+		worker.check_route_door()
+		TEST_ASSERT_NULL(worker.skip_until[REF(beyond)], "Opening the windoor did not release the blocked goal.")
+	qdel(worker)
+
+/datum/unit_test/amas_officer_post/Run()
+	var/datum/amas_brain/security/officer = amas_test_responder(run_loc_floor_bottom_left, /datum/job/security_officer, /datum/amas_brain/security)
+	allocated += officer.body
+	var/key = REF(officer.body)
+	if(length(amas_station_areas_under(list(/area/station/science, /area/station/medical, /area/station/engineering, /area/station/cargo))))
+		TEST_ASSERT(officer.patrol_post, "An officer has no department.")
+		TEST_ASSERT_EQUAL(GLOB.security_officer_distribution[key], officer.patrol_post, "The officer is not counted with player assignments.")
+		var/obj/item/card/id/card = officer.body.get_idcard(hand_first = FALSE)
+		TEST_ASSERT(findtext(card.assignment, officer.patrol_post), "The ID does not reflect the patrol post.")
+		for(var/path in officer.get_patrol_area_types())
+			TEST_ASSERT(ispath(path, officer.work_site_roots[1]), "An officer patrols outside their assignment.")
+	qdel(officer)
+	TEST_ASSERT_NULL(GLOB.security_officer_distribution[key], "A deleted officer still takes a post.")

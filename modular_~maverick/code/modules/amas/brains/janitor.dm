@@ -353,3 +353,192 @@
 	worker.visible_message(span_notice("[worker] empties [bag] into [bin]."))
 	bin.item_interaction(worker, bag)
 	brain.log_activity("Emptied the trash bag into the bin in [get_area_name(bin, TRUE)].")
+
+/// Bound the shared list to recent sightings. Refresh it from actual crew vision.
+/datum/controller/subsystem/amas
+	var/list/vine_reports = list()
+	var/list/vine_tools = list()
+	var/next_vine_alert = 0
+
+	var/active_vines = 0
+
+/obj/structure/spacevine/Initialize(mapload)
+	. = ..()
+	if(SSamas)
+		SSamas.active_vines++
+
+/obj/structure/spacevine/Destroy()
+	if(SSamas)
+		SSamas.active_vines--
+	SSamas?.vine_reports?.Remove(src)
+	return ..()
+
+/obj/item/scythe/Initialize(mapload)
+	. = ..()
+	if(SSamas)
+		SSamas.vine_tools |= src
+
+/obj/item/scythe/Destroy()
+	SSamas?.vine_tools?.Remove(src)
+	return ..()
+
+/datum/controller/subsystem/amas/proc/loose_scythe()
+	for(var/obj/item/scythe/tool as anything in vine_tools)
+		if(isturf(tool.loc) && is_station_level(tool.z) && istype(get_area(tool), /area/station/service) && !tool.anchored && !tool.pulledby)
+			return tool
+	return null
+
+/datum/amas_brain
+	var/next_vine_survey = 0
+	var/next_vine_response = 0
+
+/datum/amas_brain/proc/survey_vines()
+	if(!isturf(body.loc) || !is_station_level(body.z))
+		return
+	for(var/obj/structure/spacevine/vine in view(6, body))
+		if(!length(SSamas.vine_reports) && world.time >= SSamas.next_vine_alert)
+			SSamas.next_vine_alert = world.time + 1 MINUTES
+			SSamas.dispatch_radio(body, "Space vines in [get_area_name(vine, TRUE)]. Requesting vine control.", null)
+		if(length(SSamas.vine_reports) < 64)
+			SSamas.vine_reports |= vine
+		else
+			break
+
+/datum/amas_brain/proc/vine_response()
+	if(body.health < body.maxHealth * 0.6 || (iscyborg(body) && get_charge_percent() < AMAS_RECHARGE_URGENT))
+		return null
+	var/specialist = istype(src, /datum/amas_brain/janitor) || istype(src, /datum/amas_brain/botany)
+	var/officer = type == /datum/amas_brain/security || type == /datum/amas_brain/security/unit
+	if(!specialist && !officer && (!ishuman(body) || !prob(20)))
+		return null
+	if(specialist && ishuman(body) && !(locate(/obj/item/scythe) in body.get_all_contents()))
+		var/datum/amas_task/fetch_scythe/fetch = new(src)
+		if(fetch.pick_target())
+			return fetch
+		qdel(fetch)
+		if(istype(src, /datum/amas_brain/janitor) && world.time >= next_order_check)
+			var/datum/amas_task/order = supply_work()
+			if(order)
+				return order
+	if(!vine_weapon())
+		return null
+	var/datum/amas_task/cut_vines/cut = new(src)
+	if(cut.pick_target())
+		return cut
+	qdel(cut)
+	return null
+
+/datum/amas_brain/proc/vine_weapon()
+	if(istype(src, /datum/amas_brain/security))
+		var/mob/living/silicon/robot/unit = body
+		var/list/kit = iscyborg(body) ? unit.model?.modules : body.get_all_contents()
+		for(var/obj/item/gun/energy/laser in kit)
+			if(amas_gun_has_mode(laser, TRUE) && laser.can_shoot())
+				return laser
+	for(var/obj/item/tool in body.get_all_contents())
+		if(istype(tool, /obj/item/scythe))
+			return tool
+	for(var/obj/item/tool in body.held_items)
+		if(tool.force >= 8 && tool.get_sharpness() && !istype(tool, /obj/item/gun))
+			return tool
+	return null
+
+/datum/amas_task/fetch_scythe
+	name = "Collecting a scythe"
+
+/datum/amas_task/fetch_scythe/get_candidates()
+	return SSamas.vine_tools
+
+/datum/amas_task/fetch_scythe/needs_job(obj/item/scythe/tool)
+	return length(SSamas.vine_reports) && isturf(tool.loc) && !tool.anchored && !tool.pulledby && (istype(get_area(tool), /area/station/service) || (tool in view(6, brain.body)))
+
+/datum/amas_task/fetch_scythe/do_job(mob/living/worker)
+	if(!brain.take_supply(target))
+		brain.skip_until[REF(target)] = world.time + 30 SECONDS
+
+/datum/amas_task/cut_vines
+	name = "Clearing space vines"
+	continuous = TRUE
+	var/attempts = 0
+	var/obj/item/equipment
+	work_time = 1 SECONDS
+
+/datum/amas_task/cut_vines/get_candidates()
+	equipment = brain.vine_weapon()
+	return SSamas.vine_reports
+
+/datum/amas_task/cut_vines/still_needed()
+	equipment = brain.vine_weapon()
+	return equipment && ..()
+
+/datum/amas_task/cut_vines/Destroy()
+	equipment = null
+	return ..()
+
+/datum/amas_task/cut_vines/needs_job(obj/structure/spacevine/vine)
+	if(!isturf(vine.loc) || (locate(/datum/spacevine_mutation/explosive) in vine.mutations) || (locate(/datum/spacevine_mutation/radioactive) in vine.mutations))
+		return FALSE
+	var/obj/item/tool = equipment || brain.vine_weapon()
+	if(!tool)
+		return FALSE
+	if(istype(tool, /obj/item/gun/energy))
+		return TRUE
+	if(locate(/datum/spacevine_mutation/thorns) in vine.mutations)
+		return FALSE
+	if(istype(tool, /obj/item/scythe))
+		var/obj/item/scythe/blade = tool
+		for(var/obj/structure/spacevine/nearby in range(max(1, blade.hit_range), vine))
+			if((locate(/datum/spacevine_mutation/explosive) in nearby.mutations) || (locate(/datum/spacevine_mutation/radioactive) in nearby.mutations))
+				return FALSE
+	return TRUE
+
+/datum/amas_task/cut_vines/proc/ready_weapon()
+	var/obj/item/tool = brain.vine_weapon()
+	if(!tool)
+		return null
+	if(tool in brain.body.held_items)
+		return tool
+	if(iscyborg(brain.body))
+		return amas_hold_module(brain.body, tool) ? tool : null
+	if(brain.free_a_hand() && brain.body.put_in_hands(tool))
+		return tool
+	return null
+
+/datum/amas_task/cut_vines/act_from_range(mob/living/worker)
+	if(get_dist(worker, target) > 6 || !(target in view(6, worker)) || !istype(brain.vine_weapon(), /obj/item/gun/energy))
+		return FALSE
+	for(var/turf/spot as anything in get_line(worker, target))
+		if(spot.density)
+			return FALSE
+		for(var/mob/living/bystander in spot)
+			if(bystander != worker)
+				return FALSE
+		for(var/obj/obstacle in spot)
+			if(obstacle.density && obstacle != target)
+				return FALSE
+	var/obj/item/gun/energy/laser = ready_weapon()
+	if(!istype(laser))
+		return FALSE
+	amas_set_gun_mode(laser, TRUE)
+	var/obj/item/ammo_casing/energy/shot = laser.ammo_type[laser.select]
+	if(!shot?.harmful || !laser.try_fire_gun(target, worker))
+		return FALSE
+	brain.stop_moving()
+	note_attempt()
+	return TRUE
+
+/// Some growths need more than one hit. Leave resistant ones for another crew member.
+/datum/amas_task/cut_vines/proc/note_attempt()
+	if(!QDELETED(target) && ++attempts >= 8)
+		brain.skip_until[REF(target)] = world.time + 30 SECONDS
+		target = null
+
+/datum/amas_task/cut_vines/do_job(mob/living/worker)
+	var/obj/item/tool = ready_weapon()
+	if(!tool || istype(tool, /obj/item/gun))
+		brain.skip_until[REF(target)] = world.time + 10 SECONDS
+		target = null
+		return
+	worker.face_atom(target)
+	tool.melee_attack_chain(worker, target)
+	note_attempt()

@@ -144,6 +144,13 @@
 		return FALSE
 	return ..()
 
+/// Prefer a charged energy gun for an infestation when the armory is already open.
+/datum/amas_task/draw_armory_gun/candidate_cost(obj/item/gun/gun)
+	var/obj/item/gun/energy/laser = gun
+	if(length(SSamas.vine_reports) && istype(laser) && amas_gun_has_mode(laser, TRUE) && laser.can_shoot())
+		return ..() - world.maxx - world.maxy
+	return ..()
+
 /datum/amas_task/draw_armory_gun/get_candidates()
 	var/list/guns = list()
 	for(var/area/station/security/armory/armory in GLOB.areas)

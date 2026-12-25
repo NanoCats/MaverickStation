@@ -17,13 +17,13 @@
 /proc/amas_armory_category(obj/item/item)
 	if(!istype(item) || item.anchored || HAS_TRAIT(item, TRAIT_NODROP))
 		return null
-	if(istype(item, /obj/item/gun) || istype(item, /obj/item/melee))
+	if(istype(item, /obj/item/gun) || istype(item, /obj/item/melee) || istype(item, /obj/item/storage/toolbox/guncase))
 		return AMAS_ARMORY_WEAPONS
 	if(istype(item, /obj/item/ammo_box) || istype(item, /obj/item/ammo_casing) || istype(item, /obj/item/stock_parts/power_store))
 		return AMAS_ARMORY_AMMO
 	if(istype(item, /obj/item/clothing/suit/armor) || istype(item, /obj/item/clothing/head/helmet))
 		return AMAS_ARMORY_ARMOR
-	if(istype(item, /obj/item/grenade) || istype(item, /obj/item/shield) || istype(item, /obj/item/restraints) \
+	if(istype(item, /obj/item/storage/belt/military/assault) || istype(item, /obj/item/clothing/gloves/tackler/combat) || istype(item, /obj/item/grenade) || istype(item, /obj/item/shield) || istype(item, /obj/item/restraints) \
 		|| istype(item, /obj/item/assembly/flash) || istype(item, /obj/item/storage/box) || istype(item, /obj/item/storage/belt/security) \
 		|| istype(item, /obj/item/clothing/mask/gas) || istype(item, /obj/item/clothing/glasses/hud/security))
 		return AMAS_ARMORY_TACTICAL

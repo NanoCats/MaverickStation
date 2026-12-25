@@ -67,6 +67,8 @@
 	)
 
 /datum/amas_brain/security/Destroy()
+	if(patrol_post && body)
+		GLOB.security_officer_distribution -= REF(body)
 	weapon_checked = null
 	return ..()
 
@@ -80,6 +82,8 @@
 				new /obj/item/breaching_charge(body)
 	if(!ishuman(body))
 		return
+	if(type == /datum/amas_brain/security && istype(job, /datum/job/security_officer))
+		assign_patrol_post()
 	wear_security_belt()
 	give_gear(/obj/item/melee/baton/security/loaded)
 	pack_service_kit()
@@ -1307,3 +1311,38 @@
 	entry.add_charge(crime, 3, body.real_name, taker)
 	entry.seen(taker)
 	SSamas.security_radio(body, "[entry.spoken_name()] took an officer's [item.name]!")
+
+/datum/amas_brain/security
+	/// A patrol post never replaces the officer's security chain of command.
+	var/patrol_post
+
+/datum/amas_brain/security/proc/assign_patrol_post()
+	var/mob/living/carbon/human/officer = body
+	if(patrol_post || !istype(officer) || !officer.w_uniform || !officer.get_idcard(hand_first = FALSE))
+		return
+	var/list/posts = list(
+		SEC_DEPT_SUPPLY = /area/station/cargo,
+		SEC_DEPT_MEDICAL = /area/station/medical,
+		SEC_DEPT_ENGINEERING = /area/station/engineering,
+		SEC_DEPT_SCIENCE = /area/station/science,
+	)
+	var/list/available = list()
+	for(var/post in GLOB.available_depts)
+		if(posts[post] && length(amas_station_areas_under(list(posts[post]))))
+			available += post
+	if(!length(available))
+		return
+	var/datum/job/security_officer/role = job
+	patrol_post = get_new_officer_distribution_from_late_join(null, shuffle(available), GLOB.security_officer_distribution)
+	GLOB.security_officer_distribution[REF(officer)] = patrol_post
+	role.setup_department(officer, null, assigned_post = patrol_post)
+	var/obj/item/card/id/card = officer.get_idcard(hand_first = FALSE)
+	var/datum/record/record = find_record(officer.real_name)
+	if(record && card)
+		record.trim = card.get_trim_assignment()
+		record.rank = card.assignment
+	var/obj/item/modular_computer/pda/device = officer.wear_id
+	if(istype(device) && device.stored_id)
+		device.imprint_id(officer.real_name, device.stored_id.assignment)
+	work_site_roots = list(posts[patrol_post])
+	log_activity("Assigned to the [patrol_post] security post.")

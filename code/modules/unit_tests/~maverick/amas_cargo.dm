@@ -649,3 +649,39 @@
 	if(old_area)
 		set_turf_to_area(run_loc_floor_bottom_left, old_area)
 	return ..()
+
+/// A second shipment fills the designated blood freezer, not a table.
+/datum/unit_test/amas_medical_storage
+	var/list/old_areas = list()
+
+/datum/unit_test/amas_medical_storage/Run()
+	var/turf/site = run_loc_floor_bottom_left
+	var/turf/beside = get_step(site, EAST)
+	var/area/cold_room = GLOB.areas_by_type[/area/station/medical/coldroom] || new /area/station/medical/coldroom
+	for(var/turf/spot as anything in list(site, beside))
+		old_areas[spot] = get_area(spot)
+		set_turf_to_area(spot, cold_room)
+	var/obj/structure/closet/crate/freezer/blood/bank = allocate(/obj/structure/closet/crate/freezer/blood, beside)
+	var/obj/structure/closet/crate/freezer/box = allocate(/obj/structure/closet/crate/freezer, site)
+	var/datum/amas_brain/medic = amas_test_responder(site, /datum/job/doctor, /datum/amas_brain/generic)
+	allocated += medic.body
+	var/obj/item/reagent_containers/blood/bag = new(box)
+	var/datum/amas_task/receive_supply/delivery = new(medic)
+	delivery.crate = box
+	delivery.receipt = new(box, DEPARTMENT_MEDICAL, cold_room.type)
+	TEST_ASSERT_EQUAL(delivery.destination(bag), bank, "The mapped blood freezer was ignored.")
+	bag.forceMove(site)
+	TEST_ASSERT(medic.take_supply(bag), "The medic could not carry a blood pack.")
+	delivery.carried = bag
+	delivery.target = bank
+	delivery.deliver_special(medic.body)
+	TEST_ASSERT_EQUAL(bag.loc, bank, "The blood pack was not refrigerated.")
+	TEST_ASSERT(bank.anchored, "The stocked freezer can slide away.")
+	TEST_ASSERT(!length(delivery.receipt.items), "The blood pack is still awaiting receipt.")
+	qdel(delivery)
+	qdel(medic)
+
+/datum/unit_test/amas_medical_storage/Destroy()
+	for(var/turf/spot as anything in old_areas)
+		set_turf_to_area(spot, old_areas[spot])
+	return ..()

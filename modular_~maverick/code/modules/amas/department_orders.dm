@@ -15,9 +15,11 @@
 /// What each department orders when it is AMAS's turn, by department name. Prefer the pack with the largest share of missing supplies.
 /datum/amas_globals/var/list/order_wishlists = list(
 	DEPARTMENT_SECURITY = list(
-		/datum/supply_pack/security/supplies,
-		/datum/supply_pack/security/disabler,
-		/datum/supply_pack/security/armor,
+		/datum/supply_pack/security/armory/infanterie_pack,
+		/datum/supply_pack/security/armory/sindano_pack,
+		/datum/supply_pack/security/armory/swat,
+		/datum/supply_pack/security/secmed_technician,
+		/datum/supply_pack/security/armory/laser,
 	),
 	DEPARTMENT_MEDICAL = list(
 		/datum/supply_pack/medical/supplies,
@@ -33,10 +35,8 @@
 		/datum/supply_pack/science/robotics,
 		/datum/supply_pack/science/rped,
 	),
-	DEPARTMENT_SERVICE = list(
-		/datum/supply_pack/service/janitor,
-		/datum/supply_pack/service/lightbulbs,
-	),
+	// Service prints routine supplies. Only an incident can justify a crate.
+	DEPARTMENT_SERVICE = list(),
 )
 
 /**
@@ -74,20 +74,32 @@
 			return FALSE
 	return TRUE
 
-/// Security puts heavier guns by for later
-/datum/amas_acquisition/battle_rifles
-	pack_type = /datum/supply_pack/security/armory/battle_rifle
-	department = DEPARTMENT_SECURITY
+// Service can order tools without the Hydroponics lock or chemical grenades.
+/datum/supply_pack/service/amas_scythes
+	name = "Invasive Vine Tools Crate"
+	desc = "Two scythes for cutting invasive vines."
+	crate_name = "vine control tools"
+	cost = CARGO_CRATE_VALUE * 2.5
+	contains = list(/obj/item/scythe, /obj/item/scythe)
 
-/datum/amas_acquisition/combat_shotguns
-	pack_type = /datum/supply_pack/security/armory/ballistic
-	department = DEPARTMENT_SECURITY
+/datum/amas_acquisition/vine_tools
+	department = DEPARTMENT_SERVICE
+	pack_type = /datum/supply_pack/service/amas_scythes
+	var/next_decision = 0
+	var/request_tools = FALSE
 
-/// What each department buys on purpose, most important first
+/datum/amas_acquisition/vine_tools/wanted()
+	if(!length(SSamas.vine_reports) || SSamas.loose_scythe() || !..())
+		return FALSE
+	// One shared decision per minute. Rechecking an announced order must not reroll it.
+	if(world.time >= next_decision && !SSamas.order_proposals[department])
+		next_decision = world.time + 1 MINUTES
+		request_tools = prob(min(90, 35 + length(SSamas.vine_reports)))
+	return request_tools
+
 /datum/amas_globals/var/list/acquisition_types = list(
+	/datum/amas_acquisition/vine_tools,
 	/datum/amas_acquisition/colony_kit,
-	/datum/amas_acquisition/battle_rifles,
-	/datum/amas_acquisition/combat_shotguns,
 )
 
 /datum/controller/subsystem/amas
@@ -141,10 +153,12 @@
 	if(isnull(department) || !amas_can_order() || !amas_authorized(orderer) || SSamas.awaiting_delivery(amas_department_name()))
 		return null
 	for(var/datum/amas_acquisition/acquisition as anything in SSamas.wanted_acquisitions(amas_department_name()))
+		if(istype(acquisition, /datum/amas_acquisition/vine_tools) && !istype(SSamas.brain_of(orderer), /datum/amas_brain/janitor))
+			continue
 		var/datum/supply_pack/pack = SSshuttle.supply_packs[acquisition.pack_type]
 		if(pack && can_see_pack(pack) && (pack.group in department.associated_cargo_groups))
 			return pack
-	if(amas_idle_time() >= SSamas.order_idle_time)
+	if(amas_department_name() == DEPARTMENT_SECURITY || amas_idle_time() >= SSamas.order_idle_time)
 		return amas_restock_choice(orderer)
 
 /datum/computer_file/program/department_order/proc/amas_order(mob/living/orderer, datum/supply_pack/advertised)
@@ -184,12 +198,95 @@
 		missing += max(0, amount - stock[path])
 	return total ? missing / total : 0
 
+/// A shortage is measured in usable sets. A rifle in its permit case counts as one set.
+/proc/amas_security_need(pack_type, rifles, automatic_weapons, suits, kits, lasers, alert, vines)
+	var/reserve = alert ? 6 : 3
+	switch(pack_type)
+		if(/datum/supply_pack/security/armory/infanterie_pack)
+			return !rifles ? 100 : 0
+		if(/datum/supply_pack/security/armory/sindano_pack)
+			return automatic_weapons < reserve ? (alert ? 85 : 40) : 0
+		if(/datum/supply_pack/security/armory/swat)
+			return suits < 2 ? (alert ? 90 : 65) : 0
+		if(/datum/supply_pack/security/secmed_technician)
+			return !kits ? 65 : 0
+		if(/datum/supply_pack/security/armory/laser)
+			return vines && !lasers ? 110 : 0
+	return 0
+
+/// Stable variation for similarly useful purchases, including the 30 second recheck.
+/datum/computer_file/program/department_order/var/list/amas_preferences = list()
+
+/datum/computer_file/program/department_order/proc/amas_security_choice(mob/living/worker, list/wishlist, datum/job_department/department)
+	var/rifles = 0
+	var/automatics = 0
+	var/suits = 0
+	var/kits = 0
+	var/lasers = 0
+	var/armory_space = 0
+	var/medical_space = 0
+	for(var/medical in list(FALSE, TRUE))
+		for(var/turf/spot as anything in amas_supply_shelves(DEPARTMENT_SECURITY, worker.z, medical))
+			var/free = AMAS_ARMORY_SHELF_SPACE
+			for(var/obj/item/item in spot)
+				free--
+				if(medical)
+					if(istype(item, /obj/item/storage/backpack/duffelbag/deforest_paramedic))
+						kits++
+					continue
+				if(istype(item, /obj/item/gun/ballistic/automatic/sol_rifle) || (istype(item, /obj/item/storage/toolbox/guncase) && (locate(/obj/item/gun/ballistic/automatic/sol_rifle) in item)))
+					rifles++
+					automatics++
+				else if(istype(item, /obj/item/gun/ballistic/automatic) || (istype(item, /obj/item/storage/toolbox/guncase) && (locate(/obj/item/gun/ballistic/automatic) in item)))
+					automatics++
+				else if(istype(item, /obj/item/clothing/suit/armor/swat))
+					suits++
+				else if(istype(item, /obj/item/gun/energy/laser) || istype(item, /obj/item/gun/energy/e_gun))
+					var/obj/item/gun/energy/gun = item
+					if(amas_gun_has_mode(gun, TRUE) && gun.can_shoot())
+						lasers++
+			if(medical)
+				medical_space += max(0, free)
+			else
+				armory_space += max(0, free)
+	var/best_score = 0
+	var/datum/supply_pack/best
+	for(var/path in wishlist)
+		var/datum/supply_pack/pack = SSshuttle.supply_packs[path]
+		if(!pack || !can_see_pack(pack) || !(pack.group in department.associated_cargo_groups) || SSshuttle.supply.get_order_count(pack))
+			continue
+		var/size = 0
+		for(var/item_type in pack.contains)
+			size += max(1, pack.contains[item_type])
+		if(size > (path == /datum/supply_pack/security/secmed_technician ? medical_space : armory_space))
+			continue
+		var/score = amas_security_need(path, rifles, automatics, suits, kits, lasers, amas_armory_should_open(), length(SSamas.vine_reports))
+		if(!score)
+			continue
+		amas_preferences[path] ||= rand(1, 8)
+		score += amas_preferences[path]
+		if(score > best_score)
+			best = pack
+			best_score = score
+	return best
+
 /datum/computer_file/program/department_order/proc/amas_restock_choice(mob/living/worker)
 	var/datum/job_department/department = SSjob.get_department_type(linked_department)
 	var/list/wishlist = GLOB.amas.order_wishlists[amas_department_name()]
 	if(!department || !length(wishlist))
 		return
+	if(amas_department_name() == DEPARTMENT_SECURITY)
+		return amas_security_choice(worker, wishlist, department)
 	var/list/stock = list()
+	// Blood is shipped refrigerated. Count intact freezers in Medical as stock.
+	if(amas_department_name() == DEPARTMENT_MEDICAL)
+		for(var/area/station/medical/room in GLOB.areas)
+			if(istype(room, /area/station/medical/virology))
+				continue
+			for(var/turf/spot as anything in room.get_turfs_by_zlevel(worker.z))
+				for(var/obj/structure/closet/crate/freezer/cold in spot)
+					for(var/obj/item/reagent_containers/blood/bag in cold)
+						stock[bag.type]++
 	var/space = 0
 	for(var/turf/spot as anything in amas_supply_shelves(amas_department_name(), worker.z))
 		var/count = 0
@@ -206,9 +303,12 @@
 		var/size = 0
 		for(var/item_type in pack.contains)
 			size += max(1, pack.contains[item_type])
-		if(size > space)
+		if(size > space && path != /datum/supply_pack/medical/bloodpacks)
 			continue
 		var/need = amas_supply_need(pack.contains, stock)
+		// Never buy a whole assortment just to replace a single item or the blood type leaflet.
+		if(need < 0.5 && path == /datum/supply_pack/medical/bloodpacks)
+			continue
 		if(need > best_need)
 			best = pack
 			best_need = need
@@ -336,6 +436,7 @@
 	var/list/items = list()
 	var/turf/unpacked_at
 	var/staging_since = 0
+	var/next_report = 0
 
 /datum/amas_receipt/New(obj/structure/closet/crate/crate, owner, destination)
 	department = owner
@@ -360,28 +461,37 @@
 	return FALSE
 
 /// Choose storage rooms and receiving areas over work surfaces elsewhere in the department.
-/proc/amas_supply_shelves(department, z_level)
+/proc/amas_supply_shelves(department, z_level, brig_medical = FALSE, obj/item/delivery)
 	var/list/rooms
 	switch(department)
 		if(DEPARTMENT_ENGINEERING)
 			rooms = list(/area/station/engineering/storage_shared, /area/station/engineering/main, /area/station/engineering/lobby)
 		if(DEPARTMENT_MEDICAL)
-			rooms = list(/area/station/medical/storage, /area/station/medical/medbay)
+			rooms = list(/area/station/medical/storage)
 		if(DEPARTMENT_SERVICE)
-			rooms = list(/area/station/service/janitor, /area/station/service/bar/atrium)
+			rooms = list(/area/station/service/janitor)
 		if(DEPARTMENT_SCIENCE)
-			rooms = list(/area/station/science/robotics/storage, /area/station/science/research, /area/station/science/lab)
+			if(!delivery)
+				rooms = list(/area/station/science/robotics, /area/station/science/research, /area/station/science/lab)
+			else if(istype(delivery, /obj/item/storage/part_replacer))
+				rooms = list(/area/station/science/research, /area/station/science/lab)
+			else
+				rooms = list(/area/station/science/robotics/storage, /area/station/science/robotics)
 		if(DEPARTMENT_SECURITY)
-			rooms = list(/area/station/security/armory)
+			rooms = brig_medical ? list(/area/station/security/medical) : list(/area/station/security/armory)
 		else
 			return list()
 	var/list/shelves = list()
+	var/list/department_rooms = amas_department_area_roots(department)
 	for(var/area/place as anything in GLOB.areas)
-		if(!is_type_in_list(place, rooms))
+		var/preferred = is_type_in_list(place, rooms)
+		if(!preferred && (!delivery || !is_type_in_list(place, department_rooms) || amas_abandoned_area(place.type) || istype(place, /area/station/medical/virology) || istype(place, /area/station/security/prison)))
 			continue
 		for(var/turf/spot as anything in place.get_turfs_by_zlevel(z_level))
+			if(!preferred && !(locate(/obj/structure/table) in spot))
+				continue
 			if(amas_shelf_on(spot) && !(locate(/obj/machinery) in spot) && !(locate(/obj/structure/closet) in spot))
-				shelves[spot] = istype(place, rooms[1]) ? 0 : 1
+				shelves[spot] = preferred ? (istype(place, rooms[1]) ? 0 : 1) : 2
 	return shelves
 
 /datum/amas_brain
@@ -389,8 +499,8 @@
 	var/supply_hold
 	var/next_receiving_check = 0
 
-/datum/amas_brain/proc/supply_shelf(obj/item/item)
-	var/list/shelves = amas_supply_shelves(department, body.z)
+/datum/amas_brain/proc/supply_shelf(obj/item/item, list/reserved)
+	var/list/shelves = amas_supply_shelves(department, body.z, istype(item, /obj/item/storage/backpack/duffelbag/deforest_paramedic), item)
 	var/turf/best
 	var/best_score = INFINITY
 	for(var/turf/spot as anything in shelves)
@@ -398,7 +508,7 @@
 			continue
 		if(!is_reachable(spot) || in_danger_zone(spot))
 			continue
-		var/count = 0
+		var/count = reserved?[spot] || 0
 		var/matching = FALSE
 		for(var/obj/item/other in spot)
 			count++
@@ -406,15 +516,15 @@
 				matching = TRUE
 		if(count >= AMAS_ARMORY_SHELF_SPACE)
 			continue
-		var/score = get_dist(body, spot) + 100 * shelves[spot] + (matching ? -200 : (count ? 60 : 0))
+		var/score = get_dist(body, spot) + 1000 * shelves[spot] + (matching ? -200 : (count ? 60 : 0))
 		if(score < best_score)
 			best = spot
 			best_score = score
 	return best
 
 /// Choose a clear hallway edge just outside a department, never the doorway or delivery tile.
-/proc/amas_return_square(turf/spot, mob/living/worker)
-	if(!istype(spot, /turf/open/floor) || !istype(get_area(spot), /area/station/hallway) || spot.is_blocked_turf() || !amas_turf_is_safe(spot, worker))
+/proc/amas_return_square(turf/spot, mob/living/worker, cold_storage = FALSE)
+	if(!istype(spot, /turf/open/floor) || !(cold_storage ? istype(get_area(spot), /area/station/medical) : istype(get_area(spot), /area/station/hallway)) || spot.is_blocked_turf() || !amas_turf_is_safe(spot, worker))
 		return FALSE
 	if((locate(/obj/machinery/door) in range(1, spot)) || (locate(/obj/machinery) in spot) || (locate(/obj/structure) in spot) || (locate(/mob/living) in spot) || amas_bay_marking(spot))
 		return FALSE
@@ -428,12 +538,12 @@
 			open++
 	return edge && open >= 3
 
-/datum/amas_brain/proc/return_square(obj/structure/closet/crate/crate)
+/datum/amas_brain/proc/return_square(obj/structure/closet/crate/crate, cold_storage = FALSE)
 	var/turf/best
 	var/best_dist = INFINITY
 	for(var/turf/open/floor/spot in range(14, crate))
 		var/dist = get_dist(spot, crate)
-		if(dist >= best_dist || !amas_return_square(spot, body) || !is_reachable(spot) || in_danger_zone(spot))
+		if(dist >= best_dist || !amas_return_square(spot, body, cold_storage) || !is_reachable(spot) || in_danger_zone(spot))
 			continue
 		best = spot
 		best_dist = dist
@@ -474,6 +584,8 @@
 	var/datum/amas_receipt/receipt
 	var/obj/item/carried
 	var/returning = FALSE
+	var/cold_storage = FALSE
+	var/deploy_printer = FALSE
 
 /datum/amas_task/receive_supply/claim_key()
 	return crate
@@ -482,6 +594,8 @@
 	return "[REF(target)]|[returning]|[REF(carried)]"
 
 /datum/amas_task/receive_supply/describe()
+	if(cold_storage)
+		return "storing the blood freezer in Medical"
 	if(returning)
 		return "leaving an empty crate outside for Cargo"
 	if(carried)
@@ -496,6 +610,63 @@
 		return TRUE
 	brain.next_receiving_check = world.time + 15 SECONDS
 	return FALSE
+
+/// Prefer the mapped blood bank. A delivered freezer can become the permanent chest.
+/obj/structure/closet/crate/freezer/var/amas_blood_storage = FALSE
+
+/datum/amas_brain/proc/blood_chest(obj/structure/closet/crate/source)
+	var/obj/structure/closet/crate/freezer/backup
+	for(var/area/station/medical/room in GLOB.areas)
+		if(istype(room, /area/station/medical/virology))
+			continue
+		for(var/turf/spot as anything in room.get_turfs_by_zlevel(body.z))
+			for(var/obj/structure/closet/crate/freezer/chest in spot)
+				if(chest == source || chest.opened || chest.pulledby || chest.locked || length(chest.contents) >= chest.storage_capacity || (locate(/mob/living) in chest))
+					continue
+				if(!is_reachable(chest) || in_danger_zone(chest))
+					continue
+				if(istype(chest, /obj/structure/closet/crate/freezer/blood))
+					return chest
+				if(chest.amas_blood_storage)
+					backup = chest
+	return backup
+
+/datum/amas_task/receive_supply/proc/destination(obj/item/item, list/reserved)
+	if(receipt.department == DEPARTMENT_MEDICAL && istype(item, /obj/item/reagent_containers/blood))
+		var/obj/structure/closet/crate/freezer/chest = brain.blood_chest(crate)
+		if(chest && length(chest.contents) + (reserved?[chest] || 0) < chest.storage_capacity)
+			return chest
+	if(receipt.department == DEPARTMENT_ENGINEERING)
+		if(istype(item, /obj/item/flatpacked_machine/organics_printer))
+			var/turf/site = brain.organics_printer_site()
+			if(site)
+				return site
+		if(istype(item, /obj/item/stack/sheet/plastic_wall_panel))
+			for(var/obj/machinery/rnd/production/machine as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/rnd/production))
+				if(machine.z == brain.body.z && amas_in_engineering(machine) && machine.is_operational && machine.materials?.silo && brain.is_reachable(machine) && !brain.in_danger_zone(machine))
+					return machine
+	return brain.supply_shelf(item, reserved)
+
+/// Check the real contents before opening. If storage is full leave the crate intact.
+/datum/amas_task/receive_supply/proc/can_unpack(obj/structure/closet/crate/box)
+	var/list/reserved = list()
+	for(var/obj/item/item in box)
+		if(!(WEAKREF(item) in receipt.items))
+			continue
+		if(istype(item, /obj/item/scythe) && length(SSamas.vine_reports))
+			continue
+		if(brain.department == DEPARTMENT_SECURITY && amas_armory_category(item))
+			continue
+		var/atom/spot = destination(item, reserved)
+		if(!spot)
+			brain.supply_hold = "No storage for [item] from [box] in [brain.department]"
+			if(world.time >= receipt.next_report)
+				receipt.next_report = world.time + 5 MINUTES
+				brain.log_activity(brain.supply_hold)
+				SSamas.dispatch_radio(brain.body, "[brain.supply_hold]. Leaving it packed.", null)
+			return FALSE
+		reserved[spot]++
+	return TRUE
 
 /datum/amas_task/receive_supply/proc/find_shipment()
 	var/list/claimed = SSamas.claimed_targets(type, brain)
@@ -516,13 +687,17 @@
 			SSamas.receiving -= key
 			continue
 		if(!box.opened && !amas_crate_empty(box))
+			if(ticket.department == DEPARTMENT_MEDICAL && istype(box, /obj/structure/closet/crate/freezer) && (locate(/obj/item/reagent_containers/blood) in box) && !brain.blood_chest(box))
+				cold_storage = TRUE
+				target = box
+				return TRUE
 			var/has_rcf = FALSE
 			if(ticket.department == DEPARTMENT_ENGINEERING)
 				for(var/obj/item/flatpacked_machine/pack in box)
 					if(pack.type == /obj/item/flatpacked_machine)
 						has_rcf = TRUE
 						break
-			if((ticket.department == DEPARTMENT_SECURITY && amas_is_armory_crate(box)) || has_rcf || (locate(/mob/living) in box))
+			if((ticket.department == DEPARTMENT_SECURITY && amas_is_armory_crate(box)) || has_rcf || (locate(/mob/living) in box) || !can_unpack(box))
 				continue
 			target = box
 			return TRUE
@@ -540,7 +715,7 @@
 				// Engineering deploys the base RCF. Store the kit's other flat packs with the supplies.
 				if((ticket.department == DEPARTMENT_ENGINEERING && item.type == /obj/item/flatpacked_machine) || !brain.is_reachable(item) || brain.in_danger_zone(item))
 					continue
-				if(!brain.supply_shelf(item))
+				if(!destination(item))
 					brain.supply_hold = "No free shelf for [item] in [brain.department]"
 					continue
 				target = item
@@ -554,7 +729,7 @@
 	if(QDELETED(crate) || QDELETED(target) || SSamas.receiving[WEAKREF(crate)] != receipt)
 		return FALSE
 	if(returning)
-		return brain.body.pulling == crate && amas_crate_empty(crate)
+		return brain.body.pulling == crate && (cold_storage ? (!crate.opened && (locate(/obj/item/reagent_containers/blood) in crate) && !(locate(/mob/living) in crate)) : amas_crate_empty(crate))
 	if(carried)
 		return !QDELETED(carried) && carried.loc == brain.body
 	if(target == crate)
@@ -569,14 +744,22 @@
 	if(returning)
 		worker.stop_pulling()
 		// The dragged crate normally trails one step behind the worker, two steps from the pickup tile.
-		if(amas_return_square(target, worker) && crate.Adjacent(worker) && get_dist(crate, target) <= 2)
+		if(amas_return_square(target, worker, cold_storage) && crate.Adjacent(worker) && get_dist(crate, target) <= 2)
 			crate.forceMove(target)
 		if(get_turf(crate) == target)
+			if(cold_storage)
+				var/obj/structure/closet/crate/freezer/cold = crate
+				cold.amas_blood_storage = TRUE
+				cold.set_anchored(TRUE)
 			SSamas.receiving -= WEAKREF(crate)
-			brain.log_activity("Left [crate] outside for Cargo.")
+			brain.log_activity(cold_storage ? "Stored [crate] in Medical with its blood packs chilled." : "Left [crate] outside for Cargo.")
 		target = null
 		return
 	if(carried)
+		if(deploy_printer || !isturf(target))
+			deliver_special(worker)
+			target = null
+			return
 		var/turf/spot = target
 		var/count = 0
 		for(var/obj/item/other in spot)
@@ -588,6 +771,8 @@
 				worker.transferItemToLoc(carried, spot)
 			if(carried.loc == spot)
 				receipt.items -= WEAKREF(carried)
+				carried.pixel_x = (count % 3 - 1) * 7
+				carried.pixel_y = (count < 3 ? 4 : -4)
 				brain.log_activity("Stored [carried] in [get_area_name(spot, TRUE)].")
 				carried = null
 				brain.next_receiving_check = 0
@@ -595,14 +780,27 @@
 		return
 	if(target != crate)
 		var/obj/item/item = target
-		var/turf/shelf = brain.supply_shelf(item)
+		var/atom/shelf = destination(item)
 		if(shelf && brain.take_supply(item))
 			carried = item
+			deploy_printer = istype(item, /obj/item/flatpacked_machine/organics_printer) && isturf(shelf) && !amas_shelf_on(shelf)
 			target = shelf
 			return
 		target = null
 		return
 	target = null
+	if(cold_storage)
+		if(worker.pulling || crate.opened || !(locate(/obj/item/reagent_containers/blood) in crate) || (locate(/mob/living) in crate))
+			return
+		var/turf/cold_spot = brain.return_square(crate, TRUE)
+		if(!cold_spot)
+			brain.supply_hold = "No clear place in Medical for the blood freezer"
+			return
+		worker.start_pulling(crate)
+		if(worker.pulling == crate)
+			target = cold_spot
+			returning = TRUE
+		return
 	if(!amas_crate_empty(crate))
 		if(receipt.staging_since || crate.opened || (locate(/mob/living) in crate))
 			return
@@ -611,7 +809,7 @@
 				brain.supply_hold = "No access to [crate]"
 				return
 			crate.togglelock(worker, silent = TRUE)
-		if(crate.open(worker))
+		if(can_unpack(crate) && crate.open(worker))
 			receipt.unpacked_at = get_turf(crate)
 			var/datum/amas_brain/security/warden/warden = brain
 			if(istype(warden))
@@ -635,6 +833,39 @@
 	if(worker.pulling == crate)
 		target = spot
 		returning = TRUE
+
+/// Use the actual kit, stock and storage limits. A failed transfer remains on the receipt.
+/datum/amas_task/receive_supply/proc/deliver_special(mob/living/worker)
+	var/datum/weakref/key = WEAKREF(carried)
+	if(deploy_printer)
+		var/datum/component/deployable/deployer = carried.GetComponent(/datum/component/deployable)
+		if(!deployer || !amas_kit_site(target, brain))
+			return
+		deployer.deploy(carried, null, target, SOUTH)
+		brain.log_activity("Deployed the organic materials printer in [get_area_name(target, TRUE)].")
+	else if(istype(target, /obj/structure/closet/crate/freezer))
+		var/obj/structure/closet/crate/freezer/chest = target
+		if(chest.opened || chest.locked || chest.pulledby || length(chest.contents) >= chest.storage_capacity || !chest.insertion_allowed(carried))
+			return
+		chest.set_anchored(TRUE)
+		if(iscyborg(worker))
+			chest.insert(carried)
+		else
+			worker.transferItemToLoc(carried, chest)
+		if(carried.loc != chest)
+			return
+		brain.log_activity("Stocked [chest] in [get_area_name(chest, TRUE)].")
+	else
+		var/obj/machinery/rnd/production/machine = target
+		if(!istype(machine) || !machine.is_operational || !machine.materials?.silo || !istype(carried, /obj/item/stack/sheet/plastic_wall_panel))
+			return
+		machine.materials.insert_item(carried)
+		if(!QDELETED(carried))
+			return
+		brain.log_activity("Recycled wall panels into the station material supply.")
+	receipt.items -= key
+	carried = null
+	brain.next_receiving_check = 0
 
 /datum/amas_task/receive_supply/on_end(mob/living/worker)
 	if(worker && crate && worker.pulling == crate)

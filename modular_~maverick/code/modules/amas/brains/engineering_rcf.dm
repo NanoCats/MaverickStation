@@ -141,7 +141,13 @@
 		target = rcf.loc == get_turf(crate) ? rcf : null
 		return
 	pack = target
-	var/turf/spot = amas_tidy_machine_spot(get_turf(pack), brain, 20, shared_only = TRUE)
+	var/turf/spot
+	if(SSmapping.current_map?.map_name == "Delta Station")
+		for(var/turf/candidate in list(locate(94, 142, worker.z), locate(92, 145, worker.z)))
+			if(amas_in_engineering(candidate) && amas_kit_site(candidate, brain))
+				spot = candidate
+				break
+	spot ||= amas_tidy_machine_spot(get_turf(pack), brain, 20, shared_only = TRUE)
 	if(isnull(spot))
 		brain.log_activity("No clear wall space for the RCF in main Engineering, the lobby or shared storage.")
 		brain.skip_until[REF(pack)] = world.time + AMAS_CANCEL_SKIP_TIME
@@ -161,6 +167,15 @@
 /// Unfolds the RCF on the spot, facing out from the wall
 /datum/amas_task/deploy_rcf/proc/place(mob/living/worker)
 	var/turf/spot = target
+	if(!amas_kit_site(spot, brain))
+		target = null
+		return
+	var/obj/item/kirbyplants/plant = locate() in spot
+	if(plant && !plant.anchored && !plant.pulledby)
+		for(var/turf/open/floor/nearby in orange(1, spot))
+			if(get_area(nearby) == get_area(spot) && amas_kit_site(nearby, brain) && !(locate(/obj/item) in nearby))
+				plant.forceMove(nearby)
+				break
 	var/datum/component/deployable/deployer = pack.GetComponent(/datum/component/deployable)
 	if(isnull(deployer))
 		brain.log_activity("RCF package cannot unfold.")
@@ -268,3 +283,170 @@
 
 #undef RCF_STAGE_FETCH
 #undef RCF_STAGE_PLACE
+
+/// Never build over a rack, a person, a door or another machine. Underfloor pipes are fine.
+/proc/amas_kit_site(turf/spot, datum/amas_brain/brain, obj/structure/rack/rack)
+	if(!istype(spot, /turf/open/floor) || spot.is_blocked_turf(TRUE, ignore_atoms = rack ? list(rack) : null) || !brain.is_reachable(spot) || brain.in_danger_zone(spot))
+		return FALSE
+	if((locate(/mob/living) in spot) || amas_bay_marking(spot))
+		return FALSE
+	for(var/direction in GLOB.cardinals)
+		if(locate(/obj/machinery/door) in get_step(spot, direction))
+			return FALSE
+	for(var/obj/fixture in spot)
+		if(fixture == rack || istype(fixture, /obj/structure/extinguisher_cabinet) || istype(fixture, /obj/structure/disposalpipe) || istype(fixture, /obj/machinery/atmospherics/pipe) || istype(fixture, /obj/structure/cable))
+			continue
+		if(istype(fixture, /obj/machinery) || istype(fixture, /obj/structure))
+			return FALSE
+	return TRUE
+
+/datum/amas_brain/proc/organics_printer_site()
+	if(SSmapping.current_map?.map_name == "Delta Station")
+		var/turf/preferred = locate(131, 177, body.z)
+		if(istype(get_area(preferred), /area/station/hallway) && amas_kit_site(preferred, src))
+			return preferred
+	for(var/area/station/service/hydroponics/lab in GLOB.areas)
+		if(amas_abandoned_area(lab.type) || istype(lab, /area/station/service/hydroponics/garden))
+			continue
+		for(var/turf/spot as anything in lab.get_turfs_by_zlevel(body.z))
+			if(!amas_kit_site(spot, src))
+				continue
+			for(var/direction in GLOB.cardinals)
+				if(isclosedturf(get_step(spot, direction)) && isopenturf(get_step(spot, REVERSE_DIR(direction))))
+					return spot
+
+/// Once a workshop has a linked fabricator, add one autolathe. Use the same
+/// research and silo accounting as the engineer's emitter builds.
+/datum/amas_brain/engineering
+	var/next_workshop_check = 0
+
+/datum/amas_task/storage_autolathe
+	name = "Fitting out Engineering storage"
+	continuous = TRUE
+	steps_count_as_progress = TRUE
+	work_time = 3 SECONDS
+	var/turf/site
+	var/obj/structure/closet/toolcloset/locker
+	var/obj/item/carried
+	/// Frame, cable, three matter bins, servo, glass sheet and board.
+	var/static/list/cost = list(
+		/datum/material/iron = 5 * SHEET_MATERIAL_AMOUNT + 4.5 * SMALL_MATERIAL_AMOUNT,
+		/datum/material/glass = SHEET_MATERIAL_AMOUNT + HALF_SHEET_MATERIAL_AMOUNT + 0.5 * SMALL_MATERIAL_AMOUNT,
+	)
+
+/datum/amas_task/storage_autolathe/proc/needed()
+	for(var/obj/machinery/autolathe/existing as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/autolathe))
+		if(existing.z == brain.body.z && amas_in_engineering(existing))
+			return FALSE
+	if(!amas_station_researched(/datum/design/board/autolathe) || !amas_silo_has(cost))
+		return FALSE
+	for(var/obj/machinery/rnd/production/colony_lathe/rcf as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/rnd/production/colony_lathe))
+		if(rcf.z == brain.body.z && amas_in_engineering(rcf) && rcf.is_operational && rcf.materials?.silo == GLOB.ore_silo_default)
+			return TRUE
+	return FALSE
+
+/// Only a plain lighting rack, never a mixed rack or anything being pulled.
+/datum/amas_task/storage_autolathe/proc/valid_site(turf/spot)
+	var/obj/structure/rack/rack = locate() in spot
+	if(!istype(get_area(spot), /area/station/engineering/storage_shared) || !amas_kit_site(spot, brain, rack))
+		return FALSE
+	if(rack && (rack.type != /obj/structure/rack || rack.pulledby || (rack.obj_flags & NO_DEBRIS_AFTER_DECONSTRUCTION)))
+		return FALSE
+	var/wall = FALSE
+	for(var/direction in GLOB.cardinals)
+		if(isclosedturf(get_step(spot, direction)) && isopenturf(get_step(spot, REVERSE_DIR(direction))) && !get_step(spot, REVERSE_DIR(direction)).is_blocked_turf(TRUE))
+			wall = TRUE
+	if(!wall)
+		return FALSE
+	var/count = 0
+	for(var/obj/item/gear in spot)
+		if(!rack || gear.pulledby || gear.anchored || !(istype(gear, /obj/item/lightreplacer) || istype(gear, /obj/item/storage/box/lights)))
+			return FALSE
+		count++
+	if(!rack)
+		return TRUE
+	if(QDELETED(locker) || locker.opened || locker.locked || locker.pulledby || get_area(locker) != get_area(spot))
+		return FALSE
+	return length(locker.contents) + count + !!carried + 1 <= locker.storage_capacity
+
+/datum/amas_task/storage_autolathe/pick_target()
+	var/datum/amas_brain/engineering/engineer = brain
+	if(!istype(engineer) || world.time < engineer.next_workshop_check)
+		return FALSE
+	engineer.next_workshop_check = world.time + 1 MINUTES
+	if(!needed() || length(SSamas.claimed_targets(type, brain)))
+		return FALSE
+	for(var/area/station/engineering/storage_shared/room in GLOB.areas)
+		var/list/floors = room.get_turfs_by_zlevel(brain.body.z)
+		locker = null
+		for(var/turf/spot as anything in floors)
+			var/obj/structure/closet/toolcloset/tools = locate() in spot
+			if(tools && !tools.locked && !tools.opened && brain.is_reachable(tools))
+				locker = tools
+				break
+		for(var/turf/spot as anything in floors)
+			if(!valid_site(spot))
+				continue
+			site = spot
+			if(!(locate(/obj/structure/rack) in spot))
+				break
+		if(site)
+			target = site
+			return TRUE
+	return FALSE
+
+/datum/amas_task/storage_autolathe/claim_key()
+	return site
+
+/datum/amas_task/storage_autolathe/still_needed()
+	return !QDELETED(target) && valid_site(site) && (!carried || carried.loc == brain.body) && needed()
+
+/datum/amas_task/storage_autolathe/do_job(mob/living/worker)
+	if(!still_needed() || !worker.Adjacent(target))
+		target = null
+		return
+	if(carried)
+		if(!locker.insertion_allowed(carried))
+			target = null
+			return
+		if(iscyborg(worker))
+			locker.insert(carried)
+		else
+			worker.transferItemToLoc(carried, locker)
+		if(carried.loc != locker)
+			target = null
+			return
+		carried = null
+		target = site
+		return
+	var/obj/item/gear = locate() in site
+	if(gear)
+		if(!brain.take_supply(gear))
+			target = null
+			return
+		carried = gear
+		target = locker
+		return
+	if(!amas_silo_pay(cost, "an Engineering workshop autolathe", worker))
+		target = null
+		return
+	var/obj/structure/rack/rack = locate() in site
+	if(rack)
+		rack.deconstruct(TRUE)
+		var/obj/item/rack_parts/parts = locate() in site
+		if(parts)
+			locker.insert(parts)
+	new /obj/machinery/autolathe(site)
+	worker.visible_message(span_notice("[worker] finishes assembling an autolathe."))
+	brain.log_activity("Built an autolathe in [get_area_name(site, TRUE)].")
+	target = null
+
+/datum/amas_task/storage_autolathe/on_end(mob/living/worker)
+	if(!QDELETED(carried) && carried.loc == worker)
+		if(iscyborg(worker))
+			carried.forceMove(get_turf(worker))
+		else
+			worker.dropItemToGround(carried)
+	carried = null
+	locker = null
+	site = null

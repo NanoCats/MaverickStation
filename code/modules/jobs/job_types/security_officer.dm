@@ -80,8 +80,9 @@ GLOBAL_LIST_EMPTY(security_officer_distribution)
 
 
 /// Returns the department this mob was assigned to, if any.
-/datum/job/security_officer/proc/setup_department(mob/living/carbon/human/spawning, client/player_client, move_to = FALSE)
-	var/department = player_client?.prefs?.read_preference(/datum/preference/choiced/security_department)
+/datum/job/security_officer/proc/setup_department(mob/living/carbon/human/spawning, client/player_client, move_to = FALSE, assigned_post = null)
+	// MAVERICK EDIT - Autonomous officers have a post but no client preferences.
+	var/department = assigned_post || player_client?.prefs?.read_preference(/datum/preference/choiced/security_department)
 	if (!isnull(department))
 		department = get_my_department(spawning, department)
 

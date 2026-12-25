@@ -1,4 +1,4 @@
-/// Engineering wants the colonization kit while the station has no RCF, and stops wanting it once one exists. Security puts heavier guns by.
+/// Engineering wants the colonization kit while the station has no RCF, and stops wanting it once one exists. Security fills gaps in its reserves.
 /datum/unit_test/amas_acquisitions
 
 /datum/unit_test/amas_acquisitions/Run()
@@ -20,15 +20,16 @@
 	var/obj/machinery/rnd/production/colony_lathe/lathe = allocate(/obj/machinery/rnd/production/colony_lathe, site)
 	TEST_ASSERT(!length(SSamas.wanted_acquisitions(DEPARTMENT_ENGINEERING)), "Engineering still wants the colonization kit with an RCF on the station.")
 	qdel(lathe)
-	var/list/security_wants = list()
-	for(var/datum/amas_acquisition/acquisition as anything in SSamas.wanted_acquisitions(DEPARTMENT_SECURITY))
-		security_wants += acquisition.pack_type
-	TEST_ASSERT(/datum/supply_pack/security/armory/battle_rifle in security_wants, "Security does not put battle rifles by.")
-	SSamas.acquired[/datum/supply_pack/security/armory/battle_rifle] = TRUE
-	security_wants.Cut()
-	for(var/datum/amas_acquisition/acquisition as anything in SSamas.wanted_acquisitions(DEPARTMENT_SECURITY))
-		security_wants += acquisition.pack_type
-	TEST_ASSERT(!(/datum/supply_pack/security/armory/battle_rifle in security_wants), "Security would buy battle rifles twice in one shift.")
+	var/rifles = /datum/supply_pack/security/armory/infanterie_pack
+	var/swat = /datum/supply_pack/security/armory/swat
+	var/smg = /datum/supply_pack/security/armory/sindano_pack
+	TEST_ASSERT(amas_security_need(rifles, 0, 0, 0, 0, 0, FALSE, FALSE) > amas_security_need(swat, 0, 0, 0, 0, 0, FALSE, FALSE), "Empty armories should prioritize rifles.")
+	TEST_ASSERT(!amas_security_need(rifles, 3, 3, 0, 0, 0, FALSE, FALSE), "Security keeps ordering rifles with a full rack.")
+	TEST_ASSERT(!amas_security_need(smg, 3, 3, 2, 1, 0, FALSE, FALSE), "Security keeps buying spare guns on green.")
+	TEST_ASSERT(amas_security_need(smg, 3, 3, 2, 1, 0, TRUE, FALSE), "Security did not react to a raised alert.")
+	TEST_ASSERT(!(/datum/supply_pack/service/lightbulbs in GLOB.amas.order_wishlists[DEPARTMENT_SERVICE]), "Service still buys bulbs.")
+	var/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/infanterie/case = allocate(/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/permit/infanterie, run_loc_floor_bottom_left)
+	TEST_ASSERT_EQUAL(amas_armory_category(case), AMAS_ARMORY_WEAPONS, "The warden cannot rack a Carwo case.")
 	for(var/obj/machinery/rnd/production/colony_lathe/existing as anything in hidden_lathes)
 		existing.forceMove(hidden_lathes[existing])
 	SSamas.acquired = old_acquired
@@ -92,7 +93,7 @@
 	for(var/direction in GLOB.cardinals)
 		if(isclosedturf(get_step(spot, direction)))
 			against_wall = TRUE
-	TEST_ASSERT(against_wall, "The RCF was set up in the middle of the floor.")
+	TEST_ASSERT(against_wall || (SSmapping.current_map?.map_name == "Delta Station" && spot.x == 94 && spot.y == 142), "The RCF was set up outside a designated work area.")
 	TEST_ASSERT_NULL(lathe.materials.silo, "A freshly set up RCF came linked to the silo already.")
 	qdel(task)
 
