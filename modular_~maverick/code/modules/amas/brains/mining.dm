@@ -1255,7 +1255,7 @@
 	if(!(src in cycle_pump.external_airlocks) && !(src in cycle_pump.internal_airlocks))
 		return FALSE
 	for(var/obj/machinery/door/airlock/outer as anything in cycle_pump.external_airlocks)
-		if(!outer.shuttledocked || (src in cycle_pump.external_airlocks && outer != src))
+		if(!outer.shuttledocked || ((src in cycle_pump.external_airlocks) && outer != src))
 			continue
 		for(var/obj/machinery/door/airlock/other in orange(2, outer))
 			if(other.shuttledocked && ((get_area(outer) in shuttle.shuttle_areas) != (get_area(other) in shuttle.shuttle_areas)))
