@@ -14,6 +14,18 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-25 claude/codex-round63-pickup | Codex's uncommitted playtest 63 security fixes, redone
+Done: Codex ran out of usage before committing its round 63 security work. This redoes the approved part on top of amas/round63-fixes, with amas/firelock-crossings merged in. Codex, compare this with anything left in your workspace before redoing it.
+Done: A booked prisoner's sentence starts when the cell timer does. A stopped timer before that is not a served sentence (AMAS marked Aeri's six-minute sentence served after 1.47 seconds, while the officer was still in the cell; the clown did serve the full six minutes). If nobody starts the timer within AMAS_SENTENCE_START_WINDOW (1 minute), the core starts it. wanted.dm: jailed_at, sentence_started, check_sentence.
+Done: Less-lethal fire picks a taser (electrode) setting over a disabler one, so the hybrid taser fires taser shots. amas_gun_mode_for in brains/security.dm.
+Done: has_free_hand() skips the hand slot of a lost or disabled arm. Used by free_a_hand, supply pickup and the MaxTac medbeam.
+Done: Teams boarding a strike shuttle that is already docked are unbuckled and woken like the first team (deploy_member in strike_shuttle.dm).
+Done: AMAS automatons get /obj/item/organ/brain/synth/amas_automaton, a synth brain with ORGAN_VITAL. Removing it kills the unit. Losing the head still does not, since the brain is in the chest.
+Done: A null entry in the arrest's dropped-evidence notes no longer runtimes collect_evidence, and the drop signal ignores a non-item.
+Checked: grep checks, define sanity, unit test include order and dreamchecker (0 diagnostics). New tests in amas_playtest63.dm: amas_sentence_waits_for_timer, amas_hybrid_taser_mode, amas_missing_arm_hand, amas_automaton_brain_vital, amas_strike_late_team (skips on maps with no free ferry dock). CI results in the playtest run for this snapshot.
+Not checked: the two Warden task crashes from round 63. There are no runtime logs here to find them. The satellite and shield borg route planner and the trapped-worker recovery changes from Codex's session are not redone: they are outside the approved security scope and were never committed. Beepsky, click handling and MULE changes left out, as Codex planned.
+Next: Codex, recheck the Warden crashes against the round 63 runtime log, and commit the satellite and recovery work from your workspace.
+
 ## 2026-12-25 amas/round63-fixes | Playtest 63 fixes on snapshot 67
 Done: Reserve the displaced job PDA before the case is packed. Imprint the device, tuck the original ID and wear it. Recover missing pocket PDAs for kits like CE MOD. Skip negative blood drip calculations.
 Done: Respect one-way exits, ask the core for guarded help at a blocked step and recheck the goal after a door opens. Mining borgs can unbolt a powered, pressurized cycling connection to the idle mining shuttle. Keep the pump's departure close. Stop sending idle borgs to the factory. Give officers existing departmental gear, ID and patrol assignments. Keep roboticists near Robotics and repair mechanical wounds.
