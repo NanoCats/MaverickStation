@@ -90,7 +90,15 @@
 	officer.current_task = null
 	TEST_ASSERT(officer.is_calm(), "An officer with nothing to do did not count as calm.")
 	officer.holster_weapons()
-	TEST_ASSERT(!(gun in body.held_items), "The calm officer kept its gun out.")
+	if(gun in body.held_items)
+		var/list/packed = list()
+		var/total = 0
+		for(var/obj/item/stowed in body.back?.contents)
+			packed += "[stowed.type] ([stowed.w_class])"
+			total += stowed.w_class
+		TEST_FAIL("The calm officer kept its gun out. Holster: [body.s_store?.type]. Pockets: [body.l_store?.type], [body.r_store?.type]. \
+			Head: [body.head?.type]. Bag [body.back?.type], [total] of [body.back?.atom_storage?.max_total_storage]: [jointext(packed, ", ")]")
+		return
 	TEST_ASSERT(gun in body.get_all_contents(), "The officer dropped its gun instead of putting it away.")
 
 /**
