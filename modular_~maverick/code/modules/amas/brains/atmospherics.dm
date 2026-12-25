@@ -71,7 +71,8 @@
 /datum/amas_brain/atmospherics/automaton/proc/check_suit_on_move()
 	SIGNAL_HANDLER
 	if(!body.client && body.stat == STABLE)
-		check_atmos_suit()
+		// Sealing and retracting the suit can wait on timed actions, which a move signal must not do
+		INVOKE_ASYNC(src, PROC_REF(check_atmos_suit))
 
 /datum/amas_brain/atmospherics/automaton/think()
 	check_atmos_suit()
