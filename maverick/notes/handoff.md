@@ -14,6 +14,24 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-25 amas/round63-fixes | Playtest 63 fixes on snapshot 67
+Done: Reserve the displaced job PDA before the case is packed. Imprint the device, tuck the original ID and wear it. Recover missing pocket PDAs for kits like CE MOD. Skip negative blood drip calculations.
+Done: Respect one-way exits, ask the core for guarded help at a blocked step and recheck the goal after a door opens. Mining borgs can unbolt a powered, pressurized cycling connection to the idle mining shuttle. Keep the pump's departure close. Stop sending idle borgs to the factory. Give officers existing departmental gear, ID and patrol assignments. Keep roboticists near Robotics and repair mechanical wounds.
+Done: Report vines, cut them with tools and let equipped Security use energy weapons with a clear shot. Use conditional Service scythe orders. Drop routine Service orders including bulbs. Score Security purchases against stocks, alert and vines. Store permit cases intact in the armory and the pink technician kit in Brig Medical. Use medical freezers, storage shelves and spare department tables. Deploy the organics printer, recycle panels through a linked machine and fit an autolathe in shared Engineering storage when possible.
+Checked: Based on origin/playtest 2f106dac121. BYOND 516.1694 with -DCBT -DUNIT_TESTS, 0 errors and 4 existing test build warnings. 26 focused tests green on Delta, including RCF setup, Cargo delivery, shuttle route, holster, officer post, wound, blood freezer, vine, door and PDA tests. Minimal reported 26 green with three map-dependent early exits. Delta passed again with automatic hard-delete reference searches disabled for that run only. Normal Delta logged a retained ablative suit in an objective item handler. Map icons unchanged. No persistent test flags or BYOND pin changes.
+Not checked: Full suite on this branch. Live crowded boarding, departure during a door animation, a complete vine outbreak through delivery, the autolathe build and an extended crew round.
+Decisions: The Carwo Infanterie is the preferred missing rifle. The DeForest technician bag is pink. Alert raises the automatic weapon reserve from three to six. Vines can outrank rifles. Scythe requests roll once per minute with a 35 percent base plus sightings, capped at 90 percent. Crew retain the 30 second order window. Delta prefers (94,142) or (92,145) for the RCF and (131,177) for the printer. Workshop planning is map-independent and spends silo materials after research. It prefers open wall space and can clear a plain lighting rack into a tool locker. It does not require a specific rack on every map.
+Waiting on: Leadership's live Delta playtest. Watch the Phoenix doors on departure, an officer pursuing wildlife through a windoor, a wounded synth in Robotics and the first two supply cycles.
+Next: Compare real behavior and runtime logs with playtest 63 before merging. Build the branch locally in PowerShell.
+
+```powershell
+cd "C:\Users\Aeri\Desktop\GameDevelopmentGroup\SS13 Repos\Maverick"
+git fetch origin
+git switch amas/round63-fixes
+git pull --ff-only origin amas/round63-fixes
+.\BUILD.cmd
+```
+
 ## 2026-12-25 PR #179 Heat pump emissive states for its coils and power button
 Done: new `modular_~maverick/icons/obj/machines/heat_pump.dmi`, built by `tools/maverick_icons/heat_pump_emissive.py`. It copies the five colony fabricator heat pump states unchanged and adds `heat_pump-heat-emissive`, `-cool-emissive` and `-standby-emissive`. Each emissive frame is the pixels that differ from `heat_pump-off`: the coils and the power button. The machine and its wall frame use the new file through a var override (`modular_~maverick/code/modules/colony_fabricator/heat_pump_emissive.dm`). New unit test `heat_pump_emissive`.
 Checked: the script checks that the base states came through byte for byte. PR #179 CI is green. On the playtest CI run (a3a81f10), `amas_atmos_cold_room` and `heat_pump_emissive` pass with no missing emissive runtime. Before, the cold room test logged "non-existant icon_state heat_pump-standby-emissive".
