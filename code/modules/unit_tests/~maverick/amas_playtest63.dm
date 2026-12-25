@@ -64,7 +64,11 @@
 	qdel(arm)
 	TEST_ASSERT(brain.has_free_hand(), "An automaton with one empty hand left has no free hand.")
 	var/obj/item/held = allocate(/obj/item/toy/crayon/red)
-	TEST_ASSERT(body.put_in_hands(held), "The automaton could not hold anything in its last hand.")
+	var/last_hand
+	for(var/index in body.get_empty_held_indexes())
+		if(body.has_hand_for_held_index(index))
+			last_hand = index
+	TEST_ASSERT(last_hand && body.put_in_hand(held, last_hand, forced = TRUE), "The automaton could not hold anything in its last hand.")
 	TEST_ASSERT(!brain.has_free_hand(), "The empty slot of a lost arm counted as a free hand.")
 
 /// The brain sits in the chest, so a unit keeps going without its head, but not without its brain
