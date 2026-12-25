@@ -82,12 +82,12 @@
 		return
 	wear_security_belt()
 	give_gear(/obj/item/melee/baton/security/loaded)
+	pack_service_kit()
 	// The pistol first, so it takes the holster. The taser rides in the bag.
 	issue_sidearm()
 	spend_vouchers()
 	if(!locate(/obj/item/gun/energy) in body.get_all_contents())
 		give_gear(/obj/item/gun/energy/e_gun/advtaser)
-	pack_service_kit()
 
 /**
  * Officers wear a stocked security belt, the one every officer's locker holds: baton, cuffs, flash, pepper spray and a
