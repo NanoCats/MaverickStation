@@ -1,5 +1,6 @@
 import argparse
 import secrets
+import shutil # MAVERICK EDIT
 import subprocess
 from ..ezdb.paths import get_config_path, get_data_path, get_mariadb_bin_path, get_mariadb_daemon_path, get_mariadb_install_db_path
 from .step import Step
@@ -19,7 +20,7 @@ class InstallDatabase(Step):
         data_folder = get_data_path()
         if data_folder.exists():
             print("Deleting old data folder")
-            data_folder.rmdir()
+            shutil.rmtree(data_folder) # MAVERICK EDIT - rmdir fails on a non-empty folder
 
         password = create_password()
 
@@ -43,4 +44,5 @@ class InstallDatabase(Step):
             file.write(f"FEEDBACK_PASSWORD {password}\n")
             file.write("FEEDBACK_DATABASE tgstation\n")
             file.write("FEEDBACK_TABLEPREFIX\n")
+            file.write("ADDRESS 127.0.0.1\n") # MAVERICK EDIT - match the daemon's bind address
             file.write(f"DB_DAEMON {str(get_mariadb_daemon_path())}")

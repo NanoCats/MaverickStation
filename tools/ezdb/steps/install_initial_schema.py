@@ -1,5 +1,5 @@
 from contextlib import closing
-from ..ezdb.changes import get_current_version
+from ..ezdb.changes import get_code_version, get_current_version # MAVERICK EDIT
 from ..ezdb.config import read_config
 from ..ezdb.mysql import execute_sql, insert_new_schema_query, open_connection, start_daemon
 from ..ezdb.paths import get_initial_schema_path, get_modular_schema_path, get_bubber_schema_path
@@ -43,10 +43,12 @@ class InstallInitialSchema(Step):
         with open_connection() as connection:
             with closing(connection.cursor()) as cursor:
                 database = config["FEEDBACK_DATABASE"]
-                cursor.execute(f"CREATE DATABASE {database}")
+                cursor.execute(f"CREATE DATABASE IF NOT EXISTS {database}") # MAVERICK EDIT - a cancelled first run can leave it behind
                 cursor.execute(f"USE {database}")
 
-        (major_version, minor_version) = get_current_version()
+        # MAVERICK EDIT BEGIN - the schema files are newer than the changelog (Bubber bumps DB_MINOR_VERSION without an entry), so record the version the code expects
+        (major_version, minor_version) = max(get_current_version(), get_code_version())
+        # MAVERICK EDIT END
 
         with open(get_initial_schema_path(), 'r') as file:
             schema = file.read()

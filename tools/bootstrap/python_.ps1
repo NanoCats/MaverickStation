@@ -33,6 +33,8 @@ $Cache = "$Bootstrap/.cache"
 if ($Env:TG_BOOTSTRAP_CACHE) {
 	$Cache = $Env:TG_BOOTSTRAP_CACHE
 }
+# MAVERICK EDIT - keep pip's download cache next to the Python it serves, not in AppData
+$Env:PIP_CACHE_DIR = "$Cache/pip-cache"
 $PythonVersion = ExtractVersion -Path "$Bootstrap/../../dependencies.sh" -Key "PYTHON_VERSION"
 $PythonDir = "$Cache/python-$PythonVersion"
 $PythonExe = "$PythonDir/python.exe"

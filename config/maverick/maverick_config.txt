@@ -124,3 +124,7 @@ MAVERICK_DIRECTOR_COOLDOWN_MINUTES 6
 ## Shortest and longest gap in minutes between harmless background events (broken lights and the like).
 MAVERICK_DIRECTOR_AMBIENT_MIN_MINUTES 12
 MAVERICK_DIRECTOR_AMBIENT_MAX_MINUTES 20
+
+## Seconds the server waits at boot for the local database (Local MicroDB, see maverick/docs/hosting.md) to answer.
+## Only used when config/ezdb.txt sets DB_DAEMON.
+MAVERICK_DB_DAEMON_WAIT 30
