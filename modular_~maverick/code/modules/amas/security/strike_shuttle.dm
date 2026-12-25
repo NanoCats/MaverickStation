@@ -366,7 +366,10 @@
 		SSamas.tell_ghosts_team_sent(entry, team, brain_type, roles)
 		// A radio call from the shuttle in flight reaches nobody, so the team calls in once it is on the ground
 		if(state == AMAS_STRIKE_DOCKED)
+			// Already at the station: off the shuttle and onto the job, the way the first team got off when it docked
 			radio_arrival(team, entry, on_arrival)
+			for(var/mob/living/member as anything in team)
+				deploy_member(member)
 		else
 			arrivals += list(list(team, entry, on_arrival))
 	if(left_over)
@@ -463,16 +466,21 @@
 	for(var/list/arrival as anything in landed)
 		radio_arrival(arrival[1], arrival[2], arrival[3])
 	for(var/mob/living/member in crew_bodies())
-		var/datum/amas_brain/brain = SSamas.brain_of(member)
-		if(brain?.riding_shuttle == src)
-			member.buckled?.unbuckle_mob(member)
-			brain.wake_up()
-			brain.log_activity("Off the strike shuttle.")
-			// The search clock starts once the team is on the ground
-			var/datum/amas_brain/security/enforcer/enforcer = brain
-			var/datum/amas_wanted/entry = istype(enforcer) ? enforcer.get_target_entry() : null
-			if(entry)
-				entry.team_since = world.time
+		deploy_member(member)
+
+/// Unbuckles one member who came on this shuttle and sends them out
+/datum/amas_strike_shuttle/proc/deploy_member(mob/living/member)
+	var/datum/amas_brain/brain = SSamas.brain_of(member)
+	if(QDELETED(member) || brain?.riding_shuttle != src)
+		return
+	member.buckled?.unbuckle_mob(member)
+	brain.wake_up()
+	brain.log_activity("Off the strike shuttle.")
+	// The search clock starts once the team is on the ground
+	var/datum/amas_brain/security/enforcer/enforcer = brain
+	var/datum/amas_wanted/entry = istype(enforcer) ? enforcer.get_target_entry() : null
+	if(entry)
+		entry.team_since = world.time
 
 /// Whether the shuttle may go: everyone who can walk is aboard, or stragglers had their chance
 /datum/amas_strike_shuttle/proc/ready_to_leave()

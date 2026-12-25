@@ -455,7 +455,7 @@
 		supply_hold = "No free hand for [item]"
 		return FALSE
 	for(var/index in body.get_empty_held_indexes())
-		if(body.put_in_hand(item, index))
+		if(body.has_hand_for_held_index(index) && body.put_in_hand(item, index))
 			return TRUE
 	supply_hold = "Could not pick up [item]"
 	return FALSE

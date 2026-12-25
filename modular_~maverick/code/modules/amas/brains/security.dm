@@ -535,11 +535,29 @@
 /proc/amas_set_gun_mode(obj/item/gun/energy/gun, lethal)
 	if(length(gun.ammo_type) < 2)
 		return
+	var/wanted = amas_gun_mode_for(gun, lethal)
+	if(isnull(wanted))
+		return
 	for(var/attempt in 1 to length(gun.ammo_type))
-		var/obj/item/ammo_casing/energy/shot = gun.ammo_type[gun.select]
-		if(!!shot.harmful == !!lethal)
+		if(gun.select == wanted)
 			return
 		gun.select_fire(null)
+
+/**
+ * The setting to fire for lethal or less-lethal force, as an index into the gun's shots, or null if it has none.
+ * For less-lethal force a taser setting wins over a disabler one, so a hybrid taser puts someone down instead of only
+ * wearing them out.
+ */
+/proc/amas_gun_mode_for(obj/item/gun/energy/gun, lethal)
+	var/best
+	for(var/index in 1 to length(gun.ammo_type))
+		var/obj/item/ammo_casing/energy/shot = gun.ammo_type[index]
+		if(!!shot.harmful != !!lethal)
+			continue
+		if(!lethal && istype(shot, /obj/item/ammo_casing/energy/electrode))
+			return index
+		best ||= index
+	return best
 
 /proc/amas_in_cuffs(mob/living/carbon/person)
 	return istype(person) && !!person.handcuffed
@@ -631,6 +649,8 @@
  */
 /datum/amas_task/arrest/proc/suspect_dropped(mob/living/source, obj/item/item)
 	SIGNAL_HANDLER
+	if(!istype(item))
+		return
 	var/datum/amas_wanted/entry = entry_ref?.resolve()
 	if(entry)
 		entry.dropped_evidence[WEAKREF(item)] = TRUE
@@ -650,7 +670,8 @@
 		dropped |= entry.dropped_evidence
 	var/picked = 0
 	for(var/datum/weakref/item_ref as anything in dropped)
-		var/obj/item/item = item_ref.resolve()
+		// A note can outlive what it pointed at, or never have pointed at anything
+		var/obj/item/item = item_ref?.resolve()
 		if(QDELETED(item))
 			entry?.dropped_evidence -= item_ref
 			continue
@@ -946,6 +967,8 @@
 		sentence = "the permanent brig"
 	if(entry)
 		entry.jailed = TRUE
+		entry.jailed_at = world.time
+		entry.sentence_started = FALSE
 		entry.active = FALSE
 		entry.cell_timer_ref = timer ? WEAKREF(timer) : null
 		entry.hide_stars()

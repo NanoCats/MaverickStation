@@ -6,7 +6,7 @@
 	// Always show the real species name and lore in the examine panel. Automatons have no character prefs to fill them in.
 	lore_protected = TRUE
 	// Synth brain and synthetic parts, so the same reboot surgery that revives synths revives automatons
-	mutantbrain = /obj/item/organ/brain/synth
+	mutantbrain = /obj/item/organ/brain/synth/amas_automaton
 	// A synth liver and stomach, so automatons take synth chems like synths do. Size chems like succubus milk included.
 	mutantliver = /obj/item/organ/liver/synth
 	mutantstomach = /obj/item/organ/stomach/synth
@@ -29,6 +29,11 @@
 /datum/species/android/amas_automaton/New()
 	. = ..()
 	inherent_traits = inherent_traits + list(TRAIT_ADVANCEDTOOLUSER, TRAIT_LITERATE, TRAIT_CAN_STRIP) - list(TRAIT_LIVERLESS_METABOLISM, TRAIT_NOFIRE, TRAIT_RESISTHEAT, TRAIT_NOBLOOD, TRAIT_NO_UNDERWEAR, TRAIT_OVERDOSEIMMUNE)
+
+/// The synth brain sits in the chest, so losing the head leaves it running. Pulling the brain itself still ends the unit,
+/// like it would for anyone else: the synth brain drops the vital flag a normal brain has, and this puts it back.
+/obj/item/organ/brain/synth/amas_automaton
+	organ_flags = ORGAN_ROBOTIC | ORGAN_SYNTHETIC_FROM_SPECIES | ORGAN_VITAL
 
 // The head and torso match the advanced robotic limbs: dark plating with cyan lights that glow in the dark.
 /obj/item/bodypart/head/robot/android/amas_automaton

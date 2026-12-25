@@ -46,6 +46,11 @@
 	var/jailed = FALSE
 	/// The brig timer of their cell, if they are in one
 	var/datum/weakref/cell_timer_ref
+	/// When they were booked into the cell
+	var/jailed_at
+	/// Set once their cell timer has started. The officer starts it on the way out of the cell, so a stopped timer
+	/// before that is a sentence not begun, not one served.
+	var/sentence_started = FALSE
 	/// When they left the station's levels with stars on, or null while they are aboard
 	var/off_station_since
 	/// Where they were when the track-down clock last started
@@ -241,7 +246,17 @@
 /datum/amas_wanted/proc/check_sentence()
 	var/obj/machinery/status_display/door_timer/timer = cell_timer_ref?.resolve()
 	if(timer?.timing)
+		sentence_started = TRUE
 		return
+	if(timer && !sentence_started)
+		if(world.time < jailed_at + AMAS_SENTENCE_START_WINDOW)
+			return
+		// The officer never got to start it, say it was called away or killed in the cell: start it from the brig controls
+		log_game("AMAS: nobody started [timer.name] for [name]. Starting it now.")
+		timer.timer_start()
+		if(timer.timing)
+			sentence_started = TRUE
+			return
 	if(isnull(timer) && !cell_timer_ref)
 		// A permanent sentence only ends when security changes the record
 		var/datum/record/crew/record = get_record()

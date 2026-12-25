@@ -699,6 +699,8 @@
 #define AMAS_CELL_PLACE_TRIES 12
 /// How long a prisoner stays down after the cuffs come off in the cell, so they cannot follow the officer out
 #define AMAS_CELL_PIN_TIME (4 SECONDS)
+/// How long a booked prisoner's cell timer may sit unstarted before the core starts it. The officer starts it on the way out.
+#define AMAS_SENTENCE_START_WINDOW (1 MINUTES)
 /// How far from the suspect, or from us, an officer picks up what the suspect dropped during the arrest
 #define AMAS_EVIDENCE_RANGE 3
 /// How many tiles the trapped check walks before deciding the space is too big to be a trap

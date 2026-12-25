@@ -160,7 +160,7 @@
 
 /// Makes sure an automaton has a hand free, putting what it holds away in its bag or on its belt. Only drops something if it has nowhere to put it.
 /datum/amas_brain/proc/free_a_hand()
-	if(length(body.get_empty_held_indexes()))
+	if(has_free_hand())
 		return TRUE
 	var/mob/living/carbon/human/person = body
 	var/obj/item/pack = istype(person) ? person.back : null
@@ -175,6 +175,13 @@
 		if(keeps_in_hand(held))
 			continue
 		if(body.dropItemToGround(held))
+			return TRUE
+	return FALSE
+
+/// Whether we have an empty hand we can use. A lost or disabled arm leaves its hand slot empty, but nothing can go in it.
+/datum/amas_brain/proc/has_free_hand()
+	for(var/index in body.get_empty_held_indexes())
+		if(body.has_hand_for_held_index(index))
 			return TRUE
 	return FALSE
 

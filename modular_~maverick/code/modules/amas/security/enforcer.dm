@@ -378,7 +378,7 @@
 	var/datum/amas_brain/security/enforcer/enforcer = brain
 	var/obj/item/gun/medbeam/beam = module.device
 	if(!(beam in worker.held_items))
-		if(!length(worker.get_empty_held_indexes()))
+		if(!enforcer.has_free_hand())
 			for(var/obj/item/held in worker.held_items)
 				enforcer.stash(held)
 		if(!module.activate(worker))
