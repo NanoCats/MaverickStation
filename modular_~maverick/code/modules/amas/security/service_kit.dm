@@ -30,19 +30,45 @@
 		log_activity("Spent a [voucher.name].")
 		qdel(voucher)
 
-/// Issues the service pistol, loaded, with its spare magazines and a box of rounds
+/**
+ * Packs the kit so the bag keeps room for a gun the officer picks up and puts away later.
+ * The seclite clips onto the helmet, the way officers wear it. The outfit's pocket cuffs and flash make way for the
+ * spare magazines when the stocked belt already carries the same.
+ */
+/datum/amas_brain/security/proc/pack_service_kit()
+	var/mob/living/carbon/human/officer = body
+	var/obj/item/flashlight/seclite/light = locate() in officer.back
+	var/datum/component/seclite_attachable/mount = officer.head?.GetComponent(/datum/component/seclite_attachable)
+	if(light && mount && !mount.light)
+		mount.add_light(light, officer)
+	if(!officer.belt?.atom_storage)
+		return
+	for(var/obj/item/pocketed as anything in list(officer.l_store, officer.r_store))
+		if(isnull(pocketed) || !(locate(pocketed.type) in officer.belt))
+			continue
+		officer.temporarilyRemoveItemFromInventory(pocketed, force = TRUE)
+		qdel(pocketed)
+
+/// Issues the service pistol, loaded and holstered, with its spare magazines in the pockets and a box of rounds in the bag
 /datum/amas_brain/security/proc/issue_sidearm()
 	if(own_sidearm())
 		return
+	var/mob/living/carbon/human/officer = body
 	var/obj/item/gun/ballistic/sidearm = locate(AMAS_OFFICER_SIDEARM) in body.get_all_contents()
 	if(isnull(sidearm))
+		// The pistol takes the holster, where people can see it. A gun the outfit put there goes in the bag.
+		var/obj/item/holstered = officer.s_store
+		if(istype(holstered, /obj/item/gun))
+			officer.back?.atom_storage?.attempt_insert(holstered, body, messages = FALSE)
 		give_gear(AMAS_OFFICER_SIDEARM)
 		sidearm = locate(AMAS_OFFICER_SIDEARM) in body.get_all_contents()
 	if(isnull(sidearm))
 		return
 	sidearm_ref = WEAKREF(sidearm)
 	for(var/i in 1 to AMAS_OFFICER_SPARE_MAGAZINES)
-		stow_gear(new AMAS_OFFICER_SIDEARM_MAGAZINE(body))
+		var/obj/item/magazine = new AMAS_OFFICER_SIDEARM_MAGAZINE(body)
+		if(!officer.equip_to_slot_if_possible(magazine, ITEM_SLOT_LPOCKET, disable_warning = TRUE) && !officer.equip_to_slot_if_possible(magazine, ITEM_SLOT_RPOCKET, disable_warning = TRUE))
+			stow_gear(magazine)
 	stow_gear(new AMAS_OFFICER_AMMO_BOX(body))
 
 /// The service pistol we carry, or null

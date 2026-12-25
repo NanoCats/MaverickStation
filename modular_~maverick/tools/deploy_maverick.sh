@@ -16,3 +16,11 @@ do
 	mkdir -p $1/$configdir
 	cp -r $configdir/* $1/$configdir/
 done
+
+# Bubber keeps its cyborg skins under code/, which its own deploy step skips. AMAS units read their sheet's size from
+# disk for their status HUD, so the sheets ride along too.
+borg_sprites=modular_zubbers/code/modules/silicons/borgs/sprites
+if [ -d $borg_sprites ]; then
+	mkdir -p $1/$borg_sprites
+	cp -r $borg_sprites/* $1/$borg_sprites/
+fi
