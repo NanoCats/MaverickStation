@@ -11,4 +11,4 @@
  *
  * The short commit shows next to it, so a build that was never bumped still tells you which code it runs.
  */
-#define MAVERICK_VERSION "26.1-snapshot-69"
+#define MAVERICK_VERSION "26.1-snapshot-70"
