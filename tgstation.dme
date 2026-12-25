@@ -10936,6 +10936,7 @@
 #include "modular_~maverick\code\modules\clothing\spacesuit_cell_hud.dm"
 #include "modular_~maverick\code\modules\clothing\accessories\pride_pin.dm"
 #include "modular_~maverick\code\modules\clothing\suits\fashion_vest.dm"
+#include "modular_~maverick\code\modules\colony_fabricator\heat_pump_emissive.dm"
 #include "modular_~maverick\code\modules\colortron\colortron.dm"
 #include "modular_~maverick\code\modules\customization\custom_shading.dm"
 #include "modular_~maverick\code\modules\customization\genital_visibility.dm"
