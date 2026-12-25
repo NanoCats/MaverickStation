@@ -1242,6 +1242,60 @@
 			satchel_full = TRUE
 			return
 
+/// Only override a cycling pair that has a live docking connection to the mining shuttle.
+/// Leave the pump registered. Its undock handler secure-closes the external doors.
+/obj/machinery/door/airlock/proc/amas_miner_may_unbolt(mob/living/worker)
+	if(!iscyborg(worker) || worker.client || !istype(SSamas.brain_of(worker), /datum/amas_brain/mining))
+		return FALSE
+	if(!cycle_pump || !cycle_pump.is_operational || isnull(cycle_pump.docked_side_pressure) || !hasPower() || welded || seal)
+		return FALSE
+	var/obj/docking_port/mobile/shuttle = amas_mining_shuttle()
+	if(!shuttle || shuttle.mode != SHUTTLE_IDLE || shuttle.z != z || !(shuttle.getDockedId() in list(AMAS_MINING_HOME_DOCK, AMAS_MINING_AWAY_DOCK)))
+		return FALSE
+	if(!(src in cycle_pump.external_airlocks) && !(src in cycle_pump.internal_airlocks))
+		return FALSE
+	for(var/obj/machinery/door/airlock/outer as anything in cycle_pump.external_airlocks)
+		if(!outer.shuttledocked || (src in cycle_pump.external_airlocks && outer != src))
+			continue
+		for(var/obj/machinery/door/airlock/other in orange(2, outer))
+			if(other.shuttledocked && ((get_area(outer) in shuttle.shuttle_areas) != (get_area(other) in shuttle.shuttle_areas)))
+				return TRUE
+	return FALSE
+
+/obj/machinery/door/airlock/proc/amas_miner_open(mob/living/worker)
+	if(!density || !locked || operating || !amas_miner_may_unbolt(worker) || !allowed(worker) || worker.z != z || get_dist(worker, src) > 1)
+		return FALSE
+	// Never expose a pressurized chamber to a breached docking port.
+	if(cycle_pump.airlocks_animating || cycle_pump.on || cycle_pump.docked_side_pressure < HAZARD_LOW_PRESSURE)
+		return FALSE
+	var/turf/chamber = get_turf(cycle_pump)
+	if(!chamber || chamber.return_air()?.return_pressure() < HAZARD_LOW_PRESSURE)
+		return FALSE
+	unbolt()
+	INVOKE_ASYNC(src, PROC_REF(open), DEFAULT_DOOR_CHECKS, worker)
+	addtimer(CALLBACK(src, PROC_REF(amas_finish_boarding)), 3 SECONDS)
+	return TRUE
+
+/obj/machinery/door/airlock/proc/amas_finish_boarding()
+	if(!cycle_pump || welded || seal || (locked && density))
+		return
+	if(operating)
+		addtimer(CALLBACK(src, PROC_REF(amas_finish_boarding)), 1 SECONDS)
+		return
+	if(!density && isnull(cycle_pump.docked_side_pressure) && (src in cycle_pump.external_airlocks))
+		secure_close(TRUE)
+		return
+	if(locked)
+		return
+	if(!density)
+		close()
+	if(QDELETED(src) || !cycle_pump)
+		return
+	if(density)
+		bolt()
+	else
+		addtimer(CALLBACK(src, PROC_REF(amas_finish_boarding)), 2 SECONDS)
+
 #undef TRIP_OUTBOUND
 #undef TRIP_MINING
 #undef TRIP_INBOUND

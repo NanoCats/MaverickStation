@@ -185,7 +185,8 @@
 	if(elevator_mode && elevator_status == LIFT_PLATFORM_UNLOCKED)
 		open()
 
-	else if(allowed(user))
+	// MAVERICK EDIT - Windoor bumps normally omit the one-way exit test.
+	else if(allowed(user) || (unres_sides && isliving(user) && !user.client && SSamas.brain_of(user) && unrestricted_side(user) && !delayed_unres_open))
 		open_and_close()
 
 	else

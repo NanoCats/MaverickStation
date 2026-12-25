@@ -27,8 +27,13 @@
  * Units then walked into the weld over and over in maintenance. Paths now go around welded airlocks.
  */
 /obj/machinery/door/airlock/CanAStarPass(to_dir, datum/can_pass_info/pass_info)
-	if(density && welded)
+	if(density && (welded || (seal && amas_route_worker(pass_info))))
 		return FALSE
+	// Destination objects receive the direction back toward the tile being left.
+	if(density && !locked && (unres_sides & to_dir) && hasPower() && amas_route_worker(pass_info))
+		return TRUE
+	if(density && locked && cycle_pump && !pass_info.no_id && check_access_list(pass_info.access) && amas_miner_may_unbolt(amas_route_worker(pass_info)))
+		return TRUE
 	if(density && amas_cycles_for(pass_info))
 		return TRUE
 	return ..()
@@ -101,6 +106,12 @@
 	var/turf/next = next_step_towards(target)
 	if(isnull(next))
 		return FALSE
+	if(istype(src, /datum/amas_brain/mining) && iscyborg(body))
+		for(var/obj/machinery/door/airlock/door in next)
+			if(door.amas_miner_open(body))
+				return TRUE
+	if(request_route_door(target, next))
+		return TRUE
 	var/mob/living/blocker = locate(/mob/living) in next
 	if(blocker && blocker != body)
 		return get_past(blocker, next)
@@ -593,3 +604,85 @@
 			break
 	open_side_cache[REF(machine)] = list(result, world.time + AMAS_OPEN_SIDE_RECHECK)
 	return result
+
+/// Only autonomous crew use the additional route permissions.
+/proc/amas_route_worker(datum/can_pass_info/info)
+	var/mob/living/worker = info.requester_ref?.resolve()
+	if(isliving(worker) && !worker.client && SSamas.brain_of(worker))
+		return worker
+
+/datum/amas_brain
+	/// Keep a short watch on a blocked crossing, including doors opened by players.
+	var/datum/weakref/waiting_door
+	var/datum/weakref/waiting_target
+	var/door_retry_at = 0
+
+/datum/amas_brain/proc/request_route_door(atom/goal, turf/next)
+	if(!ishuman(body) || body.client || world.time < door_retry_at || !isturf(body.loc) || !goal || goal.z != body.z)
+		return FALSE
+	var/turf/here = body.loc
+	var/best_distance = abs(here.x - goal.x) + abs(here.y - goal.y)
+	var/obj/machinery/door/best
+	for(var/direction in GLOB.cardinals)
+		var/turf/step = get_step(here, direction)
+		if(!step || (next && next != step) || (!next && abs(step.x - goal.x) + abs(step.y - goal.y) >= best_distance))
+			continue
+		var/list/edge = amas_edge(here, step, direction)
+		if(!islist(edge))
+			continue
+		for(var/obj/machinery/door/door as anything in edge)
+			if(!door.density || door.operating || door.welded || !door.hasPower() || istype(door, /obj/machinery/door/window/brigdoor))
+				continue
+			if(!istype(door, /obj/machinery/door/window) && !istype(door, /obj/machinery/door/airlock))
+				continue
+			best = door
+			best_distance = abs(step.x - goal.x) + abs(step.y - goal.y)
+	if(!best)
+		return FALSE
+	var/obj/machinery/door/airlock/airlock = best
+	if(istype(airlock) && (airlock.locked || airlock.seal || airlock.isElectrified()))
+		return FALSE
+	waiting_door = WEAKREF(best)
+	waiting_target = WEAKREF(goal)
+	door_retry_at = world.time + 10 SECONDS
+	if(best.allowed(body) || best.unrestricted_side(body))
+		INVOKE_ASYNC(best, TYPE_PROC_REF(/atom, Bumped), body)
+	else if(!best.amas_route_assistance(body) || !SSamas.let_out(src, list(best), route_request = TRUE))
+		return FALSE
+	stop_moving()
+	hold_until = world.time + 3 SECONDS
+	return TRUE
+
+/datum/amas_brain/proc/check_route_door()
+	var/obj/machinery/door/door = waiting_door?.resolve()
+	var/atom/goal = waiting_target?.resolve()
+	if(door && goal && world.time <= door_retry_at && get_dist(body, door) <= 1 && body.z == door.z)
+		if(door.density)
+			return
+		unreachable -= REF(goal)
+		skip_until -= REF(goal)
+		unreachable_areas -= get_area(goal)
+		shut_room_entrances -= get_area(goal)
+		shut_room_recheck_at -= get_area(goal)
+		stranded_until = 0
+		give_ups_in_a_row = 0
+		hold_until = 0
+		wake_up()
+	waiting_door = null
+	waiting_target = null
+
+/// A shortcut request must respect access restrictions even when the worker is not trapped.
+/obj/machinery/door/proc/amas_route_assistance(mob/living/worker)
+	if(!worker || worker.client || worker.z != z || get_dist(worker, src) > 1 || amas_door_guards_room(src))
+		return FALSE
+	for(var/access in req_access)
+		if(!amas_door_access_lenient(access))
+			return FALSE
+	for(var/access in req_one_access)
+		if(!amas_door_access_lenient(access))
+			return FALSE
+	return TRUE
+
+/// A windoor occupies an edge. The caller knows whether we are leaving or entering its tile.
+/obj/machinery/door/window/proc/amas_free_exit(datum/can_pass_info/info, from_side)
+	return (unres_sides & from_side) && !delayed_unres_open && hasPower() && !welded && amas_route_worker(info)

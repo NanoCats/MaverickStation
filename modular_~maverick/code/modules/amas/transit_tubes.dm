@@ -105,6 +105,8 @@
 
 /// The walk to a target found no path. Tries a tube trip before counting it as a failure.
 /datum/amas_brain/proc/path_failed(atom/target)
+	if(request_route_door(target))
+		return
 	if(tube_trip)
 		var/obj/structure/transit_tube/station/board = tube_trip.board_ref.resolve()
 		// Could not even reach the station we meant to board at

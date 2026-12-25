@@ -334,6 +334,8 @@
 		update_appearance()
 
 /obj/machinery/door/airlock/bumpopen(mob/living/user)
+	if(locked && cycle_pump && iscyborg(user) && amas_miner_open(user)) // MAVERICK EDIT - docked mining shuttle
+		return TRUE
 	if(!hasPower())
 		return
 

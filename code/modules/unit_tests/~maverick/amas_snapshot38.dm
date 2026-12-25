@@ -57,6 +57,8 @@
 /datum/unit_test/amas_trapped_unit
 
 /datum/unit_test/amas_trapped_unit/Run()
+	var/obj/machinery/amas_ai_core/old_core = SSamas.ai_core
+	SSamas.ai_core = allocate(/obj/machinery/amas_ai_core, run_loc_floor_top_right)
 	var/turf/start = run_loc_floor_bottom_left
 	var/datum/amas_brain/generic/assistant = amas_test_responder(start, /datum/job/assistant, /datum/amas_brain/generic)
 	allocated += assistant.body
@@ -80,6 +82,7 @@
 	assistant.give_ups_in_a_row = 3
 	assistant.stranded_until = world.time + 5 MINUTES
 	SSamas.open_for_trapped(WEAKREF(door), WEAKREF(assistant))
+	SSamas.ai_core = old_core
 	TEST_ASSERT_EQUAL(assistant.stranded_until, 0, "The unit kept waiting after its door was opened.")
 	TEST_ASSERT_EQUAL(assistant.give_ups_in_a_row, 0, "The unit remembered its failed routes after its door was opened.")
 

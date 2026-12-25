@@ -245,6 +245,11 @@
 			continue
 		if(!border.density && border.can_astar_pass == CANASTARPASS_DENSITY)
 			continue
+		// MAVERICK EDIT - An unrestricted windoor exit from its own tile.
+		if(istype(border, /obj/machinery/door/window))
+			var/obj/machinery/door/window/source_door = border
+			if(source_door.amas_free_exit(pass_info, REVERSE_DIR(actual_dir)))
+				continue
 		if(!border.CanAStarPass(actual_dir, pass_info))
 			return TRUE
 
@@ -254,6 +259,11 @@
 		// This is an optimization because of the massive call count of this code
 		if(!iter_object.density && iter_object.can_astar_pass == CANASTARPASS_DENSITY)
 			continue
+		// MAVERICK EDIT - The same crossing from the opposite side.
+		if(istype(iter_object, /obj/machinery/door/window))
+			var/obj/machinery/door/window/destination_door = iter_object
+			if(destination_door.amas_free_exit(pass_info, reverse_dir))
+				continue
 		if(!iter_object.CanAStarPass(reverse_dir, pass_info))
 			return TRUE
 	return FALSE

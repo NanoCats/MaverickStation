@@ -106,7 +106,7 @@
  * - not a door into the armory, the AI upload, the vault or any other room the core guards;
  * - not a door with vacuum on the far side.
  */
-/datum/controller/subsystem/amas/proc/let_out(datum/amas_brain/brain, list/exits)
+/datum/controller/subsystem/amas/proc/let_out(datum/amas_brain/brain, list/exits, recheck = FALSE, route_request = FALSE)
 	var/mob/living/unit = brain.body
 	if(!core_online() || player_ai_on_duty() || stars_on(unit) > 0)
 		return FALSE
@@ -122,34 +122,44 @@
 		if(istype(door, /obj/machinery/door/window/brigdoor))
 			continue
 		var/obj/machinery/door/airlock/airlock = door
-		if(istype(airlock) && (airlock.locked || airlock.aiControlDisabled != AI_WIRE_NORMAL))
+		if(istype(airlock) && (airlock.locked || airlock.seal || airlock.isElectrified() || airlock.aiControlDisabled != AI_WIRE_NORMAL))
 			continue
 		if(amas_door_guards_room(door))
 			continue
 		var/turf/far_side = get_step(door, get_dir(unit, door))
+		if(istype(door, /obj/machinery/door/window))
+			far_side = get_turf(unit) == get_turf(door) ? get_step(door, door.dir) : get_turf(door)
 		if(isnull(far_side) || !amas_breach_opens_nothing(far_side))
 			continue
 		if(isnull(best) || get_dist(unit, door) < get_dist(unit, best))
 			best = door
 	if(isnull(best))
 		return FALSE
-	addtimer(CALLBACK(src, PROC_REF(open_for_trapped), WEAKREF(best), WEAKREF(brain)), rand(1 SECONDS, 3 SECONDS))
+	if(recheck)
+		return TRUE
+	addtimer(CALLBACK(src, PROC_REF(open_for_trapped), WEAKREF(best), WEAKREF(brain), route_request), rand(1 SECONDS, 3 SECONDS))
 	return TRUE
 
-/datum/controller/subsystem/amas/proc/open_for_trapped(datum/weakref/door_ref, datum/weakref/brain_ref)
+/datum/controller/subsystem/amas/proc/open_for_trapped(datum/weakref/door_ref, datum/weakref/brain_ref, route_request = FALSE)
 	var/obj/machinery/door/door = door_ref?.resolve()
 	var/datum/amas_brain/brain = brain_ref?.resolve()
 	if(QDELETED(door) || QDELETED(brain) || QDELETED(brain.body) || !door.density)
 		return
-	var/obj/machinery/door/airlock/airlock = door
-	// Bolted since we asked: someone locked it down, so it stays shut
-	if(istype(airlock) && airlock.locked)
+	if(!brain.can_work() || !let_out(brain, list(door), recheck = TRUE))
 		return
-	INVOKE_ASYNC(door, TYPE_PROC_REF(/obj/machinery/door, open))
+	if(route_request && (brain.waiting_door?.resolve() != door || !brain.waiting_target?.resolve() || !door.amas_route_assistance(brain.body)))
+		return
+	var/obj/machinery/door/window/window = door
+	if(istype(window))
+		INVOKE_ASYNC(window, TYPE_PROC_REF(/obj/machinery/door/window, open_and_close))
+	else
+		INVOKE_ASYNC(door, TYPE_PROC_REF(/obj/machinery/door, open))
 	playsound(door, 'sound/machines/ping.ogg', 50, FALSE, SILENCED_SOUND_EXTRARANGE, ignore_walls = FALSE)
 	door.say("Opening for [brain.body.name].", forced = "AMAS let out")
-	log_game("AMAS: the core opened [door] at [AREACOORD(door)] for [key_name(brain.body)], who was shut in.")
+	log_game("AMAS: the core opened [door] at [AREACOORD(door)] for [key_name(brain.body)], [route_request ? "route request" : "trapped"].")
 	brain.log_activity("The AI core opened [door] for me.")
+	if(route_request)
+		return // check_route_door clears only the affected destination once the door opens.
 	// Forget the failed routes, which all ran into that door, and walk out
 	brain.unreachable.Cut()
 	brain.skip_until.Cut()
