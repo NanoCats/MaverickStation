@@ -424,7 +424,7 @@
 		TEST_ASSERT(istype(unit.model, model_path), "Factory skin replaced the job module.")
 		TEST_ASSERT(unit.icon_state in icon_states(unit.icon), "Invisible [model_path] chassis.")
 		if(model_path == /obj/item/robot_model/sci)
-			TEST_ASSERT_EQUAL(unit.model.cyborg_base_icon, "robot", "Unexpected Science chassis.")
+			TEST_ASSERT_EQUAL(unit.model.cyborg_base_icon, "haydeesci", "AMAS Science did not get the Haydee chassis.")
 		else
 			TEST_ASSERT(unit.model.cyborg_base_icon in list("janitor", "zoomba_jani"), "Unexpected Janitor chassis.")
 

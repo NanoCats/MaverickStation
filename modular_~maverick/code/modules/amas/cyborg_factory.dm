@@ -177,12 +177,8 @@ GLOBAL_LIST_EMPTY(cyborg_factory_fallbacks)
 	else if(istype(model, /obj/item/robot_model/janitor))
 		choices = list("Default", "Zoomba")
 	else if(istype(model, /obj/item/robot_model/sci))
-		// Use the standard station chassis with the research module.
-		model.cyborg_icon_override = initial(unit.icon)
-		model.cyborg_base_icon = "robot"
-		model.special_light_key = null
-		unit.update_icons()
-		return
+		// Bubber's Haydee chassis with the research module
+		choices = list("Haydee")
 	else
 		return
 	while(length(choices))
