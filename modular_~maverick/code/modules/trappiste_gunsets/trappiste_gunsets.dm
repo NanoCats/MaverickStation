@@ -1,6 +1,6 @@
 /// Trappiste's vibrant factory yellow on the body, as on Skyrat's yellow Trappiste case. The latches are a
 /// darker red than that case's, and the five squares on the lid keep its red.
-#define TRAPPISTE_COMPACT_COLORS "#DEB63D#8A2030#A52C37"
+#define TRAPPISTE_COMPACT_COLORS "#DEB63D#35373E#A52C37"
 
 // Trappiste Fabriek's two .35 Sol handguns, the Wespe pistol and the Eland revolver, back on the order
 // console. Bubber took them off it along with most Sol weapons. They ship the way Carwo's and Szot's
