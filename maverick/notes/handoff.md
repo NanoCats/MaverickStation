@@ -14,6 +14,14 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-25 PR #179 Heat pump emissive states for its coils and power button
+Done: new `modular_~maverick/icons/obj/machines/heat_pump.dmi`, built by `tools/maverick_icons/heat_pump_emissive.py`. It copies the five colony fabricator heat pump states unchanged and adds `heat_pump-heat-emissive`, `-cool-emissive` and `-standby-emissive`. Each emissive frame is the pixels that differ from `heat_pump-off`: the coils and the power button. The machine and its wall frame use the new file through a var override (`modular_~maverick/code/modules/colony_fabricator/heat_pump_emissive.dm`). New unit test `heat_pump_emissive`.
+Checked: the script checks that the base states came through byte for byte. PR #179 CI is green. On the playtest CI run (a3a81f10), `amas_atmos_cold_room` and `heat_pump_emissive` pass with no missing emissive runtime. Before, the cold room test logged "non-existant icon_state heat_pump-standby-emissive".
+Not checked: the glow in game. No local compile (no BYOND in the container); CI compiled it.
+Decisions: leadership picked orange over red for heat (2026-12-25): the heat frames' three red shades are hue rotated 33 degrees in our copy, since an emissive only carries alpha and glows in the sprite's colour. Masks keep the lit pixels' own colours at full alpha. Off and open get no emissive (the code never asks for one). Standby glows only on the button blink frame. A copy of the art in our folder instead of editing the upstream dmi, so syncs do not conflict; rerun the script if upstream art changes.
+Waiting on: playtest (snapshot 60 or later).
+Next: none.
+
 ## 2026-12-13 lone-op-respawn-fixes Run 4 fixes: nukie base atmos, held item runtime, respawn after round end, stale species config
 Done: lazy templates (the nuke ops base) now set up turf air before the machines and mobs on them, and hold new atmos machines until the template is built, which stops the burst of null air runtimes when the base loads. Mobs that lose their AI controller no longer runtime in the held item element. Respawn says "Sorry, the round is over! Maybe next time." once the round has ended. Teshari, Vox, Shadekin and Cursekin are commented out of ROUNDSTART_RACES, since Angle Grinder cuts them.
 Checked: unit tests `lazy_template_atmos_hold` and `protean_nukie_suit` pass in CI. The protean test equips the full lone op kit (minus uplink, implants and base load) and the suit comes out switched on, sealed, nukie skin, with the jetpack. So the run 4 suit failure did not reproduce in tests.
