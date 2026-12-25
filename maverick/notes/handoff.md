@@ -14,6 +14,14 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-25 PR #179 Heat pump emissive states for its coils and power button
+Done: new `modular_~maverick/icons/obj/machines/heat_pump.dmi`, built by `tools/maverick_icons/heat_pump_emissive.py`. It copies the five colony fabricator heat pump states unchanged and adds `heat_pump-heat-emissive`, `-cool-emissive` and `-standby-emissive`. Each emissive frame is the pixels that differ from `heat_pump-off`: the coils and the power button. The machine and its wall frame use the new file through a var override (`modular_~maverick/code/modules/colony_fabricator/heat_pump_emissive.dm`). New unit test `heat_pump_emissive`.
+Checked: the script checks that the base states came through byte for byte. PR #179 CI is green. On the playtest CI run (a3a81f10), `amas_atmos_cold_room` and `heat_pump_emissive` pass with no missing emissive runtime. Before, the cold room test logged "non-existant icon_state heat_pump-standby-emissive".
+Not checked: the glow in game. No local compile (no BYOND in the container); CI compiled it.
+Decisions: leadership picked orange over red for heat (2026-12-25): the heat frames' three red shades are hue rotated 33 degrees in our copy, since an emissive only carries alpha and glows in the sprite's colour. Masks keep the lit pixels' own colours at full alpha. Off and open get no emissive (the code never asks for one). Standby glows only on the button blink frame. A copy of the art in our folder instead of editing the upstream dmi, so syncs do not conflict; rerun the script if upstream art changes.
+Waiting on: playtest (snapshot 60 or later).
+Next: none.
+
 ## playtest | Snapshot 58 after the Delta test
 Done: Register rod impacts with hull repair. Keep incomplete hull orders open. Recheck room and firelock safety before an AMAS alarm reset. Group rods with meteor waves under the existing Smart Reactive weight and 45-minute cooldown.
 Done: Limit RCF sites to Engineering, its lobby and shared storage. Store other delivered flat packs. Refresh Trappiste overlays on spawn and repaint. Use the basic Science chassis and Default or Zoomba for Janitors. Retract the atmos technician's suit after ten seconds of safe conditions.
