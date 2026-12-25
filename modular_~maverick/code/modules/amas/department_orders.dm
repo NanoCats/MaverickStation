@@ -848,6 +848,7 @@
 		if(chest.opened || chest.locked || chest.pulledby || length(chest.contents) >= chest.storage_capacity || !chest.insertion_allowed(carried))
 			return
 		chest.set_anchored(TRUE)
+		SSamas.unsecured_blood_banks -= chest
 		if(iscyborg(worker))
 			chest.insert(carried)
 		else

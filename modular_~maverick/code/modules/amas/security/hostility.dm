@@ -579,6 +579,11 @@
 	var/mob/living/creature = target
 	if(get_dist(worker, creature) <= 1 || !(creature in view(AMAS_WITNESS_RANGE, worker)))
 		return FALSE
+	// A glass door allows sight. Save the attack budget until the shot can reach the animal.
+	for(var/turf/spot as anything in get_line(worker, creature))
+		for(var/obj/machinery/door/door in spot)
+			if(door.density)
+				return FALSE
 	if(officer.shoot_at(creature, TRUE))
 		attacks++
 	return FALSE

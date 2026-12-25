@@ -327,6 +327,7 @@
 	work_time = 3 SECONDS
 	var/turf/site
 	var/obj/structure/closet/toolcloset/locker
+	var/obj/structure/rack/lighting_rack
 	var/obj/item/carried
 	/// Frame, cable, three matter bins, servo, glass sheet and board.
 	var/static/list/cost = list(
@@ -363,8 +364,12 @@
 		if(!rack || gear.pulledby || gear.anchored || !(istype(gear, /obj/item/lightreplacer) || istype(gear, /obj/item/storage/box/lights)))
 			return FALSE
 		count++
+	if(target && rack != lighting_rack)
+		return FALSE
 	if(!rack)
-		return TRUE
+		return !carried
+	if(!count && !target)
+		return FALSE
 	if(QDELETED(locker) || locker.opened || locker.locked || locker.pulledby || get_area(locker) != get_area(spot))
 		return FALSE
 	return length(locker.contents) + count + !!carried + 1 <= locker.storage_capacity
@@ -388,7 +393,8 @@
 			if(!valid_site(spot))
 				continue
 			site = spot
-			if(!(locate(/obj/structure/rack) in spot))
+			lighting_rack = locate() in spot
+			if(!lighting_rack)
 				break
 		if(site)
 			target = site
@@ -449,4 +455,5 @@
 			worker.dropItemToGround(carried)
 	carried = null
 	locker = null
+	lighting_rack = null
 	site = null

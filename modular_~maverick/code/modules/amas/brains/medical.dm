@@ -10,6 +10,7 @@
 	task_types = list(
 		/datum/amas_task/treat_patient,
 		/datum/amas_task/treat_patient/sensors,
+		/datum/amas_task/secure_blood_bank,
 		/datum/amas_task/patrol,
 	)
 
@@ -20,6 +21,7 @@
 		/datum/amas_task/recharge,
 		/datum/amas_task/treat_patient,
 		/datum/amas_task/treat_patient/sensors,
+		/datum/amas_task/secure_blood_bank,
 		/datum/amas_task/patrol,
 	)
 
@@ -677,3 +679,33 @@
 		else if(amas_has_crew_monitor(src) && amas_sensors_show_location(person, body))
 			result += person
 	return result
+
+/// Do this once, after patients. Do not undo a player's later decision to move a chest.
+/datum/controller/subsystem/amas
+	var/list/unsecured_blood_banks = list()
+
+/obj/structure/closet/crate/freezer/blood/Initialize(mapload)
+	. = ..()
+	if(mapload && !anchored && istype(get_area(src), /area/station/medical) && !istype(get_area(src), /area/station/medical/virology))
+		SSamas.unsecured_blood_banks[src] = loc
+
+/obj/structure/closet/crate/freezer/blood/Destroy()
+	SSamas?.unsecured_blood_banks?.Remove(src)
+	return ..()
+
+/datum/amas_task/secure_blood_bank
+	name = "Securing the blood freezer"
+	work_time = 3 SECONDS
+
+/datum/amas_task/secure_blood_bank/get_candidates()
+	return SSamas.unsecured_blood_banks
+
+/datum/amas_task/secure_blood_bank/needs_job(obj/structure/closet/crate/freezer/blood/chest)
+	return !chest.anchored && !chest.pulledby && !chest.opened && chest.loc == SSamas.unsecured_blood_banks[chest] && !(locate(/mob/living) in chest)
+
+/datum/amas_task/secure_blood_bank/do_job(mob/living/worker)
+	var/obj/structure/closet/crate/freezer/blood/chest = target
+	if(still_needed() && worker.Adjacent(chest))
+		chest.set_anchored(TRUE)
+		SSamas.unsecured_blood_banks -= chest
+		brain.log_activity("Anchored the blood freezer in [get_area_name(chest, TRUE)].")
