@@ -394,6 +394,13 @@
 	"threat_attack_changeling" = list(
 		"CHANGELING IN %PLACE%! IT'S GOT A BLADE!", "IT'S NOT HUMAN! %PLACE%! HELP!", "THE CHANGELING'S ON ME! %PLACE%!",
 	),
+	"threat_spot_nightmare" = list(
+		"Something in the dark! It's eating the lights!", "Its arm is a blade made of shadow! NIGHTMARE!",
+		"The lights just went out... there's something there!", "Nightmare! Get the lights back on!",
+	),
+	"threat_attack_nightmare" = list(
+		"NIGHTMARE IN %PLACE%! I CAN'T SEE IT!", "IT CAME OUT OF THE DARK! %PLACE%! HELP!", "THE SHADOW THING'S ON ME! %PLACE%!",
+	),
 	"threat_spot_cultist" = list(
 		"Cultist! Red robes, glowing sword!", "Blood cult! Somebody get the chaplain!", "Cultist! Security! Chaplain!",
 		"Oh no, the blood cult's here!",

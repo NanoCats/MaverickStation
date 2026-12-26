@@ -1015,3 +1015,36 @@
 #define AMAS_CAPTAIN_REST_MAX (3 MINUTES)
 /// Living players and AMAS units needed before the nuclear disk can count as unsecured
 #define MAVERICK_NUKE_DISK_MIN_POP 10
+
+// PVE antagonists: AI-run stand-ins for antagonist roles nobody took
+/// How long a PVE antagonist holds a grudge against someone who attacked it
+#define AMAS_PVE_GRUDGE_TIME (2 MINUTES)
+/// How often a PVE antagonist looks around for a foe
+#define AMAS_PVE_SCAN_INTERVAL (1 SECONDS)
+/// How long a PVE antagonist keeps hunting a foe it lost sight of
+#define AMAS_PVE_LOSE_TRACK_TIME (20 SECONDS)
+/// How long the PVE lone operative takes at the terminal to arm it
+#define AMAS_PVE_NUKE_ARM_TIME (8 SECONDS)
+/// How long an AMAS officer takes at the terminal to disarm it
+#define AMAS_PVE_NUKE_DISARM_TIME (12 SECONDS)
+/// The countdown the PVE lone operative sets, in seconds: long enough for security to get there and fight for it
+#define AMAS_PVE_NUKE_TIMER_MIN 180
+#define AMAS_PVE_NUKE_TIMER_MAX 300
+/// How often the PVE changeling checks whether it needs a power: fleshmend, adrenaline, biodegrade or the shriek
+#define AMAS_PVE_CHANGELING_POWER_INTERVAL (2 SECONDS)
+/// The PVE changeling mends its flesh below this share of its health
+#define AMAS_PVE_CHANGELING_MEND_HEALTH 0.6
+/// The PVE changeling shrieks when this many foes are on top of it
+#define AMAS_PVE_CHANGELING_SHRIEK_CROWD 2
+/// How long the PVE changeling takes to absorb someone
+#define AMAS_PVE_CHANGELING_ABSORB_TIME (15 SECONDS)
+/// Husk source for a body with no genes drained by the PVE changeling, which Bubber's zombie hook cannot infect
+#define AMAS_PVE_CHANGELING_DRAIN "pve_changeling_drain"
+/// How close someone in the dark has to come before the PVE nightmare goes for them
+#define AMAS_PVE_NIGHTMARE_AMBUSH_RANGE 4
+/// How far the PVE nightmare looks for lights to put out
+#define AMAS_PVE_NIGHTMARE_LIGHT_RANGE 7
+/// Below this share of its health, a PVE nightmare in the light falls back into the dark
+#define AMAS_PVE_NIGHTMARE_RETREAT_HEALTH 0.6
+/// It comes out of the dark again once it is back above this share
+#define AMAS_PVE_NIGHTMARE_HEALED_HEALTH 0.9
