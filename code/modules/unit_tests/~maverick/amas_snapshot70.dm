@@ -322,7 +322,7 @@
 	TEST_ASSERT(medic.skip_until[REF(patient)] > world.time, "Treating a patient who never healed was not caught as a loop.")
 	qdel(task)
 
-/// Note 26: a cargo borg does not run from a clown bug. A person still steps back from one, and a borg still from real wildlife.
+/// Note 26: a cargo borg does not run from a clown bug, and nobody runs from a goldgrub. A person still steps back from a clown bug, and a borg still from real wildlife.
 /datum/unit_test/amas_snap70/weak_pest
 
 /datum/unit_test/amas_snap70/weak_pest/Run()
@@ -337,3 +337,6 @@
 	allocated += person.body
 	person.paused = TRUE
 	TEST_ASSERT(!person.shrugs_off(pest), "A person shrugged off a clown bug that knocks people down.")
+	var/mob/living/basic/mining/goldgrub/grub = allocate(/mob/living/basic/mining/goldgrub, tile(3, 2))
+	TEST_ASSERT(person.shrugs_off(grub), "A person treated a goldgrub, which cannot bite, as worth running from.")
+	TEST_ASSERT(borg_brain.shrugs_off(grub), "A cyborg treated a goldgrub as worth running from.")

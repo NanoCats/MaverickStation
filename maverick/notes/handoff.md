@@ -14,6 +14,20 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-26 claude/project-thread-g8uq73 | AMAS fixes from the snapshot 70 round (playtest snapshot 71)
+Done: Root-cause fixes for leadership's 36 notes from the snapshot 70 Delta round (notes 1 to 17, 19, 21 to 35). Checklist: maverick/playtest/playtest-snapshot-71.md in the Claude project files.
+Done: Stuck units. Transit tube trips only when the target is on another island (BFS in transit_tubes.dm), which stopped engineers looping to the AI satellite. The core lets trapped units out toward a public hallway and gives them a walk_out task (trapped.dm). Supply shuttle spots skip space (cargo_deliveries.dm). Units ask an idle or often-met unit to step aside instead of circling it (pathing.dm). Path planning counts airlocks the core would open.
+Done: Security. Trespass follows a person between restricted rooms. The core opens a way out after a warning or fine. Officers baton and then cuff (no more pin down), punch with no baton, open lockers a suspect hid in, and borgs leave evidence where it lies. New security/sightings.dm: witnesses radio in sightings of 3+ star fugitives, and peacekeeper borgs watch wanted people. Perma booking takes sec HUDs and issues a prisoner ID (TG prisoners have no PDA).
+Done: Fire, repair, medical, evac. Only clear shots and sprays (amas_clear_shot in skill.dm). Fire alarms reset only once the tripped firelocks are clear, with growing rests on re-trips. Atmos suits come off by local air. New engineering_floors.dm fixes broken and burnt tiles. New flashlights.dm. Paramedics get Robotics access, automatons in soft crit get fetched, and repeat treatment that heals is not a loop. Evac standing spots avoid doors, and units wander CentCom after evac.
+Done: Cyborgs ignore weak pests (clown bugs), and nobody runs from creatures with no attack (goldgrubs). Hazard reports an officer cannot reach rest before a retry.
+Done: New soak harness. tools/maverick/amas_soak.sh [map] [minutes] runs an unattended round (AMAS_SOAK build, amas_soak.dm) with blasts, a plasma fire and broken lights, and writes data/amas_soak.txt.
+Checked: Delta soaks, 20 minutes each. Snapshot 70 code: 1 of 23 units stuck. With the fixes: 0 of 25 and 0 of 22 stuck, 0 runtimes. Full AMAS unit suite on runtimestation_minimal passes. New tests in amas_snapshot70.dm. Grep checks and ticked file enforcement pass.
+Not checked: dreamchecker (CI runs it). The fixes on a live round with a player.
+Decisions: MAVERICK_AMAS_COMBAT_TELEMETRY and MAVERICK_AMAS_INTERACTION_TELEMETRY are on by default in maverick_config.txt. Peacekeepers follow at 4 tiles. Sightings need 3 stars, 20 seconds unseen, 90 seconds between calls.
+Codex: this touches transit_tubes.dm and trapped.dm, near your uncommitted satellite route planner and trapped-worker recovery. Compare before you commit yours.
+Waiting on: leadership's playtest of snapshot 71.
+Next: Notes 27b (security space suits), 28b (atmos tracing the fault location) and 32 (borg facing east) are open.
+
 ## 2026-12-25 claude/codex-round63-pickup | Codex's uncommitted playtest 63 security fixes, redone
 Done: Codex ran out of usage before committing its round 63 security work. This redoes the approved part on top of amas/round63-fixes, with amas/firelock-crossings merged in. Codex, compare this with anything left in your workspace before redoing it.
 Done: A booked prisoner's sentence starts when the cell timer does. A stopped timer before that is not a served sentence (AMAS marked Aeri's six-minute sentence served after 1.47 seconds, while the officer was still in the cell; the clown did serve the full six minutes). If nobody starts the timer within AMAS_SENTENCE_START_WINDOW (1 minute), the core starts it. wanted.dm: jailed_at, sentence_started, check_sentence.

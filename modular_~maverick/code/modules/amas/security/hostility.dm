@@ -525,13 +525,24 @@
 	return FALSE
 
 /**
- * Whether a creature is too weak to bother this body. A cyborg's plating takes a small critter's bites in stride.
+ * Whether a creature is too weak to bother this body. Something with no bite and no ranged attack, like a goldgrub,
+ * bothers nobody. A cyborg's plating also takes a small critter's bites in stride.
  * Round 70: a cargo borg ran from a clown bug, a 10 health pest that only knocks down people, 44 times.
+ * The soak after: a miner borg kept running from goldgrubs onto lava it could not reach.
  */
 /datum/amas_brain/proc/shrugs_off(mob/living/creature)
-	if(!iscyborg(body) || amas_monster_of(creature))
+	if(amas_monster_of(creature) || amas_has_ranged_attack(creature))
 		return FALSE
-	return creature.melee_damage_upper < AMAS_HAZARD_MIN_BITE && creature.maxHealth <= AMAS_HAZARD_MIN_BITE * 5
+	if(creature.melee_damage_upper <= 0)
+		return TRUE
+	return iscyborg(body) && creature.melee_damage_upper < AMAS_HAZARD_MIN_BITE
+
+/// Whether a creature can hurt someone from a distance: spits, shoots or fires beams
+/proc/amas_has_ranged_attack(mob/living/creature)
+	if(creature.GetComponent(/datum/component/ranged_attacks))
+		return TRUE
+	var/mob/living/simple_animal/hostile/old_style = creature
+	return istype(old_style) && old_style.ranged
 
 /// The closest dangerous creature we can see within range, or null. Getting out of the way passes over ones too weak to bother us.
 /datum/amas_brain/proc/closest_dangerous_wildlife(range = AMAS_WITNESS_RANGE, ignore_weak = FALSE)
