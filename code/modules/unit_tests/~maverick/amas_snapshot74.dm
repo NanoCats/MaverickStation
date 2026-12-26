@@ -68,3 +68,16 @@
 	guard.current_task = new /datum/amas_task/patrol(guard)
 	TEST_ASSERT(!door.amas_route_access_ok(guard.body), "The core would open a door for a unit that is only walking a patrol.")
 	QDEL_NULL(guard.current_task)
+
+/// The wanted stars sit over the head of a tall, short or lying body, not across its chest
+/datum/unit_test/amas_snap74/star_height
+
+/datum/unit_test/amas_snap74/star_height/Run()
+	var/mob/living/carbon/human/consistent/person = allocate(/mob/living/carbon/human/consistent, tile(1, 1))
+	var/normal = amas_marker_height(person)
+	person.transform = matrix().Scale(1.25)
+	var/tall = amas_marker_height(person)
+	TEST_ASSERT(tall > normal, "A tall body did not get its stars higher ([tall] against [normal]).")
+	person.transform = matrix()
+	person.set_body_position(LYING_DOWN)
+	TEST_ASSERT(amas_marker_height(person) < normal, "A body lying down kept its stars at standing height.")

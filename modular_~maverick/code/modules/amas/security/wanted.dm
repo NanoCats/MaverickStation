@@ -387,7 +387,8 @@
  */
 /datum/amas_wanted/proc/update_observer_marker(mob/living/person)
 	var/state = locked_on ? "red" : (active && in_pursuit() ? "white" : "grey")
-	var/new_key = (person && active && stars) ? "[REF(person)]-[stars]-[state]" : null
+	var/height = person ? amas_marker_height(person) : 0
+	var/new_key = (person && active && stars) ? "[REF(person)]-[stars]-[state]-[height]" : null
 	if(new_key == observer_marker_key)
 		return
 	var/mob/living/old_person = observer_marked_ref?.resolve()
@@ -408,7 +409,7 @@
 		marker.add_overlay(star)
 	// The star sits in the top half of its icon, so halving it leaves its middle 20 pixels up the icon. This puts the row just over
 	// the head and the health bar, not a tile above it (Aeri).
-	marker.pixel_z = 20
+	marker.pixel_z = height
 	marker.appearance_flags = RESET_COLOR | RESET_ALPHA | RESET_TRANSFORM | KEEP_APART
 	// Never part of what you click on: the stars sit over the person, and must not catch a click meant for them
 	marker.mouse_opacity = MOUSE_OPACITY_TRANSPARENT
@@ -417,6 +418,19 @@
 	person.add_alt_appearance(/datum/atom_hud/alternate_appearance/basic/observers, AMAS_OBSERVER_MARKER_KEY, marker, NONE)
 	observer_marked_ref = WEAKREF(person)
 	observer_marker_image = marker
+
+/**
+ * How far up the person's tile the stars go, so they sit over the head whatever the body looks like. The stars ignore
+ * the person's own scaling, so a tall or short body, or one lying down, needs its own height. Snapshot 74: the stars
+ * sat across a tall unit's chest.
+ */
+/proc/amas_marker_height(mob/living/person)
+	var/matrix/shape = person.transform
+	// The height a body is drawn at, from its transform: a scaled body scales it, a body lying on its side is short
+	var/scale = shape ? sqrt(shape.b ** 2 + shape.e ** 2) : 1
+	if(person.body_position == LYING_DOWN)
+		return round(4 * scale)
+	return round(20 + 32 * (scale - 1))
 
 /datum/amas_wanted/proc/hide_stars()
 	stop_music()
