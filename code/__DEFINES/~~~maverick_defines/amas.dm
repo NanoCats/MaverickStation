@@ -1004,3 +1004,14 @@
 
 /// How often the rooms behind the station's fire alarms are worked out again
 #define AMAS_FIRE_FAULT_REFRESH (5 SECONDS)
+
+// Captain automaton
+/// How often the captain automaton looks for a real captain aboard
+#define AMAS_CAPTAIN_CHECK_INTERVAL (10 SECONDS)
+/// The captain automaton sits down for a while every so often, and the nuclear disk goes still while it does
+#define AMAS_CAPTAIN_REST_GAP_MIN (6 MINUTES)
+#define AMAS_CAPTAIN_REST_GAP_MAX (14 MINUTES)
+#define AMAS_CAPTAIN_REST_MIN (45 SECONDS)
+#define AMAS_CAPTAIN_REST_MAX (3 MINUTES)
+/// Living players and AMAS units needed before the nuclear disk can count as unsecured
+#define MAVERICK_NUKE_DISK_MIN_POP 10

@@ -384,6 +384,7 @@
 #include "~maverick\amas_borg_crew.dm"
 #include "~maverick\amas_botany.dm"
 #include "~maverick\amas_breach.dm"
+#include "~maverick\amas_captain.dm"
 #include "~maverick\amas_brig_medical.dm"
 #include "~maverick\amas_cargo.dm"
 #include "~maverick\amas_cold_start.dm"

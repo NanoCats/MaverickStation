@@ -190,6 +190,12 @@
 		"Assignment complete! Returning to Micron Control Systems.", "Nice working with you! I'm off.",
 		"You've got it from here. Take care!", "That's my cue. See you around!",
 	),
+	// The captain automaton handing over to a real captain
+	"captain_handover" = list(
+		"The captain's here! Your things will be on the table in your quarters, Captain.",
+		"Welcome aboard, Captain. I'll leave everything in your quarters and get out of your way.",
+		"Captain on deck! Handing over. The disk will be on your table.",
+	),
 	"recall_done_borg" = list(
 		"Assignment complete. Returning to Micron Control Systems.", "Coverage no longer required. Departing.",
 		"Shift handover confirmed. Goodbye.",

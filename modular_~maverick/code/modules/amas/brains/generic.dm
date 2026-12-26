@@ -15,6 +15,7 @@
 	/datum/job/janitor = /datum/amas_brain/janitor,
 	/datum/job/cargo_technician = /datum/amas_brain/cargo,
 	/datum/job/botanist = /datum/amas_brain/botany,
+	/datum/job/captain = /datum/amas_brain/captain,
 	/datum/job/clown = /datum/amas_brain/clown,
 	/datum/job/doctor = /datum/amas_brain/medical,
 	/datum/job/paramedic = /datum/amas_brain/paramedic,
