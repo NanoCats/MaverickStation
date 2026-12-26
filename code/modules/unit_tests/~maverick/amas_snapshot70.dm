@@ -220,7 +220,7 @@
 	SSamas.fire_alarm_resets -= room
 	SSamas.fire_alarm_retry_at -= room
 	SSamas.note_fire_alarm_reset(room)
-	TEST_ASSERT(!(SSamas.fire_alarm_retry_at[room] > world.time), "The first reset already held the room back.")
+	TEST_ASSERT(SSamas.fire_alarm_retry_at[room] > world.time, "Another unit could immediately reset the same room.")
 	SSamas.note_fire_alarm_reset(room)
 	var/first_wait = SSamas.fire_alarm_retry_at[room] - world.time
 	TEST_ASSERT(first_wait > 0, "A fire alarm tripping again right after a reset did not hold the next reset back.")
@@ -440,6 +440,8 @@
 	var/old_type = space_side.type
 	space_side.ChangeTurf(/turf/open/space)
 	LAZYOR(room.active_firelocks, firelock)
+	TEST_ASSERT(amas_open_breach(room, space_side.z), "A hole outside a recorded blast zone went unnoticed.")
+	TEST_ASSERT(!amas_tripped_firelocks_clear(room), "An active firelock facing space was safe to reset.")
 	var/list/sides = amas_fire_fault_sides(room)
 	TEST_ASSERT(length(sides), "A tripped firelock facing space traced to no fault.")
 	TEST_ASSERT(SSamas.fire_fault_unfixable(room, null), "A trip facing only space was not left alone.")

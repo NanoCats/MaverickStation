@@ -213,13 +213,31 @@
 
 /// Whether a room is safe enough to clear its fire alarm: no hull work left in it, and the air by the alarm is fit to breathe
 /proc/amas_room_holds_air(obj/machinery/firealarm/alarm)
-	var/area/room = get_area(alarm)
+	var/area/room = alarm.my_area
 	if(!room || !amas_spot_holds_air(get_turf(alarm)) || !amas_area_safe_for_firelocks(room))
 		return FALSE
-	for(var/turf/spot as anything in SSamas.hull_faults())
-		if(get_area(spot) == room)
+	// reset() releases every door on the circuit, including doors bordering a different room.
+	var/list/rooms = list(room)
+	for(var/obj/machinery/door/firedoor/firelock as anything in room.firedoors)
+		for(var/area/neighbor as anything in firelock.affecting_areas)
+			if(istype(neighbor, /area/space))
+				return FALSE
+			rooms |= neighbor
+	for(var/area/affected as anything in rooms)
+		if(amas_open_breach(affected, alarm.z))
 			return FALSE
 	return TRUE
+
+/// A blast radius or a Canary report can miss a hole. Inspect the actual room, including
+/// floor edges venting to space outside the area. Do not use the cached repair queue here.
+/proc/amas_open_breach(area/room, z_level)
+	for(var/turf/open/spot in room.get_turfs_by_zlevel(z_level))
+		if(isspaceturf(spot) || amas_hull_fault(spot))
+			return TRUE
+		for(var/turf/neighbor as anything in spot.atmos_adjacent_turfs)
+			if(isspaceturf(neighbor))
+				return TRUE
+	return FALSE
 
 /// Whether the air on a tile is fit to breathe and at a safe pressure
 /proc/amas_spot_holds_air(turf/open/spot)
@@ -300,8 +318,7 @@
 /datum/amas_task/seal_hull/needs_job(atom/candidate)
 	if(istype(candidate, /obj/machinery/firealarm))
 		var/obj/machinery/firealarm/alarm = candidate
-		var/area/room = get_area(alarm)
-		return room?.fire && alarm.is_operational && alarm.can_reset && amas_room_holds_air(alarm)
+		return amas_can_reset_alarm(alarm, brain)
 	var/turf/spot = candidate
 	var/what = amas_hull_fault(spot)
 	if(!what || !amas_hull_spot_clear(spot, what))
@@ -369,6 +386,7 @@
 		if(!needs_job(alarm))
 			return
 		alarm.reset(worker)
+		SSamas.note_fire_alarm_reset(alarm.my_area)
 		brain.log_activity("Reset the fire alarm in [get_area_name(alarm, TRUE)]: the room holds air again.")
 		return
 	var/turf/spot = target
