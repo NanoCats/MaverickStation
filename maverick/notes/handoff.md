@@ -14,6 +14,15 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-26 project/amas-snapshot77-review | Review of Snapshot 77 and AMAS follow-ups
+Done: Based on playtest 9fd762076b0. Kept the voicebox fix. Vent teams recheck staffing, health, charge, range and odds before drilling. Shield orders ignore stranded satellites and recheck duplicates. The Supermatter, armory and Cargo get priority in that order.
+Done: Officers try usable hands for cuffs, call for help and release custody after three failed attempts. A delayed exit no longer restarts an active sentence. Science prefers the bluespace RPED, checks camera access again before swapping parts and continues through available research after equipment demand.
+Checked: Code through 18337fd771e passed GitHub CI run 51968222708. Local CBT unit test builds on 516.1689 and 516.1694 both had zero errors and four existing warnings. On 516.1694 all 22 focused tests passed on Delta and minimal. Minimal lacked a free ferry dock and brig cell for two checks. Delta exercised both. Map icons matched. Include order, define sanity, trait validity and git diff --check passed.
+Not checked: Live rounds, a real vent defense after casualties, a broken camera mid-swap, and whether a particular on-station satellite is reachable through obstructions. Delta's long reference search found an ablative suit retained by the theft objective tracker, also seen in the older Snapshot 67 run. No changes to that system.
+Decisions: A failed officer waits 30 seconds before retrying a subdued suspect. Supply shuttle stock counts in transit. Keep the existing one purchase per minute and crew queue priority. Fallback uses the first affordable eligible node in web order. No custom priority chart applied. No pin or version changes.
+Waiting on: Leadership's preferred research ordering and next playtest observations.
+Next: Verify the handoff from an injured officer to a partner and a full emergency satellite deployment. Do not merge the unfinished Snapshot 67 security edits over this branch.
+
 ## 2026-12-26 claude/project-thread-g8uq73 | AMAS wave 3 and the snapshot 74 notes (playtest snapshot 76)
 Done: Checklist maverick/playtest/playtest-snapshot-76.md in the Claude project files.
 Done: Miners scan ore vents and tap the ones the silo is short of when no player shaft miner is aboard (mining_vents.dm). Odds from vent size, wave count and the defenders' health and damage against the team's kinetic accelerators; they drill only at 90% or better and petition the materials watchdog for up to 4 miners.
