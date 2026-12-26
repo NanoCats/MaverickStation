@@ -210,6 +210,12 @@
 		return null
 	return gun
 
+/// Do not put away the accelerator to weld while the miner is trying to escape a melee attacker.
+/datum/amas_brain/mining/check_repairs()
+	if(is_mining_level(body.z) && (istype(current_task, /datum/amas_task/flee) || (istype(current_task, /datum/amas_task/mining_trip) && world.time < last_fight_at + 5 SECONDS)))
+		return
+	return ..()
+
 /// Fires the kinetic accelerator at a threat once our reflexes allow. Returns TRUE if it fires now or very soon.
 /datum/amas_brain/mining/proc/shoot_at(mob/living/threat)
 	var/hit_at = grudges[WEAKREF(threat)]

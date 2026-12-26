@@ -70,7 +70,7 @@
 	for(var/obj/machinery/rnd/production/protolathe/lathe as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/rnd/production/protolathe))
 		if(!is_station_level(lathe.z) || (lathe.machine_stat & (BROKEN|NOPOWER)) || lathe.panel_open)
 			continue
-		if(amas_can_print_batch(lathe, list(design)))
+		if(brain.is_reachable(lathe) && brain.science_field_access(lathe) && amas_can_print_batch(lathe, list(design)))
 			. += lathe
 
 /datum/amas_task/get_brped/needs_job(obj/machinery/rnd/production/lathe)

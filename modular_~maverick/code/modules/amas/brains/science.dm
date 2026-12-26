@@ -125,7 +125,7 @@
 		return FALSE
 	if(isnull(spot))
 		return FALSE
-	return has_parts_for(candidate) || !isnull(amas_parts_lathe(spot, parts_to_print(candidate)))
+	return has_parts_for(candidate) || !isnull(amas_parts_lathe(spot, parts_to_print(candidate), brain))
 
 /datum/amas_task/upgrade_machine/pick_target()
 	// Like the usual pick, except a lavaland machine is judged by the camera console it is worked from
@@ -154,7 +154,7 @@
 		// A lavaland machine is upgraded from a camera console with a bluespace RPED
 		target = work_spot
 		return TRUE
-	var/obj/machinery/rnd/production/lathe = amas_parts_lathe(work_spot, parts_to_print(machine))
+	var/obj/machinery/rnd/production/lathe = amas_parts_lathe(work_spot, parts_to_print(machine), brain)
 	if(isnull(lathe))
 		target = null
 		machine = null
@@ -282,12 +282,12 @@
 	if(!istype(lathe) || QDELETED(lathe) || !lathe.is_operational || lathe.panel_open || lathe.busy || !length(batch))
 		return FALSE
 	for(var/datum/design/design as anything in batch)
-		if(!(design in lathe.cached_designs))
+		if(!istype(design) || !(design in lathe.cached_designs))
 			return FALSE
 	return TRUE
 
 /// The nearest working protolathe or techfab to a machine, while the silo can pay for the parts it needs
-/proc/amas_parts_lathe(atom/near, list/to_print)
+/proc/amas_parts_lathe(atom/near, list/to_print, datum/amas_brain/worker)
 	if(!length(to_print))
 		return null
 	var/datum/design/design = to_print[1]
@@ -296,6 +296,8 @@
 	var/obj/machinery/rnd/production/best
 	for(var/obj/machinery/rnd/production/lathe as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/rnd/production))
 		if(lathe.z != near.z || !amas_can_print_batch(lathe, to_print))
+			continue
+		if(worker && (!worker.is_reachable(lathe) || !worker.science_field_access(lathe)))
 			continue
 		if(isnull(best) || get_dist(lathe, near) < get_dist(best, near))
 			best = lathe

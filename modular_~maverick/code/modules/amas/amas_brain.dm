@@ -452,8 +452,6 @@
 
 	if(waiting_door)
 		check_route_door()
-		if(waiting_door)
-			return
 	if(SSamas.active_vines && world.time >= next_vine_survey)
 		next_vine_survey = world.time + 5 SECONDS
 		survey_vines()
@@ -865,7 +863,7 @@
 /// Starts walking to the target, or counts a failure if we are stuck
 /datum/amas_brain/proc/path_to(atom/target)
 	// Stepped aside to let another unit by
-	if(world.time < hold_until)
+	if(world.time < hold_until || (waiting_door && waiting_target?.resolve() == target))
 		return
 	if(move_loop && (move_loop.target == target || path_for == target))
 		check_stuck(target)
