@@ -14,6 +14,14 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-26 playtest | 26.1-snapshot-78
+Done: Prepared Snapshot 78 from Snapshot 77 plus the reviewed AMAS fixes and BYOND 516.1694 work through 39f995816fb. No wizard changes.
+Checked: Verified ancestry against origin/playtest and the prior CI and TGS results below. Use project/playtest-ci for checks on this exact build.
+Not checked: Windows hosting and live gameplay.
+Decisions: Kept the current research priorities and the existing wizard spellbook.
+Waiting on: Leadership's playtest. On Delta, watch whether a second officer takes over cuffing and whether release happens on time. Check shield coverage over the Supermatter, armory and Cargo. Watch research after the equipment queue empties.
+Next: Compare the round log and AMAS behavior export with the snapshot number.
+
 ## 2026-12-26 project/byond-516-1694 | BYOND update on the Snapshot 77 review branch
 Done: Pinned CI and TGS to 516.1694. Removed the BF-3 variable workaround. Linux TGS builds DreamLuau 0.1.2 with Rust 1.80.1 because 1.101 rejects its locked dependency. Other Rust builds are unchanged.
 Checked: At 0333e7d57fc, GitHub CI 51994853434 passed all 19 map jobs. TGS 51994853435 compiled and launched 516.1694. On push, TGS uses branch scripts with default branch game files. Local release compiled cleanly. Unit build had four existing warnings. Minimal ran 844 passes, 16 failures and 9 skips. Fifteen failures also appeared in the older baseline. The paramedic forced suit removal assertion failed identically in isolated Snapshot 77 tests on 516.1689 and 516.1694 under QEMU and passed in CI. Map icons matched. Include order passed.
