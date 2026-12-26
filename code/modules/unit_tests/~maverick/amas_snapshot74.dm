@@ -53,3 +53,18 @@
 	doctor.paused = TRUE
 	SSamas.register_automaton(doctor.body, doctor)
 	TEST_ASSERT(amas_doctors_on_duty(medic), "A doctor on duty did not count.")
+
+/// A patrol walks only rooms the unit's own ID opens, and never has the core open doors for it on the way
+/datum/unit_test/amas_snap74/patrol_no_core_doors
+
+/datum/unit_test/amas_snap74/patrol_no_core_doors/Run()
+	var/datum/amas_brain/security/guard = amas_test_responder(tile(0, 0), /datum/job/security_officer, /datum/amas_brain/security)
+	allocated += guard.body
+	guard.paused = TRUE
+	var/obj/machinery/door/airlock/door = allocate(/obj/machinery/door/airlock, tile(3, 3))
+	door.req_access = list(ACCESS_PSYCHOLOGY)
+	TEST_ASSERT(!door.allowed(guard.body), "The test guard can open the Psychology door.")
+	TEST_ASSERT(!guard.may_enter_area(get_area(door)), "A room with only a door the guard cannot open counted as one it may patrol.")
+	guard.current_task = new /datum/amas_task/patrol(guard)
+	TEST_ASSERT(!door.amas_route_access_ok(guard.body), "The core would open a door for a unit that is only walking a patrol.")
+	QDEL_NULL(guard.current_task)

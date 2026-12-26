@@ -1010,6 +1010,10 @@
 #define AMAS_EXPRESS_BUILD_RANGE 3
 /// How long after building one before cargo builds another, if it is lost
 #define AMAS_EXPRESS_REBUILD_TIME (20 MINUTES)
+/// How many random spots a patrol tries before giving up this time
+#define AMAS_PATROL_PICK_TRIES 5
+/// How long a unit trusts what it found out about whether its ID gets it into a room
+#define AMAS_AREA_ENTRY_RECHECK (10 MINUTES)
 /// Ore vents: how often the miners on a level look at the vents again
 #define AMAS_VENT_PLAN_INTERVAL (1 MINUTES)
 /// The odds a vent tap needs before the miners go in

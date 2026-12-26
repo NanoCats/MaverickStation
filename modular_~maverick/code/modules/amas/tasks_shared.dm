@@ -47,11 +47,40 @@
 	var/list/patrol_area_types = brain.get_patrol_area_types()
 	if(!length(patrol_area_types))
 		return FALSE
-	var/turf/spot = get_safe_random_station_turf(patrol_area_types)
-	if(isnull(spot) || spot.z != brain.body.z || !brain.is_reachable(spot))
+	// A patrol never asks the core to open doors, so it only walks rooms our own ID gets us into. Snapshot 74: a
+	// medical guard patrolled Psychology, Paramedic Dispatch and the medbay desk and had the core open each one for it.
+	for(var/i in 1 to AMAS_PATROL_PICK_TRIES)
+		var/turf/spot = get_safe_random_station_turf(patrol_area_types)
+		if(isnull(spot) || spot.z != brain.body.z || !brain.is_reachable(spot) || !brain.may_enter_area(get_area(spot)))
+			continue
+		target = spot
+		return TRUE
+	return FALSE
+
+/datum/amas_brain
+	/// Rooms our own ID lets us into, as area to list(allowed, when to look again)
+	var/list/area_entry_cache = list()
+
+/// Whether our own ID opens a way into a room: it has no airlock of its own, or one of its airlocks opens for us
+/datum/amas_brain/proc/may_enter_area(area/place)
+	if(isnull(place))
 		return FALSE
-	target = spot
-	return TRUE
+	var/list/cached = area_entry_cache[place]
+	if(cached && world.time < cached[2])
+		return cached[1]
+	var/allowed = TRUE
+	var/found_door = FALSE
+	for(var/turf/spot as anything in place.get_turfs_by_zlevel(body.z))
+		for(var/obj/machinery/door/airlock/airlock in spot)
+			found_door = TRUE
+			if(airlock.allowed(body))
+				allowed = TRUE
+				break
+			allowed = FALSE
+		if(found_door && allowed)
+			break
+	area_entry_cache[place] = list(allowed, world.time + AMAS_AREA_ENTRY_RECHECK)
+	return allowed
 
 /datum/amas_task/patrol/still_needed()
 	return !QDELETED(target) && !brain.body.Adjacent(target)
