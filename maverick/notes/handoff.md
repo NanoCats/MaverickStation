@@ -14,8 +14,8 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
-## 2026-12-26 claude/project-thread-g8uq73 | AMAS wave 3 and the snapshot 74 notes (playtest snapshot 75)
-Done: Checklist maverick/playtest/playtest-snapshot-75.md in the Claude project files.
+## 2026-12-26 claude/project-thread-g8uq73 | AMAS wave 3 and the snapshot 74 notes (playtest snapshot 76)
+Done: Checklist maverick/playtest/playtest-snapshot-76.md in the Claude project files.
 Done: Miners scan ore vents and tap the ones the silo is short of when no player shaft miner is aboard (mining_vents.dm). Odds from vent size, wave count and the defenders' health and damage against the team's kinetic accelerators; they drill only at 90% or better and petition the materials watchdog for up to 4 miners.
 Done: A scientist upgrades the lavaland refinery and smelter with a bluespace RPED through a camera console (science_remote_upgrades.dm). Cargo builds the express supply console beside the supply console (cargo_express.dm).
 Done: A threatening or catastrophic meteor wave makes CentCom authorize shield satellites without the goal (SSamas.meteor_shields_authorized).
@@ -26,7 +26,8 @@ Done: Bees (soak 5). Tiny stinging pests (amas_is_swarm_pest) are swatted when o
 Checked: Full AMAS suite 304 of 304 on runtimestation_minimal. Lint, define sanity, trait validity, ticked files. Delta soak 5: 0 runtimes, killer cuffed, 2 of 26 flagged (both bees, fixed above).
 Not checked: a real vent defense with modkits; shield authorization in a live meteor round; the language bug's original path (no logs to reproduce it, fix is a late safety net).
 Found: a miner waited 4 minutes in the Delivery Office after "no rock left in reach of the outpost" while materials sat at 100%. It should wait somewhere sensible.
-Waiting on: leadership's playtest of snapshot 75.
+Found: snapshot 75 tripped BF-3 (BYOND 516.1689 variable count) in the all-maps compile; spare_b added, snapshot 76 is the build to test.
+Waiting on: leadership's playtest of snapshot 76.
 
 ## 2026-12-26 claude/project-thread-g8uq73 | AMAS wave 2: wildlife, meteor shields, mining, security, fire alarm faults (playtest snapshot 73)
 Done: Leadership's follow-up questions after snapshot 72. Checklist: maverick/playtest/playtest-snapshot-73.md in the Claude project files.
