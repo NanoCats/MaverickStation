@@ -24,6 +24,9 @@
 /datum/unit_test/amas_soak
 	test_flags = UNIT_TEST_FOCUS
 	priority = TEST_LONGER
+	/// The killer the soak lets loose, and their wanted entry
+	var/datum/weakref/soak_killer
+	var/datum/amas_wanted/soak_killer_entry
 
 /// What the soak remembers about one unit between looks
 /datum/amas_soak_watch
@@ -50,16 +53,31 @@
 	var/started = world.time
 	var/ends = started + AMAS_SOAK_MINUTES MINUTES
 	// When each mess happens, and what it is
-	var/list/mess_times = list(2 MINUTES, 5 MINUTES, 8 MINUTES, 12 MINUTES)
-	var/list/mess_kinds = list("blast", "fire", "lights", "blast")
+	var/list/mess_times = list(2 MINUTES, 3 MINUTES, 5 MINUTES, 8 MINUTES, 12 MINUTES)
+	var/list/mess_kinds = list("blast", "killer", "fire", "lights", "blast")
 	var/list/mess_log = list()
+	// How security answers a killer on the loose: when the first officer got there, and how many came
+	var/killer_at = 0
+	var/first_officer_at = 0
+	var/most_officers = 0
 	while(world.time < ends)
 		sleep(AMAS_SOAK_SAMPLE)
 		var/elapsed = world.time - started
 		if(length(mess_times) && elapsed >= mess_times[1])
 			mess_log += "[DisplayTimeText(elapsed)]: [make_mess(mess_kinds[1])]"
+			if(mess_kinds[1] == "killer")
+				killer_at = world.time
 			mess_times.Cut(1, 2)
 			mess_kinds.Cut(1, 2)
+		var/mob/living/carbon/human/killer = soak_killer?.resolve()
+		if(killer_at && killer && !QDELETED(killer))
+			var/near = 0
+			for(var/datum/amas_brain/security/officer in SSamas.all_brains())
+				if(!QDELETED(officer.body) && officer.body.stat == STABLE && officer.body.z == killer.z && get_dist(officer.body, killer) <= 7)
+					near++
+			if(near && !first_officer_at)
+				first_officer_at = world.time
+			most_officers = max(most_officers, near)
 		for(var/datum/amas_brain/brain as anything in SSamas.all_brains())
 			if(QDELETED(brain.body))
 				continue
@@ -95,6 +113,10 @@
 	var/list/lines = list("AMAS soak on [SSmapping.current_map.map_name], [AMAS_SOAK_MINUTES] minutes")
 	lines += "Runtimes during the soak: [GLOB.total_runtimes - runtimes_at_start]"
 	lines += "Messes: [jointext(mess_log, "; ")]"
+	if(killer_at)
+		var/datum/amas_wanted/killer_entry = soak_killer_entry
+		var/mob/living/carbon/human/caught = soak_killer?.resolve()
+		lines += "Killer on the loose: first officer there [first_officer_at ? "after [DisplayTimeText(first_officer_at - killer_at)]" : "never"], most officers at once [most_officers], backup called [killer_entry?.reinforcements_sent ? "yes" : "no"], [killer_entry?.jailed ? "jailed" : (caught ? (caught.handcuffed ? "cuffed" : (caught.stat == DEAD ? "dead" : "still loose")) : "gone")]"
 	var/stuck_units = 0
 	for(var/datum/amas_brain/brain as anything in watches)
 		var/datum/amas_soak_watch/watch = watches[brain]
@@ -156,6 +178,17 @@
 					explosion(spot, devastation_range = 1, heavy_impact_range = 1, light_impact_range = 2)
 					return "blast at [AREACOORD(spot)]"
 			return "no wall for a blast"
+		if("killer")
+			// Someone wanted for murder, standing in a hallway with a gun out. Security has to find and bring them in.
+			var/turf/open/spot = pick(hallway_turfs)
+			var/mob/living/carbon/human/consistent/killer = new(spot)
+			killer.fully_replace_character_name(killer.real_name, "Soak Killer")
+			killer.put_in_hands(new /obj/item/gun/ballistic/automatic/pistol(killer))
+			soak_killer = WEAKREF(killer)
+			soak_killer_entry = SSamas.get_or_make_wanted(killer)
+			soak_killer_entry.add_charge("Murder", AMAS_ASSAULT_STARS_MAX, "soak")
+			soak_killer_entry.seen(killer)
+			return "killer loose at [AREACOORD(spot)]"
 		if("fire")
 			var/turf/open/spot = pick(hallway_turfs)
 			spot.atmos_spawn_air("[GAS_PLASMA]=30;[GAS_O2]=30;[TURF_TEMPERATURE(1000)]")

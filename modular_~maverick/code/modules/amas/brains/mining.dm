@@ -38,6 +38,12 @@
 	)
 	/// Creatures that hit us lately, as weakref to the world.time of the last hit
 	var/list/grudges = list()
+	/// The creature we are holding our ground against, when we started, and its health then
+	var/datum/weakref/standoff_ref
+	var/standoff_since = 0
+	var/standoff_health = 0
+	/// Creatures we gave up a standoff with, and when we look at them again
+	var/list/standoff_ignore = list()
 	/// When this lavaland stay began, kept across tasks so an interrupted dig does not restart the clock
 	var/lavaland_since
 	/// The last creature we logged backing off from, so it is logged once
@@ -124,6 +130,9 @@
 	var/hit_at = grudges[WEAKREF(creature)]
 	if(hit_at && world.time - hit_at < AMAS_MINER_GRUDGE_TIME)
 		return TRUE
+	// A standoff that went nowhere: leave it be for a while, unless it comes for us
+	if(world.time < standoff_ignore[WEAKREF(creature)] && creature.ai_controller?.blackboard[BB_CURRENT_TARGET] != body)
+		return FALSE
 	if(creature.ai_controller?.blackboard[BB_CURRENT_TARGET] == body)
 		return TRUE
 	return is_prey(creature)
@@ -150,6 +159,24 @@
 /datum/amas_brain/mining/proc/hit_us_just_now(mob/living/creature)
 	var/hit_at = grudges[WEAKREF(creature)]
 	return hit_at && world.time - hit_at < 5 SECONDS
+
+/**
+ * Whether holding our ground against this creature has gone on too long for nothing: it has not been hurt and has not
+ * hit us. Then we leave it alone for a while and get back to work. Returns TRUE when we gave up on it.
+ */
+/datum/amas_brain/mining/proc/standoff_going_nowhere(mob/living/threat)
+	var/datum/weakref/threat_ref = WEAKREF(threat)
+	if(standoff_ref != threat_ref || threat.health < standoff_health || hit_us_just_now(threat))
+		standoff_ref = threat_ref
+		standoff_since = world.time
+		standoff_health = threat.health
+		return FALSE
+	if(world.time - standoff_since < AMAS_MINER_STANDOFF_TIME)
+		return FALSE
+	standoff_ignore[threat_ref] = world.time + AMAS_MINER_STANDOFF_IGNORE
+	standoff_ref = null
+	log_activity("Holding off [threat] got nowhere. Leaving it be and getting back to work.")
+	return TRUE
 
 /// The closest wildlife in sight that means us harm, or null
 /datum/amas_brain/mining/proc/closest_threat()
@@ -674,7 +701,10 @@
 			miner.log_activity("Going after [threat].")
 		miner.set_doing("Hunting [threat] near the lavaland outpost ([miner.get_reason()])")
 		return
-	// Hold our ground and face it
+	// Hold our ground and face it, but not forever. Round 70: a miner borg held off a legion for ten minutes that never
+	// came closer and never got hurt, and dug nothing the whole time.
+	if(miner.standoff_going_nowhere(threat))
+		return
 	target = get_turf(miner.body)
 	miner.set_doing("Holding off [threat] near the lavaland outpost ([miner.get_reason()])")
 

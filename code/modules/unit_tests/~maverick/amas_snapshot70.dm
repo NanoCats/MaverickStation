@@ -340,3 +340,111 @@
 	var/mob/living/basic/mining/goldgrub/grub = allocate(/mob/living/basic/mining/goldgrub, tile(3, 2))
 	TEST_ASSERT(person.shrugs_off(grub), "A person treated a goldgrub, which cannot bite, as worth running from.")
 	TEST_ASSERT(borg_brain.shrugs_off(grub), "A cyborg treated a goldgrub as worth running from.")
+
+/// Note 25 and leadership's follow-up: off the station, wildlife wakes for an AMAS unit like it does for a player
+/datum/unit_test/amas_snap70/wildlife_wakes
+
+/datum/unit_test/amas_snap70/wildlife_wakes/Run()
+	var/mob/living/basic/mining/goliath/goliath = allocate(/mob/living/basic/mining/goliath, tile(4, 0))
+	var/datum/ai_controller/controller = goliath.ai_controller
+	TEST_ASSERT_NOTNULL(controller, "The goliath has no AI.")
+	TEST_ASSERT(!controller.has_nearby_client(), "The goliath counted someone nearby with nobody there.")
+	var/datum/amas_brain/generic/miner = amas_test_responder(tile(0, 0), /datum/job/shaft_miner, /datum/amas_brain/generic)
+	allocated += miner.body
+	miner.paused = TRUE
+	TEST_ASSERT(controller.has_nearby_client(), "The goliath did not count an AMAS unit next to it as someone nearby.")
+	controller.set_ai_status(AI_STATUS_OFF)
+	miner.next_wildlife_wake = 0
+	miner.wake_nearby_wildlife()
+	TEST_ASSERT(controller.ai_status != AI_STATUS_OFF, "An AMAS unit off the station did not wake the goliath next to it.")
+
+/// Leadership's follow-up: a satellite near a strategic place counts as guarding it, so the next one goes elsewhere
+/datum/unit_test/amas_snap70/shield_strategic
+
+/datum/unit_test/amas_snap70/shield_strategic/Run()
+	var/obj/machinery/satellite/meteor_shield/sat = allocate(/obj/machinery/satellite/meteor_shield, tile(0, 0))
+	TEST_ASSERT(!amas_shield_place_covered(tile(3, 0), null), "A place counted as guarded with no satellite switched on.")
+	sat.active = TRUE
+	TEST_ASSERT(amas_shield_place_covered(tile(3, 0), null), "A place next to a working satellite did not count as guarded.")
+	var/turf/far = locate(min(sat.x + AMAS_SHIELD_SAT_STRATEGIC_REACH + 5, world.maxx), sat.y, sat.z)
+	TEST_ASSERT(!amas_shield_place_covered(far, null), "A place far from the only satellite counted as guarded.")
+	TEST_ASSERT(amas_shield_gap(far, null, null) > amas_shield_gap(tile(3, 0), null, null), "The spread check did not rate a far spot over one next to a satellite.")
+	sat.active = FALSE
+	var/list/places = amas_shield_strategic_places(sat.z)
+	for(var/turf/place as anything in places)
+		TEST_ASSERT(isturf(place), "A strategic place was not a turf.")
+
+/// Round 70: a miner holding its ground against a creature that never comes and never gets hurt gives up after a while
+/datum/unit_test/amas_snap70/miner_standoff
+
+/datum/unit_test/amas_snap70/miner_standoff/Run()
+	var/mob/living/silicon/robot/unit = allocate(/mob/living/silicon/robot, tile(0, 0))
+	unit.model.transform_to(/obj/item/robot_model/miner, forced = TRUE, transform = FALSE)
+	var/datum/amas_brain/mining/miner = new(unit, run_loc_floor_bottom_left, null, SSjob.get_job_type(/datum/job/shaft_miner))
+	miner.paused = TRUE
+	var/mob/living/basic/carp/carp = allocate(/mob/living/basic/carp, tile(4, 0))
+	TEST_ASSERT(!miner.standoff_going_nowhere(carp), "The miner gave up a standoff the moment it started.")
+	miner.standoff_since = world.time - AMAS_MINER_STANDOFF_TIME - 1
+	TEST_ASSERT(miner.standoff_going_nowhere(carp), "The miner kept holding off a creature that never came or got hurt.")
+	TEST_ASSERT(miner.standoff_ignore[WEAKREF(carp)] > world.time, "The miner did not leave the creature alone after giving up.")
+	TEST_ASSERT(!miner.standoff_going_nowhere(carp), "A fresh standoff was given up at once.")
+	carp.adjust_brute_loss(5)
+	miner.standoff_since = world.time - AMAS_MINER_STANDOFF_TIME - 1
+	TEST_ASSERT(!miner.standoff_going_nowhere(carp), "The miner gave up on a creature it was hurting.")
+
+/// Leadership's follow-up on weak response to mayhem: someone violent needs more officers, a downed officer does not count, and an unanswered killer brings backup
+/datum/unit_test/amas_snap70/violent_response
+
+/datum/unit_test/amas_snap70/violent_response/Run()
+	amas_test_reset_wanted()
+	TEST_ASSERT_EQUAL(amas_officers_needed(), 1, "A quiet station wanted more than one officer.")
+	var/datum/amas_brain/security/officer = amas_test_responder(tile(0, 0), /datum/job/security_officer, /datum/amas_brain/security)
+	allocated += officer.body
+	officer.paused = TRUE
+	TEST_ASSERT_EQUAL(amas_officers_on_duty(), 1, "An officer on its feet did not count as on duty.")
+	officer.body.set_stat(SOFT_CRIT)
+	TEST_ASSERT_EQUAL(amas_officers_on_duty(), 0, "An officer down in crit counted as on duty.")
+	officer.body.set_stat(STABLE)
+
+	var/mob/living/carbon/human/killer = amas_test_crew(tile(2, 0), "Killer Test")
+	allocated += killer
+	var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(killer)
+	entry.add_charge("Murder", AMAS_ASSAULT_STARS_MAX, "test")
+	TEST_ASSERT(amas_violent_threat() >= AMAS_ASSAULT_STARS_MAX, "A killer at large did not count as a violent threat.")
+	TEST_ASSERT(amas_officers_needed() > 1, "Security wanted only one officer with a killer at large.")
+	var/datum/amas_watchdog/security/watchdog = SSamas.watchdogs[/datum/amas_watchdog/security]
+	watchdog.evaluate()
+	TEST_ASSERT_EQUAL(watchdog.grace_period, AMAS_SECURITY_VIOLENT_GRACE, "Security did not hurry its call for officers with a killer at large.")
+
+	// Nobody reached the killer for too long: backup is called before five stars
+	killer.moveToNullspace()
+	officer.body.moveToNullspace()
+	amas_test_age_entry(entry)
+	var/old_instant = SSamas.instant_response
+	SSamas.instant_response = FALSE
+	SSamas.track_security_response()
+	TEST_ASSERT(entry.reinforcements_sent, "Nobody answered a killer for minutes and no backup was called.")
+	SSamas.instant_response = old_instant
+	amas_test_reset_wanted()
+	watchdog.evaluate()
+	TEST_ASSERT_EQUAL(watchdog.grace_period, initial(watchdog.grace_period), "Security kept hurrying after the killer was gone.")
+
+/// Note 28: a fire alarm traced to somewhere nobody keeps breathable is left alone, not reset in a loop
+/datum/unit_test/amas_snap70/fire_fault_trace
+
+/datum/unit_test/amas_snap70/fire_fault_trace/Run()
+	var/area/room = get_area(tile(0, 0))
+	TEST_ASSERT(!SSamas.fire_fault_unfixable(room, null), "A room with nothing tripped counted as an unfixable fault.")
+	var/obj/machinery/door/firedoor/firelock = allocate(/obj/machinery/door/firedoor, tile(1, 1))
+	var/turf/open/space_side = tile(1, 2)
+	var/old_type = space_side.type
+	space_side.ChangeTurf(/turf/open/space)
+	LAZYOR(room.active_firelocks, firelock)
+	var/list/sides = amas_fire_fault_sides(room)
+	TEST_ASSERT(length(sides), "A tripped firelock facing space traced to no fault.")
+	TEST_ASSERT(SSamas.fire_fault_unfixable(room, null), "A trip facing only space was not left alone.")
+	TEST_ASSERT(SSamas.fire_alarm_retry_at[room] > world.time, "An unfixable trip was not given a long rest.")
+	LAZYREMOVE(room.active_firelocks, firelock)
+	SSamas.fire_alarm_retry_at -= room
+	SSamas.fire_faults_noted -= room
+	space_side.ChangeTurf(old_type)

@@ -117,7 +117,7 @@
 		if(other == asking)
 			continue
 		var/datum/amas_task/deploy_shield_sat/task = other.current_task
-		if(istype(task) && task.launch && task.launch[2] != space && get_dist(task.launch[2], space) < AMAS_SHIELD_SAT_SPACING)
+		if(istype(task) && task.launch && task.launch[2] != space && get_dist(amas_shield_final_spot(task.launch), space) < AMAS_SHIELD_SAT_SPACING)
 			return FALSE
 	return TRUE
 
@@ -235,10 +235,15 @@
 /datum/amas_task/deploy_shield_sat/claim_key()
 	return sat || target
 
-/// The nearest airlock this satellite can go out through, spaced from the others, or null
+/**
+ * The airlock this satellite goes out through, or null. Each airlock is spaced from the others.
+ *
+ * The places that keep the station working come first: the supermatter's space-facing side, the cargo shuttle dock
+ * and the armory. Each gets the usable airlock nearest it, until a satellite covers it. After those, the airlock
+ * farthest from the satellites already up, so the shield spreads over the most hull. Nearest to us breaks ties.
+ */
 /datum/amas_task/deploy_shield_sat/proc/find_launch(obj/machinery/satellite/meteor_shield/moving)
-	var/list/best
-	var/best_dist = INFINITY
+	var/list/usable = list()
 	for(var/list/spot as anything in SSamas.get_space_airlocks())
 		var/obj/machinery/door/airlock/door = spot[1]
 		var/turf/space = spot[2]
@@ -246,13 +251,147 @@
 			continue
 		if(!door.allowed(brain.body))
 			continue
-		if(!brain.is_reachable(door) || !amas_shield_spot_spaced(space, moving, brain))
+		if(!amas_shield_spot_spaced(space, moving, brain))
 			continue
-		var/dist = get_dist(moving, door)
-		if(dist < best_dist)
+		usable += list(spot)
+	if(!length(usable))
+		return null
+	// A strategic place first, nearest airlock to it
+	for(var/turf/place as anything in amas_shield_strategic_places(moving.z))
+		if(amas_shield_place_covered(place, brain))
+			continue
+		var/list/closest
+		var/closest_dist = INFINITY
+		for(var/list/spot as anything in usable)
+			var/dist = get_dist(spot[2], place)
+			if(dist < closest_dist && dist <= AMAS_SHIELD_SAT_STRATEGIC_REACH && brain.is_reachable(spot[1]))
+				closest_dist = dist
+				closest = spot
+		if(closest)
+			// Too far out to guard it from the doorway: tow it along the hull to a spot that does
+			var/turf/tow_to = closest_dist > AMAS_SHIELD_SAT_TOW_MIN ? amas_shield_tow_spot(closest[2], place, moving, brain) : null
+			return closest + list(tow_to)
+	// Then spread out: farthest from the satellites already up or on their way
+	var/list/best
+	var/best_gap = -1
+	var/best_dist = INFINITY
+	for(var/list/spot as anything in usable)
+		var/gap = amas_shield_gap(spot[2], moving, brain)
+		var/dist = get_dist(moving, spot[1])
+		if(gap < best_gap || (gap == best_gap && dist >= best_dist))
+			continue
+		if(!brain.is_reachable(spot[1]))
+			continue
+		best_gap = gap
+		best_dist = dist
+		best = spot
+	return best ? best + list(null) : null
+
+/**
+ * The places a meteor hit would cost the station the most, on this z level, most important first: the supermatter,
+ * the cargo shuttle's dock and the armory. Worked out from the map, so it holds on any station.
+ */
+/proc/amas_shield_strategic_places(z_level)
+	. = list()
+	var/turf/engine
+	for(var/obj/machinery/power/supermatter_crystal/crystal as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/supermatter_crystal))
+		if(crystal.z == z_level && istype(get_area(crystal), /area/station))
+			engine = get_turf(crystal)
+			break
+	// Before the engine is set up there is no crystal yet, but its room is already there
+	engine ||= amas_area_middle(/area/station/engineering/supermatter, z_level)
+	if(engine)
+		. += engine
+	var/obj/docking_port/stationary/cargo_dock = SSshuttle.getDock("cargo_home")
+	if(cargo_dock?.z == z_level)
+		. += get_turf(cargo_dock)
+	var/turf/armory = amas_area_middle(/area/station/security/armory, z_level)
+	if(armory)
+		. += armory
+
+/// The middle of an area's turfs on a z level, or null if it has none there
+/proc/amas_area_middle(area_type, z_level)
+	var/total_x = 0
+	var/total_y = 0
+	var/count = 0
+	for(var/area/place as anything in get_areas(area_type))
+		for(var/turf/spot as anything in place.get_turfs_by_zlevel(z_level))
+			total_x += spot.x
+			total_y += spot.y
+			count++
+	if(!count)
+		return null
+	return locate(round(total_x / count), round(total_y / count), z_level)
+
+/// Whether a satellite already covers this place, or one is on its way to an airlock that will
+/proc/amas_shield_place_covered(turf/place, datum/amas_brain/asking)
+	for(var/obj/machinery/satellite/meteor_shield/sat as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/satellite/meteor_shield))
+		if(sat.active && sat.z == place.z && get_dist(sat, place) <= AMAS_SHIELD_SAT_STRATEGIC_REACH)
+			return TRUE
+	for(var/datum/amas_brain/other as anything in SSamas.all_brains())
+		if(other == asking)
+			continue
+		var/datum/amas_task/deploy_shield_sat/task = other.current_task
+		if(istype(task) && task.launch && get_dist(amas_shield_final_spot(task.launch), place) <= AMAS_SHIELD_SAT_STRATEGIC_REACH)
+			return TRUE
+	return FALSE
+
+/// How far a space tile is from the nearest satellite already up or on its way out. Far is good.
+/proc/amas_shield_gap(turf/space, obj/machinery/satellite/meteor_shield/moving, datum/amas_brain/asking)
+	. = world.maxx + world.maxy
+	for(var/obj/machinery/satellite/meteor_shield/sat as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/satellite/meteor_shield))
+		if(sat != moving && sat.active && sat.z == space.z)
+			. = min(., get_dist(sat, space))
+	for(var/datum/amas_brain/other as anything in SSamas.all_brains())
+		if(other == asking)
+			continue
+		var/datum/amas_task/deploy_shield_sat/task = other.current_task
+		if(istype(task) && task.launch)
+			. = min(., get_dist(amas_shield_final_spot(task.launch), space))
+
+/// Where a launch leaves its satellite: the tow spot if it has one, or the space tile outside the airlock
+/proc/amas_shield_final_spot(list/launch)
+	if(length(launch) >= 5 && launch[5])
+		return launch[5]
+	return launch[2]
+
+/**
+ * A spot in open space, close along the hull, as near a strategic place as a satellite can get from this airlock.
+ * Searched over space tiles only, so the satellite really can get there from the doorway. Null if none is nearer.
+ */
+/proc/amas_shield_tow_spot(turf/start, turf/place, obj/machinery/satellite/meteor_shield/moving, datum/amas_brain/asking)
+	var/list/seen = list()
+	seen[start] = TRUE
+	var/list/queue = list(start)
+	var/turf/best
+	var/best_dist = get_dist(start, place)
+	var/index = 1
+	while(index <= length(queue) && index <= AMAS_SHIELD_SAT_TOW_SEARCH)
+		var/turf/spot = queue[index++]
+		var/dist = get_dist(spot, place)
+		if(dist < best_dist && amas_shield_hugs_hull(spot) && !spot.is_blocked_turf() && !amas_in_shuttle_dock(spot) && amas_shield_spot_spaced(spot, moving, asking))
 			best_dist = dist
 			best = spot
+		for(var/step_dir in GLOB.cardinals)
+			var/turf/next = get_step(spot, step_dir)
+			if(isnull(next) || seen[next] || !isspaceturf(next))
+				continue
+			seen[next] = TRUE
+			queue += next
 	return best
+
+/// Whether a space tile sits within a couple of tiles of the station's hull
+/proc/amas_shield_hugs_hull(turf/spot)
+	for(var/turf/near as anything in RANGE_TURFS(AMAS_SHIELD_SAT_HULL_GAP, spot))
+		if(!isspaceturf(near) && istype(get_area(near), /area/station))
+			return TRUE
+	return FALSE
+
+/// Whether a player or a ghost could see this spot
+/proc/amas_spot_watched(turf/spot)
+	for(var/mob/watcher as anything in SSspatial_grid.orthogonal_range_search(spot, SPATIAL_GRID_CONTENTS_TYPE_CLIENTS, AMAS_DOZE_RANGE))
+		return TRUE
+	return FALSE
 
 /datum/amas_task/deploy_shield_sat/still_needed()
 	if(launching)
@@ -384,12 +523,17 @@
 	sleep(0.3 SECONDS)
 	// Switch it on from the doorway
 	worker.Move(get_turf(door), get_dir(worker, door))
-	if(get_turf(worker) == get_turf(door) && !sat.active)
-		sat.toggle(worker) // The meteor shield's toggle returns nothing when it works, so check active instead
-	if(get_turf(worker) != get_turf(door) || !sat.active)
-		return push_fail("could not switch it on")
-	brain.log_activity("Put [sat] up outside [get_area_name(chamber, TRUE)].")
-	log_game("AMAS: [worker.real_name] put up a meteor shield satellite at [AREACOORD(space)].")
+	var/turf/tow_to = length(launch) >= 5 ? launch[5] : null
+	if(tow_to && get_turf(worker) == get_turf(door) && !sat.active && tow_out(worker, space, tow_to))
+		brain.log_activity("Towed [sat] along the hull and put it up near [get_area_name(tow_to, TRUE)].")
+		log_game("AMAS: [worker.real_name] towed a meteor shield satellite out to [AREACOORD(tow_to)].")
+	else
+		if(get_turf(worker) == get_turf(door) && !sat.active)
+			sat.toggle(worker) // The meteor shield's toggle returns nothing when it works, so check active instead
+		if(get_turf(worker) != get_turf(door) || !sat.active)
+			return push_fail("could not switch it on")
+		brain.log_activity("Put [sat] up outside [get_area_name(chamber, TRUE)].")
+		log_game("AMAS: [worker.real_name] put up a meteor shield satellite at [AREACOORD(space)].")
 	// Back in, and shut the outer door. The last of the chamber's air can push us back into the doorway, so keep at it.
 	for(var/i in 1 to 6)
 		if(get_turf(worker) == chamber || QDELETED(worker))
@@ -400,6 +544,24 @@
 	if(!QDELETED(door) && !door.density)
 		door.close()
 	return TRUE
+
+/**
+ * Takes the satellite out along the hull to its tow spot and switches it on there. AMAS units do not fly yet, so this
+ * is done only while nobody can see the doorway or the spot, as the shortcut rule allows: it takes as long as the
+ * trip would, and the satellite really ends up there. With someone watching, it goes up at the doorway instead.
+ */
+/datum/amas_task/deploy_shield_sat/proc/tow_out(mob/living/worker, turf/space, turf/tow_to)
+	if(amas_spot_watched(space) || amas_spot_watched(tow_to))
+		return FALSE
+	brain.log_activity("Towing [sat] out along the hull toward [get_area_name(tow_to, TRUE)].")
+	sleep(min(get_dist(space, tow_to) * AMAS_SHIELD_SAT_TOW_TILE_TIME, AMAS_SHIELD_SAT_TOW_MAX_TIME))
+	if(QDELETED(sat) || QDELETED(worker) || sat.active || get_turf(sat) != space || !isspaceturf(tow_to) || tow_to.is_blocked_turf())
+		return FALSE
+	if(amas_spot_watched(space) || amas_spot_watched(tow_to))
+		return FALSE
+	sat.forceMove(tow_to)
+	sat.toggle()
+	return sat.active
 
 /datum/amas_task/deploy_shield_sat/proc/push_fail(reason)
 	var/mob/living/body = brain?.body

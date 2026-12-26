@@ -84,6 +84,10 @@
 					break
 		if(!entry.unanswered())
 			continue
+		// Someone violent nobody from security reached: the station calls for backup now, not only at five stars
+		if(entry.stars >= AMAS_ASSAULT_STARS_MAX && !entry.reinforcements_sent && (isnull(person) || !amas_is_neutralized(person)))
+			log_game("AMAS: nobody from security reached [entry.name] on [entry.stars] stars for [DisplayTimeText(AMAS_UNANSWERED_TIME)]. Calling for backup.")
+			send_reinforcements(entry)
 		unanswered_count++
 		unanswered_names += "[entry.name] ([entry.stars] stars)"
 		if(entry.stars >= 3)
