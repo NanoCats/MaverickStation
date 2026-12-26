@@ -144,11 +144,16 @@
 	web.research_queue_nodes = list(/datum/techweb_node/parts_upg = TRUE)
 	var/list/deferred = SSamas.choose_research(web, demand)
 	web.research_queue_nodes = list()
-	var/list/no_work = SSamas.choose_research(web, list())
+	var/list/old_points = web.research_points
+	web.research_points = list(TECHWEB_POINT_TYPE_GENERIC = 1000)
+	var/list/fallback = SSamas.choose_research(web, list())
+	web.research_points = old_points
 	var/list/plan = SSamas.choose_research(web, demand)
 	web.research_queue_nodes = queue
 	TEST_ASSERT_NULL(deferred, "A queued player order did not suspend automatic research.")
-	TEST_ASSERT_NULL(no_work, "The core would spend points without a beneficiary.")
+	TEST_ASSERT_NOTNULL(fallback, "The core stopped with affordable research still available.")
+	var/datum/techweb_node/optional = fallback[1]
+	TEST_ASSERT(web.available_nodes[optional.type] && !web.hidden_nodes[optional.type] && web.have_experiments_for_node(optional), "The fallback skipped a research gate.")
 	TEST_ASSERT_NOTNULL(plan, "No research plan for four stock matter bins.")
 	var/datum/techweb_node/first_step = plan[1]
 	TEST_ASSERT(web.available_nodes[first_step.type], "The core attempted an unavailable prerequisite.")

@@ -488,3 +488,8 @@
 	allocated += scientist.body
 	scientist.paused = TRUE
 	TEST_ASSERT_EQUAL(scientist.upgrade_spot(refinery), refinery, "A station machine was not upgraded where it stands.")
+	var/obj/item/storage/part_replacer/ordinary = allocate(/obj/item/storage/part_replacer, scientist.body)
+	var/obj/item/storage/part_replacer/bluespace/remote = allocate(/obj/item/storage/part_replacer/bluespace, scientist.body)
+	TEST_ASSERT_EQUAL(scientist.part_replacer(), remote, "The ordinary RPED hid the bluespace one and caused repeated printing.")
+	qdel(remote)
+	TEST_ASSERT_EQUAL(scientist.part_replacer(), ordinary, "The scientist lost access to the remaining RPED.")

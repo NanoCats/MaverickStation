@@ -26,7 +26,8 @@
 	if(iscyborg(body))
 		var/mob/living/silicon/robot/unit = body
 		return locate(/obj/item/storage/part_replacer) in unit.model?.modules
-	return locate(/obj/item/storage/part_replacer) in body.get_all_contents()
+	var/list/carried = body.get_all_contents()
+	return (locate(/obj/item/storage/part_replacer/bluespace) in carried) || (locate(/obj/item/storage/part_replacer) in carried)
 
 /datum/controller/subsystem/amas
 	/// The best stock part research has unlocked for each kind of part, as base part type to a list of the tier and the design
@@ -164,7 +165,12 @@
 /datum/amas_task/upgrade_machine/still_needed()
 	if(QDELETED(machine) || QDELETED(target))
 		return FALSE
-	return printing || length(amas_machine_upgrades(machine))
+	if(printing)
+		return TRUE
+	// Recheck the actual terminal and tool at the end of the timed action too.
+	if(target != machine && brain.upgrade_spot(machine) != target)
+		return FALSE
+	return length(amas_machine_upgrades(machine))
 
 /datum/amas_task/upgrade_machine/claim_key()
 	return machine
@@ -402,7 +408,7 @@
 	survey_stock_parts()
 	var/list/plan = choose_research(web, research_demand())
 	if(!plan)
-		research_reason = "No useful upgrade ready for research"
+		research_reason = "No available research ready to purchase"
 		return
 	var/datum/techweb_node/purchase = plan[1]
 	var/goal = plan[2]
@@ -437,6 +443,13 @@
 			goal = node.display_name
 	if(purchase)
 		return list(purchase, goal)
+
+	// Once demand is satisfied, fill out the visible web. Never save up for a blocked optional node.
+	for(var/path in web.available_nodes)
+		var/datum/techweb_node/node = SSresearch.techweb_nodes[path]
+		if(!node || web.researched_nodes[path] || web.hidden_nodes[path] || !web.can_unlock_node(node))
+			continue
+		return list(node, "remaining station research")
 
 /datum/amas_brain/science
 	/// A personal scanner keeps concurrent field studies independent.
