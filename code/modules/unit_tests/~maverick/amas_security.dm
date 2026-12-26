@@ -298,7 +298,7 @@
 	TEST_ASSERT(arrest.still_needed(), "The security unit dropped the arrest straight away.")
 	amas_test_reset_wanted()
 
-/// Security goes after wildlife that is attacking the crew, and leaves pets and idle creatures alone
+/// Security goes after wildlife that is attacking the crew, and leaves pets and harmless critters alone
 /datum/unit_test/amas_security_wildlife
 
 /datum/unit_test/amas_security_wildlife/Run()
@@ -312,10 +312,13 @@
 	var/turf/near = locate(run_loc_floor_bottom_left.x + 3, run_loc_floor_bottom_left.y, run_loc_floor_bottom_left.z)
 	var/mob/living/carbon/human/victim = allocate(/mob/living/carbon/human/consistent, get_step(near, NORTH))
 	var/mob/living/basic/carp/carp = allocate(/mob/living/basic/carp, near)
-	carp.ai_controller?.clear_blackboard_key(BB_CURRENT_TARGET)
-	TEST_ASSERT(!amas_is_dangerous_wildlife(carp), "A carp minding its own business counted as dangerous.")
+	// Snapshot 74: a carp loose aboard is a danger even between bites (Aeri). A harmless critter still is not.
+	var/mob/living/basic/butterfly/butterfly = allocate(/mob/living/basic/butterfly, get_step(near, EAST))
+	TEST_ASSERT(!amas_is_dangerous_wildlife(butterfly, loose_counts = TRUE), "A butterfly counted as dangerous.")
+	qdel(carp)
 	officer.check_wildlife()
-	TEST_ASSERT(!istype(officer.current_task, /datum/amas_task/cull_wildlife), "The officer went after a harmless carp.")
+	TEST_ASSERT(!istype(officer.current_task, /datum/amas_task/cull_wildlife), "The officer went after a harmless butterfly.")
+	carp = allocate(/mob/living/basic/carp, near)
 
 	carp.ai_controller.set_blackboard_key(BB_CURRENT_TARGET, victim)
 	TEST_ASSERT(amas_is_dangerous_wildlife(carp), "A carp going for a crewman did not count as dangerous.")

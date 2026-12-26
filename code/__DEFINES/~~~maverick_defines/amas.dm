@@ -1014,6 +1014,8 @@
 #define AMAS_PATROL_PICK_TRIES 5
 /// How long a unit trusts what it found out about whether its ID gets it into a room
 #define AMAS_AREA_ENTRY_RECHECK (10 MINUTES)
+/// How close a hostile creature gets before security turns on it, even in the middle of a chase
+#define AMAS_SEC_CREATURE_CLOSE_RANGE 3
 /// Ore vents: how often the miners on a level look at the vents again
 #define AMAS_VENT_PLAN_INTERVAL (1 MINUTES)
 /// The odds a vent tap needs before the miners go in

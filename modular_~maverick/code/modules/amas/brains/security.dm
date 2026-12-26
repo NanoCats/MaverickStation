@@ -144,6 +144,15 @@
 	// Do not replace the retreat with a fresh pursuit on the very next tick.
 	if(!fights_to_the_end() && body.health < body.maxHealth * AMAS_RETREAT_HEALTH && (istype(current_task, /datum/amas_task/seek_repair) || istype(current_task, /datum/amas_task/report_for_repairs) || istype(current_task, /datum/amas_task/flee)))
 		return
+	// A hostile creature right on top of us comes first, even mid chase: nobody keeps walking with a carp at their heels.
+	// Snapshot 74: carp circled a MaxTac squad on a hunt and nobody turned round.
+	if(!istype(current_task, /datum/amas_task/cull_wildlife))
+		var/datum/amas_task/arrest/escorting = current_task
+		if(!istype(escorting) || escorting.stage < ARREST_ESCORT)
+			var/mob/living/menace = closest_dangerous_wildlife(AMAS_SEC_CREATURE_CLOSE_RANGE, ignore_weak = TRUE, loose_counts = TRUE)
+			if(menace)
+				check_wildlife(menace)
+				return
 	var/mob/living/suspect = find_suspect()
 	if(isnull(suspect))
 		check_wildlife()
@@ -187,13 +196,13 @@
 	return amas_seen_name(person)
 
 /// With no suspect in sight, goes after any dangerous creature we can see
-/datum/amas_brain/security/proc/check_wildlife()
-	if(istype(current_task, /datum/amas_task/arrest) || istype(current_task, /datum/amas_task/cull_wildlife))
+/datum/amas_brain/security/proc/check_wildlife(mob/living/close_menace)
+	if((!close_menace && istype(current_task, /datum/amas_task/arrest)) || istype(current_task, /datum/amas_task/cull_wildlife))
 		return
 	if(istype(current_task, /datum/amas_task/recharge) && get_charge_percent() < AMAS_RECHARGE_URGENT)
 		return
 	// A creature someone reported counts even while it minds its own business
-	var/mob/living/creature = closest_dangerous_wildlife() || reported_creature_in_sight()
+	var/mob/living/creature = close_menace || closest_dangerous_wildlife(loose_counts = TRUE) || reported_creature_in_sight()
 	if(isnull(creature))
 		take_hazard_report()
 		return

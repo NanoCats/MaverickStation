@@ -81,3 +81,17 @@
 	person.transform = matrix()
 	person.set_body_position(LYING_DOWN)
 	TEST_ASSERT(amas_marker_height(person) < normal, "A body lying down kept its stars at standing height.")
+
+/// A space carp loose near a unit is a danger before it picks a target, and security goes after it
+/datum/unit_test/amas_snap74/carp_danger
+
+/datum/unit_test/amas_snap74/carp_danger/Run()
+	var/datum/amas_brain/security/officer = amas_test_responder(tile(0, 0), /datum/job/security_officer, /datum/amas_brain/security)
+	allocated += officer.body
+	officer.paused = TRUE
+	var/mob/living/basic/carp/carp = allocate(/mob/living/basic/carp, tile(3, 0))
+	carp.ai_controller?.clear_blackboard_key(BB_CURRENT_TARGET)
+	TEST_ASSERT(amas_is_dangerous_wildlife(carp, loose_counts = TRUE), "A space carp between bites did not count as dangerous to security.")
+	TEST_ASSERT_EQUAL(officer.closest_dangerous_wildlife(loose_counts = TRUE), carp, "Security did not see the space carp next to it as a danger.")
+	var/mob/living/basic/pet/dog/corgi/dog = allocate(/mob/living/basic/pet/dog/corgi, tile(4, 0))
+	TEST_ASSERT(!amas_is_dangerous_wildlife(dog, loose_counts = TRUE), "A corgi counted as a dangerous creature.")

@@ -494,7 +494,7 @@
  * wildlife. A carp chasing a crewman counts. A carp floating about minding its own business does not, yet.
  * Vermin like mice never count: nobody runs from a mouse or calls security on one. The janitor deals with them.
  */
-/proc/amas_is_dangerous_wildlife(mob/living/creature)
+/proc/amas_is_dangerous_wildlife(mob/living/creature, loose_counts = FALSE)
 	if(QDELETED(creature) || creature.stat == DEAD)
 		return FALSE
 	// A monster is a danger the moment it shows itself, whoever runs it
@@ -508,9 +508,20 @@
 	if(creature.has_faction(list(FACTION_NEUTRAL, FACTION_STATION)))
 		return FALSE
 	var/mob/living/prey = creature.ai_controller?.blackboard[BB_CURRENT_TARGET]
-	if(!isliving(prey) || prey.stat == DEAD)
+	if(isliving(prey) && prey.stat != DEAD)
+		return !amas_is_wildlife(prey)
+	// A hostile creature off lavaland is a danger before it picks someone: a space carp loose in a hallway does
+	// not get a pass for being between bites. Snapshot 74: carp circled MaxTac and nobody lifted a gun.
+	// Only security hunts these down. The rest of the crew keep to their own rules on idle wildlife.
+	return loose_counts && !is_mining_level(creature.z) && amas_creature_is_hostile(creature)
+
+/// Whether a creature is the kind that attacks people: it hunts, and it bites hard enough or shoots
+/proc/amas_creature_is_hostile(mob/living/creature)
+	if(isnull(creature.ai_controller) && !istype(creature, /mob/living/simple_animal/hostile))
 		return FALSE
-	return !amas_is_wildlife(prey)
+	if(creature.ai_controller && isnull(creature.ai_controller.blackboard[BB_TARGETING_STRATEGY]))
+		return FALSE
+	return amas_has_ranged_attack(creature) || creature.melee_damage_upper >= AMAS_HAZARD_MIN_BITE
 
 /// A monkey is dangerous once it is out for blood: always angry, or holding a grudge against someone who is not an animal
 /proc/amas_monkey_is_dangerous(mob/living/carbon/monkey)
@@ -545,10 +556,10 @@
 	return istype(old_style) && old_style.ranged
 
 /// The closest dangerous creature we can see within range, or null. Getting out of the way passes over ones too weak to bother us.
-/datum/amas_brain/proc/closest_dangerous_wildlife(range = AMAS_WITNESS_RANGE, ignore_weak = FALSE)
+/datum/amas_brain/proc/closest_dangerous_wildlife(range = AMAS_WITNESS_RANGE, ignore_weak = FALSE, loose_counts = FALSE)
 	var/mob/living/closest
 	for(var/mob/living/creature in view(range, body))
-		if(!amas_is_dangerous_wildlife(creature) || (ignore_weak && shrugs_off(creature)) || !is_reachable(creature))
+		if(!amas_is_dangerous_wildlife(creature, loose_counts) || (ignore_weak && shrugs_off(creature)) || !is_reachable(creature))
 			continue
 		// Lying stunned it is no danger for now. With nothing that can finish it, we leave it be rather than shoot at it
 		// until our cell runs flat.
