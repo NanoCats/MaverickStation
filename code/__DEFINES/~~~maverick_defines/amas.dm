@@ -751,6 +751,18 @@
 
 /// How far apart engineers put up meteor shield satellites, in tiles. A satellite guards 14 tiles around it, so this keeps them from overlapping much.
 #define AMAS_SHIELD_SAT_SPACING 15
+/// A satellite at most this far from the supermatter, the cargo dock or the armory still counts as guarding it
+#define AMAS_SHIELD_SAT_STRATEGIC_REACH 20
+/// A launch airlock farther than this from its strategic place tows the satellite along the hull instead
+#define AMAS_SHIELD_SAT_TOW_MIN 7
+/// Space tiles searched for a tow spot
+#define AMAS_SHIELD_SAT_TOW_SEARCH 6000
+/// A tow spot stays within this many tiles of the hull
+#define AMAS_SHIELD_SAT_HULL_GAP 2
+/// Time per tile of a tow
+#define AMAS_SHIELD_SAT_TOW_TILE_TIME (0.5 SECONDS)
+/// The longest a tow takes
+#define AMAS_SHIELD_SAT_TOW_MAX_TIME (40 SECONDS)
 /// How many crates of shield satellites engineers request in one shift
 #define AMAS_SHIELD_SAT_REQUESTS 2
 /// How often engineers rebuild their list of airlocks that open onto space
@@ -977,3 +989,6 @@
 #define AMAS_DARK_LUMCOUNT 0.2
 /// How long a unit stays in a lit place before it switches its light off again
 #define AMAS_LIGHT_OFF_DELAY (20 SECONDS)
+
+/// How often an AMAS body off the station wakes the sleeping mob AI around it, like a client in range would
+#define AMAS_WILDLIFE_WAKE_TIME (3 SECONDS)

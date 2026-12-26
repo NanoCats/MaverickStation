@@ -447,6 +447,8 @@
 	if(SSamas.active_vines && world.time >= next_vine_survey)
 		next_vine_survey = world.time + 5 SECONDS
 		survey_vines()
+	// Fauna off the station sleeps until someone comes near. We count as someone.
+	wake_nearby_wildlife()
 	if(check_doze())
 		return
 

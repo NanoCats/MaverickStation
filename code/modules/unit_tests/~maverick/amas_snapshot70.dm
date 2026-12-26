@@ -340,3 +340,36 @@
 	var/mob/living/basic/mining/goldgrub/grub = allocate(/mob/living/basic/mining/goldgrub, tile(3, 2))
 	TEST_ASSERT(person.shrugs_off(grub), "A person treated a goldgrub, which cannot bite, as worth running from.")
 	TEST_ASSERT(borg_brain.shrugs_off(grub), "A cyborg treated a goldgrub as worth running from.")
+
+/// Note 25 and leadership's follow-up: off the station, wildlife wakes for an AMAS unit like it does for a player
+/datum/unit_test/amas_snap70/wildlife_wakes
+
+/datum/unit_test/amas_snap70/wildlife_wakes/Run()
+	var/mob/living/basic/mining/goliath/goliath = allocate(/mob/living/basic/mining/goliath, tile(4, 0))
+	var/datum/ai_controller/controller = goliath.ai_controller
+	TEST_ASSERT_NOTNULL(controller, "The goliath has no AI.")
+	TEST_ASSERT(!controller.has_nearby_client(), "The goliath counted someone nearby with nobody there.")
+	var/datum/amas_brain/generic/miner = amas_test_responder(tile(0, 0), /datum/job/shaft_miner, /datum/amas_brain/generic)
+	allocated += miner.body
+	miner.paused = TRUE
+	TEST_ASSERT(controller.has_nearby_client(), "The goliath did not count an AMAS unit next to it as someone nearby.")
+	controller.set_ai_status(AI_STATUS_OFF)
+	miner.next_wildlife_wake = 0
+	miner.wake_nearby_wildlife()
+	TEST_ASSERT(controller.ai_status != AI_STATUS_OFF, "An AMAS unit off the station did not wake the goliath next to it.")
+
+/// Leadership's follow-up: a satellite near a strategic place counts as guarding it, so the next one goes elsewhere
+/datum/unit_test/amas_snap70/shield_strategic
+
+/datum/unit_test/amas_snap70/shield_strategic/Run()
+	var/obj/machinery/satellite/meteor_shield/sat = allocate(/obj/machinery/satellite/meteor_shield, tile(0, 0))
+	TEST_ASSERT(!amas_shield_place_covered(tile(3, 0), null), "A place counted as guarded with no satellite switched on.")
+	sat.active = TRUE
+	TEST_ASSERT(amas_shield_place_covered(tile(3, 0), null), "A place next to a working satellite did not count as guarded.")
+	var/turf/far = locate(min(sat.x + AMAS_SHIELD_SAT_STRATEGIC_REACH + 5, world.maxx), sat.y, sat.z)
+	TEST_ASSERT(!amas_shield_place_covered(far, null), "A place far from the only satellite counted as guarded.")
+	TEST_ASSERT(amas_shield_gap(far, null, null) > amas_shield_gap(tile(3, 0), null, null), "The spread check did not rate a far spot over one next to a satellite.")
+	sat.active = FALSE
+	var/list/places = amas_shield_strategic_places(sat.z)
+	for(var/turf/place as anything in places)
+		TEST_ASSERT(isturf(place), "A strategic place was not a turf.")
