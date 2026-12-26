@@ -999,6 +999,10 @@
 #define AMAS_MINER_STANDOFF_TIME (45 SECONDS)
 /// How long a miner leaves a creature alone after a standoff that went nowhere
 #define AMAS_MINER_STANDOFF_IGNORE (2 MINUTES)
+/// How far from the supply console cargo builds the express supply console
+#define AMAS_EXPRESS_BUILD_RANGE 3
+/// How long after building one before cargo builds another, if it is lost
+#define AMAS_EXPRESS_REBUILD_TIME (20 MINUTES)
 /// Ore vents: how often the miners on a level look at the vents again
 #define AMAS_VENT_PLAN_INTERVAL (1 MINUTES)
 /// The odds a vent tap needs before the miners go in

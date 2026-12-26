@@ -76,3 +76,27 @@
 	TEST_ASSERT(materials.petition_until > world.time, "The ask for miners did not stand.")
 	materials.petition_bodies = 0
 	materials.petition_until = 0
+
+/// Cargo builds the express supply console beside the supply console, in the same row, facing the room
+/datum/unit_test/amas_ore_vents/express_console
+
+/datum/unit_test/amas_ore_vents/express_console/Run()
+	var/obj/machinery/computer/cargo/supply = allocate(/obj/machinery/computer/cargo, tile(2, 0))
+	var/datum/amas_brain/cargo/tech = amas_test_responder(tile(2, 3), /datum/job/cargo_technician, /datum/amas_brain/cargo)
+	allocated += tech.body
+	tech.paused = TRUE
+	TEST_ASSERT_EQUAL(amas_supply_console(supply.z), supply, "Cargo did not find the supply console.")
+	var/datum/amas_task/build_express_console/task = new(tech)
+	var/turf/spot = task.find_build_spot()
+	TEST_ASSERT_NOTNULL(spot, "Cargo found no place for the express console beside the supply console.")
+	TEST_ASSERT(get_dist(spot, supply) <= AMAS_EXPRESS_BUILD_RANGE, "The express console spot is far from the supply console.")
+	TEST_ASSERT(!isopenturf(get_step(spot, REVERSE_DIR(task.build_dir))) || (locate(/obj/machinery/computer) in get_step(spot, REVERSE_DIR(task.build_dir))), "The express console would not have a wall or console behind it.")
+	task.build_spot = spot
+	task.frame = new /obj/structure/frame/computer(spot)
+	task.board = new /obj/item/circuitboard/computer/cargo/express(spot)
+	var/obj/machinery/computer/cargo/express/console = task.build_console(tech.body)
+	TEST_ASSERT_NOTNULL(console, "Cargo did not build an express console.")
+	allocated += console
+	TEST_ASSERT(amas_has_express_console() || !is_station_level(console.z), "The new express console did not count as the station's.")
+	SSamas.next_express_build = 0
+	qdel(task)

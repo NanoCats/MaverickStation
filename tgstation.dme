@@ -10824,6 +10824,7 @@
 #include "modular_~maverick\code\modules\amas\brains\cargo.dm"
 #include "modular_~maverick\code\modules\amas\brains\cargo_belts.dm"
 #include "modular_~maverick\code\modules\amas\brains\cargo_deliveries.dm"
+#include "modular_~maverick\code\modules\amas\brains\cargo_express.dm"
 #include "modular_~maverick\code\modules\amas\brains\cargo_mail.dm"
 #include "modular_~maverick\code\modules\amas\brains\clown.dm"
 #include "modular_~maverick\code\modules\amas\brains\engineering.dm"
