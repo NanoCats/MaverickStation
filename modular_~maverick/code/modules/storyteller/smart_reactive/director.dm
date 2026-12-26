@@ -301,7 +301,25 @@
 		return FALSE
 	if(!family_ready(event))
 		return FALSE
-	return event.can_spawn_event(pop)
+	return event.can_spawn_event(threat_population(event, pop))
+
+/**
+ * Whether the crowd's appetite lets a threat skip its player minimum. Event minimums were written for crews of people,
+ * so a solo player with a station of AMAS units never reached most of them and only got meteors and rods. When someone
+ * wants fights, Smart Reactive's own sizing decides how big a threat the crew gets, and fighting threats skip the minimum.
+ */
+/datum/storyteller/smart_reactive/proc/waives_minimum(datum/round_event_control/event)
+	if(!reading?.fighter_present)
+		return FALSE
+	return is_threat(event)
+
+/// A threat that hurts people and can be fought: combat events, NPC attackers and antagonists
+/datum/storyteller/smart_reactive/proc/is_threat(datum/round_event_control/event)
+	return (TAG_COMBAT in event.tags) || (TAG_NPC_ANTAG in event.tags)
+
+/// The population an event is checked against, after the threat waiver
+/datum/storyteller/smart_reactive/proc/threat_population(datum/round_event_control/event, pop)
+	return waives_minimum(event) ? max(pop, event.min_players) : pop
 
 /**
  * Whether a ghost role event could find a taker. Ghost roles are only offered to observers, so with nobody watching
@@ -348,15 +366,21 @@
 	// Aim at the biggest events we have instead. The rest of the gap is filled by later picks.
 	wanted = min(wanted, largest)
 	var/low = wanted * SMART_REACTIVE_WINDOW_LOW
+	// For a crowd that wants fights, a smaller threat is a fine pick for a big gap: the rest is filled by the next ones
+	var/threat_low = reading?.fighter_present ? wanted * SMART_REACTIVE_THREAT_WINDOW_LOW : low
 	var/list/in_window = list()
 	var/datum/round_event_control/best_under
 	var/best_under_size = 0
 	for(var/datum/round_event_control/event as anything in sizes)
 		var/size = sizes[event]
-		if(size >= low)
+		if(size >= low || (size >= threat_low && is_threat(event)))
 			var/weight = repetition_weight(event) * family_weight(event)
-			if(TAG_COMBAT in event.tags)
-				weight *= clamp(appetite, 0.25, 2)
+			if(is_threat(event))
+				// Fighters want bad guys: threats weigh appetite squared, so I CRAVE BLOOD makes them about three times as likely
+				weight *= clamp(appetite * appetite, 0.1, 4)
+			else if(appetite > 1 && ((TAG_DESTRUCTIVE in event.tags) || (TAG_SPACE in event.tags)))
+				// Hazards with nobody to fight (meteors, rods, dust) give way to threats for a crowd that wants fights
+				weight /= appetite
 			// pick_weight rolls whole numbers, so scale up to keep fractional weights apart
 			in_window[event] = max(round(weight * 100), 1)
 		else if(size > best_under_size)
@@ -383,7 +407,9 @@
 	if(event.roundstart && !SSticker.HasRoundStarted())
 		SSgamemode.TriggerEvent(event)
 	else
-		SSgamemode.schedule_event(event, SMART_REACTIVE_FIRE_DELAY, 0)
+		// A threat that skipped its player minimum would be refunded by the same check when it fires, so it skips that check
+		var/skip_checks = waives_minimum(event) && event_population() < event.min_players
+		SSgamemode.schedule_event(event, SMART_REACTIVE_FIRE_DELAY, 0, skip_checks)
 		// Tag the scheduled event, so a refund when it fails to run can free up its share of the target
 		var/scheduled_count = length(SSgamemode.scheduled_events)
 		var/datum/scheduled_event/scheduled = scheduled_count ? SSgamemode.scheduled_events[scheduled_count] : null

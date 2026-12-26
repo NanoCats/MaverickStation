@@ -321,3 +321,65 @@
 	TEST_ASSERT_EQUAL(SSgamemode.send_trait_report(), FALSE, "The roundstart report went out a second time.")
 	TEST_ASSERT_EQUAL(length(SSstation.get_station_goals()), goals_before, "A second report rolled station goals again.")
 	SSgamemode.maverick_trait_report_sent = was_sent
+
+/// With someone who wants fights, threats skip player minimums written for crews of people, and outweigh meteors and rods
+/datum/unit_test/smart_reactive_solo_threats
+
+/datum/unit_test/smart_reactive_solo_threats/Run()
+	var/datum/storyteller/smart_reactive/director = new
+	var/datum/smart_reactive_reading/reading = smart_reactive_test_reading(14, appetite = 1.8)
+	director.reading = reading
+	var/datum/round_event_control/monster = smart_reactive_test_event("monster", EVENT_TRACK_MAJOR, list(TAG_COMBAT, TAG_NPC_ANTAG))
+	monster.min_players = 30
+	var/datum/round_event_control/rocks = smart_reactive_test_event("rocks", EVENT_TRACK_MAJOR, list(TAG_DESTRUCTIVE, TAG_SPACE))
+	rocks.min_players = 30
+
+	reading.fighter_present = FALSE
+	TEST_ASSERT(!director.can_pick(monster, 14), "A threat skipped its player minimum with nobody wanting fights.")
+	reading.fighter_present = TRUE
+	TEST_ASSERT(director.can_pick(monster, 14), "A threat stayed locked behind its player minimum for a crowd that wants fights.")
+	TEST_ASSERT(!director.can_pick(rocks, 14), "A hazard with nobody to fight skipped its player minimum.")
+
+	rocks.min_players = 0
+	monster.smart_reactive_size = 20
+	rocks.smart_reactive_size = 20
+	var/datum/round_event_control/small_monster = smart_reactive_test_event("small monster", EVENT_TRACK_MODERATE, list(TAG_COMBAT))
+	small_monster.smart_reactive_size = 9
+	var/datum/round_event_control/small_hazard = smart_reactive_test_event("small hazard", EVENT_TRACK_MODERATE, list(TAG_DESTRUCTIVE))
+	small_hazard.smart_reactive_size = 9
+	var/list/real_pools = SSgamemode.event_pools
+	SSgamemode.event_pools = list(
+		EVENT_TRACK_MUNDANE = list(),
+		EVENT_TRACK_MODERATE = list(small_monster, small_hazard),
+		EVENT_TRACK_MAJOR = list(monster, rocks),
+		EVENT_TRACK_CREWSET = list(),
+		EVENT_TRACK_GHOSTSET = list(),
+	)
+	var/threats = 0
+	var/small_hazards = 0
+	var/small_threats = 0
+	for(var/i in 1 to 100)
+		var/datum/round_event_control/picked = director.pick_event(20, 25)
+		if(picked == monster || picked == small_monster)
+			threats++
+		if(picked == small_monster)
+			small_threats++
+		if(picked == small_hazard)
+			small_hazards++
+	TEST_ASSERT(threats >= 65, "Only [threats] of 100 picks were threats for a crowd that craves blood.")
+	TEST_ASSERT(small_threats > 0, "A smaller threat was never picked for a big gap, even for fighters.")
+	TEST_ASSERT_EQUAL(small_hazards, 0, "A small hazard was picked for a big gap.")
+	SSgamemode.event_pools = real_pools
+
+/// The voidwalker's AI-run stand-in spawns when nobody takes the role
+/datum/unit_test/amas_wild_voidwalker_spawns
+
+/datum/unit_test/amas_wild_voidwalker_spawns/Run()
+	var/datum/round_event/ghost_role/void_walker/event = new
+	var/turf/spot = run_loc_floor_bottom_left
+	TEST_ASSERT_EQUAL(event.spawn_wild_instead(spot), SUCCESSFUL_SPAWN, "The wild voidwalker did not spawn.")
+	var/mob/living/wild = locate(/mob/living/basic/voidwalker/wild) in spot
+	TEST_ASSERT_NOTNULL(wild, "No wild voidwalker stood where it was spawned.")
+	TEST_ASSERT_NOTNULL(wild.ai_controller, "The wild voidwalker has no AI to run it.")
+	qdel(wild)
+	qdel(event)
