@@ -303,6 +303,12 @@
 	var/mob/living/threat = closest_hostile() || closest_dangerous_wildlife(flee_range, ignore_weak = TRUE)
 	if(isnull(threat))
 		return
+	// Nobody outruns a bee. A pest on us gets swatted, and one buzzing around the room gets ignored.
+	// Soak 5: a janitor spent 4 minutes running from a bee that kept up, and science emptied for 17 minutes.
+	if(amas_is_swarm_pest(threat))
+		if(body.Adjacent(threat) && can_swat(threat))
+			start_fighting_back(threat)
+		return
 	// Someone hitting us up close gets hit back while we are in good shape, the way a person would
 	if(should_fight_back(threat))
 		start_fighting_back(threat)
@@ -331,6 +337,21 @@
 		return FALSE
 	// A cyborg with nothing to swing gets away instead
 	return fight_back_weapon(take = FALSE) != FALSE
+
+/// Whether we can swat a pest that is on us: in good enough shape, with something to hit it with or bare hands
+/datum/amas_brain/proc/can_swat(mob/living/pest)
+	if(body.health / max(body.maxHealth, 1) < AMAS_FIGHT_BACK_HEALTH)
+		return FALSE
+	return fight_back_weapon(take = FALSE) != FALSE
+
+/**
+ * Tiny stinging things like bees: too fast to run from and too small to hit from across a room, but one swat kills.
+ * People swat them when they land and otherwise get on with their day.
+ */
+/proc/amas_is_swarm_pest(mob/living/creature)
+	if(creature.mob_size != MOB_SIZE_TINY || creature.client || creature.mind)
+		return FALSE
+	return isnull(amas_monster_of(creature)) && !amas_has_ranged_attack(creature)
 
 /datum/amas_brain/proc/start_fighting_back(mob/living/threat)
 	var/datum/amas_task/defend/defend = new(src)
@@ -402,6 +423,9 @@
 		return FALSE
 	if(brain.body.health / max(brain.body.maxHealth, 1) < AMAS_FIGHT_BACK_HEALTH)
 		return FALSE
+	// A bee on us gets swatted whether or not it has stung yet
+	if(amas_is_swarm_pest(threat))
+		return TRUE
 	return world.time - brain.last_hit_at <= AMAS_FIGHT_BACK_WINDOW
 
 /datum/amas_task/defend/do_job(mob/living/worker)
@@ -561,6 +585,12 @@
 	for(var/mob/living/creature in view(range, body))
 		if(!amas_is_dangerous_wildlife(creature, loose_counts) || (ignore_weak && shrugs_off(creature)) || !is_reachable(creature))
 			continue
+		// A bee across the room is no reason to drop anything. One on us is.
+		if(ignore_weak && amas_is_swarm_pest(creature) && !body.Adjacent(creature))
+			continue
+		// One we gave up on stays given up on for a while, or we turn right back to it
+		if(skip_until[REF(creature)] > world.time)
+			continue
 		// Lying stunned it is no danger for now. With nothing that can finish it, we leave it be rather than shoot at it
 		// until our cell runs flat.
 		if(!can_kill_creatures() && amas_wildlife_stunned(creature))
@@ -610,6 +640,10 @@
 	var/mob/living/creature = target
 	if(get_dist(worker, creature) <= 1 || !(creature in view(AMAS_WITNESS_RANGE, worker)))
 		return FALSE
+	// A bee darts off the tile before the shot lands. Soak 5: a security cyborg emptied its cell twice at bees in
+	// Mech Bay and never hit one. Close in and swat it instead.
+	if(amas_is_swarm_pest(creature))
+		return FALSE
 	// A glass door allows sight. Save the attack budget until the shot can reach the animal.
 	for(var/turf/spot as anything in get_line(worker, creature))
 		for(var/obj/machinery/door/door in spot)
@@ -621,6 +655,10 @@
 
 /datum/amas_task/cull_wildlife/do_job(mob/living/worker)
 	var/datum/amas_brain/security/officer = brain
+	if(amas_is_swarm_pest(target))
+		if(officer.strike(target) || officer.fight_back_at(target))
+			attacks++
+		return
 	if(officer.shoot_at(target, TRUE) || officer.strike(target))
 		attacks++
 

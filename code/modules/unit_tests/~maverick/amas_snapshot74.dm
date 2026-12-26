@@ -130,3 +130,36 @@
 	var/obj/structure/table/table_two = allocate(/obj/structure/table, tile(0, 1))
 	TEST_ASSERT(table_one && table_two, "The test tables did not spawn.")
 	TEST_ASSERT_NULL(amas_repair_spot_score(nook, unit, null), "A corner walled in on every side counted as a place to wait for repairs.")
+
+/// Nobody runs from a bee: one buzzing across the room is ignored, one that lands gets swatted, and security closes in
+/// to swat it instead of shooting at something too quick to hit. Soak 5 had science empty for 17 minutes over bees.
+/datum/unit_test/amas_snap74/bee_swat
+
+/datum/unit_test/amas_snap74/bee_swat/Run()
+	var/datum/amas_brain/janitor/janitor = amas_test_responder(tile(0, 0), /datum/job/janitor, /datum/amas_brain/janitor)
+	allocated += janitor.body
+	janitor.paused = TRUE
+	var/mob/living/basic/bee/bee = allocate(/mob/living/basic/bee, tile(4, 0))
+	bee.ai_controller?.set_blackboard_key(BB_CURRENT_TARGET, janitor.body)
+	TEST_ASSERT(amas_is_swarm_pest(bee), "A bee did not count as a pest to swat.")
+	TEST_ASSERT(amas_is_dangerous_wildlife(bee), "An angry bee did not count as dangerous.")
+	janitor.check_danger()
+	TEST_ASSERT(!istype(janitor.current_task, /datum/amas_task/flee), "The janitor ran from a bee across the room.")
+	bee.forceMove(tile(1, 0))
+	janitor.check_danger()
+	TEST_ASSERT(istype(janitor.current_task, /datum/amas_task/defend), "The janitor did not swat the bee that landed on it.")
+	TEST_ASSERT(janitor.current_task.still_needed(), "Swatting the bee stopped before it stung.")
+	janitor.end_task()
+
+	var/datum/amas_brain/security/officer = amas_test_responder(tile(0, 3), /datum/job/security_officer, /datum/amas_brain/security)
+	allocated += officer.body
+	officer.paused = TRUE
+	bee.forceMove(tile(4, 3))
+	var/datum/amas_task/cull_wildlife/cull = new(officer)
+	cull.set_creature(bee)
+	cull.act_from_range(officer.body)
+	TEST_ASSERT_EQUAL(cull.attacks, 0, "Security shot at a bee from across the room.")
+	qdel(cull)
+	// Once given up on, a creature stays given up on for a while
+	officer.skip_until[REF(bee)] = world.time + AMAS_CULL_GIVE_UP_TIME
+	TEST_ASSERT_NULL(officer.closest_dangerous_wildlife(loose_counts = TRUE), "Security went straight back to a creature it had given up on.")
