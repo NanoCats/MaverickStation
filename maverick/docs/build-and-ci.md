@@ -1,10 +1,10 @@
 # Build, lint, test and CI
 
-Read `maverick/notes/known-issues.md` first. It lists the compile error and test failures that are not yours (BF-3, missing native libraries, expected local failures).
+Read `maverick/notes/known-issues.md` first for native library setup and expected local test failures.
 
 ## Versions
 
-`dependencies.sh` pins the tools: BYOND 516.1689, rust-g 6.2.0, dreamluau 0.1.2, SpacemanDMM suite-1.11. CI and the install scripts read it.
+`dependencies.sh` pins BYOND 516.1694, rust-g 6.2.0, dreamluau 0.1.2 and SpacemanDMM suite-1.11. CI and the install scripts read it. Keep the quoted BYOND version in `.tgs.yml` synchronized. For local Windows builds, check the DreamMaker version in the build log.
 
 ## Build
 
