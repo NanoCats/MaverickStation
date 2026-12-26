@@ -24,8 +24,6 @@ export DREAMLUAU_REPO="tgstation/dreamluau"
 
 #dreamluau git tag
 export DREAMLUAU_VERSION=0.1.2
-# Linux TGS builds DreamLuau from source with its release compiler.
-export DREAMLUAU_RUST_VERSION=1.80.1
 
 #hypnagogic repo
 export CUTTER_REPO=spacestation13/hypnagogic

@@ -79,6 +79,7 @@ echo "Deploying Dreamlaua..."
 git checkout "$DREAMLUAU_VERSION"
 # MAVERICK EDIT BEGIN
 # Match the released DreamLuau 0.1.2 library. Rust 1.101 rejects its locked meowtonin dependency.
+DREAMLUAU_RUST_VERSION=1.80.1
 ~/.cargo/bin/rustup toolchain install "$DREAMLUAU_RUST_VERSION" --profile minimal --target i686-unknown-linux-gnu --no-self-update
 env PKG_CONFIG_ALLOW_CROSS=1 ~/.cargo/bin/cargo "+$DREAMLUAU_RUST_VERSION" build --locked --release --target=i686-unknown-linux-gnu
 # MAVERICK EDIT END
