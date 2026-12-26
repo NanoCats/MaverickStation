@@ -1028,6 +1028,8 @@
 #define AMAS_RELIEF_COOLDOWN (20 MINUTES)
 /// How long things stay under control before the relief team goes home
 #define AMAS_RELIEF_STAND_DOWN (5 MINUTES)
+/// How much worse a repair spot is for each side of it that is walled in
+#define AMAS_REPAIR_NOOK_PENALTY 4
 /// Ore vents: how often the miners on a level look at the vents again
 #define AMAS_VENT_PLAN_INTERVAL (1 MINUTES)
 /// The odds a vent tap needs before the miners go in

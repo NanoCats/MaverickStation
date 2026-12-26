@@ -117,3 +117,16 @@
 	TEST_ASSERT_NULL(SSamas.casualty_event_reason(), "A relief team was called while a killer was loose at five stars.")
 	SSamas.wanted -= entry
 	qdel(entry)
+
+/// A damaged cyborg waits for repairs out in the room, never wedged in a gap or a doorway
+/datum/unit_test/amas_snap74/repair_spot
+
+/datum/unit_test/amas_snap74/repair_spot/Run()
+	var/mob/living/silicon/robot/unit = allocate(/mob/living/silicon/robot, tile(2, 2))
+	var/turf/open/out_in_room = tile(3, 3)
+	TEST_ASSERT_NOTNULL(amas_repair_spot_score(out_in_room, unit, null), "Open floor in the room did not count as a place to wait for repairs.")
+	var/turf/open/nook = tile(0, 0)
+	var/obj/structure/table/table_one = allocate(/obj/structure/table, tile(1, 0))
+	var/obj/structure/table/table_two = allocate(/obj/structure/table, tile(0, 1))
+	TEST_ASSERT(table_one && table_two, "The test tables did not spawn.")
+	TEST_ASSERT_NULL(amas_repair_spot_score(nook, unit, null), "A corner walled in on every side counted as a place to wait for repairs.")
