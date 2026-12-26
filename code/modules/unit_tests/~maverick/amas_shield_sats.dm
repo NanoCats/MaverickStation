@@ -55,7 +55,13 @@
 
 	// A satellite waiting to go up holds off any new request
 	var/obj/machinery/satellite/meteor_shield/sat = allocate(/obj/machinery/satellite/meteor_shield, behind)
-	TEST_ASSERT(!amas_shield_sats_needed(), "Engineers would request more satellites with one still waiting to go up.")
+	if(is_station_level(behind.z))
+		TEST_ASSERT(!amas_shield_sats_needed(), "Engineers would request more satellites with one still waiting to go up.")
+	else
+		TEST_ASSERT(amas_shield_sats_needed(), "An off-station satellite blocked the station order.")
+	sat.forceMove(space)
+	TEST_ASSERT(amas_shield_sats_needed(), "A stranded inactive satellite in space blocked a replacement.")
+	sat.forceMove(behind)
 
 	var/datum/job/engineer_job = SSjob.get_job_type(/datum/job/station_engineer)
 	var/mob/living/carbon/human/engineer = create_amas_automaton(chamber, engineer_job)

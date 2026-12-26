@@ -59,7 +59,18 @@
 /// Whether a shield satellite that is not switched on exists anywhere, loose, crated or on its way in
 /proc/amas_shield_sats_waiting()
 	for(var/obj/machinery/satellite/meteor_shield/sat as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/satellite/meteor_shield))
-		if(!sat.active)
+		if(sat.active)
+			continue
+		var/turf/spot = get_turf(sat)
+		if(!spot)
+			continue
+		// A shipment in transit counts, but an abandoned satellite in space or on another level cannot be deployed.
+		if(SSshuttle.supply && (get_area(spot) in SSshuttle.supply.shuttle_areas))
+			return TRUE
+		if(!is_station_level(spot.z) || isspaceturf(spot) || istype(get_area(spot), /area/shuttle))
+			continue
+		var/obj/structure/closet/crate/crate = amas_shield_sat_crate(sat)
+		if(sat.loc == spot || (crate && crate.loc == spot && !crate.locked && !crate.anchored && !crate.opened))
 			return TRUE
 	return FALSE
 
@@ -177,7 +188,7 @@
 /datum/amas_task/request_shield_sats/do_job(mob/living/carbon/human/worker)
 	var/datum/supply_pack/pack = SSshuttle.supply_packs[/datum/supply_pack/engineering/shield_sat]
 	var/datum/station_goal/station_shield/goal = amas_shield_goal()
-	if(isnull(pack) || !amas_shields_wanted())
+	if(isnull(pack) || SSamas.shield_sat_requests >= AMAS_SHIELD_SAT_REQUESTS || !amas_shield_sats_needed())
 		return
 	var/why = goal ? "Station Shield goal" : "severe meteors, authorized by Central Command"
 	var/obj/item/card/id/id_card = worker.get_idcard(TRUE)
@@ -267,8 +278,8 @@
 /**
  * The airlock this satellite goes out through, or null. Each airlock is spaced from the others.
  *
- * The places that keep the station working come first: the supermatter's space-facing side, the cargo shuttle dock
- * and the armory. Each gets the usable airlock nearest it, until a satellite covers it. After those, the airlock
+ * The places that keep the station working come first: the supermatter's space-facing side, the armory
+ * and the cargo shuttle dock. Each gets the usable airlock nearest it, until a satellite covers it. After those, the airlock
  * farthest from the satellites already up, so the shield spreads over the most hull. Nearest to us breaks ties.
  */
 /datum/amas_task/deploy_shield_sat/proc/find_launch(obj/machinery/satellite/meteor_shield/moving)
@@ -331,12 +342,12 @@
 	engine ||= amas_area_middle(/area/station/engineering/supermatter, z_level)
 	if(engine)
 		. += engine
-	var/obj/docking_port/stationary/cargo_dock = SSshuttle.getDock("cargo_home")
-	if(cargo_dock?.z == z_level)
-		. += get_turf(cargo_dock)
 	var/turf/armory = amas_area_middle(/area/station/security/armory, z_level)
 	if(armory)
 		. += armory
+	var/obj/docking_port/stationary/cargo_dock = SSshuttle.getDock("cargo_home")
+	if(cargo_dock?.z == z_level)
+		. += get_turf(cargo_dock)
 
 /// The middle of an area's turfs on a z level, or null if it has none there
 /proc/amas_area_middle(area_type, z_level)

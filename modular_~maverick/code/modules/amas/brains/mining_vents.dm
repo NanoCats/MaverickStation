@@ -414,6 +414,14 @@
 			pick_leader()
 	return TRUE
 
+/// Only healthy miners close enough to defend the drone count at drill start.
+/datum/amas_vent_operation/proc/present_odds()
+	var/list/ready = list()
+	for(var/datum/amas_brain/mining/miner as anything in team)
+		if(!QDELETED(miner) && miner.fit_for_vent() && miner.body.z == vent.z && get_dist(miner.body, vent) <= AMAS_VENT_STAND_RANGE + 1)
+			ready += miner
+	return amas_vent_odds(vent, ready)
+
 /// Whether the whole team is at the vent, so the leader can start the drill
 /datum/amas_vent_operation/proc/gathered()
 	if(world.time - started_at > AMAS_VENT_GATHER_TIME)
@@ -478,8 +486,19 @@
 /datum/amas_vent_operation/proc/start_drill(mob/living/worker)
 	if(stage != AMAS_VENT_GATHER || vent.tapped || vent.node)
 		return
+	// The team may have split up or lost a miner on the walk over, even before the gather timeout.
+	if(amas_players_tap_vents())
+		finish("leaving the vent to player miners")
+		return
+	if(!update() || leader?.body != worker || !gathered())
+		return
 	var/obj/item/scanner = amas_vent_scanner(worker)
-	if(isnull(scanner))
+	if(isnull(scanner) || !leader.fit_for_vent())
+		finish("the lead miner is no longer ready")
+		return
+	odds = present_odds()
+	if(odds < AMAS_VENT_ODDS_NEEDED)
+		finish("the miners present no longer have good enough odds")
 		return
 	stage = AMAS_VENT_DEFEND
 	drill_started_at = world.time
