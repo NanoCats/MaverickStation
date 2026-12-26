@@ -14,6 +14,12 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-26 claude/project-thread-g8uq73 | Spawn language root cause (playtest snapshot 77)
+Done: Found why Aeri's character spawned in Encoded Audio Language by loading her real character file in a local test and logging the language after each spawn step. mind.transfer_to swaps the body's mind languages out for a moment (transfer_mind_languages through a temp holder), so only the voicebox's LANGUAGE_TONGUE Encoded Audio Language is left and get_selected_language picks it. The prefs step granted Common back but kept the still-speakable selection, and the old drop_unchosen_selection never fired because her prefs list Encoded Audio Language. Fix: adjust_languages_to_prefs now picks fresh from the pref languages (pick_from_prefs). The setup-finished backstop stays.
+Checked: default_language_after_voicebox fails without the fix and passes with it. Her file: Common from the prefs step on. ALL_MAPS compile clean (BF-3 not hit).
+Not checked: a real roundstart and latejoin on her server.
+Waiting on: leadership's playtest of snapshot 77. Smart Reactive PRs 174 and 180 still to fold into the next snapshot.
+
 ## 2026-12-26 claude/project-thread-g8uq73 | AMAS wave 3 and the snapshot 74 notes (playtest snapshot 76)
 Done: Checklist maverick/playtest/playtest-snapshot-76.md in the Claude project files.
 Done: Miners scan ore vents and tap the ones the silo is short of when no player shaft miner is aboard (mining_vents.dm). Odds from vent size, wave count and the defenders' health and damage against the team's kinetic accelerators; they drill only at 90% or better and petition the materials watchdog for up to 4 miners.
