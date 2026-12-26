@@ -14,6 +14,14 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-26 project/byond-516-1694 | BYOND update on the Snapshot 77 review branch
+Done: Pinned CI and TGS to 516.1694. Removed the BF-3 variable workaround. Linux TGS builds DreamLuau 0.1.2 with Rust 1.80.1 because 1.101 rejects its locked dependency. Other Rust builds are unchanged.
+Checked: At 0333e7d57fc, GitHub CI 51994853434 passed all 19 map jobs. TGS 51994853435 compiled and launched 516.1694. On push, TGS uses branch scripts with default branch game files. Local release compiled cleanly. Unit build had four existing warnings. Minimal ran 844 passes, 16 failures and 9 skips. Fifteen failures also appeared in the older baseline. The paramedic forced suit removal assertion failed identically in isolated Snapshot 77 tests on 516.1689 and 516.1694 under QEMU and passed in CI. Map icons matched. Include order passed.
+Not checked: Windows, a live server update, and gameplay on a deployed server. Local suit deletion timing remains unresolved.
+Decisions: Keep the DreamLuau compiler pin inside PreCompile.sh so the script works with older dependencies.sh files. No change to the playtest branch.
+Waiting on: Leadership can try the branch with Windows BYOND 516.1694.
+Next: Wizard review only. Leadership ruled out the rigid ruin mob. Explore a human wizard with a mind, standard spell checks, tactical choices and a goal between fights. Regular Fireball is available. No spell reversions or wizard code changes made.
+
 ## 2026-12-26 project/amas-snapshot77-review | Review of Snapshot 77 and AMAS follow-ups
 Done: Based on playtest 9fd762076b0. Kept the voicebox fix. Vent teams recheck staffing, health, charge, range and odds before drilling. Shield orders ignore stranded satellites and recheck duplicates. The Supermatter, armory and Cargo get priority in that order.
 Done: Officers try usable hands for cuffs, call for help and release custody after three failed attempts. A delayed exit no longer restarts an active sentence. Science prefers the bluespace RPED, checks camera access again before swapping parts and continues through available research after equipment demand.
