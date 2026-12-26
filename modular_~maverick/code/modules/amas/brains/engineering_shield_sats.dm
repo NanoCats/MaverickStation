@@ -21,6 +21,34 @@
 		return null
 	return goal
 
+/datum/controller/subsystem/amas
+	/// Set once severe meteors were declared this shift: CentCom backs shield satellites even with no Station Shield goal
+	var/meteor_shields_authorized = FALSE
+
+/**
+ * Severe meteors declared: CentCom authorizes shield satellites, goal or not, and the engineers put them up as fast as
+ * cargo can get them aboard. Leadership's direction, Dec 25.
+ */
+/datum/round_event/meteor_wave/announce(fake)
+	. = ..()
+	if(fake || !(wave_name in list("threatening", "catastrophic")) || SSamas.meteor_shields_authorized)
+		return
+	SSamas.meteor_shields_authorized = TRUE
+	priority_announce("Given the severity of the incoming meteors, Central Command has authorized the purchase of meteor shield satellites. Cargo and engineering should get them up as soon as possible.", "Meteor Shield Authorization")
+	log_game("AMAS: severe meteors ([wave_name]) declared, shield satellites authorized.")
+
+/// Whether the station wants shield satellites up: the Station Shield goal is set and not met, or severe meteors were declared
+/proc/amas_shields_wanted()
+	if(amas_shield_goal())
+		return TRUE
+	if(!SSamas.meteor_shields_authorized)
+		return FALSE
+	var/active = 0
+	for(var/obj/machinery/satellite/meteor_shield/sat as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/satellite/meteor_shield))
+		if(sat.active && is_station_level(sat.z))
+			active++
+	return active < AMAS_SHIELD_SAT_EMERGENCY_COUNT
+
 /// Whether a shield satellite crate is already requested or ordered
 /proc/amas_shield_sats_on_order()
 	for(var/datum/supply_order/order as anything in SSshuttle.request_list + SSshuttle.shopping_list)
@@ -141,7 +169,7 @@
 
 /// Whether the goal wants satellites and none are aboard, ordered or still to go up
 /proc/amas_shield_sats_needed()
-	return !isnull(amas_shield_goal()) && !amas_shield_sats_on_order() && !amas_shield_sats_waiting()
+	return amas_shields_wanted() && !amas_shield_sats_on_order() && !amas_shield_sats_waiting()
 
 /datum/amas_task/request_shield_sats/start_job(mob/living/worker)
 	worker.visible_message(span_notice("[worker] taps through [target]'s supply requests."))
@@ -149,23 +177,24 @@
 /datum/amas_task/request_shield_sats/do_job(mob/living/carbon/human/worker)
 	var/datum/supply_pack/pack = SSshuttle.supply_packs[/datum/supply_pack/engineering/shield_sat]
 	var/datum/station_goal/station_shield/goal = amas_shield_goal()
-	if(isnull(pack) || isnull(goal))
+	if(isnull(pack) || !amas_shields_wanted())
 		return
+	var/why = goal ? "Station Shield goal" : "severe meteors, authorized by Central Command"
 	var/obj/item/card/id/id_card = worker.get_idcard(TRUE)
 	var/datum/supply_order/order = new(
 		pack = pack,
 		orderer = id_card?.registered_name || worker.real_name,
 		orderer_rank = worker.get_assignment(hand_first = TRUE),
 		orderer_ckey = null,
-		reason = "Station Shield goal: the satellites go up outside the station.",
+		reason = "[goal ? "Station Shield goal" : "Severe meteors, authorized by Central Command"]: the satellites go up outside the station.",
 		paying_account = null,
 		charge_on_purchase = TRUE,
 	)
 	SSshuttle.request_list += order
 	SSamas.shield_sat_requests++
 	aas_config_announce(/datum/aas_config_entry/cargo_orders_announcement, list("AMOUNT" = 1), target, list(RADIO_CHANNEL_SUPPLY), "Single Order")
-	brain.log_activity("Requested [pack.name] at [target] for the Station Shield goal.")
-	log_game("AMAS: [worker.real_name] requested [pack.name] at [AREACOORD(target)] for the Station Shield goal.")
+	brain.log_activity("Requested [pack.name] at [target] for the [why].")
+	log_game("AMAS: [worker.real_name] requested [pack.name] at [AREACOORD(target)] for the [why].")
 
 /datum/amas_task/request_shield_sats/callout_line()
 	return "Requesting shield satellites from cargo for the Station Shield."
@@ -201,7 +230,7 @@
 	return ..()
 
 /datum/amas_task/deploy_shield_sat/get_candidates()
-	if(isnull(amas_shield_goal()))
+	if(!amas_shields_wanted())
 		return list()
 	. = list()
 	for(var/obj/machinery/satellite/meteor_shield/candidate as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/satellite/meteor_shield))
@@ -403,7 +432,7 @@
 			return FALSE
 		var/turf/space = launch[2]
 		return isspaceturf(space) && !space.is_blocked_turf()
-	return !isnull(amas_shield_goal()) && needs_job(target)
+	return amas_shields_wanted() && needs_job(target)
 
 /datum/amas_task/deploy_shield_sat/do_job(mob/living/worker)
 	if(launching)

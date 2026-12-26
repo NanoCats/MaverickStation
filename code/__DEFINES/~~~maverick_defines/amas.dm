@@ -753,6 +753,8 @@
 #define AMAS_SHIELD_SAT_SPACING 15
 /// A satellite at most this far from the supermatter, the cargo dock or the armory still counts as guarding it
 #define AMAS_SHIELD_SAT_STRATEGIC_REACH 20
+/// After severe meteors, how many working shield satellites the engineers keep putting up
+#define AMAS_SHIELD_SAT_EMERGENCY_COUNT 6
 /// A launch airlock farther than this from its strategic place tows the satellite along the hull instead
 #define AMAS_SHIELD_SAT_TOW_MIN 7
 /// Space tiles searched for a tow spot
