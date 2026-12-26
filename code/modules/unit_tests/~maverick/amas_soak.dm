@@ -170,6 +170,7 @@
 			return "broke [broken] lights"
 	return "unknown mess [kind]"
 
+#undef AMAS_SOAK_MINUTES
 #undef AMAS_SOAK_SAMPLE
 #undef AMAS_SOAK_STUCK_TIME
 #undef AMAS_SOAK_GIVE_UP_LIMIT
