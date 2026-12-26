@@ -555,6 +555,8 @@
 	var/line_checked = FALSE
 	/// Parts of the boulder line we already tried to switch on this trip, so one without power is not tried forever
 	var/list/obj/machinery/line_tried = list()
+	/// Our part in an ore vent tap or scan this tick, or null
+	var/vent_role
 
 /datum/amas_task/mining_trip/Destroy()
 	dig_spot = null
@@ -636,10 +638,18 @@
 
 /// Riding or waiting for the shuttle and sitting out a storm take as long as they take
 /datum/amas_task/mining_trip/is_waiting()
-	return sheltering || (leg != TRIP_MINING && travel_action == TRAVEL_WAIT)
+	return sheltering || vent_role == AMAS_VENT_ROLE_STAND || (leg != TRIP_MINING && travel_action == TRAVEL_WAIT)
 
 /datum/amas_task/mining_trip/action_key()
 	return "[leg]|[travel_action]|[send_to]|[REF(target)]"
+
+/// Whether the trip is on its lavaland shift, digging or ready to, and not heading home
+/datum/amas_task/mining_trip/proc/on_shift()
+	return leg == TRIP_MINING && isnull(return_reason)
+
+/// The lavaland outpost's dock
+/proc/amas_outpost_dock()
+	return amas_find_dock(AMAS_MINING_AWAY_DOCK)
 
 /// When this lavaland stay began. Only mining brains remember it across tasks.
 /datum/amas_task/mining_trip/proc/get_lavaland_since()
@@ -737,6 +747,9 @@
 		// A tendril's chest comes home with us, and we head home the moment we have it in tow
 		if(isnull(reason) && istype(brain.body.pulling, /obj/structure/closet/crate/necropolis))
 			reason = "bringing a necropolis chest home"
+		vent_role = null
+		if(isnull(reason) && vent_work())
+			return
 		if(isnull(reason))
 			var/obj/structure/closet/crate/necropolis/chest = find_tendril_chest()
 			if(chest)
@@ -1031,14 +1044,17 @@
 /// Why the unit should stop mining and head home, or null to keep going
 /datum/amas_task/mining_trip/proc/get_return_reason()
 	var/mob/living/body = brain.body
-	if(satchel_full || brain.get_ore_load() >= AMAS_MINER_LOAD)
+	// On a vent tap the team stays till it is done, unless a miner is badly hurt or nearly flat
+	var/datum/amas_vent_operation/operation = SSamas.vent_operation_on(body.z)
+	var/on_vent = operation && (brain in operation.team)
+	if(!on_vent && (satchel_full || brain.get_ore_load() >= AMAS_MINER_LOAD))
 		return "satchel full"
 	var/charge = brain.get_charge_percent()
-	if(!isnull(charge) && charge < AMAS_MINER_RETURN_CHARGE)
+	if(!isnull(charge) && charge < (on_vent ? AMAS_VENT_RETURN_CHARGE : AMAS_MINER_RETURN_CHARGE))
 		return "cell at [charge]%"
-	if(body.health < body.maxHealth * AMAS_MINER_RETURN_HEALTH)
+	if(body.health < body.maxHealth * (on_vent ? AMAS_VENT_RETURN_HEALTH : AMAS_MINER_RETURN_HEALTH))
 		return "damaged"
-	if(world.time - arrived_at > AMAS_MINER_TRIP_TIME)
+	if(!on_vent && world.time - arrived_at > AMAS_MINER_TRIP_TIME)
 		return "shift on lavaland over"
 	if(amas_evac_called())
 		return "the evacuation shuttle is coming"
@@ -1159,6 +1175,9 @@
 
 /datum/amas_task/mining_trip/do_job(mob/living/worker)
 	if(leg == TRIP_MINING)
+		if(vent_role)
+			vent_job(worker)
+			return
 		if(istype(target, /obj/machinery))
 			start_boulder_line(worker, target)
 			return

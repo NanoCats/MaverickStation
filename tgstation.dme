@@ -10844,6 +10844,7 @@
 #include "modular_~maverick\code\modules\amas\brains\medical_dispatch.dm"
 #include "modular_~maverick\code\modules\amas\brains\mining.dm"
 #include "modular_~maverick\code\modules\amas\brains\mining_frontier.dm"
+#include "modular_~maverick\code\modules\amas\brains\mining_vents.dm"
 #include "modular_~maverick\code\modules\amas\brains\patrol_unit.dm"
 #include "modular_~maverick\code\modules\amas\brains\protean.dm"
 #include "modular_~maverick\code\modules\amas\brains\robotics.dm"

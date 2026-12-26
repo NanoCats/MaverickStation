@@ -404,6 +404,7 @@
 #include "~maverick\amas_objectives.dm"
 #include "~maverick\amas_obstructions.dm"
 #include "~maverick\amas_off_duty.dm"
+#include "~maverick\amas_ore_vents.dm"
 #include "~maverick\amas_playtest25.dm"
 #include "~maverick\amas_playtest26.dm"
 #include "~maverick\amas_playtest27.dm"
