@@ -470,6 +470,10 @@
 #define AMAS_MAX_TUBE_TRIPS 2
 /// Past this long in a transit tube pod, an AMAS body gets off at the next stop and plans again
 #define AMAS_TUBE_RIDE_LIMIT (3 MINUTES)
+/// How much floor the island search looks at before it calls an island too big to tell apart
+#define AMAS_ISLAND_SEARCH_TILES 40000
+/// How long a unit let out of a room keeps trying to walk through the door before it goes back to work
+#define AMAS_WALK_OUT_TIME (30 SECONDS)
 
 // The supermatter, run by AMAS engineers when engineering has no players
 /// How long after roundstart AMAS waits before ordering an engine, so a player can still pick one
@@ -946,3 +950,30 @@
 #define AMAS_DIRECTIVE_RESERVED "Reserved by crew"
 #define AMAS_DIRECTIVE_COMPLETED "Completed"
 #define AMAS_DIRECTIVE_CANCELLED "Cancelled"
+
+/// Crew call in a sighting of a fugitive wanted on at least this many stars
+#define AMAS_SIGHTING_STARS 3
+/// Security has to have lost sight of them for this long before crew call them in
+#define AMAS_SIGHTING_STALE (20 SECONDS)
+/// At most one crew sighting of the same fugitive this often
+#define AMAS_SIGHTING_COOLDOWN (90 SECONDS)
+/// A held item this forceful counts as a weapon on show
+#define AMAS_SIGHTING_WEAPON_FORCE 10
+/// How close a peacekeeper stays to a wanted person it is watching
+#define AMAS_PEACEKEEPER_FOLLOW_RANGE 4
+/// A fire alarm that trips again this soon after a unit reset it is still in trouble
+#define AMAS_FIRE_ALARM_RETRIP_WINDOW (3 MINUTES)
+/// The longest a unit waits before resetting a fire alarm that keeps tripping
+#define AMAS_FIRE_ALARM_BACKOFF_MAX (20 MINUTES)
+/// How far from where they step off the shuttle units look for somewhere to stand at CentCom
+#define AMAS_CENTCOM_WANDER_RANGE 10
+/// Meeting the same unit in the way again within this long counts as the same blockage
+#define AMAS_GO_AROUND_MEMORY (30 SECONDS)
+/// After going round the same unit this many times, it is asked to step aside instead
+#define AMAS_GO_AROUND_LIMIT 2
+/// How often a unit looks at whether it needs a light
+#define AMAS_LIGHT_CHECK_TIME (3 SECONDS)
+/// Darker than this, a unit switches on a light
+#define AMAS_DARK_LUMCOUNT 0.2
+/// How long a unit stays in a lit place before it switches its light off again
+#define AMAS_LIGHT_OFF_DELAY (20 SECONDS)

@@ -420,6 +420,8 @@
 #include "~maverick\amas_shield_sats.dm"
 #include "~maverick\amas_skill.dm"
 #include "~maverick\amas_snapshot38.dm"
+#include "~maverick\amas_snapshot70.dm"
+#include "~maverick\amas_soak.dm"
 #include "~maverick\amas_synth_compat.dm"
 #include "~maverick\amas_threats.dm"
 #include "~maverick\amas_transit.dm"

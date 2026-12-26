@@ -336,7 +336,7 @@
 /proc/amas_farm_trays(z)
 	var/list/trays = list()
 	for(var/obj/machinery/hydroponics/tray as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/hydroponics))
-		if((isnull(z) || tray.z == z) && tray.anchored && is_station_level(tray.z) && amas_in_hydroponics(tray))
+		if((isnull(z) || tray.z == z) && tray.anchored && is_station_level(tray.z) && amas_in_hydroponics(tray) && !amas_tray_abandoned(tray))
 			trays += tray
 	return trays
 
@@ -961,3 +961,11 @@
 	brain.log_activity("Loaded [loaded] crops into [machine] in [get_area_name(machine, TRUE)].")
 
 #undef AMAS_BIOMASS_BATCH
+
+/**
+ * Whether a tray stands in an abandoned garden or out in maintenance: boarded up rooms nobody farms. Round 70: Delta's
+ * botanists kept walking to the abandoned garden and asking engineering to pull the planks off its door.
+ */
+/proc/amas_tray_abandoned(obj/machinery/hydroponics/tray)
+	var/area/place = get_area(tray)
+	return istype(place, /area/station/service/hydroponics/garden/abandoned) || istype(place, /area/station/maintenance) || amas_abandoned_area(place.type)

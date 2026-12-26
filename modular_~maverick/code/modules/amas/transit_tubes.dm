@@ -78,18 +78,26 @@
 	target_key = REF(target)
 
 /**
- * A tube trip that gets the body closer to a target it cannot walk to, or null.
- * Boards at the station nearest the body, and gets off at the linked station nearest the target, if that is nearer
- * the target than we are now.
+ * A tube trip that gets the body to a target it cannot walk to, or null.
+ *
+ * A tube only helps when the target stands on a different island from us: a stretch of floor cut off by space, like the
+ * AI satellite. Walking failures inside one island come from doors, barricades or something in the way, and a tube
+ * trip there only carries the unit off to the far end of the line and back (round 70: engineers riding to the
+ * satellite and back for every wall on the station). So the trip boards at the reachable station nearest the body,
+ * and gets off at a linked station on the target's island. With none, there is no trip.
  */
 /datum/amas_brain/proc/plan_tube_trip(atom/target)
 	var/turf/here = get_turf(body)
 	var/turf/there = get_turf(target)
 	if(isnull(here) || isnull(there) || here.z != there.z)
 		return null
+	var/list/island = amas_island_from(there, here)
+	// Same island, or too big to tell: walking is the answer, not the tube
+	if(isnull(island) || island[here])
+		return null
 	var/obj/structure/transit_tube/station/board
 	for(var/obj/structure/transit_tube/station/station as anything in GLOB.amas.tube_stations)
-		if(station.z != here.z || !is_reachable(station.amas_board_spot()))
+		if(station.z != here.z || island[station.amas_board_spot()] || !is_reachable(station.amas_board_spot()))
 			continue
 		if(isnull(board) || get_dist(here, station) < get_dist(here, board))
 			board = station
@@ -97,11 +105,47 @@
 		return null
 	var/obj/structure/transit_tube/station/exit
 	for(var/obj/structure/transit_tube/station/station as anything in board.amas_linked_stations())
+		if(!island[station.amas_board_spot()])
+			continue
 		if(isnull(exit) || get_dist(there, station) < get_dist(there, exit))
 			exit = station
-	if(isnull(exit) || get_dist(there, exit) >= get_dist(there, here))
+	if(isnull(exit))
 		return null
 	return new /datum/amas_tube_trip(board, exit, target)
+
+/**
+ * The floor connected to a turf without crossing space or walls, doors counted as open, as an assoc list of turfs.
+ * Stops early and returns null once it runs into stop_at (that turf shares the island) or grows past
+ * AMAS_ISLAND_SEARCH_TILES (too big to tell). Only the answer for a turf that is not on the island is ever a list.
+ */
+/proc/amas_island_from(turf/start, turf/stop_at)
+	var/list/seen = list()
+	seen[start] = TRUE
+	var/list/queue = list(start)
+	var/index = 1
+	while(index <= length(queue))
+		if(index > AMAS_ISLAND_SEARCH_TILES)
+			return null
+		var/turf/spot = queue[index]
+		index++
+		if(spot == stop_at)
+			// Our own turf is on the island. Say so with a list that holds it, so the caller reads it the same way.
+			var/list/same = list()
+			same[stop_at] = TRUE
+			return same
+		for(var/dir in GLOB.cardinals)
+			var/turf/next = get_step(spot, dir)
+			if(isnull(next) || !isnull(seen[next]))
+				continue
+			// Walls and space are remembered as looked at, but they are not part of the island
+			if(isclosedturf(next) || isspaceturf(next) || isopenspaceturf(next))
+				seen[next] = FALSE
+				continue
+			seen[next] = TRUE
+			queue += next
+		if(index % 2000 == 0)
+			CHECK_TICK
+	return seen
 
 /// The walk to a target found no path. Tries a tube trip before counting it as a failure.
 /datum/amas_brain/proc/path_failed(atom/target)
@@ -119,6 +163,9 @@
 			return
 	else if(tube_trips_tried[REF(target)] < AMAS_MAX_TUBE_TRIPS)
 		tube_trip = plan_tube_trip(target)
+		// No trip helps with this one until we give up on it, so the island search is not repeated on every failed path
+		if(!tube_trip)
+			tube_trips_tried[REF(target)] = AMAS_MAX_TUBE_TRIPS
 		if(tube_trip)
 			tube_trips_tried[REF(target)] += 1
 			var/obj/structure/transit_tube/station/exit = tube_trip.exit_ref.resolve()

@@ -1,0 +1,176 @@
+/**
+ * The AMAS soak round: a long unattended stretch of a real map with AMAS staffing it and nobody playing, to catch the
+ * breakdowns that only show up over time. Units stuck on one job, shut in a room, giving up on everything, or runtimes.
+ *
+ * It only exists in a build made with -DAMAS_SOAK, so CI never runs it. tools/maverick/amas_soak.sh builds and runs it.
+ * It staffs the station the way roundstart does, lets it run, makes a few messes along the way (a blast, a fire, broken
+ * lights) so the repair jobs get exercised, and writes what it saw to data/amas_soak.json and data/amas_soak.txt.
+ *
+ * A unit counts as stuck when it has not moved and finished nothing for AMAS_SOAK_STUCK_TIME, while it is not dozing,
+ * standing by or riding something out on purpose.
+ */
+#ifdef AMAS_SOAK
+
+#ifndef AMAS_SOAK_MINUTES
+#define AMAS_SOAK_MINUTES 20
+#endif
+/// How often the soak looks at every unit
+#define AMAS_SOAK_SAMPLE (15 SECONDS)
+/// No movement and no finished work for this long counts as stuck
+#define AMAS_SOAK_STUCK_TIME (4 MINUTES)
+/// Giving up on this many targets in one soak means a unit is looping, not working
+#define AMAS_SOAK_GIVE_UP_LIMIT 25
+
+/datum/unit_test/amas_soak
+	test_flags = UNIT_TEST_FOCUS
+	priority = TEST_LONGER
+
+/// What the soak remembers about one unit between looks
+/datum/amas_soak_watch
+	var/name
+	var/job
+	var/turf/last_turf
+	var/last_jobs = 0
+	var/still_since = 0
+	var/flagged = FALSE
+	var/longest_still = 0
+	var/list/stuck_notes = list()
+	var/trapped_count = 0
+	var/was_trapped = FALSE
+	var/start_jobs = 0
+	var/start_give_ups = 0
+
+/datum/unit_test/amas_soak/Run()
+	SSamas.note_blueprints()
+	SSamas.roundstart_staffing()
+	// The same per-unit log Aeri sends from her rounds, for reading what went wrong
+	SSamas.start_interaction_log()
+	var/runtimes_at_start = GLOB.total_runtimes
+	var/list/watches = list()
+	var/started = world.time
+	var/ends = started + AMAS_SOAK_MINUTES MINUTES
+	// When each mess happens, and what it is
+	var/list/mess_times = list(2 MINUTES, 5 MINUTES, 8 MINUTES, 12 MINUTES)
+	var/list/mess_kinds = list("blast", "fire", "lights", "blast")
+	var/list/mess_log = list()
+	while(world.time < ends)
+		sleep(AMAS_SOAK_SAMPLE)
+		var/elapsed = world.time - started
+		if(length(mess_times) && elapsed >= mess_times[1])
+			mess_log += "[DisplayTimeText(elapsed)]: [make_mess(mess_kinds[1])]"
+			mess_times.Cut(1, 2)
+			mess_kinds.Cut(1, 2)
+		for(var/datum/amas_brain/brain as anything in SSamas.all_brains())
+			if(QDELETED(brain.body))
+				continue
+			var/datum/amas_soak_watch/watch = watches[brain]
+			if(isnull(watch))
+				watch = new
+				watch.name = brain.body.real_name
+				watch.job = brain.job?.title || brain.name
+				watch.last_turf = get_turf(brain.body)
+				watch.last_jobs = brain.jobs_done
+				watch.start_jobs = brain.jobs_done
+				watch.start_give_ups = brain.give_ups_total
+				watch.still_since = world.time
+				watches[brain] = watch
+			var/trapped = brain.trapped_since != 0
+			if(trapped && !watch.was_trapped)
+				watch.trapped_count++
+			watch.was_trapped = trapped
+			var/turf/here = get_turf(brain.body)
+			var/resting = brain.dozing || brain.standing_by() || brain.body.stat != STABLE || (current_task_waits(brain))
+			if(here != watch.last_turf || brain.jobs_done != watch.last_jobs || resting)
+				watch.last_turf = here
+				watch.last_jobs = brain.jobs_done
+				watch.still_since = world.time
+				watch.flagged = FALSE
+				continue
+			var/still_for = world.time - watch.still_since
+			watch.longest_still = max(watch.longest_still, still_for)
+			if(still_for >= AMAS_SOAK_STUCK_TIME && !watch.flagged)
+				watch.flagged = TRUE
+				watch.stuck_notes += "[DisplayTimeText(elapsed)]: still for [DisplayTimeText(still_for)] at [AREACOORD(here)], doing: [brain.doing_text]"
+	var/list/report = list()
+	var/list/lines = list("AMAS soak on [SSmapping.current_map.map_name], [AMAS_SOAK_MINUTES] minutes")
+	lines += "Runtimes during the soak: [GLOB.total_runtimes - runtimes_at_start]"
+	lines += "Messes: [jointext(mess_log, "; ")]"
+	var/stuck_units = 0
+	for(var/datum/amas_brain/brain as anything in watches)
+		var/datum/amas_soak_watch/watch = watches[brain]
+		var/alive = !QDELETED(brain) && !QDELETED(brain.body)
+		var/jobs = alive ? brain.jobs_done - watch.start_jobs : -1
+		var/give_ups = alive ? brain.give_ups_total - watch.start_give_ups : -1
+		if(give_ups >= AMAS_SOAK_GIVE_UP_LIMIT)
+			watch.stuck_notes += "gave up on [give_ups] targets during the soak"
+		if(length(watch.stuck_notes))
+			stuck_units++
+		report[watch.name] = list(
+			"job" = watch.job,
+			"jobs_done" = jobs,
+			"give_ups" = give_ups,
+			"trapped" = watch.trapped_count,
+			"longest_still_seconds" = watch.longest_still / 10,
+			"stuck" = watch.stuck_notes,
+			"last_doing" = alive ? brain.doing_text : "gone",
+		)
+		lines += "[watch.name] ([watch.job]): [jobs] jobs, [give_ups] give-ups, trapped [watch.trapped_count]x, longest still [DisplayTimeText(watch.longest_still)]. Last: [alive ? brain.doing_text : "gone"]"
+		for(var/note in watch.stuck_notes)
+			lines += "    STUCK [note]"
+	lines += "Units stuck at least once: [stuck_units] of [length(watches)]"
+	rustg_file_write(json_encode(report), "data/amas_soak.json")
+	rustg_file_write(jointext(lines, "\n"), "data/amas_soak.txt")
+	for(var/line in lines)
+		log_world(line)
+	if(stuck_units)
+		TEST_FAIL("[stuck_units] AMAS units got stuck during the soak. See data/amas_soak.txt.")
+
+/// Whether a unit's job is one that waits on purpose, like riding a shuttle or sitting out a storm
+/datum/unit_test/amas_soak/proc/current_task_waits(datum/amas_brain/brain)
+	return brain.current_task?.is_waiting()
+
+/// Makes one kind of mess somewhere on the station, and says what it did
+/datum/unit_test/amas_soak/proc/make_mess(kind)
+	var/list/hallway_turfs = list()
+	for(var/area/station/hallway/hall in GLOB.areas)
+		for(var/turf/open/floor/spot in hall.get_turfs_from_all_zlevels())
+			if(is_station_level(spot.z))
+				hallway_turfs += spot
+	if(!length(hallway_turfs))
+		return "no hallway for a [kind]"
+	switch(kind)
+		if("blast")
+			// Next to a plain wall, so there is something for the engineers to rebuild
+			for(var/i in 1 to 50)
+				var/turf/spot = pick(hallway_turfs)
+				var/near_space = FALSE
+				for(var/turf/near as anything in RANGE_TURFS(3, spot))
+					if(isspaceturf(near))
+						near_space = TRUE
+						break
+				if(near_space)
+					continue
+				for(var/turf/closed/wall/wall in orange(1, spot))
+					if(istype(wall, /turf/closed/wall/r_wall))
+						continue
+					explosion(spot, devastation_range = 1, heavy_impact_range = 1, light_impact_range = 2)
+					return "blast at [AREACOORD(spot)]"
+			return "no wall for a blast"
+		if("fire")
+			var/turf/open/spot = pick(hallway_turfs)
+			spot.atmos_spawn_air("[GAS_PLASMA]=30;[GAS_O2]=30;[TURF_TEMPERATURE(1000)]")
+			return "fire at [AREACOORD(spot)]"
+		if("lights")
+			var/broken = 0
+			for(var/obj/machinery/light/light as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/light))
+				if(!is_station_level(light.z) || prob(95))
+					continue
+				light.break_light_tube()
+				broken++
+			return "broke [broken] lights"
+	return "unknown mess [kind]"
+
+#undef AMAS_SOAK_SAMPLE
+#undef AMAS_SOAK_STUCK_TIME
+#undef AMAS_SOAK_GIVE_UP_LIMIT
+#endif

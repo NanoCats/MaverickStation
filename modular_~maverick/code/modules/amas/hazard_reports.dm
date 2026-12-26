@@ -181,6 +181,15 @@
 /datum/amas_task/check_hazard_report/still_needed()
 	return !QDELETED(report) && report.is_open() && report.officer_ref?.resolve() == brain.body
 
+/// Dropped before getting there, like a cell we cannot walk into: let the report go for a while instead of taking it
+/// straight back. Round 70: a security cyborg took the same report 32 times and gave up on reaching it each time.
+/datum/amas_task/check_hazard_report/on_end(mob/living/worker)
+	if(QDELETED(report) || !report.is_open() || report.officer_ref?.resolve() != worker)
+		return
+	report.officer_ref = null
+	report.state = AMAS_HAZARD_REPORT_UNRESOLVED
+	report.next_look_at = world.time + AMAS_HAZARD_REPORT_RELOOK
+
 /datum/amas_task/check_hazard_report/describe()
 	return "checking a report of [report?.what || "a creature"] in [get_area_name(target, TRUE)]"
 

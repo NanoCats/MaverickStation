@@ -482,6 +482,9 @@
 	var/turf/best
 	var/best_dist = INFINITY
 	for(var/turf/open/spot in shuttle.return_turfs())
+		// The shuttle's bounding box takes in the space around its hull, which is open but no place to set a crate
+		if(isspaceturf(spot) || !istype(spot.loc, /area/shuttle/supply))
+			continue
 		var/dist = get_dist(near, spot)
 		if(dist >= best_dist || spot.is_blocked_turf(exclude_mobs = TRUE) || (locate(/obj/structure/closet) in spot) || (locate(/obj/machinery) in spot))
 			continue

@@ -86,14 +86,16 @@
 	if(!amas_is_built_in_suit(suit) || suit.wearer != worker || suit.activating)
 		return
 	var/area/room = get_area(worker)
-	var/danger = !room || room.fire || LAZYLEN(room.active_firelocks) || !isturf(worker.loc) || istype(current_task, /datum/amas_task/fight_fire)
+	// The air around us decides, not the room's alarm. Round 70: atmos techs kept their suits sealed all shift in rooms
+	// whose alarm stayed tripped by something across the room, like the incinerator.
+	var/danger = !room || !isturf(worker.loc) || istype(current_task, /datum/amas_task/fight_fire)
 	if(!danger)
 		for(var/turf/open/spot in RANGE_TURFS(1, worker))
-			if(!amas_spot_holds_air(spot))
+			if(!amas_spot_holds_air(spot) || (locate(/obj/effect/hotspot) in spot))
 				danger = TRUE
 				break
 			var/datum/gas_mixture/air = spot.return_air()
-			if(air.return_pressure() > HAZARD_HIGH_PRESSURE || air.moles[/datum/gas/plasma] > MINIMUM_MOLE_COUNT || air.moles[/datum/gas/tritium] > MINIMUM_MOLE_COUNT)
+			if(air.return_pressure() > HAZARD_HIGH_PRESSURE || air.temperature >= BODYTEMP_HEAT_WARNING_1 || air.moles[/datum/gas/plasma] > MINIMUM_MOLE_COUNT || air.moles[/datum/gas/tritium] > MINIMUM_MOLE_COUNT)
 				danger = TRUE
 				break
 	if(danger)
@@ -241,6 +243,9 @@
 	var/turf/fire_turf = get_turf(target)
 	if(isnull(fire_turf) || fire_turf.z != worker.z || get_dist(worker, fire_turf) > AMAS_FIRE_SPRAY_RANGE || !can_see(worker, fire_turf, AMAS_FIRE_SPRAY_RANGE))
 		return FALSE
+	// Spraying through a window wets the glass, not the fire (round 70: spraying at nothing)
+	if(!amas_clear_shot(worker, fire_turf))
+		return FALSE
 	var/datum/amas_brain/atmospherics/firefighter = brain
 	firefighter.stop_moving()
 	firefighter.shout_at_fire()
@@ -343,7 +348,13 @@
 
 /datum/amas_task/reset_fire_alarm/needs_job(obj/machinery/firealarm/panel)
 	var/area/room = panel.my_area
-	return room?.fire && panel.is_operational && panel.can_reset && amas_room_holds_air(panel)
+	if(!room?.fire || !panel.is_operational || !panel.can_reset || !amas_room_holds_air(panel))
+		return FALSE
+	// Round 70: atmos reset the Atmospherics and HFR alarms 69 times, while the incinerator kept tripping their shutters.
+	// Only reset once the firelocks that tripped see safe air on both sides, and back off from a room that keeps tripping.
+	if(world.time < SSamas.fire_alarm_retry_at[room] || !amas_tripped_firelocks_clear(room))
+		return FALSE
+	return TRUE
 
 /datum/amas_task/reset_fire_alarm/do_job(mob/living/worker)
 	var/obj/machinery/firealarm/panel = target
@@ -351,6 +362,7 @@
 		return
 	panel.reset(worker)
 	brain.skip_until[REF(panel)] = world.time + AMAS_FIRE_ALARM_REST
+	SSamas.note_fire_alarm_reset(panel.my_area)
 	worker.visible_message(span_notice("[worker] resets [panel]."))
 	brain.log_activity("Reset the fire alarm in [get_area_name(panel, TRUE)]: the room is safe again.")
 	SSamas.atmos_incidents["fire alarms reset"]++
@@ -777,6 +789,40 @@
 		return TRUE
 	return hazard == AMAS_CROSSING_PRESSURE && HAS_TRAIT(worker, TRAIT_RESISTLOWPRESSURE) && HAS_TRAIT(worker, TRAIT_RESISTHIGHPRESSURE) && HAS_TRAIT(worker, TRAIT_RESISTCOLD)
 
+/datum/controller/subsystem/amas
+	/// Rooms whose fire alarm a unit reset, to when and how many times in a row it tripped again soon after
+	var/list/fire_alarm_resets = list()
+	/// Rooms whose fire alarm no unit resets again until this time
+	var/list/fire_alarm_retry_at = list()
+
+/**
+ * A unit reset a room's fire alarm. If it tripped again soon after the last reset, the cause is still there, so the
+ * next reset waits twice as long each time, up to AMAS_FIRE_ALARM_BACKOFF_MAX.
+ */
+/datum/controller/subsystem/amas/proc/note_fire_alarm_reset(area/room)
+	if(isnull(room))
+		return
+	var/list/last = fire_alarm_resets[room]
+	var/streak = (last && world.time - last[1] < AMAS_FIRE_ALARM_RETRIP_WINDOW) ? last[2] + 1 : 0
+	fire_alarm_resets[room] = list(world.time, streak)
+	if(streak)
+		var/wait = min(AMAS_FIRE_ALARM_REST * (2 ** streak), AMAS_FIRE_ALARM_BACKOFF_MAX)
+		fire_alarm_retry_at[room] = world.time + wait
+		log_game("AMAS: the fire alarm in [room.name] keeps tripping after a reset ([streak + 1] in a row). Next reset in [DisplayTimeText(wait)].")
+
+/// Whether every firelock that tripped in a room sees safe air on both of its sides now, and no fire burns in the room
+/proc/amas_tripped_firelocks_clear(area/room)
+	for(var/obj/effect/hotspot/hotspot as anything in SSair.hotspots)
+		if(get_area(hotspot) == room)
+			return FALSE
+	for(var/obj/machinery/door/firedoor/firelock as anything in room.active_firelocks)
+		for(var/turf/open/near in RANGE_TURFS(1, firelock))
+			if(!(near.flags_1 & INITIALIZED_1) || isspaceturf(near))
+				continue
+			if(firelock.check_atmos(near))
+				return FALSE
+	return TRUE
+
 #undef AMAS_CROSSING_PRESSURE
 #undef AMAS_CROSSING_FIRE
 
@@ -843,3 +889,4 @@
 /obj/machinery/atmospherics/components/unary/vent_scrubber/proc/amas_end_exchange(list/previous)
 	if(filter_types == previous)
 		remove_filters(/datum/gas/nitrogen)
+

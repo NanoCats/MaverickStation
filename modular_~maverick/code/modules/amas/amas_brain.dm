@@ -79,6 +79,8 @@
 	var/last_finished_key
 	var/last_finished_at = 0
 	var/last_finished_count = 0
+	/// The health of the last finished job's target, when it was a living thing. Healing it counts as progress.
+	var/last_finished_health
 	/// world.time until which a unit that could reach nothing waits where it is instead of trying paths
 	var/stranded_until = 0
 	/// How many times in a row the unit has been stranded
@@ -362,6 +364,9 @@
 /datum/amas_brain/proc/can_work()
 	if(body.stat != STABLE || body.client || body.incapacitated)
 		return FALSE
+	// Carried over someone's shoulder or on their back: our steps would walk them around (round 70). Ride it out.
+	if(ismob(body.buckled))
+		return FALSE
 	if(iscyborg(body))
 		var/mob/living/silicon/robot/unit = body
 		return !!unit.cell?.charge
@@ -427,6 +432,11 @@
 
 	if(check_recall())
 		return
+
+	if(check_centcom_arrival())
+		return
+
+	check_flashlight()
 
 	// Step off an airlock before going idle. Never interrupt travel, an order or a drag.
 	if(!current_task && !move_loop && !body.pulling && !standing_by() && (locate(/obj/machinery/door/airlock) in get_turf(body)) && step_aside(list()))
@@ -535,7 +545,8 @@
 	if(directive_step && directive_step.progress_at != world.time)
 		directive_step.note_progress("Done: [step_done]")
 	jobs_done++
-	if(!current_task.continuous)
+	// The job can end the task itself, like a reset
+	if(current_task && !current_task.continuous)
 		finish_task()
 
 /// Drops the current task for one that cannot wait, like a cyborg with a flat cell heading for a charger
@@ -799,7 +810,18 @@
 	if(key != last_finished_key || world.time > last_finished_at + AMAS_REPEAT_JOB_WINDOW)
 		last_finished_key = key
 		last_finished_count = 0
+		last_finished_health = null
 	last_finished_at = world.time
+	// Patching up a patient takes several rounds. Each one that healed them was real work, not a loop.
+	// The soak caught the brig physician leaving a half-welded officer for ten minutes over this.
+	var/mob/living/patient = task.target
+	if(isliving(patient))
+		var/healed = !isnull(last_finished_health) && patient.health > last_finished_health
+		last_finished_health = patient.health
+		if(healed)
+			last_finished_count = 0
+	else
+		last_finished_health = null
 	last_finished_count++
 	if(last_finished_count < AMAS_REPEAT_JOB_LIMIT)
 		return
@@ -1342,6 +1364,12 @@
 		burning_since = 0
 		return FALSE
 	var/mob/living/carbon/person = body
+	// In a fire suit and helmet, a little fire is part of the job. Rolling on the floor in the middle of the blaze only
+	// catches again and gets no work done (round 70: atmos techs rolling forever). Roll once it starts to hurt.
+	var/mob/living/carbon/human/suited = person
+	if(istype(suited) && suited.get_thermal_protection() >= FIRE_SUIT_MAX_TEMP_PROTECT && person.health > person.maxHealth * 0.6)
+		burning_since = 0
+		return FALSE
 	if(person.has_status_effect(/datum/status_effect/stop_drop_roll))
 		stop_moving()
 		return TRUE

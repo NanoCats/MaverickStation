@@ -21,7 +21,7 @@
 	"science" = list(/mob/living/silicon/robot/model/sci, /datum/amas_brain/science, list(/datum/job/scientist), 100, 1),
 	"cargo" = list(/mob/living/silicon/robot/model/cargo, /datum/amas_brain/cargo/unit, list(/datum/job/cargo_technician), 100, 1),
 	"service" = list(/mob/living/silicon/robot/model/service, /datum/amas_brain/service, list(/datum/job/bartender), 100, 1),
-	"peacekeeper" = list(/mob/living/silicon/robot/model/peacekeeper, /datum/amas_brain/patrol_unit, list(), 100, 1),
+	"peacekeeper" = list(/mob/living/silicon/robot/model/peacekeeper, /datum/amas_brain/patrol_unit/peacekeeper, list(), 100, 1),
 	"clown" = list(/mob/living/silicon/robot/model/clown, /datum/amas_brain/clown/unit, list(/datum/job/clown), 15, 1),
 )
 

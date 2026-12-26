@@ -23,6 +23,13 @@
 	allocated += brain.body
 	brain.body.forceMove(board_spot)
 
+	// Both ends on one stretch of floor: walking is the answer, and a failed walk there is never a tube ride (round 70)
+	var/list/island = amas_island_from(exit_spot, board_spot)
+	if(isnull(island) || island[board_spot])
+		TEST_ASSERT_NULL(brain.plan_tube_trip(exit_spot), "A tube trip was planned between two places on the same island.")
+		TEST_NOTICE(src, "This map's tube line does not cross space, so only the same-island check ran.")
+		return
+
 	// Planning: board at the station we stand at, get off at the other end
 	var/datum/amas_tube_trip/trip = brain.plan_tube_trip(exit_spot)
 	TEST_ASSERT_NOTNULL(trip, "No tube trip was planned to the far end of a tube line.")
@@ -49,3 +56,16 @@
 	TEST_ASSERT(get_dist(brain.body, exit) <= 1, "The unit did not get off at the far station. It is at [AREACOORD(brain.body)], the far station at [AREACOORD(exit)].")
 	TEST_ASSERT_NULL(brain.tube_trip, "The tube trip was not cleared after getting off.")
 	TEST_ASSERT(!istype(brain.body.loc, /obj/structure/transit_tube_pod), "The unit is still in the pod.")
+
+/// A target on our own island that we cannot walk to is a door or barricade problem, never a tube ride (round 70)
+/datum/unit_test/amas_transit_same_island
+
+/datum/unit_test/amas_transit_same_island/Run()
+	var/turf/start = run_loc_floor_bottom_left
+	var/turf/goal = locate(start.x + 3, start.y, start.z)
+	var/datum/amas_brain/brain = amas_test_responder(start, /datum/job/station_engineer, /datum/amas_brain)
+	allocated += brain.body
+	TEST_ASSERT_NULL(brain.plan_tube_trip(goal), "A tube trip was planned to a spot on the same floor.")
+	brain.path_failed(goal)
+	TEST_ASSERT_NULL(brain.tube_trip, "A failed walk on the same floor turned into a tube trip.")
+	TEST_ASSERT_EQUAL(brain.tube_trips_tried[REF(goal)], AMAS_MAX_TUBE_TRIPS, "The island search would run again on the next failed walk.")

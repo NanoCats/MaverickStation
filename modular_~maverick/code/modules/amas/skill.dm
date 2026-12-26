@@ -145,6 +145,9 @@
 		return FALSE
 	if(target.z != body.z || !(target in view(AMAS_WITNESS_RANGE, body)))
 		return FALSE
+	// Seeing someone through a window is not a shot at them. Round 70: a miner fired 353 shots from inside the outpost.
+	if(!amas_clear_shot(body, target))
+		return FALSE
 	body.face_atom(target)
 	if(!gun.try_fire_gun(aim_at(target), body))
 		return FALSE
@@ -216,3 +219,36 @@ ADMIN_VERB(amas_combat_skill, R_ADMIN, "AMAS Combat Skill", "Tune how well AMAS 
 	log_admin("[key_name(user)] set AMAS combat skill [setting] to [value].")
 	message_admins("[key_name_admin(user)] set AMAS combat skill [setting] to [value].")
 	BLACKBOX_LOG_ADMIN_VERB("AMAS Combat Skill")
+
+/**
+ * Whether a shot from here would get to the target: nothing solid on the line between, like a wall, a window, a shut
+ * door or a rock. Tables and the like let shots over, and people on the line are left to the shooter's own judgement.
+ */
+/proc/amas_clear_shot(atom/shooter, atom/target)
+	var/turf/start = get_turf(shooter)
+	var/turf/finish = get_turf(target)
+	if(isnull(start) || isnull(finish) || start.z != finish.z)
+		return FALSE
+	var/turf/previous = start
+	for(var/turf/spot as anything in get_line(start, finish))
+		if(spot == start)
+			continue
+		if(spot.density)
+			return FALSE
+		var/dir_in = get_dir(previous, spot)
+		// Leaving the tile we came from through a window or a railing on its edge
+		for(var/obj/thing in previous)
+			if((thing.flags_1 & ON_BORDER_1) && thing.density && (thing.dir & dir_in) && !(thing.pass_flags_self & PASSTABLE))
+				return FALSE
+		for(var/obj/thing in spot)
+			if(!thing.density || (thing.pass_flags_self & (PASSTABLE | LETPASSTHROW)))
+				continue
+			if(thing.flags_1 & ON_BORDER_1)
+				if(thing.dir & REVERSE_DIR(dir_in))
+					return FALSE
+				continue
+			if(spot == finish && istype(thing, /obj/structure))
+				continue
+			return FALSE
+		previous = spot
+	return TRUE

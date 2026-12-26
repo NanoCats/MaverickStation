@@ -39,6 +39,9 @@
 		for(var/obj/item/worn in list(prisoner.w_uniform, prisoner.shoes))
 			if(!istype(worn, /obj/item/clothing/under/plasmaman))
 				taken += worn
+	// Security's own HUD glasses do not go into a cell on a prisoner's face. Round 70: Aeri kept her stolen sechuds in perma.
+	if(istype(prisoner.glasses, /obj/item/clothing/glasses/hud/security))
+		taken += prisoner.glasses
 	// Plasmamen keep their helmet, nobody loses the tank they breathe from, and a protean is its suit, so it keeps that.
 	// Anything stuck to them, like a cursed item or a body part, stays too.
 	for(var/obj/item/kept in taken.Copy())
@@ -126,6 +129,7 @@
 				to_evidence++
 	if(prison_clothes)
 		amas_dress_prisoner(prisoner)
+		amas_issue_prisoner_id(prisoner)
 	if(locker && to_locker)
 		var/obj/structure/closet/secure_closet/brig/brig_locker = locker
 		brig_locker.locked = TRUE
@@ -146,6 +150,16 @@
 		prisoner.equip_to_slot_or_del(new /obj/item/clothing/under/rank/prisoner(prisoner), ITEM_SLOT_ICLOTHING)
 	if(isnull(prisoner.shoes))
 		prisoner.equip_to_slot_or_del(new /obj/item/clothing/shoes/sneakers/orange(prisoner), ITEM_SLOT_FEET)
+
+/// Gives someone going to the permanent brig a prisoner ID in their own name, the way the prison's own inmates start
+/proc/amas_issue_prisoner_id(mob/living/carbon/human/prisoner)
+	if(prisoner.wear_id)
+		return
+	var/obj/item/card/id/advanced/prisoner/card = new(prisoner)
+	card.registered_name = prisoner.real_name
+	card.update_label()
+	if(!prisoner.equip_to_slot_if_possible(card, ITEM_SLOT_ID, disable_warning = TRUE))
+		qdel(card)
 
 /// The sentence is over: the prisoner can collect their things
 /datum/amas_wanted/proc/release_belongings()

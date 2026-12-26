@@ -158,6 +158,9 @@
 	for(var/mob/living/creature in oview(AMAS_MINER_WATCH_RANGE, body))
 		if(!is_threat(creature))
 			continue
+		// Fauna on the far side of a window or a rock is no fight until it comes round, unless it is already hitting us
+		if(!hit_us_just_now(creature) && !amas_clear_shot(body, creature))
+			continue
 		var/distance = get_dist(body, creature)
 		if(distance < closest_distance)
 			closest_distance = distance

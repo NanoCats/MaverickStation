@@ -51,7 +51,9 @@
 		return "the airlock is welded shut"
 	if(requester.invisibility || requester.alpha <= 50 || !isturf(requester.loc) || isnull(amas_camera_on(requester)))
 		return "you are not on camera"
-	if(stars_on(requester) > 0)
+	var/leaving_department = amas_door_leads_out(get_area(requester), get_area(get_step(door, get_dir(requester, door)))) && !amas_door_holds_prisoners(door)
+	// A trespasser who was told to leave, and is leaving, gets let out. Round 70: a fine for being in cargo, and no way out.
+	if(stars_on(requester) > 1 || (stars_on(requester) == 1 && !leaving_department))
 		return "you are wanted by security"
 	if(!door.allowed(requester))
 		// Someone shut in a department is let out, the way a crew AI would, unless the door keeps prisoners in

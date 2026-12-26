@@ -116,6 +116,7 @@
 	if(is_type_in_list(get_area(unit), list(/area/station/security/prison, /area/station/security/holding_cell, /area/station/security/interrogation, /area/station/security/execution)))
 		return FALSE
 	var/obj/machinery/door/best
+	var/best_leads_out = FALSE
 	for(var/obj/machinery/door/door as anything in exits)
 		if(QDELETED(door) || door.welded || !door.hasPower() || door.z != unit.z)
 			continue
@@ -126,13 +127,15 @@
 			continue
 		if(amas_door_guards_room(door))
 			continue
-		var/turf/far_side = get_step(door, get_dir(unit, door))
-		if(istype(door, /obj/machinery/door/window))
-			far_side = get_turf(unit) == get_turf(door) ? get_step(door, door.dir) : get_turf(door)
+		var/turf/far_side = amas_far_side_of(door, unit)
 		if(isnull(far_side) || !amas_breach_opens_nothing(far_side))
 			continue
-		if(isnull(best) || get_dist(unit, door) < get_dist(unit, best))
+		// A door out to the hallways beats a nearer one deeper into the department. Round 70: the core kept opening
+		// the cargo office's door into the cargo bay for a janitor, who was just as shut in on the far side.
+		var/leads_out = amas_door_leads_to_public(far_side)
+		if(isnull(best) || (leads_out && !best_leads_out) || (leads_out == best_leads_out && get_dist(unit, door) < get_dist(unit, best)))
 			best = door
+			best_leads_out = leads_out
 	if(isnull(best))
 		return FALSE
 	if(recheck)
@@ -167,8 +170,77 @@
 	brain.stranded_until = 0
 	brain.trapped_since = 0
 	brain.trapped_called = FALSE
+	brain.tube_trips_tried.Cut()
+	// Through the door before anything else. Round 70: a janitor let out took a job back inside the room the moment the
+	// door opened, and was shut in again when it closed, 52 times.
+	var/turf/far_side = amas_far_side_of(door, brain.body)
+	if(far_side)
+		brain.give_task(new /datum/amas_task/walk_out(brain, door, far_side))
 
 /// Whether a door keeps a room the core never opens up, whoever is asking: the armory, the AI upload, the vault and the like
 /proc/amas_door_guards_room(obj/machinery/door/door)
 	var/list/guarded = list(ACCESS_ARMORY, ACCESS_AI_UPLOAD, ACCESS_VAULT, ACCESS_CAPTAIN, ACCESS_HOS, ACCESS_WEAPONS)
 	return length((door.req_access || list()) & guarded) || length((door.req_one_access || list()) & guarded)
+
+/// The tile past a door, seen from someone on this side of it
+/proc/amas_far_side_of(obj/machinery/door/door, mob/living/walker)
+	if(istype(door, /obj/machinery/door/window))
+		return get_turf(walker) == get_turf(door) ? get_step(door, door.dir) : get_turf(door)
+	// An airlock joins the two open tiles on either side of it. The far side is the one further from us.
+	var/turf/here = get_turf(walker)
+	for(var/list/axis as anything in list(list(NORTH, SOUTH), list(EAST, WEST)))
+		var/turf/one = get_step(door, axis[1])
+		var/turf/other = get_step(door, axis[2])
+		if(!isopenturf(one) || !isopenturf(other))
+			continue
+		return get_dist(here, one) > get_dist(here, other) ? one : other
+	return get_step(door, get_dir(walker, door))
+
+/// Whether the tile past a door is a hallway, maintenance or any room anyone may walk into
+/proc/amas_door_leads_to_public(turf/far_side)
+	var/area/place = get_area(far_side)
+	return !isnull(place) && (SSamas.public_areas?[place] || SSamas.is_never_restricted(place)) ? TRUE : FALSE
+
+/**
+ * Walks through a door the core just opened for us, out to the tile past it, before taking any work. If the door
+ * swings shut first, the core opens it again, as an AI watching the camera would.
+ */
+/datum/amas_task/walk_out
+	name = "Walking out"
+	continuous = TRUE
+	var/datum/weakref/door_ref
+	/// When we stop trying, door or no door
+	var/expires_at
+	/// When we may ask for the door again
+	var/next_reopen = 0
+
+/datum/amas_task/walk_out/New(datum/amas_brain/new_brain, obj/machinery/door/door, turf/far_side)
+	. = ..()
+	door_ref = WEAKREF(door)
+	target = far_side
+	expires_at = world.time + AMAS_WALK_OUT_TIME
+
+/datum/amas_task/walk_out/still_needed()
+	if(QDELETED(target) || world.time > expires_at)
+		return FALSE
+	if(get_turf(brain.body) == target)
+		brain.log_activity("Walked out to [get_area_name(target, TRUE)].")
+		return FALSE
+	var/obj/machinery/door/door = door_ref?.resolve()
+	if(door?.density && world.time >= next_reopen && get_dist(brain.body, door) <= 2)
+		next_reopen = world.time + 3 SECONDS
+		if(!SSamas.let_out(brain, list(door), recheck = TRUE))
+			return FALSE
+		INVOKE_ASYNC(door, TYPE_PROC_REF(/obj/machinery/door, open))
+	return TRUE
+
+/datum/amas_task/walk_out/do_job(mob/living/worker)
+	var/obj/machinery/door/door = door_ref?.resolve()
+	// Still on this side of a door that is shut: wait for it to open
+	if(door?.density && get_turf(worker) != get_turf(door))
+		return
+	worker.Move(target, get_dir(worker, target))
+
+/datum/amas_task/walk_out/describe()
+	var/obj/machinery/door/door = door_ref?.resolve()
+	return "walking out through [door || "the door"]"

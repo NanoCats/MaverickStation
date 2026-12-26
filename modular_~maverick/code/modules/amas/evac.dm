@@ -430,13 +430,34 @@
 					seats += seat
 		if(length(seats))
 			tiers += list(list(FALSE, seats))
+	// Standing room: out of the doorways and narrow passages first, so nobody blocks the way aboard (round 70: borgs
+	// parked in the shuttle's doorways). Anywhere else after that.
+	var/list/clear_standing = list()
 	var/list/standing = list()
 	for(var/turf/open/spot as anything in floor)
-		if(!istype(spot.loc, /area/shuttle/escape/brig) && amas_free_standing_spot(spot))
+		if(istype(spot.loc, /area/shuttle/escape/brig) || !amas_free_standing_spot(spot))
+			continue
+		if(amas_out_of_the_way(spot))
+			clear_standing += spot
+		else
 			standing += spot
+	if(length(clear_standing))
+		tiers += list(list(FALSE, clear_standing))
 	if(length(standing))
 		tiers += list(list(FALSE, standing))
 	return tiers
+
+/// Whether standing on a tile keeps clear of the way through: not next to a door, and with room to walk round on two sides at least
+/proc/amas_out_of_the_way(turf/open/spot)
+	for(var/turf/near as anything in RANGE_TURFS(1, spot))
+		if(locate(/obj/machinery/door) in near)
+			return FALSE
+	var/open_sides = 0
+	for(var/dir in GLOB.cardinals)
+		var/turf/next = get_step(spot, dir)
+		if(isopenturf(next) && !next.is_blocked_turf(exclude_mobs = TRUE))
+			open_sides++
+	return open_sides >= 3
 
 /datum/amas_task/board_evac/still_needed()
 	if(isnull(brain.evac_shuttle()))
@@ -635,3 +656,59 @@
 	for(var/turf/spot as anything in floor)
 		if(reached[spot])
 			. += spot
+
+/**
+ * At CentCom: once the shuttle has docked there, units step off and stand about the dock like the rest of the crew,
+ * instead of staying in their seats (round 70). Only places they can walk to without CentCom access.
+ */
+/datum/amas_brain/proc/check_centcom_arrival()
+	var/obj/docking_port/mobile/emergency/shuttle = SSshuttle.emergency
+	if(isnull(shuttle) || shuttle.mode != SHUTTLE_ENDGAME || body.z != shuttle.z || is_station_level(body.z))
+		return FALSE
+	if(istype(current_task, /datum/amas_task/visit_centcom) || amas_is_combat_task(current_task))
+		return FALSE
+	var/datum/amas_task/visit_centcom/visit = new(src)
+	if(!visit.pick_target())
+		qdel(visit)
+		return FALSE
+	end_task()
+	current_task = visit
+	took_task(visit)
+	set_doing(capitalize(visit.describe()))
+	return TRUE
+
+/datum/amas_task/visit_centcom
+	name = "Looking around CentCom"
+	continuous = TRUE
+	/// When we pick somewhere else to stand
+	var/next_spot_at = 0
+
+/datum/amas_task/visit_centcom/pick_target()
+	var/list/spots = list()
+	var/obj/docking_port/mobile/emergency/shuttle = SSshuttle.emergency
+	for(var/turf/open/spot in view(AMAS_CENTCOM_WANDER_RANGE, brain.body))
+		if(!istype(spot.loc, /area/centcom) || (shuttle && (spot.loc in shuttle.shuttle_areas)))
+			continue
+		if(!amas_free_standing_spot(spot) || !brain.is_reachable(spot))
+			continue
+		spots += spot
+	if(!length(spots))
+		return FALSE
+	target = pick(spots)
+	next_spot_at = world.time + rand(20 SECONDS, 45 SECONDS)
+	return TRUE
+
+/datum/amas_task/visit_centcom/still_needed()
+	var/obj/docking_port/mobile/emergency/shuttle = SSshuttle.emergency
+	if(isnull(shuttle) || shuttle.mode != SHUTTLE_ENDGAME || QDELETED(target))
+		return FALSE
+	if(world.time >= next_spot_at && get_turf(brain.body) == get_turf(target))
+		pick_target()
+	return TRUE
+
+/datum/amas_task/visit_centcom/do_job(mob/living/worker)
+	if(get_turf(worker) != get_turf(target))
+		worker.Move(get_turf(target), get_dir(worker, target))
+
+/datum/amas_task/visit_centcom/describe()
+	return "looking around [get_area_name(target, TRUE)]"

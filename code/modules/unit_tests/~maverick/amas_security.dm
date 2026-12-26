@@ -425,16 +425,16 @@
 	var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(suspect)
 	entry.add_charge("Processing test", 2, "test", suspect)
 
-	// The first officer pins the downed suspect, and the second leaves them to it
+	// The first officer holds the downed suspect to cuff them, without pinning (Aeri, round 70), and the second leaves them to it
 	suspect.Knockdown(30 SECONDS)
 	var/datum/amas_task/arrest/arrest = new(first)
 	arrest.set_suspect(suspect)
 	first.give_task(arrest)
 	arrest.stage = ARREST_CUFF
-	TEST_ASSERT(arrest.pin_down(first.body, suspect), "The officer could not pin the suspect down.")
+	TEST_ASSERT(arrest.hold_for_cuffs(first.body, suspect), "The officer could not take hold of the suspect.")
 	TEST_ASSERT_EQUAL(first.body.pulling, suspect, "The officer is not holding the suspect.")
-	TEST_ASSERT(first.body.grab_state >= GRAB_AGGRESSIVE, "The officer holds the suspect too loosely to stop them crawling off.")
-	TEST_ASSERT_EQUAL(amas_custodian(suspect), first.body, "The pinned suspect does not count as the first officer's.")
+	TEST_ASSERT(first.body.grab_state < GRAB_AGGRESSIVE, "The officer pinned the suspect down instead of just holding them.")
+	TEST_ASSERT_EQUAL(amas_custodian(suspect), first.body, "The held suspect does not count as the first officer's.")
 	TEST_ASSERT(first.priority_of(suspect) > 0, "The officer holding the suspect lost interest in them.")
 	TEST_ASSERT_EQUAL(second.priority_of(suspect), 0, "A second officer still went after a suspect a partner holds.")
 	var/datum/amas_task/arrest/second_arrest = new(second)

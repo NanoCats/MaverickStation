@@ -392,7 +392,15 @@
 
 /// Hits someone next to us with the baton once our reflexes allow. Returns TRUE if the blow lands now or very soon.
 /datum/amas_brain/security/proc/strike(mob/living/target)
-	return hit_with(get_baton(), target, "(AMAS security)")
+	var/obj/item/baton = get_baton()
+	if(baton)
+		return hit_with(baton, target, "(AMAS security)")
+	// Stripped of the baton: fists, the way anyone keeps fighting. Round 70: an officer stood there while Aeri took his
+	// gear off him and killed him.
+	if(iscyborg(body) || !has_free_hand())
+		return FALSE
+	return attack_when_ready(target, CALLBACK(src, PROC_REF(punch_now), WEAKREF(target)))
+
 
 /// Something to cuff with. Automatons carry a pouch of zipties, cyborgs make them.
 /datum/amas_brain/security/proc/get_restraints()
@@ -682,8 +690,13 @@
 			continue
 		if(distance > 1 && !amas_is_contraband(item, suspect))
 			continue
-		// A cyborg has no hands to carry things in, so it stows them inside its chassis
-		if(iscyborg(worker) || !officer.take_item(item))
+		// A cyborg has no hands to carry things in. It leaves the evidence where it lies, noted on the charges, for an
+		// officer with hands or the warden to bag. Round 70: borgs swallowed weapons and they were never seen again.
+		if(iscyborg(worker))
+			if(entry)
+				entry.dropped_evidence[item_ref] = TRUE
+			continue
+		if(!officer.take_item(item))
 			item.forceMove(worker)
 		officer.seized += WEAKREF(item)
 		entry?.dropped_evidence -= item_ref
@@ -727,7 +740,9 @@
 	if(stage == ARREST_LEAVE)
 		return !QDELETED(cell_turf) && !isnull(cell_timer_ref?.resolve())
 	var/mob/living/suspect = get_suspect()
-	if(amas_is_neutralized(suspect) || suspect.z != officer.body.z)
+	// Measured by the turf, so a suspect inside a locker or a box is still on our level
+	var/turf/suspect_turf = get_turf(suspect)
+	if(amas_is_neutralized(suspect) || suspect_turf?.z != officer.body.z)
 		return FALSE
 	var/mob/living/custodian = amas_custodian(suspect)
 	if(custodian && custodian != officer.body)
@@ -749,9 +764,18 @@
 		if(officer.body.pulling != prisoner && target != prisoner)
 			target = prisoner
 		return !QDELETED(cell_turf)
-	if(officer.can_see(suspect))
+	// Climbing into a locker or a box in front of us is not getting away. We saw them go in, and the box is still there.
+	var/obj/structure/closet/hideout = suspect.loc
+	if(istype(hideout) && isturf(hideout.loc) && world.time - last_seen_at <= AMAS_PURSUIT_MEMORY && (hideout in view(AMAS_WITNESS_RANGE, officer.body)))
+		last_seen_at = world.time
+		if(stage == ARREST_SUBDUE && target != hideout)
+			target = hideout
+			officer.log_activity("Saw [suspect] hide in [hideout].")
+	else if(officer.can_see(suspect))
 		last_seen_at = world.time
 		entry?.seen(suspect)
+		if(stage == ARREST_SUBDUE && target != suspect)
+			target = suspect
 	else if(world.time - last_seen_at > AMAS_PURSUIT_MEMORY)
 		officer.log_activity("Lost sight of [suspect].")
 		officer.status_radio("lost [REF(suspect)]", "Lost sight of [amas_status_name(suspect, entry)] near [get_area_name(entry?.last_seen_turf || suspect, TRUE)]. Searching.")
@@ -781,6 +805,14 @@
 	var/mob/living/suspect = get_suspect()
 	switch(stage)
 		if(ARREST_SUBDUE)
+			var/obj/structure/closet/hideout = suspect.loc
+			if(istype(hideout))
+				if(!hideout.opened && !hideout.open(worker))
+					hideout.bust_open()
+				worker.visible_message(span_warning("[worker] pulls [hideout] open!"))
+				brain.log_activity("Opened [hideout] on [suspect].")
+				target = suspect
+				return
 			if(amas_in_cuffs(suspect))
 				start_escort(worker)
 				return
@@ -807,8 +839,10 @@
 			if(!amas_is_subdued(prisoner))
 				stage = ARREST_SUBDUE
 				return
-			// Pin them first, so wriggling away on the floor does not spoil the cuffs
-			pin_down(worker, prisoner)
+			// Keep them down with the baton while the cuffs go on, the way a player does it (Aeri, round 70: no pinning)
+			if(!amas_is_complying(prisoner) && !HAS_TRAIT(prisoner, TRAIT_INCAPACITATED) && !prisoner.IsParalyzed())
+				officer.strike(prisoner)
+			hold_for_cuffs(worker, prisoner)
 			INVOKE_ASYNC(src, PROC_REF(cuff), worker, prisoner)
 		if(ARREST_ESCORT)
 			if(target == suspect)
@@ -820,18 +854,11 @@
 		if(ARREST_LEAVE)
 			leave_cell(worker)
 
-/// Grabs a downed suspect hard enough that they cannot crawl off. Returns TRUE once we hold them.
-/datum/amas_task/arrest/proc/pin_down(mob/living/worker, mob/living/carbon/prisoner)
-	if(worker.pulling != prisoner && !worker.start_pulling(prisoner, supress_message = TRUE))
-		return FALSE
-	if(worker.grab_state < GRAB_AGGRESSIVE)
-		worker.setGrabState(GRAB_AGGRESSIVE)
-		prisoner.visible_message(
-			span_danger("[worker] pins [prisoner] down!"),
-			span_userdanger("[worker] pins you down!"),
-		)
-		log_combat(worker, prisoner, "pinned down to cuff")
-	return TRUE
+/// Takes hold of a downed suspect while the cuffs go on, a plain hand on them and no pin, so partners know they are ours
+/datum/amas_task/arrest/proc/hold_for_cuffs(mob/living/worker, mob/living/carbon/prisoner)
+	if(worker.pulling == prisoner)
+		return TRUE
+	return worker.start_pulling(prisoner, supress_message = TRUE)
 
 /**
  * Gets the prisoner onto the cell turf on foot, the way a player does it: drag them in from beside the door, or step

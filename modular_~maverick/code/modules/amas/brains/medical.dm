@@ -51,6 +51,11 @@
 	var/mob/living/carbon/human/automaton = body
 	if(!istype(automaton))
 		return
+	// Body recovery is the paramedic's job, machines included (Aeri). Without Robotics access it left downed automatons
+	// for a roboticist who could not reach them (round 70).
+	var/obj/item/card/id/card = automaton.get_idcard(hand_first = FALSE)
+	if(card && !(ACCESS_ROBOTICS in card.access))
+		card.access += ACCESS_ROBOTICS
 	if(!(locate(/obj/item/defibrillator) in automaton.get_all_contents()))
 		var/obj/item/defibrillator/compact/loaded/defib = new(automaton)
 		if(!automaton.equip_to_slot_if_possible(defib, ITEM_SLOT_BELT, disable_warning = TRUE) && !automaton.equip_to_storage(defib, ITEM_SLOT_BACK, indirect_action = TRUE) && !automaton.put_in_hands(defib))
@@ -177,7 +182,9 @@
 	if(!istype(body) || !isturf(body.loc))
 		return FALSE
 	// A synthetic body knocked out of action is carried to Robotics too. It will not get up on its own.
-	if(body.stat != DEAD && !(body.stat >= HARD_CRIT && amas_is_robotic(body)))
+	// Soft crit counts: a machine has no breath to lose, so it sits there disabled forever. Round 70 and the soak
+	// both had downed automatons lying out all round while the paramedic stood by.
+	if(body.stat != DEAD && !(body.stat >= SOFT_CRIT && amas_is_robotic(body)))
 		return FALSE
 	var/automaton = (body in SSamas.automatons)
 	if(isnull(body.mind) && !automaton && amas_sensor_mode(body) < SENSOR_LIVING)
@@ -301,7 +308,7 @@
 	if(QDELETED(patient))
 		return FALSE
 	// Dead, or a machine knocked out of action on its way to Robotics
-	if(patient.stat != DEAD && !(patient.stat >= HARD_CRIT && amas_is_robotic(patient)))
+	if(patient.stat != DEAD && !(patient.stat >= SOFT_CRIT && amas_is_robotic(patient)))
 		return FALSE
 	if(stage == RECOVERY_MORGUE)
 		return !QDELETED(destination) && isturf(patient.loc)

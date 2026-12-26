@@ -173,7 +173,8 @@
 		if(isnull(own))
 			talker.say(message, forced = "AMAS radio")
 			return
-		if(channel && !own.channels[channel])
+		// A radio with no keys can hold a plain list of channels, which a name cannot index
+		if(channel && !(channel in own.channels))
 			channel = null
 		own.talk_into(talker, message, channel)
 		return

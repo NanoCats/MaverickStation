@@ -320,10 +320,20 @@
 	if(amas_weapons_free() && isnull(amas_flight_deck_under(person)))
 		return FALSE
 	var/datum/amas_brain/security/officer = brain
-	if(get_area(person) != restricted_area || (checking_deck && !amas_flight_deck_under(person)))
+	if(checking_deck && !amas_flight_deck_under(person))
 		if(told_at)
 			left(person)
 		return FALSE
+	if(!checking_deck && get_area(person) != restricted_area)
+		// Into the next room of the same department is not leaving. Round 70: walking from the cargo bay into a side
+		// room still in cargo got a thank you for leaving.
+		if(amas_is_trespassing(person, fined))
+			restricted_area = get_area(person)
+			place_name = restricted_area.name
+		else
+			if(told_at)
+				left(person)
+			return FALSE
 	if(!amas_is_trespassing(person, fined))
 		return FALSE
 	// Out of sight, out of mind. Coming back soon after still earns the fine.
@@ -352,6 +362,7 @@
 	SSamas.trespass_warned[WEAKREF(person)] = world.time
 	worker.say(capitalize(brain.amas_line("trespass_ask", list("%AREA%" = place_name))), forced = "AMAS security")
 	brain.log_activity("Asked [person] to leave [place_name].")
+	open_way_out(person)
 
 /// Telling someone to leave carries across a room, and through a cockpit door we have no access to
 /datum/amas_task/trespass_check/act_from_range(mob/living/worker)
@@ -382,6 +393,7 @@
 	var/opener = repeat ? "I told you before, you can't be in here. " : "I asked you to leave. "
 	worker.say("[opener][fine_text]Leave now, or you're under arrest.", forced = "AMAS security")
 	officer.log_activity("Fined [person] for trespassing in [place_name][repeat ? " again" : ""].")
+	open_way_out(person)
 
 /// They walked out. A trespass with a star and nothing worse is settled by the fine.
 /datum/amas_task/trespass_check/proc/left(mob/living/person)
@@ -411,3 +423,39 @@
 			trespass_fined_until -= key
 	trespass_fined_until[account] = world.time + AMAS_TRESPASS_MEMORY
 	return TRUE
+
+/**
+ * Being told to leave is no use if the way out wants an ID they lack. Round 70: Aeri was told to leave and could not,
+ * since neither the officer nor the core would open the door. The officer has the core open the nearest door out of
+ * the room, the one closest to them, as a crew AI would for security. It opens nothing the core guards.
+ */
+/datum/amas_task/trespass_check/proc/open_way_out(mob/living/person)
+	if(checking_deck || isnull(restricted_area))
+		return
+	var/list/entries = amas_area_entries(restricted_area)
+	if(!islist(entries))
+		return
+	var/obj/item/card/id/card = person.get_idcard(hand_first = TRUE)
+	var/list/access = card?.GetAccess()
+	var/obj/machinery/door/best
+	for(var/datum/weakref/door_ref as anything in entries)
+		var/obj/machinery/door/door = door_ref.resolve()
+		if(QDELETED(door) || door.z != person.z || get_dist(door, person) > AMAS_WITNESS_RANGE || door.welded || !door.hasPower())
+			continue
+		// They can open this one themselves
+		if(door.check_access_list(access))
+			return
+		if(amas_door_guards_room(door) || amas_door_holds_prisoners(door) || istype(door, /obj/machinery/door/window/brigdoor))
+			continue
+		var/obj/machinery/door/airlock/airlock = door
+		if(istype(airlock) && (airlock.locked || airlock.seal || airlock.isElectrified()))
+			continue
+		if(!amas_door_leads_to_public(amas_far_side_of(door, person)))
+			continue
+		if(isnull(best) || get_dist(door, person) < get_dist(best, person))
+			best = door
+	if(isnull(best) || !SSamas.core_online() || SSamas.player_ai_on_duty())
+		return
+	INVOKE_ASYNC(best, TYPE_PROC_REF(/obj/machinery/door, open))
+	best.say("Opening for [person.name]. Please leave the area.", forced = "AMAS trespass")
+	brain.log_activity("Had the core open [best] for [person] to leave by.")

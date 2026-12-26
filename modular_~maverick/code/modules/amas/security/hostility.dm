@@ -300,7 +300,7 @@
 	if(react_to_monster())
 		return
 	var/flee_range = danger_flee_range()
-	var/mob/living/threat = closest_hostile() || closest_dangerous_wildlife(flee_range)
+	var/mob/living/threat = closest_hostile() || closest_dangerous_wildlife(flee_range, ignore_weak = TRUE)
 	if(isnull(threat))
 		return
 	// Someone hitting us up close gets hit back while we are in good shape, the way a person would
@@ -524,11 +524,20 @@
 			return TRUE
 	return FALSE
 
-/// The closest dangerous creature we can see within range, or null
-/datum/amas_brain/proc/closest_dangerous_wildlife(range = AMAS_WITNESS_RANGE)
+/**
+ * Whether a creature is too weak to bother this body. A cyborg's plating takes a small critter's bites in stride.
+ * Round 70: a cargo borg ran from a clown bug, a 10 health pest that only knocks down people, 44 times.
+ */
+/datum/amas_brain/proc/shrugs_off(mob/living/creature)
+	if(!iscyborg(body) || amas_monster_of(creature))
+		return FALSE
+	return creature.melee_damage_upper < AMAS_HAZARD_MIN_BITE && creature.maxHealth <= AMAS_HAZARD_MIN_BITE * 5
+
+/// The closest dangerous creature we can see within range, or null. Getting out of the way passes over ones too weak to bother us.
+/datum/amas_brain/proc/closest_dangerous_wildlife(range = AMAS_WITNESS_RANGE, ignore_weak = FALSE)
 	var/mob/living/closest
 	for(var/mob/living/creature in view(range, body))
-		if(!amas_is_dangerous_wildlife(creature) || !is_reachable(creature))
+		if(!amas_is_dangerous_wildlife(creature) || (ignore_weak && shrugs_off(creature)) || !is_reachable(creature))
 			continue
 		// Lying stunned it is no danger for now. With nothing that can finish it, we leave it be rather than shoot at it
 		// until our cell runs flat.

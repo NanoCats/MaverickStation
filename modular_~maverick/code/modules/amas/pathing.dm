@@ -36,7 +36,20 @@
 		return TRUE
 	if(density && amas_cycles_for(pass_info))
 		return TRUE
+	// A door the core would open for us on request is a way through, the way crew plan on asking the AI. On the walk the
+	// unit asks at the door (check_stuck, request_route_door). Round 70: a janitor asked its way into the cargo office,
+	// planned no way back out, and was shut in.
+	if(density && !locked && !welded && !seal && !pass_info.no_id && !check_access_list(pass_info.access) && amas_core_would_open(src, amas_route_worker(pass_info)))
+		return TRUE
 	return ..()
+
+/// Whether the core would open this airlock for a unit on its way somewhere: powered, AI control intact, and an access it opens freely
+/proc/amas_core_would_open(obj/machinery/door/airlock/door, mob/living/worker)
+	if(!ishuman(worker) || !door.hasPower() || door.aiControlDisabled != AI_WIRE_NORMAL || door.isElectrified())
+		return FALSE
+	if(!SSamas.core_online() || SSamas.player_ai_on_duty() || SSamas.stars_on(worker) > 0)
+		return FALSE
+	return door.amas_route_access_ok(worker)
 
 /**
  * A cycling airlock, like the ones at the mining dock, sits bolted until someone walks up to it and its pump cycles
@@ -90,6 +103,12 @@
 	/// How many times we made way for each other without squeezing
 	var/sidesteps = 0
 
+/datum/amas_brain
+	/// The last unit we went round, when, and how many times in a row
+	var/datum/weakref/went_around_ref
+	var/went_around_at = 0
+	var/went_around_count = 0
+
 /// Called every tick we are walking somewhere. Returns TRUE if it did something about being stuck.
 /datum/amas_brain/proc/check_stuck(atom/target)
 	var/turf/here = get_turf(body)
@@ -139,8 +158,19 @@
 		return FALSE
 	var/datum/amas_brain/other = SSamas.brain_of(blocker)
 	if(other && !blocker.buckled && !blocker.has_buckled_mobs() && !blocker.pulledby && blocker.stat != DEAD)
-		// A unit busy in one spot gets walked around, the same as a crewman would be
-		if(isnull(other.move_loop) && next != no_detour_turf && (avoid_turf != next || world.time >= avoid_until))
+		// Going round the same unit again and again means there is no real way round: ask it to move. Round 70: an
+		// officer dragging Aeri to perma went round an idle officer in the security office doorway for two minutes.
+		var/datum/weakref/blocker_ref = WEAKREF(blocker)
+		if(went_around_ref == blocker_ref && world.time - went_around_at < AMAS_GO_AROUND_MEMORY)
+			went_around_count++
+		else
+			went_around_ref = blocker_ref
+			went_around_count = 1
+		went_around_at = world.time
+		// An idle unit, or one we keep meeting, steps aside. A unit busy in one spot gets walked around, as a crewman would be.
+		// A paused unit (held by an admin or a test) cannot answer, so it always gets walked around.
+		var/idle = !other.paused && (isnull(other.current_task) || istype(other.current_task, /datum/amas_task/patrol) || other.dozing || other.standing_by())
+		if(!idle && went_around_count <= AMAS_GO_AROUND_LIMIT && isnull(other.move_loop) && next != no_detour_turf && (avoid_turf != next || world.time >= avoid_until))
 			avoid_turf = next
 			avoid_until = world.time + AMAS_AVOID_TIME
 			stop_moving()
@@ -673,8 +703,19 @@
 
 /// A shortcut request must respect access restrictions even when the worker is not trapped.
 /obj/machinery/door/proc/amas_route_assistance(mob/living/worker)
-	if(!worker || worker.client || worker.z != z || get_dist(worker, src) > 1 || amas_door_guards_room(src))
+	if(!worker || worker.client || worker.z != z || get_dist(worker, src) > 1)
 		return FALSE
+	return amas_route_access_ok(worker)
+
+/// Whether the core opens this door for a unit without the access: a low-stakes access, or a paramedic fetching a body
+/obj/machinery/door/proc/amas_route_access_ok(mob/living/worker)
+	if(amas_door_guards_room(src) || istype(src, /obj/machinery/door/window/brigdoor))
+		return FALSE
+	// A paramedic fetching a body gets into security and other departments, as the AI would open for one (round 70:
+	// crit officers lay in the brig and nobody came). Cells, the prison and the rooms the core guards stay shut.
+	var/datum/amas_brain/brain = SSamas.brain_of(worker)
+	if(istype(brain?.current_task, /datum/amas_task/recover_body) && !istype(get_area(src), /area/station/security/prison))
+		return TRUE
 	for(var/access in req_access)
 		if(!amas_door_access_lenient(access))
 			return FALSE
