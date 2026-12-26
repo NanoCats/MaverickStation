@@ -93,6 +93,29 @@
 	/// When we started waiting, to give up on repairs nobody comes to do
 	var/waiting_since
 
+/**
+ * How good a floor tile is to wait on for repairs: a bed or operating table for a person, otherwise open floor out in
+ * the room, near its middle, and never a doorway, a corner nook or a gap between machines. Lower is better, and null
+ * means the tile will not do. Snapshot 74: a damaged cyborg waited wedged into a gap beside a window, where nobody
+ * would think to look for it.
+ */
+/proc/amas_repair_spot_score(turf/open/spot, mob/living/body, turf/middle)
+	var/on_bed = !iscyborg(body) && (!isnull(locate(/obj/structure/table/optable) in spot) || !isnull(locate(/obj/structure/bed) in spot) || !isnull(locate(/obj/machinery/stasis) in spot))
+	if(!on_bed && (spot.is_blocked_turf() || amas_by_a_door(spot)))
+		return null
+	var/open_sides = 0
+	for(var/direction in GLOB.cardinals)
+		var/turf/next = get_step(spot, direction)
+		if(isopenturf(next) && !next.is_blocked_turf(exclude_mobs = TRUE))
+			open_sides++
+	if(!on_bed && open_sides < 2)
+		return null
+	. = get_dist(body, spot) / 2 + (4 - open_sides) * AMAS_REPAIR_NOOK_PENALTY
+	if(middle)
+		. += get_dist(spot, middle)
+	if(on_bed)
+		. -= 20
+
 /datum/amas_task/seek_repair/pick_target()
 	var/mob/living/body = brain.body
 	var/atom/best
@@ -103,14 +126,12 @@
 		var/area/robotics = GLOB.areas_by_type[area_type]
 		if(isnull(robotics) || !amas_in_robotics(robotics))
 			continue
+		var/turf/middle = amas_area_middle(robotics.type, body.z)
 		for(var/turf/open/floor/spot in robotics.get_turfs_from_all_zlevels())
 			if(spot.z != body.z || amas_spot_taken(spot, body, null) || !brain.is_reachable(spot))
 				continue
-			var/on_bed = !isnull(locate(/obj/structure/table/optable) in spot) || !isnull(locate(/obj/structure/bed) in spot)
-			if(!on_bed && spot.is_blocked_turf())
-				continue
-			var/score = get_dist(body, spot) - (on_bed ? 20 : 0)
-			if(score < best_score)
+			var/score = amas_repair_spot_score(spot, body, middle)
+			if(!isnull(score) && score < best_score)
 				best_score = score
 				best = spot
 	target = best

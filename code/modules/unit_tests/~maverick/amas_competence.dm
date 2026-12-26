@@ -428,6 +428,18 @@
 		else
 			TEST_ASSERT(unit.model.cyborg_base_icon in list("janitor", "zoomba_jani"), "Unexpected Janitor chassis.")
 
+/// Service units come in one of leadership's three picks: Bootyborg, Haydee or Bundee (snapshot 74)
+/datum/unit_test/amas_factory_service_skin
+
+/datum/unit_test/amas_factory_service_skin/Run()
+	for(var/i in 1 to 4)
+		var/mob/living/silicon/robot/unit = allocate(/mob/living/silicon/robot, run_loc_floor_bottom_left)
+		unit.model.transform_to(/obj/item/robot_model/service, forced = TRUE, transform = FALSE)
+		amas_fit_factory_skin(unit)
+		TEST_ASSERT(istype(unit.model, /obj/item/robot_model/service), "The factory skin replaced the service module.")
+		TEST_ASSERT(unit.model.cyborg_base_icon in list("bootyservice", "HaydeeSlutviceClassic", "HaydeeBunviceClassic"), "A service unit got a chassis other than Bootyborg, Haydee or Bundee ([unit.model.cyborg_base_icon]).")
+		TEST_ASSERT(unit.icon_state in icon_states(unit.icon), "Invisible service chassis.")
+
 /datum/unit_test/amas_cargo_appearance/Run()
 	var/mob/living/silicon/robot/unit = allocate(/mob/living/silicon/robot, run_loc_floor_bottom_left)
 	unit.model.transform_to(/obj/item/robot_model/cargo, forced = TRUE, transform = FALSE)

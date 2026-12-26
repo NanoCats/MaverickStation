@@ -23,6 +23,63 @@ GLOBAL_LIST_INIT(bimbo_makeover_schemes, list(
 	"Pastel" = list("#ffc8e4", "#c9e7ff", "#ffffff", "#e6d3ff", "#fff3b8"),
 ))
 
+/**
+ * The LustWish looks keep each part of an item in its role, the way the real LustWish pieces are drawn: the dark body
+ * stays dark, the purple trim becomes teal trim, the pink glow becomes the cyan glow. Snapshot 74: the blue Makeover
+ * handed out its colors in a fixed order, so trim came out charcoal and bodies came out cyan, nothing like the real
+ * teal LustWish items. Each entry maps a color of the original LustWish design to the color it becomes in that look,
+ * taken pixel for pixel from the pink and teal versions of the LustWish sprites. Teal parts of an item turn pink in
+ * the pink look and stay teal in the blue one, so each look comes out all of a piece.
+ */
+GLOBAL_LIST_INIT(bimbo_makeover_roles, list(
+	"LustWish" = list(
+		"#2C2B32" = "#2C2B32",
+		"#242329" = "#242329",
+		"#1C1B20" = "#1C1B20",
+		"#353D46" = "#353D46",
+		"#2D313C" = "#2D313C",
+		"#323353" = "#323353",
+		"#4B3E69" = "#4B3E69",
+		"#7B48A6" = "#7B48A6",
+		"#AD66BE" = "#AD66BE",
+		"#E590B9" = "#E590B9",
+		"#1B88AD" = "#7B48A6",
+		"#15B1BF" = "#AD66BE",
+		"#00D6C5" = "#E590B9",
+		"#FFFFFF" = "#FFFFFF",
+	),
+	"LustWish (blue)" = list(
+		"#2C2B32" = "#2C2B32",
+		"#242329" = "#242329",
+		"#1C1B20" = "#1C1B20",
+		"#353D46" = "#353D46",
+		"#2D313C" = "#2D313C",
+		"#323353" = "#303B5F",
+		"#4B3E69" = "#2B658E",
+		"#7B48A6" = "#1B88AD",
+		"#AD66BE" = "#15B1BF",
+		"#E590B9" = "#00D6C5",
+		"#1B88AD" = "#1B88AD",
+		"#15B1BF" = "#15B1BF",
+		"#00D6C5" = "#00D6C5",
+		"#FFFFFF" = "#FFFFFF",
+	),
+))
+
+/// The color a channel takes in a role-mapped look: the role closest to the channel's original color decides it
+/proc/bimbo_role_color(original, list/roles)
+	var/list/source = rgb2num(original)
+	var/best
+	var/best_distance = INFINITY
+	for(var/role in roles)
+		var/list/target = rgb2num(role)
+		// Weighted toward green, which the eye is most sensitive to, so a dark trim is not mistaken for a body color
+		var/distance = 2 * (source[1] - target[1]) ** 2 + 4 * (source[2] - target[2]) ** 2 + 3 * (source[3] - target[3]) ** 2
+		if(distance < best_distance)
+			best_distance = distance
+			best = role
+	return roles[best]
+
 /datum/action/cooldown/bimbo_restyle/Activate(atom/target)
 	var/mob/living/carbon/human/stylist = owner
 	if(!istype(stylist))
@@ -31,7 +88,7 @@ GLOBAL_LIST_INIT(bimbo_makeover_schemes, list(
 	if(!scheme || QDELETED(src) || owner != stylist || !IsAvailable())
 		return FALSE
 	var/restyled = bimbo_fashion_vest_swap(stylist) ? 1 : 0
-	restyled += bimbo_makeover_inventory(stylist, GLOB.bimbo_makeover_schemes[scheme])
+	restyled += bimbo_makeover_inventory(stylist, GLOB.bimbo_makeover_schemes[scheme], GLOB.bimbo_makeover_roles[scheme])
 	if(!restyled)
 		stylist.balloon_alert(stylist, "nothing takes the color!")
 		to_chat(stylist, span_purple("You try really hard to make your stuff cuter, but none of it, like, wants to change color. Rude."))
@@ -49,7 +106,7 @@ GLOBAL_LIST_INIT(bimbo_makeover_schemes, list(
  * Body parts, organs, implants and anything carried by another mob (like a pet in a holder) are left alone.
  * Returns how many things changed.
  */
-/proc/bimbo_makeover_inventory(mob/living/carbon/human/holder, list/palette)
+/proc/bimbo_makeover_inventory(mob/living/carbon/human/holder, list/palette, list/roles)
 	. = 0
 	var/list/carried = holder.get_all_contents()
 	// MODsuit parts follow their suit's paint, so they are only painted through the suit
@@ -74,8 +131,13 @@ GLOBAL_LIST_INIT(bimbo_makeover_schemes, list(
 		if(!color_count)
 			continue
 		var/colors = ""
+		// A role-mapped look works from the item's own design, so every part keeps its job however often it is restyled
+		var/list/design = roles ? SSgreyscale.ParseColorString(initial(item.greyscale_colors) || item.greyscale_colors) : null
 		for(var/i in 1 to color_count)
-			colors += palette[(i - 1) % length(palette) + 1]
+			if(length(design) >= i)
+				colors += bimbo_role_color(design[i], roles)
+			else
+				colors += palette[(i - 1) % length(palette) + 1]
 		if(colors == item.greyscale_colors)
 			continue
 		item.set_greyscale(colors)

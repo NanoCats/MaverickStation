@@ -82,6 +82,7 @@ SUBSYSTEM_DEF(amas)
 	check_lock_ons()
 	check_fugitive_sightings()
 	check_waves()
+	check_casualty_event()
 	prune_hit_ledger()
 	sum_brain_load()
 

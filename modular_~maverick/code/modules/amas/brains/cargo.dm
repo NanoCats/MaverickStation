@@ -20,6 +20,7 @@
 		/datum/amas_task/run_supply_console,
 		/datum/amas_task/deploy_mail_sorter,
 		/datum/amas_task/sort_mail,
+		/datum/amas_task/build_express_console,
 		/datum/amas_task/export_empty_crate,
 		/datum/amas_task/export_empty_crate/maintenance,
 		/datum/amas_task/clear_supply_floor/salvage,

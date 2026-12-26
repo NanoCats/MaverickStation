@@ -468,3 +468,23 @@
 		if(state != "automaton down")
 			var/obj/item/clothing/under/uniform = patient.w_uniform
 			TEST_ASSERT(istype(uniform) && uniform.sensor_mode == SENSOR_COORDS, "The [state] patient's suit sensors do not show where they are.")
+
+/// Leadership's direction: severe meteors get shield satellites authorized, goal or not; the lavaland machines get upgraded from a camera console
+/datum/unit_test/amas_snap70/meteor_authorization
+
+/datum/unit_test/amas_snap70/meteor_authorization/Run()
+	var/was = SSamas.meteor_shields_authorized
+	SSamas.meteor_shields_authorized = FALSE
+	if(isnull(amas_shield_goal()))
+		TEST_ASSERT(!amas_shields_wanted(), "Shield satellites were wanted with no goal and no meteors.")
+	SSamas.meteor_shields_authorized = TRUE
+	TEST_ASSERT(amas_shields_wanted(), "Severe meteors did not get shield satellites wanted.")
+	SSamas.meteor_shields_authorized = was
+
+	// A station machine is upgraded where it stands. The lavaland check is for the mining level only.
+	var/obj/machinery/bouldertech/refinery/refinery = allocate(/obj/machinery/bouldertech/refinery, tile(3, 3))
+	TEST_ASSERT(!amas_remote_upgrade_machine(refinery), "A refinery in the test room counted as a lavaland machine.")
+	var/datum/amas_brain/generic/scientist = amas_test_responder(tile(0, 3), /datum/job/scientist, /datum/amas_brain/generic)
+	allocated += scientist.body
+	scientist.paused = TRUE
+	TEST_ASSERT_EQUAL(scientist.upgrade_spot(refinery), refinery, "A station machine was not upgraded where it stands.")

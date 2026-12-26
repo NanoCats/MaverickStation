@@ -65,6 +65,13 @@
 #define AMAS_TREATMENT_OXY_HEAL 40
 /// How much a treatment slows each bleeding wound
 #define AMAS_TREATMENT_BLEED_REDUCTION 1
+/// Stopping a patient's bleeding before moving them: how long each go takes, how much it closes, and how many goes
+#define AMAS_STAUNCH_TIME (3 SECONDS)
+#define AMAS_STAUNCH_AMOUNT 2
+#define AMAS_STAUNCH_TRIES 4
+/// Triage: how many tiles of extra walk a patient near death, or bleeding, is worth
+#define AMAS_TRIAGE_GRAVE_BONUS 20
+#define AMAS_TRIAGE_BLEEDING_BONUS 10
 /// The most automatons an admin can keep in one job from the control panel
 #define AMAS_MAX_HEADCOUNT 10
 
@@ -753,6 +760,8 @@
 #define AMAS_SHIELD_SAT_SPACING 15
 /// A satellite at most this far from the supermatter, the cargo dock or the armory still counts as guarding it
 #define AMAS_SHIELD_SAT_STRATEGIC_REACH 20
+/// After severe meteors, how many working shield satellites the engineers keep putting up
+#define AMAS_SHIELD_SAT_EMERGENCY_COUNT 6
 /// A launch airlock farther than this from its strategic place tows the satellite along the hull instead
 #define AMAS_SHIELD_SAT_TOW_MIN 7
 /// Space tiles searched for a tow spot
@@ -997,6 +1006,70 @@
 #define AMAS_MINER_STANDOFF_TIME (45 SECONDS)
 /// How long a miner leaves a creature alone after a standoff that went nowhere
 #define AMAS_MINER_STANDOFF_IGNORE (2 MINUTES)
+/// How far from the supply console cargo builds the express supply console
+#define AMAS_EXPRESS_BUILD_RANGE 3
+/// How long after building one before cargo builds another, if it is lost
+#define AMAS_EXPRESS_REBUILD_TIME (20 MINUTES)
+/// How many random spots a patrol tries before giving up this time
+#define AMAS_PATROL_PICK_TRIES 5
+/// How long a unit trusts what it found out about whether its ID gets it into a room
+#define AMAS_AREA_ENTRY_RECHECK (10 MINUTES)
+/// How close a hostile creature gets before security turns on it, even in the middle of a chase
+#define AMAS_SEC_CREATURE_CLOSE_RANGE 3
+/// Relief teams: their roles
+#define AMAS_RELIEF_MEDIC "ERT Medic"
+#define AMAS_RELIEF_ENGINEER "ERT Engineer"
+/// How many crew down at once, with no killer loose, make a casualty event
+#define AMAS_RELIEF_CASUALTIES 5
+/// How long a casualty event lasts before Central Command sends help, how long the team takes to come, and how long
+/// between teams
+#define AMAS_RELIEF_GRACE (2 MINUTES)
+#define AMAS_RELIEF_MUSTER (1 MINUTES)
+#define AMAS_RELIEF_COOLDOWN (20 MINUTES)
+/// How long things stay under control before the relief team goes home
+#define AMAS_RELIEF_STAND_DOWN (5 MINUTES)
+/// How much worse a repair spot is for each side of it that is walled in
+#define AMAS_REPAIR_NOOK_PENALTY 4
+/// Ore vents: how often the miners on a level look at the vents again
+#define AMAS_VENT_PLAN_INTERVAL (1 MINUTES)
+/// The odds a vent tap needs before the miners go in
+#define AMAS_VENT_ODDS_NEEDED 0.9
+/// How much a vent must help the silo, from 0 to 1, to be worth tapping
+#define AMAS_VENT_MIN_NEED 0.15
+/// The most miners on one vent tap
+#define AMAS_VENT_TEAM_MAX 4
+/// A miner on a vent tap leaves below this share of its health, or this much charge
+#define AMAS_VENT_RETURN_HEALTH 0.4
+#define AMAS_VENT_RETURN_CHARGE 20
+/// A miner joins a tap or scans a vent only above this share of its health, and this much charge
+#define AMAS_VENT_JOIN_HEALTH 0.9
+#define AMAS_VENT_JOIN_CHARGE 50
+/// How much of the node drone's health counts toward what the team can take
+#define AMAS_VENT_DRONE_SHARE 0.5
+/// The health a fresh miner from the core brings
+#define AMAS_VENT_FRESH_HEALTH 100
+/// The share of kinetic shots that land
+#define AMAS_VENT_HIT_RATE 0.6
+/// The damage a defender is counted for when its claws are softer, since some shoot or blast instead
+#define AMAS_VENT_DEFAULT_DAMAGE 10
+/// How long the team has to gather at a vent
+#define AMAS_VENT_GATHER_TIME (3 MINUTES)
+/// How far from the vent the team stands
+#define AMAS_VENT_STAND_RANGE 3
+/// How long the drill takes to bring up its node drone after the scan
+#define AMAS_VENT_DRILL_WINDUP (10 SECONDS)
+/// How long before a failed vent is tried again
+#define AMAS_VENT_RETRY_TIME (15 MINUTES)
+/// How long the miners' ask for more miners stands, and how often the core sends one while it does
+#define AMAS_VENT_PETITION_TIME (10 MINUTES)
+#define AMAS_VENT_PETITION_GRACE (1 MINUTES)
+/// Stages of a vent tap
+#define AMAS_VENT_GATHER 1
+#define AMAS_VENT_DEFEND 2
+/// A miner's part in vent work this tick
+#define AMAS_VENT_ROLE_SCAN "scan"
+#define AMAS_VENT_ROLE_START "start"
+#define AMAS_VENT_ROLE_STAND "stand"
 
 /// While someone violent is at large, how soon security asks for another officer, and how many it may have
 #define AMAS_SECURITY_VIOLENT_GRACE (30 SECONDS)
