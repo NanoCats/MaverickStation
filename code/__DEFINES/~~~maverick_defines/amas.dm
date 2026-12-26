@@ -1017,6 +1017,10 @@
 #define MAVERICK_NUKE_DISK_MIN_POP 10
 
 // PVE antagonists: AI-run stand-ins for antagonist roles nobody took
+/// The lone operative's weight grows while the disk sits still. Smart Reactive counts at most this much of it.
+#define SMART_REACTIVE_LONE_OP_WEIGHT_CAP 30
+/// And scales what it counts by this, so even a long neglected disk brings an operative only now and then
+#define SMART_REACTIVE_LONE_OP_WEIGHT_FACTOR 0.05
 /// How long a PVE antagonist holds a grudge against someone who attacked it
 #define AMAS_PVE_GRUDGE_TIME (2 MINUTES)
 /// How often a PVE antagonist looks around for a foe

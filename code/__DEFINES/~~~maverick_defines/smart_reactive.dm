@@ -82,7 +82,3 @@
 #define SMART_REACTIVE_RECORD_FILE "data/maverick/combat_record.json"
 /// Each round, older kills and deaths count for this much less
 #define SMART_REACTIVE_RECORD_DECAY 0.9
-/// The lone operative's weight grows while the disk sits still. Smart Reactive counts at most this much of it.
-#define SMART_REACTIVE_LONE_OP_WEIGHT_CAP 30
-/// And scales what it counts by this, so even a long neglected disk brings an operative only now and then
-#define SMART_REACTIVE_LONE_OP_WEIGHT_FACTOR 0.05
