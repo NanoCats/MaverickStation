@@ -65,6 +65,13 @@
 #define AMAS_TREATMENT_OXY_HEAL 40
 /// How much a treatment slows each bleeding wound
 #define AMAS_TREATMENT_BLEED_REDUCTION 1
+/// Stopping a patient's bleeding before moving them: how long each go takes, how much it closes, and how many goes
+#define AMAS_STAUNCH_TIME (3 SECONDS)
+#define AMAS_STAUNCH_AMOUNT 2
+#define AMAS_STAUNCH_TRIES 4
+/// Triage: how many tiles of extra walk a patient near death, or bleeding, is worth
+#define AMAS_TRIAGE_GRAVE_BONUS 20
+#define AMAS_TRIAGE_BLEEDING_BONUS 10
 /// The most automatons an admin can keep in one job from the control panel
 #define AMAS_MAX_HEADCOUNT 10
 
