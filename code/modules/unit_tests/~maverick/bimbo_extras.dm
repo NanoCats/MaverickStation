@@ -199,3 +199,21 @@
 	GLOB.debugging_enabled = old_debugging
 	var/obj/item/card/id/card = target.get_idcard(hand_first = FALSE)
 	TEST_ASSERT_EQUAL(card?.assignment, BIMBO_ID_ASSIGNMENT, "A Bimbonium overdose did not do the reality overwrite")
+
+/// The blue LustWish Makeover keeps each part of a LustWish item in its role: dark stays dark, purple trim turns teal
+/datum/unit_test/bimbo_makeover_blue_roles
+
+/datum/unit_test/bimbo_makeover_blue_roles/Run()
+	var/list/roles = GLOB.bimbo_makeover_roles["LustWish (blue)"]
+	TEST_ASSERT_EQUAL(bimbo_role_color("#242329", roles), "#242329", "The blue Makeover recolored a LustWish item's dark body.")
+	TEST_ASSERT_EQUAL(bimbo_role_color("#7B48A6", roles), "#1B88AD", "The blue Makeover did not turn the purple trim into the real teal trim.")
+	TEST_ASSERT_EQUAL(bimbo_role_color("#15B1BF", roles), "#15B1BF", "A teal part did not stay teal.")
+	var/mob/living/carbon/human/consistent/target = allocate(/mob/living/carbon/human/consistent)
+	var/obj/item/clothing/gloves/latex_gloves = allocate(/obj/item/clothing/gloves/ball_mittens/loadout_paw, get_turf(target))
+	target.put_in_hands(latex_gloves)
+	if(latex_gloves.greyscale_config && latex_gloves.greyscale_colors)
+		bimbo_makeover_inventory(target, GLOB.bimbo_makeover_schemes["LustWish (blue)"], roles)
+		var/list/after = SSgreyscale.ParseColorString(latex_gloves.greyscale_colors)
+		TEST_ASSERT_EQUAL(LOWER_TEXT(after[1]), "#242329", "The mittens' dark body did not stay dark after the blue Makeover.")
+		TEST_ASSERT_EQUAL(LOWER_TEXT(after[2]), "#1b88ad", "The mittens' purple trim did not turn teal after the blue Makeover.")
+		TEST_ASSERT_EQUAL(LOWER_TEXT(after[3]), "#15b1bf", "The mittens' teal accent did not stay teal after the blue Makeover.")
