@@ -1016,6 +1016,18 @@
 #define AMAS_AREA_ENTRY_RECHECK (10 MINUTES)
 /// How close a hostile creature gets before security turns on it, even in the middle of a chase
 #define AMAS_SEC_CREATURE_CLOSE_RANGE 3
+/// Relief teams: their roles
+#define AMAS_RELIEF_MEDIC "ERT Medic"
+#define AMAS_RELIEF_ENGINEER "ERT Engineer"
+/// How many crew down at once, with no killer loose, make a casualty event
+#define AMAS_RELIEF_CASUALTIES 5
+/// How long a casualty event lasts before Central Command sends help, how long the team takes to come, and how long
+/// between teams
+#define AMAS_RELIEF_GRACE (2 MINUTES)
+#define AMAS_RELIEF_MUSTER (1 MINUTES)
+#define AMAS_RELIEF_COOLDOWN (20 MINUTES)
+/// How long things stay under control before the relief team goes home
+#define AMAS_RELIEF_STAND_DOWN (5 MINUTES)
 /// Ore vents: how often the miners on a level look at the vents again
 #define AMAS_VENT_PLAN_INTERVAL (1 MINUTES)
 /// The odds a vent tap needs before the miners go in

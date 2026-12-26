@@ -95,3 +95,25 @@
 	TEST_ASSERT_EQUAL(officer.closest_dangerous_wildlife(loose_counts = TRUE), carp, "Security did not see the space carp next to it as a danger.")
 	var/mob/living/basic/pet/dog/corgi/dog = allocate(/mob/living/basic/pet/dog/corgi, tile(4, 0))
 	TEST_ASSERT(!amas_is_dangerous_wildlife(dog, loose_counts = TRUE), "A corgi counted as a dangerous creature.")
+
+/// A casualty event with nobody to blame gets medics and an engineer, in ERT kit, doing the station's own medical and engineering work
+/datum/unit_test/amas_snap74/relief_team
+
+/datum/unit_test/amas_snap74/relief_team/Run()
+	var/mob/living/carbon/human/medic = SSamas.make_relief_member(tile(0, 0), AMAS_RELIEF_MEDIC)
+	allocated += medic
+	var/mob/living/carbon/human/engineer = SSamas.make_relief_member(tile(2, 0), AMAS_RELIEF_ENGINEER)
+	allocated += engineer
+	TEST_ASSERT(istype(SSamas.brain_of(medic), /datum/amas_brain/paramedic), "The relief team's medic does not do paramedic work.")
+	TEST_ASSERT(istype(SSamas.brain_of(engineer), /datum/amas_brain/engineering), "The relief team's engineer does not do engineering work.")
+	TEST_ASSERT(findtext(medic.real_name, "ERT Medic") == 1, "The relief team's medic is not named as an ERT medic.")
+	TEST_ASSERT(istype(medic.back, /obj/item/mod/control), "The relief team's medic did not come in ERT kit.")
+	// A killer loose at five stars is the hunt's job, not the relief team's
+	var/mob/living/carbon/human/killer = allocate(/mob/living/carbon/human/consistent, tile(4, 4))
+	var/datum/amas_wanted/entry = new("Test Killer", killer)
+	SSamas.wanted += entry
+	entry.stars = AMAS_STARS_REINFORCEMENTS
+	entry.active = TRUE
+	TEST_ASSERT_NULL(SSamas.casualty_event_reason(), "A relief team was called while a killer was loose at five stars.")
+	SSamas.wanted -= entry
+	qdel(entry)
