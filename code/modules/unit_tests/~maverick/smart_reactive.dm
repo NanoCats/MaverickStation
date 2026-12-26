@@ -203,3 +203,183 @@
 	var/datum/round_event_control/made_up = smart_reactive_test_event("made up", EVENT_TRACK_MODERATE)
 	var/datum/round_event_control/other_made_up = smart_reactive_test_event("other made up", EVENT_TRACK_MODERATE)
 	TEST_ASSERT(director.event_family(made_up) != director.event_family(other_made_up), "Two bare event controls shared a family.")
+
+/// A reading with set numbers, for tests that should not depend on who is on the station
+/proc/smart_reactive_test_reading(headcount, appetite = 1, readiness = 1, security = 1)
+	var/datum/smart_reactive_reading/reading = new
+	reading.headcount = headcount
+	reading.amas_count = headcount
+	reading.appetite = appetite
+	reading.readiness = readiness
+	reading.security = security
+	return reading
+
+/// Intensity 0 stays 0, fractions survive, the range is 0 to 10, and the target follows at once without buying anything
+/datum/unit_test/smart_reactive_intensity_settings
+
+/datum/unit_test/smart_reactive_intensity_settings/Run()
+	var/datum/storyteller/smart_reactive/director = new
+	director.reading = smart_reactive_test_reading(25)
+	var/scheduled_before = length(SSgamemode.scheduled_events)
+
+	TEST_ASSERT_EQUAL(director.set_admin_intensity(0), 0, "Setting intensity 0 did not give 0.")
+	TEST_ASSERT_EQUAL(director.admin_intensity, 0, "Intensity 0 was stored as something else.")
+	TEST_ASSERT_EQUAL(director.intensity_preset(), "Extended", "Intensity 0 is not the Extended preset.")
+	TEST_ASSERT_EQUAL(director.target, 0, "The target did not drop to 0 with intensity 0.")
+
+	TEST_ASSERT_EQUAL(director.set_admin_intensity("2.37"), 2.37, "A fractional intensity sent as text was changed.")
+	TEST_ASSERT_EQUAL(text2num("[director.admin_intensity]"), 2.37, "A fractional intensity did not survive a round trip through text.")
+	TEST_ASSERT_NULL(director.intensity_preset(), "A custom intensity matched a preset.")
+	TEST_ASSERT_EQUAL(director.target, director.reading.target_for(director.intensity()), "The target was not updated when the intensity changed.")
+
+	TEST_ASSERT_EQUAL(director.set_admin_intensity(25), SMART_REACTIVE_INTENSITY_MAX, "Intensity was not capped at the maximum.")
+	TEST_ASSERT_EQUAL(director.set_admin_intensity(-3), 0, "A negative intensity was allowed.")
+	TEST_ASSERT_NULL(director.set_admin_intensity("lots"), "A value that is not a number was accepted.")
+	TEST_ASSERT_EQUAL(director.admin_intensity, 0, "A value that is not a number changed the intensity.")
+
+	var/list/presets = SMART_REACTIVE_INTENSITY_PRESETS
+	for(var/preset in presets)
+		TEST_ASSERT_EQUAL(director.set_admin_intensity(presets[preset]), presets[preset], "The [preset] preset did not set its own value.")
+		TEST_ASSERT_EQUAL(director.intensity_preset(), preset, "The [preset] preset was not recognised.")
+
+	TEST_ASSERT_EQUAL(director.bought_count, 0, "Changing the intensity bought an event.")
+	TEST_ASSERT_EQUAL(length(SSgamemode.scheduled_events), scheduled_before, "Changing the intensity scheduled an event.")
+
+/// A gap bigger than any single event still picks something, the biggest events, instead of nothing
+/datum/unit_test/smart_reactive_high_intensity
+
+/datum/unit_test/smart_reactive_high_intensity/Run()
+	var/datum/storyteller/smart_reactive/director = new
+	var/datum/round_event_control/small = smart_reactive_test_event("small", EVENT_TRACK_MODERATE)
+	var/datum/round_event_control/big = smart_reactive_test_event("big", EVENT_TRACK_MAJOR)
+	var/datum/round_event_control/bigger = smart_reactive_test_event("bigger", EVENT_TRACK_MAJOR, list(TAG_DESTRUCTIVE))
+	var/list/real_pools = SSgamemode.event_pools
+	SSgamemode.event_pools = list(
+		EVENT_TRACK_MUNDANE = list(),
+		EVENT_TRACK_MODERATE = list(small),
+		EVENT_TRACK_MAJOR = list(big, bigger),
+		EVENT_TRACK_CREWSET = list(),
+		EVENT_TRACK_GHOSTSET = list(),
+	)
+	for(var/i in 1 to 10)
+		var/datum/round_event_control/picked = director.pick_event(500, 600)
+		TEST_ASSERT(picked == big || picked == bigger, "A huge gap picked [picked ? picked.name : "nothing"] instead of one of the biggest events.")
+	SSgamemode.event_pools = real_pools
+
+	// Our own waiting picks are counted, so a huge gap cannot pile up events without end
+	var/datum/scheduled_event/waiting = new(small, world.time + 10 MINUTES, 0)
+	waiting.smart_reactive_entry = list("size" = 1)
+	SSgamemode.scheduled_events += waiting
+	TEST_ASSERT(director.queued_threats() >= 1, "A waiting pick of ours was not counted.")
+	SSgamemode.remove_scheduled_event(waiting)
+
+/// The advisory follows the director's numbers per head, keeps numbers and picks out of the crew's report, and only runs for Smart Reactive
+/datum/unit_test/smart_reactive_advisory
+
+/datum/unit_test/smart_reactive_advisory/Run()
+	// Solo and a big AMAS crew at the same settings get the same advisory
+	var/datum/smart_reactive_reading/solo = smart_reactive_test_reading(1)
+	var/datum/smart_reactive_reading/crowd = smart_reactive_test_reading(60)
+	var/list/solo_forecast = smart_reactive_forecast(solo, solo.target_for(1))
+	var/list/crowd_forecast = smart_reactive_forecast(crowd, crowd.target_for(1))
+	TEST_ASSERT_EQUAL(solo_forecast["level"], crowd_forecast["level"], "A big AMAS crew changed the advisory on its own.")
+	TEST_ASSERT_EQUAL(solo_forecast["level"], SMART_REACTIVE_ADVISORY_ORANGE, "An ordinary shift is not Orange Star.")
+
+	TEST_ASSERT_EQUAL(smart_reactive_forecast(crowd, crowd.target_for(0))["level"], SMART_REACTIVE_ADVISORY_WHITE_DWARF, "Intensity 0 is not White Dwarf.")
+	TEST_ASSERT_EQUAL(smart_reactive_forecast(crowd, crowd.target_for(10))["level"], SMART_REACTIVE_ADVISORY_CERTAIN_DEATH, "Intensity 10 is not Certain Death.")
+	var/list/quiet_with_antags = smart_reactive_forecast(crowd, crowd.target_for(0.1), roundstart_antags = 1)
+	TEST_ASSERT_NOTEQUAL(quiet_with_antags["level"], SMART_REACTIVE_ADVISORY_GREEN, "A shift with roundstart antagonists was called Green Star.")
+	for(var/level in SMART_REACTIVE_ADVISORY_BANDS)
+		TEST_ASSERT(findtext(smart_reactive_advisory_text(level), level), "The advisory text for [level] does not name it.")
+
+	// Nothing classified reaches the crew: no numbers, no event names
+	var/datum/storyteller/smart_reactive/director = new
+	director.reading = smart_reactive_test_reading(12, appetite = 1.4)
+	var/datum/round_event_control/picked = smart_reactive_test_event("Secret Test Event", EVENT_TRACK_MAJOR)
+	director.residuals += list(list("size" = 10, "at" = world.time, "event" = picked, "checked" = TRUE))
+	var/regex/digits = regex(@"\d")
+	var/list/plain_levels = SMART_REACTIVE_ADVISORY_BANDS + SMART_REACTIVE_ADVISORY_WHITE_DWARF + SMART_REACTIVE_ADVISORY_PULSAR
+	for(var/i in 1 to 20)
+		var/list/advisory = director.make_advisory()
+		TEST_ASSERT(!findtext(advisory["text"], picked.name), "The advisory named an event the director picked.")
+		if(advisory["level"] in plain_levels) // A station trait's joke advisory may scramble its own text
+			TEST_ASSERT(!digits.Find(advisory["text"]), "The advisory showed numbers: [advisory["text"]]")
+	TEST_ASSERT_NOTNULL(director.advisory, "The director did not remember its advisory.")
+
+	// Only Smart Reactive adds an advisory
+	var/datum/storyteller/real_storyteller = SSgamemode.storyteller
+	SSgamemode.storyteller = new /datum/storyteller
+	TEST_ASSERT_NULL(SSgamemode.maverick_advisory_section(), "Another storyteller got a Smart Reactive advisory.")
+	SSgamemode.storyteller = director
+	TEST_ASSERT_NOTNULL(SSgamemode.maverick_advisory_section(), "Smart Reactive got no advisory.")
+	SSgamemode.storyteller = real_storyteller
+
+	// The report goes out once a round, so station goals are not rolled twice
+	var/was_sent = SSgamemode.maverick_trait_report_sent
+	SSgamemode.maverick_trait_report_sent = TRUE
+	var/goals_before = length(SSstation.get_station_goals())
+	TEST_ASSERT_EQUAL(SSgamemode.send_trait_report(), FALSE, "The roundstart report went out a second time.")
+	TEST_ASSERT_EQUAL(length(SSstation.get_station_goals()), goals_before, "A second report rolled station goals again.")
+	SSgamemode.maverick_trait_report_sent = was_sent
+
+/// With someone who wants fights, threats skip player minimums written for crews of people, and outweigh meteors and rods
+/datum/unit_test/smart_reactive_solo_threats
+
+/datum/unit_test/smart_reactive_solo_threats/Run()
+	var/datum/storyteller/smart_reactive/director = new
+	var/datum/smart_reactive_reading/reading = smart_reactive_test_reading(14, appetite = 1.8)
+	director.reading = reading
+	var/datum/round_event_control/monster = smart_reactive_test_event("monster", EVENT_TRACK_MAJOR, list(TAG_COMBAT, TAG_NPC_ANTAG))
+	monster.min_players = 30
+	var/datum/round_event_control/rocks = smart_reactive_test_event("rocks", EVENT_TRACK_MAJOR, list(TAG_DESTRUCTIVE, TAG_SPACE))
+	rocks.min_players = 30
+
+	reading.fighter_present = FALSE
+	TEST_ASSERT(!director.can_pick(monster, 14), "A threat skipped its player minimum with nobody wanting fights.")
+	reading.fighter_present = TRUE
+	TEST_ASSERT(director.can_pick(monster, 14), "A threat stayed locked behind its player minimum for a crowd that wants fights.")
+	TEST_ASSERT(!director.can_pick(rocks, 14), "A hazard with nobody to fight skipped its player minimum.")
+
+	rocks.min_players = 0
+	monster.smart_reactive_size = 20
+	rocks.smart_reactive_size = 20
+	var/datum/round_event_control/small_monster = smart_reactive_test_event("small monster", EVENT_TRACK_MODERATE, list(TAG_COMBAT))
+	small_monster.smart_reactive_size = 9
+	var/datum/round_event_control/small_hazard = smart_reactive_test_event("small hazard", EVENT_TRACK_MODERATE, list(TAG_DESTRUCTIVE))
+	small_hazard.smart_reactive_size = 9
+	var/list/real_pools = SSgamemode.event_pools
+	SSgamemode.event_pools = list(
+		EVENT_TRACK_MUNDANE = list(),
+		EVENT_TRACK_MODERATE = list(small_monster, small_hazard),
+		EVENT_TRACK_MAJOR = list(monster, rocks),
+		EVENT_TRACK_CREWSET = list(),
+		EVENT_TRACK_GHOSTSET = list(),
+	)
+	var/threats = 0
+	var/small_hazards = 0
+	var/small_threats = 0
+	for(var/i in 1 to 100)
+		var/datum/round_event_control/picked = director.pick_event(20, 25)
+		if(picked == monster || picked == small_monster)
+			threats++
+		if(picked == small_monster)
+			small_threats++
+		if(picked == small_hazard)
+			small_hazards++
+	TEST_ASSERT(threats >= 65, "Only [threats] of 100 picks were threats for a crowd that craves blood.")
+	TEST_ASSERT(small_threats > 0, "A smaller threat was never picked for a big gap, even for fighters.")
+	TEST_ASSERT_EQUAL(small_hazards, 0, "A small hazard was picked for a big gap.")
+	SSgamemode.event_pools = real_pools
+
+/// The voidwalker's AI-run stand-in spawns when nobody takes the role
+/datum/unit_test/amas_wild_voidwalker_spawns
+
+/datum/unit_test/amas_wild_voidwalker_spawns/Run()
+	var/datum/round_event/ghost_role/void_walker/event = new
+	var/turf/spot = run_loc_floor_bottom_left
+	TEST_ASSERT_EQUAL(event.spawn_wild_instead(spot), SUCCESSFUL_SPAWN, "The wild voidwalker did not spawn.")
+	var/mob/living/wild = locate(/mob/living/basic/voidwalker/wild) in spot
+	TEST_ASSERT_NOTNULL(wild, "No wild voidwalker stood where it was spawned.")
+	TEST_ASSERT_NOTNULL(wild.ai_controller, "The wild voidwalker has no AI to run it.")
+	qdel(wild)
+	qdel(event)

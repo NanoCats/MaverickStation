@@ -1,6 +1,7 @@
 import {
   Box,
   Button,
+  Dropdown,
   LabeledList,
   NoticeBox,
   NumberInput,
@@ -47,6 +48,11 @@ type Timed = {
   in: number;
 };
 
+type Preset = {
+  name: string;
+  value: number;
+};
+
 type Data = {
   running: boolean;
   storyteller: string;
@@ -55,6 +61,11 @@ type Data = {
   round_started: boolean;
   intensity?: number;
   admin_intensity?: number;
+  intensity_max?: number;
+  intensity_preset?: string;
+  intensity_presets?: Preset[];
+  queued_threats?: number;
+  advisory?: string;
   target?: number;
   gap?: number;
   reading?: Reading;
@@ -104,9 +115,15 @@ const Status = (props: { data: Data }) => {
   return <NoticeBox success>Smart Reactive is running.</NoticeBox>;
 };
 
+const presetLabel = (preset: Preset) => `${preset.name} (${preset.value})`;
+
 const Overview = (props: { data: Data }) => {
   const { act } = useBackend<Data>();
   const { data } = props;
+  const presets = data.intensity_presets || [];
+  const current = presets.find(
+    (preset) => preset.name === data.intensity_preset,
+  );
   const target = data.target || 0;
   const chaos = data.reading?.chaos || 0;
   const scale = Math.max(target, chaos, 1) * 1.25;
@@ -140,14 +157,41 @@ const Overview = (props: { data: Data }) => {
         <LabeledList.Item label="Intensity">
           {data.intensity} (admin multiplier{' '}
           <NumberInput
-            value={data.admin_intensity || 1}
+            value={data.admin_intensity ?? 1}
             minValue={0}
-            maxValue={3}
-            step={0.05}
+            maxValue={data.intensity_max ?? 10}
+            step={0.01}
             width="60px"
             onChange={(value) => act('set_intensity', { value })}
           />
           )
+        </LabeledList.Item>
+        <LabeledList.Item label="Preset">
+          <Dropdown
+            width="180px"
+            placeholder="Custom"
+            selected={current ? presetLabel(current) : 'Custom'}
+            options={presets.map(presetLabel)}
+            onSelected={(choice: string) => {
+              const preset = presets.find(
+                (option) => choice === presetLabel(option),
+              );
+              if (preset) {
+                act('set_intensity', { value: preset.value });
+              }
+            }}
+          />
+        </LabeledList.Item>
+        {data.admin_intensity === 0 && (
+          <LabeledList.Item label="At zero">
+            No new threats are picked. Background events keep running.
+            {data.queued_threats
+              ? ` ${data.queued_threats} already scheduled still fire unless cancelled.`
+              : ''}
+          </LabeledList.Item>
+        )}
+        <LabeledList.Item label="Advisory">
+          {data.advisory || 'Not sent yet'}
         </LabeledList.Item>
         <LabeledList.Item label="Next look">
           {seconds(data.next_assessment)}

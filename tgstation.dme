@@ -10978,6 +10978,7 @@
 #include "modular_~maverick\code\modules\security\fine_evasion.dm"
 #include "modular_~maverick\code\modules\security\wanted_status.dm"
 #include "modular_~maverick\code\modules\storyteller\amas_population.dm"
+#include "modular_~maverick\code\modules\storyteller\smart_reactive\advisory.dm"
 #include "modular_~maverick\code\modules\storyteller\smart_reactive\combat_pref.dm"
 #include "modular_~maverick\code\modules\storyteller\smart_reactive\combat_record.dm"
 #include "modular_~maverick\code\modules\storyteller\smart_reactive\director.dm"
