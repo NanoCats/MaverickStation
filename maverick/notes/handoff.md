@@ -14,6 +14,14 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-26 project/amas-snapshot78-fixes | Delta round 15.20.55
+Done: Engineering and Atmos now share alarm safety checks at selection and reset. Check the room and connected firelock areas for holes outside the repair queue. Five HFR resets by ENG-929 and ENG-514 were logged. The core can request shields directly through Cargo. Adjusted deployment priority, floor restoration and repair announcements, Science and Robotics work, techfab eligibility, vine and door routing, miner search, evasion and shuttle waiting.
+Checked: d4de9063fd0 compiled on 516.1694 with zero errors and four existing warnings. CI 52010827461 passed with 309 AMAS passes on minimal after a Glitch visor pixel mismatch passed on retry. Earlier 5ec5760bf06 local minimal under QEMU had 845 passes, 9 skips and 15 failures, all present in the local baseline. Map icons unchanged. Include order and diff checks passed.
+Not checked: Live Delta behavior, especially firelock reopening after repairs and shield deployment before impact. The round also logged LINDA excited group errors. Their relationship to the breach is unknown.
+Decisions: Keep manual resets and station alarms unchanged. Hold automatic resets conservatively across connected rooms. Preserve Cargo approval and payment. No cosmetic app changes.
+Waiting on: Delta playtest feedback.
+Next: Leave one breach open while air recovers near the panel, then seal it. Check alarm behavior through both stages. Trigger a meteor warning with only engineering borgs and track the order through deployment.
+
 ## 2026-12-26 playtest | 26.1-snapshot-78
 Done: Prepared Snapshot 78 from Snapshot 77 plus the reviewed AMAS fixes and BYOND 516.1694 work through 39f995816fb. No wizard changes.
 Checked: Verified ancestry against origin/playtest and the prior CI and TGS results below. Use project/playtest-ci for checks on this exact build.
