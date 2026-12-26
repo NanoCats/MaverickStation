@@ -448,3 +448,23 @@
 	SSamas.fire_alarm_retry_at -= room
 	SSamas.fire_faults_noted -= room
 	space_side.ChangeTurf(old_type)
+
+/// The temporary Debug-Paramedic verb makes each kind of patient it promises
+/datum/unit_test/amas_snap70/debug_paramedic
+
+/datum/unit_test/amas_snap70/debug_paramedic/Run()
+	for(var/state in GLOB.debug_paramedic_states)
+		var/mob/living/carbon/human/patient = debug_paramedic_spawn(tile(2, 2), state)
+		allocated += patient
+		switch(state)
+			if("dead, fresh", "dead a while")
+				TEST_ASSERT_EQUAL(patient.stat, DEAD, "The [state] patient is not dead.")
+			if("soft crit", "hard crit", "suffocating", "poisoned", "automaton down")
+				TEST_ASSERT(patient.stat >= SOFT_CRIT && patient.stat != DEAD, "The [state] patient is not down in crit (stat [patient.stat], health [patient.health]).")
+			if("bleeding")
+				TEST_ASSERT(patient.is_bleeding(), "The bleeding patient is not bleeding.")
+			if("broken leg")
+				TEST_ASSERT(length(patient.all_wounds), "The broken leg patient has no wound.")
+		if(state != "automaton down")
+			var/obj/item/clothing/under/uniform = patient.w_uniform
+			TEST_ASSERT(istype(uniform) && uniform.sensor_mode == SENSOR_COORDS, "The [state] patient's suit sensors do not show where they are.")
