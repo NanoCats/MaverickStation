@@ -213,6 +213,9 @@
 	var/occurences = event.get_occurences()
 	if(occurences)
 		weight -= event.reoccurence_penalty_multiplier * weight * (1 - (event_repetition_multiplier ** occurences))
+	if(!isnull(event.smart_reactive_weight_cap))
+		weight = min(weight, event.smart_reactive_weight_cap)
+	weight *= event.smart_reactive_weight_factor
 	return max(weight, 0)
 
 /// The family an event belongs to: every meteor wave is one family, every anomaly another, and so on

@@ -9,6 +9,10 @@
 /datum/round_event_control
 	/// Smart Reactive's chaos size for this event. Null means work it out from the track and tags.
 	var/smart_reactive_size
+	/// The most of this event's weight Smart Reactive counts. Null counts it all.
+	var/smart_reactive_weight_cap
+	/// Smart Reactive scales this event's weight by this, to keep a rare event rare
+	var/smart_reactive_weight_factor = 1
 	/// world.time this event last got a taker, or an AI-run stand-in
 	var/smart_reactive_filled_at = 0
 

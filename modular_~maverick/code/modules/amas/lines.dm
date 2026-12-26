@@ -190,6 +190,12 @@
 		"Assignment complete! Returning to Micron Control Systems.", "Nice working with you! I'm off.",
 		"You've got it from here. Take care!", "That's my cue. See you around!",
 	),
+	// The captain automaton handing over to a real captain
+	"captain_handover" = list(
+		"The captain's here! Your things will be on the table in your quarters, Captain.",
+		"Welcome aboard, Captain. I'll leave everything in your quarters and get out of your way.",
+		"Captain on deck! Handing over. The disk will be on your table.",
+	),
 	"recall_done_borg" = list(
 		"Assignment complete. Returning to Micron Control Systems.", "Coverage no longer required. Departing.",
 		"Shift handover confirmed. Goodbye.",
@@ -387,6 +393,13 @@
 	),
 	"threat_attack_changeling" = list(
 		"CHANGELING IN %PLACE%! IT'S GOT A BLADE!", "IT'S NOT HUMAN! %PLACE%! HELP!", "THE CHANGELING'S ON ME! %PLACE%!",
+	),
+	"threat_spot_nightmare" = list(
+		"Something in the dark! It's eating the lights!", "Its arm is a blade made of shadow! NIGHTMARE!",
+		"The lights just went out... there's something there!", "Nightmare! Get the lights back on!",
+	),
+	"threat_attack_nightmare" = list(
+		"NIGHTMARE IN %PLACE%! I CAN'T SEE IT!", "IT CAME OUT OF THE DARK! %PLACE%! HELP!", "THE SHADOW THING'S ON ME! %PLACE%!",
 	),
 	"threat_spot_cultist" = list(
 		"Cultist! Red robes, glowing sword!", "Blood cult! Somebody get the chaplain!", "Cultist! Security! Chaplain!",
