@@ -303,6 +303,11 @@
 	var/mob/living/threat = closest_hostile() || closest_dangerous_wildlife(flee_range, ignore_weak = TRUE)
 	if(isnull(threat))
 		return
+	// Mining trips shoot and kite wildlife themselves. A melee retaliation would cancel the trip.
+	if(istype(src, /datum/amas_brain/mining) && istype(current_task, /datum/amas_task/mining_trip) && is_mining_level(body.z) && amas_is_wildlife(threat))
+		var/datum/amas_brain/mining/miner = src
+		if(miner.is_threat(threat) && amas_clear_shot(body, threat))
+			return
 	// Nobody outruns a bee. A pest on us gets swatted, and one buzzing around the room gets ignored.
 	// Soak 5: a janitor spent 4 minutes running from a bee that kept up, and science emptied for 17 minutes.
 	if(amas_is_swarm_pest(threat))

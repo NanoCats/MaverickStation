@@ -110,6 +110,7 @@
 	var/mob/living/basic/mining/goliath/goliath = allocate(/mob/living/basic/mining/goliath, near)
 	var/mob/living/basic/mining/basilisk/basilisk = allocate(/mob/living/basic/mining/basilisk, near)
 	TEST_ASSERT(!brain.should_back_off_from(grub, 1, FALSE), "A mining unit backed away from a goldworm, which cannot hurt it.")
+	TEST_ASSERT(brain.should_back_off_from(goliath, 1, TRUE), "Firing the accelerator left a miner in melee range of a goliath.")
 	TEST_ASSERT(brain.should_back_off_from(goliath, 1, FALSE), "A mining unit stood next to a goliath with its gun still charging.")
 	TEST_ASSERT(!brain.should_back_off_from(basilisk, 1, FALSE), "A healthy mining unit backed away from a basilisk.")
 	unit.adjust_brute_loss(unit.maxHealth * 0.7)

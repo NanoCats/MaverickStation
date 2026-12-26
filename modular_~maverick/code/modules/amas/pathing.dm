@@ -635,6 +635,19 @@
 	open_side_cache[REF(machine)] = list(result, world.time + AMAS_OPEN_SIDE_RECHECK)
 	return result
 
+/// Vines are non-dense. Make the pathfinder consult them even when they are young.
+/obj/structure/spacevine
+	can_astar_pass = CANASTARPASS_ALWAYS_PROC
+
+/obj/structure/spacevine/CanAStarPass(to_dir, datum/can_pass_info/pass_info)
+	return !amas_route_worker(pass_info) && ..()
+
+/// Guard against a new vine growing across a path between planning and movement.
+/datum/amas_brain/proc/avoid_live_vines(mob/living/worker, atom/destination)
+	SIGNAL_HANDLER
+	if(SSamas.active_vines && !worker.client && !worker.pulledby && isturf(destination) && (locate(/obj/structure/spacevine) in destination))
+		return COMPONENT_MOVABLE_BLOCK_PRE_MOVE
+
 /// Only autonomous crew use the additional route permissions.
 /proc/amas_route_worker(datum/can_pass_info/info)
 	var/mob/living/worker = info.requester_ref?.resolve()
@@ -672,20 +685,29 @@
 	var/obj/machinery/door/airlock/airlock = best
 	if(istype(airlock) && (airlock.locked || airlock.seal || airlock.isElectrified()))
 		return FALSE
-	waiting_door = WEAKREF(best)
-	waiting_target = WEAKREF(goal)
 	door_retry_at = world.time + 10 SECONDS
 	if(best.allowed(body) || best.unrestricted_side(body))
 		INVOKE_ASYNC(best, TYPE_PROC_REF(/atom, Bumped), body)
 	else if(!best.amas_route_assistance(body) || !SSamas.let_out(src, list(best), route_request = TRUE))
+		// Do not keep bumping a rejected crossing for an optional errand.
+		if(routine_route())
+			give_up(goal, hopeless = TRUE)
+			return TRUE
 		return FALSE
+	waiting_door = WEAKREF(best)
+	waiting_target = WEAKREF(goal)
 	stop_moving()
 	hold_until = world.time + 3 SECONDS
 	return TRUE
 
+/datum/amas_brain/proc/routine_route()
+	return current_task && !current_task.ordered && !current_task.head_order && (istype(current_task, /datum/amas_task/patrol) || istype(current_task, /datum/amas_task/scan_machine) || istype(current_task, /datum/amas_task/upgrade_machine))
+
 /datum/amas_brain/proc/check_route_door()
 	var/obj/machinery/door/door = waiting_door?.resolve()
 	var/atom/goal = waiting_target?.resolve()
+	if(door?.density && goal && world.time > door_retry_at && current_task?.target == goal && routine_route())
+		give_up(goal, hopeless = TRUE)
 	if(door && goal && world.time <= door_retry_at && get_dist(body, door) <= 1 && body.z == door.z)
 		if(door.density)
 			return

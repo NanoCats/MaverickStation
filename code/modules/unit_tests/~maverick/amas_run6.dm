@@ -819,6 +819,16 @@
 	refit.do_job(engineer)
 	qdel(refit)
 	TEST_ASSERT_EQUAL(place.type, floor_type, "The floor tile did not go back the way the blueprints have it.")
+	var/datum/amas_task/fix_floor/repair = new(brain)
+	var/turf/open/floor/plating/bare = place.ChangeTurf(/turf/open/floor/plating, flags = CHANGETURF_INHERIT_AIR)
+	bare.broken = TRUE
+	repair.target = bare
+	repair.do_job(engineer)
+	TEST_ASSERT_EQUAL(place.type, floor_type, "Repair left bare plating on a mapped hallway floor.")
+	spot.burnt = TRUE
+	repair.do_job(engineer)
+	TEST_ASSERT(!spot.burnt && !spot.broken && spot.type == floor_type, "A burnt hallway tile was not restored.")
+	qdel(repair)
 	SSamas.blast_zones.Cut()
 
 /// Severe damage gets an Orange alert, which the AMAS core drops again once things are calm, but never over a hand change

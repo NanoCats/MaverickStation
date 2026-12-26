@@ -70,15 +70,15 @@
 	for(var/obj/machinery/rnd/production/protolathe/lathe as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/rnd/production/protolathe))
 		if(!is_station_level(lathe.z) || (lathe.machine_stat & (BROKEN|NOPOWER)) || lathe.panel_open)
 			continue
-		if(lathe.stored_research?.researched_designs[/datum/design/bs_rped])
+		if(amas_can_print_batch(lathe, list(design)))
 			. += lathe
 
 /datum/amas_task/get_brped/needs_job(obj/machinery/rnd/production/lathe)
-	return !istype(brain.part_replacer(), /obj/item/storage/part_replacer/bluespace) && !QDELETED(lathe) && !(lathe.machine_stat & (BROKEN|NOPOWER))
+	return !istype(brain.part_replacer(), /obj/item/storage/part_replacer/bluespace) && amas_can_print_batch(lathe, list(SSresearch.techweb_designs[/datum/design/bs_rped]))
 
 /datum/amas_task/get_brped/do_job(mob/living/worker)
 	var/datum/design/design = SSresearch.techweb_designs[/datum/design/bs_rped]
-	if(isnull(design) || !amas_silo_pay(design.materials, "bluespace RPED for lavaland upgrades (Science)", worker))
+	if(!needs_job(target) || isnull(design) || !amas_silo_pay(design.materials, "bluespace RPED for lavaland upgrades (Science)", worker))
 		brain.skip_until[REF(target)] = world.time + AMAS_CANCEL_SKIP_TIME
 		return
 	var/obj/item/storage/part_replacer/bluespace/replacer = new(get_turf(target))

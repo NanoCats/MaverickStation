@@ -422,7 +422,7 @@
 	if(action == "call")
 		SSshuttle.moveShuttle(console.cargo_shuttle, console.docking_home, TRUE)
 		console.say("The supply shuttle has been called and will arrive in [SSshuttle.supply.timeLeft(600)] minute\s.")
-		brain.log_activity("Called the supply shuttle in for [length(SSshuttle.shopping_list)] order\s.")
+		brain?.log_activity("Called the supply shuttle in for [length(SSshuttle.shopping_list)] order\s.")
 		worker.investigate_log("called the supply shuttle (AMAS).", INVESTIGATE_CARGO)
 	else if(action == "send")
 		// Every cargo blast door shut before it goes. One that is not holds it for now.
@@ -431,7 +431,7 @@
 			return
 		SSshuttle.moveShuttle(console.cargo_shuttle, console.docking_away, TRUE)
 		console.say("The supply shuttle is departing.")
-		brain.log_activity("Sent the empty supply shuttle out to fetch [length(SSshuttle.shopping_list)] order\s.")
+		brain?.log_activity("Sent the empty supply shuttle out to fetch [length(SSshuttle.shopping_list)] order\s.")
 		worker.investigate_log("sent the supply shuttle away (AMAS).", INVESTIGATE_CARGO)
 	console.post_signal(console.cargo_shuttle)
 	target = null

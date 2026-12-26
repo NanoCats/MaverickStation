@@ -120,6 +120,7 @@
 	register_body()
 	RegisterSignal(body, COMSIG_QDELETING, PROC_REF(on_body_deleted))
 	RegisterSignal(body, COMSIG_ATOM_EXAMINE, PROC_REF(on_body_examined))
+	RegisterSignal(body, COMSIG_MOVABLE_PRE_MOVE, PROC_REF(avoid_live_vines))
 	START_PROCESSING(SSprocessing, src)
 	give_body_hud()
 	if(built_in_suit && ishuman(body))
@@ -427,6 +428,13 @@
 
 /// One tick of the brain's work, once we know the body can work
 /datum/amas_brain/proc/think()
+	// Growth can catch a stationary worker even if the path was clear when planned.
+	if(SSamas.active_vines && isturf(body.loc) && (locate(/obj/structure/spacevine) in body.loc))
+		if(istype(body.buckled, /obj/structure/spacevine))
+			body.buckled.user_unbuckle_mob(body, body)
+			return
+		if(step_aside(list()))
+			return
 	if(ride_tube())
 		return
 
@@ -444,6 +452,8 @@
 
 	if(waiting_door)
 		check_route_door()
+		if(waiting_door)
+			return
 	if(SSamas.active_vines && world.time >= next_vine_survey)
 		next_vine_survey = world.time + 5 SECONDS
 		survey_vines()
@@ -1287,6 +1297,8 @@
 /// Called when we take a job on our own. A big job is called out on the department radio, once per job, the way an engineer says "I've got the SM".
 /datum/amas_brain/proc/took_task(datum/amas_task/task)
 	tasks_taken++
+	hold_reason = null
+	hold_code = null
 	pending_callout = null
 	task_started_at = world.time
 	if(isnull(task.callout_line()))
@@ -1319,6 +1331,8 @@
 	var/key = "[task.type]-[REF(task.claim_key())]"
 	if(world.time < called_out[key])
 		return
+	if(istype(task, /datum/amas_task/seal_hull))
+		SSamas.hull_callouts[get_area(task.target)] = world.time + AMAS_CALLOUT_REPEAT
 	called_out[key] = world.time + AMAS_CALLOUT_REPEAT
 	SSamas.dispatch_radio(body, line, channel)
 

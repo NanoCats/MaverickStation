@@ -308,7 +308,13 @@
 		return FALSE
 	return amas_silo_has(amas_hull_cost(what, spot))
 
+/datum/controller/subsystem/amas
+	/// Multiple engineers repairing one room share a single radio announcement.
+	var/list/hull_callouts = list()
+
 /datum/amas_task/seal_hull/callout_line()
+	if(fault == AMAS_HULL_ALARM || world.time < SSamas.hull_callouts[get_area(target)])
+		return null
 	return "Patching the hull in [get_area_name(target, TRUE)]."
 
 /datum/amas_task/seal_hull/describe()

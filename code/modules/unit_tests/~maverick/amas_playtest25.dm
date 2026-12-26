@@ -337,6 +337,8 @@
 	var/datum/amas_brain/janitor/cleaner = amas_test_responder(run_loc_floor_bottom_left, /datum/job/janitor, /datum/amas_brain/janitor)
 	allocated += cleaner.body
 	var/obj/structure/spacevine/vine = allocate(/obj/structure/spacevine, get_step(cleaner.body, EAST))
+	TEST_ASSERT(!vine.CanAStarPass(EAST, new /datum/can_pass_info(cleaner.body)), "A janitor planned a path through a vine.")
+	TEST_ASSERT(!cleaner.body.Move(get_turf(vine), EAST), "The janitor walked onto a newly grown vine.")
 	SSamas.vine_reports |= vine
 	var/obj/item/scythe/tool = allocate(/obj/item/scythe, run_loc_floor_bottom_left)
 	var/datum/amas_task/fetch_scythe/fetch = new(cleaner)

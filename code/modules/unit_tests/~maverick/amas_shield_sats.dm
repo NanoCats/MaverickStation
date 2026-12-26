@@ -1,4 +1,4 @@
-/// Engineers request shield satellites for the Station Shield goal and push them out through an airlock
+/// The core requests shield satellites for the Station Shield goal and engineers push them out through an airlock
 /datum/unit_test/amas_shield_sats
 	/// Turfs this test changed, with the type to put back
 	var/list/changed = list()
@@ -82,14 +82,21 @@
 	TEST_ASSERT(inner.density, "The inner door was open while the outer one was, venting the station.")
 	qdel(task)
 
-	// With it up and the goal still short, engineers request another crate at a request console
-	TEST_ASSERT(amas_shield_sats_needed(), "With every satellite up and the goal short, engineers did not want more.")
-	var/obj/machinery/computer/cargo/request/console = allocate(/obj/machinery/computer/cargo/request, tile(1, 4))
-	var/datum/amas_task/request_shield_sats/request = new(brain)
-	request.target = console
-	TEST_ASSERT(request.needs_job(console), "A working request console was no good for the request.")
+	// Neither a humanoid engineer nor a request terminal is required.
+	var/obj/machinery/amas_ai_core/old_core = SSamas.ai_core
 	var/old_requests = SSamas.shield_sat_requests
-	request.do_job(engineer)
+	SSamas.ai_core = allocate(/obj/machinery/amas_ai_core, tile(1, 4))
+	SSamas.ai_core.set_machine_stat(NONE)
+	SSamas.shield_sat_requests = 0
+	SSamas.ai_core.dead = TRUE
+	var/offline_order = SSamas.check_shield_request()
+	SSamas.ai_core.dead = FALSE
+	var/requested = SSamas.check_shield_request()
+	var/duplicate = SSamas.check_shield_request()
+	SSamas.ai_core = old_core
+	SSamas.shield_sat_requests = old_requests
+	TEST_ASSERT(!offline_order, "An offline core placed a supply request.")
+	TEST_ASSERT(requested && !duplicate, "The core did not request exactly one shield crate.")
 	var/datum/supply_order/placed
 	for(var/datum/supply_order/order as anything in SSshuttle.request_list)
 		if(order.pack == pack)
@@ -98,6 +105,5 @@
 	TEST_ASSERT_NULL(placed.paying_account, "The request was not on the cargo budget.")
 	TEST_ASSERT(!amas_shield_sats_needed(), "Engineers would request again with a crate already requested.")
 	SSshuttle.request_list -= placed
-	SSamas.shield_sat_requests = old_requests
-	qdel(request)
+	qdel(placed)
 	qdel(brain)

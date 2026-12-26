@@ -2,8 +2,7 @@
  * The meteor shield, when the station is given it as a goal.
  *
  * CentCom's Station Shield goal unlocks the shield satellite crate at cargo. With the goal set and not yet met,
- * and no satellites on the station or on their way, an engineering automaton walks to a cargo request console
- * and requests a crate on the cargo budget, the way a crew member would. Cargo still has to approve it.
+ * and no satellites on the station or on their way, the AMAS core requests a crate on the cargo budget, the way a crew member would. Cargo still has to approve it.
  *
  * Once the crate is aboard, engineers open it and drag each satellite to an airlock that opens onto space,
  * at least AMAS_SHIELD_SAT_SPACING tiles from the others. They cycle the airlock, push the satellite out
@@ -160,58 +159,55 @@
 			return FALSE
 	return TRUE
 
-/**
- * Requests a crate of shield satellites at a cargo request console, on the cargo budget.
- */
-/datum/amas_task/request_shield_sats
-	name = "Requesting shield satellites"
-	work_time = 4 SECONDS
-
-/datum/amas_task/request_shield_sats/get_candidates()
-	if(!ishuman(brain.body) || SSamas.shield_sat_requests >= AMAS_SHIELD_SAT_REQUESTS || !amas_shield_sats_needed())
-		return list()
-	. = list()
-	for(var/obj/machinery/computer/cargo/console as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/computer/cargo))
-		if(console.requestonly && !console.is_express)
-			. += console
-
-/datum/amas_task/request_shield_sats/needs_job(obj/machinery/computer/cargo/console)
-	return console.is_operational && amas_shield_sats_needed()
-
-/// Whether the goal wants satellites and none are aboard, ordered or still to go up
-/proc/amas_shield_sats_needed()
-	return amas_shields_wanted() && !amas_shield_sats_on_order() && !amas_shield_sats_waiting()
-
-/datum/amas_task/request_shield_sats/start_job(mob/living/worker)
-	worker.visible_message(span_notice("[worker] taps through [target]'s supply requests."))
-
-/datum/amas_task/request_shield_sats/do_job(mob/living/carbon/human/worker)
-	var/datum/supply_pack/pack = SSshuttle.supply_packs[/datum/supply_pack/engineering/shield_sat]
-	var/datum/station_goal/station_shield/goal = amas_shield_goal()
-	if(isnull(pack) || SSamas.shield_sat_requests >= AMAS_SHIELD_SAT_REQUESTS || !amas_shield_sats_needed())
-		return
-	var/why = goal ? "Station Shield goal" : "severe meteors, authorized by Central Command"
-	var/obj/item/card/id/id_card = worker.get_idcard(TRUE)
+/// The core submits an ordinary request. Cargo retains approval and payment authority.
+/datum/controller/subsystem/amas/proc/request_supplies(datum/supply_pack/pack, reason)
+	if(!core_online() || !ai_core.is_operational || !pack)
+		return FALSE
 	var/datum/supply_order/order = new(
 		pack = pack,
-		orderer = id_card?.registered_name || worker.real_name,
-		orderer_rank = worker.get_assignment(hand_first = TRUE),
+		orderer = ai_core.name,
+		orderer_rank = "AMAS Core",
 		orderer_ckey = null,
-		reason = "[goal ? "Station Shield goal" : "Severe meteors, authorized by Central Command"]: the satellites go up outside the station.",
+		reason = reason,
 		paying_account = null,
 		charge_on_purchase = TRUE,
 	)
 	SSshuttle.request_list += order
-	SSamas.shield_sat_requests++
-	aas_config_announce(/datum/aas_config_entry/cargo_orders_announcement, list("AMOUNT" = 1), target, list(RADIO_CHANNEL_SUPPLY), "Single Order")
-	brain.log_activity("Requested [pack.name] at [target] for the [why].")
-	log_game("AMAS: [worker.real_name] requested [pack.name] at [AREACOORD(target)] for the [why].")
+	aas_config_announce(/datum/aas_config_entry/cargo_orders_announcement, list("AMOUNT" = 1), ai_core, list(RADIO_CHANNEL_SUPPLY), "Single Order")
+	log_game("AMAS: [ai_core] requested [pack.name] for [reason].")
+	return TRUE
 
-/datum/amas_task/request_shield_sats/callout_line()
-	return "Requesting shield satellites from cargo for the Station Shield."
+/proc/amas_shield_sats_needed()
+	return amas_shields_wanted() && !amas_shield_sats_on_order() && !amas_shield_sats_waiting()
 
-/datum/amas_task/request_shield_sats/describe()
-	return "requesting shield satellites at [get_area_name(target, TRUE)]"
+/datum/controller/subsystem/amas/proc/check_shield_request()
+	if(shield_sat_requests >= AMAS_SHIELD_SAT_REQUESTS || !amas_shield_sats_needed())
+		return FALSE
+	var/reason = meteor_shields_authorized ? "severe meteors authorized by Central Command" : "the Station Shield goal"
+	if(!request_supplies(SSshuttle.supply_packs[/datum/supply_pack/engineering/shield_sat], reason))
+		return FALSE
+	shield_sat_requests++
+	return TRUE
+
+/// Do not strand a unit outside midway through a solar walk. Interrupt routine work indoors only.
+/datum/amas_brain/engineering/check_urgent()
+	. = ..()
+	if(!SSamas.meteor_shields_authorized || !current_task || current_task.ordered || current_task.head_order || body.pulling || !istype(get_area(body), /area/station) || isspaceturf(get_turf(body)))
+		return
+	if(!istype(current_task, /datum/amas_task/wire_solars) && !istype(current_task, /datum/amas_task/patrol) && !istype(current_task, /datum/amas_task/fix_floor) && !istype(current_task, /datum/amas_task/replace_light))
+		return
+	if(world.time < next_better_task_check)
+		return
+	next_better_task_check = world.time + AMAS_BETTER_TASK_CHECK_TIME
+	if(!amas_shields_wanted() || !amas_shield_sats_waiting())
+		return
+	var/datum/amas_task/deploy_shield_sat/deploy = new(src)
+	if(!deploy.pick_target() || !is_reachable(deploy.target))
+		qdel(deploy)
+		return
+	end_task()
+	current_task = deploy
+	took_task(deploy)
 
 #define SHIELD_SAT_FETCH 1
 #define SHIELD_SAT_HAUL 2

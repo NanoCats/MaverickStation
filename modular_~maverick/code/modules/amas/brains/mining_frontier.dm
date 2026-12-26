@@ -158,7 +158,8 @@
 		if(isnull(best))
 			if(length(gone))
 				continue
-			if(!length(rocks) && widen_search())
+			// Some rock may still exist, but only beside the other miner or inside a danger zone.
+			if(widen_search())
 				continue
 			return null
 		var/turf/stand = rocks[best]
@@ -171,7 +172,7 @@
 
 /// Spread only from the previous boundary, including tiles cut short by the tile budget.
 /datum/amas_mining_frontier/proc/widen_search()
-	if(length(rocks) || !capped || step_limit >= AMAS_MINER_FRONTIER_STEPS * 2 || !length(reach))
+	if(!capped || !length(boundary) || step_limit >= AMAS_MINER_FRONTIER_STEPS * 2 || !length(reach))
 		return FALSE
 	var/list/turf/edge = list()
 	for(var/turf/floor as anything in boundary)

@@ -189,6 +189,9 @@
 		if(!hit_us_just_now(creature) && !amas_clear_shot(body, creature))
 			continue
 		var/distance = get_dist(body, creature)
+		// Do not chase a goldgrub while a goliath is closing in.
+		if(!amas_fauna_can_hurt(creature))
+			distance += AMAS_MINER_WATCH_RANGE + 1
 		if(distance < closest_distance)
 			closest_distance = distance
 			closest = creature
@@ -247,8 +250,10 @@
 	if(!amas_fauna_can_hurt(threat))
 		return FALSE
 	var/hurt = body.health < body.maxHealth * AMAS_MINER_STAND_HEALTH
+	if(distance <= AMAS_MINER_BACKOFF_RANGE && amas_fauna_melee(threat) >= AMAS_MINER_HEAVY_HITTER)
+		return TRUE
 	if(distance <= AMAS_MINER_BACKOFF_RANGE && !fired)
-		return hurt || amas_fauna_melee(threat) >= AMAS_MINER_HEAVY_HITTER
+		return hurt
 	// Shot at from further than we can shoot back: close in, unless we are hurt
 	if(distance > AMAS_MINER_FIRE_RANGE && hit_us_just_now(threat))
 		return hurt
@@ -336,6 +341,8 @@
 
 /// Whether an AMAS body can walk across this turf without falling in or burning: no open lava and no chasms
 /proc/amas_turf_is_safe(turf/checked, mob/living/walker)
+	if(SSamas?.active_vines && (locate(/obj/structure/spacevine) in checked))
+		return FALSE
 	if(islava(checked))
 		var/turf/open/lava/lava = checked
 		if(!lava.is_safe())
@@ -822,7 +829,7 @@
 			brain.log_activity("The storm blew over, back to work.")
 		return FALSE
 	var/turf/spot = get_turf(brain.body)
-	if(!(get_area(spot) in storm.impacted_areas))
+	if(!(get_area(spot) in storm.impacted_areas) && !amas_by_a_door(spot))
 		target = spot
 	else
 		target = find_shelter(storm)
@@ -1187,6 +1194,9 @@
 		dig(worker)
 		return
 	switch(travel_action)
+		if(TRAVEL_WAIT)
+			if(!worker.pulling && (locate(/obj/machinery/door/airlock) in get_turf(worker)))
+				brain.step_aside(list())
 		if(TRAVEL_BOARD, TRAVEL_DISEMBARK)
 			if(get_turf(worker) != target && !worker.Move(target, get_dir(worker, target)))
 				// Someone or something is on that spot: try another one aboard instead of walking into it again
