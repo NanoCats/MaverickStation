@@ -75,7 +75,10 @@
 	if(!length(best_stock_parts))
 		return upgradable_machines
 	for(var/obj/machinery/machine as anything in SSmachines.get_all_machines())
-		if(!is_station_level(machine.z) || !length(machine.component_parts) || (machine.machine_stat & BROKEN) || !istype(get_area(machine), /area/station))
+		if(!length(machine.component_parts) || (machine.machine_stat & BROKEN))
+			continue
+		// The station's machines, and the boulder line down at the lavaland outpost
+		if(!(is_station_level(machine.z) && istype(get_area(machine), /area/station)) && !amas_remote_upgrade_machine(machine))
 			continue
 		if(length(amas_machine_upgrades(machine)))
 			upgradable_machines += machine
@@ -106,7 +109,8 @@
 		tier = 0
 	else if(istype(candidate, /obj/machinery/holopad))
 		tier = 2
-	return tier * (max(world.maxx, world.maxy) + 1) + ..()
+	var/atom/spot = amas_remote_upgrade_machine(candidate) ? brain.upgrade_spot(candidate) : candidate
+	return tier * (max(world.maxx, world.maxy) + 1) + get_dist(brain.body, spot || candidate)
 
 /datum/amas_task/upgrade_machine/get_candidates()
 	return SSamas.survey_upgradable_machines()
@@ -116,17 +120,39 @@
 		return FALSE
 	if(!length(amas_machine_upgrades(candidate)))
 		return FALSE
-	return has_parts_for(candidate) || !isnull(amas_parts_lathe(candidate, parts_to_print(candidate)))
+	var/atom/spot = brain.upgrade_spot(candidate)
+	if(isnull(spot))
+		return FALSE
+	return has_parts_for(candidate) || !isnull(amas_parts_lathe(spot, parts_to_print(candidate)))
 
 /datum/amas_task/upgrade_machine/pick_target()
-	. = ..()
-	if(!.)
-		return
+	// Like the usual pick, except a lavaland machine is judged by the camera console it is worked from
+	var/closest_cost = INFINITY
+	var/list/claimed = SSamas.claimed_targets(type, brain)
+	for(var/obj/machinery/candidate as anything in get_candidates())
+		if(claimed[candidate] || !needs_job(candidate))
+			continue
+		var/atom/spot = brain.upgrade_spot(candidate)
+		if(isnull(spot) || !is_station_level(spot.z) || spot.z != brain.body.z || !brain.is_reachable(spot) || brain.in_danger_zone(spot))
+			continue
+		var/cost = candidate_cost(candidate)
+		if(cost < closest_cost)
+			closest_cost = cost
+			target = candidate
+	if(isnull(target))
+		return FALSE
 	machine = target
+	var/atom/work_spot = brain.upgrade_spot(machine)
+	if(isnull(work_spot))
+		target = null
+		machine = null
+		return FALSE
 	if(has_parts_for(machine))
 		printing = FALSE
+		// A lavaland machine is upgraded from a camera console with a bluespace RPED
+		target = work_spot
 		return TRUE
-	var/obj/machinery/rnd/production/lathe = amas_parts_lathe(machine, parts_to_print(machine))
+	var/obj/machinery/rnd/production/lathe = amas_parts_lathe(work_spot, parts_to_print(machine))
 	if(isnull(lathe))
 		target = null
 		machine = null
@@ -183,8 +209,12 @@
 	machine.update_appearance()
 	var/list/after = amas_machine_upgrades(machine)
 	if(length(after) < length(before) || length(after) == 0)
-		worker.visible_message(span_notice("[worker] opens [machine], swaps in better parts and closes it up."))
-		brain.log_activity("Upgraded [machine] at [get_area_name(machine, TRUE)].")
+		if(target != machine)
+			worker.visible_message(span_notice("[worker] swaps better parts into [machine] through [target]'s cameras."))
+			brain.log_activity("Upgraded [machine] at [get_area_name(machine, TRUE)] through the cameras at [get_area_name(target, TRUE)].")
+		else
+			worker.visible_message(span_notice("[worker] opens [machine], swaps in better parts and closes it up."))
+			brain.log_activity("Upgraded [machine] at [get_area_name(machine, TRUE)].")
 	else
 		// It took nothing, so we leave it rather than come straight back
 		brain.skip_until[REF(machine)] = world.time + AMAS_UPGRADE_SURVEY_WAIT
@@ -231,6 +261,8 @@
 /datum/amas_task/upgrade_machine/describe()
 	if(printing)
 		return "printing parts at [get_area_name(target, TRUE)] to upgrade [machine]"
+	if(target != machine)
+		return "upgrading [machine] at [get_area_name(machine, TRUE)] through the cameras at [get_area_name(target, TRUE)]"
 	return "upgrading [machine] at [get_area_name(machine, TRUE)]"
 
 /datum/amas_task/upgrade_machine/brief()
@@ -274,6 +306,8 @@
 /datum/amas_brain/science/automaton
 	name = "Scientist automaton"
 	task_types = list(
+		/datum/amas_task/get_brped,
+		/datum/amas_task/upgrade_machine,
 		/datum/amas_task/scan_machine,
 		/datum/amas_task/fit_borg,
 		/datum/amas_task/patrol,

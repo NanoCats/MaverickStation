@@ -150,6 +150,9 @@
 	TEST_ASSERT(hand_bolted.CanAStarPass(WEST, unit_pass), "An AMAS miner cannot plan a free exit.")
 	TEST_ASSERT(!hand_bolted.CanAStarPass(EAST, unit_pass), "A free exit granted entry as well.")
 	TEST_ASSERT(!hand_bolted.amas_miner_may_unbolt(automaton), "A human miner can override an unrelated door.")
+	// The pump goes first, so the airlock lets go of it. Deleted the other way round, the airlock still held the pump
+	// while both waited to be cleaned up, and create_and_destroy reported the pump as a hard delete.
+	qdel(pump)
 
 /// Snapshot 25: a carp paid an automaton botanist no mind. Hostile wildlife sees AMAS crew as crew to go after.
 /datum/unit_test/amas_wildlife_targets_units

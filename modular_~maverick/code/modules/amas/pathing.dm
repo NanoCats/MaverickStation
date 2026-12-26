@@ -711,10 +711,13 @@
 /obj/machinery/door/proc/amas_route_access_ok(mob/living/worker)
 	if(amas_door_guards_room(src) || istype(src, /obj/machinery/door/window/brigdoor))
 		return FALSE
+	// Nobody asks the AI to open doors just to wander about. Only real work gets help through a door.
+	var/datum/amas_brain/asking = SSamas.brain_of(worker)
+	if(istype(asking?.current_task, /datum/amas_task/patrol))
+		return FALSE
 	// A paramedic fetching a body gets into security and other departments, as the AI would open for one (round 70:
 	// crit officers lay in the brig and nobody came). Cells, the prison and the rooms the core guards stay shut.
-	var/datum/amas_brain/brain = SSamas.brain_of(worker)
-	if(istype(brain?.current_task, /datum/amas_task/recover_body) && !istype(get_area(src), /area/station/security/prison))
+	if(istype(asking?.current_task, /datum/amas_task/recover_body) && !istype(get_area(src), /area/station/security/prison))
 		return TRUE
 	for(var/access in req_access)
 		if(!amas_door_access_lenient(access))

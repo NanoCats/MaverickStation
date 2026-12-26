@@ -245,14 +245,12 @@
 	for(var/area/station/security/infirmary in GLOB.areas)
 		if(!amas_in_brig_infirmary(infirmary))
 			continue
+		var/turf/middle = amas_area_middle(infirmary.type, body.z)
 		for(var/turf/open/floor/spot in infirmary.get_turfs_from_all_zlevels())
 			if(spot.z != body.z || amas_spot_taken(spot, body, null) || !brain.is_reachable(spot))
 				continue
-			var/on_bed = !isnull(locate(/obj/structure/bed) in spot) || !isnull(locate(/obj/machinery/stasis) in spot)
-			if(!on_bed && spot.is_blocked_turf())
-				continue
-			var/score = get_dist(body, spot) - (on_bed ? 20 : 0)
-			if(score < best_score)
+			var/score = amas_repair_spot_score(spot, body, middle)
+			if(!isnull(score) && score < best_score)
 				best_score = score
 				best = spot
 	return best

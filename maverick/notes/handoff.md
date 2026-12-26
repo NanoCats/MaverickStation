@@ -14,6 +14,21 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-26 claude/project-thread-g8uq73 | AMAS wave 3 and the snapshot 74 notes (playtest snapshot 76)
+Done: Checklist maverick/playtest/playtest-snapshot-76.md in the Claude project files.
+Done: Miners scan ore vents and tap the ones the silo is short of when no player shaft miner is aboard (mining_vents.dm). Odds from vent size, wave count and the defenders' health and damage against the team's kinetic accelerators; they drill only at 90% or better and petition the materials watchdog for up to 4 miners.
+Done: A scientist upgrades the lavaland refinery and smelter with a bluespace RPED through a camera console (science_remote_upgrades.dm). Cargo builds the express supply console beside the supply console (cargo_express.dm).
+Done: A threatening or catastrophic meteor wave makes CentCom authorize shield satellites without the goal (SSamas.meteor_shields_authorized).
+Done: Paramedic follows leadership's demo: waits at Paramedic Dispatch, worst case first, stops bleeding on scene, roller bed, leaves patients for doctors when any are on duty.
+Done: Relief ERT (relief_teams.dm): 5 or more down, or a blob, with nobody at 5 stars, brings 2 ERT medics and an ERT engineer by pod.
+Done: Patrols stay in rooms the unit's own ID opens. Security turns on loose hostile creatures (loose_counts). Wanted stars follow body height. Damaged units wait out in the room. Service skins Bootyborg, Haydee, Bundee. Spawn language swap runs after character setup finishes. Makeover LustWish colours map by role.
+Done: Bees (soak 5). Tiny stinging pests (amas_is_swarm_pest) are swatted when on a unit and otherwise ignored; no flight, no work set aside; security closes in to swat instead of shooting. Security also now honours skip_until on a creature it gave up on (it re-picked it at once before).
+Checked: Full AMAS suite 304 of 304 on runtimestation_minimal. Lint, define sanity, trait validity, ticked files. Delta soak 5: 0 runtimes, killer cuffed, 2 of 26 flagged (both bees, fixed above).
+Not checked: a real vent defense with modkits; shield authorization in a live meteor round; the language bug's original path (no logs to reproduce it, fix is a late safety net).
+Found: a miner waited 4 minutes in the Delivery Office after "no rock left in reach of the outpost" while materials sat at 100%. It should wait somewhere sensible.
+Found: snapshot 75 tripped BF-3 (BYOND 516.1689 variable count) in the all-maps compile; spare_b added, snapshot 76 is the build to test.
+Waiting on: leadership's playtest of snapshot 76.
+
 ## 2026-12-26 claude/project-thread-g8uq73 | AMAS wave 2: wildlife, meteor shields, mining, security, fire alarm faults (playtest snapshot 73)
 Done: Leadership's follow-up questions after snapshot 72. Checklist: maverick/playtest/playtest-snapshot-73.md in the Claude project files.
 Done: Wildlife parity (new wildlife_parity.dm). TG's AI controllers sleep off the station until a client is near, so lavaland and space fauna slept beside AMAS units. AMAS bodies now count as nearby for has_nearby_client, and wake sleeping AI around them every AMAS_WILDLIFE_WAKE_TIME. Targeting itself never told units apart.

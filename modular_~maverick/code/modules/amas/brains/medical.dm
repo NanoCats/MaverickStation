@@ -36,6 +36,8 @@
 /datum/amas_brain/paramedic
 	name = "Paramedic automaton"
 	department = DEPARTMENT_MEDICAL
+	// Paramedic Dispatch is where a paramedic waits between calls (Aeri, snapshot 74), watching the crew monitor
+	work_site_roots = list(/area/station/medical/paramedic)
 	task_types = list(
 		/datum/amas_task/recover_body/rescue,
 		/datum/amas_task/recover_body,
@@ -251,6 +253,7 @@
 #define RECOVERY_CARRY 2
 #define RECOVERY_REVIVE 3
 #define RECOVERY_MORGUE 4
+#define RECOVERY_STAUNCH 5
 
 /**
  * Fetches a dead body. Revivable crew are carried to a bed in medbay, patched up and shocked back to life.
@@ -267,10 +270,15 @@
 	var/stage = RECOVERY_FETCH
 	/// Where we are taking the body: a bed in medbay, a morgue, or a spot in Robotics
 	var/atom/destination
+	/// The roller bed the patient rides on, when we brought one
+	var/obj/structure/bed/medical/emergency/roller
+	/// How many times we worked on the bleeding before moving them, so a wound that will not close does not hold us forever
+	var/staunch_tries = 0
 
 /datum/amas_task/recover_body/Destroy()
 	patient = null
 	destination = null
+	roller = null
 	return ..()
 
 /datum/amas_task/recover_body/get_candidates()
@@ -289,7 +297,9 @@
 	// walking into a locked door and letting go again.
 	if(amas_is_robotic(body) && !can_enter_robotics())
 		return FALSE
-	// Someone else is already dragging this one
+	// Someone else is already dragging this one, or wheeling them on a roller bed
+	if(amas_wheeled_by_other(body, brain.body))
+		return FALSE
 	return isnull(body.pulledby) || body.pulledby == brain.body
 
 /// Whether our body can get into Robotics to drop off a machine
@@ -322,9 +332,14 @@
 			return "reviving [patient] in [get_area_name(patient, TRUE)]"
 		if(RECOVERY_MORGUE)
 			return "putting [patient] in the morgue"
+		if(RECOVERY_STAUNCH)
+			return "stopping [patient]'s bleeding in [get_area_name(patient, TRUE)]"
 	return "fetching [patient]'s body from [get_area_name(patient, TRUE)]"
 
 /datum/amas_task/recover_body/start_job(mob/living/worker)
+	if(stage == RECOVERY_STAUNCH)
+		start_staunch(worker)
+		return
 	switch(stage)
 		if(RECOVERY_REVIVE)
 			if(patient.can_defib() == DEFIB_FAIL_TISSUE_DAMAGE)
@@ -346,6 +361,8 @@
 			revive(worker)
 		if(RECOVERY_MORGUE)
 			store(worker)
+		if(RECOVERY_STAUNCH)
+			staunch(worker)
 
 /// Whether a revived body goes to the brig infirmary instead of medbay: anyone security wants
 /datum/amas_task/recover_body/proc/takes_to_brig(mob/living/carbon/human/body)
@@ -377,8 +394,9 @@
 		brain.skip_until[REF(patient)] = world.time + AMAS_CANCEL_SKIP_TIME
 		target = null
 		return
-	worker.start_pulling(patient)
-	if(worker.pulling != patient)
+	if(staunch_first(worker))
+		return
+	if(!begin_carry(worker))
 		brain.log_activity("Could not get a grip on [patient].")
 		target = null
 		return
@@ -389,7 +407,7 @@
 
 /// We arrived: lay the body down, then revive it or put it in the morgue
 /datum/amas_task/recover_body/proc/put_down(mob/living/worker)
-	if(worker.pulling != patient)
+	if(!carrying(worker))
 		// Someone took the body off us, go and get it back
 		stage = RECOVERY_FETCH
 		target = patient
@@ -408,7 +426,7 @@
 		destination = other_bed
 		target = other_bed
 		return
-	worker.stop_pulling()
+	set_down(worker)
 	patient.forceMove(get_turf(destination))
 	if(istype(destination, /obj/structure/bed) || istype(destination, /obj/machinery/stasis))
 		var/atom/movable/bed = destination
@@ -424,6 +442,126 @@
 		target = null
 		return
 	start_revive()
+
+/**
+ * Stops the bleeding where the patient lies before moving them, the way Aeri does it: you never drag someone who is
+ * bleeding. Returns TRUE when we stay to work on the bleeding first.
+ */
+/datum/amas_task/recover_body/proc/staunch_first(mob/living/worker)
+	if(!patient.is_bleeding() || staunch_tries >= AMAS_STAUNCH_TRIES)
+		return FALSE
+	stage = RECOVERY_STAUNCH
+	target = patient
+	work_time = AMAS_STAUNCH_TIME
+	brain.set_doing("[capitalize(describe())] ([brain.get_reason()])")
+	return TRUE
+
+/datum/amas_task/recover_body/proc/start_staunch(mob/living/worker)
+	var/obj/item/cautery/cautery = locate() in worker.get_all_contents()
+	if(cautery)
+		worker.visible_message(span_notice("[worker] starts cauterizing [patient]'s bleeding with [cautery]."))
+	else
+		worker.visible_message(span_notice("[worker] presses down on [patient]'s bleeding."))
+
+/// One go at the bleeding. Once it stops, or we tried long enough, the patient is moved.
+/datum/amas_task/recover_body/proc/staunch(mob/living/worker)
+	staunch_tries++
+	for(var/obj/item/bodypart/part as anything in patient.get_bodyparts())
+		if(!part.cached_bleed_rate)
+			continue
+		for(var/datum/wound/wound as anything in part.wounds)
+			if(wound.blood_flow)
+				wound.adjust_blood_flow(-AMAS_STAUNCH_AMOUNT)
+		part.adjustBleedStacks(-AMAS_STAUNCH_AMOUNT * 5, minimum = 0)
+		part.refresh_bleed_rate()
+	playsound(patient, 'sound/items/handling/surgery/cautery1.ogg', 30, TRUE)
+	worker.visible_message(span_notice("[worker] stops some of the bleeding on [patient]."))
+	if(patient.is_bleeding() && staunch_tries < AMAS_STAUNCH_TRIES)
+		return
+	if(!patient.is_bleeding())
+		brain.log_activity("Stopped [patient]'s bleeding before moving [patient.p_them()].")
+	stage = RECOVERY_FETCH
+	work_time = 0
+	target = patient
+
+/// The roller bed we carry: the folded one in an automaton's kit, or the dock a medical cyborg has, loaded
+/proc/amas_roller_bed(mob/living/worker)
+	for(var/obj/item/emergency_bed/bed in worker.get_all_contents())
+		var/obj/item/emergency_bed/silicon/dock = bed
+		if(istype(dock) && isnull(dock.loaded))
+			continue
+		return bed
+	return null
+
+/**
+ * Starts taking the patient away: on our roller bed if we carry one, pulled along with them strapped in, otherwise
+ * dragged. Returns TRUE once the patient is on the move with us.
+ */
+/datum/amas_task/recover_body/proc/begin_carry(mob/living/worker)
+	var/obj/item/emergency_bed/folded = amas_roller_bed(worker)
+	var/turf/spot = get_turf(patient)
+	if(folded && isopenturf(spot) && !(locate(/obj/structure/bed) in spot))
+		var/obj/item/emergency_bed/silicon/dock = folded
+		var/obj/structure/bed/medical/emergency/deployed = istype(dock) ? dock.loaded : null
+		folded.deploy_bed(worker, spot)
+		if(isnull(deployed))
+			deployed = locate(/obj/structure/bed/medical/emergency) in spot
+		if(deployed)
+			deployed.buckle_mob(patient, force = TRUE)
+			worker.start_pulling(deployed)
+			if(worker.pulling == deployed && (patient in deployed.buckled_mobs))
+				roller = deployed
+				worker.visible_message(span_notice("[worker] straps [patient] onto [deployed]."))
+				return TRUE
+			deployed.unbuckle_all_mobs(force = TRUE)
+			roller = deployed
+			fold_roller(worker)
+	worker.start_pulling(patient)
+	return worker.pulling == patient
+
+/// Whether the patient is with us: dragged, or strapped to the roller bed we pull
+/datum/amas_task/recover_body/proc/carrying(mob/living/worker)
+	if(worker.pulling == patient)
+		return TRUE
+	return !QDELETED(roller) && worker.pulling == roller && (patient in roller.buckled_mobs)
+
+/// Lets go of the patient where we stand, unstrapping them from the roller bed and folding it up again
+/datum/amas_task/recover_body/proc/set_down(mob/living/worker)
+	worker.stop_pulling()
+	if(QDELETED(roller))
+		roller = null
+		return
+	if(patient in roller.buckled_mobs)
+		roller.unbuckle_mob(patient, force = TRUE)
+	fold_roller(worker)
+
+/// Folds the roller bed and puts it back in our kit, or back in a cyborg's dock
+/datum/amas_task/recover_body/proc/fold_roller(mob/living/worker)
+	if(QDELETED(roller) || roller.has_buckled_mobs())
+		return
+	var/obj/item/emergency_bed/silicon/dock = locate() in worker.get_all_contents()
+	if(dock && isnull(dock.loaded))
+		dock.loaded = roller
+		roller.forceMove(dock)
+		roller = null
+		return
+	var/obj/item/emergency_bed/folded = new roller.foldable_type(get_turf(roller))
+	qdel(roller)
+	roller = null
+	if(!worker.equip_to_storage(folded, ITEM_SLOT_BACK, indirect_action = TRUE))
+		worker.put_in_hands(folded)
+
+/// Whether a patient rides a roller bed someone else is pulling
+/proc/amas_wheeled_by_other(mob/living/person, mob/living/asking)
+	var/obj/structure/bed/medical/emergency/roller = person.buckled
+	return istype(roller) && roller.pulledby && roller.pulledby != asking
+
+/// Whether doctors are on duty to heal a patient the paramedic brings in: medical units or player doctors aboard
+/proc/amas_doctors_on_duty(datum/amas_brain/asking)
+	for(var/datum/amas_brain/medical/doctor in SSamas.all_brains())
+		if(doctor != asking && !QDELETED(doctor.body) && doctor.body.stat == STABLE && !doctor.leaving && (is_station_level(doctor.body.z) || doctor.body.z == asking?.body?.z))
+			return TRUE
+	return SSamas.job_has_players(list(/datum/job/doctor, /datum/job/chief_medical_officer))
 
 /datum/amas_task/recover_body/proc/start_revive()
 	stage = RECOVERY_REVIVE
@@ -486,7 +624,7 @@
 /// Puts the body in the morgue tray we opened when we started
 /datum/amas_task/recover_body/proc/store(mob/living/worker)
 	var/obj/structure/bodycontainer/morgue/morgue = destination
-	worker.stop_pulling()
+	set_down(worker)
 	if(!(locate(/mob/living) in morgue.contents))
 		patient.forceMove(get_step(morgue, morgue.dir))
 		morgue.close()
@@ -569,8 +707,12 @@
 	return best
 
 /datum/amas_task/recover_body/on_end(mob/living/worker)
-	if(worker?.pulling == patient)
+	if(worker && carrying(worker))
 		worker.stop_pulling()
+	// An empty roller bed is folded up again and kept for the next patient
+	if(worker && !QDELETED(roller) && !roller.has_buckled_mobs() && get_dist(worker, roller) <= 1)
+		fold_roller(worker)
+	roller = null
 
 /**
  * Whether someone down in critical condition needs carrying to a bed: alive, in crit, and not already laid out
@@ -598,11 +740,22 @@
 /datum/amas_task/recover_body/rescue
 	name = "Rescuing a patient"
 
+/**
+ * The most pressing patient first, as Aeri triages on the crew monitor: someone near death or bleeding out comes before
+ * someone merely knocked down, and the closer one wins among equals, since getting there fast is half the job.
+ */
+/datum/amas_task/recover_body/rescue/candidate_cost(mob/living/carbon/human/person)
+	. = get_dist(brain.body, person)
+	if(person.health <= HEALTH_THRESHOLD_FULLCRIT)
+		. -= AMAS_TRIAGE_GRAVE_BONUS
+	if(person.is_bleeding())
+		. -= AMAS_TRIAGE_BLEEDING_BONUS
+
 /datum/amas_task/recover_body/rescue/get_candidates()
 	return brain.medical_candidates(amas_crit_crew(), sensor_only)
 
 /datum/amas_task/recover_body/rescue/needs_job(mob/living/carbon/human/person)
-	if(!amas_needs_rescue(person) || leaves_for_brig_physician(person))
+	if(!amas_needs_rescue(person) || leaves_for_brig_physician(person) || amas_wheeled_by_other(person, brain.body))
 		return FALSE
 	return isnull(person.pulledby) || person.pulledby == brain.body
 
@@ -612,7 +765,7 @@
 	switch(stage)
 		if(RECOVERY_FETCH)
 			return amas_needs_rescue(patient)
-		if(RECOVERY_CARRY)
+		if(RECOVERY_CARRY, RECOVERY_STAUNCH)
 			return !QDELETED(target)
 	return patient.stat >= SOFT_CRIT || amas_needs_treatment(patient)
 
@@ -622,9 +775,14 @@
 			return "carrying [patient] to [destination ? get_area_name(destination, TRUE) : "medbay"]"
 		if(RECOVERY_REVIVE)
 			return "treating [patient] in [get_area_name(patient, TRUE)]"
+		if(RECOVERY_STAUNCH)
+			return "stopping [patient]'s bleeding in [get_area_name(patient, TRUE)]"
 	return "rescuing [patient] from [get_area_name(patient, TRUE)]"
 
 /datum/amas_task/recover_body/rescue/start_job(mob/living/worker)
+	if(stage == RECOVERY_STAUNCH)
+		start_staunch(worker)
+		return
 	if(stage == RECOVERY_REVIVE)
 		worker.visible_message(span_notice("[worker] [iscyborg(worker) ? "rolls up to" : "kneels by"] [patient] and starts patching [patient.p_them()] up."))
 
@@ -638,8 +796,9 @@
 		brain.log_activity("No free bed for [patient], treating [patient.p_them()] where [patient.p_they()] [patient.p_are()].")
 		start_revive()
 		return
-	worker.start_pulling(patient)
-	if(worker.pulling != patient)
+	if(staunch_first(worker))
+		return
+	if(!begin_carry(worker))
 		brain.log_activity("Could not get a grip on [patient], treating [patient.p_them()] here.")
 		start_revive()
 		return
@@ -650,6 +809,12 @@
 
 /// On the bed, or where they lie: patch them up until they are out of crit and need no more treatment
 /datum/amas_task/recover_body/rescue/revive(mob/living/worker)
+	// Laid out on a bed in medbay with doctors on duty, the patient is theirs to heal, as Aeri showed: the paramedic
+	// brings them in and goes back out for the next one
+	if(amas_on_treatment_spot(patient) && amas_in_medbay(patient) && amas_doctors_on_duty(brain))
+		brain.log_activity("Left [patient] on a bed in [get_area_name(patient, TRUE)] for the doctors.")
+		target = null
+		return
 	amas_patch_up(worker, patient)
 	if(patient.stat < SOFT_CRIT && !amas_needs_treatment(patient))
 		brain.log_activity("[patient] is stable.")
@@ -659,6 +824,7 @@
 #undef RECOVERY_CARRY
 #undef RECOVERY_REVIVE
 #undef RECOVERY_MORGUE
+#undef RECOVERY_STAUNCH
 
 // Separate passes keep a nearby animal from outranking a crew member in another room.
 /datum/amas_task/recover_body/sensors
