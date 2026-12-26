@@ -3,3 +3,4 @@
 // count off the bad value. Delete this file once BYOND 516.1690 or later is pinned in dependencies.sh.
 /datum/bf3_spare
 	var/spare_a
+	var/spare_b
