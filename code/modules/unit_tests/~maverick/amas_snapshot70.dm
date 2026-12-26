@@ -373,3 +373,58 @@
 	var/list/places = amas_shield_strategic_places(sat.z)
 	for(var/turf/place as anything in places)
 		TEST_ASSERT(isturf(place), "A strategic place was not a turf.")
+
+/// Round 70: a miner holding its ground against a creature that never comes and never gets hurt gives up after a while
+/datum/unit_test/amas_snap70/miner_standoff
+
+/datum/unit_test/amas_snap70/miner_standoff/Run()
+	var/mob/living/silicon/robot/unit = allocate(/mob/living/silicon/robot, tile(0, 0))
+	unit.model.transform_to(/obj/item/robot_model/miner, forced = TRUE, transform = FALSE)
+	var/datum/amas_brain/mining/miner = new(unit, run_loc_floor_bottom_left, null, SSjob.get_job_type(/datum/job/shaft_miner))
+	miner.paused = TRUE
+	var/mob/living/basic/carp/carp = allocate(/mob/living/basic/carp, tile(4, 0))
+	TEST_ASSERT(!miner.standoff_going_nowhere(carp), "The miner gave up a standoff the moment it started.")
+	miner.standoff_since = world.time - AMAS_MINER_STANDOFF_TIME - 1
+	TEST_ASSERT(miner.standoff_going_nowhere(carp), "The miner kept holding off a creature that never came or got hurt.")
+	TEST_ASSERT(miner.standoff_ignore[WEAKREF(carp)] > world.time, "The miner did not leave the creature alone after giving up.")
+	TEST_ASSERT(!miner.standoff_going_nowhere(carp), "A fresh standoff was given up at once.")
+	carp.adjust_brute_loss(5)
+	miner.standoff_since = world.time - AMAS_MINER_STANDOFF_TIME - 1
+	TEST_ASSERT(!miner.standoff_going_nowhere(carp), "The miner gave up on a creature it was hurting.")
+
+/// Leadership's follow-up on weak response to mayhem: someone violent needs more officers, a downed officer does not count, and an unanswered killer brings backup
+/datum/unit_test/amas_snap70/violent_response
+
+/datum/unit_test/amas_snap70/violent_response/Run()
+	amas_test_reset_wanted()
+	TEST_ASSERT_EQUAL(amas_officers_needed(), 1, "A quiet station wanted more than one officer.")
+	var/datum/amas_brain/security/officer = amas_test_responder(tile(0, 0), /datum/job/security_officer, /datum/amas_brain/security)
+	allocated += officer.body
+	officer.paused = TRUE
+	TEST_ASSERT_EQUAL(amas_officers_on_duty(), 1, "An officer on its feet did not count as on duty.")
+	officer.body.set_stat(SOFT_CRIT)
+	TEST_ASSERT_EQUAL(amas_officers_on_duty(), 0, "An officer down in crit counted as on duty.")
+	officer.body.set_stat(STABLE)
+
+	var/mob/living/carbon/human/killer = amas_test_crew(tile(2, 0), "Killer Test")
+	allocated += killer
+	var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(killer)
+	entry.add_charge("Murder", AMAS_ASSAULT_STARS_MAX, "test")
+	TEST_ASSERT(amas_violent_threat() >= AMAS_ASSAULT_STARS_MAX, "A killer at large did not count as a violent threat.")
+	TEST_ASSERT(amas_officers_needed() > 1, "Security wanted only one officer with a killer at large.")
+	var/datum/amas_watchdog/security/watchdog = SSamas.watchdogs[/datum/amas_watchdog/security]
+	watchdog.evaluate()
+	TEST_ASSERT_EQUAL(watchdog.grace_period, AMAS_SECURITY_VIOLENT_GRACE, "Security did not hurry its call for officers with a killer at large.")
+
+	// Nobody reached the killer for too long: backup is called before five stars
+	killer.moveToNullspace()
+	officer.body.moveToNullspace()
+	amas_test_age_entry(entry)
+	var/old_instant = SSamas.instant_response
+	SSamas.instant_response = FALSE
+	SSamas.track_security_response()
+	TEST_ASSERT(entry.reinforcements_sent, "Nobody answered a killer for minutes and no backup was called.")
+	SSamas.instant_response = old_instant
+	amas_test_reset_wanted()
+	watchdog.evaluate()
+	TEST_ASSERT_EQUAL(watchdog.grace_period, initial(watchdog.grace_period), "Security kept hurrying after the killer was gone.")

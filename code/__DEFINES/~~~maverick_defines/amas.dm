@@ -992,3 +992,12 @@
 
 /// How often an AMAS body off the station wakes the sleeping mob AI around it, like a client in range would
 #define AMAS_WILDLIFE_WAKE_TIME (3 SECONDS)
+
+/// A miner holding its ground this long against a creature that neither gets hurt nor hits back gives up on it
+#define AMAS_MINER_STANDOFF_TIME (45 SECONDS)
+/// How long a miner leaves a creature alone after a standoff that went nowhere
+#define AMAS_MINER_STANDOFF_IGNORE (2 MINUTES)
+
+/// While someone violent is at large, how soon security asks for another officer, and how many it may have
+#define AMAS_SECURITY_VIOLENT_GRACE (30 SECONDS)
+#define AMAS_SECURITY_VIOLENT_MAX 5

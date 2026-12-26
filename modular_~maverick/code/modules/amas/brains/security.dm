@@ -1198,6 +1198,7 @@
 
 /**
  * Searches for someone who got away: walks to where they were last seen, then around nearby, until the heat dies down.
+ * For someone on four stars or more, every free officer comes, even while another is already after them.
  */
 /datum/amas_task/search
 	name = "Searching for a suspect"
@@ -1217,7 +1218,8 @@
 		return FALSE
 	var/datum/amas_wanted/best
 	for(var/datum/amas_wanted/entry as anything in SSamas.wanted)
-		if(!entry.active || entry.jailed || !officer.wants_entry(entry) || entry.in_pursuit())
+		// Someone already on their tail covers a petty thief. Someone violent gets every officer converging on them.
+		if(!entry.active || entry.jailed || !officer.wants_entry(entry) || (entry.in_pursuit() && entry.stars < AMAS_ASSAULT_STARS_MAX))
 			continue
 		if(isnull(entry.last_seen_turf) || entry.last_seen_turf.z != officer.body.z || !officer.is_reachable(entry.last_seen_turf))
 			continue
