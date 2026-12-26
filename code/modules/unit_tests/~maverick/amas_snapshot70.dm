@@ -428,3 +428,23 @@
 	amas_test_reset_wanted()
 	watchdog.evaluate()
 	TEST_ASSERT_EQUAL(watchdog.grace_period, initial(watchdog.grace_period), "Security kept hurrying after the killer was gone.")
+
+/// Note 28: a fire alarm traced to somewhere nobody keeps breathable is left alone, not reset in a loop
+/datum/unit_test/amas_snap70/fire_fault_trace
+
+/datum/unit_test/amas_snap70/fire_fault_trace/Run()
+	var/area/room = get_area(tile(0, 0))
+	TEST_ASSERT(!SSamas.fire_fault_unfixable(room, null), "A room with nothing tripped counted as an unfixable fault.")
+	var/obj/machinery/door/firedoor/firelock = allocate(/obj/machinery/door/firedoor, tile(1, 1))
+	var/turf/open/space_side = tile(1, 2)
+	var/old_type = space_side.type
+	space_side.ChangeTurf(/turf/open/space)
+	LAZYOR(room.active_firelocks, firelock)
+	var/list/sides = amas_fire_fault_sides(room)
+	TEST_ASSERT(length(sides), "A tripped firelock facing space traced to no fault.")
+	TEST_ASSERT(SSamas.fire_fault_unfixable(room, null), "A trip facing only space was not left alone.")
+	TEST_ASSERT(SSamas.fire_alarm_retry_at[room] > world.time, "An unfixable trip was not given a long rest.")
+	LAZYREMOVE(room.active_firelocks, firelock)
+	SSamas.fire_alarm_retry_at -= room
+	SSamas.fire_faults_noted -= room
+	space_side.ChangeTurf(old_type)

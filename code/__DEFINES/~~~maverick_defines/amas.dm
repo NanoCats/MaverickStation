@@ -1001,3 +1001,6 @@
 /// While someone violent is at large, how soon security asks for another officer, and how many it may have
 #define AMAS_SECURITY_VIOLENT_GRACE (30 SECONDS)
 #define AMAS_SECURITY_VIOLENT_MAX 5
+
+/// How often the rooms behind the station's fire alarms are worked out again
+#define AMAS_FIRE_FAULT_REFRESH (5 SECONDS)

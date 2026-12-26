@@ -14,6 +14,20 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-26 claude/project-thread-g8uq73 | AMAS wave 2: wildlife, meteor shields, mining, security, fire alarm faults (playtest snapshot 73)
+Done: Leadership's follow-up questions after snapshot 72. Checklist: maverick/playtest/playtest-snapshot-73.md in the Claude project files.
+Done: Wildlife parity (new wildlife_parity.dm). TG's AI controllers sleep off the station until a client is near, so lavaland and space fauna slept beside AMAS units. AMAS bodies now count as nearby for has_nearby_client, and wake sleeping AI around them every AMAS_WILDLIFE_WAKE_TIME. Targeting itself never told units apart.
+Done: Meteor shields. find_launch picks the supermatter (or its room before setup), the cargo shuttle dock and the armory first, then spreads out. Where the airlock is far, the satellite is towed along the hull to a spot next to the place, only while nobody watches (shortcut rule). Still only with the Station Shield goal.
+Done: Miners give up a standoff after AMAS_MINER_STANDOFF_TIME when the creature neither gets hurt nor hits back.
+Done: Security. Officers down, in crit or waiting for repairs no longer count as on duty. With someone on 4+ stars the watchdog wants more officers, asks every 30 seconds and allows 5. Every free officer searches for a 4+ star suspect even while one is in pursuit. 4+ stars unanswered for 4 minutes calls backup before 5 stars.
+Done: New atmospherics_faults.dm. Fire alarms trace to the side of the firelock with bad air. Atmos answer the air alarm there first. A trip facing only space or unkept areas (incinerator, maintenance) is noted once and rested for 20 minutes.
+Done: The soak lets a 4-star killer loose at 3 minutes and reports how security answered.
+Checked: Delta soak with the killer: first officer there in 30 seconds, 3 officers at once, cuffed in 36 seconds, jailed in 3 minutes, 0 runtimes. Full AMAS suite 278 of 278 on runtimestation_minimal. Delta probe: all three strategic places get a tow spot (3, 8 and 10 tiles off).
+Not checked: a meteor shield round with the goal set. Real EVA flight (Codex's satellite route planner may replace the tow).
+Found: the roboticist gave up 43 times in the soak when Robotics filled with 5 machines waiting. Next wave.
+Found: runtimestation_minimal create_and_destroy fails on playtest with an airlock_pump hard delete since at least Dec 25 05:42, before this work.
+Waiting on: leadership's playtest of snapshot 73, and whether the shield satellite crate should be orderable without the goal.
+
 ## 2026-12-26 claude/project-thread-g8uq73 | AMAS fixes from the snapshot 70 round (playtest snapshot 71)
 Done: Root-cause fixes for leadership's 36 notes from the snapshot 70 Delta round (notes 1 to 17, 19, 21 to 35). Checklist: maverick/playtest/playtest-snapshot-71.md in the Claude project files.
 Done: Stuck units. Transit tube trips only when the target is on another island (BFS in transit_tubes.dm), which stopped engineers looping to the AI satellite. The core lets trapped units out toward a public hallway and gives them a walk_out task (trapped.dm). Supply shuttle spots skip space (cargo_deliveries.dm). Units ask an idle or often-met unit to step aside instead of circling it (pathing.dm). Path planning counts airlocks the core would open.

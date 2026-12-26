@@ -10817,6 +10817,7 @@
 #include "modular_~maverick\code\modules\amas\wildlife_parity.dm"
 #include "modular_~maverick\code\modules\amas\workplace_safety.dm"
 #include "modular_~maverick\code\modules\amas\brains\atmospherics.dm"
+#include "modular_~maverick\code\modules\amas\brains\atmospherics_faults.dm"
 #include "modular_~maverick\code\modules\amas\brains\botany.dm"
 #include "modular_~maverick\code\modules\amas\brains\brig_physician.dm"
 #include "modular_~maverick\code\modules\amas\brains\cargo.dm"

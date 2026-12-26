@@ -352,7 +352,11 @@
 		return FALSE
 	// Round 70: atmos reset the Atmospherics and HFR alarms 69 times, while the incinerator kept tripping their shutters.
 	// Only reset once the firelocks that tripped see safe air on both sides, and back off from a room that keeps tripping.
-	if(world.time < SSamas.fire_alarm_retry_at[room] || !amas_tripped_firelocks_clear(room))
+	if(world.time < SSamas.fire_alarm_retry_at[room])
+		return FALSE
+	if(!amas_tripped_firelocks_clear(room))
+		// Trace it: a fault nobody can fix is noted once and left alone, instead of looked at over and over
+		SSamas.fire_fault_unfixable(room, brain)
 		return FALSE
 	return TRUE
 
