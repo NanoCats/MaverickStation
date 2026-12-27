@@ -52,32 +52,37 @@ GLOBAL_LIST_INIT(maverick_model_only_borg_skins, list(
 	disguise_model?.maverick_trim_skins()
 	return ..()
 
-// Haydee for the models Bubber left without one, reusing Bubber's existing Haydee sheets as they are.
-// Security and ninja take the red sheet, drawn as the security one ("HaydeeSecClassic") and so far only on syndicate models.
-
-/obj/item/robot_model/proc/maverick_add_haydee(sheet, state)
-	borg_skins |= list(
-		"Haydee" = list(
-			SKIN_ICON_STATE = state,
-			SKIN_ICON = sheet,
-		),
+// Each role uses a separate sheet with the source sprite's state and maintenance overlays.
+/obj/item/robot_model/proc/maverick_add_haydee(sheet, skin_name = "Haydee")
+	borg_skins[skin_name] = list(
+		SKIN_ICON_STATE = "HaydeeSecClassic",
+		SKIN_ICON = sheet,
 	)
 
 /obj/item/robot_model/security/Initialize(mapload)
 	. = ..()
-	maverick_add_haydee(CYBORG_ICON_SYNDIE_HAYDEE_BUBBER, "HaydeeSecClassic")
+	maverick_add_haydee('modular_~maverick/code/modules/silicons/borgs/sprites/haydee_security.dmi')
+	maverick_add_haydee('modular_~maverick/code/modules/silicons/borgs/sprites/haydee_bluesec.dmi', "Haydee - Bluesec")
 
 /obj/item/robot_model/cargo/Initialize(mapload)
 	. = ..()
-	maverick_add_haydee(CYBORG_ICON_MINING_HAYDEE_BUBBER, "HaydeeMinerClassic")
+	maverick_add_haydee('modular_~maverick/code/modules/silicons/borgs/sprites/haydee_cargo.dmi')
 
 /obj/item/robot_model/ninja/Initialize(mapload)
 	. = ..()
-	maverick_add_haydee(CYBORG_ICON_SYNDIE_HAYDEE_BUBBER, "HaydeeSecClassic")
+	maverick_add_haydee('modular_~maverick/code/modules/silicons/borgs/sprites/haydee_ninja.dmi')
 
 /obj/item/robot_model/ninja_saboteur/Initialize(mapload)
 	. = ..()
-	maverick_add_haydee(CYBORG_ICON_SYNDIE_HAYDEE_BUBBER, "HaydeeSecClassic")
+	maverick_add_haydee('modular_~maverick/code/modules/silicons/borgs/sprites/haydee_ninja.dmi')
+
+/obj/item/robot_model/centcom/Initialize(mapload)
+	. = ..()
+	maverick_add_haydee('modular_~maverick/code/modules/silicons/borgs/sprites/haydee_centcom.dmi')
+
+/obj/item/robot_model/clown/Initialize(mapload)
+	. = ..()
+	maverick_add_haydee('modular_~maverick/code/modules/silicons/borgs/sprites/haydee_clown.dmi')
 
 // Playtest helper: on a local test server, the host's cyborg gets a button to reset its own model and try other chassis skins.
 // Same localhost test as the local debug switch, so remote players never get it.
