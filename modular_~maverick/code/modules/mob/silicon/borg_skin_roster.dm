@@ -88,15 +88,19 @@ GLOBAL_LIST_INIT(maverick_model_only_borg_skins, list(
 	. = ..()
 	maverick_add_haydee('modular_~maverick/code/modules/silicons/borgs/sprites/haydee_tarkon.dmi')
 
-// Playtest helper: on a local test server, the host's cyborg gets a button to reset its own model and try other chassis skins.
-// Same localhost test as the local debug switch, so remote players never get it.
+// Playtest helper: on a local test server, a cyborg played by an admin or from localhost gets a button to reset its own model
+// and try other chassis skins. Needs MAVERICK_LOCAL_DEBUG, so live servers never offer it.
 
 /mob/living/silicon/robot/Login()
 	. = ..()
 	if(!client || !CONFIG_GET(flag/maverick_local_debug))
 		return
-	if(!CONFIG_GET(flag/enable_localhost_rank) || !client.is_localhost())
+	if(!check_rights_for(client, R_ADMIN) && !(CONFIG_GET(flag/enable_localhost_rank) && client.is_localhost()))
 		return
+	maverick_grant_reset_chassis()
+
+/// Gives this cyborg the playtest button that resets its model
+/mob/living/silicon/robot/proc/maverick_grant_reset_chassis()
 	if(locate(/datum/action/innate/maverick_playtest_reset_chassis) in actions)
 		return
 	var/datum/action/innate/maverick_playtest_reset_chassis/reset_button = new(src)
@@ -110,7 +114,7 @@ GLOBAL_LIST_INIT(maverick_model_only_borg_skins, list(
 
 /datum/action/innate/maverick_playtest_reset_chassis/Activate()
 	var/mob/living/silicon/robot/cyborg = owner
-	if(!istype(cyborg) || !cyborg.client?.is_localhost())
+	if(!istype(cyborg) || !cyborg.client)
 		return
 	if(tgui_alert(cyborg, "Reset your model? Held and stored items drop to the floor.", name, list("Reset", "Cancel")) != "Reset")
 		return
