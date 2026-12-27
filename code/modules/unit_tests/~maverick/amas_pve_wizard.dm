@@ -55,7 +55,9 @@
 	var/datum/amas_brain/pve/wizard/brain = GLOB.amas_pve_brains[wizard]
 	brain.paused = TRUE
 	var/mob/living/carbon/human/consistent/bystander = allocate(/mob/living/carbon/human/consistent, run_loc_floor_top_right)
-	TEST_ASSERT(!brain.is_foe(bystander), "The wizard counts a bystander as a foe.")
+	TEST_ASSERT(brain.prey_range >= AMAS_PVE_WIZARD_PREY_RANGE_MIN && brain.prey_range <= AMAS_PVE_WIZARD_PREY_RANGE_MAX, "The wizard's prey range is outside its roll: [brain.prey_range].")
+	brain.prey_range = get_dist(wizard, bystander) - 1
+	TEST_ASSERT(!brain.is_foe(bystander), "The wizard counts a bystander out of its reach as a foe.")
 
 	var/obj/effect/grand_rune/rune = allocate(/obj/effect/grand_rune, get_turf(bystander))
 	var/datum/action/cooldown/grand_ritual/ritual = brain.ritual()
@@ -74,6 +76,12 @@
 	brain.mark_foe(bystander)
 	TEST_ASSERT(brain.is_foe(bystander), "The wizard forgets someone who attacked it.")
 	TEST_ASSERT(brain.attacked_us(bystander), "The wizard does not remember being attacked.")
+
+	// A chaos agent: anyone close enough is fair game, but whoever attacked it goes first even when farther off
+	var/mob/living/carbon/human/consistent/passerby = allocate(/mob/living/carbon/human/consistent, get_step(run_loc_floor_bottom_left, NORTH))
+	brain.prey_range = AMAS_PVE_WIZARD_PREY_RANGE_MAX
+	TEST_ASSERT(brain.is_foe(passerby), "The wizard leaves alone someone right next to it.")
+	TEST_ASSERT_EQUAL(brain.pick_foe(), bystander, "The wizard went for a passerby before the one attacking it.")
 
 /// A rune cannot go right next to another one, and a spot two tiles from space would vent the room
 /datum/unit_test/amas_pve_wizard_rune_spots

@@ -1135,6 +1135,9 @@
 /// The PVE wizard gets away below a share of its health between these two, rolled once per wizard
 #define AMAS_PVE_WIZARD_FLEE_HEALTH_MIN 0.3
 #define AMAS_PVE_WIZARD_FLEE_HEALTH_MAX 0.55
+/// Anyone closer to the PVE wizard than a range between these two is fair game, rolled once per wizard
+#define AMAS_PVE_WIZARD_PREY_RANGE_MIN 3
+#define AMAS_PVE_WIZARD_PREY_RANGE_MAX 6
 /// How long the PVE wizard keeps its head down after getting away, before it goes back to its rituals
 #define AMAS_PVE_WIZARD_LIE_LOW_TIME (45 SECONDS)
 /// Anyone this close to the PVE wizard's rune is getting in its way
@@ -1149,6 +1152,8 @@
 #define AMAS_PVE_WIZARD_REGEAR_RANGE 6
 /// Weight of the space wizard event in the ghost track
 #define AMAS_PVE_WIZARD_EVENT_WEIGHT 3
+/// Weight of the roundstart space wizard among the roundstart events
+#define AMAS_PVE_WIZARD_ROUNDSTART_WEIGHT 2
 
 // Security and the station's anomaly alerts
 /// How long an anomaly alert at a grand rune keeps officers coming
