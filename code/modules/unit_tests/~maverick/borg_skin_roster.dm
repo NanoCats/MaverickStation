@@ -32,6 +32,10 @@
 			continue
 		TEST_ASSERT(haydee[SKIN_ICON_STATE] in icon_states(haydee[SKIN_ICON]), "[model_type] Haydee points at a missing sprite.")
 
-	var/mob/living/silicon/robot/security_unit = allocate(/mob/living/silicon/robot, run_loc_floor_bottom_left)
-	security_unit.model.transform_to(/obj/item/robot_model/security, forced = TRUE, transform = FALSE)
-	TEST_ASSERT(security_unit.model.borg_skins["Haydee"], "Security cyborgs have no Haydee skin.")
+	for(var/model_type in list(/obj/item/robot_model/cargo, /obj/item/robot_model/security, /obj/item/robot_model/standard, /obj/item/robot_model/ninja, /obj/item/robot_model/ninja_saboteur))
+		var/mob/living/silicon/robot/haydee_unit = allocate(/mob/living/silicon/robot, run_loc_floor_bottom_left)
+		haydee_unit.model.transform_to(model_type, forced = TRUE, transform = FALSE)
+		var/list/haydee = haydee_unit.model.borg_skins["Haydee"]
+		TEST_ASSERT(haydee, "[model_type] has no Haydee skin.")
+		if(haydee)
+			TEST_ASSERT(haydee[SKIN_ICON_STATE] in icon_states(haydee[SKIN_ICON]), "[model_type] Haydee points at a missing sprite.")
