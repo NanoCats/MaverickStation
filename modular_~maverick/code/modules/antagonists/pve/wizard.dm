@@ -12,7 +12,9 @@
  * the rune through the Grand Ritual action and the rune's own invocation, and the scroll and the Teleport spell through
  * their own casts. Lose the robes and the robed spells stop working, as they would for a player. It goes back for them.
  *
- * It fights whoever attacks it, any officer it sees and anyone who comes up to its rune. It casts what fits the moment:
+ * It is a chaos agent and needs no reason to kill: anyone who comes near it is fair game, and it finishes off whoever it
+ * puts down. It goes first for whoever is armed and attacking it, then officers, then whoever else is closest. How close
+ * someone has to come before it bothers with them is rolled once per wizard. It casts what fits the moment:
  * magic missile on a crowd, fireballs from a safe distance, a smite or a hulk's fists up close, repulse or blink when it
  * is mobbed, an EMP for cyborgs and androids. Hurt badly, it gets away by jaunt, blink or teleport, lies low for a while
  * and goes back to its rituals. Its reflexes and aim come from the AMAS skill roll, so how well it does changes from
@@ -33,6 +35,8 @@
 	var/loadout
 	/// Below this share of our health we get away from the fight, rolled once so wizards differ
 	var/flee_health = 0.4
+	/// Anyone closer than this is fair game, attacking us or not. Rolled once, so some wizards are bloodier than others.
+	var/prey_range = 4
 	/// Whether we have left the den for the station
 	var/departed = FALSE
 	/// world.time we read the scroll and leave the den
@@ -50,6 +54,7 @@
 
 /datum/amas_brain/pve/wizard/New(mob/living/new_body, atom/new_home, datum/amas_watchdog/new_assignment, datum/job/new_job)
 	flee_health = AMAS_PVE_WIZARD_FLEE_HEALTH_MIN + rand() * (AMAS_PVE_WIZARD_FLEE_HEALTH_MAX - AMAS_PVE_WIZARD_FLEE_HEALTH_MIN)
+	prey_range = rand(AMAS_PVE_WIZARD_PREY_RANGE_MIN, AMAS_PVE_WIZARD_PREY_RANGE_MAX)
 	return ..()
 
 /datum/amas_brain/pve/wizard/Destroy()
@@ -225,8 +230,8 @@
 	return lost
 
 /**
- * Who is in our way. Whoever attacked us, as for every PVE antagonist. Then security, on sight. Then anyone who comes up
- * to our rune, or who has our hat or robe.
+ * Who is fair game. Whoever attacked us, as for every PVE antagonist. Security, on sight. Anyone who comes up to our rune,
+ * or who has our hat or robe. And anyone else who comes close: a wizard needs no reason.
  */
 /datum/amas_brain/pve/wizard/is_foe(mob/living/person)
 	. = ..()
@@ -244,7 +249,31 @@
 	for(var/obj/item/garb as anything in lost_garb())
 		if(get(garb, /mob/living) == person)
 			return TRUE
-	return FALSE
+	return get_dist(body, person) <= prey_range
+
+/**
+ * Who to deal with first: whoever is armed and attacking us, then anyone attacking us, then officers, then whoever is
+ * closest. Someone already down waits until the ones on their feet are dealt with.
+ */
+/datum/amas_brain/pve/wizard/pick_foe()
+	var/mob/living/best
+	var/best_score = INFINITY
+	for(var/mob/living/person in view(AMAS_WITNESS_RANGE, body))
+		if(!is_foe(person))
+			continue
+		var/score = get_dist(body, person)
+		if(attacked_us(person))
+			score -= 20
+			if(amas_visibly_armed(person))
+				score -= 10
+		else if(amas_is_officer(person))
+			score -= 5
+		if(IS_UNCONSCIOUS_OR_CRIT(person) || HAS_TRAIT(person, TRAIT_INCAPACITATED))
+			score += 40
+		if(score < best_score)
+			best_score = score
+			best = person
+	return best
 
 /// Officers always come for a wizard, so it never walks the halls looking for trouble: it walks where it means to go
 /datum/amas_brain/pve/wizard/get_patrol_area_types()
@@ -801,8 +830,7 @@ GLOBAL_LIST_INIT(amas_rune_blacklisted_turfs, typecacheof(list(
 	return "Getting the robes back"
 
 /**
- * Finishing off someone who attacked us and is down, once nobody else is fighting us. Everyone else we knock down is
- * left where they fell.
+ * Finishing off whoever we put down, once nobody else is on their feet against us. Those who attacked us go first.
  */
 /datum/amas_task/wizard_finish_off
 	name = "Finishing someone off"
@@ -813,16 +841,17 @@ GLOBAL_LIST_INIT(amas_rune_blacklisted_turfs, typecacheof(list(
 	if(wizard.lying_low())
 		return FALSE
 	var/mob/living/closest
+	var/closest_score = INFINITY
 	for(var/mob/living/person in view(AMAS_WITNESS_RANGE, wizard.body))
-		if(person.stat == DEAD || person == wizard.body)
+		if(person.stat == DEAD || person == wizard.body || (!ishuman(person) && !iscyborg(person)) || wizard.is_ally(person) || IS_WIZARD(person))
 			continue
 		if(!IS_UNCONSCIOUS_OR_CRIT(person))
 			if(wizard.is_foe(person))
 				return FALSE // Someone still on their feet comes first
 			continue
-		if(!wizard.attacked_us(person))
-			continue
-		if(isnull(closest) || get_dist(wizard.body, person) < get_dist(wizard.body, closest))
+		var/score = get_dist(wizard.body, person) - (wizard.attacked_us(person) ? 20 : 0)
+		if(score < closest_score)
+			closest_score = score
 			closest = person
 	target = closest
 	return !isnull(target)
@@ -907,13 +936,15 @@ GLOBAL_LIST_INIT(amas_rune_blacklisted_turfs, typecacheof(list(
 
 /**
  * The space wizard event. Bubberstation's storytellers had none, so a wizard only came when an admin made one. Ghosts get
- * the first pick of the role; with no taker the game runs one.
+ * the first pick of the role; with no taker the game runs one. It can come midround, or at roundstart as TG's wizard
+ * does, but only once a round between the two.
  */
 /datum/round_event_control/pve_wizard
 	name = "Spawn Space Wizard"
 	typepath = /datum/round_event/ghost_role/pve_wizard
 	weight = AMAS_PVE_WIZARD_EVENT_WEIGHT
 	max_occurrences = 1
+	shared_occurence_type = "space_wizard"
 	track = EVENT_TRACK_GHOSTSET
 	tags = list(TAG_COMBAT, TAG_MAGIC, TAG_NPC_ANTAG, TAG_OUTSIDER_ANTAG)
 	earliest_start = 35 MINUTES
@@ -921,6 +952,20 @@ GLOBAL_LIST_INIT(amas_rune_blacklisted_turfs, typecacheof(list(
 	category = EVENT_CATEGORY_INVASION
 	description = "A space wizard comes from the Wizard Federation to perform the Grand Ritual."
 	smart_reactive_size = 15
+
+/// One wizard a round, whether it came at roundstart or midround
+/datum/round_event_control/pve_wizard/can_spawn_event(players_amt, allow_magic = FALSE)
+	. = ..()
+	if(. && get_occurences() >= max_occurrences)
+		return FALSE
+
+/// The roundstart space wizard: in the den when the shift starts, the way TG runs a roundstart wizard
+/datum/round_event_control/pve_wizard/roundstart
+	name = "Roundstart Space Wizard"
+	roundstart = TRUE
+	earliest_start = 0
+	weight = AMAS_PVE_WIZARD_ROUNDSTART_WEIGHT
+	description = "A space wizard is in the den when the shift starts, there to perform the Grand Ritual."
 
 /datum/round_event/ghost_role/pve_wizard
 	minimum_required = 1
