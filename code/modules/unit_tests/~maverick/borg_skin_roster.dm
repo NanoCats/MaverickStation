@@ -1,5 +1,6 @@
 /// Holds every cyborg model's skin menu to Maverick's roster: culled skins gone, the roomba only on janitors,
-/// and every Haydee entry pointing at a sprite that exists
+/// Haydee on the models Maverick adds it to, and every Haydee entry pointing at a sprite that exists.
+/// Models are made straight inside a cyborg and trimmed the way the skin menu trims them, without a full transform.
 /datum/unit_test/borg_skin_roster
 
 /datum/unit_test/borg_skin_roster/Run()
@@ -10,17 +11,25 @@
 		/obj/item/robot_model/janitor,
 		/obj/item/robot_model/medical,
 		/obj/item/robot_model/miner,
+		/obj/item/robot_model/ninja,
+		/obj/item/robot_model/ninja_saboteur,
 		/obj/item/robot_model/peacekeeper,
 		/obj/item/robot_model/sci,
 		/obj/item/robot_model/security,
 		/obj/item/robot_model/service,
 		/obj/item/robot_model/standard,
 	)
+	var/list/needs_haydee = list(
+		/obj/item/robot_model/cargo,
+		/obj/item/robot_model/ninja,
+		/obj/item/robot_model/ninja_saboteur,
+		/obj/item/robot_model/security,
+	)
 	for(var/model_type in model_types)
 		var/mob/living/silicon/robot/unit = allocate(/mob/living/silicon/robot, run_loc_floor_bottom_left)
-		unit.model.transform_to(model_type, forced = TRUE, transform = FALSE)
-		var/obj/item/robot_model/model = unit.model
-		TEST_ASSERT(istype(model, model_type), "[model_type] did not load.")
+		var/obj/item/robot_model/model = new model_type(unit)
+		TEST_ASSERT(islist(model.borg_skins), "[model_type] has no skin list.")
+		model.maverick_trim_skins()
 		for(var/skin in GLOB.maverick_culled_borg_skins)
 			TEST_ASSERT(!(skin in model.borg_skins), "[model_type] still offers the culled skin [skin].")
 		if(istype(model, /obj/item/robot_model/janitor))
@@ -28,14 +37,8 @@
 		else
 			TEST_ASSERT(!("Zoomba" in model.borg_skins), "[model_type] still offers the Zoomba.")
 		var/list/haydee = model.borg_skins["Haydee"]
-		if(!haydee)
-			continue
-		TEST_ASSERT(haydee[SKIN_ICON_STATE] in icon_states(haydee[SKIN_ICON]), "[model_type] Haydee points at a missing sprite.")
-
-	for(var/model_type in list(/obj/item/robot_model/cargo, /obj/item/robot_model/security, /obj/item/robot_model/ninja, /obj/item/robot_model/ninja_saboteur))
-		var/mob/living/silicon/robot/haydee_unit = allocate(/mob/living/silicon/robot, run_loc_floor_bottom_left)
-		haydee_unit.model.transform_to(model_type, forced = TRUE, transform = FALSE)
-		var/list/haydee = haydee_unit.model.borg_skins["Haydee"]
-		TEST_ASSERT(haydee, "[model_type] has no Haydee skin.")
+		if(model_type in needs_haydee)
+			TEST_ASSERT(haydee, "[model_type] has no Haydee skin.")
 		if(haydee)
 			TEST_ASSERT(haydee[SKIN_ICON_STATE] in icon_states(haydee[SKIN_ICON]), "[model_type] Haydee points at a missing sprite.")
+		qdel(model)
