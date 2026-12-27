@@ -388,4 +388,7 @@
 	TEST_ASSERT_NOTNULL(wild, "No wild voidwalker stood where it was spawned.")
 	TEST_ASSERT_NOTNULL(wild.ai_controller, "The wild voidwalker has no AI to run it.")
 	qdel(wild)
+	// A new round event puts itself on the running list and nothing takes it off, so the test does
+	SSevents.running -= event
+	event.spawned_mobs?.Cut()
 	qdel(event)
