@@ -44,6 +44,11 @@
 		model.maverick_trim_skins()
 		for(var/skin in GLOB.maverick_culled_borg_skins)
 			TEST_ASSERT(!(skin in model.borg_skins), "[model_type] still offers the culled skin [skin].")
+		for(var/skin in model.borg_skins)
+			var/list/details = model.borg_skins[skin]
+			var/search_text = LOWER_TEXT("[skin] [details?[SKIN_ICON_STATE]] [details?[SKIN_ICON]]")
+			for(var/family in GLOB.maverick_culled_borg_skin_families)
+				TEST_ASSERT(!findtext(search_text, family), "[model_type] still offers [skin] from the culled [family] family.")
 		if(istype(model, /obj/item/robot_model/janitor))
 			TEST_ASSERT("Zoomba" in model.borg_skins, "Janitors lost the Zoomba.")
 		else

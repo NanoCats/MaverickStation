@@ -1,13 +1,10 @@
 // Omniborg: an admin-spawned test cyborg. Its model menu offers every cyborg model, restricted ones included,
 // and it installs every upgrade that fits the model it picks. Nothing spawns it in a round.
+// To pick again, set its model to Default in the Borg Panel.
 
 /mob/living/silicon/robot/omniborg
 	name = "Omniborg"
 	scrambledcodes = TRUE // keeps it off the robotics console and the station's borg lists
-
-/mob/living/silicon/robot/omniborg/Initialize(mapload)
-	. = ..()
-	maverick_grant_reset_chassis()
 
 /mob/living/silicon/robot/omniborg/pick_model()
 	if(model.type != /obj/item/robot_model)
@@ -69,7 +66,7 @@ GLOBAL_LIST_INIT(omniborg_skipped_upgrades, typecacheof(list(
 		installed++
 	to_chat(src, span_notice("Omniborg: installed [installed] upgrade\s for [model]."))
 
-// A reset deletes the installed upgrades instead of dropping a pile of them on the floor
+// A model reset deletes the installed upgrades instead of dropping a pile of them on the floor
 /mob/living/silicon/robot/omniborg/ResetModel()
 	for(var/obj/item/borg/upgrade/installed_upgrade in upgrades)
 		qdel(installed_upgrade)
