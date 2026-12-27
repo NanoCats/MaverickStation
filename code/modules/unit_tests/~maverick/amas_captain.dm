@@ -34,6 +34,11 @@
 /datum/unit_test/amas_disk_held_by_unit
 
 /datum/unit_test/amas_disk_held_by_unit/Run()
+	// The real disk sends itself back to the station when it spawns off it, and the minimal map has nowhere to send it,
+	// so making one there is a runtime of its own, not something this test checks.
+	if(!length(GLOB.blobstart) && !(length(GLOB.the_station_areas) && get_safe_random_station_turf(GLOB.the_station_areas)))
+		TEST_NOTICE(src, "No blobstart landmark on this map for the nuclear disk, so the disk check was not run.")
+		return
 	var/datum/job/captain_job = SSjob.get_job_type(/datum/job/captain)
 	var/mob/living/carbon/human/captain = SSamas.hire_automaton(captain_job, run_loc_floor_bottom_left)
 	var/datum/amas_brain/brain = SSamas.brain_of(captain)
