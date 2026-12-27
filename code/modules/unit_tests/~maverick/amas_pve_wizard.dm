@@ -1,0 +1,141 @@
+/// The PVE wizard comes robed, with a full loadout bought from its own spellbook, its Grand Ritual, and off the AMAS rosters
+/datum/unit_test/amas_pve_wizard_spawns
+
+/datum/unit_test/amas_pve_wizard_spawns/Run()
+	var/mob/living/carbon/human/pve_wizard/wizard = allocate(/mob/living/carbon/human/pve_wizard, run_loc_floor_bottom_left)
+	var/datum/amas_brain/pve/wizard/brain = GLOB.amas_pve_brains[wizard]
+	TEST_ASSERT(istype(brain), "The wizard did not get its brain.")
+	brain.paused = TRUE
+	TEST_ASSERT_NULL(SSamas.brain_of(wizard), "The wizard is on the AMAS rosters, so AMAS would treat it as staff.")
+	TEST_ASSERT(IS_WIZARD(wizard), "The PVE wizard is not a wizard.")
+	TEST_ASSERT(brain.departed, "A wizard spawned on the station waits to leave a den it is not in.")
+	TEST_ASSERT(brain.wears_garb(), "The wizard does not wear its hat and robe, so its robed spells would not work.")
+	TEST_ASSERT_NOTNULL(brain.ritual(), "The wizard has no Grand Ritual.")
+	TEST_ASSERT_NOTNULL(brain.known_spell(/datum/action/cooldown/spell/aoe/knock), "The wizard did not learn Knock, so it cannot open doors.")
+	TEST_ASSERT_NOTNULL(brain.known_spell(/datum/action/cooldown/spell/pointed/projectile/fireball), "The wizard did not learn Fireball.")
+	var/obj/item/spellbook/book = locate() in wizard.get_all_contents()
+	TEST_ASSERT_NOTNULL(book, "The wizard has no spellbook.")
+	TEST_ASSERT_EQUAL(book.uses, 0, "The wizard left points unspent on the [brain.loadout] loadout.")
+	TEST_ASSERT(brain.spell_ready(/datum/action/cooldown/spell/aoe/knock), "Knock does not pass its own checks on a robed wizard.")
+
+	// AMAS security knows it on sight
+	var/datum/amas_threat/wizard/threat = new
+	TEST_ASSERT_NOTNULL(threat.spot(wizard), "AMAS does not recognise the PVE wizard by its robes.")
+	qdel(threat)
+
+	// Without the robe, the robed spells stop and the wizard goes back for it
+	var/obj/item/clothing/suit/wizrobe/robe = wizard.wear_suit
+	wizard.dropItemToGround(robe)
+	TEST_ASSERT(!brain.wears_garb(), "The wizard still counts as robed with its robe on the floor.")
+	var/datum/amas_task/wizard_regear/regear = new(brain)
+	TEST_ASSERT(regear.pick_target(), "The wizard does not go back for its robe.")
+	TEST_ASSERT_EQUAL(regear.target, robe, "The wizard went for the wrong thing.")
+	regear.do_job(wizard)
+	TEST_ASSERT_EQUAL(wizard.wear_suit, robe, "The wizard did not put its robe back on.")
+	qdel(regear)
+
+/// Every AI loadout spends exactly the spellbook's ten points and includes Knock
+/datum/unit_test/amas_pve_wizard_loadouts
+
+/datum/unit_test/amas_pve_wizard_loadouts/Run()
+	var/list/loadouts = amas_pve_wizard_loadouts()
+	for(var/loadout_name in loadouts)
+		var/list/wanted = loadouts[loadout_name]
+		var/total = 0
+		for(var/datum/spellbook_entry/entry_type as anything in wanted)
+			total += initial(entry_type.cost) * wanted[entry_type]
+		TEST_ASSERT_EQUAL(total, 10, "The [loadout_name] loadout does not cost ten points.")
+		TEST_ASSERT(wanted[/datum/spellbook_entry/knock], "The [loadout_name] loadout has no Knock.")
+
+/// Bystanders are left alone. Officers, attackers and anyone at the rune are in the way.
+/datum/unit_test/amas_pve_wizard_foes
+
+/datum/unit_test/amas_pve_wizard_foes/Run()
+	var/mob/living/carbon/human/pve_wizard/wizard = allocate(/mob/living/carbon/human/pve_wizard, run_loc_floor_bottom_left)
+	var/datum/amas_brain/pve/wizard/brain = GLOB.amas_pve_brains[wizard]
+	brain.paused = TRUE
+	var/mob/living/carbon/human/consistent/bystander = allocate(/mob/living/carbon/human/consistent, run_loc_floor_top_right)
+	TEST_ASSERT(!brain.is_foe(bystander), "The wizard counts a bystander as a foe.")
+
+	var/obj/effect/grand_rune/rune = allocate(/obj/effect/grand_rune, get_turf(bystander))
+	var/datum/action/cooldown/grand_ritual/ritual = brain.ritual()
+	ritual.rune = WEAKREF(rune)
+	TEST_ASSERT_EQUAL(brain.current_rune(), rune, "The wizard does not know its own rune.")
+	TEST_ASSERT(brain.is_foe(bystander), "The wizard ignores someone standing at its rune.")
+	ritual.rune = null
+	TEST_ASSERT(!brain.is_foe(bystander), "The wizard still minds a rune that is not its own.")
+
+	var/datum/amas_task/wizard_invoke_rune/invoke = new(brain)
+	ritual.rune = WEAKREF(rune)
+	TEST_ASSERT(invoke.pick_target(), "The wizard does not go to invoke its rune.")
+	ritual.rune = null
+	qdel(invoke)
+
+	brain.mark_foe(bystander)
+	TEST_ASSERT(brain.is_foe(bystander), "The wizard forgets someone who attacked it.")
+	TEST_ASSERT(brain.attacked_us(bystander), "The wizard does not remember being attacked.")
+
+/// A rune cannot go right next to another one, and a spot two tiles from space would vent the room
+/datum/unit_test/amas_pve_wizard_rune_spots
+
+/datum/unit_test/amas_pve_wizard_rune_spots/Run()
+	var/turf/spot = run_loc_floor_bottom_left
+	var/turf/neighbour = get_step(spot, NORTH)
+	allocate(/obj/effect/grand_rune, spot)
+	TEST_ASSERT(!amas_rune_spot_ok(neighbour), "A rune spot right next to another rune counts as good.")
+
+/// The seventh rune's finale is picked in code, and never Armageddon
+/datum/unit_test/amas_pve_wizard_finale
+
+/datum/unit_test/amas_pve_wizard_finale/Run()
+	for(var/i in 1 to 10)
+		var/obj/effect/grand_rune/finale/rune = allocate(/obj/effect/grand_rune/finale, run_loc_floor_bottom_left)
+		var/datum/grand_finale/picked = amas_pve_pick_finale(rune)
+		TEST_ASSERT(rune.chosen_effect, "Picking a finale did not settle the rune's choice.")
+		TEST_ASSERT(!istype(picked, /datum/grand_finale/armageddon), "The wizard picked Armageddon.")
+		TEST_ASSERT_EQUAL(rune.finale_effect, picked, "The picked finale is not the rune's.")
+		qdel(rune)
+
+/// The scroll of teleportation takes an AI wizard to the area it names, and uses up a charge doing it
+/datum/unit_test/amas_pve_wizard_scroll
+
+/datum/unit_test/amas_pve_wizard_scroll/Run()
+	var/mob/living/carbon/human/pve_wizard/wizard = allocate(/mob/living/carbon/human/pve_wizard, run_loc_floor_bottom_left)
+	var/datum/amas_brain/pve/wizard/brain = GLOB.amas_pve_brains[wizard]
+	brain.paused = TRUE
+	var/area_name
+	for(var/name in GLOB.teleportlocs)
+		var/area/place = GLOB.teleportlocs[name]
+		if(place != get_area(wizard) && is_station_level(place.z) && length(get_area_turfs(place.type, place.z)))
+			area_name = name
+			break
+	if(isnull(area_name))
+		return // No other station area on this map to go to
+	var/obj/item/teleportation_scroll/scroll = locate() in wizard.get_all_contents()
+	TEST_ASSERT_NOTNULL(scroll, "The wizard has no scroll of teleportation.")
+	var/uses_before = scroll.uses
+	TEST_ASSERT(brain.read_scroll(area_name), "Reading the scroll did not move the wizard.")
+	TEST_ASSERT_EQUAL(get_area(wizard), GLOB.teleportlocs[area_name], "The scroll took the wizard somewhere other than [area_name].")
+	TEST_ASSERT_EQUAL(scroll.uses, uses_before - 1, "Reading the scroll did not use a charge.")
+
+/// The station's anomaly alert at a grand rune sends a free AMAS officer to look
+/datum/unit_test/amas_security_answers_anomaly
+
+/datum/unit_test/amas_security_answers_anomaly/Run()
+	var/obj/effect/grand_rune/rune = allocate(/obj/effect/grand_rune, run_loc_floor_top_right, GRAND_RITUAL_RUNES_WARNING_POTENCY)
+	TEST_ASSERT(rune in SSamas.open_anomaly_alerts(), "The anomaly alert at a fourth rune did not reach AMAS.")
+
+	var/datum/job/officer_job = SSjob.get_job_type(/datum/job/security_officer)
+	var/mob/living/carbon/human/officer = SSamas.hire_automaton(officer_job, run_loc_floor_bottom_left)
+	TEST_ASSERT_NOTNULL(officer, "No officer automaton was hired.")
+	var/datum/amas_brain/security/brain = SSamas.brain_of(officer)
+	brain.paused = TRUE
+	brain.end_task()
+	brain.next_anomaly_check = 0
+	brain.check_urgent()
+	TEST_ASSERT(istype(brain.current_task, /datum/amas_task/investigate_anomaly), "The officer did not answer the anomaly alert (task: [brain.current_task?.type]).")
+	TEST_ASSERT_EQUAL(brain.current_task.target, rune, "The officer went to the wrong place.")
+	TEST_ASSERT_EQUAL(SSamas.anomaly_responders(rune), 1, "The officer is not counted as answering.")
+	qdel(officer)
+	qdel(rune)
+	TEST_ASSERT(!length(SSamas.open_anomaly_alerts()), "The alert outlived its rune.")

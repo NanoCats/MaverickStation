@@ -1078,9 +1078,89 @@
 /// How often the rooms behind the station's fire alarms are worked out again
 #define AMAS_FIRE_FAULT_REFRESH (5 SECONDS)
 
+// Captain automaton
+/// How often the captain automaton looks for a real captain aboard
+#define AMAS_CAPTAIN_CHECK_INTERVAL (10 SECONDS)
+/// The captain automaton sits down for a while every so often, and the nuclear disk goes still while it does
+#define AMAS_CAPTAIN_REST_GAP_MIN (6 MINUTES)
+#define AMAS_CAPTAIN_REST_GAP_MAX (14 MINUTES)
+#define AMAS_CAPTAIN_REST_MIN (45 SECONDS)
+#define AMAS_CAPTAIN_REST_MAX (3 MINUTES)
+/// Living players and AMAS units needed before the nuclear disk can count as unsecured
+#define MAVERICK_NUKE_DISK_MIN_POP 10
+
+// PVE antagonists: AI-run stand-ins for antagonist roles nobody took
+/// The lone operative's weight grows while the disk sits still. Smart Reactive counts at most this much of it.
+#define SMART_REACTIVE_LONE_OP_WEIGHT_CAP 30
+/// And scales what it counts by this, so even a long neglected disk brings an operative only now and then
+#define SMART_REACTIVE_LONE_OP_WEIGHT_FACTOR 0.05
+/// How long a PVE antagonist holds a grudge against someone who attacked it
+#define AMAS_PVE_GRUDGE_TIME (2 MINUTES)
+/// How often a PVE antagonist looks around for a foe
+#define AMAS_PVE_SCAN_INTERVAL (1 SECONDS)
+/// How long a PVE antagonist keeps hunting a foe it lost sight of
+#define AMAS_PVE_LOSE_TRACK_TIME (20 SECONDS)
+/// How long the PVE lone operative takes at the terminal to arm it
+#define AMAS_PVE_NUKE_ARM_TIME (8 SECONDS)
+/// How long an AMAS officer takes at the terminal to disarm it
+#define AMAS_PVE_NUKE_DISARM_TIME (12 SECONDS)
+/// The countdown the PVE lone operative sets, in seconds: long enough for security to get there and fight for it
+#define AMAS_PVE_NUKE_TIMER_MIN 180
+#define AMAS_PVE_NUKE_TIMER_MAX 300
+/// How often the PVE changeling checks whether it needs a power: fleshmend, adrenaline, biodegrade or the shriek
+#define AMAS_PVE_CHANGELING_POWER_INTERVAL (2 SECONDS)
+/// The PVE changeling mends its flesh below this share of its health
+#define AMAS_PVE_CHANGELING_MEND_HEALTH 0.6
+/// The PVE changeling shrieks when this many foes are on top of it
+#define AMAS_PVE_CHANGELING_SHRIEK_CROWD 2
+/// How long the PVE changeling takes to absorb someone
+#define AMAS_PVE_CHANGELING_ABSORB_TIME (15 SECONDS)
+/// Husk source for a body with no genes drained by the PVE changeling, which Bubber's zombie hook cannot infect
+#define AMAS_PVE_CHANGELING_DRAIN "pve_changeling_drain"
+/// How close someone in the dark has to come before the PVE nightmare goes for them
+#define AMAS_PVE_NIGHTMARE_AMBUSH_RANGE 4
+/// How far the PVE nightmare looks for lights to put out
+#define AMAS_PVE_NIGHTMARE_LIGHT_RANGE 7
+/// Below this share of its health, a PVE nightmare in the light falls back into the dark
+#define AMAS_PVE_NIGHTMARE_RETREAT_HEALTH 0.6
+/// It comes out of the dark again once it is back above this share
+#define AMAS_PVE_NIGHTMARE_HEALED_HEALTH 0.9
+
 /// How many times a call an officer could not reach is passed to the next officer
 #define AMAS_RESPOND_HANDOFFS 2
 /// How long an officer under attack waits before calling for backup again
 #define AMAS_BACKUP_CALL_COOLDOWN (1 MINUTES)
 /// How often a give-up away from where we stand makes us look at whether we are shut in
 #define AMAS_TRAPPED_LOOK_INTERVAL (30 SECONDS)
+
+// PVE wizard: the AI-run Space Wizard
+/// How long the PVE wizard looks around the den before it reads its scroll, a range so no two wizards leave at once
+#define AMAS_PVE_WIZARD_DEN_TIME_MIN (30 SECONDS)
+#define AMAS_PVE_WIZARD_DEN_TIME_MAX (90 SECONDS)
+/// How often the PVE wizard looks at its health and the crowd for a defensive spell
+#define AMAS_PVE_WIZARD_SPELL_CHECK (1 SECONDS)
+/// The PVE wizard gets away below a share of its health between these two, rolled once per wizard
+#define AMAS_PVE_WIZARD_FLEE_HEALTH_MIN 0.3
+#define AMAS_PVE_WIZARD_FLEE_HEALTH_MAX 0.55
+/// How long the PVE wizard keeps its head down after getting away, before it goes back to its rituals
+#define AMAS_PVE_WIZARD_LIE_LOW_TIME (45 SECONDS)
+/// Anyone this close to the PVE wizard's rune is getting in its way
+#define AMAS_PVE_WIZARD_RUNE_GUARD_RANGE 3
+/// Farther than this from a ritual area, the PVE wizard teleports there when it can
+#define AMAS_PVE_WIZARD_TELEPORT_DISTANCE 40
+/// How many spots in a ritual area the PVE wizard looks at before it picks where to draw
+#define AMAS_PVE_WIZARD_SPOT_SAMPLES 80
+/// The PVE wizard keeps at least this far from a foe it throws a fireball at, so the blast does not catch it too
+#define AMAS_PVE_WIZARD_FIREBALL_SAFE_RANGE 3
+/// How far the PVE wizard looks for its hat or robe when it lost them
+#define AMAS_PVE_WIZARD_REGEAR_RANGE 6
+/// Weight of the space wizard event in the ghost track
+#define AMAS_PVE_WIZARD_EVENT_WEIGHT 3
+
+// Security and the station's anomaly alerts
+/// How long an anomaly alert at a grand rune keeps officers coming
+#define AMAS_ANOMALY_ALERT_TIME (4 MINUTES)
+/// How many officers go to one anomaly alert at once
+#define AMAS_ANOMALY_RESPONDERS 3
+/// How long an officer stays and looks once it reaches an anomaly alert
+#define AMAS_ANOMALY_LOOK_TIME (20 SECONDS)
