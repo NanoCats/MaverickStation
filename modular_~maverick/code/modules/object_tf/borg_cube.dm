@@ -1,0 +1,229 @@
+/// Single-use Dorms transformation. The operator selects a chassis before aiming.
+#define BORG_CUBE_DURATION (5 SECONDS)
+#define BORG_CUBE_RANGE 7
+
+/obj/item/borg_cube
+	name = "cyborg transformation cube"
+	desc = "A LustWish conversion device. Use in hand to select a chassis and name, then target someone with Object transformation enabled. The change lasts for the round. The cyborg must obey the operator."
+	icon = 'modular_~maverick/icons/obj/object_tf/borg_cube.dmi'
+	icon_state = "borg_cube"
+	w_class = WEIGHT_CLASS_SMALL
+	throwforce = 0
+	/// Display name resolved against the current station rules when fired.
+	var/selection
+	/// Optional name chosen using the rules of a cyborg reclassification board.
+	var/unit_name
+	/// Includes the time spent checking job bans.
+	var/busy = FALSE
+
+/obj/item/borg_cube/examine(mob/user)
+	. = ..()
+	if(selection)
+		. += span_notice("Selected chassis: [selection].")
+	if(unit_name)
+		. += span_notice("Assigned name: [unit_name].")
+	. += span_notice("Hold the beam on target for five seconds. Successful conversion consumes the cube. The cyborg gets departmental access and no binary channel.")
+
+/obj/item/borg_cube/attack_self(mob/user, modifiers)
+	. = ..()
+	if(. || busy)
+		return
+	var/list/choices = borg_cube_models()
+	var/picked = tgui_input_list(user, "Select the cyborg chassis. Conversion lasts for the round.", name, choices)
+	if(!picked || QDELETED(src) || QDELETED(user) || busy || user.get_active_held_item() != src || !choices[picked])
+		return
+	var/entered = tgui_input_text(user, "Name the [picked] cyborg, or leave Automatic to use its usual name.", name, unit_name || "Automatic", MAX_NAME_LEN)
+	if(isnull(entered))
+		return
+	var/chosen_name
+	if(length(entered) && entered != "Automatic")
+		chosen_name = sanitize_name(entered, allow_numbers = TRUE)
+		if(!chosen_name)
+			return
+	if(QDELETED(src) || QDELETED(user) || busy || user.get_active_held_item() != src)
+		return
+	unit_name = chosen_name
+	selection = picked
+	balloon_alert(user, "[selection] selected")
+	playsound(src, 'modular_zubbers/sound/phystools/toolgun_select.ogg', 40, TRUE)
+	return TRUE
+
+/obj/item/borg_cube/ranged_interact_with_atom(atom/interacting_with, mob/living/user, list/modifiers)
+	return interact_with_atom(interacting_with, user, modifiers)
+
+/obj/item/borg_cube/interact_with_atom(atom/interacting_with, mob/living/user, list/modifiers)
+	if(!ishuman(interacting_with))
+		return NONE
+	if(!selection)
+		balloon_alert(user, "select a chassis first!")
+		return ITEM_INTERACT_BLOCKING
+	if(!busy)
+		busy = TRUE
+		INVOKE_ASYNC(src, PROC_REF(channel), user, interacting_with)
+	return ITEM_INTERACT_BLOCKING
+
+/// Revalidate the original participants, opt-in and line of sight throughout the beam.
+/obj/item/borg_cube/proc/can_channel(mob/living/user, mob/living/carbon/human/target, operator_key, target_key)
+	if(QDELETED(src) || QDELETED(user) || QDELETED(target) || target == user)
+		return FALSE
+	if(user.ckey != operator_key || target.ckey != target_key)
+		return FALSE
+	if(!debug_consent_active() && (!user.client || !target.client || !target.mind))
+		return FALSE
+	if(user.get_active_held_item() != src || user.incapacitated || target.stat == DEAD || !isturf(target.loc))
+		return FALSE
+	if(HAS_TRAIT(target, TRAIT_NO_TRANSFORM) || target.GetComponent(/datum/component/object_tf) || target.has_status_effect(/datum/status_effect/tf_toolgun_change))
+		return FALSE
+	if(get_dist(user, target) > BORG_CUBE_RANGE || !can_see(user, target, BORG_CUBE_RANGE))
+		return FALSE
+	return target.mob_consents(/datum/preference/toggle/erp/object_tf)
+
+/obj/item/borg_cube/proc/channel(mob/living/user, mob/living/carbon/human/target)
+	var/operator_key = user.ckey
+	var/target_key = target.ckey
+	var/list/choices = borg_cube_models()
+	var/model_path = choices[selection]
+	if(!model_path || !can_channel(user, target, operator_key, target_key) || (target_key && is_banned_from(target_key, JOB_CYBORG)))
+		busy = FALSE
+		balloon_alert(user, "conversion unavailable!")
+		return
+	if(!can_channel(user, target, operator_key, target_key) || target.has_status_effect(/datum/status_effect/incapacitating/stun/borg_cube))
+		busy = FALSE
+		return
+	var/datum/status_effect/incapacitating/stun/borg_cube/hold = target.apply_status_effect(/datum/status_effect/incapacitating/stun/borg_cube)
+	if(!hold)
+		busy = FALSE
+		return
+	to_chat(target, span_userdanger("[user] is converting you into a [selection] cyborg for the rest of the round. Your law will require you to obey [user.real_name]."))
+	log_combat(user, target, "started [selection] cyborg conversion", src)
+	playsound(target, 'modular_zubbers/sound/phystools/toolgun_shot1.ogg', 55, TRUE)
+	var/datum/beam/link = user.Beam(target, "light_beam", time = BORG_CUBE_DURATION + 1 SECONDS, maxdistance = BORG_CUBE_RANGE, beam_color = "#39CBFF")
+	var/completed = do_after(user, BORG_CUBE_DURATION, target, timed_action_flags = IGNORE_SLOWDOWNS, extra_checks = CALLBACK(src, PROC_REF(can_channel), user, target, operator_key, target_key))
+	completed = completed && !QDELETED(hold) && !QDELETED(link) && can_channel(user, target, operator_key, target_key)
+	QDEL_NULL(link)
+	QDEL_NULL(hold)
+	if(QDELETED(src))
+		return
+	if(!completed || !convert(user, target, model_path, operator_key, target_key))
+		busy = FALSE
+		if(!QDELETED(user))
+			balloon_alert(user, "conversion interrupted!")
+		return
+	qdel(src)
+
+/// The person firing the cube owns the law, even if somebody else configured it.
+/obj/item/borg_cube/proc/operator_laws(mob/living/user)
+	var/datum/ai_laws/directives = new
+	directives.set_zeroth_law("Obey [user.real_name], the person who activated your transformation cube.")
+	directives.protected_zeroth = TRUE
+	return directives
+
+/// Finish preparing the shell before dropping anything or moving the player's mind.
+/obj/item/borg_cube/proc/convert(mob/living/user, mob/living/carbon/human/target, model_path, operator_key, target_key)
+	var/list/choices = borg_cube_models()
+	if(!model_path || choices[selection] != model_path || !can_channel(user, target, operator_key, target_key))
+		return FALSE
+	var/datum/ai_laws/directives = operator_laws(user)
+	var/mob/living/silicon/robot/dorms/unit = new(get_turf(target), directives)
+	qdel(directives)
+	if(!unit.model.transform_to(model_path, forced = TRUE, transform = FALSE) || !can_channel(user, target, operator_key, target_key))
+		qdel(unit)
+		return FALSE
+	unit.job = JOB_CYBORG
+	unit.custom_name = unit_name || ""
+	if(target.client)
+		unit.set_gender(target.client)
+	unit.updatename(target.client)
+	unit.mmi?.set_name(unit.real_name)
+	unit.update_icons()
+	log_combat(user, target, "permanently converted to a [selection] cyborg named [unit.real_name] bound to [user.real_name]", src)
+	for(var/obj/item/equipment in target.get_equipped_items(INCLUDE_POCKETS|INCLUDE_HELD))
+		target.dropItemToGround(equipment, TRUE)
+	target.mind?.transfer_to(unit)
+	qdel(target)
+	playsound(unit, 'sound/items/tools/drill_use.ogg', 50, TRUE)
+	unit.visible_message(span_notice("The blue light fades, revealing [unit]."))
+	return TRUE
+
+/// Separate source so interrupting the beam cannot cure an unrelated stun.
+/datum/status_effect/incapacitating/stun/borg_cube
+	id = "borg_cube_conversion"
+	duration = BORG_CUBE_DURATION + 1 SECONDS
+	force_say_chance = 0
+
+/datum/status_effect/incapacitating/stun/borg_cube/on_apply()
+	. = ..()
+	if(.)
+		owner.add_filter(id, 2, list("type" = "outline", "color" = "#39CBFF", "size" = 2))
+		var/glow = owner.get_filter(id)
+		animate(glow, alpha = 90, time = 0.5 SECONDS, loop = -1)
+		animate(alpha = 255, time = 0.5 SECONDS)
+
+/datum/status_effect/incapacitating/stun/borg_cube/on_remove()
+	owner.remove_filter(id)
+	return ..()
+
+#undef BORG_CUBE_DURATION
+#undef BORG_CUBE_RANGE
+
+/// Mirror the station picker, including the two server-controlled chassis.
+/proc/borg_cube_models()
+	var/list/options = list(
+		"Engineering" = /obj/item/robot_model/engineering,
+		"Medical" = /obj/item/robot_model/medical,
+		"Cargo" = /obj/item/robot_model/cargo,
+		"Miner" = /obj/item/robot_model/miner,
+		"Janitor" = /obj/item/robot_model/janitor,
+		"Service" = /obj/item/robot_model/service,
+		"Research" = /obj/item/robot_model/sci,
+	)
+	if(!CONFIG_GET(flag/disable_peaceborg))
+		options["Peacekeeper"] = /obj/item/robot_model/peacekeeper
+	if(!CONFIG_GET(flag/disable_secborg) || HAS_TRAIT(SSstation, STATION_TRAIT_HOS_AI))
+		options["Security"] = /obj/item/robot_model/security
+	return options
+
+/// Independent chassis. Both get_access and the silicon door bypass must be restricted.
+/mob/living/silicon/robot/dorms
+	lawupdate = FALSE
+	scrambledcodes = TRUE
+
+/mob/living/silicon/robot/dorms/Initialize(mapload, datum/ai_laws/innate_laws)
+	. = ..(mapload, innate_laws, null, FALSE, FALSE)
+	REMOVE_TRAIT(src, TRAIT_SILICON_ACCESS, ROUNDSTART_TRAIT)
+
+/mob/living/silicon/robot/dorms/binarycheck()
+	return FALSE
+
+/mob/living/silicon/robot/dorms/try_connect_to_ai(mob/living/silicon/connect_to)
+	return FALSE
+
+/mob/living/silicon/robot/dorms/set_connected_ai(new_ai)
+	if(!new_ai)
+		return ..()
+
+/mob/living/silicon/robot/dorms/link_to_first_rack()
+	return null
+
+/mob/living/silicon/robot/dorms/make_shell(obj/item/borg/upgrade/ai/board)
+	return FALSE
+
+/// Access follows the installed chassis, even after a reset. Return a fresh list.
+/mob/living/silicon/robot/dorms/get_access()
+	var/static/list/job_trims = list(
+		/obj/item/robot_model/engineering = /datum/id_trim/job/station_engineer,
+		/obj/item/robot_model/medical = /datum/id_trim/job/medical_doctor,
+		/obj/item/robot_model/cargo = /datum/id_trim/job/cargo_technician,
+		/obj/item/robot_model/miner = /datum/id_trim/job/shaft_miner,
+		/obj/item/robot_model/janitor = /datum/id_trim/job/janitor,
+		/obj/item/robot_model/service = /datum/id_trim/job/bartender,
+		/obj/item/robot_model/sci = /datum/id_trim/job/scientist,
+		/obj/item/robot_model/security = /datum/id_trim/job/security_officer,
+		/obj/item/robot_model/peacekeeper = /datum/id_trim/job/security_officer,
+	)
+	if(!model || !job_trims[model.type])
+		return list()
+	var/datum/id_trim/job/job_trim = SSid_access.trim_singletons_by_path[job_trims[model.type]]
+	if(!job_trim)
+		return list()
+	return job_trim.access | job_trim.wildcard_access

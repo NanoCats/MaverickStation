@@ -14,6 +14,14 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-27 playtest | Snapshot 94, Dorms cyborg cube
+Done: Added three single-use contraband cubes to the Dorms vendor. Use in hand to choose a station chassis and optional name. The five-second beam checks Object transformation throughout. The converted cyborg obeys the operator and has job access, no binary and no station AI link. The preference explains that Safe Word cannot undo this conversion.
+Checked: BYOND 516.1694 test build, zero errors and four warnings. All five focused tests passed on runtimestation_minimal with reduced Rust worker counts. Map icons unchanged. Include order and grep lint passed. Rebuilt dark option C from prison_cube with the 20-frame occupied positronic brain lights. All 206 visible pixels recolored per frame, mean absolute RGB channel difference 62.8, 64 animated positions, unchanged alpha.
+Not checked: Two connected players, the live vendor and the preference UI.
+Decisions: Seven-tile range. Use Bartender access for Service and Security Officer access for Peacekeeper. Interrupted attempts leave the cube intact. LustWish chassis deferred.
+Waiting on: Nothing.
+Next: Try a custom name and interrupt the beam once before completing it. Check department doors, binary and the operator law on a connected client.
+
 ## 2026-12-27 playtest | Haydee Assault and Ninja skins
 Done: Syndicate Assault A, Ninja Assault C with the existing energy katana in hand, plain hands for Ninja Medical and Saboteur. Visual only. Extended the generator and roster tests.
 Checked: All four facings against the selected previews. Syndicate Assault changes 749 pixels, Ninja Assault 385 and Ninja support 307. Mean absolute RGB channel changes on edited pixels are 41, 58 and 52 respectively. DMI metadata and all cover pixels preserved.

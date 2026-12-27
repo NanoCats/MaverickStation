@@ -41,3 +41,72 @@
 	victim.AddComponent(/datum/component/object_tf, shape)
 	var/examined = jointext(shape.examine(onlooker), "\n")
 	TEST_ASSERT(!findtext(examined, "Unit Test Secret Name"), "Examining the object named the person inside")
+
+/// A normal station chassis must not give the Dorms unit AI access or binary chat.
+/datum/unit_test/borg_cube_access
+
+/datum/unit_test/borg_cube_access/Run()
+	var/obj/item/borg_cube/cube = allocate(/obj/item/borg_cube)
+	var/mob/living/carbon/human/consistent/operator_mob = allocate(/mob/living/carbon/human/consistent)
+	operator_mob.real_name = "Cube Operator"
+	var/datum/ai_laws/directives = cube.operator_laws(operator_mob)
+	var/mob/living/silicon/robot/dorms/unit = allocate(/mob/living/silicon/robot/dorms, run_loc_floor_bottom_left, directives)
+	qdel(directives)
+	TEST_ASSERT(unit.laws.protected_zeroth && findtext(unit.laws.zeroth, operator_mob.real_name), "Missing protected operator law.")
+	TEST_ASSERT(!unit.connected_ai && !unit.lawupdate && !unit.try_connect_to_ai(null), "Unexpected AI link.")
+	TEST_ASSERT(!unit.binarycheck(), "Dorms cyborg has binary chat.")
+	TEST_ASSERT(!HAS_SILICON_ACCESS(unit), "Dorms cyborg has the silicon access override.")
+	TEST_ASSERT(!length(unit.get_access()), "Unconfigured chassis has access.")
+	var/list/choices = borg_cube_models()
+	TEST_ASSERT_EQUAL(choices["Engineering"], /obj/item/robot_model/engineering, "Missing engineering option.")
+	for(var/choice in choices)
+		TEST_ASSERT(!(choices[choice] in list(/obj/item/robot_model/syndicate, /obj/item/robot_model/ninja, /obj/item/robot_model/centcom)), "Special chassis offered.")
+	for(var/model_path in list(/obj/item/robot_model/engineering, /obj/item/robot_model/medical))
+		var/obj/item/robot_model/installed = unit.model.transform_to(model_path, forced = TRUE, transform = FALSE)
+		TEST_ASSERT_NOTNULL(installed, "Unable to install [model_path].")
+		var/trim_path = model_path == /obj/item/robot_model/engineering ? /datum/id_trim/job/station_engineer : /datum/id_trim/job/medical_doctor
+		var/datum/id_trim/job/job_trim = SSid_access.trim_singletons_by_path[trim_path]
+		var/list/expected = job_trim.access | job_trim.wildcard_access
+		var/list/actual = unit.get_access()
+		TEST_ASSERT(length(expected) && !length(actual ^ expected), "Access does not match [trim_path].")
+		actual.Cut()
+		TEST_ASSERT(length(unit.get_access()), "Access list was shared by reference.")
+		TEST_ASSERT(!HAS_SILICON_ACCESS(unit) && !unit.binarycheck(), "A chassis change granted privileges.")
+
+/datum/unit_test/borg_cube_interruption
+
+/datum/unit_test/borg_cube_interruption/Run()
+	var/obj/item/borg_cube/cube = allocate(/obj/item/borg_cube)
+	var/mob/living/carbon/human/consistent/user = allocate(/mob/living/carbon/human/consistent)
+	var/mob/living/carbon/human/consistent/target = allocate(/mob/living/carbon/human/consistent)
+	user.put_in_hands(cube)
+	TEST_ASSERT(!cube.can_channel(user, target, null, null), "A clientless player cannot opt in without debug consent.")
+	var/datum/status_effect/incapacitating/stun/borg_cube/hold = target.apply_status_effect(/datum/status_effect/incapacitating/stun/borg_cube)
+	TEST_ASSERT_NOTNULL(hold, "Beam stun failed.")
+	TEST_ASSERT(HAS_TRAIT(target, TRAIT_IMMOBILIZED) && target.get_filter(hold.id), "Missing stun or glow.")
+	var/filter_name = hold.id
+	qdel(hold)
+	TEST_ASSERT(!HAS_TRAIT(target, TRAIT_IMMOBILIZED) && !target.get_filter(filter_name), "Stun or glow remained after interruption.")
+
+/datum/unit_test/borg_cube_conversion
+
+/datum/unit_test/borg_cube_conversion/Run()
+	var/obj/item/borg_cube/cube = allocate(/obj/item/borg_cube)
+	var/mob/living/carbon/human/consistent/user = allocate(/mob/living/carbon/human/consistent)
+	var/mob/living/carbon/human/consistent/target = allocate(/mob/living/carbon/human/consistent)
+	user.put_in_hands(cube)
+	cube.selection = "Medical"
+	cube.unit_name = "Helper 42"
+	var/was_debugging = GLOB.debugging_enabled
+	var/was_consent = GLOB.maverick_debug_consent
+	GLOB.debugging_enabled = TRUE
+	GLOB.maverick_debug_consent = TRUE
+	cube.channel(user, target)
+	GLOB.maverick_debug_consent = was_consent
+	GLOB.debugging_enabled = was_debugging
+	var/mob/living/silicon/robot/dorms/unit = locate() in run_loc_floor_bottom_left
+	TEST_ASSERT_NOTNULL(unit, "No cyborg after conversion.")
+	TEST_ASSERT(QDELETED(cube) && QDELETED(target), "Successful conversion must consume the cube and replace the target.")
+	TEST_ASSERT_EQUAL(unit.real_name, "Helper 42", "Custom cyborg name lost.")
+	TEST_ASSERT_EQUAL(unit.model.type, /obj/item/robot_model/medical, "Wrong chassis.")
+	qdel(unit)
