@@ -3,6 +3,7 @@
 
 /// Skins removed from every cyborg model. Second round (Otie to C9-T7O) added Dec 27 2026.
 GLOBAL_LIST_INIT(maverick_culled_borg_skins, list(
+	"Blade",
 	"Borgi",
 	"C9-T7O",
 	"DarkHound",
@@ -23,6 +24,15 @@ GLOBAL_LIST_INIT(maverick_culled_borg_skins, list(
 	"Xenoborg",
 ))
 
+/// Sprite families removed from every model, with every paintjob and renamed copy of them.
+/// Matched against each skin's name, icon state and icon file. Third round, Dec 27 2026.
+GLOBAL_LIST_INIT(maverick_culled_borg_skin_families, list(
+	"alina",
+	"raptor",
+	"skiff",
+	"wyvern",
+))
+
 /// Skins kept only on the models listed against them
 GLOBAL_LIST_INIT(maverick_model_only_borg_skins, list(
 	"Zoomba" = list(/obj/item/robot_model/janitor),
@@ -33,6 +43,13 @@ GLOBAL_LIST_INIT(maverick_model_only_borg_skins, list(
 	if(!islist(borg_skins))
 		return
 	borg_skins -= GLOB.maverick_culled_borg_skins
+	for(var/skin in borg_skins.Copy())
+		var/list/details = borg_skins[skin]
+		var/search_text = LOWER_TEXT("[skin] [details?[SKIN_ICON_STATE]] [details?[SKIN_ICON]]")
+		for(var/family in GLOB.maverick_culled_borg_skin_families)
+			if(findtext(search_text, family))
+				borg_skins -= skin
+				break
 	for(var/skin in GLOB.maverick_model_only_borg_skins)
 		if(!(skin in borg_skins))
 			continue
@@ -46,7 +63,19 @@ GLOBAL_LIST_INIT(maverick_model_only_borg_skins, list(
 
 /obj/item/robot_model/be_transformed_to(obj/item/robot_model/old_model, forced = FALSE)
 	maverick_trim_skins()
-	return ..()
+	. = ..()
+	if(. && istype(old_model, /obj/item/robot_model/syndicate/kiltborg) && !istype(src, /obj/item/robot_model/syndicate/kiltborg))
+		maverick_undo_highlander()
+
+/// The Highlander model breaks the third module slot, drops max health to 50 and glues on its beret. Leaving it undoes all three.
+/obj/item/robot_model/proc/maverick_undo_highlander()
+	if(!istype(robot))
+		return
+	robot.repair_cyborg_slot(3)
+	robot.maxHealth = initial(robot.maxHealth)
+	robot.updatehealth()
+	if(robot.hat)
+		REMOVE_TRAIT(robot.hat, TRAIT_NODROP, HIGHLANDER_TRAIT)
 
 /obj/item/borg_shapeshifter/set_disguise_vars(obj/item/robot_model/disguise_model, mob/living/silicon/robot/cyborg)
 	disguise_model?.maverick_trim_skins()
@@ -79,6 +108,10 @@ GLOBAL_LIST_INIT(maverick_model_only_borg_skins, list(
 /obj/item/robot_model/centcom/Initialize(mapload)
 	. = ..()
 	maverick_add_haydee('modular_~maverick/code/modules/silicons/borgs/sprites/haydee_centcom.dmi')
+	// The hardlight paper plane is the crossbow's ammunition. Held as a module it can only unfold, so the emag list drops it.
+	for(var/obj/item/paperplane/plane in emag_modules)
+		emag_modules -= plane
+		qdel(plane)
 
 /obj/item/robot_model/clown/Initialize(mapload)
 	. = ..()
@@ -87,38 +120,3 @@ GLOBAL_LIST_INIT(maverick_model_only_borg_skins, list(
 /obj/item/robot_model/tarkon/Initialize(mapload)
 	. = ..()
 	maverick_add_haydee('modular_~maverick/code/modules/silicons/borgs/sprites/haydee_tarkon.dmi')
-
-// Playtest helper: on a local test server, a cyborg played by an admin or from localhost gets a button to reset its own model
-// and try other chassis skins. Needs MAVERICK_LOCAL_DEBUG, so live servers never offer it.
-
-/mob/living/silicon/robot/Login()
-	. = ..()
-	if(!client || !CONFIG_GET(flag/maverick_local_debug))
-		return
-	if(!check_rights_for(client, R_ADMIN) && !(CONFIG_GET(flag/enable_localhost_rank) && client.is_localhost()))
-		return
-	maverick_grant_reset_chassis()
-
-/// Gives this cyborg the playtest button that resets its model
-/mob/living/silicon/robot/proc/maverick_grant_reset_chassis()
-	if(locate(/datum/action/innate/maverick_playtest_reset_chassis) in actions)
-		return
-	var/datum/action/innate/maverick_playtest_reset_chassis/reset_button = new(src)
-	reset_button.Grant(src)
-
-/datum/action/innate/maverick_playtest_reset_chassis
-	name = "Playtest: Reset Chassis"
-	desc = "Local test servers only. Resets your model so you can pick a model and skin again."
-	button_icon = 'icons/mob/actions/actions_silicon.dmi'
-	button_icon_state = "pai_chassis"
-
-/datum/action/innate/maverick_playtest_reset_chassis/Activate()
-	var/mob/living/silicon/robot/cyborg = owner
-	if(!istype(cyborg) || !cyborg.client)
-		return
-	if(tgui_alert(cyborg, "Reset your model? Held and stored items drop to the floor.", name, list("Reset", "Cancel")) != "Reset")
-		return
-	if(QDELETED(cyborg) || !cyborg.model)
-		return
-	cyborg.ResetModel()
-	to_chat(cyborg, span_notice("Model reset. Use the model button to pick a model and skin."))
