@@ -28,6 +28,9 @@
 	if(amas_explosion_is_accident(epicenter, explosion_cause))
 		log_game("AMAS: did not send security to an accidental explosion at [AREACOORD(epicenter)] ([explosion_cause || "no cause"]).")
 		return
+	// Still record all damage for Engineering. Ignore minor blasts and unattributed chain reactions.
+	if(!explosion_cause || isturf(explosion_cause) || (devastation_range < 1 && heavy_impact_range < 2))
+		return
 	INVOKE_ASYNC(src, PROC_REF(answer_explosion), epicenter)
 
 /datum/controller/subsystem/amas/proc/on_station_alarm(datum/source, datum/alarm_handler/handler, alarm_type, area/where, z_level, obj/machinery/camera/camera)

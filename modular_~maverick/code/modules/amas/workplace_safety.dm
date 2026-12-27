@@ -170,6 +170,8 @@
 /// The hazards this unit works through right now: what its job always puts up with, and more for a life at stake
 /datum/amas_brain/proc/current_hazard_tolerance()
 	. = hazard_tolerance
+	if(iscyborg(body) && istype(src, /datum/amas_brain/engineering) && !body.on_fire)
+		. |= AMAS_HAZARD_FIRE
 	switch(medical_urgency())
 		if(AMAS_URGENCY_REVIVABLE)
 			. |= AMAS_HAZARD_WILDLIFE
@@ -178,6 +180,8 @@
 
 /// How close dangerous wildlife may come before the unit gets away from it. A medic with someone dying in front of it stays until it is right there.
 /datum/amas_brain/proc/danger_flee_range()
+	if(istype(src, /datum/amas_brain/mining) || istype(src, /datum/amas_brain/security))
+		return 2
 	return medical_urgency() == AMAS_URGENCY_CRITICAL ? AMAS_URGENT_FLEE_RANGE : AMAS_DANGER_FLEE_RANGE
 
 /// How many times a piece of work drove this unit off lately

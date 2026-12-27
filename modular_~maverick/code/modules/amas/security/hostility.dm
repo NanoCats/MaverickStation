@@ -338,7 +338,8 @@
 /datum/amas_brain/proc/should_fight_back(mob/living/threat)
 	if(!body.Adjacent(threat) || world.time - last_hit_at > AMAS_FIGHT_BACK_WINDOW)
 		return FALSE
-	if(threat.stat != STABLE || body.health / max(body.maxHealth, 1) < AMAS_FIGHT_BACK_HEALTH)
+	var/trained = istype(src, /datum/amas_brain/mining) || istype(src, /datum/amas_brain/security)
+	if(threat.stat != STABLE || body.health / max(body.maxHealth, 1) < (trained ? AMAS_RETREAT_HEALTH : AMAS_FIGHT_BACK_HEALTH))
 		return FALSE
 	// A cyborg with nothing to swing gets away instead
 	return fight_back_weapon(take = FALSE) != FALSE

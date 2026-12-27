@@ -141,7 +141,7 @@
 /datum/amas_brain/mining/proc/is_prey(mob/living/creature)
 	if(creature.stat == DEAD || !amas_is_wildlife(creature) || !is_mining_level(body.z))
 		return FALSE
-	if(!creature.has_faction(FACTION_MINING) || istype(creature, /mob/living/simple_animal/hostile/megafauna))
+	if(istype(creature, /mob/living/basic/raptor) || !creature.has_faction(FACTION_MINING) || istype(creature, /mob/living/simple_animal/hostile/megafauna))
 		return FALSE
 	return get_dist(body, creature) <= AMAS_MINER_HUNT_RANGE
 
@@ -256,10 +256,8 @@
 	if(!amas_fauna_can_hurt(threat))
 		return FALSE
 	var/hurt = body.health < body.maxHealth * AMAS_MINER_STAND_HEALTH
-	if(distance <= AMAS_MINER_BACKOFF_RANGE && amas_fauna_melee(threat) >= AMAS_MINER_HEAVY_HITTER)
+	if(distance <= AMAS_MINER_BACKOFF_RANGE && ((hurt && (!fired || distance <= 1)) || istype(threat, /mob/living/basic/raptor) || amas_fauna_melee(threat) >= AMAS_MINER_HEAVY_HITTER))
 		return TRUE
-	if(distance <= AMAS_MINER_BACKOFF_RANGE && !fired)
-		return hurt
 	// Shot at from further than we can shoot back: close in, unless we are hurt
 	if(distance > AMAS_MINER_FIRE_RANGE && hit_us_just_now(threat))
 		return hurt
@@ -556,6 +554,10 @@
 	var/satchel_full = FALSE
 	/// Why we are heading home, logged once
 	var/return_reason
+	/// The miner being recovered. Shuttle movement can break the pull link.
+	var/datum/weakref/rescue_ref
+	var/turf/robotics_floor
+	var/next_rescue_check = 0
 	/// What we last logged while travelling, so waiting is logged once
 	var/last_travel_note
 	/// When we started holding the shuttle for another miner on their way to it, or 0
@@ -594,7 +596,7 @@
 		return "Need repairs before departure"
 	var/datum/amas_brain/mining/miner = src
 	if(istype(miner) && world.time < miner.next_trip_at)
-		return "Retrying in [DisplayTimeText(miner.next_trip_at - world.time)] after [miner.last_return_reason || "last trip"]"
+		return "Retrying in [DisplayTimeText(miner.next_trip_at - world.time)] after finding no accessible rock"
 	return null
 
 /datum/amas_brain/mining/go_home()
@@ -637,6 +639,8 @@
 	var/datum/amas_brain/mining/miner = brain
 	if(istype(miner))
 		miner.digging_at = null
+	if(worker?.pulling && worker.pulling == rescue_ref?.resolve())
+		worker.stop_pulling()
 
 /// A dig stops the moment anything hits us
 /datum/amas_task/mining_trip/can_keep_working()
@@ -695,7 +699,12 @@
 	var/fired = FALSE
 	if(distance <= AMAS_MINER_FIRE_RANGE)
 		fired = miner.shoot_at(threat)
+	// Keep firing on the way home. Never walk back off a shuttle to kite or chase.
 	if(leg != TRIP_MINING)
+		if(leg == TRIP_INBOUND && !(get_area(miner.body) in amas_mining_shuttle()?.shuttle_areas) && miner.should_back_off_from(threat, distance, fired))
+			var/turf/escape = miner.find_retreat_spot(threat)
+			if(escape)
+				set_travel(escape, TRAVEL_BOARD, null, "Evading [threat] on the way home")
 		return
 	work_time = 0
 	var/should_back_off = miner.should_back_off_from(threat, distance, fired)
@@ -755,6 +764,11 @@
 		brain.note_progress("Arrived at the lavaland outpost")
 	if(leg == TRIP_MINING)
 		var/reason = get_return_reason()
+		if(iscyborg(brain.body) && (!reason || reason == "satchel full" || reason == "shift on lavaland over") && !amas_evac_called() && !amas_storm_on_level(brain.body.z))
+			if(fetch_miner())
+				return
+			if(brain.body.pulling && brain.body.pulling == rescue_ref?.resolve())
+				reason = "recovering a fallen miner"
 		if(isnull(reason) && shelter_from_storm())
 			return
 		// A tendril's chest comes home with us, and we head home the moment we have it in tow
@@ -801,10 +815,22 @@
 		var/datum/amas_brain/mining/miner = brain
 		if(istype(miner))
 			miner.digging_at = null
-			if(reason == "damaged" || reason == "no rock left in reach of the outpost")
+			if(reason == "no rock left in reach of the outpost")
 				miner.next_trip_at = world.time + AMAS_MINER_TRIP_COOLDOWN
+			else
+				miner.next_trip_at = 0
 		leg = TRIP_INBOUND
 	if(leg == TRIP_INBOUND)
+		var/mob/living/silicon/robot/casualty = rescue_ref?.resolve()
+		if(casualty && casualty.stat != DEAD)
+			if(brain.body.pulling == casualty)
+				brain.body.stop_pulling()
+			rescue_ref = null
+		else if(casualty && brain.body.pulling != casualty)
+			if(!brain.body.pulling && !casualty.pulledby && isturf(casualty.loc) && brain.body.Adjacent(casualty))
+				brain.body.start_pulling(casualty)
+			if(brain.body.pulling != casualty)
+				rescue_ref = null
 		if(!travel_toward(AMAS_MINING_HOME_DOCK))
 			if(isnull(target) && is_mining_level(brain.body.z))
 				// No console or shuttle we can use right now. Wait by the dock rather than wander off, and try again each tick.
@@ -812,6 +838,15 @@
 				if(outpost?.z == brain.body.z)
 					set_travel(get_turf(outpost), TRAVEL_WAIT, null, "Waiting at the outpost dock for a ride home")
 			return
+		if(rescue_ref && casualty && brain.body.pulling == casualty)
+			if(!robotics_floor)
+				robotics_floor = find_robotics_floor()
+			if(robotics_floor && brain.is_reachable(robotics_floor) && !amas_in_robotics(casualty))
+				set_travel(robotics_floor, TRAVEL_DISEMBARK, null, "Returning [casualty] to Robotics")
+				return
+			brain.body.stop_pulling()
+			brain.log_activity("Left [casualty] for repairs in [get_area_name(casualty, TRUE)].")
+			rescue_ref = null
 		brain.log_activity("Back on the station with [brain.get_ore_load()] ore.")
 		brain.note_progress("Back on the station with [brain.get_ore_load()] ore")
 		var/datum/amas_brain/mining/miner = brain
@@ -1060,13 +1095,13 @@
 	// On a vent tap the team stays till it is done, unless a miner is badly hurt or nearly flat
 	var/datum/amas_vent_operation/operation = SSamas.vent_operation_on(body.z)
 	var/on_vent = operation && (brain in operation.team)
-	if(!on_vent && (satchel_full || brain.get_ore_load() >= AMAS_MINER_LOAD))
-		return "satchel full"
 	var/charge = brain.get_charge_percent()
 	if(!isnull(charge) && charge < (on_vent ? AMAS_VENT_RETURN_CHARGE : AMAS_MINER_RETURN_CHARGE))
 		return "cell at [charge]%"
 	if(body.health < body.maxHealth * (on_vent ? AMAS_VENT_RETURN_HEALTH : AMAS_MINER_RETURN_HEALTH))
 		return "damaged"
+	if(!on_vent && (satchel_full || brain.get_ore_load() >= AMAS_MINER_LOAD))
+		return "satchel full"
 	if(!on_vent && world.time - arrived_at > AMAS_MINER_TRIP_TIME)
 		return "shift on lavaland over"
 	if(amas_evac_called())
@@ -1119,6 +1154,61 @@
 			worker.start_pulling(chest)
 			worker.visible_message(span_notice("[worker] hauls [chest] aboard."))
 			return
+
+/// Check nearby AMAS miners at a bounded cadence. Do not race another rescuer or enter a fight.
+/datum/amas_task/mining_trip/proc/fetch_miner()
+	var/datum/amas_brain/mining/miner = brain
+	if(!istype(miner) || miner.body.pulling)
+		return FALSE
+	var/mob/living/silicon/robot/fallen = rescue_ref?.resolve()
+	if(!fallen && world.time < next_rescue_check)
+		return FALSE
+	next_rescue_check = world.time + 5 SECONDS
+	if(miner.closest_threat())
+		rescue_ref = null
+		return FALSE
+	var/best = AMAS_MINER_RANGE + 1
+	fallen = null
+	for(var/mob/living/silicon/robot/unit as anything in SSamas.units)
+		if(unit.z != miner.body.z || unit.stat != DEAD || unit.pulledby || unit.buckled || !isturf(unit.loc) || !istype(unit.model, /obj/item/robot_model/miner))
+			continue
+		var/distance = get_dist(miner.body, unit)
+		if(distance >= best || !amas_can_reboot(unit) || !miner.is_reachable(unit) || !amas_turf_is_safe(get_turf(unit), miner.body))
+			continue
+		var/unsafe = FALSE
+		for(var/mob/living/beast in oview(AMAS_MINER_FIRE_RANGE, unit))
+			if(amas_is_wildlife(beast) && beast.stat != DEAD && amas_fauna_can_hurt(beast))
+				unsafe = TRUE
+				break
+		if(unsafe)
+			continue
+		best = distance
+		fallen = unit
+	if(!fallen)
+		rescue_ref = null
+		return FALSE
+	rescue_ref = WEAKREF(fallen)
+	vent_role = null
+	target = fallen
+	work_time = 0
+	brain.set_doing("Recovering [fallen] for Robotics")
+	return TRUE
+
+/// Aim one tile inside the room so the trailing chassis clears the doorway.
+/datum/amas_task/mining_trip/proc/find_robotics_floor()
+	for(var/area/station/science/robotics/room in GLOB.areas)
+		if(!amas_in_robotics(room))
+			continue
+		for(var/turf/open/floor/spot in room.get_turfs_by_zlevel(brain.body.z))
+			if(spot.is_blocked_turf() || !brain.is_reachable(spot) || !amas_turf_is_safe(spot, brain.body))
+				continue
+			var/interior = TRUE
+			for(var/turf/open/near in RANGE_TURFS(1, spot))
+				if(get_area(near) != room || (locate(/obj/machinery/door) in near))
+					interior = FALSE
+					break
+			if(interior)
+				return spot
 
 /// Takes a tendril's chest in tow, to drag back to the station
 /datum/amas_task/mining_trip/proc/take_chest(mob/living/worker, obj/structure/closet/crate/necropolis/chest)
@@ -1188,6 +1278,16 @@
 
 /datum/amas_task/mining_trip/do_job(mob/living/worker)
 	if(leg == TRIP_MINING)
+		if(iscyborg(target) && target == rescue_ref?.resolve())
+			var/mob/living/silicon/robot/fallen = target
+			if(fallen.stat == DEAD && !fallen.pulledby && !worker.pulling && worker.Adjacent(fallen))
+				worker.start_pulling(fallen)
+				if(worker.pulling != fallen)
+					brain.skip_until[REF(fallen)] = world.time + 1 MINUTES
+					rescue_ref = null
+				else
+					brain.log_activity("Taking [fallen] home for repairs.")
+			return
 		if(vent_role)
 			vent_job(worker)
 			return
@@ -1209,6 +1309,13 @@
 				brain.skip_until[REF(target)] = world.time + 20 SECONDS
 				brain.log_activity("Could not step [travel_action == TRAVEL_DISEMBARK ? "off the shuttle" : "aboard"] at [AREACOORD(target)], trying another spot.")
 		if(TRAVEL_SEND)
+			var/mob/living/silicon/robot/fallen = rescue_ref?.resolve()
+			var/obj/docking_port/mobile/shuttle = amas_mining_shuttle()
+			if(fallen && worker.pulling == fallen && shuttle && !(get_area(fallen) in shuttle.shuttle_areas))
+				for(var/turf/open/seat in orange(1, worker))
+					if((get_area(seat) in shuttle.shuttle_areas) && amas_turf_is_safe(seat, worker) && worker.Move(seat, get_dir(worker, seat)))
+						break
+				return
 			pull_chest_aboard(worker)
 			var/obj/machinery/computer/shuttle/console = target
 			var/result = console.send_shuttle(send_to, worker)

@@ -189,3 +189,30 @@
 	var/obj/machinery/computer/shuttle/mining/boxed = allocate(/obj/machinery/computer/shuttle/mining, nook)
 	TEST_ASSERT(!brain.can_work_from_open_side(boxed), "A console in a small sealed room counted as open to the station.")
 	qdel(brain)
+
+/datum/unit_test/amas_miner_rescue
+
+/datum/unit_test/amas_miner_rescue/Run()
+	var/datum/amas_brain/mining/miner = amas_test_mining_unit(run_loc_floor_bottom_left)
+	var/mob/living/silicon/robot/unit = miner.body
+	var/turf/near = get_step(unit, EAST)
+	var/mob/living/silicon/robot/fallen = allocate(/mob/living/silicon/robot/model/miner, near)
+	SSamas.register_unit(fallen, null)
+	var/datum/amas_task/mining_trip/trip = new(miner)
+	trip.leg = 2 // TRIP_MINING is local to mining.dm
+	TEST_ASSERT(!trip.fetch_miner(), "A working miner was marked for recovery.")
+	fallen.death()
+	trip.next_rescue_check = 0
+	TEST_ASSERT(trip.fetch_miner() && trip.target == fallen, "A recoverable miner was left behind.")
+	trip.do_job(unit)
+	TEST_ASSERT_EQUAL(unit.pulling, fallen, "Mining borg failed to take its partner in tow.")
+	trip.on_end(unit)
+	TEST_ASSERT_NULL(unit.pulling, "Interrupted rescue left a miner attached.")
+	var/mob/living/basic/raptor/red/beast = allocate(/mob/living/basic/raptor/red, near)
+	TEST_ASSERT(!miner.is_prey(beast), "The miner hunts unprovoked raptors.")
+	miner.grudges[WEAKREF(beast)] = world.time
+	TEST_ASSERT(miner.is_threat(beast), "The miner ignored a raptor that hit it.")
+	TEST_ASSERT(miner.should_back_off_from(beast, 1, TRUE), "Miner stayed in beak range while firing.")
+	TEST_ASSERT(!trip.fetch_miner(), "The miner went to recover a body during an attack.")
+	qdel(trip)
+	qdel(miner)
