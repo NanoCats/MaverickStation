@@ -11038,6 +11038,7 @@
 #include "modular_~maverick\code\modules\station_traits\trait_gear_pref.dm"
 #include "modular_~maverick\code\modules\storyteller\amas_population.dm"
 #include "modular_~maverick\code\modules\storyteller\untether_population.dm"
+#include "modular_~maverick\code\modules\storyteller\smart_reactive\advisory.dm"
 #include "modular_~maverick\code\modules\storyteller\smart_reactive\combat_pref.dm"
 #include "modular_~maverick\code\modules\storyteller\smart_reactive\combat_record.dm"
 #include "modular_~maverick\code\modules\storyteller\smart_reactive\director.dm"

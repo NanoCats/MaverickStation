@@ -29,6 +29,15 @@ GLOBAL_DATUM_INIT(smart_reactive_panel, /datum/smart_reactive_panel, new)
 		return data
 	data["intensity"] = round(director.intensity(), 0.01)
 	data["admin_intensity"] = director.admin_intensity
+	data["intensity_max"] = SMART_REACTIVE_INTENSITY_MAX
+	data["intensity_preset"] = director.intensity_preset()
+	var/list/presets = list()
+	var/list/preset_values = SMART_REACTIVE_INTENSITY_PRESETS
+	for(var/preset in preset_values)
+		presets += list(list("name" = preset, "value" = preset_values[preset]))
+	data["intensity_presets"] = presets
+	data["queued_threats"] = director.queued_threats()
+	data["advisory"] = director.advisory
 	data["target"] = director.target
 	data["gap"] = director.reading ? director.gap() : 0
 	data["reading"] = director.reading?.panel_data()
@@ -84,13 +93,20 @@ GLOBAL_DATUM_INIT(smart_reactive_panel, /datum/smart_reactive_panel, new)
 			message_admins("[key_name_admin(user)] made Smart Reactive assess the station now[bought ? ", and it picked [bought.name]" : ""].")
 			return TRUE
 		if("set_intensity")
-			var/value = text2num(params["value"])
-			if(isnull(value))
+			var/old_intensity = director.admin_intensity
+			if(isnull(director.set_admin_intensity(params["value"])))
 				return
-			director.admin_intensity = clamp(round(value, 0.05), 0, 3)
-			director.note("[user.ckey] set the admin intensity to [director.admin_intensity].")
-			log_admin("[key_name(user)] set the Smart Reactive admin intensity to [director.admin_intensity].")
-			message_admins("[key_name_admin(user)] set the Smart Reactive admin intensity to [director.admin_intensity].")
+			if(director.admin_intensity == old_intensity)
+				return TRUE
+			var/preset = director.intensity_preset()
+			var/setting = "[director.admin_intensity][preset ? " ([preset])" : ""]"
+			director.note("[user.ckey] set the admin intensity to [setting]. New target [director.target].")
+			log_admin("[key_name(user)] set the Smart Reactive admin intensity to [setting].")
+			message_admins("[key_name_admin(user)] set the Smart Reactive admin intensity to [setting].")
+			var/queued = director.queued_threats()
+			if(!director.admin_intensity && queued)
+				// Zero stops new threats. What is already scheduled still fires unless an admin cancels it.
+				message_admins("Smart Reactive will pick no new threats, but [queued] already scheduled [queued == 1 ? "pick still fires" : "picks still fire"]. Cancel them from their schedule messages or the event panel if you want a quiet shift.")
 			return TRUE
 
 ADMIN_VERB(smart_reactive_panel, R_ADMIN, "Smart Reactive Panel", "Shows what the Smart Reactive event director measured and what it plans next.", ADMIN_CATEGORY_EVENTS)
