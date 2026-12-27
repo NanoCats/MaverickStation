@@ -51,16 +51,53 @@
 		return "the airlock is welded shut"
 	if(requester.invisibility || requester.alpha <= 50 || !isturf(requester.loc) || isnull(amas_camera_on(requester)))
 		return "you are not on camera"
-	var/leaving_department = amas_door_leads_out(get_area(requester), get_area(get_step(door, get_dir(requester, door)))) && !amas_door_holds_prisoners(door)
+	var/leaving_department = amas_door_releases(door, requester)
 	// A trespasser who was told to leave, and is leaving, gets let out. Round 70: a fine for being in cargo, and no way out.
 	if(stars_on(requester) > 1 || (stars_on(requester) == 1 && !leaving_department))
 		return "you are wanted by security"
 	if(!door.allowed(requester))
-		// Someone shut in a department is let out, the way a crew AI would, unless the door keeps prisoners in
-		if(amas_door_leads_out(get_area(requester), get_area(get_step(door, get_dir(requester, door)))) && !amas_door_holds_prisoners(door))
+		// Someone heading out of a restricted area toward the public halls is let out, the way a crew AI would
+		if(leaving_department)
 			return null
 		return door_favor_refusal(door, requester)
 	return null
+
+/**
+ * Whether opening this door lets the requester out of a restricted area toward the public halls. Leadership's
+ * playtest (Dec 27): the core usually refused to let her out of a restricted room into a public one. Before, it only
+ * let people out across a department's outer edge, and never through any door with a security access on it.
+ * Now it lets them out when the far side is public, leaves the department, or is somewhere they can walk on to the
+ * public halls with their own ID. Prisoners stay in: anyone cuffed, held in a cell or the permanent brig, or on the
+ * record as a prisoner or with charges against them, is not let out through a door that keeps prisoners in.
+ */
+/proc/amas_door_releases(obj/machinery/door/airlock/door, mob/living/requester)
+	var/turf/far_side = get_step(door, get_dir(requester, door))
+	var/area/from = get_area(requester)
+	var/area/to_area = get_area(far_side)
+	if(isnull(far_side) || isnull(from) || isnull(to_area) || from == to_area)
+		return FALSE
+	// Walking further in is never being let out
+	if(SSamas.public_areas?[from] && !SSamas.public_areas[to_area])
+		return FALSE
+	if(amas_door_holds_prisoners(door) && amas_may_be_prisoner(requester))
+		return FALSE
+	if(amas_door_leads_to_public(far_side) || amas_door_leads_out(from, to_area))
+		return TRUE
+	// An inner room opening onto its department's own rooms: let out if those rooms lead on out for them
+	return isnull(amas_trapped_exits(requester, far_side))
+
+/// Whether someone could be a prisoner the brig means to keep: cuffed, in a cell or the permanent brig, charged, or on the record as one
+/proc/amas_may_be_prisoner(mob/living/person)
+	var/mob/living/carbon/held = person
+	if(istype(held) && held.handcuffed)
+		return TRUE
+	if(is_type_in_list(get_area(person), list(/area/station/security/prison, /area/station/security/holding_cell, /area/station/security/interrogation, /area/station/security/execution)))
+		return TRUE
+	var/datum/amas_wanted/entry = SSamas.find_wanted(person)
+	if(entry && (entry.stars > 0 || entry.jailed))
+		return TRUE
+	var/datum/record/crew/record = find_record(person.real_name)
+	return record?.wanted_status == WANTED_PRISONER
 
 /// Accesses on a door that keeps people in, not out: the core never opens one of these for someone without the ID, from either side
 /datum/amas_globals/var/list/door_prisoner_access = list(

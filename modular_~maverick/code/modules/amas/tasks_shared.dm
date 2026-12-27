@@ -6,6 +6,9 @@
 		return FALSE
 	if(istype(checked, /area/station/maintenance) || istype(checked, /area/station/solars) || istype(checked, /area/station/ai))
 		return FALSE
+	// The supermatter chamber and its waste line are nobody's to tidy. Snapshot 81: a janitor cyborg went in to mop.
+	if(istype(checked, /area/station/engineering/supermatter) && !istype(checked, /area/station/engineering/supermatter/room))
+		return FALSE
 	return TRUE
 
 /// The department a job works for, by name

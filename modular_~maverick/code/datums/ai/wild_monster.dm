@@ -51,7 +51,19 @@
 	for(var/obj/thing in into)
 		if(thing.density && !thing.CanPass(pawn, back))
 			return FALSE
+	// A grille with live power under it shocks whatever goes through. Snapshot 81: the voidwalker kept slipping into
+	// electrified windows.
+	if(amas_live_grille(into))
+		return FALSE
 	return TRUE
+
+/// Whether a turf has a grille with a live power cable under it, which shocks anyone who passes
+/proc/amas_live_grille(turf/spot)
+	var/obj/structure/grille/grille = locate() in spot
+	if(isnull(grille) || !grille.anchored || grille.broken || spot.overfloor_placed)
+		return FALSE
+	var/obj/structure/cable/cable = spot.get_cable_node()
+	return cable?.powernet?.avail > 0
 
 /**
  * Walks the turfs the monster can pass, nearest first, from a start turf, and returns the first that the check accepts,

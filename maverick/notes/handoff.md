@@ -14,6 +14,13 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-27 claude/project-thread-g8uq73 (playtest snapshot 89) Core lets you out, PR 174, snapshot 81 notes
+Done: the core opens a restricted room's door toward the public halls (prisoners stay in). PRs 174 and 180 merged in for the build. Cyborgs come to Robotics; the roboticist only goes out to a dead one, never on a shuttle or into a room it could not leave. amas_trapped_exits starts the public area walk when nothing has (it never started in soaks, so nobody was ever "trapped"). The core opens non-cell secure windoors (amas_is_cell_door). Observe menu: core has the AI icon, unassigned units get a display_job (post, dispatch job or cyborg model) for colour and sorting, AI antagonists (PVE brains and wild monsters) list under antagonists. amas_clear_shot knows the loaded shot's PASSGLASS/PASSGRILLE. Voidwalker prowls toward the nearest person and avoids live grilles. Supermatter chamber is not a kept area. Botanists farm their own bay before the public garden.
+Checked: AMAS, storyteller and smart_reactive suites on runtimestation_minimal (344, then the snapshot 80 file again after fixes). Delta probe: an AMAS roboticist in Delta's Security Medical is shut in behind the Security Infirmary windoor (only exit), and check_trapped now returns TRUE there. Soak 10 before these fixes: 1 of 30 stuck (that roboticist), 1 TG conveyor runtime.
+Not checked: the orbit menu in a browser; voidwalker behaviour in a live round; what made the snapshot 81 voidwalker sit by a downed crewmate (needs her round logs).
+Found: conveyor_movement.dm:35 null.dir runtime during the soak, upstream code, not chased.
+Decisions: laser note was cut off mid-sentence, built the obvious part only. Haydee borg skins went to a separate task.
+
 ## 2026-12-27 playtest | Haydee role palettes
 Done: Security and BlueSec B, Ninja B for both models, Cargo C with Medical hands, CentCom B and Clown A with Medical hands, plus Tarkon with Medical hands in palette C. Existing upstream sheets are unchanged. Standard unchanged.
 Checked: Compared four directions, decoded each DMI after writing and verified all three cover states against curverobot_syndie. Each palette changes 680 pixels except Cargo, Clown and Tarkon, which each change 896 including 88 alpha changes around the hands. Extended borg_skin_roster.

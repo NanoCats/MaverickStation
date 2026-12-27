@@ -209,6 +209,11 @@
 	if(length(path) || world.time < next_prowl)
 		return
 	next_prowl = world.time + rand(10 SECONDS, 25 SECONDS)
+	// It sees people through walls, so it goes looking for them instead of waiting for someone to come by. Snapshot 81:
+	// the voidwalker drifted where it was and only went for people who came close.
+	var/turf/hunting_ground = hunting_ground(here)
+	if(hunting_ground && go_to(hunting_ground, max_dist = AMAS_VOIDWALKER_HIDE_RANGE * 2))
+		return
 	var/list/spots = list()
 	for(var/turf/spot as anything in RANGE_TURFS(6, here))
 		if(spot == here || !is_space(spot))
@@ -219,6 +224,22 @@
 				break
 	if(length(spots))
 		go_to(pick(spots), max_dist = 8)
+
+/// Space along the hull near the closest person on this level who is out of reach for now, or null
+/datum/ai_controller/basic_controller/wild_monster/voidwalker/proc/hunting_ground(turf/here)
+	var/mob/living/carbon/human/closest
+	var/closest_dist = INFINITY
+	for(var/mob/living/carbon/human/person as anything in GLOB.human_list)
+		if(person.z != here.z || person.stat == DEAD || !isturf(person.loc) || gave_up_on(person) || person.has_trauma_type(/datum/brain_trauma/voided))
+			continue
+		var/dist = get_dist(here, person)
+		if(dist <= AMAS_VOIDWALKER_HUNT_RANGE / 2 || dist >= closest_dist)
+			continue
+		closest = person
+		closest_dist = dist
+	if(isnull(closest))
+		return null
+	return space_near(get_turf(closest), AMAS_VOIDWALKER_HUNT_RANGE)
 
 /datum/ai_controller/basic_controller/wild_monster/voidwalker/proc/hunt(mob/living/carbon/human/prey)
 	var/mob/living/basic/voidwalker/walker = pawn

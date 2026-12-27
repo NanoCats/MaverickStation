@@ -42,11 +42,26 @@
 	return shut
 
 /**
+ * Whether a door holds someone in a cell: a cell or holding windoor, or a secure windoor a cell timer works. A secure
+ * windoor across a brig infirmary's desk is none of these. Snapshot 81: the core would not open the Security Infirmary's
+ * windoor on Delta, so a roboticist stayed shut in there for 15 minutes.
+ */
+/proc/amas_is_cell_door(obj/machinery/door/door)
+	if(!istype(door, /obj/machinery/door/window/brigdoor))
+		return FALSE
+	var/obj/machinery/door/window/brigdoor/secure = door
+	return istype(secure, /obj/machinery/door/window/brigdoor/security/cell) || istype(secure, /obj/machinery/door/window/brigdoor/security/holding) || !isnull(secure.id)
+
+/**
  * Whether someone is shut in: null when they can walk out to a public area, or the space they are in is too big to
  * call a trap. Otherwise the list of doors shut to them on the way out, which can be empty in a room with no door.
  */
-/proc/amas_trapped_exits(mob/living/walker)
-	var/turf/start = get_turf(walker)
+/proc/amas_trapped_exits(mob/living/walker, turf/start_from)
+	var/turf/start = start_from || get_turf(walker)
+	if(isnull(SSamas.public_areas))
+		// The map of public areas is only drawn once something asks. Snapshot 81: nothing had asked yet, so no unit
+		// could ever find itself shut in. Start it now; the next look has it.
+		amas_area_entries(get_area(start))
 	if(isnull(start) || isnull(SSamas.public_areas) || SSamas.public_areas[start.loc])
 		return null
 	var/list/seen = list()
@@ -122,7 +137,7 @@
 	for(var/obj/machinery/door/door as anything in exits)
 		if(QDELETED(door) || door.welded || !door.hasPower() || door.z != unit.z)
 			continue
-		if(istype(door, /obj/machinery/door/window/brigdoor))
+		if(amas_is_cell_door(door))
 			continue
 		var/obj/machinery/door/airlock/airlock = door
 		if(istype(airlock) && (airlock.locked || airlock.seal || airlock.isElectrified() || airlock.aiControlDisabled != AI_WIRE_NORMAL))

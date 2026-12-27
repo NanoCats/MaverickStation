@@ -22,7 +22,8 @@
 /datum/amas_task/recover_body/machine
 
 /datum/amas_task/recover_body/machine/needs_job(mob/living/carbon/human/body)
-	return amas_is_robotic(body) && ..()
+	// Not off a shuttle, which can leave with the roboticist aboard
+	return amas_is_robotic(body) && !istype(get_area(body), /area/shuttle) && ..()
 
 /// Roboticists stay in the Robotics workshop so they are there when a machine is brought in
 /datum/amas_brain/robotics/get_patrol_area_types()
@@ -60,11 +61,8 @@
 /proc/amas_needs_repair(mob/living/machine)
 	if(!istype(machine) || !isturf(machine.loc) || !is_station_level(machine.z))
 		return FALSE
-	// A cyborg is too heavy to haul across the station, so the roboticist fixes it where it lies, the way players do.
 	if(iscyborg(machine))
-		if(machine.stat == DEAD)
-			return amas_can_reboot(machine)
-		return amas_frame_damage(machine) >= AMAS_REPAIR_DAMAGE
+		return amas_cyborg_needs_repair(machine)
 	// A synthetic body is brought to Robotics for the reboot surgery and repairs.
 	if(!ishuman(machine) || !amas_is_robotic(machine) || !amas_in_robotics(machine))
 		return FALSE
@@ -74,6 +72,22 @@
 	if(machine.stat == DEAD)
 		return amas_can_reboot(machine)
 	return amas_frame_damage(machine) >= AMAS_REPAIR_DAMAGE || !isnull(amas_robotic_wound(machine))
+
+/**
+ * Whether a cyborg needs the roboticist. In Robotics: a dented frame or a dead one to reboot. Out on the station a
+ * working cyborg welds its own dents and walks in to Robotics when it needs more, so the roboticist waits for it there.
+ * Only a dead one, which cannot walk in and is too heavy to haul, gets the roboticist going out to it, and never one on a
+ * shuttle that can leave with them both. Snapshot 81: a roboticist chasing cyborgs got shut in the brig, and another
+ * rode a shuttle down to lavaland.
+ */
+/proc/amas_cyborg_needs_repair(mob/living/silicon/robot/machine)
+	if(amas_in_robotics(machine))
+		if(machine.stat == DEAD)
+			return amas_can_reboot(machine)
+		return amas_frame_damage(machine) >= AMAS_REPAIR_DAMAGE
+	if(machine.stat != DEAD || istype(get_area(machine), /area/shuttle))
+		return FALSE
+	return amas_can_reboot(machine)
 
 /// Only mechanical wounds on attached robotic limbs. Never erase organic wounds.
 /proc/amas_robotic_wound(mob/living/carbon/patient)
@@ -146,7 +160,12 @@
 	return amas_machines_to_repair()
 
 /datum/amas_task/repair_machine/needs_job(mob/living/candidate)
-	return amas_needs_repair(candidate) && (candidate != brain.body || istype(brain, /datum/amas_brain/robotics))
+	if(!amas_needs_repair(candidate) || (candidate == brain.body && !istype(brain, /datum/amas_brain/robotics)))
+		return FALSE
+	// A dead cyborg out on the station is only worth the walk if we could walk back out again with our own ID
+	if(candidate != brain.body && !amas_in_robotics(candidate) && !isnull(amas_trapped_exits(brain.body, get_turf(candidate))))
+		return FALSE
+	return TRUE
 
 /datum/amas_task/repair_machine/pick_target()
 	if(istype(brain, /datum/amas_brain/robotics) && amas_needs_repair(brain.body) && brain.is_reachable(brain.body))
