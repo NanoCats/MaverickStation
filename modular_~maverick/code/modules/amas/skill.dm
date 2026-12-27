@@ -221,6 +221,27 @@ ADMIN_VERB(amas_combat_skill, R_ADMIN, "AMAS Combat Skill", "Tune how well AMAS 
 	BLACKBOX_LOG_ADMIN_VERB("AMAS Combat Skill")
 
 /**
+ * The pass flags of the shot a person's gun in hand would fire next, like PASSGLASS for a laser. Snapshot 81: units
+ * with laser guns never shot through windows, though their shots would have gone through.
+ */
+/proc/amas_loaded_shot_passes(atom/shooter)
+	var/mob/living/holder = shooter
+	if(!istype(holder))
+		return NONE
+	var/obj/item/gun/gun = holder.get_active_held_item()
+	if(!istype(gun))
+		return NONE
+	var/obj/item/ammo_casing/casing = gun.chambered
+	if(isnull(casing?.loaded_projectile) && istype(gun, /obj/item/gun/energy))
+		var/obj/item/gun/energy/energy_gun = gun
+		casing = energy_gun.ammo_type?[energy_gun.select]
+	var/obj/projectile/shot = casing?.loaded_projectile
+	if(isnull(shot) && casing)
+		shot = casing.projectile_type
+		return initial(shot.pass_flags) & (PASSGLASS | PASSGRILLE)
+	return shot ? shot.pass_flags & (PASSGLASS | PASSGRILLE) : NONE
+
+/**
  * Whether a shot from here would get to the target: nothing solid on the line between, like a wall, a window, a shut
  * door or a rock. Tables and the like let shots over, and people on the line are left to the shooter's own judgement.
  */
@@ -229,6 +250,8 @@ ADMIN_VERB(amas_combat_skill, R_ADMIN, "AMAS Combat Skill", "Tune how well AMAS 
 	var/turf/finish = get_turf(target)
 	if(isnull(start) || isnull(finish) || start.z != finish.z)
 		return FALSE
+	// What the loaded shot flies through: a laser goes through glass and grilles, a bullet does not
+	var/shot_passes = amas_loaded_shot_passes(shooter)
 	var/turf/previous = start
 	for(var/turf/spot as anything in get_line(start, finish))
 		if(spot == start)
@@ -238,10 +261,10 @@ ADMIN_VERB(amas_combat_skill, R_ADMIN, "AMAS Combat Skill", "Tune how well AMAS 
 		var/dir_in = get_dir(previous, spot)
 		// Leaving the tile we came from through a window or a railing on its edge
 		for(var/obj/thing in previous)
-			if((thing.flags_1 & ON_BORDER_1) && thing.density && (thing.dir & dir_in) && !(thing.pass_flags_self & PASSTABLE))
+			if((thing.flags_1 & ON_BORDER_1) && thing.density && (thing.dir & dir_in) && !(thing.pass_flags_self & (PASSTABLE | shot_passes)))
 				return FALSE
 		for(var/obj/thing in spot)
-			if(!thing.density || (thing.pass_flags_self & (PASSTABLE | LETPASSTHROW)))
+			if(!thing.density || (thing.pass_flags_self & (PASSTABLE | LETPASSTHROW | shot_passes)))
 				continue
 			if(thing.flags_1 & ON_BORDER_1)
 				if(thing.dir & REVERSE_DIR(dir_in))

@@ -121,3 +121,77 @@
 	inside.change_area(restricted, hall)
 	SSamas.public_areas = old_public
 	SSamas.ai_core = old_core
+
+/// Snapshot 81: the roboticist chased cyborgs around the station, got shut in the brig and rode a shuttle to lavaland.
+/// A working cyborg comes to Robotics. Only a dead one gets a visit, and never on a shuttle.
+/datum/unit_test/amas_snap80_backup/borgs_come_to_robotics
+
+/datum/unit_test/amas_snap80_backup/borgs_come_to_robotics/Run()
+	var/mob/living/silicon/robot/borg = allocate(/mob/living/silicon/robot, tile(1, 1))
+	borg.adjust_brute_loss(borg.maxHealth * 0.4)
+	TEST_ASSERT(borg.stat != DEAD, "The dented test cyborg died.")
+	TEST_ASSERT(!amas_cyborg_needs_repair(borg), "The roboticist went out to a working cyborg instead of letting it come in.")
+	borg.death()
+	if(!amas_can_reboot(borg))
+		TEST_NOTICE(src, "The test cyborg has no brain to reboot, so the dead cyborg part was not run.")
+		return
+	TEST_ASSERT(amas_cyborg_needs_repair(borg), "A dead cyborg out on the station got no visit from the roboticist.")
+	var/turf/spot = get_turf(borg)
+	var/area/hall = get_area(spot)
+	var/area/shuttle = GLOB.areas_by_type[/area/shuttle/mining] || new /area/shuttle/mining
+	spot.change_area(hall, shuttle)
+	var/needed_on_shuttle = amas_cyborg_needs_repair(borg)
+	spot.change_area(shuttle, hall)
+	TEST_ASSERT(!needed_on_shuttle, "The roboticist went out to a dead cyborg on a shuttle that can leave with it.")
+
+/// Snapshot 81: the core would not open a brig infirmary's secure windoor for a roboticist shut in behind it, as if it
+/// were a cell door.
+/datum/unit_test/amas_snap80_backup/infirmary_windoor
+
+/datum/unit_test/amas_snap80_backup/infirmary_windoor/Run()
+	var/obj/machinery/door/window/brigdoor/desk = allocate(/obj/machinery/door/window/brigdoor, tile(1, 1))
+	TEST_ASSERT(!amas_is_cell_door(desk), "A secure windoor with no cell timer counted as a cell door.")
+	desk.id = "Cell 1"
+	TEST_ASSERT(amas_is_cell_door(desk), "A secure windoor a cell timer works did not count as a cell door.")
+	var/obj/machinery/door/window/brigdoor/security/cell/cell = allocate(/obj/machinery/door/window/brigdoor/security/cell, tile(2, 1))
+	TEST_ASSERT(amas_is_cell_door(cell), "A cell door did not count as a cell door.")
+
+/// Snapshot 81: a janitor cyborg tried to mop the supermatter chamber.
+/datum/unit_test/amas_snap80_backup/no_mopping_the_engine
+
+/datum/unit_test/amas_snap80_backup/no_mopping_the_engine/Run()
+	var/area/chamber = GLOB.areas_by_type[/area/station/engineering/supermatter] || new /area/station/engineering/supermatter
+	var/area/engine_room = GLOB.areas_by_type[/area/station/engineering/supermatter/room] || new /area/station/engineering/supermatter/room
+	TEST_ASSERT(!amas_is_kept_area(chamber), "The supermatter chamber counted as a room to clean.")
+	TEST_ASSERT(amas_is_kept_area(engine_room), "The engine room around the chamber stopped counting as a room to clean.")
+
+/// Snapshot 81: the botanist worked the public garden while its own hydroponics bay had trays.
+/datum/unit_test/amas_snap80_backup/botanist_keeps_to_hydroponics
+
+/datum/unit_test/amas_snap80_backup/botanist_keeps_to_hydroponics/Run()
+	var/obj/machinery/hydroponics/constructable/own_tray = allocate(/obj/machinery/hydroponics/constructable, tile(1, 1))
+	var/obj/machinery/hydroponics/constructable/garden_tray = allocate(/obj/machinery/hydroponics/constructable, tile(3, 1))
+	var/area/hall = get_area(tile(1, 1))
+	var/area/bay = GLOB.areas_by_type[/area/station/service/hydroponics] || new /area/station/service/hydroponics
+	var/area/garden = GLOB.areas_by_type[/area/station/service/hydroponics/garden] || new /area/station/service/hydroponics/garden
+	var/turf/own_spot = tile(1, 1)
+	var/turf/garden_spot = tile(3, 1)
+	own_spot.change_area(hall, bay)
+	garden_spot.change_area(hall, garden)
+	var/list/trays = amas_own_bay_first(list(own_tray, garden_tray))
+	own_spot.change_area(bay, hall)
+	garden_spot.change_area(garden, hall)
+	TEST_ASSERT(own_tray in trays, "The hydroponics bay's own tray was not on the botanists' list.")
+	TEST_ASSERT(!(garden_tray in trays), "The public garden's tray was on the botanists' list while the bay had trays.")
+
+/// Snapshot 81: units with laser guns did not know their shots go through glass.
+/datum/unit_test/amas_snap80_backup/laser_through_glass
+
+/datum/unit_test/amas_snap80_backup/laser_through_glass/Run()
+	var/mob/living/carbon/human/shooter = allocate(/mob/living/carbon/human/consistent, tile(0, 1))
+	var/mob/living/carbon/human/target = allocate(/mob/living/carbon/human/consistent, tile(3, 1))
+	allocate(/obj/structure/window/fulltile, tile(2, 1))
+	TEST_ASSERT(!amas_clear_shot(shooter, target), "An empty-handed shooter saw a clear shot through a window.")
+	var/obj/item/gun/energy/laser/laser = allocate(/obj/item/gun/energy/laser)
+	shooter.put_in_active_hand(laser)
+	TEST_ASSERT(amas_clear_shot(shooter, target), "A laser in hand did not count as shooting through a window.")

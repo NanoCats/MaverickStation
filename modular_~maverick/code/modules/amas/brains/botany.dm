@@ -338,7 +338,18 @@
 	for(var/obj/machinery/hydroponics/tray as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/hydroponics))
 		if((isnull(z) || tray.z == z) && tray.anchored && is_station_level(tray.z) && amas_in_hydroponics(tray) && !amas_tray_abandoned(tray))
 			trays += tray
-	return trays
+	return amas_own_bay_first(trays)
+
+/**
+ * The public garden and the soil out in maintenance are for the crew. A station with its own hydroponics bay farms
+ * there. Snapshot 81: the botanist kept working the public garden and maintenance soil instead of its own trays.
+ */
+/proc/amas_own_bay_first(list/trays)
+	var/list/own = list()
+	for(var/obj/machinery/hydroponics/tray as anything in trays)
+		if(!istype(get_area(tray), /area/station/service/hydroponics/garden))
+			own += tray
+	return length(own) ? own : trays
 
 /proc/amas_tray_empty(obj/machinery/hydroponics/tray)
 	return isnull(tray.myseed) && tray.plant_status == HYDROTRAY_NO_PLANT
