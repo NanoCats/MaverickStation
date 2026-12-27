@@ -14,6 +14,13 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-27 playtest | Haydee Assault and Ninja skins
+Done: Syndicate Assault A, Ninja Assault C with the existing energy katana in hand, plain hands for Ninja Medical and Saboteur. Visual only. Extended the generator and roster tests.
+Checked: All four facings against the selected previews. Syndicate Assault changes 749 pixels, Ninja Assault 385 and Ninja support 307. Mean absolute RGB channel changes on edited pixels are 41, 58 and 52 respectively. DMI metadata and all cover pixels preserved.
+Not checked: BYOND compile and runtime tests. The workspace executor failed to start.
+Decisions: Use the complete right-hand blade rotated around the grip and occlude it behind the body on the far side. Other Syndicate roles keep the upstream sheet.
+Waiting on: Nothing.
+
 ## 2026-12-27 claude/project-thread-g8uq73 (playtest snapshot 89) Core lets you out, PR 174, snapshot 81 notes
 Done: the core opens a restricted room's door toward the public halls (prisoners stay in). PRs 174 and 180 merged in for the build. Cyborgs come to Robotics; the roboticist only goes out to a dead one, never on a shuttle or into a room it could not leave. amas_trapped_exits starts the public area walk when nothing has (it never started in soaks, so nobody was ever "trapped"). The core opens non-cell secure windoors (amas_is_cell_door). Observe menu: core has the AI icon, unassigned units get a display_job (post, dispatch job or cyborg model) for colour and sorting, AI antagonists (PVE brains and wild monsters) list under antagonists. amas_clear_shot knows the loaded shot's PASSGLASS/PASSGRILLE. Voidwalker prowls toward the nearest person and avoids live grilles. Supermatter chamber is not a kept area. Botanists farm their own bay before the public garden.
 Checked: AMAS, storyteller and smart_reactive suites on runtimestation_minimal (344, then the snapshot 80 file again after fixes). Delta probe: an AMAS roboticist in Delta's Security Medical is shut in behind the Security Infirmary windoor (only exit), and check_trapped now returns TRUE there. Soak 10 before these fixes: 1 of 30 stuck (that roboticist), 1 TG conveyor runtime.

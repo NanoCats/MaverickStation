@@ -40,6 +40,8 @@ ADMIN_VERB(borg_panel, R_ADMIN, "Show Borg Panel", ADMIN_VERB_NO_DESCRIPTION, AD
 	var/static/list/not_shown_upgrades = list(/obj/item/borg/upgrade/hypospray)
 	for (var/upgradetype in subtypesof(/obj/item/borg/upgrade)-not_shown_upgrades) //hypospray is a dummy parent for hypospray upgrades
 		var/obj/item/borg/upgrade/upgrade = upgradetype
+		if(initial(upgrade.name) == /obj/item/borg/upgrade::name) // MAVERICK EDIT - hide unnamed parent types, they install nothing
+			continue
 		if (initial(upgrade.model_type) && !is_type_in_list(borg.model, initial(upgrade.model_type))) // Upgrade requires a different model //HEY ASSHOLE, INITIAL DOESNT WORK WITH LISTS
 			continue
 		var/installed = FALSE
