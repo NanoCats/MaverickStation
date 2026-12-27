@@ -6,6 +6,7 @@
 /datum/unit_test/borg_skin_roster/Run()
 	var/list/model_types = list(
 		/obj/item/robot_model/cargo,
+		/obj/item/robot_model/centcom,
 		/obj/item/robot_model/clown,
 		/obj/item/robot_model/engineering,
 		/obj/item/robot_model/janitor,
@@ -20,7 +21,9 @@
 		/obj/item/robot_model/standard,
 	)
 	var/list/needs_haydee = list(
+		/obj/item/robot_model/clown,
 		/obj/item/robot_model/cargo,
+		/obj/item/robot_model/centcom,
 		/obj/item/robot_model/ninja,
 		/obj/item/robot_model/ninja_saboteur,
 		/obj/item/robot_model/security,
@@ -41,4 +44,11 @@
 			TEST_ASSERT(haydee, "[model_type] has no Haydee skin.")
 		if(haydee)
 			TEST_ASSERT(haydee[SKIN_ICON_STATE] in icon_states(haydee[SKIN_ICON]), "[model_type] Haydee points at a missing sprite.")
+		var/list/bluesec = model.borg_skins["Haydee - Bluesec"]
+		if(model_type == /obj/item/robot_model/security)
+			TEST_ASSERT(bluesec, "Security has no BlueSec Haydee skin.")
+			TEST_ASSERT(bluesec[SKIN_ICON] != haydee[SKIN_ICON], "Both security palettes use the same sheet.")
+			TEST_ASSERT(bluesec[SKIN_ICON_STATE] in icon_states(bluesec[SKIN_ICON]), "Missing BlueSec sprite.")
+		else
+			TEST_ASSERT(!bluesec, "[model_type] unexpectedly offers BlueSec Haydee.")
 		qdel(model)

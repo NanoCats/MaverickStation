@@ -14,6 +14,14 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-27 playtest | Haydee role palettes
+Done: Security and BlueSec B, Ninja B for both models, Cargo C with Medical hands, CentCom B and Clown A. Existing upstream sheets are unchanged. Standard unchanged.
+Checked: Compared four directions, decoded each DMI after writing and verified all three cover states against curverobot_syndie. Each palette changes 680 pixels except Cargo, which changes 896 including 88 alpha changes around the hands. Extended borg_skin_roster.
+Not checked: BYOND build, unit tests and in-game selection. Cloud executor failed to start. The generator logic ran with a substitute PNG codec.
+Decisions: Keep HaydeeSecClassic as the state name on separate sheets. Regenerate with tools/maverick/haydee.cjs.
+Waiting on: Tarkon palette.
+Next: Check the skin menu and maintenance cover in game.
+
 ## 2026-12-27 playtest | Snapshot 84, borg skin roster (PR #182, Duet)
 Done: modular_~maverick/code/modules/mob/silicon/borg_skin_roster.dm. Leadership's Dec 22 cull list (Hound, Darkhound, Drake, Borgi, Vale, F3-LINE, Myomer, Dragon (her "goodra"), Xenoborg) is trimmed from borg_skins in be_transformed_to and the borg chameleon's set_disguise_vars. Zoomba is janitor only. Security gets Haydee from Bubber's HaydeeSecClassic sheet. Localhost cyborgs get a "Playtest: Reset Chassis" action when MAVERICK_LOCAL_DEBUG is on. Unit test borg_skin_roster.
 Checked: dreamchecker 0 diagnostics on master and playtest, include order, check_grep. No local BYOND here (byond.com blocked), so compile and tests rely on CI.
