@@ -195,3 +195,13 @@
 	var/obj/item/gun/energy/laser/laser = allocate(/obj/item/gun/energy/laser)
 	shooter.put_in_active_hand(laser)
 	TEST_ASSERT(amas_clear_shot(shooter, target), "A laser in hand did not count as shooting through a window.")
+
+/// Soak 11: an officer spent 40 shots on a hunter spider in its webs. Webs on the line mean closing in instead.
+/datum/unit_test/amas_snap80_backup/webs_catch_shots
+
+/datum/unit_test/amas_snap80_backup/webs_catch_shots/Run()
+	var/mob/living/carbon/human/shooter = allocate(/mob/living/carbon/human/consistent, tile(0, 1))
+	var/mob/living/carbon/human/target = allocate(/mob/living/carbon/human/consistent, tile(3, 1))
+	TEST_ASSERT(!amas_webs_on_shot(shooter, target), "An open line counted as having webs on it.")
+	allocate(/obj/structure/spider/stickyweb, tile(3, 1))
+	TEST_ASSERT(amas_webs_on_shot(shooter, target), "A web under the target did not count as catching the shot.")

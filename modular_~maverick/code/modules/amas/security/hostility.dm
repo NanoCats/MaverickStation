@@ -655,14 +655,33 @@
 		for(var/obj/machinery/door/door in spot)
 			if(door.density)
 				return FALSE
+	// Webs catch most shots. Close in and use the baton instead.
+	if(amas_webs_on_shot(worker, creature))
+		return FALSE
 	if(officer.shoot_at(creature, TRUE))
 		attacks++
+	return FALSE
+
+/**
+ * Whether spider webs lie on the line of a shot, the target's own tile included. A web stops most bullets and beams
+ * that fly into it. Soak 11: an officer spent 40 shots on a hunter spider sitting in its webs and walked away, and the
+ * engineers it kept from the maintenance SMES left the station on 6 of 188 APCs.
+ */
+/proc/amas_webs_on_shot(atom/shooter, atom/target)
+	var/turf/start = get_turf(shooter)
+	for(var/turf/spot as anything in get_line(start, get_turf(target)))
+		if(spot != start && (locate(/obj/structure/spider/stickyweb) in spot))
+			return TRUE
 	return FALSE
 
 /datum/amas_task/cull_wildlife/do_job(mob/living/worker)
 	var/datum/amas_brain/security/officer = brain
 	if(amas_is_swarm_pest(target))
 		if(officer.strike(target) || officer.fight_back_at(target))
+			attacks++
+		return
+	if(amas_webs_on_shot(worker, target))
+		if(officer.strike(target) || officer.shoot_at(target, TRUE))
 			attacks++
 		return
 	if(officer.shoot_at(target, TRUE) || officer.strike(target))
