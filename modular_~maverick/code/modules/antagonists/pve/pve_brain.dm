@@ -186,6 +186,10 @@
 		return shoot_with(gun, foe, "(PVE [name])")
 	return attack_when_ready(foe, CALLBACK(src, PROC_REF(punch_now), WEAKREF(foe)))
 
+/// Whether we can attack this foe from where we stand. A gun for most; a wizard has its spells.
+/datum/amas_brain/pve/proc/has_ranged_attack(mob/living/foe)
+	return !isnull(ready_gun())
+
 /// The hardest hitting thing we carry that is not a gun. Subtypes with a better idea (an arm blade) override this.
 /datum/amas_brain/pve/proc/melee_weapon()
 	var/obj/item/best
@@ -239,7 +243,7 @@ GLOBAL_LIST_EMPTY(amas_pve_brains)
 	if(get_dist(worker, foe) <= 1)
 		return FALSE
 	var/datum/amas_brain/pve/hostile = brain
-	if(!(foe in view(AMAS_WITNESS_RANGE, worker)) || !amas_clear_shot(worker, foe) || isnull(hostile.ready_gun()))
+	if(!(foe in view(AMAS_WITNESS_RANGE, worker)) || !amas_clear_shot(worker, foe) || !hostile.has_ranged_attack(foe))
 		return FALSE
 	hostile.stop_moving()
 	hostile.attack_foe(foe)

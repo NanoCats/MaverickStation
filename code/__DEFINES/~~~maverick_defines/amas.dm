@@ -1132,3 +1132,35 @@
 #define AMAS_BACKUP_CALL_COOLDOWN (1 MINUTES)
 /// How often a give-up away from where we stand makes us look at whether we are shut in
 #define AMAS_TRAPPED_LOOK_INTERVAL (30 SECONDS)
+
+// PVE wizard: the AI-run Space Wizard
+/// How long the PVE wizard looks around the den before it reads its scroll, a range so no two wizards leave at once
+#define AMAS_PVE_WIZARD_DEN_TIME_MIN (30 SECONDS)
+#define AMAS_PVE_WIZARD_DEN_TIME_MAX (90 SECONDS)
+/// How often the PVE wizard looks at its health and the crowd for a defensive spell
+#define AMAS_PVE_WIZARD_SPELL_CHECK (1 SECONDS)
+/// The PVE wizard gets away below a share of its health between these two, rolled once per wizard
+#define AMAS_PVE_WIZARD_FLEE_HEALTH_MIN 0.3
+#define AMAS_PVE_WIZARD_FLEE_HEALTH_MAX 0.55
+/// How long the PVE wizard keeps its head down after getting away, before it goes back to its rituals
+#define AMAS_PVE_WIZARD_LIE_LOW_TIME (45 SECONDS)
+/// Anyone this close to the PVE wizard's rune is getting in its way
+#define AMAS_PVE_WIZARD_RUNE_GUARD_RANGE 3
+/// Farther than this from a ritual area, the PVE wizard teleports there when it can
+#define AMAS_PVE_WIZARD_TELEPORT_DISTANCE 40
+/// How many spots in a ritual area the PVE wizard looks at before it picks where to draw
+#define AMAS_PVE_WIZARD_SPOT_SAMPLES 80
+/// The PVE wizard keeps at least this far from a foe it throws a fireball at, so the blast does not catch it too
+#define AMAS_PVE_WIZARD_FIREBALL_SAFE_RANGE 3
+/// How far the PVE wizard looks for its hat or robe when it lost them
+#define AMAS_PVE_WIZARD_REGEAR_RANGE 6
+/// Weight of the space wizard event in the ghost track
+#define AMAS_PVE_WIZARD_EVENT_WEIGHT 3
+
+// Security and the station's anomaly alerts
+/// How long an anomaly alert at a grand rune keeps officers coming
+#define AMAS_ANOMALY_ALERT_TIME (4 MINUTES)
+/// How many officers go to one anomaly alert at once
+#define AMAS_ANOMALY_RESPONDERS 3
+/// How long an officer stays and looks once it reaches an anomaly alert
+#define AMAS_ANOMALY_LOOK_TIME (20 SECONDS)
