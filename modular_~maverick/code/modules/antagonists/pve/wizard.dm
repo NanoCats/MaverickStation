@@ -73,10 +73,14 @@
 		if(istype(wizard.wear_suit, /obj/item/clothing/suit/wizrobe))
 			robe_ref = WEAKREF(wizard.wear_suit)
 	buy_loadout()
-	if(is_station_level(body.z))
-		departed = TRUE
-	else
+	if(in_den())
 		depart_at = world.time + rand(AMAS_PVE_WIZARD_DEN_TIME_MIN, AMAS_PVE_WIZARD_DEN_TIME_MAX)
+	else
+		departed = TRUE
+
+/// Whether we are still in the Wizard Den
+/datum/amas_brain/pve/wizard/proc/in_den()
+	return istype(get_area(body), /area/centcom/wizard_station)
 
 /// The four loadouts an AI wizard picks from, ten points each, as spellbook entries and how many of each. Each has Knock for doors.
 /proc/amas_pve_wizard_loadouts()
@@ -313,7 +317,7 @@
 
 /// Waits out our time in the den, then reads the scroll for somewhere quiet near our first ritual
 /datum/amas_brain/pve/wizard/proc/think_in_den()
-	if(is_station_level(body.z))
+	if(!in_den())
 		departed = TRUE
 		log_activity("Arrived on the station.")
 		return
@@ -324,7 +328,7 @@
 	if(isnull(area_name) || !read_scroll(area_name))
 		depart_at = world.time + 10 SECONDS
 		return
-	departed = is_station_level(body.z)
+	departed = !in_den()
 	if(departed)
 		log_activity("Teleported to [area_name].")
 		log_game("PVE wizard [key_name(body)] teleported aboard to [area_name] at [AREACOORD(body)].")

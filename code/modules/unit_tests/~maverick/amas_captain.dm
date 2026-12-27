@@ -34,6 +34,9 @@
 /datum/unit_test/amas_disk_held_by_unit
 
 /datum/unit_test/amas_disk_held_by_unit/Run()
+	// Off the station (runtimestation_minimal puts the test room on its own level) the real disk tries to fly home, and that map has no landmark for it
+	if(!is_station_level(run_loc_floor_bottom_left.z))
+		return
 	var/datum/job/captain_job = SSjob.get_job_type(/datum/job/captain)
 	var/mob/living/carbon/human/captain = SSamas.hire_automaton(captain_job, run_loc_floor_bottom_left)
 	var/datum/amas_brain/brain = SSamas.brain_of(captain)
