@@ -14,6 +14,8 @@
 	var/trapped_since = 0
 	/// Whether we already said on the radio that we are shut in, this time
 	var/trapped_called = FALSE
+	/// When a give-up may next make us look at whether we are shut in
+	var/next_trapped_look = 0
 
 /// Whether a door lets this person through right now: it opens for their ID, and it is not bolted or welded shut
 /proc/amas_door_lets_through(obj/machinery/door/door, mob/living/walker)

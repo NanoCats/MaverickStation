@@ -964,10 +964,20 @@
 	if(current_task?.target == target)
 		abandoned_tasks++
 		tasks_abandoned_total++
+		current_task.on_unreachable(body)
 		end_task()
 	give_ups_in_a_row++
 	if(give_ups_in_a_row >= AMAS_STRANDED_GIVE_UPS)
 		become_stranded()
+		return
+	// A give-up somewhere else from inside a closed-off department is a sign we are shut in, even when small jobs
+	// in here keep working and the give-ups never come in a row. Soak 7: a roboticist who went into the brig to
+	// repair an officer stayed shut in Security Medical for 13 minutes, failing its way back to Robotics.
+	if(world.time >= next_trapped_look && get_area(target) != get_area(body))
+		next_trapped_look = world.time + AMAS_TRAPPED_LOOK_INTERVAL
+		if(check_trapped())
+			stop_moving()
+			stranded_until = world.time + AMAS_TRAPPED_RETRY
 
 /datum/amas_brain
 	/// Rooms skipped whole for now, by area, with when that ends
@@ -1236,6 +1246,10 @@
 
 /// Called when the task ends for any reason, done or not
 /datum/amas_task/proc/on_end(mob/living/worker)
+	return
+
+/// Called when we give up on the task because we cannot reach its target, just before it ends
+/datum/amas_task/proc/on_unreachable(mob/living/worker)
 	return
 
 /// Checked all through a timed job. Return FALSE to stop it early.

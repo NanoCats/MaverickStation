@@ -484,6 +484,38 @@
 /datum/amas_brain/security/shove_points()
 	return 1
 
+/datum/amas_brain/security
+	/// When this officer may next call for backup after being attacked
+	var/next_backup_call = 0
+
+/**
+ * An officer someone is really fighting calls for backup straight away, rather than waiting for the suspect's stars
+ * to climb high enough that every officer comes looking. The closest free officer who can reach the spot is sent.
+ */
+/datum/amas_brain/security/handle_attack(mob/living/offender, attack_flags)
+	. = ..()
+	if(QDELETED(body) || QDELETED(offender) || emag_master_ref || world.time < next_backup_call)
+		return
+	if(!is_hostile_to(offender) && SSamas.stars_on(offender) < 2)
+		return
+	call_backup(offender)
+
+/// Sends the closest free officer to us. Returns the brain sent, or null if nobody was free or could reach us.
+/datum/amas_brain/security/proc/call_backup(mob/living/offender)
+	next_backup_call = world.time + AMAS_BACKUP_CALL_COOLDOWN
+	var/turf/here = get_turf(body)
+	var/datum/amas_incident/incident = new(AMAS_INCIDENT_VIOLENCE, here, null)
+	var/datum/amas_brain/partner = amas_find_responder(incident, list(src))
+	if(isnull(partner))
+		qdel(incident)
+		return null
+	partner.give_task(incident.make_task(partner))
+	partner.log_activity("Backing up [body.real_name] in [get_area_name(here, TRUE)].")
+	log_activity("Under attack by [offender]. Called [partner.body.real_name] for backup.")
+	SSamas.security_radio(body, "Officer under attack in [get_area_name(here, TRUE)]! [partner.body.real_name], need backup.")
+	qdel(incident)
+	return partner
+
 /**
  * A player officer who gets shoved shoves back, then grabs whatever fell. An officer does the same once its reflexes
  * catch up. A suspect or someone it is already fighting gets the arrest instead, which is running anyway.

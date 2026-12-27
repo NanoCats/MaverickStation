@@ -423,6 +423,7 @@
 #include "~maverick\amas_snapshot38.dm"
 #include "~maverick\amas_snapshot70.dm"
 #include "~maverick\amas_snapshot74.dm"
+#include "~maverick\amas_snapshot80_backup.dm"
 #include "~maverick\amas_soak.dm"
 #include "~maverick\amas_synth_compat.dm"
 #include "~maverick\amas_threats.dm"

@@ -1077,3 +1077,10 @@
 
 /// How often the rooms behind the station's fire alarms are worked out again
 #define AMAS_FIRE_FAULT_REFRESH (5 SECONDS)
+
+/// How many times a call an officer could not reach is passed to the next officer
+#define AMAS_RESPOND_HANDOFFS 2
+/// How long an officer under attack waits before calling for backup again
+#define AMAS_BACKUP_CALL_COOLDOWN (1 MINUTES)
+/// How often a give-up away from where we stand makes us look at whether we are shut in
+#define AMAS_TRAPPED_LOOK_INTERVAL (30 SECONDS)
