@@ -53,4 +53,7 @@
 			TEST_ASSERT(bluesec[SKIN_ICON_STATE] in icon_states(bluesec[SKIN_ICON]), "Missing BlueSec sprite.")
 		else
 			TEST_ASSERT(!bluesec, "[model_type] unexpectedly offers BlueSec Haydee.")
+		// Delete the extra model's tools while the cyborg still has its own model, so their unequip checks have one to read
+		for(var/obj/item/module in model.basic_modules + model.emag_modules)
+			qdel(module)
 		qdel(model)
