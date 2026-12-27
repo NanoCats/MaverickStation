@@ -45,8 +45,8 @@
  * Whether someone is shut in: null when they can walk out to a public area, or the space they are in is too big to
  * call a trap. Otherwise the list of doors shut to them on the way out, which can be empty in a room with no door.
  */
-/proc/amas_trapped_exits(mob/living/walker)
-	var/turf/start = get_turf(walker)
+/proc/amas_trapped_exits(mob/living/walker, turf/start_from)
+	var/turf/start = start_from || get_turf(walker)
 	if(isnull(start) || isnull(SSamas.public_areas) || SSamas.public_areas[start.loc])
 		return null
 	var/list/seen = list()

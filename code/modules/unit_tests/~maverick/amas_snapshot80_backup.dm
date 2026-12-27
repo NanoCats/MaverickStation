@@ -91,3 +91,33 @@
 		TEST_ASSERT(assistant.trapped_since, "A unit shut in a room gave up on a job elsewhere without noticing it was shut in.")
 	SSamas.public_areas = old_public
 	SSamas.ai_core = old_core
+
+/// The core lets someone out of a restricted room into the public halls (leadership's playtest, Dec 27), but keeps a
+/// cuffed person behind a door that holds prisoners
+/datum/unit_test/amas_snap80_backup/core_lets_out
+
+/datum/unit_test/amas_snap80_backup/core_lets_out/Run()
+	var/obj/machinery/amas_ai_core/old_core = SSamas.ai_core
+	SSamas.ai_core = allocate(/obj/machinery/amas_ai_core, run_loc_floor_top_right)
+	amas_test_reset_wanted()
+	var/turf/inside = tile(1, 1)
+	var/area/hall = get_area(inside)
+	var/area/restricted = GLOB.areas_by_type[/area/station/medical/chemistry] || new /area/station/medical/chemistry
+	inside.change_area(hall, restricted)
+	var/list/old_public = SSamas.public_areas
+	SSamas.public_areas = list()
+	SSamas.public_areas[hall] = TRUE
+	var/obj/machinery/door/airlock/door = allocate(/obj/machinery/door/airlock, tile(2, 1))
+	door.req_access = list(ACCESS_PLUMBING)
+	allocate(/obj/machinery/camera, tile(1, 2))
+	var/mob/living/carbon/human/visitor = amas_test_person(inside, "Shut In Visitor")
+	allocated += visitor
+	TEST_ASSERT(amas_door_releases(door, visitor), "Walking out of a restricted room into a public hall did not count as being let out.")
+	TEST_ASSERT_NULL(SSamas.door_request_refusal(door, visitor), "The core refused to let someone out of a restricted room into a public hall.")
+	// A cuffed person stays behind a door that holds prisoners
+	door.req_access = list(ACCESS_SECURITY)
+	visitor.set_handcuffed(new /obj/item/restraints/handcuffs(visitor))
+	TEST_ASSERT_NOTNULL(SSamas.door_request_refusal(door, visitor), "The core let a cuffed person out through a security door.")
+	inside.change_area(restricted, hall)
+	SSamas.public_areas = old_public
+	SSamas.ai_core = old_core
