@@ -428,6 +428,9 @@
 
 /// One tick of the brain's work, once we know the body can work
 /datum/amas_brain/proc/think()
+	// Still riding a drop pod in: nothing to do until it opens. Work picked from inside one ran on z 0 (soak 9).
+	if(istype(body.loc, /obj/structure/closet/supplypod))
+		return
 	// Growth can catch a stationary worker even if the path was clear when planned.
 	if(SSamas.active_vines && isturf(body.loc) && (locate(/obj/structure/spacevine) in body.loc))
 		if(istype(body.buckled, /obj/structure/spacevine))
