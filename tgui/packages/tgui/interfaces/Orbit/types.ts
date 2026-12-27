@@ -30,6 +30,7 @@ export type Observable = {
   ref: string;
   // Optionals
 } & Partial<{
+  amas_color: string; // MAVERICK EDIT - deployed role in department view
   amas_stats: [string, string][]; // MAVERICK EDIT - AMAS unit stats for the tooltip
   client: BooleanLike;
   extra: string;

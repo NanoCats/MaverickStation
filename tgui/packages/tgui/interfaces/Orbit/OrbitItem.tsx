@@ -22,6 +22,7 @@ export function OrbitItem(props: Props) {
   const { data } = useBackend<OrbitData>();
   const { orbiting } = data;
 
+  const displayColor = getDisplayColor(item, viewMode, color);
   const selected = ref === orbiting?.ref;
   const validIcon = !!icon_state && icon_state !== 'hudunknown';
 
@@ -39,7 +40,8 @@ export function OrbitItem(props: Props) {
         {validIcon && <JobIcon item={item} realNameDisplay={realNameDisplay} />}
 
         <Button
-          color={getDisplayColor(item, viewMode, color)}
+          color={displayColor}
+          textColor={displayColor === '#ffda53' ? '#171717' : undefined}
           pl={validIcon && 0.5}
         >
           <Stack>

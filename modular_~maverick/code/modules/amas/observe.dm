@@ -29,10 +29,27 @@
 			serialized["orbiters"] = orbiter_count
 		serialized += get_living_data(body)
 		add_amas_job_data(serialized, brain.job)
+		amas_role_display(serialized, brain)
 		serialized["amas_stats"] = brain.orbit_stats()
 		amas += list(serialized)
 		unit_refs[REF(body)] = TRUE
-	for(var/tab in list("alive", "dead", "npcs", "deadchat_controlled"))
+	var/obj/machinery/amas_ai_core/core = SSamas.ai_core
+	if(!QDELETED(core))
+		var/status = core.dead ? "Offline" : (core.is_operational ? "Online" : "Unpowered")
+		amas += list(list(
+			"ref" = REF(core),
+			"name" = core.name,
+			"full_name" = core.name,
+			"job" = "AMAS core",
+			"mind_job" = "AMAS core",
+			"health" = round(100 * core.get_integrity_percentage()),
+			"orbiters" = length(core.get_all_orbiters()),
+			"amas_color" = "#008888",
+			"extra" = status,
+			"amas_stats" = list(list("Location", get_area_name(core, TRUE))),
+		))
+		unit_refs[REF(core)] = TRUE
+	for(var/tab in list("alive", "dead", "npcs", "deadchat_controlled", "misc"))
 		var/list/entries = .[tab]
 		for(var/list/entry as anything in entries.Copy())
 			if(unit_refs[entry["ref"]])
@@ -62,3 +79,41 @@
 		stats += list(list("Charge", "[get_charge_percent()]%"))
 	stats += list(list("Task", brief_status()))
 	return stats
+
+/// Use the chassis or deployment kit for display only. Never change actual access or job assignment.
+/datum/orbit_menu/proc/amas_role_display(list/entry, datum/amas_brain/brain)
+	var/datum/id_trim/trim
+	var/color
+	if(iscyborg(brain.body))
+		var/mob/living/silicon/robot/unit = brain.body
+		if(istype(unit.model, /obj/item/robot_model/service))
+			trim = /datum/id_trim/job/bartender
+			color = "#139e38"
+		else if(istype(unit.model, /obj/item/robot_model/peacekeeper))
+			trim = /datum/id_trim/job/security_officer
+			color = "#cd201d"
+		else if(istype(unit.model, /obj/item/robot_model/sci))
+			trim = /datum/id_trim/job/scientist
+			color = "#8749ba"
+	else if(istype(brain, /datum/amas_brain/security/enforcer))
+		var/datum/amas_brain/security/enforcer/responder = brain
+		switch(responder.role)
+			if(AMAS_WAVE_MARSHAL, AMAS_WAVE_SWAT)
+				trim = /datum/id_trim/terragov
+				color = "#ffda53"
+			if(AMAS_WAVE_ERT_LEAD, AMAS_WAVE_ERT_OFFICER)
+				trim = /datum/id_trim/centcom/ert/security
+				color = "#216e89"
+			if(AMAS_WAVE_COMMANDO)
+				trim = /datum/id_trim/centcom/deathsquad
+				color = "#8b2335"
+			else
+				trim = /datum/id_trim/centcom/deathsquad/maxtac
+				color = "#2f62d8"
+	if(!trim)
+		return
+	entry["amas_color"] = color
+	entry["icon"] = trim::sechud_icon
+	entry["icon_state"] = trim::sechud_icon_state
+	entry["mind_icon"] = trim::sechud_icon
+	entry["mind_icon_state"] = trim::sechud_icon_state

@@ -104,6 +104,11 @@ export function getDisplayColor(
     return override ? 'good' : 'grey';
   }
 
+  // MAVERICK EDIT - an autonomous unit can have a mind without a client.
+  if (mode === VIEWMODE.Department && item.amas_color) {
+    return item.amas_color;
+  }
+
   // Players that are AFK
   if ('client' in item && !item.client) {
     return 'grey';

@@ -123,8 +123,7 @@ ADMIN_VERB(amas_control_panel, R_DEBUG, "AMAS Control Panel", "See every AMAS bo
 		)),
 		list("name" = "Combat tuning", "tools" = list(
 			tool_entry(/datum/admin_verb/amas_combat_skill),
-			tool_entry(/datum/admin_verb/amas_combat_telemetry, GLOB.amas.telemetry ? "On" : "Off"),
-			tool_entry(/datum/admin_verb/amas_interaction_telemetry, SSamas.interaction_log_path ? "On" : "Off"),
+			tool_entry(/datum/admin_verb/amas_telemetry, "Combat [GLOB.amas.telemetry ? "on" : "off"], interactions [SSamas.interaction_log_path ? "on" : "off"]"),
 		)),
 		list("name" = "Teaching AMAS", "tools" = list(
 			tool_entry(/datum/admin_verb/amas_record_macro, recording ? "Recording: [recording.title]" : "Not recording"),
@@ -411,8 +410,7 @@ ADMIN_VERB(amas_control_panel, R_DEBUG, "AMAS Control Panel", "See every AMAS bo
 		/datum/admin_verb/amas_track_down_time,
 		/datum/admin_verb/amas_lift_irredeemable,
 		/datum/admin_verb/amas_combat_skill,
-		/datum/admin_verb/amas_combat_telemetry,
-		/datum/admin_verb/amas_interaction_telemetry,
+		/datum/admin_verb/amas_telemetry,
 		/datum/admin_verb/amas_record_macro,
 		/datum/admin_verb/amas_macro_note,
 		/datum/admin_verb/amas_spawn_automaton,
