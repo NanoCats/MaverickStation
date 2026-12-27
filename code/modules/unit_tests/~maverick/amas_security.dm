@@ -548,6 +548,8 @@
 	qdel(guard)
 	task.do_job(unit)
 	var/finished = !device.active && device.wires.is_cut(WIRE_ACTIVATE) && !SSamas.bomb_room
+	// The shell retains its payload reference even after successful defusal.
+	QDEL_NULL(device.payload)
 	SSamas.bomb_room = old_room
 	SSamas.bomb_warning_until = old_until
 	qdel(task)

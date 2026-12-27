@@ -219,8 +219,13 @@
 	// At the home dock the trip still owns the airlock exit. A repair job
 	// cannot route to Robotics from inside a cycling shuttle.
 	var/datum/amas_task/mining_trip/trip = current_task
-	if(istype(trip) && (iscyborg(body.pulling) || (trip.leg == TRIP_INBOUND && (get_area(body) in amas_mining_shuttle()?.shuttle_areas))))
-		return
+	if(istype(trip))
+		if(iscyborg(body.pulling))
+			return
+		if(trip.leg == TRIP_INBOUND)
+			var/obj/docking_port/mobile/shuttle = amas_mining_shuttle()
+			if(shuttle && (get_area(body) in shuttle.shuttle_areas))
+				return
 	if(is_mining_level(body.z) && (istype(current_task, /datum/amas_task/flee) || (istype(current_task, /datum/amas_task/mining_trip) && world.time < last_fight_at + 5 SECONDS)))
 		return
 	return ..()
