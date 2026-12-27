@@ -84,6 +84,10 @@ GLOBAL_LIST_INIT(maverick_model_only_borg_skins, list(
 	. = ..()
 	maverick_add_haydee('modular_~maverick/code/modules/silicons/borgs/sprites/haydee_clown.dmi')
 
+/obj/item/robot_model/tarkon/Initialize(mapload)
+	. = ..()
+	maverick_add_haydee('modular_~maverick/code/modules/silicons/borgs/sprites/haydee_tarkon.dmi')
+
 // Playtest helper: on a local test server, the host's cyborg gets a button to reset its own model and try other chassis skins.
 // Same localhost test as the local debug switch, so remote players never get it.
 

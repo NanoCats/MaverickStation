@@ -26,6 +26,7 @@ function read(name) {
 }
 
 const palettes = {
+  "tarkon": ["383344", "b35e32", "53adff"],
   "security": [
     "525968",
     "e73842",
@@ -60,7 +61,7 @@ const palettes = {
 
 // Medical's hands replace the drill and tools. The side views overlap the hips.
 // Keep the leg shading dark where the original tools obscured the suit.
-function cargoHands(body, medical) {
+function normalHands(body, medical, color) {
     for (let y = 14; y <= 24; y++) {
         for (let x = 0; x < 128; x++) {
             const i = (128 * y + x) * 4
@@ -77,7 +78,7 @@ function cargoHands(body, medical) {
                 const v = Math.round(r * 0.28)
                 body.splice(i, 4, v, v, v, 255)
             } else if (alpha && r > 60) {
-                body.splice(i, 4, ...[220, 137, 55].map(v => Math.round(v * r / 255)), 255)
+                body.splice(i, 4, ...color.map(v => Math.round(v * r / 255)), 255)
             } else {
                 body.splice(i, 4, r, g, b, alpha)
             }
@@ -102,7 +103,7 @@ function recolor(role, source, medical) {
         const zone = eye ? optics : head ? helmet : body
         for (let k = 0; k < 3; k++) pixels[i + k] = Math.min(255, Math.round(zone[k] * shade))
     }
-    if (role === 'cargo') cargoHands(pixels, medical)
+    if (['cargo', 'tarkon', 'clown'].includes(role)) normalHands(pixels, medical, body)
     return pixels
 }
 

@@ -7,6 +7,7 @@
 	var/list/model_types = list(
 		/obj/item/robot_model/cargo,
 		/obj/item/robot_model/centcom,
+		/obj/item/robot_model/tarkon,
 		/obj/item/robot_model/clown,
 		/obj/item/robot_model/engineering,
 		/obj/item/robot_model/janitor,
@@ -24,6 +25,7 @@
 		/obj/item/robot_model/clown,
 		/obj/item/robot_model/cargo,
 		/obj/item/robot_model/centcom,
+		/obj/item/robot_model/tarkon,
 		/obj/item/robot_model/ninja,
 		/obj/item/robot_model/ninja_saboteur,
 		/obj/item/robot_model/security,

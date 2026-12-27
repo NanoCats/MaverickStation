@@ -15,11 +15,11 @@ Next: the next step, if there is one.
 ```
 
 ## 2026-12-27 playtest | Haydee role palettes
-Done: Security and BlueSec B, Ninja B for both models, Cargo C with Medical hands, CentCom B and Clown A. Existing upstream sheets are unchanged. Standard unchanged.
-Checked: Compared four directions, decoded each DMI after writing and verified all three cover states against curverobot_syndie. Each palette changes 680 pixels except Cargo, which changes 896 including 88 alpha changes around the hands. Extended borg_skin_roster.
+Done: Security and BlueSec B, Ninja B for both models, Cargo C with Medical hands, CentCom B and Clown A with Medical hands, plus Tarkon with Medical hands in palette C. Existing upstream sheets are unchanged. Standard unchanged.
+Checked: Compared four directions, decoded each DMI after writing and verified all three cover states against curverobot_syndie. Each palette changes 680 pixels except Cargo, Clown and Tarkon, which each change 896 including 88 alpha changes around the hands. Extended borg_skin_roster.
 Not checked: BYOND build, unit tests and in-game selection. Cloud executor failed to start. The generator logic ran with a substitute PNG codec.
 Decisions: Keep HaydeeSecClassic as the state name on separate sheets. Regenerate with tools/maverick/haydee.cjs.
-Waiting on: Tarkon palette.
+Waiting on: No further palette choices.
 Next: Check the skin menu and maintenance cover in game.
 
 ## 2026-12-27 playtest | Snapshot 84, borg skin roster (PR #182, Duet)
