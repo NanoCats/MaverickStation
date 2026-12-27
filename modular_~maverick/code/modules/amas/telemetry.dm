@@ -1,7 +1,7 @@
 /**
  * Combat telemetry: measures how people fight, so the AMAS skill range can be set from real play.
  *
- * Off by default. Turn it on with MAVERICK_AMAS_COMBAT_TELEMETRY or the "AMAS Combat Telemetry" admin verb.
+ * Configured by MAVERICK_AMAS_COMBAT_TELEMETRY. Toggle in AMAS Telemetry.
  * It follows every player in a body and every AMAS unit, and writes amas_combat.log in the round's log folder:
  * - Reaction time: from a target coming into view (within AMAS_WITNESS_RANGE, the same range AMAS uses) to the first
  *   attack on it. A wait longer than AMAS_TELEMETRY_MAX_REACTION is a choice, not a reaction, and is left out.
@@ -317,21 +317,30 @@
 	var/index = clamp(round(percent / 100 * (length(sorted) - 1)) + 1, 1, length(sorted))
 	return sorted[index]
 
-ADMIN_VERB(amas_combat_telemetry, R_ADMIN, "AMAS Combat Telemetry", "Record how players and AMAS units fight, to tune the AMAS skill range. Shows the numbers so far, or switches it on and off.", ADMIN_CATEGORY_DEBUG)
-	var/list/choices = list(GLOB.amas.telemetry ? "Show the numbers so far" : null, GLOB.amas.telemetry ? "Switch it off" : "Switch it on")
-	list_clear_nulls(choices)
-	var/picked = tgui_input_list(user, "Combat telemetry is [GLOB.amas.telemetry ? "on" : "off"]. It writes amas_combat.log in the round's log folder.", "AMAS Combat Telemetry", choices)
+ADMIN_VERB(amas_telemetry, R_ADMIN, "AMAS Telemetry", "Control combat and interaction logs for this round or review combat statistics.", ADMIN_CATEGORY_DEBUG)
+	var/combat = GLOB.amas.telemetry ? "Stop combat logging" : "Start combat logging"
+	var/interactions = SSamas.interaction_log_path ? "Stop interaction logging" : "Start interaction logging"
+	var/list/options = list(combat, interactions)
+	if(GLOB.amas.telemetry)
+		options += "Show combat statistics"
+	var/picked = tgui_input_list(user, "This round only. Logs are saved in amas_combat.log and amas_interactions.log.", "AMAS Telemetry", options)
+	if(!picked || !check_rights_for(user, R_ADMIN))
+		return
 	switch(picked)
-		if("Switch it on")
+		if("Start combat logging")
 			amas_telemetry_start()
-		if("Switch it off")
+		if("Stop combat logging")
 			amas_telemetry_stop()
-		if("Show the numbers so far")
+		if("Start interaction logging")
+			SSamas.start_interaction_log()
+		if("Stop interaction logging")
+			SSamas.stop_interaction_log()
+		if("Show combat statistics")
 			var/list/lines = GLOB.amas.telemetry?.summary_lines()
 			to_chat(user, boxed_message("<b>AMAS combat telemetry</b><br>[length(lines) ? jointext(lines, "<br>") : "Nobody has fought yet."]"))
 			return
 		else
 			return
-	log_admin("[key_name(user)] switched AMAS combat telemetry [GLOB.amas.telemetry ? "on" : "off"].")
-	message_admins("[key_name_admin(user)] switched AMAS combat telemetry [GLOB.amas.telemetry ? "on" : "off"].")
-	BLACKBOX_LOG_ADMIN_VERB("AMAS Combat Telemetry")
+	log_admin("[key_name(user)] selected [picked] in AMAS Telemetry.")
+	message_admins("[key_name_admin(user)] selected [picked] in AMAS Telemetry.")
+	BLACKBOX_LOG_ADMIN_VERB("AMAS Telemetry")

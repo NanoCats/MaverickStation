@@ -14,6 +14,7 @@
 		/datum/amas_task/recore_protean,
 		/datum/amas_task/repair_machine,
 		/datum/amas_task/recover_body/machine,
+		/datum/amas_task/fit_borg,
 		/datum/amas_task/patrol,
 	)
 

@@ -220,7 +220,7 @@
 	SSamas.fire_alarm_resets -= room
 	SSamas.fire_alarm_retry_at -= room
 	SSamas.note_fire_alarm_reset(room)
-	TEST_ASSERT(!(SSamas.fire_alarm_retry_at[room] > world.time), "The first reset already held the room back.")
+	TEST_ASSERT(SSamas.fire_alarm_retry_at[room] > world.time, "Another unit could immediately reset the same room.")
 	SSamas.note_fire_alarm_reset(room)
 	var/first_wait = SSamas.fire_alarm_retry_at[room] - world.time
 	TEST_ASSERT(first_wait > 0, "A fire alarm tripping again right after a reset did not hold the next reset back.")
@@ -440,6 +440,8 @@
 	var/old_type = space_side.type
 	space_side.ChangeTurf(/turf/open/space)
 	LAZYOR(room.active_firelocks, firelock)
+	TEST_ASSERT(amas_open_breach(room, space_side.z), "A hole outside a recorded blast zone went unnoticed.")
+	TEST_ASSERT(!amas_tripped_firelocks_clear(room), "An active firelock facing space was safe to reset.")
 	var/list/sides = amas_fire_fault_sides(room)
 	TEST_ASSERT(length(sides), "A tripped firelock facing space traced to no fault.")
 	TEST_ASSERT(SSamas.fire_fault_unfixable(room, null), "A trip facing only space was not left alone.")
@@ -476,7 +478,7 @@
 	var/was = SSamas.meteor_shields_authorized
 	SSamas.meteor_shields_authorized = FALSE
 	if(isnull(amas_shield_goal()))
-		TEST_ASSERT(!amas_shields_wanted(), "Shield satellites were wanted with no goal and no meteors.")
+		TEST_ASSERT(!amas_shields_wanted(0), "Shield satellites were wanted with no goal and no meteors.")
 	SSamas.meteor_shields_authorized = TRUE
 	TEST_ASSERT(amas_shields_wanted(), "Severe meteors did not get shield satellites wanted.")
 	SSamas.meteor_shields_authorized = was
@@ -488,3 +490,8 @@
 	allocated += scientist.body
 	scientist.paused = TRUE
 	TEST_ASSERT_EQUAL(scientist.upgrade_spot(refinery), refinery, "A station machine was not upgraded where it stands.")
+	var/obj/item/storage/part_replacer/ordinary = allocate(/obj/item/storage/part_replacer, scientist.body)
+	var/obj/item/storage/part_replacer/bluespace/remote = allocate(/obj/item/storage/part_replacer/bluespace, scientist.body)
+	TEST_ASSERT_EQUAL(scientist.part_replacer(), remote, "The ordinary RPED hid the bluespace one and caused repeated printing.")
+	qdel(remote)
+	TEST_ASSERT_EQUAL(scientist.part_replacer(), ordinary, "The scientist lost access to the remaining RPED.")

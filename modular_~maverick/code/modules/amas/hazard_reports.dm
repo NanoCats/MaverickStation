@@ -44,6 +44,10 @@
 	return ..()
 
 /// Whether the report still needs someone: not cleared and not lapsed
+/// The key an officer who could not reach this report skips it under
+/datum/amas_hazard_report/proc/skip_key()
+	return "hazard_report:[REF(src)]"
+
 /datum/amas_hazard_report/proc/is_open()
 	return state != AMAS_HAZARD_REPORT_CLEARED
 
@@ -133,6 +137,8 @@
 	for(var/datum/amas_hazard_report/report as anything in SSamas.hazard_reports)
 		if(!report.is_open() || world.time < report.next_look_at || report.last_seen?.z != body.z)
 			continue
+		if(skip_until[report.skip_key()] > world.time)
+			continue // We could not get there last time
 		var/mob/living/officer = report.officer_ref?.resolve()
 		var/datum/amas_brain/other = officer && officer != body ? SSamas.brain_of(officer) : null
 		if(other && (istype(other.current_task, /datum/amas_task/check_hazard_report) || istype(other.current_task, /datum/amas_task/cull_wildlife)))
@@ -170,6 +176,8 @@
 	work_time = 2 SECONDS
 	/// The report we are answering
 	var/datum/amas_hazard_report/report
+	/// Set when we gave up because we could not get there
+	var/route_failed = FALSE
 
 /datum/amas_task/check_hazard_report/Destroy()
 	report = null
@@ -188,7 +196,16 @@
 		return
 	report.officer_ref = null
 	report.state = AMAS_HAZARD_REPORT_UNRESOLVED
+	// Our way there was blocked: that says nothing about the next officer's way, so only we leave it for a while.
+	// Before, the whole report went quiet and a second officer skipped it (snapshot 80 handoff).
+	if(route_failed)
+		brain.skip_until[report.skip_key()] = world.time + AMAS_HAZARD_REPORT_RELOOK
+		SSamas.security_radio(worker, "Can't get through to [get_area_name(report.last_seen, TRUE)]. Report of [report.what] is open for anyone closer.")
+		return
 	report.next_look_at = world.time + AMAS_HAZARD_REPORT_RELOOK
+
+/datum/amas_task/check_hazard_report/on_unreachable(mob/living/worker)
+	route_failed = TRUE
 
 /datum/amas_task/check_hazard_report/describe()
 	return "checking a report of [report?.what || "a creature"] in [get_area_name(target, TRUE)]"

@@ -16,7 +16,6 @@
 	task_types = list(
 		/datum/amas_task/recharge,
 		/datum/amas_task/scan_machine,
-		/datum/amas_task/fit_borg,
 		/datum/amas_task/upgrade_machine,
 		/datum/amas_task/patrol,
 	)
@@ -26,7 +25,8 @@
 	if(iscyborg(body))
 		var/mob/living/silicon/robot/unit = body
 		return locate(/obj/item/storage/part_replacer) in unit.model?.modules
-	return locate(/obj/item/storage/part_replacer) in body.get_all_contents()
+	var/list/carried = body.get_all_contents()
+	return (locate(/obj/item/storage/part_replacer/bluespace) in carried) || (locate(/obj/item/storage/part_replacer) in carried)
 
 /datum/controller/subsystem/amas
 	/// The best stock part research has unlocked for each kind of part, as base part type to a list of the tier and the design
@@ -121,9 +121,11 @@
 	if(!length(amas_machine_upgrades(candidate)))
 		return FALSE
 	var/atom/spot = brain.upgrade_spot(candidate)
+	if(spot == candidate && !brain.science_field_access(candidate))
+		return FALSE
 	if(isnull(spot))
 		return FALSE
-	return has_parts_for(candidate) || !isnull(amas_parts_lathe(spot, parts_to_print(candidate)))
+	return has_parts_for(candidate) || !isnull(amas_parts_lathe(spot, parts_to_print(candidate), brain))
 
 /datum/amas_task/upgrade_machine/pick_target()
 	// Like the usual pick, except a lavaland machine is judged by the camera console it is worked from
@@ -152,7 +154,7 @@
 		// A lavaland machine is upgraded from a camera console with a bluespace RPED
 		target = work_spot
 		return TRUE
-	var/obj/machinery/rnd/production/lathe = amas_parts_lathe(work_spot, parts_to_print(machine))
+	var/obj/machinery/rnd/production/lathe = amas_parts_lathe(work_spot, parts_to_print(machine), brain)
 	if(isnull(lathe))
 		target = null
 		machine = null
@@ -164,7 +166,12 @@
 /datum/amas_task/upgrade_machine/still_needed()
 	if(QDELETED(machine) || QDELETED(target))
 		return FALSE
-	return printing || length(amas_machine_upgrades(machine))
+	if(printing)
+		return TRUE
+	// Recheck the actual terminal and tool at the end of the timed action too.
+	if(target != machine && brain.upgrade_spot(machine) != target)
+		return FALSE
+	return length(amas_machine_upgrades(machine))
 
 /datum/amas_task/upgrade_machine/claim_key()
 	return machine
@@ -224,9 +231,11 @@
 	var/obj/item/storage/part_replacer/replacer = brain.part_replacer()
 	if(isnull(replacer))
 		return
+	var/list/to_print = parts_to_print(machine)
+	if(!amas_can_print_batch(target, to_print))
+		return
 	recycle_old_parts(replacer)
 	var/printed = 0
-	var/list/to_print = parts_to_print(machine)
 	for(var/datum/design/design as anything in to_print)
 		for(var/i in 1 to to_print[design])
 			if(printed >= AMAS_UPGRADE_PRINT_MAX || !amas_silo_pay(design.materials, "[LOWER_TEXT(design.name)] for an upgrade (Science)", worker))
@@ -268,8 +277,17 @@
 /datum/amas_task/upgrade_machine/brief()
 	return printing ? "Printing parts ([get_area_name(target, TRUE)])" : "Upgrading [machine] ([get_area_name(machine, TRUE)])"
 
+/// The production machine builds this list from its local techweb, build types and departmental permissions.
+/proc/amas_can_print_batch(obj/machinery/rnd/production/lathe, list/batch)
+	if(!istype(lathe) || QDELETED(lathe) || !lathe.is_operational || lathe.panel_open || lathe.busy || !length(batch))
+		return FALSE
+	for(var/datum/design/design as anything in batch)
+		if(!istype(design) || !(design in lathe.cached_designs))
+			return FALSE
+	return TRUE
+
 /// The nearest working protolathe or techfab to a machine, while the silo can pay for the parts it needs
-/proc/amas_parts_lathe(atom/near, list/to_print)
+/proc/amas_parts_lathe(atom/near, list/to_print, datum/amas_brain/worker)
 	if(!length(to_print))
 		return null
 	var/datum/design/design = to_print[1]
@@ -277,7 +295,9 @@
 		return null
 	var/obj/machinery/rnd/production/best
 	for(var/obj/machinery/rnd/production/lathe as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/rnd/production))
-		if(istype(lathe, /obj/machinery/rnd/production/circuit_imprinter) || lathe.z != near.z || (lathe.machine_stat & (BROKEN|NOPOWER)) || lathe.panel_open)
+		if(lathe.z != near.z || !amas_can_print_batch(lathe, to_print))
+			continue
+		if(worker && (!worker.is_reachable(lathe) || !worker.science_field_access(lathe)))
 			continue
 		if(isnull(best) || get_dist(lathe, near) < get_dist(best, near))
 			best = lathe
@@ -309,7 +329,6 @@
 		/datum/amas_task/get_brped,
 		/datum/amas_task/upgrade_machine,
 		/datum/amas_task/scan_machine,
-		/datum/amas_task/fit_borg,
 		/datum/amas_task/patrol,
 	)
 
@@ -402,7 +421,7 @@
 	survey_stock_parts()
 	var/list/plan = choose_research(web, research_demand())
 	if(!plan)
-		research_reason = "No useful upgrade ready for research"
+		research_reason = "No available research ready to purchase"
 		return
 	var/datum/techweb_node/purchase = plan[1]
 	var/goal = plan[2]
@@ -437,6 +456,13 @@
 			goal = node.display_name
 	if(purchase)
 		return list(purchase, goal)
+
+	// Once demand is satisfied, fill out the visible web. Never save up for a blocked optional node.
+	for(var/path in web.available_nodes)
+		var/datum/techweb_node/node = SSresearch.techweb_nodes[path]
+		if(!node || web.researched_nodes[path] || web.hidden_nodes[path] || !web.can_unlock_node(node))
+			continue
+		return list(node, "remaining station research")
 
 /datum/amas_brain/science
 	/// A personal scanner keeps concurrent field studies independent.
@@ -491,8 +517,13 @@
 				machines += machine
 	return machines
 
+/// Optional fieldwork should not call for an escort into restricted rooms.
+/datum/amas_brain/proc/science_field_access(obj/machinery/machine)
+	var/area/room = get_area(machine)
+	return !istype(room, /area/station/maintenance) && (!ishuman(body) || room == get_area(body) || may_enter_area(room))
+
 /datum/amas_task/scan_machine/needs_job(obj/machinery/machine)
-	if(QDELETED(machine) || machine.occupant || (machine.machine_stat & BROKEN) || QDELETED(handler) || !handler.can_select_experiment(study))
+	if(QDELETED(machine) || machine.occupant || (machine.machine_stat & BROKEN) || !brain.science_field_access(machine) || QDELETED(handler) || !handler.can_select_experiment(study))
 		return FALSE
 	// The handheld scanner announces failed part checks. Preselect silently before asking it to scan.
 	var/datum/experiment/scanning/points/machinery_tiered_scan/tiered = study

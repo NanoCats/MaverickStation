@@ -68,6 +68,13 @@
 	guard.current_task = new /datum/amas_task/patrol(guard)
 	TEST_ASSERT(!door.amas_route_access_ok(guard.body), "The core would open a door for a unit that is only walking a patrol.")
 	QDEL_NULL(guard.current_task)
+	guard.current_task = new /datum/amas_task/upgrade_machine(guard)
+	TEST_ASSERT(!door.amas_route_access_ok(guard.body), "A routine part swap routes through a restricted shortcut.")
+	guard.body.forceMove(tile(2, 3))
+	guard.current_task.target = tile(4, 3)
+	TEST_ASSERT(guard.request_route_door(tile(4, 3), tile(3, 3)), "A denied routine crossing kept walking into the door.")
+	TEST_ASSERT(!guard.is_reachable(tile(4, 3)), "A denied task was immediately selectable again.")
+	QDEL_NULL(guard.current_task)
 
 /// The wanted stars sit over the head of a tall, short or lying body, not across its chest
 /datum/unit_test/amas_snap74/star_height

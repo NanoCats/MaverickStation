@@ -33,10 +33,6 @@
 	/// Cosmetic damage tally. A locking case is indestructible, so nothing here is real integrity; it
 	/// exists so the case can complain convincingly and so the lock has something to give way to.
 	var/case_scuffing = 0
-	/// BF-3 workaround. Two spare vars keep the -DUNIT_TESTS build under DreamMaker's 65468 unique variable
-	/// definition limit. Delete both when BYOND 516.1690 is pinned. See claude/Blackflags.md.
-	var/_bf3_spare_a
-	var/_bf3_spare_b
 
 /obj/item/storage/toolbox/guncase/Initialize(mapload)
 	. = ..()

@@ -69,6 +69,7 @@
 		spawn_point.used = TRUE
 		var/obj/machinery/amas_ai_core/core = new(core_turf)
 		ai_core = core
+		SSpoints_of_interest.make_point_of_interest(core)
 		core.announce_online()
 		log_game("AMAS: AI core installed at [AREACOORD(core)].")
 		return

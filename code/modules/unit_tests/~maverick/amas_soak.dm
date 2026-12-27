@@ -53,8 +53,8 @@
 	var/started = world.time
 	var/ends = started + AMAS_SOAK_MINUTES MINUTES
 	// When each mess happens, and what it is
-	var/list/mess_times = list(2 MINUTES, 3 MINUTES, 5 MINUTES, 8 MINUTES, 12 MINUTES)
-	var/list/mess_kinds = list("blast", "killer", "fire", "lights", "blast")
+	var/list/mess_times = list(2 MINUTES, 3 MINUTES, 5 MINUTES, 6 MINUTES, 7 MINUTES, 8 MINUTES, 12 MINUTES)
+	var/list/mess_kinds = list("blast", "killer", "fire", "relief", "breach", "lights", "blast")
 	var/list/mess_log = list()
 	// How security answers a killer on the loose: when the first officer got there, and how many came
 	var/killer_at = 0
@@ -189,6 +189,26 @@
 			soak_killer_entry.add_charge("Murder", AMAS_ASSAULT_STARS_MAX, "soak")
 			soak_killer_entry.seen(killer)
 			return "killer loose at [AREACOORD(spot)]"
+		if("relief")
+			// A relief team on station, so its medics and engineer get a full shift of work to show for
+			// Keep it here for the rest of the soak, as a casualty event that drags on would
+			SSamas.relief_needed_at = world.time + 30 MINUTES
+			SSamas.drop_relief_team("the soak")
+			return "relief team dropped at arrivals"
+		if("breach")
+			// A hole to space in a hallway, behind firelocks, the kind of job the relief engineer could not reach
+			for(var/i in 1 to 50)
+				var/turf/spot = pick(hallway_turfs)
+				var/turf/space
+				for(var/turf/near as anything in RANGE_TURFS(3, spot))
+					if(isspaceturf(near))
+						space = near
+						break
+				if(isnull(space))
+					continue
+				explosion(spot, devastation_range = 1, heavy_impact_range = 2, light_impact_range = 3)
+				return "breach at [AREACOORD(spot)]"
+			return "no hull for a breach"
 		if("fire")
 			var/turf/open/spot = pick(hallway_turfs)
 			spot.atmos_spawn_air("[GAS_PLASMA]=30;[GAS_O2]=30;[TURF_TEMPERATURE(1000)]")

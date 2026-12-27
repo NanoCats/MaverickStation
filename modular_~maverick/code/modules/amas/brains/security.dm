@@ -219,6 +219,8 @@
 
 /// How badly we want someone: their stars, or three for someone who attacked us
 /datum/amas_brain/security/proc/priority_of(mob/living/person)
+	if(skip_until[REF(person)] > world.time && amas_is_subdued(person) && !kill_on_sight(person))
+		return 0
 	// A partner already has hold of them: one officer cuffs and escorts, the rest find other work
 	var/mob/living/custodian = amas_custodian(person)
 	if(custodian && custodian != body)
@@ -421,10 +423,11 @@
 	if(!free_a_hand())
 		return null
 	cuffs = new /obj/item/restraints/handcuffs/cable/zipties(body)
-	if(!body.put_in_hands(cuffs))
-		qdel(cuffs)
-		return null
-	return cuffs
+	for(var/index in body.get_empty_held_indexes())
+		if(body.put_in_hand(cuffs, index))
+			return cuffs
+	qdel(cuffs)
+	return null
 
 /// Officers put their weapons away once things are calm, the way a person holsters after a fight
 /datum/amas_brain/security/check_urgent()
@@ -480,6 +483,38 @@
 /// Pushing an officer around is not a joke: three shoves in a row and it is assault on an officer
 /datum/amas_brain/security/shove_points()
 	return 1
+
+/datum/amas_brain/security
+	/// When this officer may next call for backup after being attacked
+	var/next_backup_call = 0
+
+/**
+ * An officer someone is really fighting calls for backup straight away, rather than waiting for the suspect's stars
+ * to climb high enough that every officer comes looking. The closest free officer who can reach the spot is sent.
+ */
+/datum/amas_brain/security/handle_attack(mob/living/offender, attack_flags)
+	. = ..()
+	if(QDELETED(body) || QDELETED(offender) || emag_master_ref || world.time < next_backup_call)
+		return
+	if(!is_hostile_to(offender) && SSamas.stars_on(offender) < 2)
+		return
+	call_backup(offender)
+
+/// Sends the closest free officer to us. Returns the brain sent, or null if nobody was free or could reach us.
+/datum/amas_brain/security/proc/call_backup(mob/living/offender)
+	next_backup_call = world.time + AMAS_BACKUP_CALL_COOLDOWN
+	var/turf/here = get_turf(body)
+	var/datum/amas_incident/incident = new(AMAS_INCIDENT_VIOLENCE, here, null)
+	var/datum/amas_brain/partner = amas_find_responder(incident, list(src))
+	if(isnull(partner))
+		qdel(incident)
+		return null
+	partner.give_task(incident.make_task(partner))
+	partner.log_activity("Backing up [body.real_name] in [get_area_name(here, TRUE)].")
+	log_activity("Under attack by [offender]. Called [partner.body.real_name] for backup.")
+	SSamas.security_radio(body, "Officer under attack in [get_area_name(here, TRUE)]! [partner.body.real_name], need backup.")
+	qdel(incident)
+	return partner
 
 /**
  * A player officer who gets shoved shoves back, then grabs whatever fell. An officer does the same once its reflexes
@@ -623,6 +658,8 @@
 	var/datum/weakref/cell_timer_ref
 	/// Tries so far at walking the prisoner into the cell, or at walking out of it
 	var/cell_tries = 0
+	/// Consecutive unsuccessful attempts on a subdued suspect.
+	var/cuff_failures = 0
 	/// What the suspect dropped while we were after them, when they have no charges to note it on, as weakrefs
 	var/list/dropped_by_suspect = list()
 
@@ -846,6 +883,7 @@
 				start_escort(worker)
 				return
 			if(!amas_is_subdued(prisoner))
+				cuff_failures = 0
 				stage = ARREST_SUBDUE
 				return
 			// Keep them down with the baton while the cuffs go on, the way a player does it (Aeri, round 70: no pinning)
@@ -915,8 +953,12 @@
 			officer.log_activity("Could not walk out of [timer ? timer.name : "the cell"]. Stepping out.")
 			amas_note("CELL STUCK [amas_note_who(worker)] could not walk out of [amas_note_where(cell_turf)]")
 			worker.forceMove(target)
-	timer?.timer_start()
-	officer.log_activity("Locked [timer ? timer.name : "the cell"].")
+	// The brig may already have started the clock while this officer was delayed.
+	var/datum/amas_wanted/entry = entry_ref?.resolve()
+	if(timer && !timer.timing && !entry?.sentence_started && (!entry_ref || entry?.jailed))
+		timer.timer_start()
+	if(timer?.timing)
+		officer.log_activity("Locked [timer.name].")
 	officer.finish_task()
 
 /datum/amas_task/arrest/proc/cuff(mob/living/worker, mob/living/carbon/prisoner)
@@ -932,6 +974,9 @@
 	if(prisoner.handcuffed)
 		officer.log_activity("Cuffed [prisoner].")
 		start_escort(worker)
+	else if(++cuff_failures >= 3)
+		officer.status_radio("cuff [REF(prisoner)]", "Need help restraining [prisoner] in [get_area_name(worker, TRUE)].")
+		officer.cancel_task(30 SECONDS)
 
 /// Finds them a cell and starts dragging them there
 /datum/amas_task/arrest/proc/start_escort(mob/living/worker)

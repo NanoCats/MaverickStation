@@ -9,6 +9,14 @@
 	var/datum/amas_brain/generic/helper = amas_test_responder(start, /datum/job/assistant, /datum/amas_brain/generic)
 	allocated += helper.body
 	var/obj/structure/closet/crate/junk = allocate(/obj/structure/closet/crate, blocked)
+	var/turf/far = run_loc_floor_top_right
+	var/obj/structure/closet/crate/remote_crate = allocate(/obj/structure/closet/crate, far)
+	helper.obstruction = far
+	helper.obstruction_from = get_step(far, WEST)
+	helper.obstruction_started = world.time
+	helper.skip_until[REF(helper.obstruction_from)] = world.time + 1 MINUTES
+	TEST_ASSERT(!helper.work_obstruction() && !helper.obstruction, "Repeated a failed route to a blocked approach.")
+	qdel(remote_crate)
 	TEST_ASSERT_EQUAL(length(amas_obstructions_on(blocked)), 1, "A loose crate did not count as in the way.")
 	helper.obstruction = blocked
 	helper.obstruction_started = world.time

@@ -25,7 +25,6 @@ What is open, what is planned, and what is only an idea. Leadership owns priorit
 - **Manufacturer labels.** Every gun gets a maker line on examine. Salvage from the Bubber-era work.
 - **Wespe and Eland revolvers** back into circulation.
 - **Debug cheats** for solo testing: global access bypass, all doors to emergency access, target range, instant arsenal, express cargo.
-- **BYOND 516.1690 watcher.** A daily check for the release that fixes BF-3 (see `known-issues.md`).
 
 ## Small cleanups
 

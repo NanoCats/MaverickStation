@@ -103,6 +103,10 @@
 
 /// Adds a listener to the sound. returns TRUE if we already were added, or for some reason couldnt be added.
 /datum/sound_token/proc/add_listener(mob/listener_mob)
+	// MAVERICK EDIT BEGIN - a departing player can leave a stale entry in a tracked cell.
+	if(QDELETED(listener_mob))
+		return FALSE
+	// MAVERICK EDIT END
 	if(!isnull(listeners[listener_mob]))
 		return TRUE
 

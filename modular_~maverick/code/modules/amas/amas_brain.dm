@@ -120,6 +120,7 @@
 	register_body()
 	RegisterSignal(body, COMSIG_QDELETING, PROC_REF(on_body_deleted))
 	RegisterSignal(body, COMSIG_ATOM_EXAMINE, PROC_REF(on_body_examined))
+	RegisterSignal(body, COMSIG_MOVABLE_PRE_MOVE, PROC_REF(avoid_live_vines))
 	START_PROCESSING(SSprocessing, src)
 	give_body_hud()
 	if(built_in_suit && ishuman(body))
@@ -427,6 +428,16 @@
 
 /// One tick of the brain's work, once we know the body can work
 /datum/amas_brain/proc/think()
+	// Still riding a drop pod in: nothing to do until it opens. Work picked from inside one ran on z 0 (soak 9).
+	if(istype(body.loc, /obj/structure/closet/supplypod))
+		return
+	// Growth can catch a stationary worker even if the path was clear when planned.
+	if(SSamas.active_vines && isturf(body.loc) && (locate(/obj/structure/spacevine) in body.loc))
+		if(istype(body.buckled, /obj/structure/spacevine))
+			body.buckled.user_unbuckle_mob(body, body)
+			return
+		if(step_aside(list()))
+			return
 	if(ride_tube())
 		return
 
@@ -855,7 +866,7 @@
 /// Starts walking to the target, or counts a failure if we are stuck
 /datum/amas_brain/proc/path_to(atom/target)
 	// Stepped aside to let another unit by
-	if(world.time < hold_until)
+	if(world.time < hold_until || (waiting_door && waiting_target?.resolve() == target))
 		return
 	if(move_loop && (move_loop.target == target || path_for == target))
 		check_stuck(target)
@@ -956,10 +967,20 @@
 	if(current_task?.target == target)
 		abandoned_tasks++
 		tasks_abandoned_total++
+		current_task.on_unreachable(body)
 		end_task()
 	give_ups_in_a_row++
 	if(give_ups_in_a_row >= AMAS_STRANDED_GIVE_UPS)
 		become_stranded()
+		return
+	// A give-up somewhere else from inside a closed-off department is a sign we are shut in, even when small jobs
+	// in here keep working and the give-ups never come in a row. Soak 7: a roboticist who went into the brig to
+	// repair an officer stayed shut in Security Medical for 13 minutes, failing its way back to Robotics.
+	if(world.time >= next_trapped_look && get_area(target) != get_area(body))
+		next_trapped_look = world.time + AMAS_TRAPPED_LOOK_INTERVAL
+		if(check_trapped())
+			stop_moving()
+			stranded_until = world.time + AMAS_TRAPPED_RETRY
 
 /datum/amas_brain
 	/// Rooms skipped whole for now, by area, with when that ends
@@ -1230,6 +1251,10 @@
 /datum/amas_task/proc/on_end(mob/living/worker)
 	return
 
+/// Called when we give up on the task because we cannot reach its target, just before it ends
+/datum/amas_task/proc/on_unreachable(mob/living/worker)
+	return
+
 /// Checked all through a timed job. Return FALSE to stop it early.
 /datum/amas_task/proc/can_keep_working()
 	return TRUE
@@ -1287,6 +1312,8 @@
 /// Called when we take a job on our own. A big job is called out on the department radio, once per job, the way an engineer says "I've got the SM".
 /datum/amas_brain/proc/took_task(datum/amas_task/task)
 	tasks_taken++
+	hold_reason = null
+	hold_code = null
 	pending_callout = null
 	task_started_at = world.time
 	if(isnull(task.callout_line()))
@@ -1319,6 +1346,8 @@
 	var/key = "[task.type]-[REF(task.claim_key())]"
 	if(world.time < called_out[key])
 		return
+	if(istype(task, /datum/amas_task/seal_hull))
+		SSamas.hull_callouts[get_area(task.target)] = world.time + AMAS_CALLOUT_REPEAT
 	called_out[key] = world.time + AMAS_CALLOUT_REPEAT
 	SSamas.dispatch_radio(body, line, channel)
 

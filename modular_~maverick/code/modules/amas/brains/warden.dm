@@ -316,6 +316,7 @@
 			return recover
 	var/datum/amas_task/respond/respond = new(responder)
 	respond.target = location
+	respond.origin = location
 	respond.kind = kind
 	respond.call_expires_at = expires_at
 	return respond
@@ -347,10 +348,43 @@
 	var/mob/living/carbon/human/patient
 	/// When the call it answers goes stale, so a call set aside for danger is not kept up forever
 	var/call_expires_at = 0
+	/// Where the call was, before we started sweeping around it
+	var/turf/origin
+	/// Officers who could not get there, so the call is not handed back to one of them
+	var/list/tried_by = list()
 
 /datum/amas_task/respond/Destroy()
 	patient = null
+	origin = null
+	tried_by = null
 	return ..()
+
+/**
+ * We could not get to the call. Before, it simply died with us, and nobody else went. Snapshot 80: SEC-418 took the
+ * Vault motion alarm and could not reach it 17 seconds later, and the alarm went unanswered. Now the next closest
+ * free officer who can reach it gets it, up to AMAS_RESPOND_HANDOFFS times, the way a partner takes over on the radio.
+ */
+/datum/amas_task/respond/on_unreachable(mob/living/worker)
+	// Only a call we never reached: a spot we could not get to while sweeping around it is not worth a partner
+	if(kind != AMAS_INCIDENT_VIOLENCE || patient || QDELETED(origin) || target != origin || length(tried_by) >= AMAS_RESPOND_HANDOFFS)
+		return
+	if(call_expires_at && world.time >= call_expires_at)
+		return
+	var/list/tried = tried_by.Copy()
+	tried |= brain
+	var/datum/amas_incident/incident = new(kind, origin, null)
+	incident.expires_at = call_expires_at || incident.expires_at
+	var/datum/amas_brain/partner = amas_find_responder(incident, tried)
+	if(isnull(partner))
+		brain.log_activity("Could not get through to the call in [get_area_name(origin, TRUE)], and nobody else free can reach it.")
+		qdel(incident)
+		return
+	var/datum/amas_task/respond/handoff = incident.make_task(partner)
+	handoff.tried_by = tried
+	partner.give_task(handoff)
+	partner.log_activity("Taking over the call in [get_area_name(origin, TRUE)] from [worker.real_name], who could not get through.")
+	SSamas.security_radio(worker, "Can't get through to [get_area_name(origin, TRUE)]. [partner.body.real_name], take it.")
+	qdel(incident)
 
 /// Only dispatch hands these out: the warden for officers, the medics for each other
 /datum/amas_task/respond/pick_target()
@@ -405,14 +439,14 @@
 	return best
 
 /// The closest AMAS body free to take this incident, or null
-/proc/amas_find_responder(datum/amas_incident/incident)
+/proc/amas_find_responder(datum/amas_incident/incident, list/exclude)
 	var/atom/destination = incident.get_destination()
 	if(isnull(destination))
 		return null
 	var/datum/amas_brain/best
 	var/best_distance = INFINITY
 	for(var/datum/amas_brain/brain as anything in SSamas.all_brains())
-		if(!incident.can_respond(brain) || !amas_free_to_respond(brain))
+		if((brain in exclude) || !incident.can_respond(brain) || !amas_free_to_respond(brain))
 			continue
 		if(destination.z != brain.body.z || !brain.is_reachable(destination) || brain.in_danger_zone(destination))
 			continue

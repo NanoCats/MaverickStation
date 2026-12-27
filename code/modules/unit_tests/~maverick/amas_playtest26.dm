@@ -54,6 +54,16 @@
 	var/obj/item/gun/own = officer.own_sidearm()
 	TEST_ASSERT(own, "The officer has no service pistol of its own.")
 	var/obj/item/gun/ballistic/automatic/wt550/rifle = allocate(/obj/item/gun/ballistic/automatic/wt550, rack)
+	var/datum/amas_task/draw_armory_gun/draw = new(officer)
+	var/obj/item/gun/ballistic/automatic/wt550/spare = allocate(/obj/item/gun/ballistic/automatic/wt550, rack)
+	officer.skip_until[REF(spare)] = world.time + 30 SECONDS
+	TEST_ASSERT(draw.needs_job(rifle), "An officer ignored a rifle now in reach.")
+	officer.body.forceMove(get_step(start, NORTH))
+	officer.body.forceMove(get_step(officer.body, NORTH))
+	TEST_ASSERT(!draw.needs_job(rifle), "An officer retried another rifle at the same unreachable spot.")
+	officer.body.forceMove(start)
+	qdel(draw)
+	qdel(spare)
 	officer.body.drop_all_held_items()
 	TEST_ASSERT(officer.body.put_in_hands(rifle), "The officer could not take the rifle.")
 	officer.armory_gun_ref = WEAKREF(rifle)
@@ -76,3 +86,11 @@
 		set_turf_to_area(spot, old_areas[spot])
 	old_areas = null
 	return ..()
+
+/datum/unit_test/amas_commander_ammo
+
+/datum/unit_test/amas_commander_ammo/Run()
+	var/datum/outfit/centcom/ert/commander/alert/kit = new
+	var/old_ammo = kit.backpack_contents[/obj/item/ammo_box/magazine/m38]
+	qdel(kit)
+	TEST_ASSERT(!old_ammo, "The laser-equipped ERT commander still carries battle rifle magazines.")

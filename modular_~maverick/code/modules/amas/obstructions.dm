@@ -212,7 +212,8 @@
 
 /// Called when a route to the target fails. Takes on the blockage in the way if there is one we have not failed on. Returns TRUE if it did.
 /datum/amas_brain/proc/notice_obstruction(atom/target)
-	if(obstruction || isnull(target) || isnull(get_turf(target)))
+	// An optional field survey never needs furniture or barricades dismantled.
+	if(routine_route() || obstruction || isnull(target) || isnull(get_turf(target)))
 		return FALSE
 	var/list/approach = list()
 	var/turf/blocked = amas_find_obstruction(body, get_turf(body), get_turf(target), can_breach = may_breach_walls_for(target), approach = approach)
@@ -274,7 +275,11 @@
 			finish_obstruction_work(blockers[1])
 		return TRUE
 	if(!at_obstruction(blockers))
-		head_to(obstruction_from || obstruction)
+		var/turf/approach = obstruction_from || obstruction
+		if(!is_reachable(approach))
+			drop_obstruction("the approach is unreachable")
+			return FALSE
+		head_to(approach)
 		return TRUE
 	stop_moving()
 	var/atom/movable/blocker = blockers[1]

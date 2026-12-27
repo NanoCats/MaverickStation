@@ -28,7 +28,14 @@
 	if(amas_explosion_is_accident(epicenter, explosion_cause))
 		log_game("AMAS: did not send security to an accidental explosion at [AREACOORD(epicenter)] ([explosion_cause || "no cause"]).")
 		return
+	// Still record all damage for Engineering. Ignore minor blasts and unattributed chain reactions.
+	if(!amas_security_blast(explosion_cause, devastation_range, heavy_impact_range))
+		return
 	INVOKE_ASYNC(src, PROC_REF(answer_explosion), epicenter)
+
+/// After excluding known accidents, require a source and a destructive blast.
+/proc/amas_security_blast(atom/cause, devastation, heavy)
+	return cause && !isturf(cause) && (devastation >= 1 || heavy >= 2)
 
 /datum/controller/subsystem/amas/proc/on_station_alarm(datum/source, datum/alarm_handler/handler, alarm_type, area/where, z_level, obj/machinery/camera/camera)
 	SIGNAL_HANDLER
@@ -123,3 +130,27 @@
 	/obj/machinery/power/supermatter_crystal,
 	/obj/effect/anomaly,
 ))
+
+/// CentCom names a room. The response starts there, without knowing a landing tile.
+/datum/round_event/stray_cargo/syndie_bombsquad/announce(fake)
+	. = ..()
+	if(!fake && impact_area)
+		SSamas.bomb_warning(impact_area)
+
+/datum/controller/subsystem/amas
+	var/area/bomb_room
+	var/bomb_warning_until = 0
+
+/datum/controller/subsystem/amas/proc/bomb_warning(area/room)
+	if(!core_online() || !ai_core.is_operational || !istype(room, /area/station))
+		return
+	bomb_room = room
+	bomb_warning_until = world.time + 9 MINUTES
+	log_game("AMAS: received a Syndicate Bomb Squad warning for [room.name].")
+	if(!can_dispatch_for(DEPARTMENT_SECURITY))
+		return
+	var/turf/spot = amas_spot_in_area(room, ai_core.z)
+	if(!spot)
+		return
+	var/sent = send_officers(spot, 2)
+	security_radio(ai_core, "Bomb squad inbound at [room.name]. [sent || "Available officers"], secure the room for Engineering.")

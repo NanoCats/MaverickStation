@@ -191,3 +191,7 @@
 		/obj/item/melee/baton/telescopic = 1,
 		/obj/item/ammo_box/magazine/c40sol_rifle/standard = 3,
 	)
+
+/// The red-alert commander now carries a modular laser. Retire the old rifle magazines.
+/datum/outfit/centcom/ert/commander/alert
+	backpack_contents = list(/obj/item/melee/baton/security/loaded = 1)
