@@ -26,6 +26,12 @@ Decisions: AI wizard purchases skip the spellbook's purchase log (keyed by playe
 Waiting on: leadership's playtest of snapshot 83 (checklist maverick/playtest/playtest-snapshot-83.md in the Claude project files). Do not merge AMAS work to master without her.
 Next: tune from her round. Possible: healing between fights, roundstart pull from ready players.
 
+## 2026-12-27 playtest | Snapshot 84, borg skin roster (PR #182, Duet)
+Done: modular_~maverick/code/modules/mob/silicon/borg_skin_roster.dm. Leadership's Dec 22 cull list (Hound, Darkhound, Drake, Borgi, Vale, F3-LINE, Myomer, Dragon (her "goodra"), Xenoborg) is trimmed from borg_skins in be_transformed_to and the borg chameleon's set_disguise_vars. Zoomba is janitor only. Security gets Haydee from Bubber's HaydeeSecClassic sheet. Localhost cyborgs get a "Playtest: Reset Chassis" action when MAVERICK_LOCAL_DEBUG is on. Unit test borg_skin_roster.
+Checked: dreamchecker 0 diagnostics on master and playtest, include order, check_grep. No local BYOND here (byond.com blocked), so compile and tests rely on CI.
+Decisions: no new Haydee art drawn. Haydee is a character from the game Haydee, so new versions stay out; only Bubber's existing sheets get reused.
+Waiting on: leadership's picks for cargo, standard, clown, ninja, centcom and Tarkon, and a second cull round (Otie, ValeDark, Partyhound, Scrubpuppy, Pup Dozer, K1-T7Y, C9-T7O). Previews in the project files, maverick/previews/.
+
 ## 2026-12-27 playtest | Snapshot 81, backup and failed approaches (Duet)
 Done: amas_task/on_unreachable hook, called from give_up before end_task. A violence call (respond task) the first officer cannot reach goes to the next closest free officer who can (amas_find_responder now takes an exclude list), at most AMAS_RESPOND_HANDOFFS times and never back to an officer in tried_by. An officer someone is fighting (hostile or 2+ stars) calls the nearest free officer straight away (security/call_backup, once per AMAS_BACKUP_CALL_COOLDOWN). A hazard report one officer cannot reach is skipped only by that officer (skip_key) and stays open for others; before, next_look_at froze it for everyone.
 Done: A give-up on a target in another area makes the unit look whether it is shut in (check_trapped, every AMAS_TRAPPED_LOOK_INTERVAL), not only after AMAS_STRANDED_GIVE_UPS in a row. The soak showed two roboticists shut in Security Medical for 13 minutes after repairing officers there: small jobs inside kept resetting the in-a-row count.
