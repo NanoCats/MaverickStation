@@ -99,11 +99,19 @@ GLOBAL_LIST_INIT(maverick_model_only_borg_skins, list(
 
 /obj/item/robot_model/ninja/Initialize(mapload)
 	. = ..()
-	maverick_add_haydee('modular_~maverick/code/modules/silicons/borgs/sprites/haydee_ninja.dmi')
+	if(istype(src, /obj/item/robot_model/ninja/ninja_medical))
+		maverick_add_haydee('modular_~maverick/code/modules/silicons/borgs/sprites/haydee_ninja_support.dmi')
+	else
+		maverick_add_haydee('modular_~maverick/code/modules/silicons/borgs/sprites/haydee_ninja.dmi')
 
 /obj/item/robot_model/ninja_saboteur/Initialize(mapload)
 	. = ..()
-	maverick_add_haydee('modular_~maverick/code/modules/silicons/borgs/sprites/haydee_ninja.dmi')
+	maverick_add_haydee('modular_~maverick/code/modules/silicons/borgs/sprites/haydee_ninja_support.dmi')
+
+/obj/item/robot_model/syndicate/Initialize(mapload)
+	. = ..()
+	if(type == /obj/item/robot_model/syndicate)
+		maverick_add_haydee('modular_~maverick/code/modules/silicons/borgs/sprites/haydee_syndicate.dmi')
 
 /obj/item/robot_model/centcom/Initialize(mapload)
 	. = ..()
