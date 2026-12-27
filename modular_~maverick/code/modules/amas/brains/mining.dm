@@ -212,6 +212,8 @@
 
 /// Do not put away the accelerator to weld while the miner is trying to escape a melee attacker.
 /datum/amas_brain/mining/check_repairs()
+	if(istype(current_task, /datum/amas_task/mining_trip) && iscyborg(body.pulling))
+		return
 	if(is_mining_level(body.z) && (istype(current_task, /datum/amas_task/flee) || (istype(current_task, /datum/amas_task/mining_trip) && world.time < last_fight_at + 5 SECONDS)))
 		return
 	return ..()
@@ -693,6 +695,8 @@
 	var/mob/living/threat = miner.closest_threat()
 	if(isnull(threat))
 		return
+	if(leg == TRIP_INBOUND && !miner.hit_us_just_now(threat) && threat.ai_controller?.blackboard[BB_CURRENT_TARGET] != miner.body)
+		return
 	var/distance = get_dist(miner.body, threat)
 	// We are in a fight: the combat indicator goes up
 	miner.last_fight_at = world.time
@@ -701,7 +705,8 @@
 		fired = miner.shoot_at(threat)
 	// Keep firing on the way home. Never walk back off a shuttle to kite or chase.
 	if(leg != TRIP_MINING)
-		if(leg == TRIP_INBOUND && !(get_area(miner.body) in amas_mining_shuttle()?.shuttle_areas) && miner.should_back_off_from(threat, distance, fired))
+		var/obj/docking_port/mobile/shuttle = amas_mining_shuttle()
+		if(leg == TRIP_INBOUND && !(get_area(miner.body) in shuttle?.shuttle_areas) && miner.should_back_off_from(threat, distance, fired))
 			var/turf/escape = miner.find_retreat_spot(threat)
 			if(escape)
 				set_travel(escape, TRAVEL_BOARD, null, "Evading [threat] on the way home")
@@ -827,8 +832,12 @@
 				brain.body.stop_pulling()
 			rescue_ref = null
 		else if(casualty && brain.body.pulling != casualty)
-			if(!brain.body.pulling && !casualty.pulledby && isturf(casualty.loc) && brain.body.Adjacent(casualty))
-				brain.body.start_pulling(casualty)
+			if(!brain.body.pulling && !casualty.pulledby && isturf(casualty.loc) && brain.body.z == casualty.z)
+				if(brain.body.Adjacent(casualty))
+					brain.body.start_pulling(casualty)
+				else if(istype(get_area(casualty), /area/shuttle) && get_area(brain.body) == get_area(casualty) && brain.is_reachable(casualty))
+					set_travel(casualty, TRAVEL_WAIT, null, "Reconnecting tow to [casualty]")
+					return
 			if(brain.body.pulling != casualty)
 				rescue_ref = null
 		if(!travel_toward(AMAS_MINING_HOME_DOCK))
@@ -841,7 +850,7 @@
 		if(rescue_ref && casualty && brain.body.pulling == casualty)
 			if(!robotics_floor)
 				robotics_floor = find_robotics_floor()
-			if(robotics_floor && brain.is_reachable(robotics_floor) && !amas_in_robotics(casualty))
+			if(robotics_floor && brain.is_reachable(robotics_floor) && !amas_in_robotics(casualty) && get_turf(brain.body) != robotics_floor)
 				set_travel(robotics_floor, TRAVEL_DISEMBARK, null, "Returning [casualty] to Robotics")
 				return
 			brain.body.stop_pulling()
@@ -1158,7 +1167,7 @@
 /// Check nearby AMAS miners at a bounded cadence. Do not race another rescuer or enter a fight.
 /datum/amas_task/mining_trip/proc/fetch_miner()
 	var/datum/amas_brain/mining/miner = brain
-	if(!istype(miner) || miner.body.pulling)
+	if(!istype(miner) || miner.body.pulling || miner.body.health < miner.body.maxHealth * AMAS_MINER_RETURN_HEALTH)
 		return FALSE
 	var/mob/living/silicon/robot/fallen = rescue_ref?.resolve()
 	if(!fallen && world.time < next_rescue_check)
@@ -1177,7 +1186,7 @@
 			continue
 		var/unsafe = FALSE
 		for(var/mob/living/beast in oview(AMAS_MINER_FIRE_RANGE, unit))
-			if(amas_is_wildlife(beast) && beast.stat != DEAD && amas_fauna_can_hurt(beast))
+			if(amas_is_wildlife(beast) && beast.stat != DEAD && amas_fauna_can_hurt(beast) && (miner.is_threat(beast) || HAS_TRAIT(beast, TRAIT_MINING_AGGRO) || amas_is_dangerous_wildlife(beast, TRUE)))
 				unsafe = TRUE
 				break
 		if(unsafe)
@@ -1194,21 +1203,14 @@
 	brain.set_doing("Recovering [fallen] for Robotics")
 	return TRUE
 
-/// Aim one tile inside the room so the trailing chassis clears the doorway.
+/// Choose the same open workshop floor as a damaged unit reporting for service.
 /datum/amas_task/mining_trip/proc/find_robotics_floor()
-	for(var/area/station/science/robotics/room in GLOB.areas)
-		if(!amas_in_robotics(room))
-			continue
-		for(var/turf/open/floor/spot in room.get_turfs_by_zlevel(brain.body.z))
-			if(spot.is_blocked_turf() || !brain.is_reachable(spot) || !amas_turf_is_safe(spot, brain.body))
-				continue
-			var/interior = TRUE
-			for(var/turf/open/near in RANGE_TURFS(1, spot))
-				if(get_area(near) != room || (locate(/obj/machinery/door) in near))
-					interior = FALSE
-					break
-			if(interior)
-				return spot
+	var/datum/amas_task/seek_repair/repair = new(brain)
+	var/turf/spot
+	if(repair.pick_target())
+		spot = get_turf(repair.target)
+	qdel(repair)
+	return spot
 
 /// Takes a tendril's chest in tow, to drag back to the station
 /datum/amas_task/mining_trip/proc/take_chest(mob/living/worker, obj/structure/closet/crate/necropolis/chest)

@@ -184,6 +184,17 @@
 		stop_moving()
 		log_activity("Going around [blocker].")
 		return TRUE
+	// After trying a detour, guide a loose pet one step aside without moving players or riders.
+	if(istype(blocker, /mob/living/basic/pet) && !blocker.client && !blocker.mind && !blocker.pulledby && !blocker.buckled && !blocker.has_buckled_mobs() && blocker.stat == STABLE && !blocker.anchored)
+		for(var/direction in GLOB.cardinals)
+			var/turf/open/aside = get_step(next, direction)
+			if(!istype(aside) || aside == here || aside == step_after(next) || get_area(aside) != get_area(next) || isspaceturf(aside) || aside.is_blocked_turf(exclude_mobs = FALSE))
+				continue
+			if((locate(/obj/effect/hotspot) in aside) || (locate(/obj/machinery/door) in aside) || !amas_turf_is_safe(aside, blocker) || !amas_spot_holds_air(aside))
+				continue
+			if(blocker.Move(aside, direction))
+				log_activity("Guided [blocker] out of the way.")
+				return TRUE
 	if(blocker.stat != STABLE || world.time < next_excuse_me_at)
 		return FALSE
 	next_excuse_me_at = world.time + 8 SECONDS

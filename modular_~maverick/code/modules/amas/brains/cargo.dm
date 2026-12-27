@@ -19,6 +19,7 @@
 		/datum/amas_task/unload_supply_shuttle,
 		/datum/amas_task/clear_supply_floor,
 		/datum/amas_task/clear_departure,
+		/datum/amas_task/leave_supply_shuttle,
 		/datum/amas_task/run_supply_console,
 		/datum/amas_task/deploy_mail_sorter,
 		/datum/amas_task/sort_mail,
@@ -53,6 +54,7 @@
 		/datum/amas_task/unload_supply_shuttle,
 		/datum/amas_task/clear_supply_floor,
 		/datum/amas_task/clear_departure,
+		/datum/amas_task/leave_supply_shuttle,
 		/datum/amas_task/run_supply_console,
 		/datum/amas_task/sort_mail,
 		/datum/amas_task/fit_supply_lane,
@@ -716,14 +718,18 @@
 			. += item
 
 /datum/amas_task/clear_supply_floor/salvage/needs_job(obj/item/candidate)
-	return amas_supply_shuttle_ready() && amas_cargo_quiet() && amas_loose_freight(candidate) && istype(get_area(candidate), /area/station/maintenance) && amas_sale_value(candidate) > 0
+	return amas_cargo_quiet() && amas_loose_freight(candidate) && istype(get_area(candidate), /area/station/maintenance) && amas_sale_value(candidate) > 0
 
 /// Carry appraised salvage straight to an export tile. Drop it safely if the shuttle moves.
 /datum/amas_task/clear_supply_floor/salvage/find_table()
-	return amas_supply_shuttle_spot(brain.body)
+	if(amas_supply_shuttle_ready() && SSshuttle.supply.z == brain.body.z)
+		var/turf/deck = amas_supply_shuttle_spot(brain.body)
+		if(deck)
+			return deck
+	return ..()
 
 /datum/amas_task/clear_supply_floor/salvage/still_needed()
-	if(!freight)
+	if(!freight || !istype(get_area(target), /area/shuttle/supply))
 		return ..()
 	return !QDELETED(freight) && freight.loc == brain.body && amas_supply_shuttle_ready() && istype(get_area(target), /area/shuttle/supply) && amas_sale_value(freight) > 0
 
@@ -1116,7 +1122,7 @@
 	if(!amas_supply_shuttle_ready() || QDELETED(target))
 		return FALSE
 	if(!obstacle)
-		return needs_job(target)
+		return needs_job(target) && (target in get_candidates())
 	return !QDELETED(obstacle) && brain.body.pulling == obstacle && istype(get_area(obstacle), /area/shuttle/supply)
 
 /datum/amas_task/clear_departure/do_job(mob/living/worker)
@@ -1141,3 +1147,19 @@
 	if(obstacle && worker?.pulling == obstacle)
 		worker.stop_pulling()
 	obstacle = null
+
+/// The last loader is itself blacklisted. Walk off before running the console.
+/datum/amas_task/leave_supply_shuttle
+	name = "Stepping off the supply shuttle"
+
+/datum/amas_task/leave_supply_shuttle/pick_target()
+	if(!amas_supply_shuttle_ready() || !istype(get_area(brain.body), /area/shuttle/supply) || brain.body.pulling)
+		return FALSE
+	target = amas_bay_drop_spot_anywhere(brain.body.z, brain)
+	return !isnull(target)
+
+/datum/amas_task/leave_supply_shuttle/still_needed()
+	return target && amas_supply_shuttle_ready() && istype(get_area(brain.body), /area/shuttle/supply)
+
+/datum/amas_task/leave_supply_shuttle/do_job(mob/living/worker)
+	worker.Move(target, get_dir(worker, target))

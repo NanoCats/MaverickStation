@@ -376,6 +376,9 @@
 	TEST_ASSERT(amas_explosion_is_accident(floor, /obj/effect/meteor/dust), "Space dust counted as a crime.")
 	TEST_ASSERT(amas_explosion_is_accident(floor, /obj/machinery/power/supermatter_crystal), "The supermatter blowing counted as a crime.")
 	var/obj/item/grenade/frag/grenade = allocate(/obj/item/grenade/frag, floor)
+	TEST_ASSERT(!amas_security_blast(grenade, 0, 1), "The small secondary fuel tank blast called Security.")
+	TEST_ASSERT(!amas_security_blast(grenade, 0, 0), "The air tank burst called Security.")
+	TEST_ASSERT(amas_security_blast(grenade, 1, 2), "A destructive grenade blast was ignored.")
 	TEST_ASSERT(!amas_explosion_is_accident(floor, grenade), "A grenade counted as an accident.")
 	TEST_ASSERT(!amas_explosion_is_accident(floor, null), "An explosion with no known cause counted as an accident.")
 
