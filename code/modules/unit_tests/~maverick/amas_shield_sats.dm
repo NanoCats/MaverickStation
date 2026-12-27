@@ -112,7 +112,9 @@
 /datum/unit_test/amas_preventive_shields
 
 /datum/unit_test/amas_preventive_shields/Run()
-	var/turf/spot = run_loc_floor_bottom_left
+	// The unit test room can be on a non-station z level. The core only uses a station console.
+	var/list/levels = SSmapping.levels_by_trait(ZTRAIT_STATION)
+	var/turf/spot = locate(1, 1, levels[1])
 	var/area/old_area = get_area(spot)
 	var/area/room = GLOB.areas_by_type[/area/station/engineering/main] || new /area/station/engineering/main
 	set_turf_to_area(spot, room)
@@ -132,6 +134,8 @@
 	SSamas.meteor_shields_authorized = FALSE
 	SSamas.shield_sat_requests = 0
 	SSamas.next_shield_console_check = 0
+	var/ready = program?.amas_can_order()
+	var/needed = amas_shield_sats_needed(20 MINUTES)
 	var/early = SSamas.check_shield_request(19 MINUTES, list(console))
 	var/paid = SSamas.check_shield_request(20 MINUTES, list())
 	SSamas.next_shield_console_check = 0
@@ -150,4 +154,4 @@
 		goal.completed = old_completed
 	set_turf_to_area(spot, old_area)
 	TEST_ASSERT(!early && !paid, "Preventive shields were ordered early or billed to Cargo.")
-	TEST_ASSERT(ordered && correct && !duplicate, "The core did not issue exactly one free Engineering order.")
+	TEST_ASSERT(ordered && correct && !duplicate, "Expected one free Engineering order (ready=[ready], needed=[needed], ordered=[ordered], correct=[correct], duplicate=[duplicate]).")

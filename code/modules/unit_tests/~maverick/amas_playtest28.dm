@@ -235,3 +235,10 @@
 		var/datum/id_trim/trim = roles[model][2]
 		TEST_ASSERT_EQUAL(entry["amas_color"], roles[model][1], "Wrong Orbit color for [model].")
 		TEST_ASSERT_EQUAL(entry["icon_state"], trim::sechud_icon_state, "Missing Orbit trim for [model].")
+
+/datum/unit_test/maverick_alarm_listener
+
+/datum/unit_test/maverick_alarm_listener/Run()
+	var/datum/sound_token/token = allocate(/datum/sound_token, run_loc_floor_bottom_left, 'sound/machines/fire_alarm/fire_alarm1.ogg')
+	TEST_ASSERT(!token.add_or_update_listener(null), "A missing alarm listener was accepted.")
+	TEST_ASSERT(isnull(token.listeners[null]), "The alarm registered a missing listener.")

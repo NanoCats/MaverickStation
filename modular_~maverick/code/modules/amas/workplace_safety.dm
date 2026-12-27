@@ -387,4 +387,4 @@
 /// A sighting identifies the species, not the private name of a monster.
 /proc/amas_hazard_description(mob/living/creature)
 	var/datum/amas_monster/monster = amas_monster_of(creature)
-	return monster ? "\a [lowertext(monster.name)]" : "\the [creature]"
+	return monster ? "\a [LOWER_TEXT(monster.name)]" : "\the [creature]"

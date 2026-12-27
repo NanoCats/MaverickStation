@@ -4,6 +4,7 @@
 	department = DEPARTMENT_ENGINEERING
 	task_types = list(
 		/datum/amas_task/recharge,
+		/datum/amas_task/bomb_squad_response,
 		/datum/amas_task/seal_hull,
 		/datum/amas_task/fix_apc,
 		/datum/amas_task/deploy_shield_sat,
@@ -28,6 +29,7 @@
 /datum/amas_brain/engineering/automaton
 	name = "Engineering automaton"
 	task_types = list(
+		/datum/amas_task/bomb_squad_response,
 		/datum/amas_task/seal_hull,
 		/datum/amas_task/fix_apc,
 		/datum/amas_task/deploy_shield_sat,
@@ -225,3 +227,124 @@
 /datum/amas_globals/New()
 	. = ..()
 	standalone_smes_areas = typecacheof(list(/area/station/engineering/gravity_generator, /area/station/engineering/atmos, /area/station/tcommsat, /area/station/ai, /area/station/maintenance/disposal/incinerator))
+
+/// One responder approaches from outside and looks for the event device in the announced room.
+/datum/amas_task/bomb_squad_response
+	name = "Responding to a bomb squad warning"
+	continuous = TRUE
+	work_time = 2 SECONDS
+	steps_count_as_progress = TRUE
+	var/area/room
+	var/turf/staging
+	var/obj/machinery/syndicatebomb/ezbomb/device
+	var/search_until = 0
+
+/datum/amas_task/bomb_squad_response/claim_key()
+	return room
+
+/datum/amas_task/bomb_squad_response/pick_target()
+	room = SSamas.bomb_room
+	if(!room || world.time >= SSamas.bomb_warning_until || brain.body.pulling || !istype(get_area(brain.body), /area/station))
+		return FALSE
+	var/list/claimed = SSamas.claimed_targets(type, brain)
+	if(claimed[room])
+		return FALSE
+	var/mob/living/silicon/robot/unit = brain.body
+	if(!HAS_TRAIT(brain.body, TRAIT_KNOW_ENGI_WIRES) && !HAS_TRAIT(brain.body, TRAIT_KNOW_ROBO_WIRES) && !HAS_TRAIT(brain.body, TRAIT_DIAGNOSTIC_HUD))
+		return FALSE
+	var/list/gear = istype(unit) ? unit.model?.modules : brain.body.get_all_contents()
+	if(!(locate(/obj/item/screwdriver) in gear) || !((locate(/obj/item/wirecutters) in gear) || (locate(/obj/item/crowbar/cyborg/power) in gear)))
+		return FALSE
+	var/best = INFINITY
+	for(var/list/pair as anything in amas_room_entrances(room, brain.body.z))
+		var/turf/outside = pair[1]
+		if(!istype(get_area(outside), /area/station) || !isopenturf(outside) || isspaceturf(outside) || outside.is_blocked_turf() || !brain.is_reachable(outside) || !amas_turf_is_safe(outside, brain.body) || brain.in_danger_zone(outside))
+			continue
+		var/distance = get_dist(brain.body, outside)
+		if(distance < best)
+			best = distance
+			staging = outside
+	target = staging
+	return target && still_needed()
+
+/datum/amas_task/bomb_squad_response/describe()
+	return device ? "defusing the Syndicate EZ-Bomb in [room.name]" : "checking the bomb squad warning at [room.name]"
+
+/datum/amas_task/bomb_squad_response/action_key()
+	return "[REF(target)]|[device?.open_panel]"
+
+/datum/amas_task/bomb_squad_response/proc/guard_in_sight()
+	for(var/mob/living/basic/trooper/syndicate/guard in view(7, brain.body))
+		if(guard.stat == STABLE)
+			return TRUE
+	return FALSE
+
+/datum/amas_task/bomb_squad_response/still_needed()
+	if(!room || room != SSamas.bomb_room || world.time >= SSamas.bomb_warning_until)
+		return FALSE
+	if(device && (QDELETED(device) || !device.active || get_area(device) != room || !isturf(device.loc)))
+		return FALSE
+	if(!staging || staging.z != brain.body.z)
+		return FALSE
+	if(get_dist(brain.body, staging) > 1 && !device && !search_until)
+		return TRUE
+	if(guard_in_sight())
+		search_until = 0
+		target = staging
+		return TRUE
+	if(!device)
+		for(var/obj/machinery/syndicatebomb/ezbomb/visible in view(7, brain.body))
+			if(visible.active && isturf(visible.loc) && get_area(visible) == room)
+				device = visible
+				break
+	if(device)
+		if(!device.wires?.can_reveal_wires(brain.body) || !brain.is_reachable(device))
+			brain.skip_until[REF(staging)] = world.time + 30 SECONDS
+			return FALSE
+		target = device
+		return TRUE
+	if(!search_until)
+		search_until = world.time + 30 SECONDS
+		target = amas_spot_in_area(room, brain.body.z) || staging
+	if(world.time >= search_until)
+		brain.skip_until[REF(staging)] = world.time + 30 SECONDS
+		return FALSE
+	return TRUE
+
+/datum/amas_task/bomb_squad_response/act_from_range(mob/living/worker)
+	return target != device && worker.Adjacent(target)
+
+/datum/amas_task/bomb_squad_response/can_keep_working()
+	return !QDELETED(device) && device.active && brain.body.Adjacent(device) && !guard_in_sight()
+
+/datum/amas_task/bomb_squad_response/do_job(mob/living/worker)
+	if(!can_keep_working() || target != device || !isturf(device.loc) || get_area(device) != room || !device.wires?.can_reveal_wires(worker))
+		return
+	if(!device.open_panel)
+		if(!brain.hold_tool(/obj/item/screwdriver))
+			return
+		var/obj/item/screwdriver/driver = locate() in worker.held_items
+		if(driver)
+			device.screwdriver_act(worker, driver)
+		return
+	if(device.wires.is_cut(WIRE_ACTIVATE))
+		return
+	var/obj/item/crowbar/cyborg/power/jaws
+	if(!brain.hold_tool(/obj/item/wirecutters))
+		if(!brain.hold_tool(/obj/item/crowbar/cyborg/power))
+			return
+		jaws = locate() in worker.held_items
+		if(!jaws)
+			return
+		if(jaws.tool_behaviour == TOOL_CROWBAR)
+			jaws.attack_self(worker)
+		else
+			jaws = null
+	device.wires.cut(WIRE_ACTIVATE, worker)
+	if(jaws)
+		jaws.attack_self(worker)
+	if(!device.active)
+		if(SSamas.bomb_room == room)
+			SSamas.bomb_room = null
+		brain.log_activity("Defused the Syndicate EZ-Bomb in [room.name].")
+		SSamas.security_radio(worker, "Bomb defused in [room.name].")

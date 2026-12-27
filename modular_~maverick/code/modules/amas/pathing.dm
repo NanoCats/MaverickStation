@@ -321,6 +321,9 @@
 /datum/amas_brain/proc/detour_failed()
 	if(isnull(current_avoid_turf()))
 		return FALSE
+	var/obj/machinery/door/gate = denied_gate?.resolve()
+	if(gate?.density && world.time < door_retry_at && get_turf(gate) == avoid_turf)
+		hold_until = max(hold_until, door_retry_at)
 	no_detour_turf = avoid_turf
 	avoid_turf = null
 	stop_moving()
@@ -678,6 +681,8 @@
 	var/datum/weakref/waiting_door
 	var/datum/weakref/waiting_target
 	var/door_retry_at = 0
+	/// If a detour fails, wait for the denied crossing instead of immediately walking into it again.
+	var/datum/weakref/denied_gate
 
 /datum/amas_brain/proc/request_route_door(atom/goal, turf/next)
 	if(!ishuman(body) || body.client || world.time < door_retry_at || !isturf(body.loc) || !goal || goal.z != body.z)
@@ -714,9 +719,11 @@
 		if(next)
 			stop_moving()
 			avoid_turf = next
+			denied_gate = WEAKREF(best)
 			avoid_until = door_retry_at
 			return TRUE
 		return FALSE
+	denied_gate = null
 	waiting_door = WEAKREF(best)
 	waiting_target = WEAKREF(goal)
 	stop_moving()

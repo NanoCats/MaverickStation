@@ -105,6 +105,12 @@
 	var/datum/amas_brain/mining/brain = new(automaton, aboard, null, miner_job)
 	brain.paused = TRUE
 	var/datum/amas_task/mining_trip/task = new(brain)
+	task.leg = 3 // TRIP_INBOUND is local to mining.dm.
+	brain.current_task = task
+	brain.next_repair_check = 0
+	brain.check_repairs()
+	brain.current_task = null
+	TEST_ASSERT_EQUAL(brain.next_repair_check, 0, "The miner started a repair search before disembarking.")
 	var/turf/exit = task.find_exit(shuttle, dock)
 	TEST_ASSERT_NOTNULL(exit, "A miner aboard the docked shuttle found no way off.")
 	TEST_ASSERT(!(get_area(exit) in shuttle.shuttle_areas), "The way off the shuttle is still aboard.")

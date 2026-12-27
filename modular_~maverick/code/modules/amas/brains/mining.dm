@@ -216,7 +216,10 @@
 
 /// Do not put away the accelerator to weld while the miner is trying to escape a melee attacker.
 /datum/amas_brain/mining/check_repairs()
-	if(istype(current_task, /datum/amas_task/mining_trip) && iscyborg(body.pulling))
+	// At the home dock the trip still owns the airlock exit. A repair job
+	// cannot route to Robotics from inside a cycling shuttle.
+	var/datum/amas_task/mining_trip/trip = current_task
+	if(istype(trip) && (iscyborg(body.pulling) || (trip.leg == TRIP_INBOUND && (get_area(body) in amas_mining_shuttle()?.shuttle_areas))))
 		return
 	if(is_mining_level(body.z) && (istype(current_task, /datum/amas_task/flee) || (istype(current_task, /datum/amas_task/mining_trip) && world.time < last_fight_at + 5 SECONDS)))
 		return

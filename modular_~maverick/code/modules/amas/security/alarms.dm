@@ -130,3 +130,27 @@
 	/obj/machinery/power/supermatter_crystal,
 	/obj/effect/anomaly,
 ))
+
+/// CentCom names a room. The response starts there, without knowing a landing tile.
+/datum/round_event/stray_cargo/syndie_bombsquad/announce(fake)
+	. = ..()
+	if(!fake && impact_area)
+		SSamas.bomb_warning(impact_area)
+
+/datum/controller/subsystem/amas
+	var/area/bomb_room
+	var/bomb_warning_until = 0
+
+/datum/controller/subsystem/amas/proc/bomb_warning(area/room)
+	if(!core_online() || !ai_core.is_operational || !istype(room, /area/station))
+		return
+	bomb_room = room
+	bomb_warning_until = world.time + 9 MINUTES
+	log_game("AMAS: received a Syndicate Bomb Squad warning for [room.name].")
+	if(!can_dispatch_for(DEPARTMENT_SECURITY))
+		return
+	var/turf/spot = amas_spot_in_area(room, ai_core.z)
+	if(!spot)
+		return
+	var/sent = send_officers(spot, 2)
+	security_radio(ai_core, "Bomb squad inbound at [room.name]. [sent || "Available officers"], secure the room for Engineering.")

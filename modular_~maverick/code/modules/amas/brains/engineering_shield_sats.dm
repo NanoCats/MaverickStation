@@ -208,14 +208,21 @@
 /// Do not strand a unit outside midway through a solar walk. Interrupt routine work indoors only.
 /datum/amas_brain/engineering/check_urgent()
 	. = ..()
-	if(!SSamas.meteor_shields_authorized || !current_task || current_task.ordered || current_task.head_order || body.pulling || !istype(get_area(body), /area/station) || isspaceturf(get_turf(body)))
+	var/bomb_warning = SSamas.bomb_room && world.time < SSamas.bomb_warning_until
+	if((!SSamas.meteor_shields_authorized && !bomb_warning) || !current_task || current_task.ordered || current_task.head_order || body.pulling || !istype(get_area(body), /area/station) || isspaceturf(get_turf(body)))
 		return
 	if(!istype(current_task, /datum/amas_task/wire_solars) && !istype(current_task, /datum/amas_task/patrol) && !istype(current_task, /datum/amas_task/fix_floor) && !istype(current_task, /datum/amas_task/replace_light))
 		return
 	if(world.time < next_better_task_check)
 		return
 	next_better_task_check = world.time + AMAS_BETTER_TASK_CHECK_TIME
-	if(!amas_shields_wanted() || !amas_shield_sats_waiting())
+	if(bomb_warning)
+		var/datum/amas_task/bomb_squad_response/response = new(src)
+		if(response.pick_target())
+			give_task(response)
+			return
+		qdel(response)
+	if(!SSamas.meteor_shields_authorized || !amas_shields_wanted() || !amas_shield_sats_waiting())
 		return
 	var/datum/amas_task/deploy_shield_sat/deploy = new(src)
 	if(!deploy.pick_target() || !is_reachable(deploy.target))
