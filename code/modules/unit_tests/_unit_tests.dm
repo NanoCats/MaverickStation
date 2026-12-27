@@ -438,6 +438,7 @@
 #include "~maverick\bimbo_extras.dm"
 #include "~maverick\bimbo_makeover.dm"
 #include "~maverick\bimbo_speech.dm"
+#include "~maverick\borg_skin_roster.dm"
 #include "~maverick\boulder_line.dm"
 #include "~maverick\citation_payments.dm"
 #include "~maverick\copy_status.dm"
