@@ -116,6 +116,11 @@
 	var/area/target_area
 	if(randomise_selection)
 		target_area = pick(GLOB.teleportlocs)
+	// MAVERICK EDIT BEGIN - an AI caster has no client to answer the list, so it names its area before it casts
+	else if(amas_chosen_area)
+		target_area = amas_chosen_area
+		amas_chosen_area = null
+	// MAVERICK EDIT END
 	else
 		target_area = tgui_input_list(cast_on, "Chose an area to teleport to.", "Teleport", GLOB.teleportlocs)
 
