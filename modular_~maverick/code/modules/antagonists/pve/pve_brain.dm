@@ -1,0 +1,256 @@
+/**
+ * PVE antagonists: AI-run stand-ins for antagonist roles, for when no player takes the role.
+ *
+ * They run on the same brain code as AMAS units (pathing, combat skill, aim and reflexes), but they are not AMAS staff.
+ * They are kept off the AMAS rosters, so AMAS treats them like any person: it sees what they wear, reports their crimes,
+ * fights back when they attack and sends security after them. Each antagonist is a brain subtype with its own tasks.
+ *
+ * Fighting comes first. Anyone of another faction who attacks a PVE body, or gets in the way of its goal, is a foe. A
+ * foe in sight is shot with whatever gun the body has ready, or hit with its best weapon up close.
+ */
+/datum/amas_brain/pve
+	name = "PVE antagonist"
+	answers_to_law = TRUE
+	can_doze = FALSE
+	department = DEPARTMENT_UNASSIGNED
+	/// Bodies in this faction leave each other alone
+	var/pve_faction = "hostile"
+	/// Whether a body of the crew in sight counts as a foe even when it has done nothing to us
+	var/attacks_on_sight = FALSE
+	/// Foes, by weakref, and when we stop holding a grudge
+	var/list/foes = list()
+	/// world.time we next look around for someone to fight
+	var/next_foe_scan = 0
+
+/datum/amas_brain/pve/Destroy()
+	foes = null
+	GLOB.amas_pve_brains -= body
+	return ..()
+
+/// Not AMAS staff: kept off the rosters, so the rest of AMAS sees a person, not a colleague
+/datum/amas_brain/pve/register_body()
+	watch_attacks()
+
+/// Looks like a person, not a unit: no program readout on examine
+/datum/amas_brain/pve/on_body_examined(datum/source, mob/user, list/examine_list)
+	return
+
+/// Never boards the evacuation shuttle with the crew
+/datum/amas_brain/pve/check_evac()
+	return FALSE
+
+/// Hostiles are not crew: nothing they do is a crime against them to report
+/datum/amas_brain/pve/report_attack_on_self(mob/living/offender)
+	return
+
+/datum/amas_brain/pve/report_own_death()
+	return
+
+/// Anyone who hits us is a foe, unless they are one of ours
+/datum/amas_brain/pve/handle_attack(mob/living/offender, attack_flags)
+	if(QDELETED(offender) || QDELETED(body) || is_ally(offender))
+		return
+	mark_foe(offender)
+
+/// Hostiles do not run from a fight to tell security about it
+/datum/amas_brain/pve/check_danger()
+	return
+
+/datum/amas_brain/pve/proc/is_ally(mob/living/other)
+	var/datum/amas_brain/pve/other_brain = GLOB.amas_pve_brains[other]
+	return other_brain?.pve_faction == pve_faction
+
+/datum/amas_brain/pve/proc/mark_foe(mob/living/foe, duration = AMAS_PVE_GRUDGE_TIME)
+	if(!isliving(foe) || foe == body || is_ally(foe))
+		return
+	foes[WEAKREF(foe)] = world.time + duration
+
+/// Whether this person is one to fight right now
+/datum/amas_brain/pve/proc/is_foe(mob/living/person)
+	if(QDELETED(person) || person == body || person.stat == DEAD || is_ally(person))
+		return FALSE
+	for(var/datum/weakref/foe_ref as anything in foes)
+		if(foe_ref.resolve() == person)
+			return foes[foe_ref] > world.time
+	return attacks_on_sight && (ishuman(person) || iscyborg(person))
+
+/// The foe in sight we should deal with first: one who can still fight back, the closest of them
+/datum/amas_brain/pve/proc/pick_foe()
+	var/mob/living/best
+	var/best_score = INFINITY
+	for(var/mob/living/person in view(AMAS_WITNESS_RANGE, body))
+		if(!is_foe(person))
+			continue
+		var/score = get_dist(body, person)
+		// Someone already down can wait
+		if(IS_UNCONSCIOUS_OR_CRIT(person) || HAS_TRAIT(person, TRAIT_INCAPACITATED))
+			score += 10
+		if(score < best_score)
+			best_score = score
+			best = person
+	return best
+
+/// A foe in sight takes us off whatever we were doing
+/datum/amas_brain/pve/check_urgent()
+	. = ..()
+	if(world.time < next_foe_scan || istype(current_task, /datum/amas_task/pve_fight))
+		return
+	next_foe_scan = world.time + AMAS_PVE_SCAN_INTERVAL
+	for(var/datum/weakref/foe_ref as anything in foes)
+		var/mob/living/old_foe = foe_ref.resolve()
+		if(foes[foe_ref] <= world.time || QDELETED(old_foe))
+			foes -= foe_ref
+	var/mob/living/foe = pick_foe()
+	if(isnull(foe))
+		return
+	var/datum/amas_task/pve_fight/fight = new(src)
+	fight.target = foe
+	log_activity("Engaging [foe].")
+	give_task(fight)
+
+/// Our best gun that can fire, reloading a ballistic one from spare magazines if we have to. Null if none.
+/datum/amas_brain/pve/proc/ready_gun()
+	var/list/guns = list()
+	for(var/obj/item/gun/gun in body.held_items)
+		guns += gun
+	for(var/obj/item/gun/gun in body.get_all_contents())
+		if(!(gun in guns) && !istype(gun.loc, /obj/item/mod/module))
+			guns += gun
+	for(var/obj/item/gun/gun as anything in guns)
+		if(istype(gun, /obj/item/gun/ballistic))
+			pve_reload(gun)
+		if(gun.can_shoot())
+			return gun
+	return null
+
+/// Puts a fresh magazine in a ballistic gun from what we carry
+/datum/amas_brain/pve/proc/pve_reload(obj/item/gun/ballistic/gun)
+	if(gun.can_shoot())
+		return TRUE
+	if(gun.internal_magazine || isnull(gun.accepted_magazine_type))
+		return FALSE
+	if(gun.magazine?.ammo_count())
+		gun.rack(body)
+		return gun.can_shoot()
+	var/obj/item/ammo_box/magazine/fresh
+	for(var/obj/item/ammo_box/magazine/mag in body.get_all_contents())
+		if(mag != gun.magazine && istype(mag, gun.accepted_magazine_type) && mag.ammo_count())
+			fresh = mag
+			break
+	if(isnull(fresh))
+		return FALSE
+	if(gun.magazine)
+		var/obj/item/ammo_box/magazine/spent = gun.magazine
+		gun.magazine = null
+		spent.forceMove(body.drop_location())
+	gun.magazine = fresh
+	fresh.forceMove(gun)
+	playsound(gun, gun.load_sound, gun.load_sound_volume, gun.load_sound_vary)
+	gun.chamber_round()
+	if(!gun.chambered)
+		gun.rack(body)
+	gun.update_appearance()
+	body.visible_message(span_warning("[body] slaps a fresh magazine into [gun]."))
+	return gun.can_shoot()
+
+/// Takes an item into a hand, freeing one first. Returns TRUE if it is in hand.
+/datum/amas_brain/pve/proc/take_in_hand(obj/item/item)
+	if(item in body.held_items)
+		var/hand = body.get_held_index_of_item(item)
+		if(hand && body.active_hand_index != hand)
+			body.swap_hand(hand)
+		return TRUE
+	if(!free_a_hand())
+		return FALSE
+	if(item.loc?.atom_storage)
+		item.loc.atom_storage.attempt_remove(item, body.drop_location())
+	if(!body.put_in_hands(item))
+		return FALSE
+	var/hand = body.get_held_index_of_item(item)
+	if(hand && body.active_hand_index != hand)
+		body.swap_hand(hand)
+	return TRUE
+
+/// One attack on a foe: a shot if we have a clear one, else a blow up close. Returns TRUE if an attack is under way.
+/datum/amas_brain/pve/proc/attack_foe(mob/living/foe)
+	body.set_combat_mode(TRUE)
+	var/obj/item/gun/gun = ready_gun()
+	if(gun && get_dist(body, foe) > 1 && amas_clear_shot(body, foe) && take_in_hand(gun))
+		return shoot_with(gun, foe, "(PVE [name])")
+	if(!body.Adjacent(foe))
+		return FALSE
+	var/obj/item/weapon = melee_weapon()
+	if(weapon && take_in_hand(weapon))
+		return hit_with(weapon, foe, "(PVE [name])")
+	if(gun && take_in_hand(gun))
+		return shoot_with(gun, foe, "(PVE [name])")
+	return attack_when_ready(foe, CALLBACK(src, PROC_REF(punch_now), WEAKREF(foe)))
+
+/// The hardest hitting thing we carry that is not a gun. Subtypes with a better idea (an arm blade) override this.
+/datum/amas_brain/pve/proc/melee_weapon()
+	var/obj/item/best
+	for(var/obj/item/thing in body.get_all_contents())
+		if(thing.force < AMAS_FIGHT_BACK_MIN_FORCE || isgun(thing) || (thing.item_flags & ABSTRACT))
+			continue
+		if(isnull(best) || thing.force > best.force)
+			best = thing
+	return best
+
+/// Every PVE brain by its body, so faction checks need not go through the AMAS rosters
+GLOBAL_LIST_EMPTY(amas_pve_brains)
+
+/datum/amas_brain/pve/New(mob/living/new_body, atom/new_home, datum/amas_watchdog/new_assignment, datum/job/new_job)
+	GLOB.amas_pve_brains[new_body] = src
+	return ..()
+
+/**
+ * Fighting a foe: shooting from where we stand when we can, closing in when we cannot. It lasts while the foe is up
+ * and we can find them.
+ */
+/datum/amas_task/pve_fight
+	name = "Fighting"
+	continuous = TRUE
+	/// world.time we last saw our foe
+	var/last_seen_at = 0
+
+/datum/amas_task/pve_fight/New(datum/amas_brain/new_brain)
+	. = ..()
+	last_seen_at = world.time
+
+/datum/amas_task/pve_fight/pick_target()
+	return FALSE
+
+/datum/amas_task/pve_fight/still_needed()
+	var/mob/living/foe = target
+	var/datum/amas_brain/pve/hostile = brain
+	if(QDELETED(foe) || foe.stat == DEAD || foe.z != brain.body.z || !hostile.is_foe(foe))
+		return FALSE
+	// Someone down for good is no longer a fight. The goal tasks decide what happens to them.
+	if(IS_UNCONSCIOUS_OR_CRIT(foe))
+		return FALSE
+	if(foe in view(AMAS_WITNESS_RANGE, brain.body))
+		last_seen_at = world.time
+		return TRUE
+	return world.time - last_seen_at < AMAS_PVE_LOSE_TRACK_TIME
+
+/// Shoots from where we stand when we have a clear shot. Otherwise we walk up to them.
+/datum/amas_task/pve_fight/act_from_range(mob/living/worker)
+	var/mob/living/foe = target
+	if(get_dist(worker, foe) <= 1)
+		return FALSE
+	var/datum/amas_brain/pve/hostile = brain
+	if(!(foe in view(AMAS_WITNESS_RANGE, worker)) || !amas_clear_shot(worker, foe) || isnull(hostile.ready_gun()))
+		return FALSE
+	hostile.stop_moving()
+	hostile.attack_foe(foe)
+	return TRUE
+
+/datum/amas_task/pve_fight/do_job(mob/living/worker)
+	var/datum/amas_brain/pve/hostile = brain
+	hostile.attack_foe(target)
+
+/datum/amas_task/pve_fight/describe()
+	return "fighting [target] in [get_area_name(brain.body, TRUE)]"
+
+/datum/amas_task/pve_fight/brief()
+	return "Fighting [target]"

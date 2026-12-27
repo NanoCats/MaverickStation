@@ -129,6 +129,12 @@
 	carried = list(/obj/item/melee/arm_blade, /obj/item/gun/magic/tentacle, /obj/item/shield/changeling)
 	not_these = list(/obj/item/melee/arm_blade/false, /obj/item/melee/arm_blade/slime)
 
+/datum/amas_threat/nightmare
+	name = "Nightmare"
+	callout = "NIGHTMARE"
+	stars = 4
+	carried = list(/obj/item/light_eater)
+
 /datum/amas_threat/abductor
 	name = "Abductor"
 	callout = "ABDUCTOR"
