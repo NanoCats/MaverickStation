@@ -14,6 +14,14 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-27 playtest | Snapshot 79, Delta round 18.43.03
+Done: Brought Snapshot 78 fixes onto playtest. Miners defend themselves on return trips, avoid hunting pet raptors and tow recoverable mining borgs to Robotics. A full satchel no longer starts the exhausted-rock cooldown. Cargo checks shuttle blockers, handles paperwork, collects salvage and ships exports while waiting for funds. Departments restock earlier and more roles receive deliveries. Filtered minor blast alerts, adjusted fire and pet obstruction handling, added Orbit colors and core status, hid unused spectator arrows and combined telemetry controls. Guarded vent equalization and late atmospheric shares.
+Checked: 656d72d9e54 compiled with BYOND 516.1694, zero errors and four usual test warnings. CI 52035116260 passed, including Delta, Blueshift, 312 AMAS tests and both atmosphere regressions. Earlier local QEMU minimal had 847 passes, 9 skips and 16 failures. The only new failure was amas_cargo_salvage, fixed in 0cdc305e05a and verified in CI. Map icons unchanged. Include order and diff checks passed.
+Not checked: Live Delta tow through transit, handoff to Robotics, spectator rendering, repeated breaches, and delivery or deployment before impact. The vent guards cover invalid inputs but the exact live divisor was not captured.
+Decisions: Limit rescue to nearby recoverable mining chassis when safe. Batch idle exports for 45 seconds and handle manifests correctly 95% of the time. Keep existing telemetry defaults. Shield requests use normal Cargo funds. The round had 500 credits against a cost of 1200.
+Waiting on: Leadership's next round.
+Next: Watch a full mining return with a casualty and check Cargo income and departmental storage before triggering meteors.
+
 ## 2026-12-26 project/amas-snapshot78-fixes | Delta round 15.20.55
 Done: Engineering and Atmos now share alarm safety checks at selection and reset. Check the room and connected firelock areas for holes outside the repair queue. Five HFR resets by ENG-929 and ENG-514 were logged. The core can request shields directly through Cargo. Adjusted deployment priority, floor restoration and repair announcements, Science and Robotics work, techfab eligibility, vine and door routing, miner search, evasion and shuttle waiting.
 Checked: d4de9063fd0 compiled on 516.1694 with zero errors and four existing warnings. CI 52010827461 passed with 309 AMAS passes on minimal after a Glitch visor pixel mismatch passed on retry. Earlier 5ec5760bf06 local minimal under QEMU had 845 passes, 9 skips and 15 failures, all present in the local baseline. Map icons unchanged. Include order and diff checks passed.
