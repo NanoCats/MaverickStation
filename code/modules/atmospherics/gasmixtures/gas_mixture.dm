@@ -274,15 +274,25 @@ GLOBAL_LIST_INIT(meta_gas_info, meta_gas_list()) //see ATMOSPHERICS/gas_types.dm
 ///Distributes the contents of two mixes equally between themselves
 //Returns: bool indicating whether gases moved between the two mixes
 /datum/gas_mixture/proc/equalize(datum/gas_mixture/other)
+	// MAVERICK EDIT BEGIN - a damaged vent can have no usable volume during a network rebuild.
+	if(volume <= 0 || other.volume <= 0)
+		return FALSE
+	// MAVERICK EDIT END
 	. = FALSE
 	if(abs(return_temperature() - other.return_temperature()) > MINIMUM_TEMPERATURE_DELTA_TO_SUSPEND)
 		. = TRUE
 		var/self_heat_cap = heat_capacity()
 		var/other_heat_cap = other.heat_capacity()
+		// MAVERICK EDIT BEGIN - neither vacuum nor a zero temperature mix has a usable pressure gradient.
+		if(self_heat_cap + other_heat_cap <= 0)
+			return FALSE
 		var/new_temp = (temperature * self_heat_cap + other.temperature * other_heat_cap) / (self_heat_cap + other_heat_cap)
 		temperature = new_temp
 		other.temperature = new_temp
 
+	if(temperature <= 0)
+		return .
+	// MAVERICK EDIT END
 	var/min_p_delta = 0.1
 	var/total_volume = volume + other.volume
 	var/list/cached_moles = moles
