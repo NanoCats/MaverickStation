@@ -1,17 +1,25 @@
 // Which cyborg skins MaverickStation offers. Leadership's cull list, Dec 22 2026, plus Haydee additions.
 // Skins come off the menu when a model is picked, so the upstream skin lists stay untouched.
 
-/// Skins removed from every cyborg model
+/// Skins removed from every cyborg model. Second round (Otie to C9-T7O) added Dec 27 2026.
 GLOBAL_LIST_INIT(maverick_culled_borg_skins, list(
 	"Borgi",
+	"C9-T7O",
 	"DarkHound",
 	"Darkhound",
 	"Dragon",
 	"Drake",
 	"F3-LINE",
 	"Hound",
+	"K1-T7Y",
 	"Myomer",
+	"Otie",
+	"Partyhound",
+	"Pup Dozer",
+	"Pupdozer",
+	"Scrubpuppy",
 	"Vale",
+	"ValeDark",
 	"Xenoborg",
 ))
 
@@ -44,16 +52,36 @@ GLOBAL_LIST_INIT(maverick_model_only_borg_skins, list(
 	disguise_model?.maverick_trim_skins()
 	return ..()
 
-// Haydee for security cyborgs. Bubber's red Haydee sheet was drawn as the security one ("HaydeeSecClassic"),
-// it only ever shipped on the syndicate models.
-/obj/item/robot_model/security/Initialize(mapload)
-	. = ..()
+// Haydee for the models Bubber left without one, reusing Bubber's existing Haydee sheets as they are.
+// Security and ninja take the red sheet, drawn as the security one ("HaydeeSecClassic") and so far only on syndicate models.
+
+/obj/item/robot_model/proc/maverick_add_haydee(sheet, state)
 	borg_skins |= list(
 		"Haydee" = list(
-			SKIN_ICON_STATE = "HaydeeSecClassic",
-			SKIN_ICON = CYBORG_ICON_SYNDIE_HAYDEE_BUBBER,
+			SKIN_ICON_STATE = state,
+			SKIN_ICON = sheet,
 		),
 	)
+
+/obj/item/robot_model/security/Initialize(mapload)
+	. = ..()
+	maverick_add_haydee(CYBORG_ICON_SYNDIE_HAYDEE_BUBBER, "HaydeeSecClassic")
+
+/obj/item/robot_model/cargo/Initialize(mapload)
+	. = ..()
+	maverick_add_haydee(CYBORG_ICON_MINING_HAYDEE_BUBBER, "HaydeeMinerClassic")
+
+/obj/item/robot_model/standard/Initialize(mapload)
+	. = ..()
+	maverick_add_haydee(CYBORG_ICON_PEACEKEEPER_HAYDEE_BUBBER, "HaydeePeaceClassic")
+
+/obj/item/robot_model/ninja/Initialize(mapload)
+	. = ..()
+	maverick_add_haydee(CYBORG_ICON_SYNDIE_HAYDEE_BUBBER, "HaydeeSecClassic")
+
+/obj/item/robot_model/ninja_saboteur/Initialize(mapload)
+	. = ..()
+	maverick_add_haydee(CYBORG_ICON_SYNDIE_HAYDEE_BUBBER, "HaydeeSecClassic")
 
 // Playtest helper: on a local test server, the host's cyborg gets a button to reset its own model and try other chassis skins.
 // Same localhost test as the local debug switch, so remote players never get it.
