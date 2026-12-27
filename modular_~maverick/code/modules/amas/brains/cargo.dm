@@ -354,7 +354,7 @@
 			// Our own empty crates are what is meant to go. One something got put in since is not, and holds the shuttle.
 			else if(amas_outgoing_crate(thing))
 				continue
-			else if(isitem(thing) && amas_loose_freight(thing) && amas_sale_value(thing) > 0)
+			else if(isitem(thing) && amas_outgoing_freight(thing))
 				continue
 			else if(istype(thing, /obj/structure/closet) || isitem(thing))
 				. += thing
@@ -374,7 +374,7 @@
 			if(amas_outgoing_crate(box))
 				return TRUE
 		for(var/obj/item/item in spot)
-			if(amas_loose_freight(item) && amas_sale_value(item) > 0)
+			if(amas_outgoing_freight(item))
 				return TRUE
 	return FALSE
 
@@ -599,6 +599,15 @@
 /proc/amas_loose_freight(obj/item/item)
 	return istype(item) && isturf(item.loc) && !item.anchored && !item.pulledby && !item.invisibility && !istype(item, /obj/item/storage/lockbox/order) && !HAS_TRAIT(item, TRAIT_NODROP)
 
+/// CentCom deliberately hides manifest payouts from scanners. Stamped paperwork stays aboard.
+/proc/amas_outgoing_freight(obj/item/item)
+	if(!amas_loose_freight(item))
+		return FALSE
+	var/obj/item/paper/fluff/jobs/cargo/manifest/form = item
+	if(istype(form))
+		return form.is_approved() || form.is_denied()
+	return amas_sale_value(item) > 0
+
 /// Use the station's exporter in appraisal mode. Never count the sale of a container as consent to sell its contents.
 /proc/amas_sale_value(obj/item/item)
 	if(HAS_TRAIT(item, TRAIT_BANNED_FROM_CARGO_SHUTTLE) || is_type_in_typecache(item, GLOB.blacklisted_cargo_types) || length(item.contents))
@@ -702,7 +711,7 @@
 	return amas_supply_shuttle_cargo()
 
 /datum/amas_task/clear_supply_floor/needs_job(atom/candidate)
-	return isitem(candidate) && amas_loose_freight(candidate) && !amas_freight_moving(candidate) && istype(get_area(candidate), /area/shuttle/supply) && amas_supply_shuttle_ready() && amas_sale_value(candidate) <= 0
+	return isitem(candidate) && amas_loose_freight(candidate) && !amas_freight_moving(candidate) && istype(get_area(candidate), /area/shuttle/supply) && amas_supply_shuttle_ready() && !amas_outgoing_freight(candidate)
 
 /datum/amas_task/clear_supply_floor/salvage
 	name = "Collecting valuables in maintenance"

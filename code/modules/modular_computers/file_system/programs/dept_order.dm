@@ -185,15 +185,6 @@ GLOBAL_VAR(department_cd_override)
 
 /// Submits the order with the specified supply pack id as the specified orderer
 /datum/computer_file/program/department_order/proc/submit_order(mob/living/orderer, id)
-	id = text2path(id) || id
-
-	var/datum/job_department/linked_department_real = SSjob.get_department_type(linked_department)
-	var/datum/supply_pack/pack = SSshuttle.supply_packs[id]
-	if(isnull(pack))
-		computer.physical.say("Something went wrong!")
-		CRASH("requested supply pack id \"[id]\" not found!")
-	if(!can_see_pack(pack) || !(pack.group in linked_department_real.associated_cargo_groups))
-		return
 	var/name = "*None Provided*"
 	var/rank = "*None Provided*"
 	var/ckey = orderer.ckey
@@ -204,6 +195,21 @@ GLOBAL_VAR(department_cd_override)
 	else if(HAS_SILICON_ACCESS(orderer))
 		name = orderer.real_name
 		rank = "Silicon"
+	// MAVERICK EDIT BEGIN - allow the core to submit its own identity through the same order path.
+	return submit_identified_order(id, name, rank, ckey)
+
+/datum/computer_file/program/department_order/proc/submit_identified_order(id, name, rank, ckey, require_destination = FALSE)
+	PROTECTED_PROC(TRUE)
+	// MAVERICK EDIT END
+	id = text2path(id) || id
+
+	var/datum/job_department/linked_department_real = SSjob.get_department_type(linked_department)
+	var/datum/supply_pack/pack = SSshuttle.supply_packs[id]
+	if(isnull(pack))
+		computer.physical.say("Something went wrong!")
+		CRASH("requested supply pack id \"[id]\" not found!")
+	if(!can_see_pack(pack) || !(pack.group in linked_department_real.associated_cargo_groups))
+		return
 	var/already_signalled = !!department_order
 	var/chosen_delivery_area
 	for(var/delivery_area_type in linked_department_real.department_delivery_areas)
@@ -211,6 +217,10 @@ GLOBAL_VAR(department_cd_override)
 			chosen_delivery_area = delivery_area_type
 			break
 
+	// MAVERICK EDIT BEGIN - without a destination the shuttle bills Cargo.
+	if(require_destination && !chosen_delivery_area)
+		return
+	// MAVERICK EDIT END
 	if(SSshuttle.supply.get_order_count(pack) == OVER_ORDER_LIMIT)
 		playsound(computer, 'sound/machines/buzz/buzz-sigh.ogg', 50, FALSE)
 		computer.physical.say("ERROR: No more then [CARGO_MAX_ORDER] of any pack may be ordered at once!")

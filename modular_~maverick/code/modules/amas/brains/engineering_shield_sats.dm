@@ -1,15 +1,5 @@
-/**
- * The meteor shield, when the station is given it as a goal.
- *
- * CentCom's Station Shield goal unlocks the shield satellite crate at cargo. With the goal set and not yet met,
- * and no satellites on the station or on their way, the AMAS core requests a crate on the cargo budget, the way a crew member would. Cargo still has to approve it.
- *
- * Once the crate is aboard, engineers open it and drag each satellite to an airlock that opens onto space,
- * at least AMAS_SHIELD_SAT_SPACING tiles from the others. They cycle the airlock, push the satellite out
- * through the outer door and switch it on from the doorway, then shut the door behind them.
- * Airlocks at shuttle docks are left alone, so no shuttle lands on a satellite.
- */
-
+/// Engineering prepares one free crate before normal meteor waves become eligible.
+/// The Station Shield goal and severe warnings can also justify a paid Cargo request.
 /// The station shield goal when it is set and not met yet, and its crate can be ordered. Null otherwise.
 /proc/amas_shield_goal()
 	var/datum/station_goal/station_shield/goal = SSstation.get_station_goal(/datum/station_goal/station_shield)
@@ -36,17 +26,20 @@
 	priority_announce("Given the severity of the incoming meteors, Central Command has authorized the purchase of meteor shield satellites. Cargo and engineering should get them up as soon as possible.", "Meteor Shield Authorization")
 	log_game("AMAS: severe meteors ([wave_name]) declared, shield satellites authorized.")
 
-/// Whether the station wants shield satellites up: the Station Shield goal is set and not met, or severe meteors were declared
-/proc/amas_shields_wanted()
-	if(amas_shield_goal())
-		return TRUE
-	if(!SSamas.meteor_shields_authorized)
-		return FALSE
+/proc/amas_active_shields()
 	var/active = 0
 	for(var/obj/machinery/satellite/meteor_shield/sat as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/satellite/meteor_shield))
 		if(sat.active && is_station_level(sat.z))
 			active++
-	return active < AMAS_SHIELD_SAT_EMERGENCY_COUNT
+	return active
+
+/// Keep deploying the other satellites from the first crate after the first goes online.
+/proc/amas_shields_wanted(elapsed = world.time - SSticker.round_start_time)
+	if(amas_shield_goal())
+		return TRUE
+	if(SSamas.meteor_shields_authorized)
+		return amas_active_shields() < AMAS_SHIELD_SAT_EMERGENCY_COUNT
+	return elapsed >= 20 MINUTES && amas_active_shields() < 3
 
 /// Whether a shield satellite crate is already requested or ordered
 /proc/amas_shield_sats_on_order()
@@ -177,11 +170,34 @@
 	log_game("AMAS: [ai_core] requested [pack.name] for [reason].")
 	return TRUE
 
-/proc/amas_shield_sats_needed()
-	return amas_shields_wanted() && !amas_shield_sats_on_order() && !amas_shield_sats_waiting()
+/proc/amas_shield_sats_needed(elapsed = world.time - SSticker.round_start_time)
+	if(!amas_shields_wanted(elapsed) || amas_shield_sats_on_order() || amas_shield_sats_waiting())
+		return FALSE
+	return SSamas.meteor_shields_authorized || amas_shield_goal() || (!SSamas.shield_sat_requests && !amas_active_shields())
 
-/datum/controller/subsystem/amas/proc/check_shield_request()
-	if(shield_sat_requests >= AMAS_SHIELD_SAT_REQUESTS || !amas_shield_sats_needed())
+/datum/controller/subsystem/amas
+	var/next_shield_console_check = 0
+
+/datum/controller/subsystem/amas/proc/check_shield_request(elapsed = world.time - SSticker.round_start_time, list/consoles)
+	if(shield_sat_requests >= AMAS_SHIELD_SAT_REQUESTS || !core_online() || !ai_core.is_operational)
+		return FALSE
+	var/urgent = meteor_shields_authorized || amas_shield_goal()
+	if(!urgent && (elapsed < 20 MINUTES || world.time < next_shield_console_check || shield_sat_requests))
+		return FALSE
+	if(!amas_shield_sats_needed(elapsed))
+		return FALSE
+	if(!urgent)
+		next_shield_console_check = world.time + 30 SECONDS
+	if(isnull(consoles))
+		consoles = SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/modular_computer)
+	for(var/obj/machinery/modular_computer/console as anything in consoles)
+		if(!is_station_level(console.z) || !istype(get_area(console), /area/station))
+			continue
+		var/datum/computer_file/program/department_order/program = amas_order_program(console)
+		if(program?.amas_order_shields())
+			shield_sat_requests++
+			return TRUE
+	if(!urgent)
 		return FALSE
 	var/reason = meteor_shields_authorized ? "severe meteors authorized by Central Command" : "the Station Shield goal"
 	if(!request_supplies(SSshuttle.supply_packs[/datum/supply_pack/engineering/shield_sat], reason))

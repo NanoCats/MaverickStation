@@ -701,3 +701,14 @@
 		var/atom/blocker = shuttle.first_blacklisted_cargo(rooms)
 		TEST_ASSERT_NOTNULL(blocker, "The shuttle blacklist missed a living passenger.")
 		TEST_ASSERT(!shuttle.check_blacklist(rooms), "The departure check disagreed with the blocker finder.")
+
+/datum/unit_test/amas_manifest_exports
+
+/datum/unit_test/amas_manifest_exports/Run()
+	var/obj/item/paper/fluff/jobs/cargo/manifest/form = allocate(/obj/item/paper/fluff/jobs/cargo/manifest, run_loc_floor_bottom_left, 582, 1200, FALSE)
+	TEST_ASSERT(!amas_outgoing_freight(form), "Unsigned paperwork counted as a completed export.")
+	form.add_stamp("ok", 80, 120, 0, "stamp-ok")
+	TEST_ASSERT(amas_outgoing_freight(form), "Cargo would unload the approved manifest.")
+	var/obj/item/paper/fluff/jobs/cargo/manifest/rejected = allocate(/obj/item/paper/fluff/jobs/cargo/manifest, run_loc_floor_bottom_left, 583, 1200, FALSE)
+	rejected.add_stamp("deny", 80, 120, 0, "stamp-deny")
+	TEST_ASSERT(amas_outgoing_freight(rejected), "Cargo would unload the denied manifest.")

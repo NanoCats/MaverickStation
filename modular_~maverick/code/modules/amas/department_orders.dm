@@ -175,6 +175,23 @@
 	amas_idle_since = null
 	return advertised.name
 
+/// A remote Engineering order uses the same pack filter, destination, cooldown and override as a crew order.
+/datum/computer_file/program/department_order/proc/amas_order_shields()
+	if(!SSshuttle.supply || !SSamas.core_online() || !SSamas.ai_core.is_operational || amas_department_name() != DEPARTMENT_ENGINEERING || !amas_can_order())
+		return FALSE
+	if(SSamas.order_proposals[DEPARTMENT_ENGINEERING] || SSamas.awaiting_delivery(DEPARTMENT_ENGINEERING))
+		return FALSE
+	var/datum/supply_pack/pack = SSshuttle.supply_packs[/datum/supply_pack/engineering/shield_sat]
+	if(!pack || !can_see_pack(pack))
+		return FALSE
+	submit_identified_order("[pack.type]", SSamas.ai_core.name, "AMAS Core", null, require_destination = TRUE)
+	if(!department_order)
+		return FALSE
+	remember_purchase()
+	amas_idle_since = null
+	log_game("AMAS: [SSamas.ai_core] ordered [pack.name] through Engineering.")
+	return TRUE
+
 /// Use the worker's own credentials. Never borrow a card left in the console.
 /datum/computer_file/program/department_order/proc/amas_authorized(mob/living/worker)
 	if(!ishuman(worker))

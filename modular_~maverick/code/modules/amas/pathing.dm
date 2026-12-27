@@ -112,6 +112,14 @@
 /// Called every tick we are walking somewhere. Returns TRUE if it did something about being stuck.
 /datum/amas_brain/proc/check_stuck(atom/target)
 	var/turf/here = get_turf(body)
+	// Stop the movement loop at the first restricted crossing instead of bumping
+	// the door for three seconds before asking the core. Only use a confirmed step.
+	if(ishuman(body) && length(move_loop?.movement_path) && world.time >= door_retry_at)
+		var/turf/crossing = next_step_towards(target)
+		if(crossing && get_dist(here, crossing) == 1)
+			for(var/obj/machinery/door/airlock/gate in crossing)
+				if(gate.density && !gate.operating && !gate.allowed(body) && !gate.unrestricted_side(body) && request_route_door(target, crossing))
+					return TRUE
 	if(here != stuck_turf)
 		stuck_turf = here
 		stuck_since = world.time
@@ -700,9 +708,13 @@
 	if(best.allowed(body) || best.unrestricted_side(body))
 		INVOKE_ASYNC(best, TYPE_PROC_REF(/atom, Bumped), body)
 	else if(!best.amas_route_assistance(body) || !SSamas.let_out(src, list(best), route_request = TRUE))
-		// Do not keep bumping a rejected crossing for an optional errand.
-		if(routine_route())
+		if(routine_route() || istype(current_task, /datum/amas_task/draw_armory_gun))
 			give_up(goal, hopeless = TRUE)
+			return TRUE
+		if(next)
+			stop_moving()
+			avoid_turf = next
+			avoid_until = door_retry_at
 			return TRUE
 		return FALSE
 	waiting_door = WEAKREF(best)
@@ -717,7 +729,7 @@
 /datum/amas_brain/proc/check_route_door()
 	var/obj/machinery/door/door = waiting_door?.resolve()
 	var/atom/goal = waiting_target?.resolve()
-	if(door?.density && goal && world.time > door_retry_at && current_task?.target == goal && routine_route())
+	if(door?.density && goal && world.time > door_retry_at && current_task?.target == goal && (routine_route() || istype(current_task, /datum/amas_task/draw_armory_gun)))
 		give_up(goal, hopeless = TRUE)
 	if(door && goal && world.time <= door_retry_at && get_dist(body, door) <= 1 && body.z == door.z)
 		if(door.density)

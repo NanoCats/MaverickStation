@@ -478,7 +478,7 @@
 	var/was = SSamas.meteor_shields_authorized
 	SSamas.meteor_shields_authorized = FALSE
 	if(isnull(amas_shield_goal()))
-		TEST_ASSERT(!amas_shields_wanted(), "Shield satellites were wanted with no goal and no meteors.")
+		TEST_ASSERT(!amas_shields_wanted(0), "Shield satellites were wanted with no goal and no meteors.")
 	SSamas.meteor_shields_authorized = TRUE
 	TEST_ASSERT(amas_shields_wanted(), "Severe meteors did not get shield satellites wanted.")
 	SSamas.meteor_shields_authorized = was

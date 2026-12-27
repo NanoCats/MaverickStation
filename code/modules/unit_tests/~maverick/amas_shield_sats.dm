@@ -89,10 +89,10 @@
 	SSamas.ai_core.set_machine_stat(NONE)
 	SSamas.shield_sat_requests = 0
 	SSamas.ai_core.dead = TRUE
-	var/offline_order = SSamas.check_shield_request()
+	var/offline_order = SSamas.check_shield_request(consoles = list())
 	SSamas.ai_core.dead = FALSE
-	var/requested = SSamas.check_shield_request()
-	var/duplicate = SSamas.check_shield_request()
+	var/requested = SSamas.check_shield_request(consoles = list())
+	var/duplicate = SSamas.check_shield_request(consoles = list())
 	SSamas.ai_core = old_core
 	SSamas.shield_sat_requests = old_requests
 	TEST_ASSERT(!offline_order, "An offline core placed a supply request.")
@@ -107,3 +107,47 @@
 	SSshuttle.request_list -= placed
 	qdel(placed)
 	qdel(brain)
+
+/// The core can buy a single preventive crate without a human ID or a paid request.
+/datum/unit_test/amas_preventive_shields
+
+/datum/unit_test/amas_preventive_shields/Run()
+	var/turf/spot = run_loc_floor_bottom_left
+	var/area/old_area = get_area(spot)
+	var/area/room = GLOB.areas_by_type[/area/station/engineering/main] || new /area/station/engineering/main
+	set_turf_to_area(spot, room)
+	var/obj/machinery/modular_computer/console = allocate(/obj/machinery/modular_computer/preset/cargochat/engineering, spot)
+	console.set_machine_stat(NONE)
+	var/datum/computer_file/program/department_order/program = amas_order_program(console)
+	var/obj/machinery/amas_ai_core/old_core = SSamas.ai_core
+	var/old_count = SSamas.shield_sat_requests
+	var/old_check = SSamas.next_shield_console_check
+	var/old_warning = SSamas.meteor_shields_authorized
+	var/datum/station_goal/station_shield/goal = SSstation.get_station_goal(/datum/station_goal/station_shield)
+	var/old_completed = goal?.completed
+	if(goal)
+		goal.completed = TRUE
+	SSamas.ai_core = allocate(/obj/machinery/amas_ai_core, get_step(spot, EAST))
+	SSamas.ai_core.set_machine_stat(NONE)
+	SSamas.meteor_shields_authorized = FALSE
+	SSamas.shield_sat_requests = 0
+	SSamas.next_shield_console_check = 0
+	var/early = SSamas.check_shield_request(19 MINUTES, list(console))
+	var/paid = SSamas.check_shield_request(20 MINUTES, list())
+	SSamas.next_shield_console_check = 0
+	var/ordered = SSamas.check_shield_request(20 MINUTES, list(console))
+	var/duplicate = SSamas.check_shield_request(21 MINUTES, list(console))
+	var/datum/weakref/ref_order = SSamas.pending_supply[DEPARTMENT_ENGINEERING]
+	var/datum/supply_order/order = ref_order?.resolve()
+	var/correct = order && (order in SSshuttle.shopping_list) && order.department_destination && order.pack.type == /datum/supply_pack/engineering/shield_sat && order.orderer == SSamas.ai_core.name && !program.amas_can_order()
+	program?.amas_test_clear_order()
+	SSamas.pending_supply -= DEPARTMENT_ENGINEERING
+	SSamas.ai_core = old_core
+	SSamas.shield_sat_requests = old_count
+	SSamas.next_shield_console_check = old_check
+	SSamas.meteor_shields_authorized = old_warning
+	if(goal)
+		goal.completed = old_completed
+	set_turf_to_area(spot, old_area)
+	TEST_ASSERT(!early && !paid, "Preventive shields were ordered early or billed to Cargo.")
+	TEST_ASSERT(ordered && correct && !duplicate, "The core did not issue exactly one free Engineering order.")

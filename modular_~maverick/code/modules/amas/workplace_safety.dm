@@ -266,7 +266,8 @@
 			continue
 		var/kind = amas_is_dangerous_wildlife(creature) ? AMAS_HAZARD_HOSTILES : (amas_is_workplace_hazard(creature) ? AMAS_HAZARD_WILDLIFE : NONE)
 		if(kind && !(tolerance & kind))
-			return list(AMAS_REASON_TOO_DANGEROUS, "[capitalize(creature.name)] near the work at [get_area_name(work_spot, TRUE)]", get_turf(creature), "[AMAS_REASON_TOO_DANGEROUS]:[REF(creature)]", "\the [creature]", creature)
+			var/description = amas_hazard_description(creature)
+			return list(AMAS_REASON_TOO_DANGEROUS, "[capitalize(description)] near the work at [get_area_name(work_spot, TRUE)]", get_turf(creature), "[AMAS_REASON_TOO_DANGEROUS]:[REF(creature)]", description, creature)
 	return null
 
 /**
@@ -382,3 +383,8 @@
 	if(amas_is_wildlife(threat) && !(hazard_tolerance & AMAS_HAZARD_CREATURES))
 		SSamas.report_hazard(src, threat)
 
+
+/// A sighting identifies the species, not the private name of a monster.
+/proc/amas_hazard_description(mob/living/creature)
+	var/datum/amas_monster/monster = amas_monster_of(creature)
+	return monster ? "\a [lowertext(monster.name)]" : "\the [creature]"
