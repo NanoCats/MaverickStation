@@ -14,6 +14,12 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-27 playtest | Snapshot 84, borg skin roster (PR #182, Duet)
+Done: modular_~maverick/code/modules/mob/silicon/borg_skin_roster.dm. Leadership's Dec 22 cull list (Hound, Darkhound, Drake, Borgi, Vale, F3-LINE, Myomer, Dragon (her "goodra"), Xenoborg) is trimmed from borg_skins in be_transformed_to and the borg chameleon's set_disguise_vars. Zoomba is janitor only. Security gets Haydee from Bubber's HaydeeSecClassic sheet. Localhost cyborgs get a "Playtest: Reset Chassis" action when MAVERICK_LOCAL_DEBUG is on. Unit test borg_skin_roster.
+Checked: dreamchecker 0 diagnostics on master and playtest, include order, check_grep. No local BYOND here (byond.com blocked), so compile and tests rely on CI.
+Decisions: no new Haydee art drawn. Haydee is a character from the game Haydee, so new versions stay out; only Bubber's existing sheets get reused.
+Waiting on: leadership's picks for cargo, standard, clown, ninja, centcom and Tarkon, and a second cull round (Otie, ValeDark, Partyhound, Scrubpuppy, Pup Dozer, K1-T7Y, C9-T7O). Previews in the project files, maverick/previews/.
+
 ## 2026-12-27 playtest | Snapshot 83, AI space wizard (PR 181) and PR 180 (Duet)
 Done: Snapshot 83 is snapshot 81 plus PR 180 (AI captain, lone op, changeling, Nightmare) and PR 181 (AI wizard, branch claude/amas-wizard, stacked on 180). Snapshot 82 was a CI-only candidate, never on playtest.
 Done: modular_~maverick/code/modules/antagonists/pve/wizard.dm. A PVE wizard on the PR 180 driver. It starts in the Wizard Den, buys one of four 10 point loadouts through the spellbook entries (Classic, Battlemage, Hulk, Traveller, all with Knock), waits 30 to 90 seconds and reads its scroll to come aboard. Tasks in priority order: regear (hat and robe back on), lie low, finish off, invoke rune, draw rune, patrol. Rune spots avoid space within 2 tiles and portable tanks. Far ritual areas are reached by the Teleport spell or the scroll (one use kept spare). The seventh rune picks a finale in code (amas_pve_pick_finale): never Armageddon, Perpetuation or cheese.
@@ -25,12 +31,6 @@ Not checked: a live round. Roundstart variant firing. Player wizard from the gho
 Decisions: AI wizard purchases skip the spellbook's purchase log (keyed by player key). Roundstart wizard polls observers, not ready players (a player wizard pulled from the ready list is not done). Arrival goes to the first ritual room unless it is in Security or Command.
 Waiting on: leadership's playtest of snapshot 83 (checklist maverick/playtest/playtest-snapshot-83.md in the Claude project files). Do not merge AMAS work to master without her.
 Next: tune from her round. Possible: healing between fights, roundstart pull from ready players.
-
-## 2026-12-27 playtest | Snapshot 84, borg skin roster (PR #182, Duet)
-Done: modular_~maverick/code/modules/mob/silicon/borg_skin_roster.dm. Leadership's Dec 22 cull list (Hound, Darkhound, Drake, Borgi, Vale, F3-LINE, Myomer, Dragon (her "goodra"), Xenoborg) is trimmed from borg_skins in be_transformed_to and the borg chameleon's set_disguise_vars. Zoomba is janitor only. Security gets Haydee from Bubber's HaydeeSecClassic sheet. Localhost cyborgs get a "Playtest: Reset Chassis" action when MAVERICK_LOCAL_DEBUG is on. Unit test borg_skin_roster.
-Checked: dreamchecker 0 diagnostics on master and playtest, include order, check_grep. No local BYOND here (byond.com blocked), so compile and tests rely on CI.
-Decisions: no new Haydee art drawn. Haydee is a character from the game Haydee, so new versions stay out; only Bubber's existing sheets get reused.
-Waiting on: leadership's picks for cargo, standard, clown, ninja, centcom and Tarkon, and a second cull round (Otie, ValeDark, Partyhound, Scrubpuppy, Pup Dozer, K1-T7Y, C9-T7O). Previews in the project files, maverick/previews/.
 
 ## 2026-12-27 playtest | Snapshot 81, backup and failed approaches (Duet)
 Done: amas_task/on_unreachable hook, called from give_up before end_task. A violence call (respond task) the first officer cannot reach goes to the next closest free officer who can (amas_find_responder now takes an exclude list), at most AMAS_RESPOND_HANDOFFS times and never back to an officer in tried_by. An officer someone is fighting (hostile or 2+ stars) calls the nearest free officer straight away (security/call_backup, once per AMAS_BACKUP_CALL_COOLDOWN). A hazard report one officer cannot reach is skipped only by that officer (skip_key) and stays open for others; before, next_look_at froze it for everyone.
