@@ -71,10 +71,6 @@ GLOBAL_LIST_INIT(maverick_model_only_borg_skins, list(
 	. = ..()
 	maverick_add_haydee(CYBORG_ICON_MINING_HAYDEE_BUBBER, "HaydeeMinerClassic")
 
-/obj/item/robot_model/standard/Initialize(mapload)
-	. = ..()
-	maverick_add_haydee(CYBORG_ICON_PEACEKEEPER_HAYDEE_BUBBER, "HaydeePeaceClassic")
-
 /obj/item/robot_model/ninja/Initialize(mapload)
 	. = ..()
 	maverick_add_haydee(CYBORG_ICON_SYNDIE_HAYDEE_BUBBER, "HaydeeSecClassic")
