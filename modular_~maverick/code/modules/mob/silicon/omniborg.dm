@@ -22,28 +22,35 @@
 	var/picked = tgui_input_list(src, "Pick any cyborg model.", "Omniborg", sort_list(choices))
 	if(!picked || QDELETED(src) || model.type != /obj/item/robot_model)
 		return
+	// Upgrades left over from the last model (a Borg Panel reset to Default keeps them) would block fresh installs
+	for(var/obj/item/borg/upgrade/old_upgrade in upgrades)
+		qdel(old_upgrade)
 	var/obj/item/robot_model/new_model = model.transform_to(choices[picked])
 	if(!istype(new_model))
 		return
 	omniborg_install_upgrades()
 
 /// Upgrades the omniborg never installs: model changes, size changes, one-shot firmware, AI links, contraband unlocks,
-/// lewd modules, and mining gun mods and swaps, which conflict with each other
+/// and mining gun mods and swaps, which conflict with each other
 GLOBAL_LIST_INIT(omniborg_skipped_upgrades, typecacheof(list(
-	/obj/item/borg/upgrade/affectionmodule,
 	/obj/item/borg/upgrade/ai,
 	/obj/item/borg/upgrade/borg_shapeshifter,
-	/obj/item/borg/upgrade/dominatrixmodule,
 	/obj/item/borg/upgrade/expand,
 	/obj/item/borg/upgrade/hypospray,
 	/obj/item/borg/upgrade/kinetic_accelerator,
 	/obj/item/borg/upgrade/modkit,
-	/obj/item/borg/upgrade/obediencemodule,
 	/obj/item/borg/upgrade/rename,
 	/obj/item/borg/upgrade/shrink,
 	/obj/item/borg/upgrade/syndicate,
 	/obj/item/borg/upgrade/syndicate_access,
 	/obj/item/borg/upgrade/transform,
+)))
+
+/// Upgrades that fit any model and that the omniborg installs as well as the model ones (leadership's call, Dec 27 2026)
+GLOBAL_LIST_INIT(omniborg_extra_upgrades, typecacheof(list(
+	/obj/item/borg/upgrade/affectionmodule,
+	/obj/item/borg/upgrade/dominatrixmodule,
+	/obj/item/borg/upgrade/obediencemodule,
 )))
 
 /// Installs every model upgrade that fits this cyborg's model
@@ -53,7 +60,9 @@ GLOBAL_LIST_INIT(omniborg_skipped_upgrades, typecacheof(list(
 		if(is_type_in_typecache(upgrade_type, GLOB.omniborg_skipped_upgrades))
 			continue
 		var/obj/item/borg/upgrade/upgrade_path = upgrade_type
-		if(!initial(upgrade_path.require_model) || initial(upgrade_path.one_use))
+		if(initial(upgrade_path.one_use))
+			continue
+		if(!initial(upgrade_path.require_model) && !is_type_in_typecache(upgrade_type, GLOB.omniborg_extra_upgrades))
 			continue
 		var/obj/item/borg/upgrade/new_upgrade = new upgrade_type(src)
 		if(new_upgrade.model_type && !is_type_in_list(model, new_upgrade.model_type))
