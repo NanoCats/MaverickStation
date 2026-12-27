@@ -110,6 +110,7 @@
 	var/mob/living/basic/mining/goliath/goliath = allocate(/mob/living/basic/mining/goliath, near)
 	var/mob/living/basic/mining/basilisk/basilisk = allocate(/mob/living/basic/mining/basilisk, near)
 	TEST_ASSERT(!brain.should_back_off_from(grub, 1, FALSE), "A mining unit backed away from a goldworm, which cannot hurt it.")
+	TEST_ASSERT(brain.should_back_off_from(goliath, 1, TRUE), "Firing the accelerator left a miner in melee range of a goliath.")
 	TEST_ASSERT(brain.should_back_off_from(goliath, 1, FALSE), "A mining unit stood next to a goliath with its gun still charging.")
 	TEST_ASSERT(!brain.should_back_off_from(basilisk, 1, FALSE), "A healthy mining unit backed away from a basilisk.")
 	unit.adjust_brute_loss(unit.maxHealth * 0.7)
@@ -188,3 +189,56 @@
 	var/obj/machinery/computer/shuttle/mining/boxed = allocate(/obj/machinery/computer/shuttle/mining, nook)
 	TEST_ASSERT(!brain.can_work_from_open_side(boxed), "A console in a small sealed room counted as open to the station.")
 	qdel(brain)
+
+/datum/unit_test/amas_miner_rescue
+
+/datum/unit_test/amas_miner_rescue/Run()
+	var/datum/amas_brain/mining/miner = amas_test_mining_unit(run_loc_floor_bottom_left)
+	var/mob/living/silicon/robot/unit = miner.body
+	var/turf/near = get_step(unit, EAST)
+	var/mob/living/silicon/robot/fallen = allocate(/mob/living/silicon/robot/model/miner, near)
+	SSamas.register_unit(fallen, null)
+	var/datum/amas_task/mining_trip/trip = new(miner)
+	trip.leg = 2 // TRIP_MINING is local to mining.dm
+	TEST_ASSERT(!trip.fetch_miner(), "A working miner was marked for recovery.")
+	fallen.death()
+	trip.next_rescue_check = 0
+	TEST_ASSERT(trip.fetch_miner() && trip.target == fallen, "A recoverable miner was left behind.")
+	trip.do_job(unit)
+	TEST_ASSERT_EQUAL(unit.pulling, fallen, "Mining borg failed to take its partner in tow.")
+	trip.on_end(unit)
+	TEST_ASSERT_NULL(unit.pulling, "Interrupted rescue left a miner attached.")
+	var/mob/living/basic/raptor/red/beast = allocate(/mob/living/basic/raptor/red, near)
+	TEST_ASSERT(!miner.is_prey(beast), "The miner hunts unprovoked raptors.")
+	miner.grudges[WEAKREF(beast)] = world.time
+	TEST_ASSERT(miner.is_threat(beast), "The miner ignored a raptor that hit it.")
+	TEST_ASSERT(miner.should_back_off_from(beast, 1, TRUE), "Miner stayed in beak range while firing.")
+	TEST_ASSERT(!trip.fetch_miner(), "The miner went to recover a body during an attack.")
+	qdel(trip)
+	qdel(miner)
+
+/datum/unit_test/amas_orbit_role
+
+/datum/unit_test/amas_orbit_role/Run()
+	var/list/roles = list(
+		/mob/living/silicon/robot/model/service = list("#139e38", /datum/id_trim/job/bartender),
+		/mob/living/silicon/robot/model/peacekeeper = list("#cd201d", /datum/id_trim/job/security_officer),
+		/mob/living/silicon/robot/model/sci = list("#8749ba", /datum/id_trim/job/scientist),
+	)
+	for(var/model in roles)
+		var/mob/living/silicon/robot/unit = allocate(model, run_loc_floor_bottom_left)
+		var/datum/amas_brain/patrol_unit/brain = new(unit, run_loc_floor_bottom_left, null)
+		brain.paused = TRUE
+		var/list/entry = list()
+		GLOB.orbit_menu.amas_role_display(entry, brain)
+		qdel(brain)
+		var/datum/id_trim/trim = roles[model][2]
+		TEST_ASSERT_EQUAL(entry["amas_color"], roles[model][1], "Wrong Orbit color for [model].")
+		TEST_ASSERT_EQUAL(entry["icon_state"], trim::sechud_icon_state, "Missing Orbit trim for [model].")
+
+/datum/unit_test/maverick_alarm_listener
+
+/datum/unit_test/maverick_alarm_listener/Run()
+	var/datum/sound_token/token = allocate(/datum/sound_token, run_loc_floor_bottom_left, 'sound/machines/fire_alarm/fire_alarm1.ogg')
+	TEST_ASSERT(!token.add_or_update_listener(null), "A missing alarm listener was accepted.")
+	TEST_ASSERT(isnull(token.listeners[null]), "The alarm registered a missing listener.")

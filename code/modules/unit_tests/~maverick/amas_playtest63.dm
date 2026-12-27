@@ -25,6 +25,17 @@
 	entry.check_sentence()
 	TEST_ASSERT(entry.jailed, "The sentence ended while the cell timer was running.")
 	TEST_ASSERT(entry.sentence_started, "A running cell timer did not count as the sentence starting.")
+	var/datum/amas_brain/security/officer = amas_test_responder(run_loc_floor_bottom_left, /datum/job/security_officer, /datum/amas_brain/security)
+	allocated += officer.body
+	var/datum/amas_task/arrest/arrest = new(officer)
+	arrest.set_suspect(prisoner)
+	arrest.cell_timer_ref = WEAKREF(timer)
+	arrest.stage = ARREST_LEAVE
+	arrest.target = get_turf(officer.body)
+	officer.give_task(arrest)
+	var/started_at = timer.activation_time
+	arrest.leave_cell(officer.body)
+	TEST_ASSERT_EQUAL(timer.activation_time, started_at, "A late officer exit restarted the prisoner's sentence.")
 
 	timer.timing = FALSE
 	entry.check_sentence()
@@ -108,4 +119,38 @@
 		allocated += member
 		TEST_ASSERT(isnull(member.buckled), "[member] joined a docked strike shuttle and stayed strapped in.")
 	qdel(run)
+	amas_test_reset_wanted()
+
+/// An officer can use the surviving hand and must yield custody if neither hand works.
+/datum/unit_test/amas_cuff_handoff
+
+/datum/unit_test/amas_cuff_handoff/Run()
+	amas_test_reset_wanted()
+	var/datum/amas_brain/security/officer = amas_test_responder(run_loc_floor_bottom_left, /datum/job/security_officer, /datum/amas_brain/security)
+	var/mob/living/carbon/human/unit = officer.body
+	allocated += unit
+	unit.drop_all_held_items()
+	var/obj/item/bodypart/arm = unit.get_bodypart(BODY_ZONE_L_ARM)
+	arm.drop_limb()
+	qdel(arm)
+	var/obj/item/restraints/handcuffs/cuffs = officer.get_restraints()
+	TEST_ASSERT(cuffs && (cuffs in unit.held_items), "A one-armed officer failed to draw cuffs.")
+	qdel(cuffs)
+	arm = unit.get_bodypart(BODY_ZONE_R_ARM)
+	arm.drop_limb()
+	qdel(arm)
+	var/mob/living/carbon/human/person = amas_test_person(get_step(run_loc_floor_bottom_left, NORTH), "Cuff Test")
+	allocated += person
+	var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(person)
+	entry.add_charge("Assault", 2, "test", person)
+	person.Knockdown(30 SECONDS)
+	var/datum/amas_task/arrest/arrest = new(officer)
+	arrest.set_suspect(person)
+	officer.give_task(arrest)
+	arrest.stage = ARREST_CUFF
+	for(var/i in 1 to 3)
+		arrest.cuff(unit, person)
+	TEST_ASSERT_NULL(officer.current_task, "An officer with no hands remained stuck cuffing.")
+	TEST_ASSERT_EQUAL(officer.priority_of(person), 0, "The same officer immediately claimed the downed suspect again.")
+	TEST_ASSERT(entry.stars, "Giving up custody cleared the charges.")
 	amas_test_reset_wanted()

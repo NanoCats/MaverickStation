@@ -219,6 +219,8 @@
 
 /// How badly we want someone: their stars, or three for someone who attacked us
 /datum/amas_brain/security/proc/priority_of(mob/living/person)
+	if(skip_until[REF(person)] > world.time && amas_is_subdued(person) && !kill_on_sight(person))
+		return 0
 	// A partner already has hold of them: one officer cuffs and escorts, the rest find other work
 	var/mob/living/custodian = amas_custodian(person)
 	if(custodian && custodian != body)
@@ -421,10 +423,11 @@
 	if(!free_a_hand())
 		return null
 	cuffs = new /obj/item/restraints/handcuffs/cable/zipties(body)
-	if(!body.put_in_hands(cuffs))
-		qdel(cuffs)
-		return null
-	return cuffs
+	for(var/index in body.get_empty_held_indexes())
+		if(body.put_in_hand(cuffs, index))
+			return cuffs
+	qdel(cuffs)
+	return null
 
 /// Officers put their weapons away once things are calm, the way a person holsters after a fight
 /datum/amas_brain/security/check_urgent()
@@ -623,6 +626,8 @@
 	var/datum/weakref/cell_timer_ref
 	/// Tries so far at walking the prisoner into the cell, or at walking out of it
 	var/cell_tries = 0
+	/// Consecutive unsuccessful attempts on a subdued suspect.
+	var/cuff_failures = 0
 	/// What the suspect dropped while we were after them, when they have no charges to note it on, as weakrefs
 	var/list/dropped_by_suspect = list()
 
@@ -846,6 +851,7 @@
 				start_escort(worker)
 				return
 			if(!amas_is_subdued(prisoner))
+				cuff_failures = 0
 				stage = ARREST_SUBDUE
 				return
 			// Keep them down with the baton while the cuffs go on, the way a player does it (Aeri, round 70: no pinning)
@@ -915,8 +921,12 @@
 			officer.log_activity("Could not walk out of [timer ? timer.name : "the cell"]. Stepping out.")
 			amas_note("CELL STUCK [amas_note_who(worker)] could not walk out of [amas_note_where(cell_turf)]")
 			worker.forceMove(target)
-	timer?.timer_start()
-	officer.log_activity("Locked [timer ? timer.name : "the cell"].")
+	// The brig may already have started the clock while this officer was delayed.
+	var/datum/amas_wanted/entry = entry_ref?.resolve()
+	if(timer && !timer.timing && !entry?.sentence_started && (!entry_ref || entry?.jailed))
+		timer.timer_start()
+	if(timer?.timing)
+		officer.log_activity("Locked [timer.name].")
 	officer.finish_task()
 
 /datum/amas_task/arrest/proc/cuff(mob/living/worker, mob/living/carbon/prisoner)
@@ -932,6 +942,9 @@
 	if(prisoner.handcuffed)
 		officer.log_activity("Cuffed [prisoner].")
 		start_escort(worker)
+	else if(++cuff_failures >= 3)
+		officer.status_radio("cuff [REF(prisoner)]", "Need help restraining [prisoner] in [get_area_name(worker, TRUE)].")
+		officer.cancel_task(30 SECONDS)
 
 /// Finds them a cell and starts dragging them there
 /datum/amas_task/arrest/proc/start_escort(mob/living/worker)

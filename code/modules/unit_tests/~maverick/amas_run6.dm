@@ -931,3 +931,30 @@
 	for(var/design_type in added)
 		station_web?.researched_designs -= design_type
 	return ..()
+
+/// Exercise the repair even on the minimal station, which has no material silo.
+/datum/unit_test/amas_floor_restoration
+
+/datum/unit_test/amas_floor_restoration/Run()
+	var/turf/open/floor/spot = run_loc_floor_bottom_left
+	var/old_type = spot.type
+	var/old_blueprint = SSamas.blueprint_floors[spot]
+	spot.ChangeTurf(/turf/open/floor/plating, flags = CHANGETURF_INHERIT_AIR)
+	SSamas.blueprint_floors -= spot
+	spot.broken = TRUE
+	amas_restore_floor(spot)
+	var/bare_ok = isplatingturf(spot) && !spot.broken
+	SSamas.blueprint_floors[spot] = /turf/open/floor/iron
+	spot.broken = TRUE
+	amas_restore_floor(spot)
+	var/restored = spot.type == /turf/open/floor/iron
+	spot.burnt = TRUE
+	amas_restore_floor(spot)
+	var/burn_ok = !spot.burnt && !spot.broken && spot.type == /turf/open/floor/iron
+	SSamas.blueprint_floors -= spot
+	if(old_blueprint)
+		SSamas.blueprint_floors[spot] = old_blueprint
+	spot.ChangeTurf(old_type, flags = CHANGETURF_INHERIT_AIR)
+	TEST_ASSERT(bare_ok, "An intentionally bare floor got an unwanted tile.")
+	TEST_ASSERT(restored, "Repair left bare plating on a mapped floor.")
+	TEST_ASSERT(burn_ok, "Repair failed to restore a burnt tile.")

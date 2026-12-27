@@ -26,6 +26,9 @@
 	large.wave_timer = WAVE_DURATION_LARGE
 	var/list/team = list(make_miner(0, 0))
 	var/one = amas_vent_odds(small, team)
+	var/datum/amas_vent_operation/operation = new(small, team, 1)
+	TEST_ASSERT_EQUAL(operation.present_odds(), 0, "An off-shift miner counted as a defender at drill start.")
+	qdel(operation)
 	team += make_miner(1, 0)
 	team += make_miner(2, 0)
 	var/three = amas_vent_odds(small, team)

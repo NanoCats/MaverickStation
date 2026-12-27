@@ -376,6 +376,9 @@
 	TEST_ASSERT(amas_explosion_is_accident(floor, /obj/effect/meteor/dust), "Space dust counted as a crime.")
 	TEST_ASSERT(amas_explosion_is_accident(floor, /obj/machinery/power/supermatter_crystal), "The supermatter blowing counted as a crime.")
 	var/obj/item/grenade/frag/grenade = allocate(/obj/item/grenade/frag, floor)
+	TEST_ASSERT(!amas_security_blast(grenade, 0, 1), "The small secondary fuel tank blast called Security.")
+	TEST_ASSERT(!amas_security_blast(grenade, 0, 0), "The air tank burst called Security.")
+	TEST_ASSERT(amas_security_blast(grenade, 1, 2), "A destructive grenade blast was ignored.")
 	TEST_ASSERT(!amas_explosion_is_accident(floor, grenade), "A grenade counted as an accident.")
 	TEST_ASSERT(!amas_explosion_is_accident(floor, null), "An explosion with no known cause counted as an accident.")
 
@@ -514,3 +517,43 @@
 			break
 		sleep(1)
 	door.autoclose = FALSE
+
+/// Local confirmation, interruption and the actual event device's defuse callback.
+/datum/unit_test/amas_bomb_squad_response
+
+/datum/unit_test/amas_bomb_squad_response/Run()
+	var/turf/spot = run_loc_floor_bottom_left
+	var/turf/near = get_step(spot, EAST)
+	var/mob/living/silicon/robot/unit = allocate(/mob/living/silicon/robot/model/engineering, spot)
+	sleep(1)
+	var/datum/amas_brain/engineering/engineer = new(unit, spot, null)
+	engineer.paused = TRUE
+	var/datum/amas_task/bomb_squad_response/task = new(engineer)
+	var/area/old_room = SSamas.bomb_room
+	var/old_until = SSamas.bomb_warning_until
+	SSamas.bomb_room = get_area(spot)
+	SSamas.bomb_warning_until = world.time + 1 MINUTES
+	task.room = SSamas.bomb_room
+	task.staging = spot
+	task.target = spot
+	var/obj/machinery/syndicatebomb/ezbomb/device = allocate(/obj/machinery/syndicatebomb/ezbomb, near)
+	var/inactive = task.still_needed() && !task.device
+	device.activate()
+	var/confirmed = task.still_needed() && task.target == device
+	task.do_job(unit)
+	var/inspected = device.active && device.open_panel
+	var/mob/living/basic/trooper/syndicate/melee/guard = allocate(/mob/living/basic/trooper/syndicate/melee, get_step(spot, NORTH))
+	task.do_job(unit)
+	var/paused = device.active
+	qdel(guard)
+	task.do_job(unit)
+	var/finished = !device.active && device.wires.is_cut(WIRE_ACTIVATE) && !SSamas.bomb_room
+	// The shell retains its payload reference even after successful defusal.
+	QDEL_NULL(device.payload)
+	SSamas.bomb_room = old_room
+	SSamas.bomb_warning_until = old_until
+	qdel(task)
+	qdel(engineer)
+	TEST_ASSERT(inactive && confirmed, "Engineering failed to distinguish an active EZ-Bomb from an idle device.")
+	TEST_ASSERT(inspected && paused, "The engineer skipped inspection or kept working beside a hostile guard.")
+	TEST_ASSERT(finished, "The engineering borg did not complete the event device's normal defusal.")

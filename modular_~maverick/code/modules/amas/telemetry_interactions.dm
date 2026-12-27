@@ -1,7 +1,7 @@
 /**
  * Interaction telemetry: a plain record of a test round, for working out what AMAS did and why.
  *
- * Off by default. Turn it on with MAVERICK_AMAS_INTERACTION_TELEMETRY or the "AMAS Interaction Telemetry" admin verb.
+ * Configured by MAVERICK_AMAS_INTERACTION_TELEMETRY. Toggle in AMAS Telemetry.
  * It writes amas_interactions.log in the round's log folder, one line per event:
  * - UNIT: every decision a unit logs, the same lines its panel shows, with where it stood
  * - HIT, SHOT, STRIPPED, EXAMINED: a player doing something to a unit
@@ -123,17 +123,3 @@
 			if(QDELETED(brain.body) || brain.body.z != player.z || get_dist(brain.body, player) > AMAS_DOZE_RANGE)
 				continue
 			amas_note("    [amas_note_who(brain.body)] [get_dist(brain.body, player)] tiles away, [round(brain.body.health / max(brain.body.maxHealth, 1) * 100)]%: [brain.doing_now()]")
-
-ADMIN_VERB(amas_interaction_telemetry, R_ADMIN, "AMAS Interaction Telemetry", "Record what players do to AMAS units and what the units decide, to amas_interactions.log in the round's log folder.", ADMIN_CATEGORY_DEBUG)
-	var/on = !!SSamas.interaction_log_path
-	var/picked = tgui_alert(user, "Interaction telemetry is [on ? "on" : "off"]. It writes amas_interactions.log in the round's log folder.", "AMAS Interaction Telemetry", list(on ? "Switch it off" : "Switch it on", "Cancel"))
-	switch(picked)
-		if("Switch it on")
-			SSamas.start_interaction_log()
-		if("Switch it off")
-			SSamas.stop_interaction_log()
-		else
-			return
-	log_admin("[key_name(user)] switched AMAS interaction telemetry [SSamas.interaction_log_path ? "on" : "off"].")
-	message_admins("[key_name_admin(user)] switched AMAS interaction telemetry [SSamas.interaction_log_path ? "on" : "off"].")
-	BLACKBOX_LOG_ADMIN_VERB("AMAS Interaction Telemetry")

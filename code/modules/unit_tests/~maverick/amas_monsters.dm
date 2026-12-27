@@ -51,6 +51,7 @@
 
 	var/turf/near = locate(run_loc_floor_bottom_left.x + 2, run_loc_floor_bottom_left.y, run_loc_floor_bottom_left.z)
 	var/mob/living/basic/voidwalker/walker = allocate(/mob/living/basic/voidwalker, near)
+	TEST_ASSERT_EQUAL(amas_hazard_description(walker), "a voidwalker", "The radio disclosed the voidwalker's personal name.")
 	TEST_ASSERT(istype(amas_monster_of(walker), /datum/amas_monster/voidwalker), "A voidwalker is not on the AMAS monster list.")
 	TEST_ASSERT(amas_is_creature(walker), "A voidwalker does not count as a creature to put down.")
 	TEST_ASSERT(!amas_is_lawful_subject(walker), "A voidwalker counted as someone to arrest.")

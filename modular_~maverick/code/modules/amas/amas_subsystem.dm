@@ -73,6 +73,8 @@ SUBSYSTEM_DEF(amas)
 	trace_power_breaks()
 	watch_engine()
 	plan_research()
+	if(roundstart_staffing_done && can_dispatch_for(DEPARTMENT_ENGINEERING))
+		check_shield_request()
 	for(var/watchdog_type in watchdogs)
 		var/datum/amas_watchdog/watchdog = watchdogs[watchdog_type]
 		watchdog.evaluate()

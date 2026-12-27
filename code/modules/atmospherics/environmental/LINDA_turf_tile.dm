@@ -350,6 +350,12 @@
 		archive()
 		// We share 100% of our mix in this step. Let's jive
 		var/difference = our_air.share(enemy_mix, 1, 1)
+		// MAVERICK EDIT BEGIN - space can be queued for a late share after it already
+		// processed this cycle, skipping normal group creation. Keep the venting tile active.
+		if(!our_excited_group && our_air.last_share > MINIMUM_MOLES_DELTA_TO_MOVE)
+			our_excited_group = new
+			our_excited_group.add_turf(src)
+		// MAVERICK EDIT END
 		LAST_SHARE_CHECK
 		if(!difference)
 			continue

@@ -51,18 +51,26 @@
 /datum/amas_task/fix_floor/brief()
 	return "Fixing the floor ([get_area_name(target, TRUE)])"
 
-/datum/amas_task/fix_floor/start_job(mob/living/worker)
-	worker.visible_message(span_notice("[worker] prises up a damaged floor tile."))
-
 /datum/amas_task/fix_floor/do_job(mob/living/worker)
 	var/turf/open/spot = target
 	if(!needs_job(spot))
 		return
 	if(!amas_silo_pay(amas_hull_cost(AMAS_HULL_TILE, spot), "floor tiles", worker))
 		return
-	spot.broken = FALSE
-	spot.burnt = FALSE
-	spot.update_appearance()
+	amas_restore_floor(spot)
 	SSamas.damaged_floors -= spot
 	playsound(spot, 'sound/items/weapons/genhit.ogg', 30, TRUE)
 	brain.log_activity("Replaced a damaged floor tile in [get_area_name(spot, TRUE)].")
+
+/// Finish a paid repair without adding a second layer on top of an existing tile.
+/proc/amas_restore_floor(turf/open/floor/spot)
+	// Repair deliberately bare plating in place. A blast can leave plating where a tile used to be.
+	if(isplatingturf(spot))
+		spot.broken = FALSE
+		spot.burnt = FALSE
+		spot.update_appearance()
+		var/floor_type = SSamas.blueprint_floors[spot]
+		if(floor_type)
+			spot.place_on_top(floor_type, flags = CHANGETURF_INHERIT_AIR)
+	else
+		spot.ChangeTurf(spot.type, flags = CHANGETURF_INHERIT_AIR | CHANGETURF_FORCEOP)

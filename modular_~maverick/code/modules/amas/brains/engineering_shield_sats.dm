@@ -1,16 +1,5 @@
-/**
- * The meteor shield, when the station is given it as a goal.
- *
- * CentCom's Station Shield goal unlocks the shield satellite crate at cargo. With the goal set and not yet met,
- * and no satellites on the station or on their way, an engineering automaton walks to a cargo request console
- * and requests a crate on the cargo budget, the way a crew member would. Cargo still has to approve it.
- *
- * Once the crate is aboard, engineers open it and drag each satellite to an airlock that opens onto space,
- * at least AMAS_SHIELD_SAT_SPACING tiles from the others. They cycle the airlock, push the satellite out
- * through the outer door and switch it on from the doorway, then shut the door behind them.
- * Airlocks at shuttle docks are left alone, so no shuttle lands on a satellite.
- */
-
+/// Engineering prepares one free crate before normal meteor waves become eligible.
+/// The Station Shield goal and severe warnings can also justify a paid Cargo request.
 /// The station shield goal when it is set and not met yet, and its crate can be ordered. Null otherwise.
 /proc/amas_shield_goal()
 	var/datum/station_goal/station_shield/goal = SSstation.get_station_goal(/datum/station_goal/station_shield)
@@ -37,17 +26,20 @@
 	priority_announce("Given the severity of the incoming meteors, Central Command has authorized the purchase of meteor shield satellites. Cargo and engineering should get them up as soon as possible.", "Meteor Shield Authorization")
 	log_game("AMAS: severe meteors ([wave_name]) declared, shield satellites authorized.")
 
-/// Whether the station wants shield satellites up: the Station Shield goal is set and not met, or severe meteors were declared
-/proc/amas_shields_wanted()
-	if(amas_shield_goal())
-		return TRUE
-	if(!SSamas.meteor_shields_authorized)
-		return FALSE
+/proc/amas_active_shields()
 	var/active = 0
 	for(var/obj/machinery/satellite/meteor_shield/sat as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/satellite/meteor_shield))
 		if(sat.active && is_station_level(sat.z))
 			active++
-	return active < AMAS_SHIELD_SAT_EMERGENCY_COUNT
+	return active
+
+/// Keep deploying the other satellites from the first crate after the first goes online.
+/proc/amas_shields_wanted(elapsed = world.time - SSticker.round_start_time)
+	if(amas_shield_goal())
+		return TRUE
+	if(SSamas.meteor_shields_authorized)
+		return amas_active_shields() < AMAS_SHIELD_SAT_EMERGENCY_COUNT
+	return elapsed >= 20 MINUTES && amas_active_shields() < 3
 
 /// Whether a shield satellite crate is already requested or ordered
 /proc/amas_shield_sats_on_order()
@@ -59,7 +51,18 @@
 /// Whether a shield satellite that is not switched on exists anywhere, loose, crated or on its way in
 /proc/amas_shield_sats_waiting()
 	for(var/obj/machinery/satellite/meteor_shield/sat as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/satellite/meteor_shield))
-		if(!sat.active)
+		if(sat.active)
+			continue
+		var/turf/spot = get_turf(sat)
+		if(!spot)
+			continue
+		// A shipment in transit counts, but an abandoned satellite in space or on another level cannot be deployed.
+		if(SSshuttle.supply && (get_area(spot) in SSshuttle.supply.shuttle_areas))
+			return TRUE
+		if(!is_station_level(spot.z) || isspaceturf(spot) || istype(get_area(spot), /area/shuttle))
+			continue
+		var/obj/structure/closet/crate/crate = amas_shield_sat_crate(sat)
+		if(sat.loc == spot || (crate && crate.loc == spot && !crate.locked && !crate.anchored && !crate.opened))
 			return TRUE
 	return FALSE
 
@@ -149,58 +152,85 @@
 			return FALSE
 	return TRUE
 
-/**
- * Requests a crate of shield satellites at a cargo request console, on the cargo budget.
- */
-/datum/amas_task/request_shield_sats
-	name = "Requesting shield satellites"
-	work_time = 4 SECONDS
-
-/datum/amas_task/request_shield_sats/get_candidates()
-	if(!ishuman(brain.body) || SSamas.shield_sat_requests >= AMAS_SHIELD_SAT_REQUESTS || !amas_shield_sats_needed())
-		return list()
-	. = list()
-	for(var/obj/machinery/computer/cargo/console as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/computer/cargo))
-		if(console.requestonly && !console.is_express)
-			. += console
-
-/datum/amas_task/request_shield_sats/needs_job(obj/machinery/computer/cargo/console)
-	return console.is_operational && amas_shield_sats_needed()
-
-/// Whether the goal wants satellites and none are aboard, ordered or still to go up
-/proc/amas_shield_sats_needed()
-	return amas_shields_wanted() && !amas_shield_sats_on_order() && !amas_shield_sats_waiting()
-
-/datum/amas_task/request_shield_sats/start_job(mob/living/worker)
-	worker.visible_message(span_notice("[worker] taps through [target]'s supply requests."))
-
-/datum/amas_task/request_shield_sats/do_job(mob/living/carbon/human/worker)
-	var/datum/supply_pack/pack = SSshuttle.supply_packs[/datum/supply_pack/engineering/shield_sat]
-	var/datum/station_goal/station_shield/goal = amas_shield_goal()
-	if(isnull(pack) || !amas_shields_wanted())
-		return
-	var/why = goal ? "Station Shield goal" : "severe meteors, authorized by Central Command"
-	var/obj/item/card/id/id_card = worker.get_idcard(TRUE)
+/// The core submits an ordinary request. Cargo retains approval and payment authority.
+/datum/controller/subsystem/amas/proc/request_supplies(datum/supply_pack/pack, reason)
+	if(!core_online() || !ai_core.is_operational || !pack)
+		return FALSE
 	var/datum/supply_order/order = new(
 		pack = pack,
-		orderer = id_card?.registered_name || worker.real_name,
-		orderer_rank = worker.get_assignment(hand_first = TRUE),
+		orderer = ai_core.name,
+		orderer_rank = "AMAS Core",
 		orderer_ckey = null,
-		reason = "[goal ? "Station Shield goal" : "Severe meteors, authorized by Central Command"]: the satellites go up outside the station.",
+		reason = reason,
 		paying_account = null,
 		charge_on_purchase = TRUE,
 	)
 	SSshuttle.request_list += order
-	SSamas.shield_sat_requests++
-	aas_config_announce(/datum/aas_config_entry/cargo_orders_announcement, list("AMOUNT" = 1), target, list(RADIO_CHANNEL_SUPPLY), "Single Order")
-	brain.log_activity("Requested [pack.name] at [target] for the [why].")
-	log_game("AMAS: [worker.real_name] requested [pack.name] at [AREACOORD(target)] for the [why].")
+	aas_config_announce(/datum/aas_config_entry/cargo_orders_announcement, list("AMOUNT" = 1), ai_core, list(RADIO_CHANNEL_SUPPLY), "Single Order")
+	log_game("AMAS: [ai_core] requested [pack.name] for [reason].")
+	return TRUE
 
-/datum/amas_task/request_shield_sats/callout_line()
-	return "Requesting shield satellites from cargo for the Station Shield."
+/proc/amas_shield_sats_needed(elapsed = world.time - SSticker.round_start_time)
+	if(!amas_shields_wanted(elapsed) || amas_shield_sats_on_order() || amas_shield_sats_waiting())
+		return FALSE
+	return SSamas.meteor_shields_authorized || amas_shield_goal() || (!SSamas.shield_sat_requests && !amas_active_shields())
 
-/datum/amas_task/request_shield_sats/describe()
-	return "requesting shield satellites at [get_area_name(target, TRUE)]"
+/datum/controller/subsystem/amas
+	var/next_shield_console_check = 0
+
+/datum/controller/subsystem/amas/proc/check_shield_request(elapsed = world.time - SSticker.round_start_time, list/consoles)
+	if(shield_sat_requests >= AMAS_SHIELD_SAT_REQUESTS || !core_online() || !ai_core.is_operational)
+		return FALSE
+	var/urgent = meteor_shields_authorized || amas_shield_goal()
+	if(!urgent && (elapsed < 20 MINUTES || world.time < next_shield_console_check || shield_sat_requests))
+		return FALSE
+	if(!amas_shield_sats_needed(elapsed))
+		return FALSE
+	if(!urgent)
+		next_shield_console_check = world.time + 30 SECONDS
+	if(isnull(consoles))
+		consoles = SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/modular_computer)
+	for(var/obj/machinery/modular_computer/console as anything in consoles)
+		if(!is_station_level(console.z) || !istype(get_area(console), /area/station))
+			continue
+		var/datum/computer_file/program/department_order/program = amas_order_program(console)
+		if(program?.amas_order_shields())
+			shield_sat_requests++
+			return TRUE
+	if(!urgent)
+		return FALSE
+	var/reason = meteor_shields_authorized ? "severe meteors authorized by Central Command" : "the Station Shield goal"
+	if(!request_supplies(SSshuttle.supply_packs[/datum/supply_pack/engineering/shield_sat], reason))
+		return FALSE
+	shield_sat_requests++
+	return TRUE
+
+/// Do not strand a unit outside midway through a solar walk. Interrupt routine work indoors only.
+/datum/amas_brain/engineering/check_urgent()
+	. = ..()
+	var/bomb_warning = SSamas.bomb_room && world.time < SSamas.bomb_warning_until
+	if((!SSamas.meteor_shields_authorized && !bomb_warning) || !current_task || current_task.ordered || current_task.head_order || body.pulling || !istype(get_area(body), /area/station) || isspaceturf(get_turf(body)))
+		return
+	if(!istype(current_task, /datum/amas_task/wire_solars) && !istype(current_task, /datum/amas_task/patrol) && !istype(current_task, /datum/amas_task/fix_floor) && !istype(current_task, /datum/amas_task/replace_light))
+		return
+	if(world.time < next_better_task_check)
+		return
+	next_better_task_check = world.time + AMAS_BETTER_TASK_CHECK_TIME
+	if(bomb_warning)
+		var/datum/amas_task/bomb_squad_response/response = new(src)
+		if(response.pick_target())
+			give_task(response)
+			return
+		qdel(response)
+	if(!SSamas.meteor_shields_authorized || !amas_shields_wanted() || !amas_shield_sats_waiting())
+		return
+	var/datum/amas_task/deploy_shield_sat/deploy = new(src)
+	if(!deploy.pick_target() || !is_reachable(deploy.target))
+		qdel(deploy)
+		return
+	end_task()
+	current_task = deploy
+	took_task(deploy)
 
 #define SHIELD_SAT_FETCH 1
 #define SHIELD_SAT_HAUL 2
@@ -267,8 +297,8 @@
 /**
  * The airlock this satellite goes out through, or null. Each airlock is spaced from the others.
  *
- * The places that keep the station working come first: the supermatter's space-facing side, the cargo shuttle dock
- * and the armory. Each gets the usable airlock nearest it, until a satellite covers it. After those, the airlock
+ * The places that keep the station working come first: the supermatter's space-facing side, the armory
+ * and the cargo shuttle dock. Each gets the usable airlock nearest it, until a satellite covers it. After those, the airlock
  * farthest from the satellites already up, so the shield spreads over the most hull. Nearest to us breaks ties.
  */
 /datum/amas_task/deploy_shield_sat/proc/find_launch(obj/machinery/satellite/meteor_shield/moving)
@@ -331,12 +361,12 @@
 	engine ||= amas_area_middle(/area/station/engineering/supermatter, z_level)
 	if(engine)
 		. += engine
-	var/obj/docking_port/stationary/cargo_dock = SSshuttle.getDock("cargo_home")
-	if(cargo_dock?.z == z_level)
-		. += get_turf(cargo_dock)
 	var/turf/armory = amas_area_middle(/area/station/security/armory, z_level)
 	if(armory)
 		. += armory
+	var/obj/docking_port/stationary/cargo_dock = SSshuttle.getDock("cargo_home")
+	if(cargo_dock?.z == z_level)
+		. += get_turf(cargo_dock)
 
 /// The middle of an area's turfs on a z level, or null if it has none there
 /proc/amas_area_middle(area_type, z_level)

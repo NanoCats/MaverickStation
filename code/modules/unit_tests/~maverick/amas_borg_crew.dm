@@ -52,6 +52,12 @@
 	TEST_ASSERT_NOTNULL(replacer, "The science borg has no part exchanger.")
 	var/datum/amas_task/upgrade_machine/task = new(brain)
 	var/list/to_print = task.parts_to_print(lathe)
+	TEST_ASSERT(!(/datum/amas_task/fit_borg in brain.task_types), "The research borg is still making upgrade house calls.")
+	var/obj/machinery/rnd/production/techfab/department/security/sec = allocate(/obj/machinery/rnd/production/techfab/department/security, run_loc_floor_top_right)
+	sec.set_machine_stat(NONE)
+	TEST_ASSERT(!amas_can_print_batch(sec, to_print), "The security techfab can print Science stock parts.")
+	sec.cached_designs = list(to_print[1])
+	TEST_ASSERT(!amas_can_print_batch(sec, to_print), "Only one design in the batch was available.")
 	TEST_ASSERT_EQUAL(length(to_print), 2, "With an empty exchanger, the borg does not plan to print both kinds of part.")
 	for(var/i in 1 to 3)
 		replacer.atom_storage.attempt_insert(new /obj/item/stock_parts/matter_bin/adv(unit), unit, override = TRUE, force = STORAGE_SOFT_LOCKED, messages = FALSE)
@@ -144,11 +150,16 @@
 	web.research_queue_nodes = list(/datum/techweb_node/parts_upg = TRUE)
 	var/list/deferred = SSamas.choose_research(web, demand)
 	web.research_queue_nodes = list()
-	var/list/no_work = SSamas.choose_research(web, list())
+	var/list/old_points = web.research_points
+	web.research_points = list(TECHWEB_POINT_TYPE_GENERIC = 1000)
+	var/list/fallback = SSamas.choose_research(web, list())
+	web.research_points = old_points
 	var/list/plan = SSamas.choose_research(web, demand)
 	web.research_queue_nodes = queue
 	TEST_ASSERT_NULL(deferred, "A queued player order did not suspend automatic research.")
-	TEST_ASSERT_NULL(no_work, "The core would spend points without a beneficiary.")
+	TEST_ASSERT_NOTNULL(fallback, "The core stopped with affordable research still available.")
+	var/datum/techweb_node/optional = fallback[1]
+	TEST_ASSERT(web.available_nodes[optional.type] && !web.hidden_nodes[optional.type] && web.have_experiments_for_node(optional), "The fallback skipped a research gate.")
 	TEST_ASSERT_NOTNULL(plan, "No research plan for four stock matter bins.")
 	var/datum/techweb_node/first_step = plan[1]
 	TEST_ASSERT(web.available_nodes[first_step.type], "The core attempted an unavailable prerequisite.")

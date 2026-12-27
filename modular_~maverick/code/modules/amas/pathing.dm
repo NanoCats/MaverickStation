@@ -112,6 +112,14 @@
 /// Called every tick we are walking somewhere. Returns TRUE if it did something about being stuck.
 /datum/amas_brain/proc/check_stuck(atom/target)
 	var/turf/here = get_turf(body)
+	// Stop the movement loop at the first restricted crossing instead of bumping
+	// the door for three seconds before asking the core. Only use a confirmed step.
+	if(ishuman(body) && length(move_loop?.movement_path) && world.time >= door_retry_at)
+		var/turf/crossing = next_step_towards(target)
+		if(crossing && get_dist(here, crossing) == 1)
+			for(var/obj/machinery/door/airlock/gate in crossing)
+				if(gate.density && !gate.operating && !gate.allowed(body) && !gate.unrestricted_side(body) && request_route_door(target, crossing))
+					return TRUE
 	if(here != stuck_turf)
 		stuck_turf = here
 		stuck_since = world.time
@@ -184,6 +192,17 @@
 		stop_moving()
 		log_activity("Going around [blocker].")
 		return TRUE
+	// After trying a detour, guide a loose pet one step aside without moving players or riders.
+	if(istype(blocker, /mob/living/basic/pet) && !blocker.client && !blocker.mind && !blocker.pulledby && !blocker.buckled && !blocker.has_buckled_mobs() && blocker.stat == STABLE && !blocker.anchored)
+		for(var/direction in GLOB.cardinals)
+			var/turf/open/aside = get_step(next, direction)
+			if(!istype(aside) || aside == here || aside == step_after(next) || get_area(aside) != get_area(next) || isspaceturf(aside) || aside.is_blocked_turf(exclude_mobs = FALSE))
+				continue
+			if((locate(/obj/effect/hotspot) in aside) || (locate(/obj/machinery/door) in aside) || !amas_turf_is_safe(aside, blocker) || !amas_spot_holds_air(aside))
+				continue
+			if(blocker.Move(aside, direction))
+				log_activity("Guided [blocker] out of the way.")
+				return TRUE
 	if(blocker.stat != STABLE || world.time < next_excuse_me_at)
 		return FALSE
 	next_excuse_me_at = world.time + 8 SECONDS
@@ -302,6 +321,9 @@
 /datum/amas_brain/proc/detour_failed()
 	if(isnull(current_avoid_turf()))
 		return FALSE
+	var/obj/machinery/door/gate = denied_gate?.resolve()
+	if(gate?.density && world.time < door_retry_at && get_turf(gate) == avoid_turf)
+		hold_until = max(hold_until, door_retry_at)
 	no_detour_turf = avoid_turf
 	avoid_turf = null
 	stop_moving()
@@ -635,6 +657,19 @@
 	open_side_cache[REF(machine)] = list(result, world.time + AMAS_OPEN_SIDE_RECHECK)
 	return result
 
+/// Vines are non-dense. Make the pathfinder consult them even when they are young.
+/obj/structure/spacevine
+	can_astar_pass = CANASTARPASS_ALWAYS_PROC
+
+/obj/structure/spacevine/CanAStarPass(to_dir, datum/can_pass_info/pass_info)
+	return !amas_route_worker(pass_info) && ..()
+
+/// Guard against a new vine growing across a path between planning and movement.
+/datum/amas_brain/proc/avoid_live_vines(mob/living/worker, atom/destination)
+	SIGNAL_HANDLER
+	if(SSamas.active_vines && !worker.client && !worker.pulledby && isturf(destination) && (locate(/obj/structure/spacevine) in destination))
+		return COMPONENT_MOVABLE_BLOCK_PRE_MOVE
+
 /// Only autonomous crew use the additional route permissions.
 /proc/amas_route_worker(datum/can_pass_info/info)
 	var/mob/living/worker = info.requester_ref?.resolve()
@@ -646,6 +681,8 @@
 	var/datum/weakref/waiting_door
 	var/datum/weakref/waiting_target
 	var/door_retry_at = 0
+	/// If a detour fails, wait for the denied crossing instead of immediately walking into it again.
+	var/datum/weakref/denied_gate
 
 /datum/amas_brain/proc/request_route_door(atom/goal, turf/next)
 	if(!ishuman(body) || body.client || world.time < door_retry_at || !isturf(body.loc) || !goal || goal.z != body.z)
@@ -672,20 +709,35 @@
 	var/obj/machinery/door/airlock/airlock = best
 	if(istype(airlock) && (airlock.locked || airlock.seal || airlock.isElectrified()))
 		return FALSE
-	waiting_door = WEAKREF(best)
-	waiting_target = WEAKREF(goal)
 	door_retry_at = world.time + 10 SECONDS
 	if(best.allowed(body) || best.unrestricted_side(body))
 		INVOKE_ASYNC(best, TYPE_PROC_REF(/atom, Bumped), body)
 	else if(!best.amas_route_assistance(body) || !SSamas.let_out(src, list(best), route_request = TRUE))
+		if(routine_route() || istype(current_task, /datum/amas_task/draw_armory_gun))
+			give_up(goal, hopeless = TRUE)
+			return TRUE
+		if(next)
+			stop_moving()
+			avoid_turf = next
+			denied_gate = WEAKREF(best)
+			avoid_until = door_retry_at
+			return TRUE
 		return FALSE
+	denied_gate = null
+	waiting_door = WEAKREF(best)
+	waiting_target = WEAKREF(goal)
 	stop_moving()
 	hold_until = world.time + 3 SECONDS
 	return TRUE
 
+/datum/amas_brain/proc/routine_route()
+	return current_task && !current_task.ordered && !current_task.head_order && (istype(current_task, /datum/amas_task/patrol) || istype(current_task, /datum/amas_task/scan_machine) || istype(current_task, /datum/amas_task/upgrade_machine))
+
 /datum/amas_brain/proc/check_route_door()
 	var/obj/machinery/door/door = waiting_door?.resolve()
 	var/atom/goal = waiting_target?.resolve()
+	if(door?.density && goal && world.time > door_retry_at && current_task?.target == goal && (routine_route() || istype(current_task, /datum/amas_task/draw_armory_gun)))
+		give_up(goal, hopeless = TRUE)
 	if(door && goal && world.time <= door_retry_at && get_dist(body, door) <= 1 && body.z == door.z)
 		if(door.density)
 			return
@@ -711,9 +763,9 @@
 /obj/machinery/door/proc/amas_route_access_ok(mob/living/worker)
 	if(amas_door_guards_room(src) || istype(src, /obj/machinery/door/window/brigdoor))
 		return FALSE
-	// Nobody asks the AI to open doors just to wander about. Only real work gets help through a door.
+	// Optional jobs plan routes with their own access. Trapped crew can still request an exit.
 	var/datum/amas_brain/asking = SSamas.brain_of(worker)
-	if(istype(asking?.current_task, /datum/amas_task/patrol))
+	if(asking?.routine_route() || istype(asking?.current_task, /datum/amas_task/patrol))
 		return FALSE
 	// A paramedic fetching a body gets into security and other departments, as the AI would open for one (round 70:
 	// crit officers lay in the brig and nobody came). Cells, the prison and the rooms the core guards stay shut.

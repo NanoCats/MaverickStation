@@ -4,7 +4,7 @@ Things that look like your bug and are not. Check here before you spend time on 
 
 ## Build
 
-- **BF-3: "invalid variable" compile error in a file you did not touch.** A BYOND 516.1689 bug: an overflow in the compiler's variable table at about 65,468 variable definitions. The file and variable it names are random victims. Fixed in BYOND 516.1690, which is not out yet. Until then: add or remove any one `var` declaration anywhere and rebuild. Spare vars for this live in `modular_~maverick/code/__HELPERS/bf3_spare_vars.dm`. Do not add lint rules against `NAMEOF_STATIC`, `type::` or typed statics for this; two earlier theories blamed those and were wrong. When 516.1690 ships, update the pinned BYOND version.
+- **BF-3 (resolved).** BYOND 516.1690 fixed invalid internal IDs for global and static variables crossing the 64K threshold. The 516.1694 build needs no spare variables. If an old build reports "invalid variable" in unrelated files, check its compiler version against `dependencies.sh`. See the [BYOND release notes](https://www.byond.com/docs/notes/516.html).
 - **Server segfaults at startup, or "undefined symbol: rg_git_revparse" / "dmi_read_metadata".** The native libraries are missing (common after a container restart). Rerun `tools/ci/install_rust_g.sh` and `tools/ci/install_dreamluau.sh`.
 - **Include out of order.** The linter checks that `tgstation.dme` is sorted. Run `python3 tools/ticked_file_enforcement/ticked_file_enforcement.py < tools/ticked_file_enforcement/schemas/tgstation_dme.json`.
 

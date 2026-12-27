@@ -170,6 +170,8 @@
 /// The hazards this unit works through right now: what its job always puts up with, and more for a life at stake
 /datum/amas_brain/proc/current_hazard_tolerance()
 	. = hazard_tolerance
+	if(iscyborg(body) && istype(src, /datum/amas_brain/engineering) && !body.on_fire)
+		. |= AMAS_HAZARD_FIRE
 	switch(medical_urgency())
 		if(AMAS_URGENCY_REVIVABLE)
 			. |= AMAS_HAZARD_WILDLIFE
@@ -178,6 +180,8 @@
 
 /// How close dangerous wildlife may come before the unit gets away from it. A medic with someone dying in front of it stays until it is right there.
 /datum/amas_brain/proc/danger_flee_range()
+	if(istype(src, /datum/amas_brain/mining) || istype(src, /datum/amas_brain/security))
+		return 2
 	return medical_urgency() == AMAS_URGENCY_CRITICAL ? AMAS_URGENT_FLEE_RANGE : AMAS_DANGER_FLEE_RANGE
 
 /// How many times a piece of work drove this unit off lately
@@ -262,7 +266,8 @@
 			continue
 		var/kind = amas_is_dangerous_wildlife(creature) ? AMAS_HAZARD_HOSTILES : (amas_is_workplace_hazard(creature) ? AMAS_HAZARD_WILDLIFE : NONE)
 		if(kind && !(tolerance & kind))
-			return list(AMAS_REASON_TOO_DANGEROUS, "[capitalize(creature.name)] near the work at [get_area_name(work_spot, TRUE)]", get_turf(creature), "[AMAS_REASON_TOO_DANGEROUS]:[REF(creature)]", "\the [creature]", creature)
+			var/description = amas_hazard_description(creature)
+			return list(AMAS_REASON_TOO_DANGEROUS, "[capitalize(description)] near the work at [get_area_name(work_spot, TRUE)]", get_turf(creature), "[AMAS_REASON_TOO_DANGEROUS]:[REF(creature)]", description, creature)
 	return null
 
 /**
@@ -378,3 +383,8 @@
 	if(amas_is_wildlife(threat) && !(hazard_tolerance & AMAS_HAZARD_CREATURES))
 		SSamas.report_hazard(src, threat)
 
+
+/// A sighting identifies the species, not the private name of a monster.
+/proc/amas_hazard_description(mob/living/creature)
+	var/datum/amas_monster/monster = amas_monster_of(creature)
+	return monster ? "\a [LOWER_TEXT(monster.name)]" : "\the [creature]"

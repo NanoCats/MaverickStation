@@ -146,6 +146,8 @@
 
 /// Prefer a charged energy gun for an infestation when the armory is already open.
 /datum/amas_task/draw_armory_gun/candidate_cost(obj/item/gun/gun)
+	if(brain.body.Adjacent(gun))
+		return ..() - 2 * (world.maxx + world.maxy)
 	var/obj/item/gun/energy/laser = gun
 	if(length(SSamas.vine_reports) && istype(laser) && amas_gun_has_mode(laser, TRUE) && laser.can_shoot())
 		return ..() - world.maxx - world.maxy
@@ -162,6 +164,12 @@
 /datum/amas_task/draw_armory_gun/needs_job(obj/item/gun/gun)
 	if(!isturf(gun.loc) || gun.anchored || !amas_is_real_gun(gun) || !amas_is_armory(gun.loc))
 		return FALSE
+	// Three identical rifles can share a rack. A failed approach rules out that spot
+	// until the retry expires, but never blocks a gun we can now pick up directly.
+	if(!brain.body.Adjacent(gun))
+		for(var/obj/item/gun/other in gun.loc)
+			if(brain.skip_until[REF(other)] > world.time)
+				return FALSE
 	// A firearm with nothing to fire is dead weight: it has to be loaded, or have magazines for it in the armory
 	var/obj/item/gun/ballistic/firearm = gun
 	if(istype(firearm) && !firearm.can_shoot() && !length(amas_armory_magazines_for(firearm, 1)))

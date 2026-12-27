@@ -13,10 +13,13 @@
 	task_types = list(
 		/datum/amas_task/recover_delivery,
 		/datum/amas_task/switch_on_mule,
+		/datum/amas_task/check_manifest,
 		/datum/amas_task/load_mule,
 		/datum/amas_task/private_order_to_lobby,
 		/datum/amas_task/unload_supply_shuttle,
 		/datum/amas_task/clear_supply_floor,
+		/datum/amas_task/clear_departure,
+		/datum/amas_task/leave_supply_shuttle,
 		/datum/amas_task/run_supply_console,
 		/datum/amas_task/deploy_mail_sorter,
 		/datum/amas_task/sort_mail,
@@ -46,9 +49,12 @@
 		/datum/amas_task/recharge,
 		/datum/amas_task/recover_delivery,
 		/datum/amas_task/switch_on_mule,
+		/datum/amas_task/check_manifest,
 		/datum/amas_task/load_mule,
 		/datum/amas_task/unload_supply_shuttle,
 		/datum/amas_task/clear_supply_floor,
+		/datum/amas_task/clear_departure,
+		/datum/amas_task/leave_supply_shuttle,
 		/datum/amas_task/run_supply_console,
 		/datum/amas_task/sort_mail,
 		/datum/amas_task/fit_supply_lane,
@@ -348,7 +354,7 @@
 			// Our own empty crates are what is meant to go. One something got put in since is not, and holds the shuttle.
 			else if(amas_outgoing_crate(thing))
 				continue
-			else if(isitem(thing) && amas_loose_freight(thing) && amas_sale_value(thing) > 0)
+			else if(isitem(thing) && amas_outgoing_freight(thing))
 				continue
 			else if(istype(thing, /obj/structure/closet) || isitem(thing))
 				. += thing
@@ -357,18 +363,43 @@
 /proc/amas_supply_shuttle_home(obj/machinery/computer/cargo/console)
 	return SSshuttle.supply?.getDockedId() == console.docking_home
 
-/**
- * What a cargo tech at this console should do with the supply shuttle: "call" it in with orders waiting, "send" it out empty
- * to fetch them, or null to leave it be. Nothing moves while it is flying, held at CentCom, or has something aboard to sell.
- */
+/datum/controller/subsystem/amas
+	/// Bring the shuttle back after an AMAS export even when the next order is still unaffordable.
+	var/return_after_sale = FALSE
+	var/exports_ready_at = 0
+
+/proc/amas_has_exports(obj/docking_port/mobile/supply/shuttle)
+	for(var/turf/spot as anything in shuttle.return_turfs())
+		for(var/obj/structure/closet/crate/box in spot)
+			if(amas_outgoing_crate(box))
+				return TRUE
+		for(var/obj/item/item in spot)
+			if(amas_outgoing_freight(item))
+				return TRUE
+	return FALSE
+
+/// A request against an empty Cargo account needs the shuttle here to raise funds.
+/proc/amas_waiting_for_export_income()
+	for(var/datum/supply_order/request as anything in SSshuttle.request_list)
+		if(request.pack && !request.paying_account && !(request.pack.order_flags & (ORDER_CONTRABAND | ORDER_EMAG_ONLY)) && !amas_request_approvable(request))
+			return TRUE
+	return FALSE
+
 /proc/amas_supply_shuttle_action(obj/machinery/computer/cargo/console)
 	var/obj/docking_port/mobile/supply/shuttle = SSshuttle.supply
 	if(isnull(shuttle) || SSshuttle.supply_blocked || shuttle.mode != SHUTTLE_IDLE || !shuttle.canMove())
 		return null
-	if(!length(SSshuttle.shopping_list))
-		return null
 	if(!amas_supply_shuttle_home(console))
-		return "call"
+		return (length(SSshuttle.shopping_list) || SSamas.return_after_sale || amas_waiting_for_export_income()) ? "call" : null
+	if(!length(SSshuttle.shopping_list))
+		if(!amas_has_exports(shuttle))
+			SSamas.exports_ready_at = 0
+			return null
+		// Give the bay crew time to batch exports. Paid orders always go immediately.
+		if(!SSamas.exports_ready_at)
+			SSamas.exports_ready_at = world.time + 45 SECONDS
+		if(world.time < SSamas.exports_ready_at)
+			return null
 	return length(amas_supply_shuttle_cargo()) ? null : "send"
 
 /**
@@ -397,7 +428,7 @@
 	work_time = 3 SECONDS
 
 /datum/amas_task/run_supply_console/get_candidates()
-	if(!length(SSshuttle.request_list) && !length(SSshuttle.shopping_list))
+	if(!length(SSshuttle.request_list) && !length(SSshuttle.shopping_list) && !SSamas.return_after_sale && !(amas_supply_shuttle_ready() && amas_has_exports(SSshuttle.supply)))
 		return list()
 	return SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/computer/cargo)
 
@@ -420,18 +451,22 @@
 			brain.log_activity("Approved [request.orderer]'s request for [request.pack.name].")
 	var/action = amas_supply_shuttle_action(console)
 	if(action == "call")
+		console.print_supply_requisition()
 		SSshuttle.moveShuttle(console.cargo_shuttle, console.docking_home, TRUE)
+		SSamas.return_after_sale = FALSE
 		console.say("The supply shuttle has been called and will arrive in [SSshuttle.supply.timeLeft(600)] minute\s.")
-		brain.log_activity("Called the supply shuttle in for [length(SSshuttle.shopping_list)] order\s.")
+		brain?.log_activity("Called the supply shuttle in for [length(SSshuttle.shopping_list)] order\s.")
 		worker.investigate_log("called the supply shuttle (AMAS).", INVESTIGATE_CARGO)
 	else if(action == "send")
 		// Every cargo blast door shut before it goes. One that is not holds it for now.
-		if(!amas_shut_supply_blast_doors(worker, brain))
+		if(!amas_shut_supply_blast_doors(worker, brain) || !SSshuttle.supply.canMove())
 			target = null
 			return
+		SSamas.return_after_sale = amas_has_exports(SSshuttle.supply)
+		SSamas.exports_ready_at = 0
 		SSshuttle.moveShuttle(console.cargo_shuttle, console.docking_away, TRUE)
 		console.say("The supply shuttle is departing.")
-		brain.log_activity("Sent the empty supply shuttle out to fetch [length(SSshuttle.shopping_list)] order\s.")
+		brain?.log_activity("Sent the supply shuttle out to fetch [length(SSshuttle.shopping_list)] order\s.")
 		worker.investigate_log("sent the supply shuttle away (AMAS).", INVESTIGATE_CARGO)
 	console.post_signal(console.cargo_shuttle)
 	target = null
@@ -564,6 +599,15 @@
 /proc/amas_loose_freight(obj/item/item)
 	return istype(item) && isturf(item.loc) && !item.anchored && !item.pulledby && !item.invisibility && !istype(item, /obj/item/storage/lockbox/order) && !HAS_TRAIT(item, TRAIT_NODROP)
 
+/// CentCom deliberately hides manifest payouts from scanners. Stamped paperwork stays aboard.
+/proc/amas_outgoing_freight(obj/item/item)
+	if(!amas_loose_freight(item))
+		return FALSE
+	var/obj/item/paper/fluff/jobs/cargo/manifest/form = item
+	if(istype(form))
+		return form.is_approved() || form.is_denied()
+	return amas_sale_value(item) > 0
+
 /// Use the station's exporter in appraisal mode. Never count the sale of a container as consent to sell its contents.
 /proc/amas_sale_value(obj/item/item)
 	if(HAS_TRAIT(item, TRAIT_BANNED_FROM_CARGO_SHUTTLE) || is_type_in_typecache(item, GLOB.blacklisted_cargo_types) || length(item.contents))
@@ -582,7 +626,7 @@
 	var/bay_waiting = FALSE
 
 /proc/amas_cargo_quiet()
-	if(length(SSshuttle.shopping_list) || length(SSshuttle.request_list) || length(GLOB.amas.deliveries) || (SSshuttle.supply && SSshuttle.supply.mode != SHUTTLE_IDLE))
+	if(length(SSshuttle.shopping_list) || length(amas_requests_to_approve()) || length(GLOB.amas.deliveries) || (SSshuttle.supply && SSshuttle.supply.mode != SHUTTLE_IDLE))
 		return FALSE
 	// Count arrived orders as well, even below the staffing watchdog's threshold.
 	if(world.time >= SSamas.next_bay_check)
@@ -667,7 +711,7 @@
 	return amas_supply_shuttle_cargo()
 
 /datum/amas_task/clear_supply_floor/needs_job(atom/candidate)
-	return isitem(candidate) && amas_loose_freight(candidate) && !amas_freight_moving(candidate) && istype(get_area(candidate), /area/shuttle/supply) && amas_supply_shuttle_ready() && amas_sale_value(candidate) <= 0
+	return isitem(candidate) && amas_loose_freight(candidate) && !amas_freight_moving(candidate) && istype(get_area(candidate), /area/shuttle/supply) && amas_supply_shuttle_ready() && !amas_outgoing_freight(candidate)
 
 /datum/amas_task/clear_supply_floor/salvage
 	name = "Collecting valuables in maintenance"
@@ -675,7 +719,7 @@
 /datum/amas_task/clear_supply_floor/salvage/get_candidates()
 	. = list()
 	var/datum/amas_brain/cargo/tech = brain
-	if(!istype(tech) || !amas_cargo_quiet())
+	if(!istype(tech) || !amas_supply_shuttle_ready() || !amas_cargo_quiet())
 		return
 	for(var/datum/weakref/key as anything in tech.scan_maintenance())
 		var/obj/item/item = key.resolve()
@@ -684,6 +728,22 @@
 
 /datum/amas_task/clear_supply_floor/salvage/needs_job(obj/item/candidate)
 	return amas_cargo_quiet() && amas_loose_freight(candidate) && istype(get_area(candidate), /area/station/maintenance) && amas_sale_value(candidate) > 0
+
+/// Carry appraised salvage straight to an export tile. Drop it safely if the shuttle moves.
+/datum/amas_task/clear_supply_floor/salvage/find_table()
+	if(amas_supply_shuttle_ready() && SSshuttle.supply.z == brain.body.z)
+		var/turf/deck = amas_supply_shuttle_spot(brain.body)
+		if(deck)
+			return deck
+	return ..()
+
+/datum/amas_task/clear_supply_floor/salvage/still_needed()
+	if(!freight || !istype(get_area(target), /area/shuttle/supply))
+		return ..()
+	return !QDELETED(freight) && freight.loc == brain.body && amas_supply_shuttle_ready() && istype(get_area(target), /area/shuttle/supply) && amas_sale_value(freight) > 0
+
+/datum/amas_task/clear_supply_floor/salvage/describe()
+	return freight ? "loading [freight] for export" : "collecting [target] in maintenance"
 
 /// Leave the lobby for private orders and keep the mail and conveyor lines clear.
 /datum/amas_task/clear_supply_floor/proc/find_table()
@@ -728,7 +788,7 @@
 	else
 		worker.transferItemToLoc(freight, target)
 	if(freight.loc == target)
-		brain.log_activity("Put [freight] on the table in [get_area_name(target, TRUE)].")
+		brain.log_activity("Placed [freight] in [get_area_name(target, TRUE)].")
 		freight = null
 	target = null
 
@@ -1006,3 +1066,109 @@
 		brain.log_activity("Could not align the freight belt at [AREACOORD(target)].")
 		return
 	worker.visible_message(span_notice("[worker] fits [belt] into the freight line."))
+
+/// Inspect the attached paperwork before a MULE can take the shipment away.
+/datum/amas_task/check_manifest
+	name = "Checking the shipping manifest"
+	work_time = 2 SECONDS
+
+/datum/amas_task/check_manifest/get_candidates()
+	. = list()
+	if(!amas_supply_shuttle_ready())
+		return
+	for(var/turf/spot as anything in SSshuttle.supply.return_turfs())
+		for(var/obj/structure/closet/crate/box in spot)
+			if(box.manifest)
+				. += box
+
+/datum/amas_task/check_manifest/needs_job(obj/structure/closet/crate/box)
+	if(!istype(box) || box.pulledby || !isturf(box.loc) || !istype(get_area(box), /area/shuttle/supply) || !amas_supply_shuttle_ready())
+		return FALSE
+	var/obj/item/paper/fluff/jobs/cargo/manifest/form = box.manifest?.resolve()
+	return form && form.loc == box && !length(form.stamp_cache)
+
+/datum/amas_task/check_manifest/do_job(mob/living/worker)
+	var/obj/structure/closet/crate/box = target
+	if(!needs_job(box) || !worker.Adjacent(box))
+		return
+	var/obj/item/paper/fluff/jobs/cargo/manifest/form = box.manifest.resolve()
+	if(!box.tear_manifest(null))
+		return
+	var/reject = !!form.errors
+	if(prob(5))
+		reject = !reject
+	form.add_stamp(reject ? "deny" : "ok", 80, 120, 0, reject ? "stamp-deny" : "stamp-ok")
+	brain.log_activity("[reject ? "Denied" : "Approved"] the manifest for [box].")
+
+/// Prefer moving the outer container. Never extract a passenger from a locked crate or drag a player.
+/datum/amas_task/clear_departure
+	name = "Clearing the cargo shuttle for departure"
+	continuous = TRUE
+	var/atom/movable/obstacle
+
+/datum/amas_task/clear_departure/get_candidates()
+	. = list()
+	if(!amas_supply_shuttle_ready() || SSshuttle.supply_blocked)
+		return
+	var/obj/docking_port/mobile/supply/shuttle = SSshuttle.supply
+	if(!length(SSshuttle.shopping_list) && !amas_has_exports(shuttle))
+		return
+	var/atom/movable/blocker = shuttle.first_blacklisted_cargo(shuttle.shuttle_areas, brain.body)
+	while(blocker && !isturf(blocker.loc))
+		blocker = blocker.loc
+	if(blocker)
+		. += blocker
+
+/datum/amas_task/clear_departure/needs_job(atom/movable/thing)
+	if(!istype(thing) || thing.anchored || thing.pulledby || !isturf(thing.loc) || !istype(get_area(thing), /area/shuttle/supply))
+		return FALSE
+	if(isliving(thing))
+		var/mob/living/passenger = thing
+		return !passenger.client && !passenger.mind && !passenger.buckled && !SSamas.brain_of(passenger) && !ishuman(passenger) && !iscyborg(passenger) && (!passenger.combat_mode || passenger.has_faction(FACTION_NEUTRAL))
+	return isitem(thing) || istype(thing, /obj/structure/closet)
+
+/datum/amas_task/clear_departure/still_needed()
+	if(!amas_supply_shuttle_ready() || QDELETED(target))
+		return FALSE
+	if(!obstacle)
+		return needs_job(target) && (target in get_candidates())
+	return !QDELETED(obstacle) && brain.body.pulling == obstacle && istype(get_area(obstacle), /area/shuttle/supply)
+
+/datum/amas_task/clear_departure/do_job(mob/living/worker)
+	if(!still_needed())
+		return
+	if(obstacle)
+		worker.stop_pulling()
+		target = null
+		return
+	var/turf/bay = amas_bay_drop_spot_anywhere(worker.z, brain)
+	if(bay && worker.Adjacent(target))
+		worker.start_pulling(target)
+		if(worker.pulling == target)
+			obstacle = target
+			target = bay
+			brain.log_activity("Moving [obstacle] off the supply shuttle.")
+			return
+	brain.skip_until[REF(target)] = world.time + 30 SECONDS
+	target = null
+
+/datum/amas_task/clear_departure/on_end(mob/living/worker)
+	if(obstacle && worker?.pulling == obstacle)
+		worker.stop_pulling()
+	obstacle = null
+
+/// The last loader is itself blacklisted. Walk off before running the console.
+/datum/amas_task/leave_supply_shuttle
+	name = "Stepping off the supply shuttle"
+
+/datum/amas_task/leave_supply_shuttle/pick_target()
+	if(!amas_supply_shuttle_ready() || !istype(get_area(brain.body), /area/shuttle/supply) || brain.body.pulling)
+		return FALSE
+	target = amas_bay_drop_spot_anywhere(brain.body.z, brain)
+	return !isnull(target)
+
+/datum/amas_task/leave_supply_shuttle/still_needed()
+	return target && amas_supply_shuttle_ready() && istype(get_area(brain.body), /area/shuttle/supply)
+
+/datum/amas_task/leave_supply_shuttle/do_job(mob/living/worker)
+	worker.Move(target, get_dir(worker, target))

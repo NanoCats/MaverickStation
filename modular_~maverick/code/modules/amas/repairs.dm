@@ -36,8 +36,13 @@
 		if(amas_in_robotics(body) || amas_frame_damage(body) < AMAS_REPAIR_DAMAGE)
 			return
 	// A humanoid has no welder of its own, so it goes in for repairs sooner rather than living with the damage
-	else if(health_left > (ishuman(body) ? AMAS_SEEK_REPAIR_HEALTH_HUMANOID : AMAS_SEEK_REPAIR_HEALTH))
-		return
+	else
+		var/threshold = ishuman(body) ? AMAS_SEEK_REPAIR_HEALTH_HUMANOID : AMAS_SEEK_REPAIR_HEALTH
+		// A miner too damaged to depart must be able to ask for the repairs that clear the hold.
+		if(istype(src, /datum/amas_brain/mining) && is_station_level(body.z))
+			threshold = max(threshold, AMAS_MINER_RETURN_HEALTH)
+		if(health_left > threshold)
+			return
 	if(current_task?.ordered || istype(current_task, /datum/amas_task/seek_repair) || istype(current_task, /datum/amas_task/report_for_repairs) || istype(current_task, /datum/amas_task/recharge))
 		return
 	if(!retreating && (istype(current_task, /datum/amas_task/arrest) || istype(current_task, /datum/amas_task/cull_wildlife) || istype(current_task, /datum/amas_task/defend_self) || istype(current_task, /datum/amas_task/flee) || closest_hostile()))

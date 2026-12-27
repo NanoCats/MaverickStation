@@ -175,6 +175,23 @@
 	amas_idle_since = null
 	return advertised.name
 
+/// A remote Engineering order uses the same pack filter, destination, cooldown and override as a crew order.
+/datum/computer_file/program/department_order/proc/amas_order_shields()
+	if(!SSshuttle.supply || !SSamas.core_online() || !SSamas.ai_core.is_operational || amas_department_name() != DEPARTMENT_ENGINEERING || !amas_can_order())
+		return FALSE
+	if(SSamas.order_proposals[DEPARTMENT_ENGINEERING] || SSamas.awaiting_delivery(DEPARTMENT_ENGINEERING))
+		return FALSE
+	var/datum/supply_pack/pack = SSshuttle.supply_packs[/datum/supply_pack/engineering/shield_sat]
+	if(!pack || !can_see_pack(pack))
+		return FALSE
+	submit_identified_order("[pack.type]", SSamas.ai_core.name, "AMAS Core", null, require_destination = TRUE)
+	if(!department_order)
+		return FALSE
+	remember_purchase()
+	amas_idle_since = null
+	log_game("AMAS: [SSamas.ai_core] ordered [pack.name] through Engineering.")
+	return TRUE
+
 /// Use the worker's own credentials. Never borrow a card left in the console.
 /datum/computer_file/program/department_order/proc/amas_authorized(mob/living/worker)
 	if(!ishuman(worker))
@@ -393,7 +410,7 @@
 
 /datum/controller/subsystem/amas
 	/// How long a department's order console has to sit unused before an automaton orders from it
-	var/order_idle_time = 20 MINUTES
+	var/order_idle_time = 5 MINUTES
 
 /// Only orders submitted by AMAS enter the receiving queue. The original order generates the real shipment.
 /datum/supply_order/var/amas_department
@@ -554,11 +571,13 @@
 	. = ..()
 	if(!GLOB.amas.order_wishlists[department] || (department == DEPARTMENT_SECURITY && !istype(src, /datum/amas_brain/security/warden)))
 		return
+	task_types = task_types.Copy()
 	for(var/i in 1 to length(task_types))
 		if(ispath(task_types[i], /datum/amas_task/patrol))
-			task_types = task_types.Copy()
 			task_types.Insert(i, /datum/amas_task/receive_supply)
-			break
+			return
+	// Departments with no patrol still need to put away delivered goods.
+	task_types |= /datum/amas_task/receive_supply
 
 /// The Warden also checks from the desk between rounds of housekeeping.
 /datum/amas_brain/proc/supply_work()

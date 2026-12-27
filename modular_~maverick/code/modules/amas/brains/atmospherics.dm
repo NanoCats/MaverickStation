@@ -347,18 +347,17 @@
 	return panels
 
 /datum/amas_task/reset_fire_alarm/needs_job(obj/machinery/firealarm/panel)
-	var/area/room = panel.my_area
-	if(!room?.fire || !panel.is_operational || !panel.can_reset || !amas_room_holds_air(panel))
-		return FALSE
-	// Round 70: atmos reset the Atmospherics and HFR alarms 69 times, while the incinerator kept tripping their shutters.
-	// Only reset once the firelocks that tripped see safe air on both sides, and back off from a room that keeps tripping.
-	if(world.time < SSamas.fire_alarm_retry_at[room])
+	return amas_can_reset_alarm(panel, brain)
+
+/// Hull repair and Atmos must agree before either opens every firelock on this circuit.
+/proc/amas_can_reset_alarm(obj/machinery/firealarm/panel, datum/amas_brain/worker)
+	var/area/room = panel?.my_area
+	if(!room?.fire || !panel.is_operational || !panel.can_reset || world.time < SSamas.fire_alarm_retry_at[room])
 		return FALSE
 	if(!amas_tripped_firelocks_clear(room))
-		// Trace it: a fault nobody can fix is noted once and left alone, instead of looked at over and over
-		SSamas.fire_fault_unfixable(room, brain)
+		SSamas.fire_fault_unfixable(room, worker)
 		return FALSE
-	return TRUE
+	return amas_room_holds_air(panel)
 
 /datum/amas_task/reset_fire_alarm/do_job(mob/living/worker)
 	var/obj/machinery/firealarm/panel = target
@@ -809,6 +808,7 @@
 	var/list/last = fire_alarm_resets[room]
 	var/streak = (last && world.time - last[1] < AMAS_FIRE_ALARM_RETRIP_WINDOW) ? last[2] + 1 : 0
 	fire_alarm_resets[room] = list(world.time, streak)
+	fire_alarm_retry_at[room] = world.time + AMAS_FIRE_ALARM_REST
 	if(streak)
 		var/wait = min(AMAS_FIRE_ALARM_REST * (2 ** streak), AMAS_FIRE_ALARM_BACKOFF_MAX)
 		fire_alarm_retry_at[room] = world.time + wait
@@ -821,9 +821,7 @@
 			return FALSE
 	for(var/obj/machinery/door/firedoor/firelock as anything in room.active_firelocks)
 		for(var/turf/open/near in RANGE_TURFS(1, firelock))
-			if(!(near.flags_1 & INITIALIZED_1) || isspaceturf(near))
-				continue
-			if(firelock.check_atmos(near))
+			if(!(near.flags_1 & INITIALIZED_1) || isspaceturf(near) || firelock.check_atmos(near))
 				return FALSE
 	return TRUE
 
