@@ -411,31 +411,7 @@
 				say("The supply shuttle is departing.")
 				ui.user.investigate_log("sent the supply shuttle away.", INVESTIGATE_CARGO)
 			else
-				//create the paper from the SSshuttle.shopping_list
-				if(length(SSshuttle.shopping_list))
-					var/obj/item/paper/requisition/requisition_paper = new(get_turf(src))
-					requisition_paper.name = "requisition form - [server_timestamp(ic_time = TRUE)] (PT: [round_timestamp()])"
-					var/requisition_text = "<h2>[station_name()] Supply Requisition</h2>"
-					requisition_text += "<hr/>"
-					requisition_text += "Time of Order: [UNDERLINED_HTML_TEXT("[server_timestamp(ic_time = TRUE)]", "Shift Time: [round_timestamp()]")]<br/><br/>"
-					for(var/datum/supply_order/order as anything in SSshuttle.shopping_list)
-						requisition_text += "<b>[order.pack.name]</b></br>"
-						requisition_text += "- Order ID: [order.id]</br>"
-						var/restrictions = SSid_access.get_access_desc(order.pack.access)
-						if(restrictions)
-							requisition_text += "- Access Restrictions: [restrictions]</br>"
-						requisition_text += "- Ordered by: [order.orderer] ([order.orderer_rank])</br>"
-						var/paying_account = order.paying_account
-						if(paying_account)
-							requisition_text += "- Paid Privately by: [order.paying_account.account_holder]<br/>"
-						var/reason = order.reason
-						if(reason)
-							requisition_text += "- Reason Given: [reason]</br>"
-						requisition_text += "</br></br>"
-					requisition_paper.add_raw_text(requisition_text, advanced_html = TRUE)
-					requisition_paper.color = "#9ef5ff"
-					requisition_paper.update_appearance()
-
+				print_supply_requisition() // MAVERICK EDIT - shared with AMAS
 				ui.user.investigate_log("called the supply shuttle.", INVESTIGATE_CARGO)
 				say("The supply shuttle has been called and will arrive in [SSshuttle.supply.timeLeft(600)] minute\s.")
 				SSshuttle.moveShuttle(cargo_shuttle, docking_home, TRUE)
@@ -547,3 +523,30 @@
 	vars_and_tooltips_map = list(
 		"AMOUNT" = "will be replaced wuth number of orders.",
 	)
+
+// MAVERICK EDIT BEGIN - use the console printer for both manual and automated calls
+/obj/machinery/computer/cargo/proc/print_supply_requisition()
+	if(length(SSshuttle.shopping_list))
+		var/obj/item/paper/requisition/requisition_paper = new(get_turf(src))
+		requisition_paper.name = "requisition form - [server_timestamp(ic_time = TRUE)] (PT: [round_timestamp()])"
+		var/requisition_text = "<h2>[station_name()] Supply Requisition</h2>"
+		requisition_text += "<hr/>"
+		requisition_text += "Time of Order: [UNDERLINED_HTML_TEXT("[server_timestamp(ic_time = TRUE)]", "Shift Time: [round_timestamp()]")]<br/><br/>"
+		for(var/datum/supply_order/order as anything in SSshuttle.shopping_list)
+			requisition_text += "<b>[order.pack.name]</b></br>"
+			requisition_text += "- Order ID: [order.id]</br>"
+			var/restrictions = SSid_access.get_access_desc(order.pack.access)
+			if(restrictions)
+				requisition_text += "- Access Restrictions: [restrictions]</br>"
+			requisition_text += "- Ordered by: [order.orderer] ([order.orderer_rank])</br>"
+			var/paying_account = order.paying_account
+			if(paying_account)
+				requisition_text += "- Paid Privately by: [order.paying_account.account_holder]<br/>"
+			var/reason = order.reason
+			if(reason)
+				requisition_text += "- Reason Given: [reason]</br>"
+			requisition_text += "</br></br>"
+		requisition_paper.add_raw_text(requisition_text, advanced_html = TRUE)
+		requisition_paper.color = "#9ef5ff"
+		requisition_paper.update_appearance()
+// MAVERICK EDIT END

@@ -95,6 +95,11 @@
 	var/datum/supply_order/unpaid = new(pack, "Broke Tester", "Assistant", null, "test", broke)
 	SSshuttle.request_list += request
 	SSshuttle.request_list += unpaid
+	budget.account_balance = 0
+	TEST_ASSERT(amas_waiting_for_export_income(), "An unfunded public order would leave the shuttle at CentCom.")
+	TEST_ASSERT(!length(amas_requests_to_approve()), "Cargo tried to spend an empty account.")
+	budget.account_balance = 100000
+	TEST_ASSERT(!amas_waiting_for_export_income(), "A private buyer short of funds triggered a Cargo export run.")
 	TEST_ASSERT(amas_request_approvable(request), "A request the cargo budget covers was not approvable.")
 	TEST_ASSERT(!amas_request_approvable(unpaid), "A private request its buyer cannot pay for was approvable.")
 
@@ -685,3 +690,14 @@
 	for(var/turf/spot as anything in old_areas)
 		set_turf_to_area(spot, old_areas[spot])
 	return ..()
+
+/datum/unit_test/amas_cargo_departure
+
+/datum/unit_test/amas_cargo_departure/Run()
+	var/mob/living/basic/stoat/animal = allocate(/mob/living/basic/stoat, run_loc_floor_bottom_left)
+	var/obj/docking_port/mobile/supply/shuttle = SSshuttle.supply
+	if(shuttle)
+		var/list/rooms = list(get_area(animal))
+		var/atom/blocker = shuttle.first_blacklisted_cargo(rooms)
+		TEST_ASSERT_NOTNULL(blocker, "The shuttle blacklist missed a living passenger.")
+		TEST_ASSERT(!shuttle.check_blacklist(rooms), "The departure check disagreed with the blocker finder.")

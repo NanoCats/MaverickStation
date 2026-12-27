@@ -393,7 +393,7 @@
 
 /datum/controller/subsystem/amas
 	/// How long a department's order console has to sit unused before an automaton orders from it
-	var/order_idle_time = 20 MINUTES
+	var/order_idle_time = 5 MINUTES
 
 /// Only orders submitted by AMAS enter the receiving queue. The original order generates the real shipment.
 /datum/supply_order/var/amas_department
@@ -554,11 +554,13 @@
 	. = ..()
 	if(!GLOB.amas.order_wishlists[department] || (department == DEPARTMENT_SECURITY && !istype(src, /datum/amas_brain/security/warden)))
 		return
+	task_types = task_types.Copy()
 	for(var/i in 1 to length(task_types))
 		if(ispath(task_types[i], /datum/amas_task/patrol))
-			task_types = task_types.Copy()
 			task_types.Insert(i, /datum/amas_task/receive_supply)
-			break
+			return
+	// Departments with no patrol still need to put away delivered goods.
+	task_types |= /datum/amas_task/receive_supply
 
 /// The Warden also checks from the desk between rounds of housekeeping.
 /datum/amas_brain/proc/supply_work()

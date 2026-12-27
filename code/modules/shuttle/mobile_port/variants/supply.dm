@@ -83,13 +83,19 @@ GLOBAL_LIST_INIT(blacklisted_cargo_types, typecacheof(list(
 		return check_blacklist(shuttle_areas)
 
 /obj/docking_port/mobile/supply/proc/check_blacklist(areaInstances)
+	return isnull(first_blacklisted_cargo(areaInstances))
+
+// MAVERICK EDIT - Cargo can identify the obstruction using the same check as departure.
+/obj/docking_port/mobile/supply/proc/first_blacklisted_cargo(areaInstances, atom/ignore)
 	for(var/area/shuttle_area as anything in areaInstances)
 		for (var/list/zlevel_turfs as anything in shuttle_area.get_zlevel_turf_lists())
 			for(var/turf/shuttle_turf as anything in zlevel_turfs)
 				for(var/atom/passenger in shuttle_turf.get_all_contents())
+					if(passenger == ignore)
+						continue
 					if((is_type_in_typecache(passenger, GLOB.blacklisted_cargo_types) || HAS_TRAIT(passenger, TRAIT_BANNED_FROM_CARGO_SHUTTLE)) && !istype(passenger, /obj/docking_port))
-						return FALSE
-	return TRUE
+						return passenger
+	return null
 
 /// Returns anything on the cargo blacklist found within areas_to_check back to the turf of the home docking port via Centcom branded supply pod.
 /obj/docking_port/mobile/supply/proc/return_blacklisted_things_home(list/area/areas_to_check, obj/docking_port/stationary/home)
