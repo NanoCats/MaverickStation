@@ -45,8 +45,7 @@
 			"health" = round(100 * core.get_integrity_percentage()),
 			"orbiters" = length(core.get_all_orbiters()),
 			"amas_color" = "#008888",
-			"extra" = status,
-			"amas_stats" = list(list("Location", get_area_name(core, TRUE))),
+			"amas_stats" = list(list("Status", status), list("Location", get_area_name(core, TRUE))),
 		))
 		unit_refs[REF(core)] = TRUE
 	for(var/tab in list("alive", "dead", "npcs", "deadchat_controlled", "misc"))
@@ -117,3 +116,11 @@
 	entry["icon_state"] = trim::sechud_icon_state
 	entry["mind_icon"] = trim::sechud_icon
 	entry["mind_icon_state"] = trim::sechud_icon_state
+
+/// A clientless chassis has no player to lay out its palette. Its scroll controls
+/// cannot be used by a spectator and should never float over the station.
+/datum/hud/robot/show_hud(version = 0, mob/viewmob)
+	. = ..()
+	if(. && isobserver(viewmob) && !mymob.client && (mymob in SSamas.units))
+		viewmob.client.screen -= screen_objects[HUD_MOB_PALETTE_UP]
+		viewmob.client.screen -= screen_objects[HUD_MOB_PALETTE_DOWN]

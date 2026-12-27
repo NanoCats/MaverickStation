@@ -45,6 +45,13 @@
 	var/old_late = neighbor.run_later
 	var/old_cycle = neighbor.current_cycle
 	var/old_source_cycle = source.current_cycle
+	var/source_archive = source.archived_cycle
+	var/neighbor_archive = neighbor.archived_cycle
+	var/source_ticker = source.significant_share_ticker
+	var/neighbor_ticker = neighbor.significant_share_ticker
+	var/old_pressure = source.pressure_difference
+	var/old_direction = source.pressure_direction
+	var/was_pressurized = (source in SSair.high_pressure_delta)
 	var/old_air = source.air
 	var/old_other = neighbor.air
 	var/datum/excited_group/old_group = source.excited_group
@@ -68,5 +75,13 @@
 	neighbor.air = old_other
 	neighbor.current_cycle = old_cycle
 	source.current_cycle = old_source_cycle
+	source.archived_cycle = source_archive
+	neighbor.archived_cycle = neighbor_archive
+	source.significant_share_ticker = source_ticker
+	neighbor.significant_share_ticker = neighbor_ticker
+	source.pressure_difference = old_pressure
+	source.pressure_direction = old_direction
+	if(!was_pressurized)
+		SSair.high_pressure_delta -= source
 	neighbor.run_later = old_late
 	TEST_ASSERT(shared && created, "A significant late share did not keep the venting tile active.")

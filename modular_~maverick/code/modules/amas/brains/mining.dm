@@ -130,6 +130,10 @@
 	var/hit_at = grudges[WEAKREF(creature)]
 	if(hit_at && world.time - hit_at < AMAS_MINER_GRUDGE_TIME)
 		return TRUE
+	// A pet can target a unit for a friendly interaction. Only aggressive
+	// raptors count as threats before they actually land a hit.
+	if(istype(creature, /mob/living/basic/raptor) && !istype(creature.ai_controller, /datum/ai_controller/basic_controller/raptor/aggressive))
+		return FALSE
 	// A standoff that went nowhere: leave it be for a while, unless it comes for us
 	if(world.time < standoff_ignore[WEAKREF(creature)] && creature.ai_controller?.blackboard[BB_CURRENT_TARGET] != body)
 		return FALSE

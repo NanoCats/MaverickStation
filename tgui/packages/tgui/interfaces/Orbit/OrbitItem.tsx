@@ -26,7 +26,7 @@ export function OrbitItem(props: Props) {
   const selected = ref === orbiting?.ref;
   const validIcon = !!icon_state && icon_state !== 'hudunknown';
 
-  const hasTooltip = item.health || item.extra;
+  const hasTooltip = item.health || item.extra || item.amas_stats; // MAVERICK EDIT
 
   return (
     <Tooltip

@@ -216,3 +216,22 @@
 	TEST_ASSERT(!trip.fetch_miner(), "The miner went to recover a body during an attack.")
 	qdel(trip)
 	qdel(miner)
+
+/datum/unit_test/amas_orbit_role
+
+/datum/unit_test/amas_orbit_role/Run()
+	var/list/roles = list(
+		/mob/living/silicon/robot/model/service = list("#139e38", /datum/id_trim/job/bartender),
+		/mob/living/silicon/robot/model/peacekeeper = list("#cd201d", /datum/id_trim/job/security_officer),
+		/mob/living/silicon/robot/model/sci = list("#8749ba", /datum/id_trim/job/scientist),
+	)
+	for(var/model in roles)
+		var/mob/living/silicon/robot/unit = allocate(model, run_loc_floor_bottom_left)
+		var/datum/amas_brain/patrol_unit/brain = new(unit, run_loc_floor_bottom_left, null)
+		brain.paused = TRUE
+		var/list/entry = list()
+		GLOB.orbit_menu.amas_role_display(entry, brain)
+		qdel(brain)
+		var/datum/id_trim/trim = roles[model][2]
+		TEST_ASSERT_EQUAL(entry["amas_color"], roles[model][1], "Wrong Orbit color for [model].")
+		TEST_ASSERT_EQUAL(entry["icon_state"], trim::sechud_icon_state, "Missing Orbit trim for [model].")
