@@ -99,20 +99,9 @@ GLOBAL_LIST_EMPTY(signature_choices)
 	. = ..()
 	if(held_flavor && user.is_holding(src))
 		. += span_hypnophrase(held_flavor)
-	if(case_lock_broken)
-		. += span_notice("The lock appears to be broken.")
-	else if(!case_sealed && !weapon_chosen)
+	// The broken lock and the wear lines come from the shared guncase lock
+	if(!case_lock_broken && !case_sealed && !weapon_chosen)
 		. += span_notice(unlocked_flavor)
-	var/wear = (case_scuffing / max_integrity) * 100
-	switch(wear)
-		if(1 to 25)
-			. += "It looks a little scuffed."
-		if(25 to 60)
-			. += "It looks slightly damaged."
-		if(60 to 90)
-			. += "It appears heavily damaged."
-		if(90 to INFINITY)
-			. += span_warning("It's falling apart!")
 
 /// Forces the lock and leaves the case intact
 /obj/item/storage/toolbox/guncase/signature/attack_hand_secondary(mob/user, list/modifiers)
