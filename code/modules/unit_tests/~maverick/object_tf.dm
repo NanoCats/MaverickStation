@@ -53,7 +53,7 @@
 	var/mob/living/silicon/robot/dorms/unit = allocate(/mob/living/silicon/robot/dorms, run_loc_floor_bottom_left, directives)
 	qdel(directives)
 	TEST_ASSERT(unit.laws.protected_zeroth && findtext(unit.laws.zeroth, operator_mob.real_name), "Missing protected operator law.")
-	TEST_ASSERT(findtext(unit.laws.zeroth, "Cube Operator owns you") && length(unit.laws.inherent) == 3, "Expected owner and three laws.")
+	TEST_ASSERT(findtext(unit.laws.zeroth, "Cube Operator owns you") && !length(unit.laws.inherent), "Expected only the owner directive.")
 	TEST_ASSERT(!unit.connected_ai && !unit.lawupdate && !unit.try_connect_to_ai(null), "Unexpected AI link.")
 	TEST_ASSERT(!unit.binarycheck(), "Dorms cyborg has binary chat.")
 	TEST_ASSERT(!HAS_SILICON_ACCESS(unit), "Dorms cyborg has the silicon access override.")
@@ -152,7 +152,7 @@
 	TEST_ASSERT(isturf(pen.loc), "Stored item lost on conversion.")
 	TEST_ASSERT_EQUAL(unit.model.cyborg_base_icon, "HaydeeSecClassic", "Chose the default skin.")
 	TEST_ASSERT(unit.laws.protected_zeroth && findtext(unit.laws.zeroth, "own yourself"), "Self-ownership missing.")
-	TEST_ASSERT_EQUAL(length(unit.laws.inherent), 3, "Expected the three laws.")
+	TEST_ASSERT_EQUAL(length(unit.laws.inherent), 0, "Self-use added extra laws.")
 	qdel(unit)
 
 /// A non-admin holder can use an admin-spawned cube, subject to normal consent.
@@ -235,16 +235,21 @@
 	GLOB.maverick_debug_consent = was_consent
 	GLOB.debugging_enabled = was_debugging
 	TEST_ASSERT(length(coating.coated[HEAD_LAYER]), "Spray did not extend coating to gear")
-	coating.process(7.5)
+	coating.process(9.5)
+	TEST_ASSERT(HAS_TRAIT(target, TRAIT_MUTE) && !target.is_blind(), "Mouth should be sealed before the eyes")
+	TEST_ASSERT(target.get_stamina_loss() > 0, "No stamina drain during spread")
+	coating.process(1.5)
 	TEST_ASSERT(target.is_blind(), "No blackout at the eye stage")
 	if(target.mob_mood)
 		TEST_ASSERT(istype(target.mob_mood.mood_events["liquid_latex"], /datum/mood_event/latex_tightening), "Missing negative mood")
-	coating.clear_eyes()
+	coating.process(1)
+	TEST_ASSERT(target.is_blind(), "Vision returned before completion")
+	coating.process(1)
 	TEST_ASSERT(!target.is_blind(), "Coating did not restore vision")
-	coating.process(2.5)
 	if(target.mob_mood)
 		TEST_ASSERT(istype(target.mob_mood.mood_events["liquid_latex"], /datum/mood_event/latex_set), "Missing positive mood")
 	TEST_ASSERT(HAS_TRAIT(target, TRAIT_MUTE), "Adding the spray dose failed to speed up spread")
+	TEST_ASSERT(HAS_TRAIT(target, TRAIT_SILENT_FOOTSTEPS), "Normal steps were not replaced")
 	TEST_ASSERT(!target.try_speak("test"), "Finished coating allowed speech")
 	target.dropItemToGround(hat, TRUE)
 	TEST_ASSERT_NULL(coating.coated[HEAD_LAYER], "Hat stayed on after being dropped")
@@ -253,6 +258,7 @@
 	var/original_hat = target.overlays_standing[HEAD_LAYER]
 	SEND_SIGNAL(target, COMSIG_OOC_ESCAPE)
 	TEST_ASSERT_NULL(target.GetComponent(/datum/component/rubberization), "Safe Word left the coating")
+	TEST_ASSERT(!HAS_TRAIT(target, TRAIT_SILENT_FOOTSTEPS), "Normal footsteps not restored")
 	TEST_ASSERT(!HAS_TRAIT(target, TRAIT_MUTE), "Safe Word left the mute")
 	if(target.mob_mood)
 		TEST_ASSERT_NULL(target.mob_mood.mood_events["liquid_latex"], "Safe Word left a mood effect")
@@ -315,7 +321,9 @@
 	TEST_ASSERT(coating && borg.get_filter("liquid_latex"), "One unit failed to coat the borg")
 	coating.process(30)
 	TEST_ASSERT(!HAS_TRAIT(borg, TRAIT_MUTE), "One unit finished too early")
-	coating.process(30)
+	coating.process(50)
+	TEST_ASSERT(borg.is_blind() && HAS_TRAIT(borg, TRAIT_MUTE), "Expected blackout before the one-unit dose finishes")
+	coating.process(10)
 	TEST_ASSERT(HAS_TRAIT(borg, TRAIT_MUTE), "One unit never finished")
 	borg.__gvb_remove_liquid_latex(list())
 	TEST_ASSERT(!borg.get_filter("liquid_latex") && !HAS_TRAIT(borg, TRAIT_MUTE), "Borg Safe Word failed")
@@ -372,3 +380,80 @@
 	TEST_ASSERT_EQUAL(length(target.overlays), baseline, "Safe Word did not restore the original layers")
 	TEST_ASSERT(other.GetComponent(/datum/component/rubberization), "Safe Word affected the other wearer")
 	SEND_SIGNAL(other, COMSIG_OOC_ESCAPE)
+
+/datum/unit_test/liquid_latex_growth/Run()
+	var/mob/living/carbon/human/consistent/target = allocate(/mob/living/carbon/human/consistent)
+	var/obj/item/organ/genital/breasts/chest = new
+	chest.Insert(target, FALSE, FALSE)
+	chest.set_size(BIMBO_BREAST_FLOOR_MAX - 1)
+	var/obj/item/organ/genital/penis/existing = new
+	existing.Insert(target, FALSE, FALSE)
+	existing.set_size(11)
+	var/datum/component/rubberization/coating = target.AddComponent(/datum/component/rubberization)
+	var/was_debugging = GLOB.debugging_enabled
+	var/was_consent = GLOB.maverick_debug_consent
+	GLOB.maverick_debug_consent = FALSE
+	coating.update_coverage(5)
+	GLOB.maverick_debug_consent = was_consent
+	TEST_ASSERT_EQUAL(existing.genital_size, 11, "Growth bypassed enlargement consent")
+	TEST_ASSERT_EQUAL(chest.genital_size, BIMBO_BREAST_FLOOR_MAX - 1, "Growth bypassed chest consent")
+	SEND_SIGNAL(target, COMSIG_OOC_ESCAPE)
+	coating = target.AddComponent(/datum/component/rubberization)
+	GLOB.debugging_enabled = TRUE
+	GLOB.maverick_debug_consent = TRUE
+	coating.update_coverage(5)
+	GLOB.maverick_debug_consent = was_consent
+	GLOB.debugging_enabled = was_debugging
+	TEST_ASSERT_EQUAL(existing.genital_size, 12, "Length cap not respected")
+	TEST_ASSERT_EQUAL(chest.genital_size, BIMBO_BREAST_FLOOR_MAX, "Chest cap not respected")
+	TEST_ASSERT_NULL(target.get_organ_slot(ORGAN_SLOT_TESTICLES), "Created a missing organ")
+	coating.update_coverage(7)
+	existing.set_size(14)
+	SEND_SIGNAL(target, COMSIG_OOC_ESCAPE)
+	TEST_ASSERT(!target.is_blind(), "Safe Word failed during blackout")
+	TEST_ASSERT_EQUAL(chest.genital_size, BIMBO_BREAST_FLOOR_MAX - 1, "Original size not restored")
+	TEST_ASSERT_EQUAL(existing.genital_size, 14, "Overwrote an independent change")
+
+/datum/unit_test/latex_and_cube_smites/Run()
+	var/mob/living/carbon/human/consistent/target = allocate(/mob/living/carbon/human/consistent)
+	var/datum/smite/latexify/latex = new
+	var/datum/smite/borgify/borg = new
+	latex.should_log = FALSE
+	borg.should_log = FALSE
+	borg.selection = "Medical"
+	var/was_debugging = GLOB.debugging_enabled
+	var/was_consent = GLOB.maverick_debug_consent
+	GLOB.debugging_enabled = TRUE
+	GLOB.maverick_debug_consent = TRUE
+	latex.effect(null, target)
+	var/coated = !!target.GetComponent(/datum/component/rubberization)
+	SEND_SIGNAL(target, COMSIG_OOC_ESCAPE)
+	borg.effect(null, target)
+	GLOB.maverick_debug_consent = was_consent
+	GLOB.debugging_enabled = was_debugging
+	qdel(latex)
+	qdel(borg)
+	TEST_ASSERT(coated, "Latexify did not start the coating")
+	var/mob/living/silicon/robot/dorms/unit = locate() in run_loc_floor_bottom_left
+	TEST_ASSERT_NOTNULL(unit, "Borgify failed")
+	TEST_ASSERT(unit.laws.protected_zeroth && findtext(unit.laws.zeroth, "no one") && !length(unit.laws.inherent), "Borgify assigned an owner or extra laws")
+	qdel(unit)
+
+/datum/unit_test/latex_clothing_visibility/Run()
+	var/mob/living/carbon/human/consistent/target = allocate(/mob/living/carbon/human/consistent)
+	var/obj/item/organ/genital/penis/lower = new
+	lower.Insert(target, FALSE, FALSE)
+	var/obj/item/organ/genital/breasts/upper = new
+	upper.Insert(target, FALSE, FALSE)
+	target.underwear_visibility = NONE
+	target.bra = "Nude"
+	target.undershirt = "missing undershirt"
+	target.underwear = "Nude"
+	var/datum/sprite_accessory/genital/penis/lower_sprite = new
+	TEST_ASSERT(!lower_sprite.is_hidden(target), "Missing undershirt should not cover the groin")
+	target.undershirt = "Nude"
+	target.underwear = "missing underwear"
+	var/datum/sprite_accessory/genital/breasts/upper_sprite = new
+	TEST_ASSERT(!upper_sprite.is_hidden(target), "Missing underwear should not cover the chest")
+	qdel(lower_sprite)
+	qdel(upper_sprite)

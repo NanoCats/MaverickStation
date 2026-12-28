@@ -14,6 +14,14 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-28 playtest | Snapshot 103, Liquid Latex and The Cube
+Done: Rounded 32-frame spread from the torso. Stronger gear reflections, shorter sounds, high heel steps, a bitter taste, capped stamina drain and earlier muting. Blindness lasts from eye coverage to completion. Consent-gated size changes restore on Safe Word. The Cube uses one protected directive. Added Latexify and ownerless Borgify smites. Guarded missing undershirt and underwear entries in shared visibility code.
+Checked: Built on the Snapshot 102 Cargo changes with BYOND 516.1694. Zero errors, four existing warnings. All 16 focused tests passed on runtimestation_minimal, including missing clothing, two simultaneous wearers, size rollback, smites and Cube self-use. Grep lint, include order and map icons passed. All 54560 sampled pixels matched across 160 partial renders. Snapshot 100 also passed all 13 tests.
+Not checked: Live sound mix, animation smoothness, exact player saves, all custom gear or the full suite.
+Decisions: Growth happens once with separate opt-ins. Breast and butt caps 16 and 5, length and testicle caps 12 and 5. Never create anatomy or shrink larger sizes. Drain stops at 45 stamina loss. Smite uses a station chassis. A handheld Cube retains self-ownership on self-use.
+Waiting on: Playtest feedback and approval for the separate bimbo speech capitalization fix.
+Next: Check the accent substitutions and openers. Gear on ingestion, pool entry, ID color, arousal and roundstart quirk remain separate.
+
 ## 2026-12-28 playtest | Snapshot 100, Liquid Latex overlay overflow
 Done: Partial coating replaces each source with a single composite, keeping the 150-overlay guard. The sealed face hides eye render sources and uses the worn ID or Unknown. Added examine text and a local Mph on the existing cooldown.
 Checked: BYOND 516.1694 compiled with four existing warnings and no errors. Grep lint passed. 112 partial renders matched across 17696 visible pixel checks, with unchanged alpha. Server tests still running at handoff.

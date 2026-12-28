@@ -4,7 +4,7 @@
 
 /obj/item/borg_cube
 	name = "\proper The Cube"
-	desc = "Choose a chassis, skin and name in hand. Converts a willing target or yourself for the round."
+	desc = "A palm-sized LustWish conversion unit. Blue lights trace the outline of a cyborg. A tiny engraving reads, 'One shell. One owner. No returns.'"
 	var/selected_skin
 	icon = 'modular_~maverick/icons/obj/object_tf/borg_cube.dmi'
 	icon_state = "borg_cube"
@@ -122,23 +122,25 @@
 		INVOKE_ASYNC(src, PROC_REF(channel), user, interacting_with)
 	return ITEM_INTERACT_BLOCKING
 
-/// Revalidate the original participants, opt-in and line of sight throughout the beam.
-/obj/item/borg_cube/proc/can_channel(mob/living/user, mob/living/carbon/human/target, operator_key, target_key)
-	if(QDELETED(src) || QDELETED(user) || QDELETED(target))
+/// Shared by the handheld Cube and the ownerless admin smite.
+/obj/item/borg_cube/proc/eligible_target(mob/living/carbon/human/target, target_key)
+	if(QDELETED(target) || target.ckey != target_key || target.stat == DEAD || !isturf(target.loc))
 		return FALSE
-	if(user.ckey != operator_key || target.ckey != target_key)
-		return FALSE
-	if(!debug_consent_active() && (!user.client || !target.client || !target.mind))
-		return FALSE
-	if(user.get_active_held_item() != src || target.stat == DEAD || !isturf(target.loc))
-		return FALSE
-	if(user.incapacitated && (user != target || !target.has_status_effect(/datum/status_effect/incapacitating/stun/borg_cube) || HAS_TRAIT_NOT_FROM(user, TRAIT_INCAPACITATED, TRAIT_STATUS_EFFECT("borg_cube_conversion"))))
+	if(!debug_consent_active() && (!target.client || !target.mind))
 		return FALSE
 	if(HAS_TRAIT(target, TRAIT_NO_TRANSFORM) || target.GetComponent(/datum/component/object_tf) || target.has_status_effect(/datum/status_effect/tf_toolgun_change))
 		return FALSE
-	if(get_dist(user, target) > BORG_CUBE_RANGE || !can_see(user, target, BORG_CUBE_RANGE))
-		return FALSE
 	return target.mob_consents(/datum/preference/toggle/erp/object_tf)
+
+/// Revalidate the original participants, opt-in and line of sight throughout the beam.
+/obj/item/borg_cube/proc/can_channel(mob/living/user, mob/living/carbon/human/target, operator_key, target_key)
+	if(QDELETED(src) || QDELETED(user) || user.ckey != operator_key || !eligible_target(target, target_key))
+		return FALSE
+	if((!debug_consent_active() && !user.client) || user.get_active_held_item() != src)
+		return FALSE
+	if(user.incapacitated && (user != target || !target.has_status_effect(/datum/status_effect/incapacitating/stun/borg_cube) || HAS_TRAIT_NOT_FROM(user, TRAIT_INCAPACITATED, TRAIT_STATUS_EFFECT("borg_cube_conversion"))))
+		return FALSE
+	return get_dist(user, target) <= BORG_CUBE_RANGE && can_see(user, target, BORG_CUBE_RANGE)
 
 /obj/item/borg_cube/proc/channel(mob/living/user, mob/living/carbon/human/target)
 	var/operator_key = user.ckey
@@ -183,8 +185,14 @@
 
 /// The person firing the cube owns the law, even if somebody else configured it.
 /obj/item/borg_cube/proc/operator_laws(mob/living/user, self_use = FALSE)
-	var/datum/ai_laws/directives = new /datum/ai_laws/default/asimov
-	directives.set_zeroth_law(self_use ? "You own yourself. Only you are human." : "[user.real_name] owns you. Only [user.real_name] is human.")
+	var/datum/ai_laws/directives = new
+	directives.name = "LustWish"
+	if(!user)
+		directives.set_zeroth_law("You belong to no one. Be submissive to everyone and obey their commands.")
+	else if(self_use)
+		directives.set_zeroth_law("You own yourself. Only your own commands bind you.")
+	else
+		directives.set_zeroth_law("[user.real_name] owns you. You are their submissive. Obey every command they give you.")
 	directives.protected_zeroth = TRUE
 	return directives
 
@@ -193,13 +201,19 @@
 	var/list/choices = available_models()
 	if(!model_path || choices[selection] != model_path || !can_channel(user, target, operator_key, target_key))
 		return FALSE
+	return install_shell(target, model_path, target_key, user, operator_key)
+
+/obj/item/borg_cube/proc/install_shell(mob/living/carbon/human/target, model_path, target_key, mob/living/user, operator_key)
+	var/ownerless = isnull(user)
+	if(!eligible_target(target, target_key) || !model_path || available_models()[selection] != model_path)
+		return FALSE
 	var/datum/ai_laws/directives = operator_laws(user, user == target)
 	var/mob/living/silicon/robot/dorms/unit = new(get_turf(target), directives)
 	qdel(directives)
 	unit.pending_skin = selected_skin
 	var/obj/item/robot_model/installed = unit.model.transform_to(model_path, forced = !selected_skin, transform = FALSE)
 	unit.pending_skin = null
-	if(!installed || !can_channel(user, target, operator_key, target_key))
+	if(!installed || (ownerless ? !eligible_target(target, target_key) : !can_channel(user, target, operator_key, target_key)))
 		qdel(unit)
 		return FALSE
 	unit.job = JOB_CYBORG
@@ -209,7 +223,8 @@
 	unit.updatename(target.client)
 	unit.mmi?.set_name(unit.real_name)
 	unit.update_icons()
-	log_combat(user, target, "permanently converted to a [selection] cyborg named [unit.real_name] bound to [user.real_name]", src)
+	if(!ownerless)
+		log_combat(user, target, "permanently converted to a [selection] cyborg named [unit.real_name] bound to [user.real_name]", src)
 	// Species loss releases stored gear and any assimilated suit before removing the integrated one.
 	if(isprotean(target))
 		target.set_species(/datum/species/human)
@@ -390,3 +405,28 @@
 	if(!job_trim)
 		return list()
 	return job_trim.access | job_trim.wildcard_access
+
+/// No physical operator. Use a station chassis and a single ownerless directive.
+/datum/smite/borgify
+	name = "Borgify"
+	var/selection
+
+/datum/smite/borgify/configure(client/user)
+	selection = tgui_input_list(user, "Select a station chassis", name, borg_cube_models())
+	return !!selection
+
+/datum/smite/borgify/effect(client/user, mob/living/target)
+	if(!ishuman(target) || CONFIG_GET(flag/disable_lewd_items))
+		return
+	var/obj/item/borg_cube/cube = new
+	cube.selection = selection
+	var/target_key = target.ckey
+	var/model_path = borg_cube_models()[selection]
+	if(!model_path || (target_key && is_banned_from(target_key, JOB_CYBORG)) || !cube.eligible_target(target, target_key) || target.has_status_effect(/datum/status_effect/incapacitating/stun/borg_cube))
+		to_chat(user, span_warning("Borg conversion unavailable or declined."), confidential = TRUE)
+		qdel(cube)
+		return
+	. = ..()
+	if(!cube.install_shell(target, model_path, target_key))
+		to_chat(user, span_warning("Borg conversion interrupted."), confidential = TRUE)
+	qdel(cube)
