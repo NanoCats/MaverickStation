@@ -101,5 +101,6 @@ endmap
 map runtimestation_minimal
 endmap
 
-map eventmap
-endmap
+# MAVERICK EDIT - eventmap is an upstream server-only map that this repo does not ship
+#map eventmap
+#endmap

@@ -51,7 +51,7 @@ GLOBAL_LIST_EMPTY(radial_menus)
 		closeToolTip(usr)
 
 /atom/movable/screen/radial/slice/Click(location, control, params)
-	if(usr.client == parent.current_user)
+	if(usr.client == parent?.current_user) // MAVERICK EDIT - A menu closing under the click leaves no parent
 		if(next_page)
 			parent.next_page()
 		else
@@ -70,7 +70,7 @@ GLOBAL_LIST_EMPTY(radial_menus)
 	icon_state = "radial_center"
 
 /atom/movable/screen/radial/center/Click(location, control, params)
-	if(usr.client == parent.current_user)
+	if(usr.client == parent?.current_user) // MAVERICK EDIT - A menu closing under the click leaves no parent
 		parent.finished = TRUE
 
 /datum/radial_menu
