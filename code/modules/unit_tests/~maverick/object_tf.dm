@@ -205,3 +205,121 @@
 	var/list/tall = get_icon_dimensions_pure(CYBORG_ICON_MED_TALL_BUBBER)
 	heart.rise(tall["height"])
 	TEST_ASSERT(heart.pixel_y > ICON_SIZE_Y - 14, "Tall chassis obscured the heart.")
+
+/datum/unit_test/liquid_latex/Run()
+	var/mob/living/carbon/human/consistent/target = allocate(/mob/living/carbon/human/consistent)
+	var/obj/item/reagent_containers/cup/beaker/liquid_latex/beaker = allocate(/obj/item/reagent_containers/cup/beaker/liquid_latex)
+	var/obj/item/clothing/head/beret/hat = allocate(/obj/item/clothing/head/beret)
+	target.equip_to_slot_if_possible(hat, ITEM_SLOT_HEAD)
+	TEST_ASSERT_EQUAL(beaker.reagents.total_volume, 50, "Incorrect vendor dose")
+	var/was_debugging = GLOB.debugging_enabled
+	var/was_consent = GLOB.maverick_debug_consent
+	GLOB.maverick_debug_consent = FALSE
+	beaker.reagents.expose(target, TOUCH)
+	GLOB.maverick_debug_consent = was_consent
+	TEST_ASSERT_NULL(target.GetComponent(/datum/component/rubberization), "Coated without consent")
+
+	GLOB.debugging_enabled = TRUE
+	GLOB.maverick_debug_consent = TRUE
+	beaker.reagents.trans_to(target, 5, methods = INGEST)
+	GLOB.maverick_debug_consent = was_consent
+	GLOB.debugging_enabled = was_debugging
+	var/datum/component/rubberization/coating = target.GetComponent(/datum/component/rubberization)
+	TEST_ASSERT(coating && !HAS_TRAIT(target, TRAIT_MUTE), "Drinking should start spreading without immediately muting")
+	TEST_ASSERT(length(coating.coated[BODYPARTS_LAYER]), "No body coating")
+	TEST_ASSERT_NULL(coating.coated[HEAD_LAYER], "Drinking coated gear")
+
+	GLOB.debugging_enabled = TRUE
+	GLOB.maverick_debug_consent = TRUE
+	beaker.reagents.expose(target, VAPOR)
+	GLOB.maverick_debug_consent = was_consent
+	GLOB.debugging_enabled = was_debugging
+	TEST_ASSERT(length(coating.coated[HEAD_LAYER]), "Spray did not extend coating to gear")
+	coating.process(7.5)
+	TEST_ASSERT(target.is_blind(), "No blackout at the eye stage")
+	if(target.mob_mood)
+		TEST_ASSERT(istype(target.mob_mood.mood_events["liquid_latex"], /datum/mood_event/latex_tightening), "Missing negative mood")
+	coating.clear_eyes()
+	TEST_ASSERT(!target.is_blind(), "Coating did not restore vision")
+	coating.process(2.5)
+	if(target.mob_mood)
+		TEST_ASSERT(istype(target.mob_mood.mood_events["liquid_latex"], /datum/mood_event/latex_set), "Missing positive mood")
+	TEST_ASSERT(HAS_TRAIT(target, TRAIT_MUTE), "Adding the spray dose failed to speed up spread")
+	TEST_ASSERT(!target.try_speak("test"), "Finished coating allowed speech")
+	target.dropItemToGround(hat, TRUE)
+	TEST_ASSERT_NULL(coating.coated[HEAD_LAYER], "Hat stayed on after being dropped")
+	target.equip_to_slot_if_possible(hat, ITEM_SLOT_HEAD)
+	TEST_ASSERT(length(coating.coated[HEAD_LAYER]), "New gear was not coated")
+	var/original_hat = target.overlays_standing[HEAD_LAYER]
+	SEND_SIGNAL(target, COMSIG_OOC_ESCAPE)
+	TEST_ASSERT_NULL(target.GetComponent(/datum/component/rubberization), "Safe Word left the coating")
+	TEST_ASSERT(!HAS_TRAIT(target, TRAIT_MUTE), "Safe Word left the mute")
+	if(target.mob_mood)
+		TEST_ASSERT_NULL(target.mob_mood.mood_events["liquid_latex"], "Safe Word left a mood effect")
+	TEST_ASSERT_EQUAL(target.overlays_standing[HEAD_LAYER], original_hat, "Gear cache changed")
+
+/datum/unit_test/liquid_latex_sprites/Run()
+	var/mob/living/carbon/human/consistent/target = allocate(/mob/living/carbon/human/consistent)
+	ADD_TRAIT(target, TRAIT_MUTE, REF(src))
+	var/datum/component/rubberization/coating = target.AddComponent(/datum/component/rubberization)
+	coating.update_coverage(8)
+	var/image/tail = image('modular_zubbers/icons/customization/tails64x32.dmi', icon_state = "m_tail_bigandfluffy_BEHIND_primary")
+	var/image/chest = image('modular_skyrat/master_files/icons/mob/sprite_accessory/genitals/breasts_onmob.dmi', icon_state = "m_breasts_pair_3_FRONT")
+	chest.color = "#ff0000"
+	var/list/copies = coating.coat_layers(list(tail, chest))
+	var/mutable_appearance/coated_tail = copies[1]
+	var/mutable_appearance/coated_chest = copies[2]
+	TEST_ASSERT(chest.color && !coated_chest.color, "Separate organ tint was retained or the source was modified")
+	var/icon/chest_source = icon(chest.icon, chest.icon_state, SOUTH)
+	var/icon/chest_result = icon(coated_chest.icon, "", SOUTH)
+	for(var/x in 1 to chest_source.Width())
+		for(var/y in 1 to chest_source.Height())
+			var/source_pixel = chest_source.GetPixel(x, y)
+			var/result_pixel = chest_result.GetPixel(x, y)
+			TEST_ASSERT_EQUAL(!!source_pixel, !!result_pixel, "Chest silhouette changed at [x],[y]")
+			if(source_pixel)
+				TEST_ASSERT_EQUAL(copytext(source_pixel, 8), copytext(result_pixel, 8), "Translucency changed at [x],[y]")
+	var/icon/rendered = icon(coated_tail.icon, "", SOUTH)
+	var/icon/original = icon(tail.icon, tail.icon_state, SOUTH)
+	TEST_ASSERT_EQUAL(rendered.Width(), 64, "Tail was cropped")
+	var/highlights = 0
+	for(var/x in 1 to original.Width())
+		for(var/y in 1 to original.Height())
+			var/pixel = rendered.GetPixel(x, y)
+			TEST_ASSERT_EQUAL(!!pixel, !!original.GetPixel(x, y), "Tail silhouette changed at [x],[y]")
+			if(pixel && rgb2num(pixel)[1] > 42)
+				highlights++
+	TEST_ASSERT(highlights > 5, "Tail has too few highlights")
+	var/icon/leg = coating.latex_icon('icons/mob/human/bodyparts_greyscale.dmi', "human_r_leg")
+	var/has_gloss = FALSE
+	for(var/x in 1 to leg.Width())
+		for(var/y in 1 to leg.Height())
+			if(LOWER_TEXT(leg.GetPixel(x, y) || "") == "#39333e")
+				has_gloss = TRUE
+	TEST_ASSERT(has_gloss, "Body Gloss color missing from leg")
+	SEND_SIGNAL(target, COMSIG_OOC_ESCAPE)
+	TEST_ASSERT(HAS_TRAIT(target, TRAIT_MUTE), "Safe Word removed a separate mute")
+	REMOVE_TRAIT(target, TRAIT_MUTE, REF(src))
+
+/datum/unit_test/liquid_latex_borg/Run()
+	var/mob/living/silicon/robot/borg = allocate(/mob/living/silicon/robot, run_loc_floor_bottom_left)
+	var/obj/item/reagent_containers/cup/beaker/liquid_latex/beaker = allocate(/obj/item/reagent_containers/cup/beaker/liquid_latex)
+	var/was_debugging = GLOB.debugging_enabled
+	var/was_consent = GLOB.maverick_debug_consent
+	GLOB.debugging_enabled = TRUE
+	GLOB.maverick_debug_consent = TRUE
+	beaker.reagents.expose(borg, TOUCH, 0.02)
+	GLOB.maverick_debug_consent = was_consent
+	GLOB.debugging_enabled = was_debugging
+	var/datum/component/rubberization/coating = borg.GetComponent(/datum/component/rubberization)
+	TEST_ASSERT(coating && borg.get_filter("liquid_latex"), "One unit failed to coat the borg")
+	coating.process(30)
+	TEST_ASSERT(!HAS_TRAIT(borg, TRAIT_MUTE), "One unit finished too early")
+	coating.process(30)
+	TEST_ASSERT(HAS_TRAIT(borg, TRAIT_MUTE), "One unit never finished")
+	borg.__gvb_remove_liquid_latex(list())
+	TEST_ASSERT(!borg.get_filter("liquid_latex") && !HAS_TRAIT(borg, TRAIT_MUTE), "Borg Safe Word failed")
+	coating = borg.AddComponent(/datum/component/rubberization)
+	coating.expose(1, TRUE)
+	borg.__gvb_remove_liquid_latex(list())
+	TEST_ASSERT_NULL(borg.GetComponent(/datum/component/rubberization), "Early escape failed")

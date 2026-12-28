@@ -192,6 +192,7 @@
 /obj/machinery/vending/dorms/build_inventories(start_empty)
 	contraband[/obj/item/tf_toolgun] = 1
 	contraband[/obj/item/borg_cube] = 3
+	contraband[/obj/item/reagent_containers/cup/beaker/liquid_latex] = 3
 	return ..()
 
 /// The change taking hold: you go red in the face and your strength drains away fast

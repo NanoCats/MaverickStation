@@ -14,6 +14,14 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-28 playtest | Snapshot 99, LustWish Liquid Latex
+Done: Three 50u contraband beakers. Drink to coat the body, mist or splash to include gear. Object transformation opt-in, eight stages, Body Gloss, Fade Up, a separate tail reflection, temporary blindness, mood changes and muffled speech. Other living bodies use a tint and get a temporary OOC Safe Word verb.
+Checked: BYOND 516.1694 compiled with zero errors and four existing warnings. Grep lint passed. Twelve focused tests passed before the mood and vision revision. Follow-up server run pending at push. BYOND sample across 17 layers changed 2786 pixels with no alpha differences.
+Not checked: Live appearance, sound, every chassis, TGUI, pool entry. Narrow stream still uses the injection check.
+Decisions: One unit takes about 60 seconds. Doses accelerate remaining spread up to 100u. Gear is coated visually while carried. Mood starts at -2, moves to -4 and settles at +3 on bodies with moods. Eyes clear after two seconds.
+Waiting on: Playtest feedback on spread and shading.
+Next: Check black liquid pools and entry exposure, then a small arousal increase. Future borg anatomy overlays should be checked with the tint.
+
 ## 2026-12-28 playtest | Snapshot 98, Cube conversion effects
 Done: Both cubes project the chosen skin over a cyan floor grid with three cosmetic electrical pulses. Successful conversion plays a short chime and raises a pink heart. Removed the drill and reveal narration. No added speech.
 Checked: BYOND 516.1694 compiled with zero errors and four warnings. All nine focused tests passed, including another target, Protean self-use, interruption cleanup, wide Tarkon centering and tall Medical heart height. Include order, grep lint and map icons passed.

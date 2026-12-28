@@ -11027,6 +11027,7 @@
 #include "modular_~maverick\code\modules\object_tf\borg_cube.dm"
 #include "modular_~maverick\code\modules\object_tf\object_tf_component.dm"
 #include "modular_~maverick\code\modules\object_tf\object_tf_pref.dm"
+#include "modular_~maverick\code\modules\object_tf\rubberization.dm"
 #include "modular_~maverick\code\modules\object_tf\tf_toolgun.dm"
 #include "modular_~maverick\code\modules\projectiles\ammo_box_belt_sprite.dm"
 #include "modular_~maverick\code\modules\projectiles\tech_shell_box_refit.dm"
