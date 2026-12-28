@@ -1,0 +1,69 @@
+// The FLUX Linear: the commercial railgun from FLUX (Flux Arms Division). A heavy single shot magnetic rifle: one slug per magazine, so every shot is a reload.
+// Recolourable (GAGS). The default colours reproduce the art exactly, Carwo style: colour 1 is the body,
+// colour 2 the yellow accents. The rails, grip and lights do not recolour.
+
+/obj/item/gun/ballistic/automatic/railgun
+	name = "FLUX Linear"
+	desc = "A heavy commercial railgun from Flux Arms Division, with two exposed rails. It throws one 20mm tungsten slug at a time, and every shot needs a fresh power cartridge."
+	// The compile time icon is the art at the default colours, so the spawn menu shows what spawns.
+	icon = 'modular_~maverick/icons/obj/weapons/guns/railgun_preview.dmi'
+	icon_state = "railgun"
+	post_init_icon_state = "railgun"
+	inhand_icon_state = "railgun"
+	worn_icon_state = "railgun"
+	greyscale_config = /datum/greyscale_config/railgun
+	greyscale_config_inhand_left = /datum/greyscale_config/railgun_lefthand
+	greyscale_config_inhand_right = /datum/greyscale_config/railgun_righthand
+	greyscale_config_worn = /datum/greyscale_config/railgun_worn
+	greyscale_colors = "#9BA1AB#F2D27A"
+	flags_1 = parent_type::flags_1 | IS_PLAYER_COLORABLE_1 | NO_NEW_GAGS_PREVIEW_1
+	SET_BASE_PIXEL(-8, 0) // 48 pixels wide, like the Lanca
+	w_class = WEIGHT_CLASS_BULKY
+	weapon_weight = WEAPON_HEAVY
+	slot_flags = ITEM_SLOT_BACK | ITEM_SLOT_SUITSTORE
+	accepted_magazine_type = /obj/item/ammo_box/magazine/railgun
+	bolt_type = BOLT_TYPE_OPEN // the slug rides in the magazine and fires straight from it
+	show_bolt_icon = FALSE
+	mag_display = TRUE
+	can_suppress = FALSE
+	fire_sound = 'modular_skyrat/modules/sec_haul/sound/rail.ogg'
+	burst_size = 1
+	fire_delay = 1.5 SECONDS
+	actions_types = list()
+	recoil = 1
+	spread = 0
+	light_color = "#3ff5dc"
+
+/obj/item/gun/ballistic/automatic/railgun/Initialize(mapload)
+	. = ..()
+	AddElement(/datum/element/gags_recolorable)
+	AddElement(/datum/element/update_icon_updates_onmob)
+
+/obj/item/gun/ballistic/automatic/railgun/give_manufacturer_examine()
+	AddElement(/datum/element/manufacturer_examine, COMPANY_FLUX)
+
+/obj/item/gun/ballistic/automatic/railgun/examine_more(mob/user)
+	. = ..()
+	. += "FLUX makes experimental electromagnetic weapons and electric vehicles, and sells its arms under the Flux Arms Division name. The Linear is its flagship: clean lines, exposed rails and a price to match."
+	. += "The coil channel between the rails glows when a slug is seated. The Linear has no internal power: each cartridge is a battery and a casket for one ferro-slug, spent together on the shot. Spent cartridges go back to an ammo bench to be refilled."
+
+/obj/item/gun/ballistic/automatic/railgun/update_overlays()
+	. = ..()
+	if(!chambered?.loaded_projectile)
+		return
+	. += "[icon_state]_ready"
+	. += emissive_appearance(icon, "[icon_state]_ready", src, alpha = src.alpha)
+
+/obj/item/gun/ballistic/automatic/railgun/no_mag
+	spawnwithmagazine = FALSE
+
+// Test gunset, for the admin Weaponry loadout entry.
+
+/obj/item/storage/toolbox/guncase/railgun
+	name = "FLUX Linear gun case"
+	desc = "A gun case holding a FLUX Linear, a spare cartridge and a box of 20mm ferro-slugs."
+
+/obj/item/storage/toolbox/guncase/railgun/PopulateContents()
+	new /obj/item/gun/ballistic/automatic/railgun(src)
+	new /obj/item/ammo_box/magazine/railgun(src)
+	new /obj/item/ammo_box/railgun(src)
