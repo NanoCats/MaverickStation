@@ -5,6 +5,7 @@
 /datum/preference/choiced/loadout_override_preference/init_possible_values()
 	. = ..()
 	. += LOADOUT_OVERRIDE_JOB_CASE
+	. += LOADOUT_OVERRIDE_DECLUTTER
 
 /obj/item/storage/briefcase/empty/job_gear
 	name = "job gear case"
@@ -72,6 +73,6 @@
 
 /// Upstream deletes the job uniform when a loadout uniform replaces it. With "Move job to case", keep it for the case.
 /datum/loadout_item/uniform/insert_path_into_outfit(datum/outfit/outfit, mob/living/carbon/human/equipper, visuals_only, loadout_placement_preference)
-	if(loadout_placement_preference == LOADOUT_OVERRIDE_JOB_CASE && outfit.uniform && !equipper?.dna?.species?.outfit_important_for_life)
+	if(LOADOUT_USES_JOB_CASE(loadout_placement_preference) && outfit.uniform && !equipper?.dna?.species?.outfit_important_for_life)
 		LAZYADD(outfit.backpack_contents, outfit.uniform)
 	return ..()
