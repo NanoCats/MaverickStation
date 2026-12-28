@@ -24,7 +24,7 @@ Anything else that fails is assumed to be caused by your change until you show i
 
 ## CI
 
-- CI only runs on PRs that target `master`. A PR based on another branch shows no checks.
+- CI only runs on PRs that target `master` (or a `project/` branch). A PR based on another branch shows no checks. To test the whole playtest build in CI, push it to `project/playtest-ci`.
 - Map icons: the test run regenerates `icons/map_icons/`. If you changed an item's look and did not commit the regenerated icons, CI fails.
 - `create_and_destroy` also flakes in CI, upstream as well. One rerun is fine. A second failure is real.
 
