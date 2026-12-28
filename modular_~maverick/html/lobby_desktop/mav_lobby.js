@@ -1936,8 +1936,8 @@
 			progress.total = 75;
 			progress.cur = quick ? 65 : 0;
 		} else {
-			progress.cur = +B.progress_time || 0;
-			progress.total = +B.progress_total || 1500;
+			progress.cur = sane_time(B.progress_time, 0);
+			progress.total = sane_total(B.progress_total, DEFAULT_LOAD_TIME);
 		}
 		(B.messages || []).forEach(function (m) { latest_line = strip(m) || latest_line; });
 		var kind = C.splash || pick(["bios", "setup", "bsod"]);
@@ -1965,6 +1965,21 @@
 	var STATUS_MIN_MS = 600;
 	var status_shown_at = 0;
 
+	/// Startup time the bar assumes when the server sends none, or a bad one (deciseconds)
+	var DEFAULT_LOAD_TIME = 1500;
+
+	// A number of deciseconds, or the fallback when the value is missing, broken or negative
+	function sane_time(value, fallback) {
+		var v = parseFloat(value);
+		return isFinite(v) && v >= 0 ? v : fallback;
+	}
+
+	// A startup total under 10 seconds is junk from the server's time cache, not a real load
+	function sane_total(value, fallback) {
+		var v = sane_time(value, fallback);
+		return v >= 100 ? v : fallback;
+	}
+
 	function progress_ratio() {
 		return progress.cur / Math.max(1, progress.total);
 	}
@@ -1989,7 +2004,7 @@
 			splash_refs.bar.style.width = Math.max(0, blocks * BAR_BLOCK - 2) + "px";
 		}
 		if (splash_refs.pct) {
-			splash_refs.pct.textContent = Math.floor(r * 100) + "% complete";
+			splash_refs.pct.textContent = Math.floor(Math.max(0, Math.min(1, r)) * 100) + "% complete";
 		}
 		// a new status line waits until the last one was up long enough to read
 		if (splash_refs.status && now - status_shown_at >= STATUS_MIN_MS) {
@@ -2150,6 +2165,10 @@
 		build_crt_power(root);
 		var holder = el("div", null, root);
 		holder.id = "windows";
+		if (C.build) {
+			var build_tag = el("div", null, root, "MaverickStation " + C.build);
+			build_tag.id = "build_tag";
+		}
 		if (C.classic) {
 			var spec = { title: "MaverickStation", icon: "station", w: 190, h: 172, x: function () { return Math.round(stage_w / 2 - 95); }, y: 24, build: station_menu };
 			var w = make_window("classic", spec, { buttons: [] });
@@ -2348,8 +2367,8 @@
 		}
 	};
 	window.update_loading_progress = function (current, total) {
-		progress.cur = parseFloat(current) || progress.cur;
-		progress.total = parseFloat(total) || progress.total;
+		progress.cur = sane_time(current, progress.cur);
+		progress.total = sane_total(total, progress.total);
 	};
 	window.update_humans = function (count) {
 		if (C.boot) {
