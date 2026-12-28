@@ -22,6 +22,26 @@ Decisions: the card is put in quietly (no insert sound), so a full arrivals shut
 Waiting on: leadership playtest.
 Next: the gear spawn location options she asked to fill out are a separate backlog item.
 
+## 2026-12-13 gunset-lock-protean-hud (#128) and bimbo-extras (#129) run-1 playtest fixes outside AMAS
+Done: #128: emags break the lock on every locking gun case, and wear plus a broken lock now show on examine from the shared guncase lock (the signature case copy of those lines is gone). The protean suit core reports a real cell state so the finer charge bar draws. #129, on top of #89: Makeover action (GAGS menu on any recolourable item in reach), pink onset glow, own confusion icon, Bimbo PDA theme with a heart background.
+Checked: unit tests `guncase_lock` and `bimbo_extras` written; tgui built locally and the theme compiles. DM compile and tests left to CI (no BYOND in the container).
+Not checked: nothing seen in game. The protean bar and the glow need eyes.
+Decisions: emag works on signature cases too. The Bimbo theme is open to everyone like Bird and is applied automatically on the reality overwrite. Makeover starts from the item's current colours. Confusion sprite is a placeholder (generator in `tools/maverick_icons/bimbo_confused.py`).
+Waiting on: leadership playtest in the next batch; #129 merges after #89.
+Next: none planned.
+## 2026-12-13 declutter-spawn (#137) Case choices also case held items and weapons
+Done: with "Move job to case" or "Move job and quirk items to case", after the job spawns, whatever the job put in your hands and any gun or melee weapon on your belt slot, suit storage or pockets go in the job gear case. Bag contents stay. Air tanks, stuck items, the case itself and anything holding a pet stay put.
+Checked: unit test job_case_held_and_weapons. Enforcement checks pass.
+Not checked: in game, including how security feels starting with the sidearm cased.
+Decisions: weapons inside a belt (a sec belt's baton) stay in the belt; only weapons worn directly in a slot move.
+Next: none.
+## 2026-12-13 declutter-spawn "Move job and quirk items to case"
+Done: new loadout placement choice that works like "Move job to case" and also puts the items quirks hand out at spawn (surgical mask, pill bottles, pins, dog tags and so on) into the same job gear case. Prescription glasses and anything with a pet inside stay where the quirk puts them. Stacks on #117 (job-gear-case).
+Checked: unit test declutter_quirk_items. CI is the compile check.
+Not checked: a real roundstart and latejoin spawn with the choice picked.
+Decisions: an extra choice in the existing dropdown rather than a separate toggle, so it needs no new preferences UI. Glasses for Nearsighted stay on the face.
+Waiting on: #117 merging first, then leadership playtest.
+Next: none.
 ## 2026-12-13 lone-op-respawn-fixes Run 4 fixes: nukie base atmos, held item runtime, respawn after round end, stale species config
 Done: lazy templates (the nuke ops base) now set up turf air before the machines and mobs on them, and hold new atmos machines until the template is built, which stops the burst of null air runtimes when the base loads. Mobs that lose their AI controller no longer runtime in the held item element. Respawn says "Sorry, the round is over! Maybe next time." once the round has ended. Teshari, Vox, Shadekin and Cursekin are commented out of ROUNDSTART_RACES, since Angle Grinder cuts them.
 Checked: unit tests `lazy_template_atmos_hold` and `protean_nukie_suit` pass in CI. The protean test equips the full lone op kit (minus uplink, implants and base load) and the suit comes out switched on, sealed, nukie skin, with the jetpack. So the run 4 suit failure did not reproduce in tests.
