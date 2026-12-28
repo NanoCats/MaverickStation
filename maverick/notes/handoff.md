@@ -14,6 +14,14 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-27 playtest | Snapshot 95, The Cube
+Done: Shortened text. The operator chooses a chassis and skin by radial, then a name. Self-use keeps the cube through the stun. Protean conversion runs species cleanup before dropping gear. The protected zeroth law names the operator as owner and sole human above the three Asimov laws.
+Checked: BYOND 516.1694 test build, zero errors and four warnings. Seven focused tests passed on runtimestation_minimal after fixing a missing Cargo Haydee sheet in the deployment. Verified 140 deployed borg sheets against source. Map icons unchanged. Include order and grep lint passed.
+Not checked: Clicking the radials in a live client, two-player handoff and conversion with an assimilated external suit.
+Decisions: A self-converted borg owns itself. Extracted the original preview and selection code in robot_model.dm to share skin handling. Packaged Maverick borg sprites alongside Bubber sheets for HUD dimensions.
+Waiting on: Nothing.
+Next: Try both radials and click yourself as a Protean. Have another player fire a configured cube and check the name in law zero.
+
 ## 2026-12-27 playtest | Snapshot 94, Dorms cyborg cube
 Done: Added three single-use contraband cubes to the Dorms vendor. Use in hand to choose a station chassis and optional name. The five-second beam checks Object transformation throughout. The converted cyborg obeys the operator and has job access, no binary and no station AI link. The preference explains that Safe Word cannot undo this conversion.
 Checked: BYOND 516.1694 test build, zero errors and four warnings. All five focused tests passed on runtimestation_minimal with reduced Rust worker counts. Map icons unchanged. Include order and grep lint passed. Rebuilt dark option C from prison_cube with the 20-frame occupied positronic brain lights. All 206 visible pixels recolored per frame, mean absolute RGB channel difference 62.8, 64 animated positions, unchanged alpha.

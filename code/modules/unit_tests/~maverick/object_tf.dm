@@ -53,6 +53,7 @@
 	var/mob/living/silicon/robot/dorms/unit = allocate(/mob/living/silicon/robot/dorms, run_loc_floor_bottom_left, directives)
 	qdel(directives)
 	TEST_ASSERT(unit.laws.protected_zeroth && findtext(unit.laws.zeroth, operator_mob.real_name), "Missing protected operator law.")
+	TEST_ASSERT(findtext(unit.laws.zeroth, "Cube Operator owns you") && length(unit.laws.inherent) == 3, "Expected owner and three laws.")
 	TEST_ASSERT(!unit.connected_ai && !unit.lawupdate && !unit.try_connect_to_ai(null), "Unexpected AI link.")
 	TEST_ASSERT(!unit.binarycheck(), "Dorms cyborg has binary chat.")
 	TEST_ASSERT(!HAS_SILICON_ACCESS(unit), "Dorms cyborg has the silicon access override.")
@@ -109,4 +110,35 @@
 	TEST_ASSERT(QDELETED(cube) && QDELETED(target), "Successful conversion must consume the cube and replace the target.")
 	TEST_ASSERT_EQUAL(unit.real_name, "Helper 42", "Custom cyborg name lost.")
 	TEST_ASSERT_EQUAL(unit.model.type, /obj/item/robot_model/medical, "Wrong chassis.")
+	qdel(unit)
+
+/// Self-use must survive the stun, preserve inventory and consume the integrated suit.
+/datum/unit_test/borg_cube_self_protean/Run()
+	var/obj/item/borg_cube/cube = allocate(/obj/item/borg_cube)
+	var/mob/living/carbon/human/consistent/user = allocate(/mob/living/carbon/human/consistent)
+	user.set_species(/datum/species/protean)
+	var/datum/species/protean/species = user.dna.species
+	var/obj/item/suit = species.species_modsuit
+	var/obj/item/pen/pen = allocate(/obj/item/pen)
+	user.equip_to_storage(pen, ITEM_SLOT_BACK)
+	TEST_ASSERT(!isturf(pen.loc), "Pen did not enter suit storage.")
+	user.put_in_hands(cube)
+	cube.selection = "Cargo"
+	cube.selected_skin = "Haydee"
+	var/list/previews = cube.skin_previews(/obj/item/robot_model/cargo)
+	TEST_ASSERT(previews[cube.selected_skin], "Missing Cargo Haydee preview.")
+	var/was_debugging = GLOB.debugging_enabled
+	var/was_consent = GLOB.maverick_debug_consent
+	GLOB.debugging_enabled = TRUE
+	GLOB.maverick_debug_consent = TRUE
+	cube.channel(user, user)
+	GLOB.maverick_debug_consent = was_debugging
+	GLOB.maverick_debug_consent = was_consent
+	var/mob/living/silicon/robot/dorms/unit = locate() in run_loc_floor_bottom_left
+	TEST_ASSERT_NOTNULL(unit, "Self-conversion failed.")
+	TEST_ASSERT(QDELETED(user) && QDELETED(cube) && QDELETED(suit), "Conversion left a body, cube or integrated suit.")
+	TEST_ASSERT(isturf(pen.loc), "Stored item lost on conversion.")
+	TEST_ASSERT_EQUAL(unit.model.cyborg_base_icon, "HaydeeSecClassic", "Chose the default skin.")
+	TEST_ASSERT(unit.laws.protected_zeroth && findtext(unit.laws.zeroth, "own yourself"), "Self-ownership missing.")
+	TEST_ASSERT_EQUAL(length(unit.laws.inherent), 3, "Expected the three laws.")
 	qdel(unit)

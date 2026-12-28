@@ -3,8 +3,9 @@
 #define BORG_CUBE_RANGE 7
 
 /obj/item/borg_cube
-	name = "cyborg transformation cube"
-	desc = "A LustWish conversion device. Use in hand to select a chassis and name, then target someone with Object transformation enabled. The change lasts for the round. The cyborg must obey the operator."
+	name = "\proper The Cube"
+	desc = "Choose a chassis, skin and name in hand. Converts a willing target or yourself for the round."
+	var/selected_skin
 	icon = 'modular_~maverick/icons/obj/object_tf/borg_cube.dmi'
 	icon_state = "borg_cube"
 	w_class = WEIGHT_CLASS_SMALL
@@ -19,20 +20,41 @@
 /obj/item/borg_cube/examine(mob/user)
 	. = ..()
 	if(selection)
-		. += span_notice("Selected chassis: [selection].")
-	if(unit_name)
-		. += span_notice("Assigned name: [unit_name].")
-	. += span_notice("Hold the beam on target for five seconds. Successful conversion consumes the cube. The cyborg gets departmental access and no binary channel.")
+		. += span_notice("[selection] ([selected_skin || "Default"]) / [unit_name || "Automatic"]")
+	. += span_notice("Five seconds. One use. The operator owns the borg.")
+
+// Models add and filter skins during initialization. Build previews only once per chassis
+// and dispose of the unlinked shell before waiting for input.
+/obj/item/borg_cube/proc/skin_previews(model_path)
+	var/static/list/previews = list()
+	if(isnull(previews[model_path]))
+		var/mob/living/silicon/robot/dorms/preview = new(null)
+		var/obj/item/robot_model/model = new model_path(preview)
+		model.maverick_trim_skins()
+		previews[model_path] = model.chassis_skin_icons()
+		qdel(model)
+		qdel(preview)
+	return previews[model_path].Copy()
 
 /obj/item/borg_cube/attack_self(mob/user, modifiers)
 	. = ..()
 	if(. || busy)
 		return
 	var/list/choices = borg_cube_models()
-	var/picked = tgui_input_list(user, "Select the cyborg chassis. Conversion lasts for the round.", name, choices)
+	var/list/icons = list()
+	for(var/choice in choices)
+		var/obj/item/robot_model/model = choices[choice]
+		icons[choice] = image(icon = 'modular_skyrat/master_files/icons/mob/robots.dmi', icon_state = initial(model.cyborg_base_icon))
+	var/picked = show_radial_menu(user, user, icons, radius = 42)
 	if(!picked || QDELETED(src) || QDELETED(user) || busy || user.get_active_held_item() != src || !choices[picked])
 		return
-	var/entered = tgui_input_text(user, "Name the [picked] cyborg, or leave Automatic to use its usual name.", name, unit_name || "Automatic", MAX_NAME_LEN)
+	var/list/skins = skin_previews(choices[picked])
+	var/skin
+	if(length(skins))
+		skin = show_radial_menu(user, user, skins, radius = 38)
+		if(!skin || !skins[skin] || QDELETED(src) || QDELETED(user) || busy || user.get_active_held_item() != src)
+			return
+	var/entered = tgui_input_text(user, "Cyborg name", "The Cube", unit_name || "Automatic", MAX_NAME_LEN)
 	if(isnull(entered))
 		return
 	var/chosen_name
@@ -44,6 +66,7 @@
 		return
 	unit_name = chosen_name
 	selection = picked
+	selected_skin = skin
 	balloon_alert(user, "[selection] selected")
 	playsound(src, 'modular_zubbers/sound/phystools/toolgun_select.ogg', 40, TRUE)
 	return TRUE
@@ -64,13 +87,15 @@
 
 /// Revalidate the original participants, opt-in and line of sight throughout the beam.
 /obj/item/borg_cube/proc/can_channel(mob/living/user, mob/living/carbon/human/target, operator_key, target_key)
-	if(QDELETED(src) || QDELETED(user) || QDELETED(target) || target == user)
+	if(QDELETED(src) || QDELETED(user) || QDELETED(target))
 		return FALSE
 	if(user.ckey != operator_key || target.ckey != target_key)
 		return FALSE
 	if(!debug_consent_active() && (!user.client || !target.client || !target.mind))
 		return FALSE
-	if(user.get_active_held_item() != src || user.incapacitated || target.stat == DEAD || !isturf(target.loc))
+	if(user.get_active_held_item() != src || target.stat == DEAD || !isturf(target.loc))
+		return FALSE
+	if(user.incapacitated && (user != target || !target.has_status_effect(/datum/status_effect/incapacitating/stun/borg_cube) || HAS_TRAIT_NOT_FROM(user, TRAIT_INCAPACITATED, TRAIT_STATUS_EFFECT("borg_cube_conversion"))))
 		return FALSE
 	if(HAS_TRAIT(target, TRAIT_NO_TRANSFORM) || target.GetComponent(/datum/component/object_tf) || target.has_status_effect(/datum/status_effect/tf_toolgun_change))
 		return FALSE
@@ -90,16 +115,23 @@
 	if(!can_channel(user, target, operator_key, target_key) || target.has_status_effect(/datum/status_effect/incapacitating/stun/borg_cube))
 		busy = FALSE
 		return
+	// Stun drops held items synchronously. Keep only the cube through that drop.
+	if(user == target)
+		ADD_TRAIT(src, TRAIT_NODROP, REF(src))
 	var/datum/status_effect/incapacitating/stun/borg_cube/hold = target.apply_status_effect(/datum/status_effect/incapacitating/stun/borg_cube)
+	if(user == target)
+		REMOVE_TRAIT(src, TRAIT_NODROP, REF(src))
 	if(!hold)
 		busy = FALSE
 		return
-	to_chat(target, span_userdanger("[user] is converting you into a [selection] cyborg for the rest of the round. Your law will require you to obey [user.real_name]."))
+	to_chat(target, span_userdanger("[selection] conversion started. Owner: [user.real_name]."))
 	log_combat(user, target, "started [selection] cyborg conversion", src)
 	playsound(target, 'modular_zubbers/sound/phystools/toolgun_shot1.ogg', 55, TRUE)
-	var/datum/beam/link = user.Beam(target, "light_beam", time = BORG_CUBE_DURATION + 1 SECONDS, maxdistance = BORG_CUBE_RANGE, beam_color = "#39CBFF")
+	var/datum/beam/link
+	if(user != target)
+		link = user.Beam(target, "light_beam", time = BORG_CUBE_DURATION + 1 SECONDS, maxdistance = BORG_CUBE_RANGE, beam_color = "#39CBFF")
 	var/completed = do_after(user, BORG_CUBE_DURATION, target, timed_action_flags = IGNORE_SLOWDOWNS, extra_checks = CALLBACK(src, PROC_REF(can_channel), user, target, operator_key, target_key))
-	completed = completed && !QDELETED(hold) && !QDELETED(link) && can_channel(user, target, operator_key, target_key)
+	completed = completed && !QDELETED(hold) && (user == target || !QDELETED(link)) && can_channel(user, target, operator_key, target_key)
 	QDEL_NULL(link)
 	QDEL_NULL(hold)
 	if(QDELETED(src))
@@ -112,9 +144,9 @@
 	qdel(src)
 
 /// The person firing the cube owns the law, even if somebody else configured it.
-/obj/item/borg_cube/proc/operator_laws(mob/living/user)
-	var/datum/ai_laws/directives = new
-	directives.set_zeroth_law("Obey [user.real_name], the person who activated your transformation cube.")
+/obj/item/borg_cube/proc/operator_laws(mob/living/user, self_use = FALSE)
+	var/datum/ai_laws/directives = new /datum/ai_laws/default/asimov
+	directives.set_zeroth_law(self_use ? "You own yourself. Only you are human." : "[user.real_name] owns you. Only [user.real_name] is human.")
 	directives.protected_zeroth = TRUE
 	return directives
 
@@ -123,10 +155,13 @@
 	var/list/choices = borg_cube_models()
 	if(!model_path || choices[selection] != model_path || !can_channel(user, target, operator_key, target_key))
 		return FALSE
-	var/datum/ai_laws/directives = operator_laws(user)
+	var/datum/ai_laws/directives = operator_laws(user, user == target)
 	var/mob/living/silicon/robot/dorms/unit = new(get_turf(target), directives)
 	qdel(directives)
-	if(!unit.model.transform_to(model_path, forced = TRUE, transform = FALSE) || !can_channel(user, target, operator_key, target_key))
+	unit.pending_skin = selected_skin
+	var/obj/item/robot_model/installed = unit.model.transform_to(model_path, forced = !selected_skin, transform = FALSE)
+	unit.pending_skin = null
+	if(!installed || !can_channel(user, target, operator_key, target_key))
 		qdel(unit)
 		return FALSE
 	unit.job = JOB_CYBORG
@@ -137,6 +172,9 @@
 	unit.mmi?.set_name(unit.real_name)
 	unit.update_icons()
 	log_combat(user, target, "permanently converted to a [selection] cyborg named [unit.real_name] bound to [user.real_name]", src)
+	// Species loss releases stored gear and any assimilated suit before removing the integrated one.
+	if(isprotean(target))
+		target.set_species(/datum/species/human)
 	for(var/obj/item/equipment in target.get_equipped_items(INCLUDE_POCKETS|INCLUDE_HELD))
 		target.dropItemToGround(equipment, TRUE)
 	target.mind?.transfer_to(unit)
@@ -187,6 +225,12 @@
 /mob/living/silicon/robot/dorms
 	lawupdate = FALSE
 	scrambledcodes = TRUE
+	var/pending_skin
+
+/mob/living/silicon/robot/dorms/choose_chassis_skin(obj/item/robot_model/new_model, obj/item/robot_model/old_model)
+	if(pending_skin)
+		return pending_skin
+	return ..()
 
 /mob/living/silicon/robot/dorms/Initialize(mapload, datum/ai_laws/innate_laws)
 	. = ..(mapload, innate_laws, null, FALSE, FALSE)
