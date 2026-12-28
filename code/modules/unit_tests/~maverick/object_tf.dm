@@ -142,3 +142,34 @@
 	TEST_ASSERT(unit.laws.protected_zeroth && findtext(unit.laws.zeroth, "own yourself"), "Self-ownership missing.")
 	TEST_ASSERT_EQUAL(length(unit.laws.inherent), 3, "Expected the three laws.")
 	qdel(unit)
+
+/// The admin cube must follow the entire model roster without opening it to other players.
+/datum/unit_test/borg_cube_admin/Run()
+	var/obj/item/borg_cube/admin/cube = allocate(/obj/item/borg_cube/admin)
+	var/obj/item/borg_cube/regular = allocate(/obj/item/borg_cube)
+	var/list/choices = cube.available_models()
+	var/list/remaining = subtypesof(/obj/item/robot_model)
+	for(var/label in choices)
+		var/model_path = choices[label]
+		TEST_ASSERT(model_path in remaining, "Duplicate or invalid admin model [label].")
+		remaining -= model_path
+		var/image/preview = cube.chassis_preview(model_path)
+		TEST_ASSERT(preview.icon_state in icon_states(preview.icon), "Missing [label] radial icon.")
+		var/list/skins = cube.skin_previews(model_path)
+		TEST_ASSERT(islist(skins), "Could not prepare [label] skins.")
+	TEST_ASSERT(!length(remaining), "Missing models: [english_list(remaining)]")
+	TEST_ASSERT(cube.icon != regular.icon && (cube.icon_state in icon_states(cube.icon)), "Missing admin cube sprite.")
+	var/list/station = regular.available_models()
+	TEST_ASSERT(length(station) == length(borg_cube_models()), "Dorms roster changed.")
+	var/mob/living/carbon/human/consistent/user = allocate(/mob/living/carbon/human/consistent)
+	user.put_in_hands(cube)
+	cube.selection = "Syndicate Assault"
+	TEST_ASSERT(!cube.operator_allowed(user) && regular.operator_allowed(user), "Admin gate not isolated.")
+	var/was_debugging = GLOB.debugging_enabled
+	var/was_consent = GLOB.maverick_debug_consent
+	GLOB.debugging_enabled = TRUE
+	GLOB.maverick_debug_consent = TRUE
+	var/allowed = cube.can_channel(user, user, null, null)
+	GLOB.maverick_debug_consent = was_consent
+	GLOB.debugging_enabled = was_debugging
+	TEST_ASSERT(!allowed, "Debug consent granted administrative privileges.")

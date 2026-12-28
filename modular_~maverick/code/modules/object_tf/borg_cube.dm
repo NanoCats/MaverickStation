@@ -17,6 +17,42 @@
 	/// Includes the time spent checking job bans.
 	var/busy = FALSE
 
+/// Spawn only. Possession alone never grants access to the unrestricted picker.
+/obj/item/borg_cube/admin
+	name = "\proper The Cube (Admin)"
+	icon = 'modular_~maverick/icons/obj/object_tf/borg_cube_admin.dmi'
+
+/obj/item/borg_cube/proc/operator_allowed(mob/user)
+	return TRUE
+
+/obj/item/borg_cube/admin/operator_allowed(mob/user)
+	return check_rights_for(user?.client, R_ADMIN)
+
+/obj/item/borg_cube/proc/available_models()
+	return borg_cube_models()
+
+/// Follow the Omniborg roster, including models disabled for station play.
+/obj/item/borg_cube/admin/available_models()
+	var/list/options = list()
+	for(var/obj/item/robot_model/model_path as anything in subtypesof(/obj/item/robot_model))
+		var/label = "[initial(model_path.name)]"
+		if(options[label])
+			label = "[label] ([model_path])"
+		options[label] = model_path
+	return options
+
+/obj/item/borg_cube/proc/chassis_preview(obj/item/robot_model/model_path)
+	return image(icon = 'modular_skyrat/master_files/icons/mob/robots.dmi', icon_state = initial(model_path.cyborg_base_icon))
+
+/obj/item/borg_cube/admin/chassis_preview(obj/item/robot_model/model_path)
+	var/sheet = initial(model_path.cyborg_icon_override)
+	if(!sheet)
+		return ..()
+	var/image/preview = image(icon = sheet, icon_state = initial(model_path.cyborg_base_icon))
+	var/list/dimensions = get_icon_dimensions_pure(sheet)
+	preview.pixel_x = (32 - dimensions["width"]) / 2
+	return preview
+
 /obj/item/borg_cube/examine(mob/user)
 	. = ..()
 	if(selection)
@@ -38,21 +74,20 @@
 
 /obj/item/borg_cube/attack_self(mob/user, modifiers)
 	. = ..()
-	if(. || busy)
+	if(. || busy || !operator_allowed(user))
 		return
-	var/list/choices = borg_cube_models()
+	var/list/choices = available_models()
 	var/list/icons = list()
 	for(var/choice in choices)
-		var/obj/item/robot_model/model = choices[choice]
-		icons[choice] = image(icon = 'modular_skyrat/master_files/icons/mob/robots.dmi', icon_state = initial(model.cyborg_base_icon))
-	var/picked = show_radial_menu(user, user, icons, radius = 42)
-	if(!picked || QDELETED(src) || QDELETED(user) || busy || user.get_active_held_item() != src || !choices[picked])
+		icons[choice] = chassis_preview(choices[choice])
+	var/picked = show_radial_menu(user, user, icons, radius = 42, tooltips = istype(src, /obj/item/borg_cube/admin))
+	if(!picked || QDELETED(src) || QDELETED(user) || busy || !operator_allowed(user) || user.get_active_held_item() != src || !choices[picked])
 		return
 	var/list/skins = skin_previews(choices[picked])
 	var/skin
 	if(length(skins))
 		skin = show_radial_menu(user, user, skins, radius = 38)
-		if(!skin || !skins[skin] || QDELETED(src) || QDELETED(user) || busy || user.get_active_held_item() != src)
+		if(!skin || !skins[skin] || QDELETED(src) || QDELETED(user) || busy || !operator_allowed(user) || user.get_active_held_item() != src)
 			return
 	var/entered = tgui_input_text(user, "Cyborg name", "The Cube", unit_name || "Automatic", MAX_NAME_LEN)
 	if(isnull(entered))
@@ -62,7 +97,7 @@
 		chosen_name = sanitize_name(entered, allow_numbers = TRUE)
 		if(!chosen_name)
 			return
-	if(QDELETED(src) || QDELETED(user) || busy || user.get_active_held_item() != src)
+	if(QDELETED(src) || QDELETED(user) || busy || !operator_allowed(user) || user.get_active_held_item() != src)
 		return
 	unit_name = chosen_name
 	selection = picked
@@ -77,6 +112,8 @@
 /obj/item/borg_cube/interact_with_atom(atom/interacting_with, mob/living/user, list/modifiers)
 	if(!ishuman(interacting_with))
 		return NONE
+	if(!operator_allowed(user))
+		return ITEM_INTERACT_BLOCKING
 	if(!selection)
 		balloon_alert(user, "select a chassis first!")
 		return ITEM_INTERACT_BLOCKING
@@ -89,7 +126,7 @@
 /obj/item/borg_cube/proc/can_channel(mob/living/user, mob/living/carbon/human/target, operator_key, target_key)
 	if(QDELETED(src) || QDELETED(user) || QDELETED(target))
 		return FALSE
-	if(user.ckey != operator_key || target.ckey != target_key)
+	if(!operator_allowed(user) || user.ckey != operator_key || target.ckey != target_key)
 		return FALSE
 	if(!debug_consent_active() && (!user.client || !target.client || !target.mind))
 		return FALSE
@@ -106,7 +143,7 @@
 /obj/item/borg_cube/proc/channel(mob/living/user, mob/living/carbon/human/target)
 	var/operator_key = user.ckey
 	var/target_key = target.ckey
-	var/list/choices = borg_cube_models()
+	var/list/choices = available_models()
 	var/model_path = choices[selection]
 	if(!model_path || !can_channel(user, target, operator_key, target_key) || (target_key && is_banned_from(target_key, JOB_CYBORG)))
 		busy = FALSE
@@ -152,7 +189,7 @@
 
 /// Finish preparing the shell before dropping anything or moving the player's mind.
 /obj/item/borg_cube/proc/convert(mob/living/user, mob/living/carbon/human/target, model_path, operator_key, target_key)
-	var/list/choices = borg_cube_models()
+	var/list/choices = available_models()
 	if(!model_path || choices[selection] != model_path || !can_channel(user, target, operator_key, target_key))
 		return FALSE
 	var/datum/ai_laws/directives = operator_laws(user, user == target)

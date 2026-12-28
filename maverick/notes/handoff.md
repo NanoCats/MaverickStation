@@ -14,6 +14,14 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-28 playtest | Snapshot 96, admin Cube
+Done: Spawn /obj/item/borg_cube/admin. Requires R_ADMIN throughout setup and conversion. Uses the Omniborg roster with model-specific radial icons and labels. No vendor changes.
+Checked: BYOND 516.1694 test build had zero errors and four warnings. All eight focused tests passed on runtimestation_minimal, including all chassis previews and admin denial under debug consent. Include order and grep lint passed. Map icons unchanged. All 20 frames match B. Average 200.5 changed pixels per frame versus Dorms, mean absolute RGB channel change 37.6 on edited pixels.
+Not checked: Live admin client and conversion with every special model.
+Decisions: Kept single use, consent, operator law, no binary and existing job-based access. Unmapped models get no door access.
+Waiting on: Nothing.
+Next: Try the Ninja and Tarkon choices in the admin radial.
+
 ## 2026-12-27 playtest | Snapshot 95, The Cube
 Done: Shortened text. The operator chooses a chassis and skin by radial, then a name. Self-use keeps the cube through the stun. Protean conversion runs species cleanup before dropping gear. The protected zeroth law names the operator as owner and sole human above the three Asimov laws.
 Checked: BYOND 516.1694 test build, zero errors and four warnings. Seven focused tests passed on runtimestation_minimal after fixing a missing Cargo Haydee sheet in the deployment. Verified 140 deployed borg sheets against source. Map icons unchanged. Include order and grep lint passed.
