@@ -11,8 +11,8 @@
 #define RAILGUN_AMMO_ICON 'modular_~maverick/icons/obj/weapons/guns/railgun_ammo.dmi'
 
 /obj/item/ammo_casing/railgun_slug
-	name = "20mm railgun slug"
-	desc = "A 20mm tungsten slug, shaped to ride the rails of a FLUX railgun."
+	name = "20mm ferro-slug"
+	desc = "A single 20mm tungsten-cored ferro-slug, shaped to ride the rails of a FLUX railgun."
 	icon = RAILGUN_AMMO_ICON
 	icon_state = "railgun_slug"
 	caliber = CALIBER_RAILGUN
@@ -28,8 +28,8 @@
 		AddElement(/datum/element/caseless)
 
 /obj/item/ammo_box/magazine/railgun
-	name = "FLUX Linear magazine"
-	desc = "A short magazine that holds one 20mm railgun slug. The FLUX Linear is reloaded one magazine per shot."
+	name = "FLUX Linear cartridge"
+	desc = "The FLUX Linear's power cartridge: a battery and a very expensive casket for one 20mm ferro-slug. Firing spends the slug and the charge together, so every shot is a fresh cartridge. An ammo bench refills it."
 	icon = RAILGUN_AMMO_ICON
 	icon_state = "railgun_mag"
 	w_class = WEIGHT_CLASS_TINY
@@ -41,8 +41,8 @@
 	start_empty = TRUE
 
 /obj/item/ammo_box/railgun
-	name = "ammo box (20mm railgun slugs)"
-	desc = "A small box of 20mm tungsten railgun slugs."
+	name = "ammo box (20mm ferro-slugs)"
+	desc = "A small box of 20mm tungsten-cored ferro-slugs for FLUX cartridges."
 	icon = RAILGUN_AMMO_ICON
 	icon_state = "railgun_slug_box"
 	w_class = WEIGHT_CLASS_SMALL
@@ -183,7 +183,7 @@
 	log_combat(firer, target, "hit with an EMP", src)
 	target.emp_act(EMP_LIGHT)
 
-/// XR-0 only, with its own cooldown (see the XR-0). Iconoclast: a slug etched with anathema runes. Whoever it
+/// XR-0 only. Iconoclast: a slug etched with anathema runes. Whoever it
 /// hits cannot cast magic for a short while, as if they had a null rod pressed to them.
 /obj/projectile/bullet/railgun/iconoclast
 	name = "iconoclast slug"

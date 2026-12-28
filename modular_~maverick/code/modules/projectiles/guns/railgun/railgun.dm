@@ -4,7 +4,7 @@
 
 /obj/item/gun/ballistic/automatic/railgun
 	name = "FLUX Linear"
-	desc = "A heavy commercial railgun from Flux Arms Division, with two exposed rails. It throws one 20mm tungsten slug at a time, and every shot needs a fresh magazine."
+	desc = "A heavy commercial railgun from Flux Arms Division, with two exposed rails. It throws one 20mm tungsten slug at a time, and every shot needs a fresh power cartridge."
 	// The compile time icon is the art at the default colours, so the spawn menu shows what spawns.
 	icon = 'modular_~maverick/icons/obj/weapons/guns/railgun_preview.dmi'
 	icon_state = "railgun"
@@ -45,7 +45,7 @@
 /obj/item/gun/ballistic/automatic/railgun/examine_more(mob/user)
 	. = ..()
 	. += "FLUX makes experimental electromagnetic weapons and electric vehicles, and sells its arms under the Flux Arms Division name. The Linear is its flagship: clean lines, exposed rails and a price to match."
-	. += "The coil channel between the rails glows when a slug is seated. A railgun has no feed: each magazine holds one slug, and the magazine goes back to an ammo bench to be refilled."
+	. += "The coil channel between the rails glows when a slug is seated. The Linear has no internal power: each cartridge is a battery and a casket for one ferro-slug, spent together on the shot. Spent cartridges go back to an ammo bench to be refilled."
 
 /obj/item/gun/ballistic/automatic/railgun/update_overlays()
 	. = ..()
@@ -61,7 +61,7 @@
 
 /obj/item/storage/toolbox/guncase/railgun
 	name = "FLUX Linear gun case"
-	desc = "A gun case holding a FLUX Linear, a spare magazine and a box of 20mm slugs."
+	desc = "A gun case holding a FLUX Linear, a spare cartridge and a box of 20mm ferro-slugs."
 
 /obj/item/storage/toolbox/guncase/railgun/PopulateContents()
 	new /obj/item/gun/ballistic/automatic/railgun(src)

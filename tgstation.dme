@@ -10826,6 +10826,7 @@
 #include "modular_~maverick\code\modules\cargo\marked_cargo_bays.dm"
 #include "modular_~maverick\code\modules\cargo\markets\lizard_gas_boards.dm"
 #include "modular_~maverick\code\modules\cargo\packs\shotgun_packs.dm"
+#include "modular_~maverick\code\modules\cargo\packs\goodies\company_imports\flux.dm"
 #include "modular_~maverick\code\modules\carwo_revival\carwo_cases.dm"
 #include "modular_~maverick\code\modules\carwo_revival\carwo_designs.dm"
 #include "modular_~maverick\code\modules\carwo_revival\carwo_gags.dm"

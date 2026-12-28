@@ -10,8 +10,6 @@
 #define RAILGUN_PROTOTYPE_HEDP_SAFE_DISTANCE 2
 /// After an ion slug is fired, the targeting computer will not form another for this long.
 #define RAILGUN_PROTOTYPE_ION_COOLDOWN (2 MINUTES)
-/// After an iconoclast slug is fired, the targeting computer will not form another for this long. Separate from the ion cooldown.
-#define RAILGUN_PROTOTYPE_ICONOCLAST_COOLDOWN (90 SECONDS)
 /// Refactory metal (in sheets) a protean wielder gives up for each slug, when she has it to spare.
 #define RAILGUN_PROTOTYPE_METAL_PER_SLUG 0.25
 /// The gun only takes metal while the refactory holds more than this, so it never starves her.
@@ -27,15 +25,15 @@
  * The FLUX XR-0
  *
  * Aeri's experimental railgun from Flux Arms Division, whose slug cartridge is fused to the frame. It forms its own
- * slugs in the rails with nanites, so it never needs ammunition, but the nanite link in its firing pin only answers
- * to proteans.
+ * slugs in the rails with nanites, so it never needs ammunition. A protean feeds it material and powers it from
+ * their own body, the way they power a MODsuit, so the nanite link in its firing pin only answers to proteans.
  *
  * It fires whatever slug is waiting in the rails, and forms the same kind again after each shot.
  * Right-click a target and the targeting computer re-forms the waiting slug to suit it. Alt-click opens a
  * menu to pick one by hand. Either takes as long as one crank of a laser musket. Forming and re-forming
  * both show a progress bar but run on a timer, so the wielder can keep moving and fighting.
- * The exotic slugs exist only here. The ion (EMP) and iconoclast (antimagic) slugs are right-click only,
- * each on its own cooldown, and only for targets that call for them.
+ * The exotic slugs exist only here. The ion (EMP) slug is right-click only, on a cooldown, and only for targets
+ * that call for it.
  */
 /obj/item/gun/railgun_prototype
 	name = "FLUX XR-0"
@@ -64,7 +62,7 @@
 	var/allow_ion = TRUE
 	/// If FALSE, the targeting computer never forms iconoclast (antimagic) slugs.
 	var/allow_iconoclast = TRUE
-	/// Slugs the wielder can pick by hand with alt-click. Ion and iconoclast are right-click only, on purpose.
+	/// Slugs the wielder can pick by hand with alt-click. Ion is right-click only, on purpose.
 	var/static/list/manual_slugs = list(
 		/obj/projectile/bullet/railgun,
 		/obj/projectile/bullet/railgun/hammer,
@@ -72,6 +70,7 @@
 		/obj/projectile/bullet/railgun/iridium,
 		/obj/projectile/bullet/railgun/frangible,
 		/obj/projectile/bullet/railgun/hedp,
+		/obj/projectile/bullet/railgun/iconoclast,
 	)
 	/// Visible occult gear that makes the targeting computer reach for an iconoclast slug.
 	var/static/list/occult_gear = typecacheof(list(
@@ -94,7 +93,6 @@
 	/// Progress bar for the current re-form.
 	var/datum/progressbar/railgun/switch_bar
 	COOLDOWN_DECLARE(ion_cooldown)
-	COOLDOWN_DECLARE(iconoclast_cooldown)
 
 /obj/item/gun/railgun_prototype/Initialize(mapload)
 	. = ..()
@@ -123,8 +121,8 @@
 
 /obj/item/gun/railgun_prototype/examine_more(mob/user)
 	. = ..()
-	. += "An experimental Flux Arms Division prototype, built for Aeri Consultations and Services. The slug cartridge is fused to the frame, and the rails spin each slug out of it and of the wielder: the nanite link only answers to proteans, and a protean with mass to spare will feel the gun sip a little of it."
-	. += "Its targeting computer knows eight slugs. Tungsten for people in ordinary armour, mauler for the unarmoured, iridium-alloy piercing for heavy armour, silicons and exosuits, hammer for creatures, frangible for doors, windows and machines, and HEDP for vehicles, walls and anything huge. It saves its rare ion slug for cyborgs and the things that truly fear an EMP, and its iconoclast slug for anyone openly wearing occult regalia."
+	. += "An experimental Flux Arms Division prototype, built for Aeri Consultations and Services. The slug cartridge is fused to the frame, and the rails spin each slug out of it and of the wielder. A protean powers it from their own body, the way they power a MODsuit, and feeds it material: the nanite link only answers to proteans, and one with mass to spare will feel the gun sip a little of it."
+	. += "Its targeting computer knows eight slugs. Tungsten for people in ordinary armour, mauler for the unarmoured, iridium-alloy piercing for heavy armour, silicons and exosuits, hammer for creatures, frangible for doors, windows and machines, and HEDP for vehicles, walls and anything huge. It saves its rare ion slug for cyborgs and the things that truly fear an EMP, and reaches for its iconoclast slug when it sees occult regalia."
 
 /obj/item/gun/railgun_prototype/can_shoot()
 	return !synthesizing && !switching && !isnull(chambered?.loaded_projectile)
@@ -151,9 +149,6 @@
 		if(/obj/projectile/bullet/railgun/ion)
 			COOLDOWN_START(src, ion_cooldown, RAILGUN_PROTOTYPE_ION_COOLDOWN)
 			chambered.projectile_type = /obj/projectile/bullet/railgun // never two EMPs in a row
-		if(/obj/projectile/bullet/railgun/iconoclast)
-			COOLDOWN_START(src, iconoclast_cooldown, RAILGUN_PROTOTYPE_ICONOCLAST_COOLDOWN)
-			chambered.projectile_type = /obj/projectile/bullet/railgun
 	start_synthesis()
 
 /// Clears the rails and starts forming the next slug, of the same kind as the last one.
@@ -225,7 +220,7 @@
 		return
 	reform_slug(classify_target(target, user), user)
 
-/// Alt-click: pick the slug by hand from a menu. Same one crank as a right-click. Ion and iconoclast are not on it.
+/// Alt-click: pick the slug by hand from a menu. Same one crank as a right-click. Ion is not on it.
 /obj/item/gun/railgun_prototype/click_alt(mob/user)
 	if(!isliving(user) || !can_reform(user))
 		return CLICK_ACTION_BLOCKING
@@ -327,7 +322,7 @@
 		return /obj/projectile/bullet/railgun
 	if(emp_weak(target))
 		return ion_or(/obj/projectile/bullet/railgun/iridium)
-	if(wears_occult_gear(target) && allow_iconoclast && COOLDOWN_FINISHED(src, iconoclast_cooldown))
+	if(wears_occult_gear(target) && allow_iconoclast)
 		return /obj/projectile/bullet/railgun/iconoclast
 	if(target.mob_size >= MOB_SIZE_LARGE)
 		return /obj/projectile/bullet/railgun/hedp
@@ -429,7 +424,6 @@
 #undef RAILGUN_PROTOTYPE_ARMOR_LIGHT
 #undef RAILGUN_PROTOTYPE_HEDP_SAFE_DISTANCE
 #undef RAILGUN_PROTOTYPE_ION_COOLDOWN
-#undef RAILGUN_PROTOTYPE_ICONOCLAST_COOLDOWN
 #undef RAILGUN_PROTOTYPE_METAL_PER_SLUG
 #undef RAILGUN_PROTOTYPE_METAL_RESERVE
 #undef RAILGUN_PROTOTYPE_SYNTH_SOUND
