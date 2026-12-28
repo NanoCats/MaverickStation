@@ -320,7 +320,7 @@
 	var/prev_lockcharge = borg.lockcharge
 	borg.SetLockdown(TRUE)
 	borg.set_anchored(TRUE)
-	do_smoke(4, src, loc, smoke_type = /datum/effect_system/fluid_spread/smoke)
+	// do_smoke(4, src, loc, smoke_type = /datum/effect_system/fluid_spread/smoke) // MAVERICK EDIT - no smoke cloud when a cyborg resizes
 	sleep(0.2 SECONDS)
 	for(var/i in 1 to 4)
 		playsound(borg, pick(
