@@ -1,0 +1,320 @@
+/// Time to form the next slug after a shot.
+#define RAILGUN_PROTOTYPE_SYNTH_TIME (1.5 SECONDS)
+/// Time to re-form the slug for a new target after a right-click. One crank of the laser musket.
+#define RAILGUN_PROTOTYPE_SWITCH_TIME (2 SECONDS)
+/// Bullet armour (0-100) at or above which a target gets the iridium penetrator.
+#define RAILGUN_PROTOTYPE_ARMOR_HEAVY 30
+/// Bullet armour (0-100) at or below which a carbon target gets the expanding slug.
+#define RAILGUN_PROTOTYPE_ARMOR_LIGHT 10
+/// The prototype will not fire an impact slug at anything this close (in tiles). The blast would reach the wielder.
+#define RAILGUN_PROTOTYPE_IMPACT_SAFE_DISTANCE 2
+/// After a disruptor slug is fired, the targeting computer will not form another for this long.
+#define RAILGUN_PROTOTYPE_DISRUPTOR_COOLDOWN (2 MINUTES)
+/// Refactory metal (in sheets) a protean wielder gives up for each slug, when she has it to spare.
+#define RAILGUN_PROTOTYPE_METAL_PER_SLUG 0.25
+/// The gun only takes metal while the refactory holds more than this, so it never starves her.
+#define RAILGUN_PROTOTYPE_METAL_RESERVE 3
+/// Sound played as a slug forms in the rails.
+#define RAILGUN_PROTOTYPE_SYNTH_SOUND 'sound/items/modsuit/loader_charge.ogg'
+/// Teal from the rail lights.
+#define RAILGUN_PROTOTYPE_TEAL "#3ff5dc"
+/// Maker mark, in the same style as the manufacturer strings in manufacturer_strings.dm.
+#define COMPANY_AERI "It has a cyan label inscribed with \"property of <b>[span_cyan("Aeri Consultations and Services")]</b>\"."
+
+/**
+ * The prototype railgun
+ *
+ * An experimental railgun whose slug cartridge is fused to the frame. It forms its own slugs in the rails,
+ * so it never needs ammunition, but the nanite link in its firing pin only answers to proteans.
+ *
+ * It fires whatever slug is waiting in the rails, and forms the same kind again after each shot.
+ * Right-click a target and the targeting computer re-forms the waiting slug to suit it. Alt-click opens a
+ * menu to pick one by hand. Either takes as long as one crank of a laser musket. The exotic slugs exist
+ * only here, and the EMP disruptor can only be picked by right-clicking something that fears an EMP.
+ */
+/obj/item/gun/railgun_prototype
+	name = "prototype railgun"
+	desc = "A white and gold railgun with a slug cartridge fused to its frame. It forms its own slugs in the rails, one at a time. Right-click a target and its targeting computer re-forms the waiting slug to suit it; alt-click picks one by hand."
+	icon = 'modular_~maverick/icons/obj/weapons/guns/railgun_prototype.dmi'
+	icon_state = "railgun_prototype"
+	inhand_icon_state = "railgun_prototype"
+	worn_icon_state = "railgun_prototype"
+	lefthand_file = 'modular_~maverick/icons/mob/inhands/weapons/railgun_prototype_lefthand.dmi'
+	righthand_file = 'modular_~maverick/icons/mob/inhands/weapons/railgun_prototype_righthand.dmi'
+	worn_icon = 'modular_~maverick/icons/mob/clothing/back/railgun_prototype.dmi'
+	SET_BASE_PIXEL(-8, 0) // 48 pixels wide, like the Lanca
+	w_class = WEIGHT_CLASS_BULKY
+	weapon_weight = WEAPON_HEAVY
+	slot_flags = ITEM_SLOT_BACK | ITEM_SLOT_SUITSTORE
+	resistance_flags = FIRE_PROOF | ACID_PROOF
+	pin = /obj/item/firing_pin/protean
+	fire_sound = 'modular_skyrat/modules/sec_haul/sound/rail.ogg'
+	fire_delay = RAILGUN_PROTOTYPE_SYNTH_TIME
+	light_color = RAILGUN_PROTOTYPE_TEAL
+	/// TRUE while the next slug is forming after a shot. The gun cannot fire until it finishes.
+	var/synthesizing = FALSE
+	/// TRUE while the wielder is re-forming the slug for a new target.
+	var/switching = FALSE
+	/// If FALSE, the targeting computer never forms disruptor (EMP) slugs.
+	var/allow_disruptor = TRUE
+	/// Slugs the wielder can pick by hand with alt-click. The disruptor is right-click only, on purpose.
+	var/static/list/manual_slugs = list(
+		/obj/projectile/bullet/railgun,
+		/obj/projectile/bullet/railgun/solid,
+		/obj/projectile/bullet/railgun/expanding,
+		/obj/projectile/bullet/railgun/iridium,
+		/obj/projectile/bullet/railgun/demolition,
+		/obj/projectile/bullet/railgun/impact,
+	)
+	COOLDOWN_DECLARE(disruptor_cooldown)
+
+/obj/item/gun/railgun_prototype/Initialize(mapload)
+	. = ..()
+	chambered = new /obj/item/ammo_casing/railgun_slug/prototype(src)
+	update_appearance()
+	AddElement(/datum/element/update_icon_updates_onmob)
+
+/obj/item/gun/railgun_prototype/give_manufacturer_examine()
+	AddElement(/datum/element/manufacturer_examine, COMPANY_AERI)
+
+/obj/item/gun/railgun_prototype/examine(mob/user)
+	. = ..()
+	if(synthesizing || !chambered?.loaded_projectile)
+		. += span_notice("The rails are flashing red. The next slug is still forming.")
+		return
+	var/obj/projectile/bullet/railgun/slug = chambered.loaded_projectile
+	. += span_notice("A <b>[slug.slug_name]</b> slug is waiting in the rails.")
+	. += span_notice("Right-click a target to re-form the slug for it, or alt-click to pick one by hand.")
+
+/obj/item/gun/railgun_prototype/examine_more(mob/user)
+	. = ..()
+	. += "An experimental prototype. The slug cartridge is fused to the frame, and the rails spin each slug out of it and of the wielder: the nanite link only answers to proteans, and a protean with mass to spare will feel the gun sip a little of it."
+	. += "Its targeting computer knows several slugs. Tungsten for people in ordinary armour, expanding for the unarmoured, iridium alloy for heavy armour, silicons and exosuits, solid for creatures, demolition for doors, windows and machines, and impact for vehicles, walls and anything huge. It saves its rare disruptor slug for cyborgs and the things that truly fear an EMP."
+
+/obj/item/gun/railgun_prototype/can_shoot()
+	return !synthesizing && !switching && !isnull(chambered?.loaded_projectile)
+
+/obj/item/gun/railgun_prototype/shoot_with_empty_chamber(mob/living/user)
+	if(switching)
+		balloon_alert(user, "re-forming slug!")
+		return
+	if(synthesizing)
+		balloon_alert(user, "slug forming!")
+		return
+	return ..()
+
+/obj/item/gun/railgun_prototype/fire_gun(atom/target, mob/living/user, flag, params)
+	if(can_shoot() && istype(chambered?.loaded_projectile, /obj/projectile/bullet/railgun/impact) && get_dist(user, target) <= RAILGUN_PROTOTYPE_IMPACT_SAFE_DISTANCE)
+		balloon_alert(user, "too close for impact!")
+		return NONE
+	return ..()
+
+/obj/item/gun/railgun_prototype/handle_chamber(empty_chamber = TRUE, from_firing = TRUE, chamber_next_round = TRUE)
+	if(!from_firing)
+		return
+	if(chambered?.projectile_type == /obj/projectile/bullet/railgun/disruptor)
+		COOLDOWN_START(src, disruptor_cooldown, RAILGUN_PROTOTYPE_DISRUPTOR_COOLDOWN)
+		chambered.projectile_type = /obj/projectile/bullet/railgun // never two EMPs in a row
+	start_synthesis()
+
+/// Clears the rails and starts forming the next slug, of the same kind as the last one.
+/obj/item/gun/railgun_prototype/proc/start_synthesis()
+	synthesizing = TRUE
+	update_appearance()
+	playsound(src, RAILGUN_PROTOTYPE_SYNTH_SOUND, 35, TRUE)
+	addtimer(CALLBACK(src, PROC_REF(finish_synthesis)), RAILGUN_PROTOTYPE_SYNTH_TIME, TIMER_UNIQUE)
+
+/obj/item/gun/railgun_prototype/proc/finish_synthesis()
+	synthesizing = FALSE
+	chambered?.newshot()
+	sip_protean_metal()
+	update_appearance()
+
+/**
+ * Takes RAILGUN_PROTOTYPE_METAL_PER_SLUG sheets from a protean holder's refactory.
+ *
+ * Never blocks a shot: at or below RAILGUN_PROTOTYPE_METAL_RESERVE the slug is free.
+ */
+/obj/item/gun/railgun_prototype/proc/sip_protean_metal()
+	if(!is_species(loc, /datum/species/protean))
+		return
+	var/mob/living/carbon/human/protean = loc
+	var/obj/item/organ/stomach/protean/refactory = protean.get_organ_slot(ORGAN_SLOT_STOMACH)
+	if(!istype(refactory))
+		return
+	if(refactory.metal - RAILGUN_PROTOTYPE_METAL_PER_SLUG < RAILGUN_PROTOTYPE_METAL_RESERVE)
+		return
+	refactory.metal -= RAILGUN_PROTOTYPE_METAL_PER_SLUG
+
+// Right-click: re-form the slug for whatever was clicked. This replaces holding people up and gun bashing.
+
+/obj/item/gun/railgun_prototype/ranged_interact_with_atom_secondary(atom/interacting_with, mob/living/user, list/modifiers)
+	reform_for_target(interacting_with, user)
+	return ITEM_INTERACT_SUCCESS
+
+/obj/item/gun/railgun_prototype/interact_with_atom_secondary(atom/interacting_with, mob/living/user, list/modifiers)
+	reform_for_target(interacting_with, user)
+	return ITEM_INTERACT_SUCCESS
+
+/// Reads the target, then re-forms the waiting slug to suit it.
+/obj/item/gun/railgun_prototype/proc/reform_for_target(atom/target, mob/living/user)
+	if(QDELETED(target) || !can_reform(user))
+		return
+	reform_slug(classify_target(target, user), user)
+
+/// Alt-click: pick the slug by hand from a menu. Same one crank as a right-click. The disruptor is not on it.
+/obj/item/gun/railgun_prototype/click_alt(mob/user)
+	if(!isliving(user) || !can_reform(user))
+		return CLICK_ACTION_BLOCKING
+	var/list/choices = list()
+	var/list/slug_by_name = list()
+	for(var/obj/projectile/bullet/railgun/slug_type as anything in manual_slugs)
+		var/slug_name = initial(slug_type.slug_name)
+		choices[slug_name] = image(icon = 'modular_~maverick/icons/obj/weapons/guns/railgun_ammo.dmi', icon_state = "railgun_slug")
+		slug_by_name[slug_name] = slug_type
+	var/picked = show_radial_menu(user, src, choices, require_near = TRUE, tooltips = TRUE)
+	if(!picked || !can_reform(user))
+		return CLICK_ACTION_BLOCKING
+	reform_slug(slug_by_name[picked], user)
+	return CLICK_ACTION_SUCCESS
+
+/// TRUE if the user may re-form the slug right now. Tells them why not.
+/obj/item/gun/railgun_prototype/proc/can_reform(mob/living/user)
+	if(switching || !istype(user))
+		return FALSE
+	if(!pin?.pin_auth(user))
+		balloon_alert(user, pin?.fail_message || "no firing pin!")
+		return FALSE
+	return TRUE
+
+/// Spends RAILGUN_PROTOTYPE_SWITCH_TIME re-forming the waiting slug as wanted_slug.
+/obj/item/gun/railgun_prototype/proc/reform_slug(wanted_slug, mob/living/user)
+	if(chambered.projectile_type == wanted_slug && !synthesizing && chambered.loaded_projectile)
+		var/obj/projectile/bullet/railgun/same = chambered.loaded_projectile
+		balloon_alert(user, "[same.slug_name] already loaded")
+		return
+	switching = TRUE
+	update_appearance()
+	playsound(src, RAILGUN_PROTOTYPE_SYNTH_SOUND, 35, TRUE)
+	if(!do_after(user, RAILGUN_PROTOTYPE_SWITCH_TIME, src, timed_action_flags = IGNORE_USER_LOC_CHANGE))
+		switching = FALSE
+		update_appearance()
+		return
+	switching = FALSE
+	chambered.projectile_type = wanted_slug
+	QDEL_NULL(chambered.loaded_projectile)
+	chambered.newshot()
+	var/obj/projectile/bullet/railgun/slug = chambered.loaded_projectile
+	to_chat(user, span_notice("A [slug.slug_name] slug materializes in the barrel."))
+	balloon_alert(user, slug.slug_name)
+	update_appearance()
+
+/**
+ * Picks the slug that suits the clicked atom. Returns a projectile typepath, never null.
+ *
+ * Clicking an open floor reads whatever stands on it, so aiming at a tile still reads the person there.
+ */
+/obj/item/gun/railgun_prototype/proc/classify_target(atom/target, mob/living/user)
+	if(isturf(target))
+		return classify_turf(target, user)
+	if(isliving(target))
+		return classify_living(target, user)
+	if(emp_weak(target))
+		return disruptor_or(/obj/projectile/bullet/railgun/demolition)
+	if(ismecha(target))
+		return /obj/projectile/bullet/railgun/iridium
+	if(istype(target, /obj/vehicle))
+		return /obj/projectile/bullet/railgun/impact
+	if(istype(target, /obj/machinery) || istype(target, /obj/structure))
+		return /obj/projectile/bullet/railgun/demolition
+	return /obj/projectile/bullet/railgun
+
+/// Turfs: walls get impact slugs, floors defer to whatever is on them.
+/obj/item/gun/railgun_prototype/proc/classify_turf(turf/target_turf, mob/living/user)
+	if(isclosedturf(target_turf))
+		return /obj/projectile/bullet/railgun/impact
+	for(var/mob/living/occupant in target_turf)
+		if(occupant.stat != DEAD)
+			return classify_living(occupant, user)
+	for(var/atom/movable/thing in target_turf)
+		if(ismecha(thing) || istype(thing, /obj/vehicle) || istype(thing, /obj/machinery/door) || istype(thing, /obj/structure/window) || emp_weak(thing))
+			return classify_target(thing, user)
+	return /obj/projectile/bullet/railgun
+
+/// Living things.
+/obj/item/gun/railgun_prototype/proc/classify_living(mob/living/target, mob/living/user)
+	if(target.stat == DEAD)
+		return /obj/projectile/bullet/railgun
+	if(emp_weak(target))
+		return disruptor_or(/obj/projectile/bullet/railgun/iridium)
+	if(target.mob_size >= MOB_SIZE_LARGE)
+		return /obj/projectile/bullet/railgun/impact
+	if(issilicon(target))
+		return /obj/projectile/bullet/railgun/iridium
+	if(!iscarbon(target))
+		return /obj/projectile/bullet/railgun/solid // basic mobs: no limbs to wound, no armour to beat
+	var/armor = target.getarmor(user.zone_selected, BULLET)
+	if(armor >= RAILGUN_PROTOTYPE_ARMOR_HEAVY)
+		return /obj/projectile/bullet/railgun/iridium
+	if(armor <= RAILGUN_PROTOTYPE_ARMOR_LIGHT)
+		return /obj/projectile/bullet/railgun/expanding
+	return /obj/projectile/bullet/railgun
+
+/// TRUE for the few things the disruptor is for: cyborgs, and the fleshmind (Bubber) and its corrupted machines.
+/obj/item/gun/railgun_prototype/proc/emp_weak(atom/target)
+	if(iscyborg(target))
+		return TRUE
+	if(istype(target, /mob/living/basic/fleshmind) || istype(target, /obj/structure/fleshmind))
+		return TRUE
+	if(istype(target, /obj/machinery) && target.GetComponent(/datum/component/machine_corruption))
+		return TRUE
+	return FALSE
+
+/// The disruptor if it is allowed and ready, otherwise the fallback slug.
+/obj/item/gun/railgun_prototype/proc/disruptor_or(fallback)
+	if(allow_disruptor && COOLDOWN_FINISHED(src, disruptor_cooldown))
+		return /obj/projectile/bullet/railgun/disruptor
+	return fallback
+
+/obj/item/gun/railgun_prototype/update_overlays()
+	. = ..()
+	var/light_state = (synthesizing || switching) ? "[icon_state]_synth" : "[icon_state]_ready"
+	. += light_state
+	. += emissive_appearance(icon, light_state, src, alpha = src.alpha)
+
+/obj/item/gun/railgun_prototype/worn_overlays(mutable_appearance/standing, isinhands, icon_file, bodyshape = NONE)
+	. = ..()
+	var/base_state = isinhands ? inhand_icon_state : worn_icon_state
+	var/light_state = (synthesizing || switching) ? "[base_state]_lights_synth" : "[base_state]_lights"
+	. += mutable_appearance(icon_file, light_state)
+	. += emissive_appearance(icon_file, light_state, src, alpha = src.alpha)
+
+/// The fused cartridge. It never leaves the gun and cannot be printed.
+/obj/item/ammo_casing/railgun_slug/prototype
+	name = "fused slug cartridge"
+	desc = "The slug cartridge of a prototype railgun, fused to its frame."
+	can_be_printed = FALSE
+	caseless = FALSE // it stays in the gun and forms every slug
+
+// Firing pin. Built in and not removable; any protean can fire it.
+
+/obj/item/firing_pin/protean
+	name = "nanite-link firing pin"
+	desc = "A firing pin that reads the wielder's body for protean nanite signatures."
+	fail_message = "nanite link failed!"
+	pin_removable = FALSE
+
+/obj/item/firing_pin/protean/pin_auth(mob/living/user)
+	return is_species(user, /datum/species/protean)
+
+#undef RAILGUN_PROTOTYPE_SYNTH_TIME
+#undef RAILGUN_PROTOTYPE_SWITCH_TIME
+#undef RAILGUN_PROTOTYPE_ARMOR_HEAVY
+#undef RAILGUN_PROTOTYPE_ARMOR_LIGHT
+#undef RAILGUN_PROTOTYPE_IMPACT_SAFE_DISTANCE
+#undef RAILGUN_PROTOTYPE_DISRUPTOR_COOLDOWN
+#undef RAILGUN_PROTOTYPE_METAL_PER_SLUG
+#undef RAILGUN_PROTOTYPE_METAL_RESERVE
+#undef RAILGUN_PROTOTYPE_SYNTH_SOUND
+#undef RAILGUN_PROTOTYPE_TEAL
+#undef COMPANY_AERI
