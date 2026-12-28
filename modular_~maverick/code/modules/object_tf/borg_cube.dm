@@ -17,16 +17,10 @@
 	/// Includes the time spent checking job bans.
 	var/busy = FALSE
 
-/// Spawn only. Possession alone never grants access to the unrestricted picker.
+/// Admin-spawned. Anyone who finds it can use the full model roster.
 /obj/item/borg_cube/admin
 	name = "\proper The Cube (Admin)"
 	icon = 'modular_~maverick/icons/obj/object_tf/borg_cube_admin.dmi'
-
-/obj/item/borg_cube/proc/operator_allowed(mob/user)
-	return TRUE
-
-/obj/item/borg_cube/admin/operator_allowed(mob/user)
-	return check_rights_for(user?.client, R_ADMIN)
 
 /obj/item/borg_cube/proc/available_models()
 	return borg_cube_models()
@@ -74,20 +68,20 @@
 
 /obj/item/borg_cube/attack_self(mob/user, modifiers)
 	. = ..()
-	if(. || busy || !operator_allowed(user))
+	if(. || busy)
 		return
 	var/list/choices = available_models()
 	var/list/icons = list()
 	for(var/choice in choices)
 		icons[choice] = chassis_preview(choices[choice])
 	var/picked = show_radial_menu(user, user, icons, radius = 42, tooltips = istype(src, /obj/item/borg_cube/admin))
-	if(!picked || QDELETED(src) || QDELETED(user) || busy || !operator_allowed(user) || user.get_active_held_item() != src || !choices[picked])
+	if(!picked || QDELETED(src) || QDELETED(user) || busy || user.get_active_held_item() != src || !choices[picked])
 		return
 	var/list/skins = skin_previews(choices[picked])
 	var/skin
 	if(length(skins))
 		skin = show_radial_menu(user, user, skins, radius = 38)
-		if(!skin || !skins[skin] || QDELETED(src) || QDELETED(user) || busy || !operator_allowed(user) || user.get_active_held_item() != src)
+		if(!skin || !skins[skin] || QDELETED(src) || QDELETED(user) || busy || user.get_active_held_item() != src)
 			return
 	var/entered = tgui_input_text(user, "Cyborg name", "The Cube", unit_name || "Automatic", MAX_NAME_LEN)
 	if(isnull(entered))
@@ -97,7 +91,7 @@
 		chosen_name = sanitize_name(entered, allow_numbers = TRUE)
 		if(!chosen_name)
 			return
-	if(QDELETED(src) || QDELETED(user) || busy || !operator_allowed(user) || user.get_active_held_item() != src)
+	if(QDELETED(src) || QDELETED(user) || busy || user.get_active_held_item() != src)
 		return
 	unit_name = chosen_name
 	selection = picked
@@ -112,8 +106,6 @@
 /obj/item/borg_cube/interact_with_atom(atom/interacting_with, mob/living/user, list/modifiers)
 	if(!ishuman(interacting_with))
 		return NONE
-	if(!operator_allowed(user))
-		return ITEM_INTERACT_BLOCKING
 	if(!selection)
 		balloon_alert(user, "select a chassis first!")
 		return ITEM_INTERACT_BLOCKING
@@ -126,7 +118,7 @@
 /obj/item/borg_cube/proc/can_channel(mob/living/user, mob/living/carbon/human/target, operator_key, target_key)
 	if(QDELETED(src) || QDELETED(user) || QDELETED(target))
 		return FALSE
-	if(!operator_allowed(user) || user.ckey != operator_key || target.ckey != target_key)
+	if(user.ckey != operator_key || target.ckey != target_key)
 		return FALSE
 	if(!debug_consent_active() && (!user.client || !target.client || !target.mind))
 		return FALSE

@@ -143,7 +143,7 @@
 	TEST_ASSERT_EQUAL(length(unit.laws.inherent), 3, "Expected the three laws.")
 	qdel(unit)
 
-/// The admin cube must follow the entire model roster without opening it to other players.
+/// A non-admin holder can use an admin-spawned cube, subject to normal consent.
 /datum/unit_test/borg_cube_admin/Run()
 	var/obj/item/borg_cube/admin/cube = allocate(/obj/item/borg_cube/admin)
 	var/obj/item/borg_cube/regular = allocate(/obj/item/borg_cube)
@@ -164,12 +164,19 @@
 	var/mob/living/carbon/human/consistent/user = allocate(/mob/living/carbon/human/consistent)
 	user.put_in_hands(cube)
 	cube.selection = "Syndicate Assault"
-	TEST_ASSERT(!cube.operator_allowed(user) && regular.operator_allowed(user), "Admin gate not isolated.")
+	var/mob/living/carbon/human/consistent/target = allocate(/mob/living/carbon/human/consistent)
+	user.real_name = "Cube Finder"
+	TEST_ASSERT(!cube.can_channel(user, target, null, null), "An admin-spawned cube bypassed consent.")
 	var/was_debugging = GLOB.debugging_enabled
 	var/was_consent = GLOB.maverick_debug_consent
 	GLOB.debugging_enabled = TRUE
 	GLOB.maverick_debug_consent = TRUE
-	var/allowed = cube.can_channel(user, user, null, null)
+	cube.channel(user, target)
 	GLOB.maverick_debug_consent = was_consent
 	GLOB.debugging_enabled = was_debugging
-	TEST_ASSERT(!allowed, "Debug consent granted administrative privileges.")
+	var/mob/living/silicon/robot/dorms/unit = locate() in run_loc_floor_bottom_left
+	TEST_ASSERT_NOTNULL(unit, "A non-admin holder could not use the spawned cube.")
+	TEST_ASSERT_EQUAL(unit.model.type, /obj/item/robot_model/syndicate, "Restricted chassis unavailable.")
+	TEST_ASSERT(findtext(unit.laws.zeroth, "Cube Finder owns you"), "The holder must own the resulting borg.")
+	TEST_ASSERT(QDELETED(cube), "The admin cube must remain single use.")
+	qdel(unit)

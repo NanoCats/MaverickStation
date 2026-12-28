@@ -14,6 +14,13 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-28 playtest | Snapshot 97, admin-spawned Cube
+Done: Anyone holding an admin-spawned cube can configure and fire it. Admin spawning, vendor stock, target consent and single-use rules are unchanged.
+Checked: BYOND 516.1694 compiled with zero errors and four warnings. All eight focused tests passed, including a non-admin holder converting a test target into Syndicate Assault and becoming the owner. Include order, grep lint and map icons passed.
+Not checked: Live player handoff and radial clicks.
+Decisions: None.
+Waiting on: Nothing.
+
 ## 2026-12-28 playtest | Snapshot 96, admin Cube
 Done: Spawn /obj/item/borg_cube/admin. Requires R_ADMIN throughout setup and conversion. Uses the Omniborg roster with model-specific radial icons and labels. No vendor changes.
 Checked: BYOND 516.1694 test build had zero errors and four warnings. All eight focused tests passed on runtimestation_minimal, including all chassis previews and admin denial under debug consent. Include order and grep lint passed. Map icons unchanged. All 20 frames match B. Average 200.5 changed pixels per frame versus Dorms, mean absolute RGB channel change 37.6 on edited pixels.
