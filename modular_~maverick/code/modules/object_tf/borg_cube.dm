@@ -66,6 +66,14 @@
 		qdel(preview)
 	return previews[model_path].Copy()
 
+/// Use the same image as the radial without mutating its cached appearance.
+/obj/item/borg_cube/proc/conversion_preview(model_path)
+	if(selected_skin)
+		var/list/skins = skin_previews(model_path)
+		if(skins[selected_skin])
+			return skins[selected_skin]
+	return chassis_preview(model_path)
+
 /obj/item/borg_cube/attack_self(mob/user, modifiers)
 	. = ..()
 	if(. || busy)
@@ -153,6 +161,7 @@
 	if(!hold)
 		busy = FALSE
 		return
+	hold.project(conversion_preview(model_path))
 	to_chat(target, span_userdanger("[selection] conversion started. Owner: [user.real_name]."))
 	log_combat(user, target, "started [selection] cyborg conversion", src)
 	playsound(target, 'modular_zubbers/sound/phystools/toolgun_shot1.ogg', 55, TRUE)
@@ -208,15 +217,93 @@
 		target.dropItemToGround(equipment, TRUE)
 	target.mind?.transfer_to(unit)
 	qdel(target)
-	playsound(unit, 'sound/items/tools/drill_use.ogg', 50, TRUE)
-	unit.visible_message(span_notice("The blue light fades, revealing [unit]."))
+	playsound(unit, 'sound/machines/chime.ogg', 40, FALSE)
+	var/obj/effect/temp_visual/cube_heart/heart = new(get_turf(unit))
+	heart.rise(unit.get_cached_height())
 	return TRUE
+
+/// One shared translucent ellipse, centered at the target's feet.
+/obj/effect/temp_visual/cube_grid
+	layer = BELOW_MOB_LAYER
+	duration = BORG_CUBE_DURATION + 1 SECONDS
+	randomdir = FALSE
+	pixel_x = -16
+	pixel_y = -13
+	alpha = 0
+
+/obj/effect/temp_visual/cube_grid/Initialize(mapload)
+	. = ..()
+	var/static/icon/grid
+	if(!grid)
+		grid = icon('icons/blanks/32x32.dmi', "nothing")
+		grid.Crop(1, 1, 64, 32)
+		for(var/x in 14 to 51)
+			for(var/y in 10 to 22)
+				var/radius_squared = (x - 32.5) ** 2 + ((y - 16) * 2.8) ** 2
+				if(radius_squared > 361)
+					continue
+				var/shade = "#29cfff1c"
+				if(radius_squared > 289)
+					shade = "#29cfffd9"
+				else if(x % 6 == 3 || y % 3 == 0)
+					shade = "#29cfff87"
+				grid.DrawBox(shade, x, y)
+	icon = grid
+	icon_state = ""
+	animate(src, alpha = 255, time = 0.5 SECONDS)
+
+/obj/effect/temp_visual/cube_projection
+	duration = BORG_CUBE_DURATION + 1 SECONDS
+	randomdir = FALSE
+	alpha = 0
+	// Cyan silhouette. Preserve the sprite's transparency.
+	color = list(0,0,0,0, 0,0,0,0, 0,0,0,0, 0.16,0.81,1,1, 0,0,0,0)
+
+/obj/effect/temp_visual/cube_heart
+	icon = 'icons/mob/simple/animal.dmi'
+	icon_state = "heart"
+	randomdir = FALSE
+	duration = 1.5 SECONDS
+
+/obj/effect/temp_visual/cube_heart/proc/rise(chassis_height)
+	pixel_y = max(ICON_SIZE_Y, chassis_height) - 14
+	animate(src, pixel_y = pixel_y + 4, time = 1 SECONDS)
+	animate(pixel_y = pixel_y + 7, alpha = 0, time = 0.5 SECONDS)
 
 /// Separate source so interrupting the beam cannot cure an unrelated stun.
 /datum/status_effect/incapacitating/stun/borg_cube
 	id = "borg_cube_conversion"
 	duration = BORG_CUBE_DURATION + 1 SECONDS
 	force_say_chance = 0
+	var/obj/effect/temp_visual/cube_grid/grid
+	var/obj/effect/temp_visual/cube_projection/projection
+	var/obj/effect/temp_visual/electricity/arc
+
+/datum/status_effect/incapacitating/stun/borg_cube/proc/project(image/preview)
+	var/turf/site = get_turf(owner)
+	grid = new(site)
+	projection = new(site)
+	projection.icon = preview.icon
+	projection.icon_state = preview.icon_state
+	projection.setDir(owner.dir)
+	var/list/dimensions = get_icon_dimensions_pure(preview.icon)
+	projection.pixel_x = (ICON_SIZE_X - dimensions["width"]) / 2
+	animate(projection, alpha = 70, time = 1.3 SECONDS)
+	animate(alpha = 25, time = 0.4 SECONDS)
+	animate(alpha = 145, time = 1.4 SECONDS)
+	animate(alpha = 55, time = 0.4 SECONDS)
+	animate(alpha = 205, time = 0.9 SECONDS)
+	animate(alpha = 100, time = 0.2 SECONDS)
+	animate(alpha = 240, time = 0.4 SECONDS)
+	addtimer(CALLBACK(src, PROC_REF(pulse)), 1.3 SECONDS)
+	addtimer(CALLBACK(src, PROC_REF(pulse)), 3.1 SECONDS)
+	addtimer(CALLBACK(src, PROC_REF(pulse)), 4.4 SECONDS)
+
+/// Cosmetic arcs only. The status owns the timers and removes the active arc on interruption.
+/datum/status_effect/incapacitating/stun/borg_cube/proc/pulse()
+	if(QDELETED(owner) || QDELETED(projection))
+		return
+	arc = new(get_turf(owner))
 
 /datum/status_effect/incapacitating/stun/borg_cube/on_apply()
 	. = ..()
@@ -227,6 +314,9 @@
 		animate(alpha = 255, time = 0.5 SECONDS)
 
 /datum/status_effect/incapacitating/stun/borg_cube/on_remove()
+	QDEL_NULL(arc)
+	QDEL_NULL(projection)
+	QDEL_NULL(grid)
 	owner.remove_filter(id)
 	return ..()
 

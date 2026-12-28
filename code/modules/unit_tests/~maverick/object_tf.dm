@@ -85,8 +85,19 @@
 	var/datum/status_effect/incapacitating/stun/borg_cube/hold = target.apply_status_effect(/datum/status_effect/incapacitating/stun/borg_cube)
 	TEST_ASSERT_NOTNULL(hold, "Beam stun failed.")
 	TEST_ASSERT(HAS_TRAIT(target, TRAIT_IMMOBILIZED) && target.get_filter(hold.id), "Missing stun or glow.")
+	cube.selected_skin = "Haydee"
+	var/image/preview = cube.conversion_preview(/obj/item/robot_model/cargo)
+	hold.project(preview)
+	hold.pulse()
+	var/obj/effect/temp_visual/cube_grid/grid = hold.grid
+	var/obj/effect/temp_visual/cube_projection/projection = hold.projection
+	var/obj/effect/temp_visual/electricity/arc = hold.arc
+	TEST_ASSERT_EQUAL(projection.icon_state, "HaydeeSecClassic", "Projection ignored selected skin.")
+	TEST_ASSERT(grid && arc, "Missing grid or electrical arc.")
 	var/filter_name = hold.id
 	qdel(hold)
+	TEST_ASSERT(QDELETED(grid) && QDELETED(projection) && QDELETED(arc), "Effects survived interruption.")
+	TEST_ASSERT(!(locate(/obj/effect/temp_visual/cube_heart) in run_loc_floor_bottom_left), "Interrupted beam showed a heart.")
 	TEST_ASSERT(!HAS_TRAIT(target, TRAIT_IMMOBILIZED) && !target.get_filter(filter_name), "Stun or glow remained after interruption.")
 
 /datum/unit_test/borg_cube_conversion
@@ -108,6 +119,7 @@
 	var/mob/living/silicon/robot/dorms/unit = locate() in run_loc_floor_bottom_left
 	TEST_ASSERT_NOTNULL(unit, "No cyborg after conversion.")
 	TEST_ASSERT(QDELETED(cube) && QDELETED(target), "Successful conversion must consume the cube and replace the target.")
+	TEST_ASSERT(locate(/obj/effect/temp_visual/cube_heart) in run_loc_floor_bottom_left, "Missing success heart.")
 	TEST_ASSERT_EQUAL(unit.real_name, "Helper 42", "Custom cyborg name lost.")
 	TEST_ASSERT_EQUAL(unit.model.type, /obj/item/robot_model/medical, "Wrong chassis.")
 	qdel(unit)
@@ -180,3 +192,16 @@
 	TEST_ASSERT(findtext(unit.laws.zeroth, "Cube Finder owns you"), "The holder must own the resulting borg.")
 	TEST_ASSERT(QDELETED(cube), "The admin cube must remain single use.")
 	qdel(unit)
+
+/// The projection and heart adapt to wide and tall chassis without changing the picker image.
+/datum/unit_test/borg_cube_effect_sizes/Run()
+	var/mob/living/carbon/human/consistent/target = allocate(/mob/living/carbon/human/consistent)
+	var/datum/status_effect/incapacitating/stun/borg_cube/hold = target.apply_status_effect(/datum/status_effect/incapacitating/stun/borg_cube)
+	var/image/wide = image(icon = CYBORG_ICON_TARKON_WIDE_BUBBER, icon_state = "draketarkon")
+	hold.project(wide)
+	TEST_ASSERT(hold.projection.pixel_x < 0 && wide.pixel_x == 0, "Wide projection was not centered independently.")
+	qdel(hold)
+	var/obj/effect/temp_visual/cube_heart/heart = allocate(/obj/effect/temp_visual/cube_heart)
+	var/list/tall = get_icon_dimensions_pure(CYBORG_ICON_MED_TALL_BUBBER)
+	heart.rise(tall["height"])
+	TEST_ASSERT(heart.pixel_y > ICON_SIZE_Y - 14, "Tall chassis obscured the heart.")

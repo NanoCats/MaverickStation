@@ -14,6 +14,14 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-28 playtest | Snapshot 98, Cube conversion effects
+Done: Both cubes project the chosen skin over a cyan floor grid with three cosmetic electrical pulses. Successful conversion plays a short chime and raises a pink heart. Removed the drill and reveal narration. No added speech.
+Checked: BYOND 516.1694 compiled with zero errors and four warnings. All nine focused tests passed, including another target, Protean self-use, interruption cleanup, wide Tarkon centering and tall Medical heart height. Include order, grep lint and map icons passed.
+Not checked: Appearance and sound in a live client or every skin individually.
+Decisions: Reuse the radial image and existing electricity and heart sprites. Generate the floor grid once. Kept the private conversion and owner notice.
+Waiting on: Nothing.
+Next: Check the five-second effect in a live round.
+
 ## 2026-12-28 playtest | Snapshot 97, admin-spawned Cube
 Done: Anyone holding an admin-spawned cube can configure and fire it. Admin spawning, vendor stock, target consent and single-use rules are unchanged.
 Checked: BYOND 516.1694 compiled with zero errors and four warnings. All eight focused tests passed, including a non-admin holder converting a test target into Syndicate Assault and becoming the owner. Include order, grep lint and map icons passed.
