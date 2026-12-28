@@ -190,9 +190,14 @@
 /mob/dead/new_player/proc/AttemptLateSpawn(rank)
 	// Check that they're picking someone new for new character respawning
 	if(CONFIG_GET(flag/allow_respawn) == RESPAWN_FLAG_NEW_CHARACTER)
-		if("[client.prefs.default_slot]" in persistent_client.joined_as_slots)
+		// MAVERICK EDIT BEGIN - check the slot this job really loads, since a job can have its own assigned character
+		var/spawn_slot = LAZYACCESS(client.prefs.job_assigned_profiles, rank)
+		if(!isnum(spawn_slot))
+			spawn_slot = client.prefs.default_slot
+		if("[spawn_slot]" in persistent_client.joined_as_slots)
 			tgui_alert(usr, "You already have played this character in this round!")
 			return FALSE
+		// MAVERICK EDIT END
 
 	var/error = IsJobUnavailable(rank)
 	if(error != JOB_AVAILABLE)
