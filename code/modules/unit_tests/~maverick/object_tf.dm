@@ -323,3 +323,52 @@
 	coating.expose(1, TRUE)
 	borg.__gvb_remove_liquid_latex(list())
 	TEST_ASSERT_NULL(borg.GetComponent(/datum/component/rubberization), "Early escape failed")
+
+/// Two simultaneous coatings, with more than half the overlay budget in body layers alone.
+/datum/unit_test/liquid_latex_layers/Run()
+	var/mob/living/carbon/human/consistent/other = allocate(/mob/living/carbon/human/consistent)
+	var/mob/living/carbon/human/consistent/target = allocate(/mob/living/carbon/human/consistent)
+	var/obj/item/reagent_containers/cup/beaker/liquid_latex/beaker = allocate(/obj/item/reagent_containers/cup/beaker/liquid_latex)
+	target.equip_to_slot_if_possible(allocate(/obj/item/clothing/under/color/grey), ITEM_SLOT_ICLOTHING)
+	var/original_name = target.get_visible_name()
+	var/list/parts = target.overlays_standing[BODYPARTS_LAYER].Copy()
+	target.remove_overlay(BODYPARTS_LAYER)
+	for(var/i in 1 to 80)
+		var/mutable_appearance/mark = mutable_appearance('modular_zubbers/icons/customization/body_markings/glossy.dmi', "gloss_chest_f", -BODYPARTS_LAYER)
+		mark.alpha = i
+		parts += mark
+	target.overlays_standing[BODYPARTS_LAYER] = parts
+	target.apply_overlay(BODYPARTS_LAYER)
+	var/baseline = length(target.overlays)
+	var/was_debugging = GLOB.debugging_enabled
+	var/was_consent = GLOB.maverick_debug_consent
+	GLOB.debugging_enabled = TRUE
+	GLOB.maverick_debug_consent = TRUE
+	beaker.reagents.expose(other, TOUCH)
+	beaker.reagents.trans_to(target, 5, methods = INGEST)
+	GLOB.maverick_debug_consent = was_consent
+	GLOB.debugging_enabled = was_debugging
+	var/datum/component/rubberization/coating = target.GetComponent(/datum/component/rubberization)
+	var/obj/item/organ/eyes/eyes = target.get_organ_slot(ORGAN_SLOT_EYES)
+	for(var/stage in 1 to 8)
+		coating.update_coverage(stage)
+		eyes.blink(restart_animation = FALSE)
+		target.update_eyes()
+		TEST_ASSERT(length(target.overlays) <= baseline && length(target.overlays) >= length(parts), "Stage [stage] duplicated or lost body layers")
+		if(stage >= 7)
+			TEST_ASSERT(!length(coating.coated[EYES_LAYER]), "Eyelids visible over sealed face")
+	TEST_ASSERT_EQUAL(target.get_visible_name(), "Unknown", "Covered face revealed identity")
+	var/list/lines = list()
+	coating.on_examine(target, other, lines)
+	TEST_ASSERT(findtext(lines.Join(), "thick layer of glossy black latex"), "Missing examine text")
+	var/obj/item/card/id/advanced/card = allocate(/obj/item/card/id/advanced)
+	card.registered_name = "Test Badge"
+	target.equip_to_slot_if_possible(card, ITEM_SLOT_ID)
+	TEST_ASSERT_EQUAL(target.get_visible_name(FALSE), "Test Badge", "Worn badge did not identify the wearer")
+	target.dropItemToGround(card, TRUE)
+	TEST_ASSERT_EQUAL(target.get_visible_name(), "Unknown", "Removing the badge revealed identity")
+	SEND_SIGNAL(target, COMSIG_OOC_ESCAPE)
+	TEST_ASSERT_EQUAL(target.get_visible_name(), original_name, "Safe Word did not restore identity")
+	TEST_ASSERT_EQUAL(length(target.overlays), baseline, "Safe Word did not restore the original layers")
+	TEST_ASSERT(other.GetComponent(/datum/component/rubberization), "Safe Word affected the other wearer")
+	SEND_SIGNAL(other, COMSIG_OOC_ESCAPE)

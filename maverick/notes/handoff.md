@@ -14,6 +14,14 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-28 playtest | Snapshot 100, Liquid Latex overlay overflow
+Done: Partial coating replaces each source with a single composite, keeping the 150-overlay guard. The sealed face hides eye render sources and uses the worn ID or Unknown. Added examine text and a local Mph on the existing cooldown.
+Checked: BYOND 516.1694 compiled with four existing warnings and no errors. Grep lint passed. 112 partial renders matched across 17696 visible pixel checks, with unchanged alpha. Server tests still running at handoff.
+Not checked: Exact player save and live client.
+Decisions: Preserve markings and the eye organs. Suppress the displayed eye layer from stage seven and leave the original animations alone.
+Waiting on: Live retest with the detailed character.
+Next: Review timing, taste, sounds, blindness through completion and optional capped changes to existing anatomy.
+
 ## 2026-12-28 playtest | Snapshot 99, LustWish Liquid Latex
 Done: Three 50u contraband beakers. Drink to coat the body, mist or splash to include gear. Object transformation opt-in, eight stages, Body Gloss, Fade Up, a separate tail reflection, temporary blindness, mood changes and muffled speech. Other living bodies use a tint and get a temporary OOC Safe Word verb.
 Checked: BYOND 516.1694 compiled with zero errors and four existing warnings. Grep lint passed. Twelve focused tests passed before the mood and vision revision. Follow-up server run pending at push. BYOND sample across 17 layers changed 2786 pixels with no alpha differences.

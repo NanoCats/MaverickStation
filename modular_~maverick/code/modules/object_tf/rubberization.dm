@@ -68,6 +68,7 @@ GAME_VERB_DESC(/mob/living, remove_liquid_latex, "OOC Safe Word (Liquid Latex)",
 /datum/component/rubberization/RegisterWithParent()
 	var/mob/living/wearer = parent
 	RegisterSignal(wearer, COMSIG_OOC_ESCAPE, PROC_REF(release))
+	RegisterSignal(wearer, COMSIG_ATOM_EXAMINE, PROC_REF(on_examine))
 	if(!ishuman(wearer))
 		ASSIGN_GAME_VERB(wearer, /mob/living, remove_liquid_latex)
 		return
@@ -104,6 +105,10 @@ GAME_VERB_DESC(/mob/living, remove_liquid_latex, "OOC Safe Word (Liquid Latex)",
 		to_chat(wearer, span_warning("The latex tightens around you."))
 	if(coverage < 7 && stage >= 7)
 		to_chat(wearer, span_warning("The glossy material creeps over your eyes."))
+		if(ishuman(wearer))
+			var/mob/living/carbon/human/masked = wearer
+			RegisterSignal(masked, COMSIG_HUMAN_GET_VISIBLE_NAME, PROC_REF(hide_face))
+			masked.update_visible_name()
 		wearer.become_blind(REF(src))
 		addtimer(CALLBACK(src, PROC_REF(clear_eyes)), 2 SECONDS)
 	if(stage == 8 && coverage != 8)
@@ -137,10 +142,24 @@ GAME_VERB_DESC(/mob/living, remove_liquid_latex, "OOC Safe Word (Liquid Latex)",
 	if(!QDELETED(wearer))
 		wearer.cure_blind(REF(src))
 
+/datum/component/rubberization/proc/on_examine(mob/living/wearer, mob/user, list/examine_list)
+	SIGNAL_HANDLER
+	if(coverage == 8)
+		examine_list += span_purple("[wearer.p_They()] [wearer.p_are()] coated in a thick layer of glossy black latex.")
+	else if(coverage)
+		examine_list += span_notice("Glossy black latex is creeping over [wearer.p_them()].")
+
+/// Leave the worn ID or PDA and administrative identity lookups to get_visible_name().
+/datum/component/rubberization/proc/hide_face(mob/living/carbon/human/wearer, list/identity)
+	SIGNAL_HANDLER
+	if(!identity[VISIBLE_NAME_FORCED])
+		identity[VISIBLE_NAME_FACE] = ""
+
 /datum/component/rubberization/proc/muffle(mob/living/wearer, message, ignore_spam, forced)
 	SIGNAL_HANDLER
 	if(!forced && COOLDOWN_FINISHED(src, muffled_sound))
 		COOLDOWN_START(src, muffled_sound, 2 SECONDS)
+		wearer.audible_message(span_notice("[wearer] makes a muffled “Mph!”"), hearing_distance = 4, self_message = span_notice("Mph!"))
 		conditional_pref_sound(wearer, pick(
 			'modular_skyrat/modules/modular_items/lewd_items/sounds/under_moan_f1.ogg',
 			'modular_skyrat/modules/modular_items/lewd_items/sounds/under_moan_f2.ogg',
@@ -156,7 +175,7 @@ GAME_VERB_DESC(/mob/living, remove_liquid_latex, "OOC Safe Word (Liquid Latex)",
 /datum/component/rubberization/UnregisterFromParent()
 	var/mob/living/wearer = parent
 	STOP_PROCESSING(SSprocessing, src)
-	UnregisterSignal(wearer, list(COMSIG_MOB_TRY_SPEECH, COMSIG_OOC_ESCAPE, COMSIG_CARBON_APPLY_OVERLAY, COMSIG_CARBON_REMOVE_OVERLAY))
+	UnregisterSignal(wearer, list(COMSIG_ATOM_EXAMINE, COMSIG_HUMAN_GET_VISIBLE_NAME, COMSIG_MOB_TRY_SPEECH, COMSIG_OOC_ESCAPE, COMSIG_CARBON_APPLY_OVERLAY, COMSIG_CARBON_REMOVE_OVERLAY))
 	REMOVE_TRAIT(wearer, TRAIT_MUTE, REF(src))
 	if(QDELETED(wearer))
 		return
@@ -167,10 +186,12 @@ GAME_VERB_DESC(/mob/living, remove_liquid_latex, "OOC Safe Word (Liquid Latex)",
 		UNASSIGN_GAME_VERB(wearer, /mob/living, remove_liquid_latex)
 		return
 	var/mob/living/carbon/human/human = wearer
+	if(coverage >= 7)
+		human.update_visible_name()
 	for(var/index in 1 to TOTAL_LAYERS)
 		if(coated[index])
 			on_remove(human, index)
-			if(coverage == 8 && human.overlays_standing[index])
+			if(human.overlays_standing[index])
 				human.add_overlay(human.overlays_standing[index])
 
 /datum/component/rubberization/proc/on_remove(mob/living/carbon/human/wearer, index)
@@ -186,11 +207,15 @@ GAME_VERB_DESC(/mob/living, remove_liquid_latex, "OOC Safe Word (Liquid Latex)",
 	on_remove(wearer, index)
 	if(!original)
 		return
-	var/list/copies = coat_layers(islist(original) ? original : list(original))
-	if(coverage == 8)
-		wearer.cut_overlay(original)
+	// Blinking uses live render sources. Hide the whole eye layer once sealed,
+	// without touching organ animation, species settings or the original overlays.
+	if(index == EYES_LAYER && coverage < 7)
+		return
+	var/list/copies = index == EYES_LAYER ? list() : coat_layers(islist(original) ? original : list(original))
+	wearer.cut_overlay(original)
 	coated[index] = copies
-	wearer.add_overlay(copies)
+	if(length(copies))
+		wearer.add_overlay(copies)
 
 /// Preserve offsets, layers, masks, directions and visibility, including independent organ colors.
 /datum/component/rubberization/proc/coat_layers(list/originals)
@@ -212,8 +237,19 @@ GAME_VERB_DESC(/mob/living, remove_liquid_latex, "OOC Safe Word (Liquid Latex)",
 				else
 					finish = latex_icon(part.icon, part.icon_state)
 				if(coverage < 8)
+					// One appearance per source throughout the spread. Drawing both sets
+					// on a customized character can overflow MAX_ATOM_OVERLAYS.
+					var/icon/upper = icon(part.icon, part.icon_state)
+					if(islist(part.color))
+						var/list/tint = part.color
+						upper.MapColors(arglist(tint))
+					else if(part.color)
+						upper.Blend(part.color, ICON_MULTIPLY)
+					var/split = round(finish.Height() * coverage / 8)
+					upper.DrawBox(null, 1, 1, upper.Width(), split)
 					finish = new(finish)
-					finish.DrawBox(null, 1, 1 + round(finish.Height() * coverage / 8), finish.Width(), finish.Height())
+					finish.DrawBox(null, 1, split + 1, finish.Width(), finish.Height())
+					finish.Blend(upper, ICON_OVERLAY)
 				part.icon = finish
 				part.icon_state = ""
 			part.color = null
