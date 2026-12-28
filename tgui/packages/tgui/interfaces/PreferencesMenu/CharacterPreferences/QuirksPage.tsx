@@ -403,7 +403,8 @@ function QuirkPage() {
   function getReasonToNotRemove(quirkName: string) {
     const quirk = quirkInfo[quirkName];
 
-    if (pointsEnabled && balance - quirk.value > 0) {
+    // MAVERICK EDIT - Over-budget builds can still drop positive quirks
+    if (pointsEnabled && quirk.value < 0 && balance - quirk.value > 0) {
       return 'You need to remove a positive quirk first!';
     }
 
