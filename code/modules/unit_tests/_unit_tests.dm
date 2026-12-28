@@ -380,6 +380,7 @@
 #include "~maverick\borg_skin_roster.dm"
 #include "~maverick\citation_payments.dm"
 #include "~maverick\copy_status.dm"
+#include "~maverick\declutter_quirk_items.dm"
 #include "~maverick\default_language.dm"
 #include "~maverick\elephant_probes.dm"
 #include "~maverick\gunset_catalog.dm"

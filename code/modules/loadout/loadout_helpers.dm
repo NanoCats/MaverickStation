@@ -96,7 +96,7 @@
 		// BUBBER EDIT ADDITION END
 			var/backpack_length = length(equipped_outfit.backpack_contents) // MAVERICK EDIT - Job items in a case
 			item.insert_path_into_outfit(equipped_outfit, src, visuals_only, loadout_placement_preference)
-			if(loadout_placement_preference == LOADOUT_OVERRIDE_JOB_CASE && !visuals_only) // MAVERICK EDIT - Job items in a case
+			if(LOADOUT_USES_JOB_CASE(loadout_placement_preference) && !visuals_only) // MAVERICK EDIT - Job items in a case
 				job_case_items += equipped_outfit.take_displaced_job_items(backpack_length, item, preference_source) // MAVERICK EDIT - Job items in a case
 	var/list/personal_effects = visuals_only ? null : equipped_outfit.take_personal_effects(loadout_datums) // MAVERICK EDIT - Small items go in a personal effects box
 	// Equip the outfit loadout items included
