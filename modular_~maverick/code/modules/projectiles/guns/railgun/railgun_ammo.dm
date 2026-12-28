@@ -203,8 +203,10 @@
 	log_combat(firer, victim, "suppressed the magic of", src)
 	victim.apply_status_effect(/datum/status_effect/iconoclast)
 
-/// Applied by the iconoclast slug. Blocks every kind of spellcasting that respects antimagic, for a short while.
-/// It only stops the target casting: it does not shield them from anyone else's magic.
+/// Applied by the iconoclast slug. For a short while the target cannot cast any spell that antimagic can touch:
+/// wizard spells, heretic spells (it also counts as the mansus inhibition of Bubber's antimagic collar) and any
+/// other spell with antimagic flags. It only stops the target casting: it does not shield them from anyone else's magic.
+/// Cult blood magic and bloodsucker powers are not spells and ignore antimagic, so this does not stop them yet.
 /datum/status_effect/iconoclast
 	id = "iconoclast"
 	status_type = STATUS_EFFECT_REFRESH
@@ -213,12 +215,15 @@
 
 /datum/status_effect/iconoclast/on_apply()
 	RegisterSignal(owner, COMSIG_MOB_RESTRICT_MAGIC, PROC_REF(block_casting))
+	RegisterSignal(owner, COMSIG_MOB_BEFORE_SPELL_CAST, PROC_REF(block_spell))
+	ADD_TRAIT(owner, TRAIT_MANSUS_INHIBITION, TRAIT_STATUS_EFFECT(id))
 	to_chat(owner, span_userdanger("Something cold and grey settles over you. Your magic will not answer!"))
 	owner.add_filter("iconoclast", 3, list("type" = "outline", "color" = "#9a9a9a", "size" = 1))
 	return TRUE
 
 /datum/status_effect/iconoclast/on_remove()
-	UnregisterSignal(owner, COMSIG_MOB_RESTRICT_MAGIC)
+	UnregisterSignal(owner, list(COMSIG_MOB_RESTRICT_MAGIC, COMSIG_MOB_BEFORE_SPELL_CAST))
+	REMOVE_TRAIT(owner, TRAIT_MANSUS_INHIBITION, TRAIT_STATUS_EFFECT(id))
 	owner.remove_filter("iconoclast")
 	to_chat(owner, span_notice("The grey weight lifts. Your magic answers again."))
 
@@ -228,6 +233,13 @@
 /datum/status_effect/iconoclast/proc/block_casting(mob/source, magic_flags)
 	SIGNAL_HANDLER
 	return COMPONENT_MAGIC_BLOCKED
+
+/datum/status_effect/iconoclast/proc/block_spell(mob/source, datum/action/cooldown/spell/spell, atom/cast_on)
+	SIGNAL_HANDLER
+	if(spell.antimagic_flags == NONE && spell.school != SCHOOL_FORBIDDEN)
+		return NONE // mime vows, innate abilities and the like are not magic
+	owner.balloon_alert(owner, "magic suppressed!")
+	return SPELL_CANCEL_CAST
 
 #undef RAILGUN_TEAL
 #undef CALIBER_RAILGUN
