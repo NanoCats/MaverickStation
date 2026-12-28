@@ -4,5 +4,3 @@
 	name = "Aeri's Railgun"
 	item_path = /obj/item/gun/aeri_railgun
 	ckeywhitelist = list("cat348")
-	// Admin only while it is in development, like every other test gun in this category.
-	required_staff_tier = LOADOUT_STAFF_ADMIN
