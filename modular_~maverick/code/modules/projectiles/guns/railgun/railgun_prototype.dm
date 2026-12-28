@@ -24,7 +24,7 @@
 /**
  * The prototype railgun
  *
- * An experimental railgun whose slug cartridge is fused to the frame. It forms its own slugs in the rails,
+ * An experimental railgun on a FLUX (Flux Arms Division) frame, whose slug cartridge is fused to it. It forms its own slugs in the rails,
  * so it never needs ammunition, but the nanite link in its firing pin only answers to proteans.
  *
  * It fires whatever slug is waiting in the rails, and forms the same kind again after each shot.
@@ -34,7 +34,7 @@
  */
 /obj/item/gun/railgun_prototype
 	name = "prototype railgun"
-	desc = "A white and gold railgun with a slug cartridge fused to its frame. It forms its own slugs in the rails, one at a time. Right-click a target and its targeting computer re-forms the waiting slug to suit it; alt-click picks one by hand."
+	desc = "A white and gold railgun on a Flux Arms Division frame, with a slug cartridge fused to it. It forms its own slugs in the rails, one at a time. Right-click a target and its targeting computer re-forms the waiting slug to suit it; alt-click picks one by hand."
 	icon = 'modular_~maverick/icons/obj/weapons/guns/railgun_prototype.dmi'
 	icon_state = "railgun_prototype"
 	inhand_icon_state = "railgun_prototype"
@@ -75,6 +75,7 @@
 	AddElement(/datum/element/update_icon_updates_onmob)
 
 /obj/item/gun/railgun_prototype/give_manufacturer_examine()
+	AddElement(/datum/element/manufacturer_examine, COMPANY_FLUX)
 	AddElement(/datum/element/manufacturer_examine, COMPANY_AERI)
 
 /obj/item/gun/railgun_prototype/examine(mob/user)
@@ -88,7 +89,7 @@
 
 /obj/item/gun/railgun_prototype/examine_more(mob/user)
 	. = ..()
-	. += "An experimental prototype. The slug cartridge is fused to the frame, and the rails spin each slug out of it and of the wielder: the nanite link only answers to proteans, and a protean with mass to spare will feel the gun sip a little of it."
+	. += "An experimental prototype built on a FLUX railgun frame. The slug cartridge is fused to the frame, and the rails spin each slug out of it and of the wielder: the nanite link only answers to proteans, and a protean with mass to spare will feel the gun sip a little of it."
 	. += "Its targeting computer knows several slugs. Tungsten for people in ordinary armour, expanding for the unarmoured, iridium alloy for heavy armour, silicons and exosuits, solid for creatures, demolition for doors, windows and machines, and impact for vehicles, walls and anything huge. It saves its rare disruptor slug for cyborgs and the things that truly fear an EMP."
 
 /obj/item/gun/railgun_prototype/can_shoot()

@@ -1,10 +1,10 @@
-// The standard railgun. A heavy single shot magnetic rifle: one slug per magazine, so every shot is a reload.
+// The standard railgun, made by FLUX (Flux Arms Division). A heavy single shot magnetic rifle: one slug per magazine, so every shot is a reload.
 // Recolourable (GAGS). The default colours reproduce the art exactly, Carwo style: colour 1 is the body,
 // colour 2 the yellow accents. The rails, grip and lights do not recolour.
 
 /obj/item/gun/ballistic/automatic/railgun
 	name = "railgun"
-	desc = "A heavy magnetic rifle with two exposed rails. It throws one dense slug at a time, and every shot needs a fresh magazine."
+	desc = "A heavy magnetic rifle from Flux Arms Division, with two exposed rails. It throws one dense slug at a time, and every shot needs a fresh magazine."
 	// The compile time icon is the art at the default colours, so the spawn menu shows what spawns.
 	icon = 'modular_~maverick/icons/obj/weapons/guns/railgun_preview.dmi'
 	icon_state = "railgun"
@@ -39,8 +39,12 @@
 	AddElement(/datum/element/gags_recolorable)
 	AddElement(/datum/element/update_icon_updates_onmob)
 
+/obj/item/gun/ballistic/automatic/railgun/give_manufacturer_examine()
+	AddElement(/datum/element/manufacturer_examine, COMPANY_FLUX)
+
 /obj/item/gun/ballistic/automatic/railgun/examine_more(mob/user)
 	. = ..()
+	. += "FLUX sells its arms line under the Flux Arms Division name. The railgun is its flagship: clean lines, exposed rails and a price to match."
 	. += "The coil channel between the rails glows when a slug is seated. A railgun has no feed: each magazine holds one slug, and the magazine goes back to an ammo bench to be refilled."
 
 /obj/item/gun/ballistic/automatic/railgun/update_overlays()
