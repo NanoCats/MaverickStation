@@ -73,3 +73,5 @@ ALLOW_RESPAWN 2
 ## Admins can change it mid-round with the Set Respawn Delay verb.
 ## Note: RESPAWN_GRACE_PERIOD in bubbers/bubbers_config.txt skips this wait for the first part of the round.
 RESPAWN_DELAY 9000
+## Everyone's starting ID card spawns inside their PDA, and the PDA spawns in the ID slot. Comment out for the upstream kit.
+MAVERICK_ID_IN_PDA
