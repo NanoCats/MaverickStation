@@ -1,10 +1,10 @@
-// The standard railgun, made by FLUX (Flux Arms Division). A heavy single shot magnetic rifle: one slug per magazine, so every shot is a reload.
+// The FLUX Linear: the commercial railgun from FLUX (Flux Arms Division). A heavy single shot magnetic rifle: one slug per magazine, so every shot is a reload.
 // Recolourable (GAGS). The default colours reproduce the art exactly, Carwo style: colour 1 is the body,
 // colour 2 the yellow accents. The rails, grip and lights do not recolour.
 
 /obj/item/gun/ballistic/automatic/railgun
-	name = "railgun"
-	desc = "A heavy magnetic rifle from Flux Arms Division, with two exposed rails. It throws one dense slug at a time, and every shot needs a fresh magazine."
+	name = "FLUX Linear"
+	desc = "A heavy commercial railgun from Flux Arms Division, with two exposed rails. It throws one 20mm tungsten slug at a time, and every shot needs a fresh magazine."
 	// The compile time icon is the art at the default colours, so the spawn menu shows what spawns.
 	icon = 'modular_~maverick/icons/obj/weapons/guns/railgun_preview.dmi'
 	icon_state = "railgun"
@@ -44,7 +44,7 @@
 
 /obj/item/gun/ballistic/automatic/railgun/examine_more(mob/user)
 	. = ..()
-	. += "FLUX sells its arms line under the Flux Arms Division name. The railgun is its flagship: clean lines, exposed rails and a price to match."
+	. += "FLUX makes experimental electromagnetic weapons and electric vehicles, and sells its arms under the Flux Arms Division name. The Linear is its flagship: clean lines, exposed rails and a price to match."
 	. += "The coil channel between the rails glows when a slug is seated. A railgun has no feed: each magazine holds one slug, and the magazine goes back to an ammo bench to be refilled."
 
 /obj/item/gun/ballistic/automatic/railgun/update_overlays()
@@ -60,8 +60,8 @@
 // Test gunset, for the admin Weaponry loadout entry.
 
 /obj/item/storage/toolbox/guncase/railgun
-	name = "railgun gun case"
-	desc = "A gun case holding a railgun, a spare magazine and a box of slugs."
+	name = "FLUX Linear gun case"
+	desc = "A gun case holding a FLUX Linear, a spare magazine and a box of 20mm slugs."
 
 /obj/item/storage/toolbox/guncase/railgun/PopulateContents()
 	new /obj/item/gun/ballistic/automatic/railgun(src)

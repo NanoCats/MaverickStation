@@ -1,15 +1,17 @@
 /// Time to form the next slug after a shot.
 #define RAILGUN_PROTOTYPE_SYNTH_TIME (1.5 SECONDS)
-/// Time to re-form the slug for a new target after a right-click. One crank of the laser musket.
+/// Time to re-form the slug for a new target, by right-click or alt-click. One crank of the laser musket.
 #define RAILGUN_PROTOTYPE_SWITCH_TIME (2 SECONDS)
 /// Bullet armour (0-100) at or above which a target gets the iridium penetrator.
 #define RAILGUN_PROTOTYPE_ARMOR_HEAVY 30
-/// Bullet armour (0-100) at or below which a carbon target gets the expanding slug.
+/// Bullet armour (0-100) at or below which a carbon target gets the mauler slug.
 #define RAILGUN_PROTOTYPE_ARMOR_LIGHT 10
-/// The prototype will not fire an impact slug at anything this close (in tiles). The blast would reach the wielder.
-#define RAILGUN_PROTOTYPE_IMPACT_SAFE_DISTANCE 2
-/// After a disruptor slug is fired, the targeting computer will not form another for this long.
-#define RAILGUN_PROTOTYPE_DISRUPTOR_COOLDOWN (2 MINUTES)
+/// The XR-0 will not fire an HEDP slug at anything this close (in tiles). The blast would reach the wielder.
+#define RAILGUN_PROTOTYPE_HEDP_SAFE_DISTANCE 2
+/// After an ion slug is fired, the targeting computer will not form another for this long.
+#define RAILGUN_PROTOTYPE_ION_COOLDOWN (2 MINUTES)
+/// After an iconoclast slug is fired, the targeting computer will not form another for this long. Separate from the ion cooldown.
+#define RAILGUN_PROTOTYPE_ICONOCLAST_COOLDOWN (90 SECONDS)
 /// Refactory metal (in sheets) a protean wielder gives up for each slug, when she has it to spare.
 #define RAILGUN_PROTOTYPE_METAL_PER_SLUG 0.25
 /// The gun only takes metal while the refactory holds more than this, so it never starves her.
@@ -22,19 +24,22 @@
 #define COMPANY_AERI "It has a cyan label inscribed with \"property of <b>[span_cyan("Aeri Consultations and Services")]</b>\"."
 
 /**
- * The prototype railgun
+ * The FLUX XR-0
  *
- * An experimental railgun on a FLUX (Flux Arms Division) frame, whose slug cartridge is fused to it. It forms its own slugs in the rails,
- * so it never needs ammunition, but the nanite link in its firing pin only answers to proteans.
+ * Aeri's experimental railgun from Flux Arms Division, whose slug cartridge is fused to the frame. It forms its own
+ * slugs in the rails with nanites, so it never needs ammunition, but the nanite link in its firing pin only answers
+ * to proteans.
  *
  * It fires whatever slug is waiting in the rails, and forms the same kind again after each shot.
  * Right-click a target and the targeting computer re-forms the waiting slug to suit it. Alt-click opens a
- * menu to pick one by hand. Either takes as long as one crank of a laser musket. The exotic slugs exist
- * only here, and the EMP disruptor can only be picked by right-clicking something that fears an EMP.
+ * menu to pick one by hand. Either takes as long as one crank of a laser musket. Forming and re-forming
+ * both show a progress bar but run on a timer, so the wielder can keep moving and fighting.
+ * The exotic slugs exist only here. The ion (EMP) and iconoclast (antimagic) slugs are right-click only,
+ * each on its own cooldown, and only for targets that call for them.
  */
 /obj/item/gun/railgun_prototype
-	name = "prototype railgun"
-	desc = "A white and gold railgun on a Flux Arms Division frame, with a slug cartridge fused to it. It forms its own slugs in the rails, one at a time. Right-click a target and its targeting computer re-forms the waiting slug to suit it; alt-click picks one by hand."
+	name = "FLUX XR-0"
+	desc = "A white and gold Flux Arms Division prototype railgun, with a slug cartridge fused to its frame. Nanites form its 20mm slugs in the rails, one at a time. Right-click a target and its targeting computer re-forms the waiting slug to suit it; alt-click picks one by hand."
 	icon = 'modular_~maverick/icons/obj/weapons/guns/railgun_prototype.dmi'
 	icon_state = "railgun_prototype"
 	inhand_icon_state = "railgun_prototype"
@@ -55,24 +60,53 @@
 	var/synthesizing = FALSE
 	/// TRUE while the wielder is re-forming the slug for a new target.
 	var/switching = FALSE
-	/// If FALSE, the targeting computer never forms disruptor (EMP) slugs.
-	var/allow_disruptor = TRUE
-	/// Slugs the wielder can pick by hand with alt-click. The disruptor is right-click only, on purpose.
+	/// If FALSE, the targeting computer never forms ion (EMP) slugs.
+	var/allow_ion = TRUE
+	/// If FALSE, the targeting computer never forms iconoclast (antimagic) slugs.
+	var/allow_iconoclast = TRUE
+	/// Slugs the wielder can pick by hand with alt-click. Ion and iconoclast are right-click only, on purpose.
 	var/static/list/manual_slugs = list(
 		/obj/projectile/bullet/railgun,
-		/obj/projectile/bullet/railgun/solid,
-		/obj/projectile/bullet/railgun/expanding,
+		/obj/projectile/bullet/railgun/hammer,
+		/obj/projectile/bullet/railgun/mauler,
 		/obj/projectile/bullet/railgun/iridium,
-		/obj/projectile/bullet/railgun/demolition,
-		/obj/projectile/bullet/railgun/impact,
+		/obj/projectile/bullet/railgun/frangible,
+		/obj/projectile/bullet/railgun/hedp,
 	)
-	COOLDOWN_DECLARE(disruptor_cooldown)
+	/// Visible occult gear that makes the targeting computer reach for an iconoclast slug.
+	var/static/list/occult_gear = typecacheof(list(
+		/obj/item/clothing/suit/hooded/cultrobes,
+		/obj/item/clothing/head/hooded/cult_hoodie,
+		/obj/item/clothing/suit/wizrobe,
+		/obj/item/clothing/head/wizard,
+		/obj/item/clothing/neck/heretic_focus,
+		/obj/item/clothing/neck/eldritch_amulet,
+	)) - typecacheof(list(
+		/obj/item/clothing/suit/wizrobe/fake,
+		/obj/item/clothing/head/wizard/fake,
+	))
+	/// The slug type being formed by the current re-form, if any.
+	var/pending_slug
+	/// Who started the current re-form, so they can be told when it lands.
+	var/datum/weakref/switch_user_ref
+	/// Progress bar for the slug forming after a shot.
+	var/datum/progressbar/railgun/synth_bar
+	/// Progress bar for the current re-form.
+	var/datum/progressbar/railgun/switch_bar
+	COOLDOWN_DECLARE(ion_cooldown)
+	COOLDOWN_DECLARE(iconoclast_cooldown)
 
 /obj/item/gun/railgun_prototype/Initialize(mapload)
 	. = ..()
 	chambered = new /obj/item/ammo_casing/railgun_slug/prototype(src)
 	update_appearance()
 	AddElement(/datum/element/update_icon_updates_onmob)
+
+/obj/item/gun/railgun_prototype/Destroy()
+	QDEL_NULL(synth_bar)
+	QDEL_NULL(switch_bar)
+	switch_user_ref = null
+	return ..()
 
 /obj/item/gun/railgun_prototype/give_manufacturer_examine()
 	AddElement(/datum/element/manufacturer_examine, COMPANY_FLUX)
@@ -89,8 +123,8 @@
 
 /obj/item/gun/railgun_prototype/examine_more(mob/user)
 	. = ..()
-	. += "An experimental prototype built on a FLUX railgun frame. The slug cartridge is fused to the frame, and the rails spin each slug out of it and of the wielder: the nanite link only answers to proteans, and a protean with mass to spare will feel the gun sip a little of it."
-	. += "Its targeting computer knows several slugs. Tungsten for people in ordinary armour, expanding for the unarmoured, iridium alloy for heavy armour, silicons and exosuits, solid for creatures, demolition for doors, windows and machines, and impact for vehicles, walls and anything huge. It saves its rare disruptor slug for cyborgs and the things that truly fear an EMP."
+	. += "An experimental Flux Arms Division prototype, built for Aeri Consultations and Services. The slug cartridge is fused to the frame, and the rails spin each slug out of it and of the wielder: the nanite link only answers to proteans, and a protean with mass to spare will feel the gun sip a little of it."
+	. += "Its targeting computer knows eight slugs. Tungsten for people in ordinary armour, mauler for the unarmoured, iridium-alloy piercing for heavy armour, silicons and exosuits, hammer for creatures, frangible for doors, windows and machines, and HEDP for vehicles, walls and anything huge. It saves its rare ion slug for cyborgs and the things that truly fear an EMP, and its iconoclast slug for anyone openly wearing occult regalia."
 
 /obj/item/gun/railgun_prototype/can_shoot()
 	return !synthesizing && !switching && !isnull(chambered?.loaded_projectile)
@@ -105,17 +139,21 @@
 	return ..()
 
 /obj/item/gun/railgun_prototype/fire_gun(atom/target, mob/living/user, flag, params)
-	if(can_shoot() && istype(chambered?.loaded_projectile, /obj/projectile/bullet/railgun/impact) && get_dist(user, target) <= RAILGUN_PROTOTYPE_IMPACT_SAFE_DISTANCE)
-		balloon_alert(user, "too close for impact!")
+	if(can_shoot() && istype(chambered?.loaded_projectile, /obj/projectile/bullet/railgun/hedp) && get_dist(user, target) <= RAILGUN_PROTOTYPE_HEDP_SAFE_DISTANCE)
+		balloon_alert(user, "too close for HEDP!")
 		return NONE
 	return ..()
 
 /obj/item/gun/railgun_prototype/handle_chamber(empty_chamber = TRUE, from_firing = TRUE, chamber_next_round = TRUE)
 	if(!from_firing)
 		return
-	if(chambered?.projectile_type == /obj/projectile/bullet/railgun/disruptor)
-		COOLDOWN_START(src, disruptor_cooldown, RAILGUN_PROTOTYPE_DISRUPTOR_COOLDOWN)
-		chambered.projectile_type = /obj/projectile/bullet/railgun // never two EMPs in a row
+	switch(chambered?.projectile_type)
+		if(/obj/projectile/bullet/railgun/ion)
+			COOLDOWN_START(src, ion_cooldown, RAILGUN_PROTOTYPE_ION_COOLDOWN)
+			chambered.projectile_type = /obj/projectile/bullet/railgun // never two EMPs in a row
+		if(/obj/projectile/bullet/railgun/iconoclast)
+			COOLDOWN_START(src, iconoclast_cooldown, RAILGUN_PROTOTYPE_ICONOCLAST_COOLDOWN)
+			chambered.projectile_type = /obj/projectile/bullet/railgun
 	start_synthesis()
 
 /// Clears the rails and starts forming the next slug, of the same kind as the last one.
@@ -123,13 +161,37 @@
 	synthesizing = TRUE
 	update_appearance()
 	playsound(src, RAILGUN_PROTOTYPE_SYNTH_SOUND, 35, TRUE)
+	QDEL_NULL(synth_bar)
+	synth_bar = show_work_bar(RAILGUN_PROTOTYPE_SYNTH_TIME)
 	addtimer(CALLBACK(src, PROC_REF(finish_synthesis)), RAILGUN_PROTOTYPE_SYNTH_TIME, TIMER_UNIQUE)
 
 /obj/item/gun/railgun_prototype/proc/finish_synthesis()
 	synthesizing = FALSE
+	finish_work_bar(synth_bar)
+	synth_bar = null
 	chambered?.newshot()
 	sip_protean_metal()
 	update_appearance()
+
+/**
+ * Shows a progress bar over the wielder for duration, and returns it.
+ *
+ * Unlike do_after, nothing the wielder does cancels it: the timer that started it decides when the work ends.
+ * Returns null if nobody with a client is holding the gun.
+ */
+/obj/item/gun/railgun_prototype/proc/show_work_bar(duration)
+	var/mob/living/holder = loc
+	if(!istype(holder) || !holder.client)
+		return null
+	var/datum/progressbar/railgun/bar = new(holder, duration, holder)
+	return QDELETED(bar) ? null : bar
+
+/// Fills and fades out a bar made by show_work_bar.
+/obj/item/gun/railgun_prototype/proc/finish_work_bar(datum/progressbar/railgun/bar)
+	if(QDELETED(bar))
+		return
+	bar.update(bar.goal)
+	bar.end_progress()
 
 /**
  * Takes RAILGUN_PROTOTYPE_METAL_PER_SLUG sheets from a protean holder's refactory.
@@ -163,7 +225,7 @@
 		return
 	reform_slug(classify_target(target, user), user)
 
-/// Alt-click: pick the slug by hand from a menu. Same one crank as a right-click. The disruptor is not on it.
+/// Alt-click: pick the slug by hand from a menu. Same one crank as a right-click. Ion and iconoclast are not on it.
 /obj/item/gun/railgun_prototype/click_alt(mob/user)
 	if(!isliving(user) || !can_reform(user))
 		return CLICK_ACTION_BLOCKING
@@ -188,26 +250,43 @@
 		return FALSE
 	return TRUE
 
-/// Spends RAILGUN_PROTOTYPE_SWITCH_TIME re-forming the waiting slug as wanted_slug.
+/**
+ * Spends RAILGUN_PROTOTYPE_SWITCH_TIME re-forming the waiting slug as wanted_slug.
+ *
+ * Runs on a timer with a progress bar, so the wielder can keep moving: right-click a target, then run.
+ */
 /obj/item/gun/railgun_prototype/proc/reform_slug(wanted_slug, mob/living/user)
 	if(chambered.projectile_type == wanted_slug && !synthesizing && chambered.loaded_projectile)
 		var/obj/projectile/bullet/railgun/same = chambered.loaded_projectile
 		balloon_alert(user, "[same.slug_name] already loaded")
 		return
 	switching = TRUE
+	pending_slug = wanted_slug
+	switch_user_ref = WEAKREF(user)
 	update_appearance()
 	playsound(src, RAILGUN_PROTOTYPE_SYNTH_SOUND, 35, TRUE)
-	if(!do_after(user, RAILGUN_PROTOTYPE_SWITCH_TIME, src, timed_action_flags = IGNORE_USER_LOC_CHANGE))
-		switching = FALSE
+	QDEL_NULL(switch_bar)
+	switch_bar = show_work_bar(RAILGUN_PROTOTYPE_SWITCH_TIME)
+	addtimer(CALLBACK(src, PROC_REF(finish_reform)), RAILGUN_PROTOTYPE_SWITCH_TIME, TIMER_UNIQUE)
+
+/// Lands the re-form started by reform_slug.
+/obj/item/gun/railgun_prototype/proc/finish_reform()
+	switching = FALSE
+	finish_work_bar(switch_bar)
+	switch_bar = null
+	var/mob/living/user = switch_user_ref?.resolve()
+	switch_user_ref = null
+	if(!pending_slug)
 		update_appearance()
 		return
-	switching = FALSE
-	chambered.projectile_type = wanted_slug
+	chambered.projectile_type = pending_slug
+	pending_slug = null
 	QDEL_NULL(chambered.loaded_projectile)
 	chambered.newshot()
 	var/obj/projectile/bullet/railgun/slug = chambered.loaded_projectile
-	to_chat(user, span_notice("A [slug.slug_name] slug materializes in the barrel."))
-	balloon_alert(user, slug.slug_name)
+	if(user && loc == user)
+		to_chat(user, span_notice("A [slug.slug_name] slug materializes in the barrel."))
+		balloon_alert(user, slug.slug_name)
 	update_appearance()
 
 /**
@@ -221,19 +300,19 @@
 	if(isliving(target))
 		return classify_living(target, user)
 	if(emp_weak(target))
-		return disruptor_or(/obj/projectile/bullet/railgun/demolition)
+		return ion_or(/obj/projectile/bullet/railgun/frangible)
 	if(ismecha(target))
 		return /obj/projectile/bullet/railgun/iridium
 	if(istype(target, /obj/vehicle))
-		return /obj/projectile/bullet/railgun/impact
+		return /obj/projectile/bullet/railgun/hedp
 	if(istype(target, /obj/machinery) || istype(target, /obj/structure))
-		return /obj/projectile/bullet/railgun/demolition
+		return /obj/projectile/bullet/railgun/frangible
 	return /obj/projectile/bullet/railgun
 
-/// Turfs: walls get impact slugs, floors defer to whatever is on them.
+/// Turfs: walls get HEDP slugs, floors defer to whatever is on them.
 /obj/item/gun/railgun_prototype/proc/classify_turf(turf/target_turf, mob/living/user)
 	if(isclosedturf(target_turf))
-		return /obj/projectile/bullet/railgun/impact
+		return /obj/projectile/bullet/railgun/hedp
 	for(var/mob/living/occupant in target_turf)
 		if(occupant.stat != DEAD)
 			return classify_living(occupant, user)
@@ -247,21 +326,34 @@
 	if(target.stat == DEAD)
 		return /obj/projectile/bullet/railgun
 	if(emp_weak(target))
-		return disruptor_or(/obj/projectile/bullet/railgun/iridium)
+		return ion_or(/obj/projectile/bullet/railgun/iridium)
+	if(wears_occult_gear(target) && allow_iconoclast && COOLDOWN_FINISHED(src, iconoclast_cooldown))
+		return /obj/projectile/bullet/railgun/iconoclast
 	if(target.mob_size >= MOB_SIZE_LARGE)
-		return /obj/projectile/bullet/railgun/impact
+		return /obj/projectile/bullet/railgun/hedp
 	if(issilicon(target))
 		return /obj/projectile/bullet/railgun/iridium
 	if(!iscarbon(target))
-		return /obj/projectile/bullet/railgun/solid // basic mobs: no limbs to wound, no armour to beat
+		return /obj/projectile/bullet/railgun/hammer // basic mobs: no limbs to wound, no armour to beat
 	var/armor = target.getarmor(user.zone_selected, BULLET)
 	if(armor >= RAILGUN_PROTOTYPE_ARMOR_HEAVY)
 		return /obj/projectile/bullet/railgun/iridium
 	if(armor <= RAILGUN_PROTOTYPE_ARMOR_LIGHT)
-		return /obj/projectile/bullet/railgun/expanding
+		return /obj/projectile/bullet/railgun/mauler
 	return /obj/projectile/bullet/railgun
 
-/// TRUE for the few things the disruptor is for: cyborgs, and the fleshmind (Bubber) and its corrupted machines.
+/// TRUE if the target is openly wearing occult regalia: cult robes, a wizard's robe or hat, or a heretic's focus.
+/// Only the outer, visible slots count, so a robe hidden under a suit does not.
+/obj/item/gun/railgun_prototype/proc/wears_occult_gear(mob/living/target)
+	if(!ishuman(target))
+		return FALSE
+	var/mob/living/carbon/human/human_target = target
+	for(var/obj/item/worn as anything in list(human_target.wear_suit, human_target.head, human_target.wear_neck))
+		if(worn && is_type_in_typecache(worn, occult_gear))
+			return TRUE
+	return FALSE
+
+/// TRUE for the few things the ion slug is for: cyborgs, and the fleshmind (Bubber) and its corrupted machines.
 /obj/item/gun/railgun_prototype/proc/emp_weak(atom/target)
 	if(iscyborg(target))
 		return TRUE
@@ -271,10 +363,10 @@
 		return TRUE
 	return FALSE
 
-/// The disruptor if it is allowed and ready, otherwise the fallback slug.
-/obj/item/gun/railgun_prototype/proc/disruptor_or(fallback)
-	if(allow_disruptor && COOLDOWN_FINISHED(src, disruptor_cooldown))
-		return /obj/projectile/bullet/railgun/disruptor
+/// The ion slug if it is allowed and ready, otherwise the fallback slug.
+/obj/item/gun/railgun_prototype/proc/ion_or(fallback)
+	if(allow_ion && COOLDOWN_FINISHED(src, ion_cooldown))
+		return /obj/projectile/bullet/railgun/ion
 	return fallback
 
 /obj/item/gun/railgun_prototype/update_overlays()
@@ -290,10 +382,33 @@
 	. += mutable_appearance(icon_file, light_state)
 	. += emissive_appearance(icon_file, light_state, src, alpha = src.alpha)
 
+/// A progress bar that fills on its own over a set time, for the XR-0's timed work. It follows the wielder around.
+/datum/progressbar/railgun
+	/// world.time when the bar started.
+	var/started_at
+
+/datum/progressbar/railgun/New(mob/User, goal_number, atom/target, starting_amount)
+	. = ..()
+	if(QDELETED(src))
+		return
+	started_at = world.time
+	START_PROCESSING(SSfastprocess, src)
+
+/datum/progressbar/railgun/Destroy()
+	STOP_PROCESSING(SSfastprocess, src)
+	return ..()
+
+/datum/progressbar/railgun/process(seconds_per_tick)
+	update(world.time - started_at)
+
+/datum/progressbar/railgun/end_progress()
+	STOP_PROCESSING(SSfastprocess, src)
+	return ..()
+
 /// The fused cartridge. It never leaves the gun and cannot be printed.
 /obj/item/ammo_casing/railgun_slug/prototype
 	name = "fused slug cartridge"
-	desc = "The slug cartridge of a prototype railgun, fused to its frame."
+	desc = "The slug cartridge of a FLUX XR-0, fused to its frame."
 	can_be_printed = FALSE
 	caseless = FALSE // it stays in the gun and forms every slug
 
@@ -312,8 +427,9 @@
 #undef RAILGUN_PROTOTYPE_SWITCH_TIME
 #undef RAILGUN_PROTOTYPE_ARMOR_HEAVY
 #undef RAILGUN_PROTOTYPE_ARMOR_LIGHT
-#undef RAILGUN_PROTOTYPE_IMPACT_SAFE_DISTANCE
-#undef RAILGUN_PROTOTYPE_DISRUPTOR_COOLDOWN
+#undef RAILGUN_PROTOTYPE_HEDP_SAFE_DISTANCE
+#undef RAILGUN_PROTOTYPE_ION_COOLDOWN
+#undef RAILGUN_PROTOTYPE_ICONOCLAST_COOLDOWN
 #undef RAILGUN_PROTOTYPE_METAL_PER_SLUG
 #undef RAILGUN_PROTOTYPE_METAL_RESERVE
 #undef RAILGUN_PROTOTYPE_SYNTH_SOUND

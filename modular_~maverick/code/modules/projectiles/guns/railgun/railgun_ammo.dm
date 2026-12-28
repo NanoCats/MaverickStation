@@ -1,7 +1,7 @@
-// Railgun slugs, shared by the standard railgun and the prototype.
+// FLUX 20mm railgun slugs, shared by the FLUX Linear and the FLUX XR-0.
 //
-// Every slug is hitscan with a teal trail. The standard railgun only ever fires the lethal slug.
-// The exotic slugs are formed by the prototype's targeting computer and nothing else makes them.
+// Every slug is hitscan with a teal trail. The Linear only ever fires the tungsten slug.
+// The exotic slugs are formed by the XR-0's targeting computer and nothing else makes them.
 
 /// Teal from the rail lights, used for tracers and muzzle flash.
 #define RAILGUN_TEAL "#3ff5dc"
@@ -11,8 +11,8 @@
 #define RAILGUN_AMMO_ICON 'modular_~maverick/icons/obj/weapons/guns/railgun_ammo.dmi'
 
 /obj/item/ammo_casing/railgun_slug
-	name = "railgun slug"
-	desc = "A slug of dense alloy, shaped to ride the rails of a railgun."
+	name = "20mm railgun slug"
+	desc = "A 20mm tungsten slug, shaped to ride the rails of a FLUX railgun."
 	icon = RAILGUN_AMMO_ICON
 	icon_state = "railgun_slug"
 	caliber = CALIBER_RAILGUN
@@ -28,8 +28,8 @@
 		AddElement(/datum/element/caseless)
 
 /obj/item/ammo_box/magazine/railgun
-	name = "railgun magazine"
-	desc = "A short magazine that holds one railgun slug. Railguns are reloaded one magazine per shot."
+	name = "FLUX Linear magazine"
+	desc = "A short magazine that holds one 20mm railgun slug. The FLUX Linear is reloaded one magazine per shot."
 	icon = RAILGUN_AMMO_ICON
 	icon_state = "railgun_mag"
 	w_class = WEIGHT_CLASS_TINY
@@ -41,8 +41,8 @@
 	start_empty = TRUE
 
 /obj/item/ammo_box/railgun
-	name = "ammo box (railgun slugs)"
-	desc = "A small box of railgun slugs."
+	name = "ammo box (20mm railgun slugs)"
+	desc = "A small box of 20mm tungsten railgun slugs."
 	icon = RAILGUN_AMMO_ICON
 	icon_state = "railgun_slug_box"
 	w_class = WEIGHT_CLASS_SMALL
@@ -52,8 +52,8 @@
 
 // Projectiles
 
-/// The lethal slug. A dense tungsten slug that bursts on impact: it wounds, and it can take off a limb
-/// that is already badly hurt, but it cannot kill a healthy person in one hit.
+/// Tungsten. The standard kinetic slug, and the only one the Linear fires. A dense tungsten slug that bursts on impact:
+/// it wounds, and it can take off a limb that is already badly hurt, but it cannot kill a healthy person in one hit.
 /obj/projectile/bullet/railgun
 	name = "tungsten slug"
 	icon_state = null
@@ -88,45 +88,56 @@
 	new /obj/effect/temp_visual/explosion/fast(hit_turf)
 	playsound(hit_turf, 'sound/effects/explosion/explosion2.ogg', 40, TRUE, -2)
 
-/// Prototype only. A plain solid slug for basic mobs and other creatures that have no limbs to wound and no
-/// armour worth the name: all of its weight goes into damage.
-/obj/projectile/bullet/railgun/solid
-	name = "solid slug"
-	damage = 65
+/// XR-0 only. Hammer: a heavy kinetic slug for simple and basic mobs, the creatures that have no limbs to wound
+/// and no armour to beat. It hits them half again as hard; against anyone else it is a plain heavy slug.
+/obj/projectile/bullet/railgun/hammer
+	name = "hammer slug"
+	damage = 55
 	armour_penetration = 10
 	wound_bonus = CANT_WOUND
 	exposed_wound_bonus = 0
 	dismemberment = 0
-	slug_name = "solid"
+	slug_name = "hammer"
 	burst_on_hit = FALSE
+	/// Damage multiplier against simple and basic mobs.
+	var/creature_multiplier = 1.5
 
-/// Prototype only. Bursts into fragments in soft tissue. Brutal on anyone without armour, poor against it
-/// (armour counts double, like a hollow point).
-/obj/projectile/bullet/railgun/expanding
-	name = "expanding slug"
+/obj/projectile/bullet/railgun/hammer/prehit_pierce(atom/target)
+	. = ..()
+	if(isliving(target) && !iscarbon(target) && !issilicon(target))
+		damage = initial(damage) * creature_multiplier
+
+/// XR-0 only. Mauler: the hollow point analogue. It mushrooms in soft tissue, so it wounds far more often,
+/// but armour counts double against it.
+/obj/projectile/bullet/railgun/mauler
+	name = "mauler slug"
 	damage = 70
 	armour_penetration = 0
 	weak_against_armour = TRUE
 	wound_bonus = 25
 	exposed_wound_bonus = 25
 	dismemberment = 35
-	slug_name = "expanding"
+	slug_name = "mauler"
 
-/// Prototype only. An iridium alloy penetrator for armoured crew, silicons and exosuits.
+/// XR-0 only. Iridium-alloy piercing: an armour piercer for armoured crew, silicons and exosuits.
+/// It keeps going after the first body and can hit one more behind it.
 /obj/projectile/bullet/railgun/iridium
-	name = "iridium alloy slug"
+	name = "iridium-alloy piercing slug"
 	damage = 50
 	armour_penetration = 70
 	wound_bonus = 0
 	exposed_wound_bonus = 0
 	dismemberment = 0
 	demolition_mod = 3
-	slug_name = "iridium alloy"
+	projectile_piercing = PASSMOB
+	max_pierces = 1
+	slug_name = "iridium-alloy piercing"
 	burst_on_hit = FALSE
 
-/// Prototype only. A blunt breaching slug for doors, windows, machines and structures. Weak against people.
-/obj/projectile/bullet/railgun/demolition
-	name = "demolition slug"
+/// XR-0 only. Frangible: a breaching slug that shatters on hard surfaces. Opens walls, doors, windows and
+/// machines; weak against people.
+/obj/projectile/bullet/railgun/frangible
+	name = "frangible slug"
 	damage = 15
 	armour_penetration = 0
 	wound_bonus = 0
@@ -134,22 +145,37 @@
 	dismemberment = 0
 	demolition_mod = 200 // 3000 damage to objects: one shot opens an airlock
 	hitsound = 'sound/items/weapons/sonic_jackhammer.ogg'
-	slug_name = "demolition"
+	slug_name = "frangible"
 
-/// Prototype only, and kept rare: the targeting computer only forms one for a cyborg or for something with
-/// a real weakness to EMP (the fleshmind's wireweed, its machines and its mobs), and then not again for a
-/// while (see the prototype). A light EMP on the target alone, with no spread.
-/obj/projectile/bullet/railgun/disruptor
-	name = "disruptor slug"
+/// XR-0 only. HEDP: high explosive, dual purpose. Impact damage plus a small blast, for megafauna, vehicles,
+/// walls and clustered targets. The blast spares no one, so the gun will not fire it point blank.
+/obj/projectile/bullet/railgun/hedp
+	name = "HEDP slug"
+	damage = 50
+	armour_penetration = 30
+	dismemberment = 30
+	demolition_mod = 4
+	slug_name = "HEDP"
+	burst_on_hit = FALSE
+
+/obj/projectile/bullet/railgun/hedp/on_hit(atom/target, blocked = 0, pierce_hit)
+	. = ..()
+	explosion(target, devastation_range = -1, heavy_impact_range = -1, light_impact_range = 1, flame_range = 0, flash_range = 1, adminlog = FALSE, explosion_cause = src)
+
+/// XR-0 only, and kept rare: the targeting computer only forms one for a cyborg or for something with a real
+/// weakness to EMP (the fleshmind's wireweed, its machines and its mobs), and then not again for a while
+/// (see the XR-0). A light EMP on the target alone, with no spread.
+/obj/projectile/bullet/railgun/ion
+	name = "ion slug"
 	damage = 20
 	armour_penetration = 30
 	wound_bonus = 0
 	exposed_wound_bonus = 0
 	dismemberment = 0
-	slug_name = "disruptor"
+	slug_name = "ion"
 	burst_on_hit = FALSE
 
-/obj/projectile/bullet/railgun/disruptor/on_hit(atom/target, blocked = 0, pierce_hit)
+/obj/projectile/bullet/railgun/ion/on_hit(atom/target, blocked = 0, pierce_hit)
 	. = ..()
 	if(QDELETED(target))
 		return
@@ -157,19 +183,51 @@
 	log_combat(firer, target, "hit with an EMP", src)
 	target.emp_act(EMP_LIGHT)
 
-/// Prototype only. An explosive slug for vehicles, walls and very large creatures. The blast spares no one.
-/obj/projectile/bullet/railgun/impact
-	name = "impact slug"
-	damage = 50
+/// XR-0 only, with its own cooldown (see the XR-0). Iconoclast: a slug etched with anathema runes. Whoever it
+/// hits cannot cast magic for a short while, as if they had a null rod pressed to them.
+/obj/projectile/bullet/railgun/iconoclast
+	name = "iconoclast slug"
+	damage = 40
 	armour_penetration = 30
-	dismemberment = 30
-	demolition_mod = 4
-	slug_name = "impact"
+	wound_bonus = 0
+	exposed_wound_bonus = 0
+	dismemberment = 0
+	slug_name = "iconoclast"
 	burst_on_hit = FALSE
 
-/obj/projectile/bullet/railgun/impact/on_hit(atom/target, blocked = 0, pierce_hit)
+/obj/projectile/bullet/railgun/iconoclast/on_hit(atom/target, blocked = 0, pierce_hit)
 	. = ..()
-	explosion(target, devastation_range = -1, heavy_impact_range = -1, light_impact_range = 1, flame_range = 0, flash_range = 1, adminlog = FALSE, explosion_cause = src)
+	if(!isliving(target) || QDELETED(target))
+		return
+	var/mob/living/victim = target
+	log_combat(firer, victim, "suppressed the magic of", src)
+	victim.apply_status_effect(/datum/status_effect/iconoclast)
+
+/// Applied by the iconoclast slug. Blocks every kind of spellcasting that respects antimagic, for a short while.
+/// It only stops the target casting: it does not shield them from anyone else's magic.
+/datum/status_effect/iconoclast
+	id = "iconoclast"
+	status_type = STATUS_EFFECT_REFRESH
+	duration = 15 SECONDS
+	alert_type = null
+
+/datum/status_effect/iconoclast/on_apply()
+	RegisterSignal(owner, COMSIG_MOB_RESTRICT_MAGIC, PROC_REF(block_casting))
+	to_chat(owner, span_userdanger("Something cold and grey settles over you. Your magic will not answer!"))
+	owner.add_filter("iconoclast", 3, list("type" = "outline", "color" = "#9a9a9a", "size" = 1))
+	return TRUE
+
+/datum/status_effect/iconoclast/on_remove()
+	UnregisterSignal(owner, COMSIG_MOB_RESTRICT_MAGIC)
+	owner.remove_filter("iconoclast")
+	to_chat(owner, span_notice("The grey weight lifts. Your magic answers again."))
+
+/datum/status_effect/iconoclast/get_examine_text(mob/examiner)
+	return span_warning("[owner.p_They()] [owner.p_are()] wrapped in a dull grey haze.")
+
+/datum/status_effect/iconoclast/proc/block_casting(mob/source, magic_flags)
+	SIGNAL_HANDLER
+	return COMPONENT_MAGIC_BLOCKED
 
 #undef RAILGUN_TEAL
 #undef CALIBER_RAILGUN
