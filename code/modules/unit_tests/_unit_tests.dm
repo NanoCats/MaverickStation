@@ -383,6 +383,7 @@
 #include "~maverick\declutter_quirk_items.dm"
 #include "~maverick\default_language.dm"
 #include "~maverick\elephant_probes.dm"
+#include "~maverick\guncase_lock.dm"
 #include "~maverick\gunset_catalog.dm"
 #include "~maverick\lazy_template_atmos.dm"
 #include "~maverick\loadout_icons.dm"
