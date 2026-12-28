@@ -181,6 +181,11 @@ img { image-rendering: pixelated; border: none; }
 .paint_status { height: 10px; flex: 0 0 10px; line-height: 10px; color: #404040; font-size: 8px; white-space: nowrap; overflow: hidden; }
 
 /* ---------------------------------------------------------------- taskbar */
+/* Build version, like the watermark on a test copy of an operating system */
+#build_tag {
+	position: absolute; right: 4px; bottom: 19px; color: #fff; opacity: 0.8; text-shadow: 1px 1px 0 #000;
+	pointer-events: none; white-space: nowrap; z-index: 1;
+}
 #taskbar {
 	position: absolute; left: 0; right: 0; bottom: 0; height: 16px; background: #dcdcdc;
 	box-shadow: inset 0 1px 0 #fff, 0 -1px 0 #dcdcdc; display: flex; align-items: center; gap: 2px; padding: 0 2px;

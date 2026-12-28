@@ -1,7 +1,5 @@
 /// Oldest age the window offers. Answers above MAVERICK_AGE_GATE_MAXIMUM_AGE (config) are banned as implausible.
 #define AGE_GATE_MAX_AGE 120
-/// The privacy policy shown in the welcome window.
-#define PRIVACY_POLICY_FILE "config/maverick/privacy_policy.txt"
 
 /// The welcome window: privacy policy plus, if still needed, the date of birth. One per player, reopens itself until answered.
 /datum/age_gate_prompt
@@ -43,7 +41,7 @@
 /datum/age_gate_prompt/ui_static_data(mob/user)
 	// The window works out the age against the server's date so the date of birth never leaves the client.
 	return list(
-		"policy_text" = privacy_policy_text(),
+		"policy_text" = privacy_policy_text() || "The privacy policy file is missing. Please tell an admin.",
 		"current_year" = text2num(time2text(world.realtime, "YYYY")),
 		"current_month" = text2num(time2text(world.realtime, "MM")),
 		"current_day" = text2num(time2text(world.realtime, "DD")),
@@ -60,8 +58,8 @@
 	if(!ask_age)
 		answered = TRUE
 		ui.close()
-		SSage_gate.record_policy(player)
-		to_chat(player, span_notice("Thanks. Welcome back."))
+		if(SSage_gate.record_policy(player))
+			to_chat(player, span_notice("Thanks. Welcome back."))
 		return TRUE
 
 	var/age = text2num(params["age"])
@@ -83,14 +81,15 @@
 	INVOKE_ASYNC(SSage_gate, TYPE_PROC_REF(/datum/controller/subsystem/age_gate, open_prompt), player)
 
 /// Reads the privacy policy and fills in the numbers that come from config, so the text cannot drift from what the server does.
+/// Returns null when the file is missing or blank.
 /proc/privacy_policy_text()
-	var/text = file2text(PRIVACY_POLICY_FILE)
-	if(!text)
-		return "The privacy policy file is missing. Please tell an admin."
+	var/path = SSage_gate.policy_file || "[global.config.directory]/maverick/privacy_policy.txt"
+	var/text = fexists(path) ? file2text(path) : null
+	if(!text || !length(trimtext(text)))
+		return null
 	text = replacetext(text, "%POLICY_VERSION%", "[CONFIG_GET(number/maverick_privacy_policy_version)]")
 	text = replacetext(text, "%MINIMUM_AGE%", "[CONFIG_GET(number/maverick_age_gate_minimum_age)]")
 	text = replacetext(text, "%LOG_RETENTION_DAYS%", "[CONFIG_GET(number/maverick_log_retention_days)]")
 	return text
 
 #undef AGE_GATE_MAX_AGE
-#undef PRIVACY_POLICY_FILE
