@@ -7,6 +7,10 @@
 	var/cuff_resist_multiplier = 3
 	var/gun_spread_penalty = 12
 	var/is_interacting = FALSE
+	// MAVERICK EDIT BEGIN - Only the fumble's own interact call gets through, not a second click while fumbling
+	/// The machine the fumble is opening right now, which skips the delay
+	var/datum/weakref/passing_machine
+	// MAVERICK EDIT END
 	var/obj/item/tracked_cuffs = null
 
 /datum/component/ball_mittens_fumble/Initialize()
@@ -114,8 +118,12 @@
 /// Handles machinery interaction delay via COMSIG_MOB_MACHINERY_INTERACT.
 /datum/component/ball_mittens_fumble/proc/on_machinery_interact(mob/living/wearer, obj/machinery/machine)
 	SIGNAL_HANDLER
-	if(is_interacting)
+	// MAVERICK EDIT BEGIN - A second click while fumbling used to skip the delay and open a second menu
+	if(passing_machine?.resolve() == machine)
 		return
+	if(is_interacting)
+		return COMPONENT_BLOCK_MACHINERY_INTERACT
+	// MAVERICK EDIT END
 	// Simple toggle/single-action machines trivial to operate with a paw - bypass delay
 	var/static/list/paw_passthrough = typecacheof(list(
 		/obj/machinery/button,
@@ -142,7 +150,7 @@
 			wearer.throw_mode_off(THROW_MODE_TOGGLE)
 			return COMSIG_MOB_CANCEL_CLICKON
 		if(prob(5))
-			to_chat(wearer, span_purple("You try to grip the [held] with your [get_hand_descriptor(wearer)] to throw it, but it clatters noisily to the floor instead."))
+			to_chat(wearer, span_purple("You try to grip [held] with your [get_hand_descriptor(wearer)] to throw it, but it clatters noisily to the floor instead.")) // MAVERICK EDIT - No doubled "the"
 			playsound(wearer, 'modular_skyrat/modules/modular_items/lewd_items/sounds/latex.ogg', 30, TRUE)
 			wearer.dropItemToGround(held)
 			wearer.throw_mode_off(THROW_MODE_TOGGLE)
@@ -269,7 +277,11 @@
 	if(QDELETED(src) || QDELETED(wearer) || QDELETED(machine) || get_dist(wearer, machine) > 1)
 		is_interacting = FALSE
 		return
+	// MAVERICK EDIT BEGIN - Let only this call through the signal handler
+	passing_machine = WEAKREF(machine)
 	machine.interact(wearer)
+	passing_machine = null
+	// MAVERICK EDIT END
 	is_interacting = FALSE
 
 // ============================================================
@@ -354,7 +366,7 @@
 	if(slot != ITEM_SLOT_GLOVES)
 		return
 	if(is_paw_skin)
-		to_chat(user, span_purple("The [src] seal around your hands. You pull at them and find it completely impossible to remove them..."))
+		to_chat(user, span_purple("\The [src] seal around your hands. You pull at them and find it completely impossible to remove them...")) // MAVERICK EDIT - No doubled "the"
 	else
 		to_chat(user, span_purple("Your hands sink into [src]. Soft, round, and not particularly good at anything. As soon as you put them on, you hear them self inflate. Oh shit..."))
 	RegisterSignal(src, COMSIG_OBJ_RESKIN, PROC_REF(on_reskin))

@@ -473,6 +473,14 @@
 	if(pda && !istype(pda)) //we found something but it isn't a PDA, check if it's inside it instead.
 		pda = locate() in pda
 
+	// MAVERICK EDIT BEGIN - A loadout belt or suit storage item moves the job PDA into the bag, so look there too
+	if(!istype(pda))
+		for(var/obj/item/modular_computer/pda/carried in equipped.get_all_contents())
+			if(!istype(carried, /obj/item/modular_computer/pda/synth))
+				pda = carried
+				break
+	// MAVERICK EDIT END
+
 	if(!istype(pda)) //We couldn't find a PDA at all.
 		stack_trace("pda_slot was set but we couldn't find a PDA!")
 		return

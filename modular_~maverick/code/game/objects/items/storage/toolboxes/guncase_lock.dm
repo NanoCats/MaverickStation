@@ -174,3 +174,13 @@
 		balloon_alert(user, "it's locked!")
 		return CLICK_ACTION_BLOCKING
 	return ..()
+
+// A keyed case follows its owner's rename, the same way their ID and PDA do. Some names land after the
+// loadout has already stamped the case: the clown's and mime's stage names, the Nameless quirk, a midround
+// traitor's alias. Without this the case stayed keyed to the old name, the ID now carried the new one, and
+// a case with no access of its own then had nobody at all who could open it.
+/mob/replace_identification_name(oldname, newname)
+	. = ..()
+	for(var/obj/item/storage/toolbox/guncase/carried_case in get_all_contents())
+		if(carried_case.keyed_to && carried_case.keyed_to == oldname)
+			carried_case.keyed_to = newname
