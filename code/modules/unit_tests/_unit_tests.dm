@@ -386,6 +386,7 @@
 #include "~maverick\lazy_template_atmos.dm"
 #include "~maverick\loadout_uniforms.dm"
 #include "~maverick\marked_cargo_bays.dm"
+#include "~maverick\loadout_icons.dm"
 #include "~maverick\maxtac.dm"
 #include "~maverick\mob_rename_case_key.dm"
 #include "~maverick\mod_gags.dm"
