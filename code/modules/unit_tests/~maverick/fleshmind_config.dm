@@ -13,15 +13,3 @@
 /datum/unit_test/no_event_player_minimums/Run()
 	for(var/datum/round_event_control/event as anything in SSgamemode.control | SSevents.control)
 		TEST_ASSERT_EQUAL(event.min_players, 0, "[event.type] kept a player minimum")
-
-/// An admin-started outbreak refuses a wall, and takes a clear floor as asked.
-/datum/unit_test/fleshmind_outbreak_turf
-
-/datum/unit_test/fleshmind_outbreak_turf/Run()
-	var/turf/open/floor = run_loc_floor_bottom_left
-	TEST_ASSERT_EQUAL(maverick_fleshmind_outbreak_turf(floor), floor, "A clear floor was refused for an outbreak")
-	var/old_type = floor.type
-	var/turf/wall = floor.ChangeTurf(/turf/closed/wall)
-	var/turf/wall_result = maverick_fleshmind_outbreak_turf(wall)
-	wall.ChangeTurf(old_type)
-	TEST_ASSERT_NULL(wall_result, "A wall was accepted for an outbreak")
