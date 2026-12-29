@@ -141,10 +141,12 @@
 /datum/unit_test/amas_pve_wizard_downed_target
 
 /datum/unit_test/amas_pve_wizard_downed_target/Run()
-	var/mob/living/carbon/human/pve_wizard/wizard = allocate(/mob/living/carbon/human/pve_wizard, run_loc_floor_bottom_left)
+	// The middle of the room: other wizard tests check the corner floor for staffs left behind
+	var/turf/middle = locate(run_loc_floor_bottom_left.x + 2, run_loc_floor_bottom_left.y + 2, run_loc_floor_bottom_left.z)
+	var/mob/living/carbon/human/pve_wizard/wizard = allocate(/mob/living/carbon/human/pve_wizard, middle)
 	var/datum/amas_brain/pve/wizard/brain = GLOB.amas_pve_brains[wizard]
 	brain.paused = TRUE
-	var/turf/officer_spot = locate(run_loc_floor_bottom_left.x + 3, run_loc_floor_bottom_left.y, run_loc_floor_bottom_left.z)
+	var/turf/officer_spot = locate(middle.x + 2, middle.y, middle.z)
 	var/mob/living/carbon/human/consistent/officer = allocate(/mob/living/carbon/human/consistent, officer_spot)
 	brain.mark_foe(officer)
 	officer.apply_damage(officer.maxHealth * 1.3, BRUTE)
@@ -161,7 +163,7 @@
 		TEST_ASSERT_EQUAL(brain.current_task, finish, "The foe scan broke off the finisher on scan [i] (task: [brain.current_task?.type]).")
 
 	// Someone armed on their feet comes first
-	var/turf/attacker_spot = locate(run_loc_floor_bottom_left.x, run_loc_floor_bottom_left.y + 4, run_loc_floor_bottom_left.z)
+	var/turf/attacker_spot = locate(middle.x - 2, middle.y + 2, middle.z)
 	var/mob/living/carbon/human/consistent/attacker = allocate(/mob/living/carbon/human/consistent, attacker_spot)
 	brain.mark_foe(attacker)
 	brain.next_foe_scan = 0
@@ -176,3 +178,5 @@
 	officer.fully_heal()
 	TEST_ASSERT(!again.still_needed(), "The wizard keeps finishing off an officer who got back up.")
 	qdel(again)
+	for(var/obj/item/thing in middle)
+		TEST_ASSERT(!istype(thing, /obj/item/gun/magic) && !istype(thing, /obj/item/mjollnir), "The wizard dropped [thing] during the test.")
