@@ -14,6 +14,34 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-13 starting-id-in-pda ID card starts inside the PDA
+Done: after a job spawns (roundstart and late join), the ID card moves into the person's PDA and the PDA is worn in the ID slot. It finds the PDA wherever the job put it (belt, pocket, hands or bag) and skips synth brain PDAs. No PDA, or a wallet already in the ID slot, leaves the card alone. If the PDA cannot be worn, the card goes back in the ID slot. Config switch `MAVERICK_ID_IN_PDA`, on by default.
+Checked: unit test `starting_id_in_pda` covers a belt PDA, a PDA in the bag, a prisoner with no PDA, and a second run. Ticked file enforcement passes.
+Not checked: not seen in game. Jobs that spawn odd PDAs (synth internal computers, loadout PDAs) only reasoned about.
+Decisions: the card is put in quietly (no insert sound), so a full arrivals shuttle does not click at once. A PDA still in the bag is taken out and worn.
+Waiting on: leadership playtest.
+Next: the gear spawn location options she asked to fill out are a separate backlog item.
+
+## 2026-12-13 gunset-lock-protean-hud (#128) and bimbo-extras (#129) run-1 playtest fixes outside AMAS
+Done: #128: emags break the lock on every locking gun case, and wear plus a broken lock now show on examine from the shared guncase lock (the signature case copy of those lines is gone). The protean suit core reports a real cell state so the finer charge bar draws. #129, on top of #89: Makeover action (GAGS menu on any recolourable item in reach), pink onset glow, own confusion icon, Bimbo PDA theme with a heart background.
+Checked: unit tests `guncase_lock` and `bimbo_extras` written; tgui built locally and the theme compiles. DM compile and tests left to CI (no BYOND in the container).
+Not checked: nothing seen in game. The protean bar and the glow need eyes.
+Decisions: emag works on signature cases too. The Bimbo theme is open to everyone like Bird and is applied automatically on the reality overwrite. Makeover starts from the item's current colours. Confusion sprite is a placeholder (generator in `tools/maverick_icons/bimbo_confused.py`).
+Waiting on: leadership playtest in the next batch; #129 merges after #89.
+Next: none planned.
+## 2026-12-13 declutter-spawn (#137) Case choices also case held items and weapons
+Done: with "Move job to case" or "Move job and quirk items to case", after the job spawns, whatever the job put in your hands and any gun or melee weapon on your belt slot, suit storage or pockets go in the job gear case. Bag contents stay. Air tanks, stuck items, the case itself and anything holding a pet stay put.
+Checked: unit test job_case_held_and_weapons. Enforcement checks pass.
+Not checked: in game, including how security feels starting with the sidearm cased.
+Decisions: weapons inside a belt (a sec belt's baton) stay in the belt; only weapons worn directly in a slot move.
+Next: none.
+## 2026-12-13 declutter-spawn "Move job and quirk items to case"
+Done: new loadout placement choice that works like "Move job to case" and also puts the items quirks hand out at spawn (surgical mask, pill bottles, pins, dog tags and so on) into the same job gear case. Prescription glasses and anything with a pet inside stay where the quirk puts them. Stacks on #117 (job-gear-case).
+Checked: unit test declutter_quirk_items. CI is the compile check.
+Not checked: a real roundstart and latejoin spawn with the choice picked.
+Decisions: an extra choice in the existing dropdown rather than a separate toggle, so it needs no new preferences UI. Glasses for Nearsighted stay on the face.
+Waiting on: #117 merging first, then leadership playtest.
+Next: none.
 ## 2026-12-13 lone-op-respawn-fixes Run 4 fixes: nukie base atmos, held item runtime, respawn after round end, stale species config
 Done: lazy templates (the nuke ops base) now set up turf air before the machines and mobs on them, and hold new atmos machines until the template is built, which stops the burst of null air runtimes when the base loads. Mobs that lose their AI controller no longer runtime in the held item element. Respawn says "Sorry, the round is over! Maybe next time." once the round has ended. Teshari, Vox, Shadekin and Cursekin are commented out of ROUNDSTART_RACES, since Angle Grinder cuts them.
 Checked: unit tests `lazy_template_atmos_hold` and `protean_nukie_suit` pass in CI. The protean test equips the full lone op kit (minus uplink, implants and base load) and the suit comes out switched on, sealed, nukie skin, with the jetpack. So the run 4 suit failure did not reproduce in tests.
@@ -21,7 +49,6 @@ Not checked: a real protean lone op spawn in game. If the suit still fails there
 Decisions: the config cleanup for MAVERICK_SPECIES_DISABLED lines that name cut species belongs on #88, so it is not here.
 Waiting on: playtest. Whether a lone op should load the player's own character instead of TG's random body and name.
 Next: none.
-
 ## 2026-12-13 run 5 follow-ups (#131, #129, #133) Protean nukie visor and pins, Makeover, holodeck runtime
 Done: #131: set_up_parts() makes new suit parts, so modules that draw on parts (the nuke ops visor) are hooked to the new parts after every rebuild (module_overlay_rebind.dm). A protean taking in a suit pins the same modules again, including the suit's default pins (protean_modsuit_pins.dm). #129: the Makeover button recolors every GAGS item you carry in one press, no color menu, and paints a GAGS MODsuit. The reality overwrite turns every PDA you carry pink, not only ones registered to you. #133: the holodeck console's Destroy left the holodeck area a power list of one entry (list(7)), which is the areas.dm:550 "list index out of bounds"; the area gets a proper list again.
 Checked: ticked file enforcement. Compile and tests in CI, including new asserts for the visor overlay and pins and a Makeover test.
@@ -40,7 +67,6 @@ Done: with ALLOW_RESPAWN 2, an admin who picks a character they already played t
 Checked: ticked file enforcement. Compile in CI.
 Not checked: no unit test (the prompt is a tgui alert). Not seen in game.
 Decisions: R_ADMIN is the right needed, matching the respawn wait bypass.
-Waiting on: leadership playtest.
 ## 2026-12-13 copy-status-panel Copy Status verb
 Done: OOC verb "Copy Status" opens a window with the Status tab as plain text in a read-only box, so it can be selected and copied without the panel's refresh clearing the selection.
 Checked: unit test copy_status_text covers link labels and same_line joins. CI is the compile check.
