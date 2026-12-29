@@ -10,8 +10,9 @@
 #define RAILGUN_PROTOTYPE_HEDP_SAFE_DISTANCE 2
 /// Refactory metal (in sheets) a protean wielder gives up for each slug, when she has it to spare.
 #define RAILGUN_PROTOTYPE_METAL_PER_SLUG 0.25
-/// The gun only takes metal while the refactory holds more than this, so it never starves her.
-#define RAILGUN_PROTOTYPE_METAL_RESERVE 3
+/// A protean starves at or below this much refactory metal (PROTEAN_STOMACH_FALTERING in the protean stomach code).
+/// The gun never fires while its wielder is starving, and never takes metal that would leave them starving.
+#define RAILGUN_PROTOTYPE_STARVING 0.5
 /// Sound played as a slug forms in the rails.
 #define RAILGUN_PROTOTYPE_SYNTH_SOUND 'sound/items/modsuit/loader_charge.ogg'
 /// Maker mark, in the same style as the manufacturer strings in manufacturer_strings.dm.
@@ -148,13 +149,23 @@
 		synth_timer = null
 		QDEL_NULL(synth_bar)
 	if(switching)
-		deltimer(switch_timer)
-		switch_timer = null
-		QDEL_NULL(switch_bar)
-		switching = FALSE
-		pending_slug = null
-		switch_user_ref = null
+		cancel_reform()
 	update_appearance()
+
+/// Calls off a re-form in progress. Nothing is formed and no metal is taken. If the chamber is empty (the re-form had
+/// taken over from the forming after a shot), the gun goes back to forming its last slug when a protean holds it.
+/obj/item/gun/railgun_prototype/proc/cancel_reform()
+	if(switch_timer)
+		deltimer(switch_timer)
+	switch_timer = null
+	QDEL_NULL(switch_bar)
+	switching = FALSE
+	pending_slug = null
+	switch_user_ref = null
+	if(!chambered?.loaded_projectile)
+		synthesizing = TRUE
+		if(held_by_protean())
+			start_synthesis()
 
 /obj/item/gun/railgun_prototype/fire_sounds()
 	. = ..()
@@ -185,15 +196,21 @@
 
 /obj/item/gun/railgun_prototype/examine_more(mob/user)
 	. = ..()
-	. += "An experimental Flux Arms Division prototype, built for Aeri Consultations and Services. The slug cartridge is fused to the frame, and the rails spin each slug out of it and of the wielder. A protean powers it from their own body, the way they power a MODsuit, and feeds it material: the nanite link only answers to proteans, and one with mass to spare will feel the gun sip a little of it."
+	. += "An experimental Flux Arms Division prototype, built for Aeri Consultations and Services. The slug cartridge is fused to the frame, and the rails spin each slug out of it and of the wielder. A protean powers it from their own body, the way they power a MODsuit, and feeds it material: the nanite link only answers to proteans, and every slug comes out of their own mass. A starving protean gets nothing out of it."
 	. += "Its targeting computer knows eight slugs, and the more complicated ones take longer to form. Tungsten for people in ordinary armour, mauler for the unarmoured, iridium-alloy piercing for heavy armour, silicons and exosuits, hammer for creatures, frangible for doors, windows and machines, and HEDP for vehicles, walls and anything huge. It saves its rare ion slug for cyborgs and the things that truly fear an EMP, and reaches for its iconoclast slug when it sees occult regalia."
 
 /obj/item/gun/railgun_prototype/can_shoot()
-	return !synthesizing && !switching && !isnull(chambered?.loaded_projectile)
+	return !synthesizing && !switching && !isnull(chambered?.loaded_projectile) && !wielder_starving()
 
 /obj/item/gun/railgun_prototype/shoot_with_empty_chamber(mob/living/user)
 	if(!held_by_protean())
 		return ..() // just a dry click, as if it were out of ammo
+	if(wielder_starving())
+		balloon_alert(user, "starving!")
+		return
+	if(synthesizing && !switching && !synth_timer)
+		start_synthesis() // waiting on metal: try again now
+		return
 	if(switching)
 		balloon_alert(user, "re-forming slug!")
 		return
@@ -221,13 +238,16 @@
 /**
  * Clears the rails and starts forming the next slug, of the same kind as the last one.
  *
- * Only runs while a protean holds the gun. Otherwise the rails wait, and update_nanite_link() starts them
- * when one picks it up.
+ * Only runs while a protean holds the gun and can pay for the slug without starving. Otherwise the rails wait:
+ * update_nanite_link() starts them when a protean picks the gun up, and pulling the trigger tries again after feeding.
  */
 /obj/item/gun/railgun_prototype/proc/start_synthesis()
 	synthesizing = TRUE
 	update_appearance()
-	if(!held_by_protean())
+	if(switching || synth_timer || !held_by_protean())
+		return // one job at a time: a re-form in progress forms the next slug itself
+	if(!can_afford(chambered.projectile_type))
+		tell_short_on_metal()
 		return
 	var/duration = form_time_of(chambered.projectile_type)
 	playsound(src, RAILGUN_PROTOTYPE_SYNTH_SOUND, 35, TRUE)
@@ -237,12 +257,29 @@
 
 /obj/item/gun/railgun_prototype/proc/finish_synthesis()
 	synth_timer = null
-	synthesizing = FALSE
 	finish_work_bar(synth_bar)
 	synth_bar = null
-	chambered?.newshot()
-	sip_protean_metal()
+	if(!synthesizing || switching)
+		return // superseded: a re-form took over this job
+	if(!held_by_protean())
+		return // still waiting; update_nanite_link() starts it again
+	if(!form_waiting_slug())
+		tell_short_on_metal()
+		update_appearance()
+		return // still waiting; the trigger tries again
+	synthesizing = FALSE
 	update_appearance()
+
+/// Puts a slug of the chamber's current type in the rails and charges the wielder for it, once.
+/// Returns TRUE if it made one. Makes nothing, and charges nothing, if the wielder cannot pay.
+/obj/item/gun/railgun_prototype/proc/form_waiting_slug()
+	if(!chambered || chambered.loaded_projectile || !can_afford(chambered.projectile_type))
+		return FALSE
+	chambered.newshot()
+	if(!chambered.loaded_projectile)
+		return FALSE
+	pay_for(chambered.projectile_type)
+	return TRUE
 
 /**
  * Shows a progress bar over the wielder for duration, and returns it.
@@ -264,23 +301,42 @@
 	bar.update(bar.goal)
 	bar.end_progress()
 
-/**
- * Takes RAILGUN_PROTOTYPE_METAL_PER_SLUG sheets from a protean holder's refactory.
- *
- * Never blocks a shot: at or below RAILGUN_PROTOTYPE_METAL_RESERVE the slug is free.
- */
-/obj/item/gun/railgun_prototype/proc/sip_protean_metal()
-	if(!is_species(loc, /datum/species/protean))
-		return
+/// Refactory metal (in sheets) one slug of slug_type costs.
+/obj/item/gun/railgun_prototype/proc/slug_cost(slug_type)
+	var/obj/projectile/bullet/railgun/slug = slug_type
+	return RAILGUN_PROTOTYPE_METAL_PER_SLUG * (slug ? initial(slug.metal_multiplier) : 1)
+
+/// The refactory of the protean holding the gun, or null if there is none.
+/obj/item/gun/railgun_prototype/proc/wielder_refactory()
+	if(!held_by_protean())
+		return null
 	var/mob/living/carbon/human/protean = loc
 	var/obj/item/organ/stomach/protean/refactory = protean.get_organ_slot(ORGAN_SLOT_STOMACH)
-	if(!istype(refactory))
-		return
-	var/obj/projectile/bullet/railgun/slug = chambered?.projectile_type
-	var/cost = RAILGUN_PROTOTYPE_METAL_PER_SLUG * (slug ? initial(slug.metal_multiplier) : 1)
-	if(refactory.metal - cost < RAILGUN_PROTOTYPE_METAL_RESERVE)
-		return
-	refactory.metal -= cost
+	return istype(refactory) ? refactory : null
+
+/// TRUE if the wielder has no refactory or is starving. The gun will not fire, form or re-form for them.
+/obj/item/gun/railgun_prototype/proc/wielder_starving()
+	var/obj/item/organ/stomach/protean/refactory = wielder_refactory()
+	return !refactory || refactory.metal <= RAILGUN_PROTOTYPE_STARVING
+
+/// TRUE if the wielder can pay the whole cost of a slug_type slug and still not be starving.
+/obj/item/gun/railgun_prototype/proc/can_afford(slug_type)
+	var/obj/item/organ/stomach/protean/refactory = wielder_refactory()
+	return refactory && (refactory.metal - slug_cost(slug_type)) > RAILGUN_PROTOTYPE_STARVING
+
+/// Takes the cost of one slug_type slug from the wielder. Returns FALSE, taking nothing, if they cannot afford it.
+/obj/item/gun/railgun_prototype/proc/pay_for(slug_type)
+	if(!can_afford(slug_type))
+		return FALSE
+	var/obj/item/organ/stomach/protean/refactory = wielder_refactory()
+	refactory.metal -= slug_cost(slug_type)
+	return TRUE
+
+/// Tells the wielder the gun is waiting on metal.
+/obj/item/gun/railgun_prototype/proc/tell_short_on_metal()
+	var/mob/living/holder = loc
+	if(istype(holder))
+		balloon_alert(holder, "not enough metal!")
 
 // Right-click: re-form the slug for whatever was clicked. This replaces holding people up and gun bashing.
 
@@ -320,8 +376,11 @@
 
 /// TRUE if the user may re-form the slug right now. A protean is told why not; anyone else gets nothing.
 /obj/item/gun/railgun_prototype/proc/can_reform(mob/living/user)
-	if(switching || !istype(user) || !held_by_protean())
+	if(switching || !istype(user) || loc != user || !user.is_holding(src) || !held_by_protean())
 		return FALSE // in anyone else's hands it acts like an empty gun, with nothing to say
+	if(wielder_starving())
+		balloon_alert(user, "starving!")
+		return FALSE
 	if(!pin?.pin_auth(user))
 		balloon_alert(user, pin?.fail_message || "no firing pin!")
 		return FALSE
@@ -338,6 +397,14 @@
 		var/obj/projectile/bullet/railgun/same = chambered.loaded_projectile
 		balloon_alert(user, "[same.slug_name] already loaded")
 		return
+	if(!can_afford(wanted_slug))
+		tell_short_on_metal()
+		return
+	// One job at a time: the re-form takes over from any slug still forming after a shot.
+	if(synth_timer)
+		deltimer(synth_timer)
+		synth_timer = null
+	QDEL_NULL(synth_bar)
 	switching = TRUE
 	pending_slug = wanted_slug
 	switch_user_ref = WEAKREF(user)
@@ -348,7 +415,12 @@
 	switch_bar = show_work_bar(duration)
 	switch_timer = addtimer(CALLBACK(src, PROC_REF(finish_reform)), duration, TIMER_UNIQUE | TIMER_STOPPABLE)
 
-/// Lands the re-form started by reform_slug.
+/**
+ * Lands the re-form started by reform_slug.
+ *
+ * Checks again that the person who asked still holds the gun and can pay. If not, nothing is formed or charged, and a
+ * slug already waiting in the rails (already paid for) stays. An empty chamber goes back to forming its last slug.
+ */
 /obj/item/gun/railgun_prototype/proc/finish_reform()
 	switch_timer = null
 	switching = FALSE
@@ -356,18 +428,35 @@
 	switch_bar = null
 	var/mob/living/user = switch_user_ref?.resolve()
 	switch_user_ref = null
-	if(!pending_slug)
+	var/wanted = pending_slug
+	pending_slug = null
+	if(!wanted)
 		update_appearance()
 		return
-	chambered.projectile_type = pending_slug
-	pending_slug = null
-	QDEL_NULL(chambered.loaded_projectile)
+	if(!user || loc != user || !user.is_holding(src) || !held_by_protean() || !can_afford(wanted))
+		if(user && loc == user)
+			tell_short_on_metal()
+		if(!chambered.loaded_projectile)
+			start_synthesis()
+		update_appearance()
+		return
+	var/old_type = chambered.projectile_type
+	var/obj/projectile/old_slug = chambered.loaded_projectile
+	chambered.loaded_projectile = null
+	chambered.projectile_type = wanted
 	chambered.newshot()
-	sip_protean_metal()
+	if(!chambered.loaded_projectile)
+		chambered.projectile_type = old_type
+		chambered.loaded_projectile = old_slug
+		update_appearance()
+		return
+	pay_for(wanted)
+	if(old_slug)
+		qdel(old_slug)
+	synthesizing = FALSE
 	var/obj/projectile/bullet/railgun/slug = chambered.loaded_projectile
-	if(user && loc == user)
-		to_chat(user, span_notice("A [slug.slug_name] slug materializes in the barrel."))
-		balloon_alert(user, slug.slug_name)
+	to_chat(user, span_notice("A [slug.slug_name] slug materializes in the barrel."))
+	balloon_alert(user, slug.slug_name)
 	update_appearance()
 
 /**
@@ -517,6 +606,6 @@
 #undef RAILGUN_PROTOTYPE_ARMOR_LIGHT
 #undef RAILGUN_PROTOTYPE_HEDP_SAFE_DISTANCE
 #undef RAILGUN_PROTOTYPE_METAL_PER_SLUG
-#undef RAILGUN_PROTOTYPE_METAL_RESERVE
+#undef RAILGUN_PROTOTYPE_STARVING
 #undef RAILGUN_PROTOTYPE_SYNTH_SOUND
 #undef COMPANY_AERI
