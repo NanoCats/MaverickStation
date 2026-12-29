@@ -59,8 +59,9 @@
 /// We walk the growth around our core
 /datum/amas_brain/pve/wire_priest/get_patrol_area_types()
 	var/obj/structure/fleshmind/structure/core/core = closest_core()
-	if(core)
-		return list(get_area(core).type)
+	var/area/core_area = get_area(core)
+	if(core_area)
+		return list(core_area.type)
 	return ..()
 
 /// A fight starts: screech for the creatures, the way the Call Flesh Reinforcements power does
