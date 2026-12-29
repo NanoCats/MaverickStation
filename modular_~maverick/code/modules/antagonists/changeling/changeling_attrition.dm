@@ -31,7 +31,6 @@
 	return ..()
 
 /datum/antagonist/changeling/on_life(datum/source, seconds_per_tick)
-	SIGNAL_HANDLER
 	. = ..()
 	process_attrition(seconds_per_tick, is_alive_for_attrition())
 
