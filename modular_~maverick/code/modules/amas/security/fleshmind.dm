@@ -284,3 +284,11 @@ GLOBAL_LIST_INIT(amas_fleshmind_target_order, list(
 
 /datum/amas_task/destroy_fleshmind_structure/describe()
 	return "destroying [target] in [target ? get_area_name(target, TRUE) : "nowhere"]"
+
+/// A Wirepriest in its robes: the Fleshmind's own, and a fight on sight
+/datum/amas_threat/wire_priest
+	name = "Wirepriest"
+	callout = "WIREPRIEST"
+	stars = 5
+	raises_alert = SEC_LEVEL_RED
+	worn = list(/obj/item/clothing/suit/hooded/techpriest/fleshmind)

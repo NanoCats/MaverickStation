@@ -10912,6 +10912,7 @@
 #include "modular_~maverick\code\modules\antagonists\pve\nightmare.dm"
 #include "modular_~maverick\code\modules\antagonists\pve\orbit.dm"
 #include "modular_~maverick\code\modules\antagonists\pve\pve_brain.dm"
+#include "modular_~maverick\code\modules\antagonists\pve\wire_priest.dm"
 #include "modular_~maverick\code\modules\antagonists\pve\wizard.dm"
 #include "modular_~maverick\code\modules\antagonists\pve\wizard_doctrine.dm"
 #include "modular_~maverick\code\modules\antagonists\pve\wizard_lines.dm"
