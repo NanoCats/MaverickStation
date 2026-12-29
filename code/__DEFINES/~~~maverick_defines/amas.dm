@@ -607,8 +607,10 @@
 #define AMAS_HOLD_RECHECK_TIME (10 SECONDS)
 /// The air pressure a room needs before a unit clears its fire alarm
 #define AMAS_HULL_SAFE_PRESSURE (ONE_ATMOSPHERE * 0.8)
-/// Hull fault: plating where the blueprints had a tiled floor. Refit work, done once the room holds air.
+/// Hull fault: plating where the blueprints had a tiled floor. Refit work, done once the room is sealed.
 #define AMAS_HULL_TILE "tile"
+/// Hull fault: a directional window the blueprints have on a tile, missing
+#define AMAS_HULL_DIR_WINDOW "dir_window"
 /// Engineer tools: hand tools, sheets and floor tiles
 #define AMAS_TOOLS_HAND 0
 /// Engineer tools: an RCD, once science researched it

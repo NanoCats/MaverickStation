@@ -5,6 +5,7 @@
 	task_types = list(
 		/datum/amas_task/exterminate,
 		/datum/amas_task/empty_trash,
+		/datum/amas_task/clear_debris,
 		/datum/amas_task/pick_up_trash,
 		/datum/amas_task/clean_mess,
 		/datum/amas_task/clear_cobweb,
@@ -35,6 +36,7 @@
 		/datum/amas_task/recharge,
 		/datum/amas_task/exterminate,
 		/datum/amas_task/empty_trash,
+		/datum/amas_task/clear_debris,
 		/datum/amas_task/pick_up_trash,
 		/datum/amas_task/clean_mess,
 		/datum/amas_task/clear_cobweb,

@@ -88,22 +88,28 @@
 		for(var/atom/movable/thing as anything in spot)
 			old_things[REF(thing)] = TRUE
 
-/// Whether a new object left in the site counts as debris the crew should clear away
+/// Whether a new object left in the site counts as debris the crew should clear away: scrap, wreckage and mess.
+/// Tools, clothes and the like blown off a table are belongings, counted apart and not part of the standard.
 /proc/amas_soak_is_debris(atom/movable/thing)
-	if(ismob(thing))
-		return FALSE
 	if(istype(thing, /obj/effect/decal/cleanable))
-		return TRUE
+		var/obj/effect/decal/cleanable/mess = thing
+		return mess.is_mopped
 	if(istype(thing, /obj/structure/girder) || istype(thing, /obj/structure/frame))
 		return TRUE
 	if(isitem(thing))
 		var/obj/item/item = thing
-		return !item.anchored
+		return !item.anchored && amas_scrap_type(item)
 	return FALSE
+
+/proc/amas_soak_is_belonging(atom/movable/thing)
+	if(!isitem(thing))
+		return FALSE
+	var/obj/item/item = thing
+	return !item.anchored && !amas_scrap_type(item)
 
 /// Looks the site over. Returns TRUE if nothing in it is worse than in the photograph.
 /datum/amas_bomb_site/proc/look(elapsed)
-	var/list/counts = list("breach" = 0, "wall" = 0, "window" = 0, "grille" = 0, "dir_window" = 0, "tile" = 0, "damaged_tile" = 0, "cable" = 0, "pipe" = 0, "debris" = 0, "no_air" = 0)
+	var/list/counts = list("breach" = 0, "wall" = 0, "window" = 0, "grille" = 0, "dir_window" = 0, "tile" = 0, "damaged_tile" = 0, "cable" = 0, "pipe" = 0, "debris" = 0, "belongings" = 0, "no_air" = 0)
 	debris_left = list()
 	var/cables = 0
 	var/pipes = 0
@@ -113,9 +119,13 @@
 		for(var/obj/machinery/atmospherics/pipe/pipe in spot)
 			pipes++
 		for(var/atom/movable/thing as anything in spot)
-			if(!old_things[REF(thing)] && amas_soak_is_debris(thing))
+			if(old_things[REF(thing)])
+				continue
+			if(amas_soak_is_debris(thing))
 				counts["debris"]++
 				debris_left["[thing.type]"] += 1
+			else if(amas_soak_is_belonging(thing))
+				counts["belongings"]++
 		if(!station_turfs[spot])
 			continue
 		if(isspaceturf(spot) || istype(spot, /turf/open/misc/asteroid/airless))
@@ -149,8 +159,8 @@
 		peak[kind] = max(peak[kind], counts[kind])
 		if(counts[kind])
 			last_bad[kind] = elapsed
-			// Pipes are counted for the record but not part of the standard yet
-			if(kind != "pipe")
+			// Pipes and belongings are counted for the record but not part of the standard yet
+			if(kind != "pipe" && kind != "belongings")
 				whole = FALSE
 	if(whole && !restored_at)
 		restored_at = elapsed
@@ -166,6 +176,31 @@
 		parts += "[kind] [peak[kind]]->[latest[kind]][latest[kind] ? "" : " (clear by [DisplayTimeText(last_bad[kind] - detonated_at)])"]"
 	var/when = restored_at ? "restored [DisplayTimeText(restored_at - detonated_at)] after the bomb" : "NOT restored after [DisplayTimeText(elapsed - detonated_at)]"
 	return "[name] at [AREACOORD(epicenter)] ([jointext(ranges, "/")]): [when]. [jointext(parts, ", ")]"
+
+/// For rooms in the site still without air: whether their vents have anything to give, to tell a broken supply from a slow one
+/datum/amas_bomb_site/proc/air_summary()
+	var/list/rooms = list()
+	for(var/turf/spot as anything in site_turfs())
+		if(station_turfs[spot] && isopenturf(spot) && !amas_spot_holds_air(spot))
+			rooms[spot.loc] = TRUE
+	if(!length(rooms))
+		return null
+	var/list/parts = list()
+	for(var/area/room as anything in rooms)
+		var/vents = 0
+		var/fed = 0
+		for(var/obj/machinery/atmospherics/components/unary/vent_pump/vent as anything in room.air_vents)
+			vents++
+			var/datum/gas_mixture/supply = vent.airs[1]
+			if(vent.is_operational && vent.on && !vent.welded && vent.nodes[1] && supply?.return_pressure() > ONE_ATMOSPHERE * 0.5)
+				fed++
+		var/obj/machinery/airalarm/alarm
+		for(var/obj/machinery/airalarm/candidate as anything in GLOB.air_alarms)
+			if(get_area(candidate) == room)
+				alarm = candidate
+				break
+		parts += "[room.name]: [fed] of [vents] vents fed[alarm ? ", alarm mode [alarm.selected_mode?.name]" : ""]"
+	return "    no air: [jointext(parts, "; ")]"
 
 /datum/amas_bomb_site/proc/debris_summary()
 	if(!length(debris_left))
@@ -210,7 +245,7 @@
 			site.detonated_at = elapsed
 			sites += site
 			var/list/ranges = bomb["ranges"]
-			explosion(spot, devastation_range = ranges[1], heavy_impact_range = ranges[2], light_impact_range = ranges[3], explosion_cause = "the bomb soak")
+			explosion(spot, devastation_range = ranges[1], heavy_impact_range = ranges[2], light_impact_range = ranges[3])
 			lines += "[DisplayTimeText(elapsed)]: [bomb["name"]] at [AREACOORD(spot)]"
 		if(world.time < next_look)
 			continue
@@ -230,7 +265,7 @@
 				watch = new(brain)
 				watches[brain] = watch
 			watch.look(brain, elapsed)
-			if(work_left && (istype(brain, /datum/amas_brain/engineering) || istype(brain, /datum/amas_brain/janitor)))
+			if(work_left && brain.body.stat == STABLE && (istype(brain, /datum/amas_brain/engineering) || istype(brain, /datum/amas_brain/janitor)))
 				if(isnull(brain.current_task) || istype(brain.current_task, /datum/amas_task/patrol))
 					idle_with_work[watch.name] += 1
 	var/elapsed = world.time - started
@@ -247,6 +282,9 @@
 		var/debris = site.debris_summary()
 		if(debris)
 			report_lines += debris
+		var/air = site.air_summary()
+		if(air)
+			report_lines += air
 		site_report[site.name] = list(
 			"restored_after_seconds" = site.restored_at ? (site.restored_at - site.detonated_at) / 10 : -1,
 			"peak" = site.peak,

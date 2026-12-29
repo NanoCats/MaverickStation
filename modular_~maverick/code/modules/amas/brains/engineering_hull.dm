@@ -14,6 +14,9 @@
 	var/list/turf/blueprint_windows = list()
 	/// Places an explosion hit that units still have to check over: epicenter turf to how far it reached
 	var/list/turf/blast_zones = list()
+	/// The station as built: turf to a list of list(window type, dir), for every directional window in a station area.
+	/// The bomb soak found these were never put back.
+	var/list/turf/blueprint_dir_windows = list()
 	/// The station as built: turf to floor type, for every tiled floor in a station area (plating is left out)
 	var/list/turf/blueprint_floors = list()
 	/// The last hull scan, shared by every unit that asks within the same tick
@@ -38,6 +41,9 @@
 				continue
 			if(isfloorturf(spot) && !isplatingturf(spot))
 				blueprint_floors[spot] = spot.type
+			for(var/obj/structure/window/side_window in spot)
+				if(!side_window.fulltile)
+					LAZYADD(blueprint_dir_windows[spot], list(list(side_window.type, side_window.dir)))
 			if(!(locate(/obj/structure/grille) in spot))
 				continue
 			for(var/obj/structure/window/window in spot)
@@ -60,6 +66,8 @@
 	blast_zones[epicenter] = max(blast_zones[epicenter], min(reach, AMAS_HULL_MAX_REACH))
 	// Kept until the damage behind it has had time to land, see engineering_damage.dm
 	blast_zone_times[epicenter] = world.time
+	// The debris, wreckage and cut cable afterwards, see blast_cleanup.dm
+	note_cleanup_zone(epicenter, reach)
 
 /**
  * Every tile that still needs hull work, to what it needs: in the blast zones, and in rooms the Canary shows
@@ -113,8 +121,22 @@
 	var/window_type = SSamas.blueprint_windows[spot]
 	if(window_type && !(locate(/obj/structure/window) in spot))
 		return AMAS_HULL_WINDOW
+	if(SSamas.blueprint_dir_windows[spot] && amas_missing_dir_window(spot))
+		return AMAS_HULL_DIR_WINDOW
 	if(refit && isplatingturf(spot) && SSamas.blueprint_floors[spot])
 		return AMAS_HULL_TILE
+	return null
+
+/// The first directional window the blueprints have on a tile that is not there now, as list(type, dir), or null
+/proc/amas_missing_dir_window(turf/spot)
+	for(var/list/entry as anything in SSamas.blueprint_dir_windows[spot])
+		var/found = FALSE
+		for(var/obj/structure/window/side_window in spot)
+			if(!side_window.fulltile && side_window.dir == entry[2])
+				found = TRUE
+				break
+		if(!found)
+			return entry
 	return null
 
 /// What a hull job costs, as a list of material type to amount
@@ -142,6 +164,12 @@
 			if(ispath(window_type, /obj/structure/window/reinforced))
 				return list(/datum/material/iron = grille_iron + SHEET_MATERIAL_AMOUNT, /datum/material/glass = SHEET_MATERIAL_AMOUNT * 2)
 			return grille_iron ? list(/datum/material/iron = grille_iron, /datum/material/glass = SHEET_MATERIAL_AMOUNT * 2) : list(/datum/material/glass = SHEET_MATERIAL_AMOUNT * 2)
+		if(AMAS_HULL_DIR_WINDOW)
+			// One pane of glass, reinforced with rods for a reinforced window
+			var/list/entry = amas_missing_dir_window(spot)
+			if(entry && ispath(entry[1], /obj/structure/window/reinforced))
+				return list(/datum/material/iron = SHEET_MATERIAL_AMOUNT * 0.5, /datum/material/glass = SHEET_MATERIAL_AMOUNT)
+			return list(/datum/material/glass = SHEET_MATERIAL_AMOUNT)
 	return list()
 
 /// Whether the station's ore silo holds these materials
@@ -278,7 +306,7 @@
 	var/list/first = list()
 	var/list/later = list()
 	for(var/turf/spot as anything in faults)
-		if(faults[spot] == AMAS_HULL_WINDOW)
+		if(faults[spot] == AMAS_HULL_WINDOW || faults[spot] == AMAS_HULL_DIR_WINDOW)
 			later += spot
 		else
 			first += spot
@@ -340,7 +368,7 @@
 			return "plating over a hole in the hull in [get_area_name(target, TRUE)]"
 		if(AMAS_HULL_WALL)
 			return "rebuilding a wall in [get_area_name(target, TRUE)]"
-		if(AMAS_HULL_WINDOW)
+		if(AMAS_HULL_WINDOW, AMAS_HULL_DIR_WINDOW)
 			return "putting a window back in [get_area_name(target, TRUE)]"
 		if(AMAS_HULL_ALARM)
 			return "resetting the fire alarm in [get_area_name(target, TRUE)]"
@@ -370,6 +398,8 @@
 				worker.visible_message(span_notice("[worker] clears the rubble and starts putting up a girder."))
 			else
 				worker.visible_message(span_notice("[worker] clears the rubble and aims [worker.p_their()] RCD at the gap."))
+		if(AMAS_HULL_DIR_WINDOW)
+			worker.visible_message(span_notice("[worker] starts fitting a window pane back into its frame."))
 		if(AMAS_HULL_WINDOW)
 			if(tier == AMAS_TOOLS_HAND)
 				worker.visible_message(span_notice("[worker] starts fitting a grille and a window pane into the gap."))
@@ -423,6 +453,12 @@
 			new window_type(spot)
 			worker.visible_message(span_notice("[worker] seats the window in its frame."))
 			brain.log_activity("Put a window back in [area_name].")
+		if(AMAS_HULL_DIR_WINDOW)
+			var/list/entry = amas_missing_dir_window(spot)
+			var/window_type = entry[1]
+			new window_type(spot, entry[2])
+			worker.visible_message(span_notice("[worker] seats the window pane in its frame."))
+			brain.log_activity("Put a window back in [area_name].")
 	playsound(spot, 'sound/items/deconstruct.ogg', 40, TRUE)
 	log_game("AMAS: [worker.real_name] repaired the hull ([what]) at [AREACOORD(spot)].")
 
@@ -430,7 +466,8 @@
 /proc/amas_hull_spot_clear(turf/spot, fault)
 	for(var/mob/living/someone in spot)
 		return FALSE
-	if(fault == AMAS_HULL_FLOOR)
+	// A floor plate goes under anything, and a pane on the edge of a tile fits beside a desk or a machine
+	if(fault == AMAS_HULL_FLOOR || fault == AMAS_HULL_DIR_WINDOW)
 		return TRUE
 	for(var/obj/thing in spot)
 		if(istype(thing, /obj/structure/girder) || istype(thing, /obj/structure/grille) || istype(thing, /obj/structure/lattice) || istype(thing, /obj/effect))
@@ -455,8 +492,8 @@
 			thing.forceMove(aside)
 
 /**
- * After the hull holds air and the alarms are quiet, the engineers keep going: tiles go back on the plating where the
- * blueprints had a tiled floor. This sits low on the job list, so a fresh emergency comes first.
+ * After the hull is sealed, the engineers keep going: tiles go back on the plating where the blueprints had a tiled
+ * floor. It comes right after the hull work, ahead of routine jobs, so a bombed room is finished before anything else.
  */
 /datum/amas_task/refit_hull
 	name = "Refitting after a hull breach"
@@ -466,14 +503,15 @@
 	if(!length(SSamas.blast_zones) && !length(SSamas.leaking_rooms()))
 		return list()
 	var/list/faults = SSamas.hull_faults(refit = TRUE)
-	// Only tiles in rooms that hold air again (needs_job checks the air): the breach itself is seal_hull's job
+	// Only tiles in rooms sealed again (needs_job checks): the breach itself is seal_hull's job
 	. = list()
 	for(var/turf/spot as anything in faults)
 		if(faults[spot] == AMAS_HULL_TILE)
 			. += spot
 
 /datum/amas_task/refit_hull/needs_job(turf/spot)
-	if(amas_hull_fault(spot, refit = TRUE) != AMAS_HULL_TILE || !amas_spot_holds_air(spot))
+	// A sealed room is enough. Waiting for the air left tiles off for good when the room never refilled (bomb soak).
+	if(amas_hull_fault(spot, refit = TRUE) != AMAS_HULL_TILE || !amas_room_sealed(spot) || (locate(/obj/effect/hotspot) in spot))
 		return FALSE
 	for(var/mob/living/someone in spot)
 		return FALSE
