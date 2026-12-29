@@ -348,6 +348,7 @@
 /datum/unit_test/liquid_latex_borg/Run()
 	var/mob/living/silicon/robot/borg = allocate(/mob/living/silicon/robot, run_loc_floor_bottom_left)
 	var/obj/item/reagent_containers/cup/beaker/liquid_latex/beaker = allocate(/obj/item/reagent_containers/cup/beaker/liquid_latex)
+	TEST_ASSERT(!(/mob/living/proc/remove_liquid_latex in borg.verbs), "Uncoated borg has the Liquid Latex Safe Word")
 	var/was_debugging = GLOB.debugging_enabled
 	var/was_consent = GLOB.maverick_debug_consent
 	GLOB.debugging_enabled = TRUE
@@ -357,6 +358,7 @@
 	GLOB.debugging_enabled = was_debugging
 	var/datum/component/rubberization/coating = borg.GetComponent(/datum/component/rubberization)
 	TEST_ASSERT(coating && borg.get_filter("liquid_latex"), "One unit failed to coat the borg")
+	TEST_ASSERT(/mob/living/proc/remove_liquid_latex in borg.verbs, "Coated borg has no Liquid Latex Safe Word")
 	coating.process(30)
 	TEST_ASSERT(latex_test_speech(borg) == "test phrase", "One unit finished too early")
 	coating.process(50)
@@ -365,6 +367,7 @@
 	TEST_ASSERT(latex_test_speech(borg) != "test phrase", "One unit never finished")
 	borg.__gvb_remove_liquid_latex(list())
 	TEST_ASSERT(!borg.get_filter("liquid_latex") && latex_test_speech(borg) == "test phrase", "Borg Safe Word failed")
+	TEST_ASSERT(!(/mob/living/proc/remove_liquid_latex in borg.verbs), "Safe Word verb stayed after release")
 	coating = borg.AddComponent(/datum/component/rubberization)
 	coating.expose(1)
 	borg.__gvb_remove_liquid_latex(list())

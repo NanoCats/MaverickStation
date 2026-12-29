@@ -10,10 +10,9 @@
 	. = ..()
 	if(exposed_mob.stat == DEAD || CONFIG_GET(flag/disable_lewd_items))
 		return
-	var/external = methods & (TOUCH | VAPOR)
-	if(!external && !(methods & (INGEST | INJECT | PATCH)))
+	// Any route coats the outside, even on a sealed chassis.
+	if(!(methods & (TOUCH | VAPOR | INGEST | INJECT | PATCH)))
 		return
-	// External latex sticks to the surface, even on a sealed chassis.
 	var/dose = reac_volume
 	if(dose < 1)
 		return
@@ -41,12 +40,10 @@
 	description = span_purple("I could slip out of this. I think I'd rather let it hold me.")
 	mood_change = 3
 
-/// The usual OOC Safe Word verb belongs to humans only.
-/mob/living/Initialize(mapload)
-	. = ..()
-	UNASSIGN_GAME_VERB(src, /mob/living, remove_liquid_latex)
-
-GAME_VERB_DESC(/mob/living, remove_liquid_latex, "OOC Safe Word (Liquid Latex)", "Stop and remove the coating.", "OOC")
+/// The usual OOC Safe Word verb belongs to humans only. Other coated bodies get this one
+/// while the coating lasts. A proc verb, so no other mob carries it.
+GAME_VERB_PROC_DESC(/mob/living, remove_liquid_latex, "OOC Safe Word (Liquid Latex)", "Stop and remove the coating.", "OOC")
+	log_message("[key_name(src)] used the Liquid Latex OOC Safe Word verb.", LOG_ATTACK)
 	SEND_SIGNAL(src, COMSIG_OOC_ESCAPE)
 
 /// Leave overlays_standing and the shared limb cache untouched. Swap only the displayed copies.
@@ -114,7 +111,7 @@ GAME_VERB_DESC(/mob/living, remove_liquid_latex, "OOC Safe Word (Liquid Latex)",
 	drain_elapsed += seconds_per_tick
 	if(drain_elapsed >= 1)
 		var/drain = min(2 * drain_elapsed, 45 - wearer.get_stamina_loss())
-		if(drain > 0)
+		if(drain > 0 && wearer.stat != DEAD)
 			wearer.adjust_stamina_loss(drain)
 		drain_elapsed = 0
 	progress = min(1, progress + seconds_per_tick * sqrt(min(total_dose, 100)) / 90)
