@@ -529,6 +529,8 @@
 	var/got_away = FALSE
 	// Smoke first, so they lose sight of where we went
 	cast(/datum/action/cooldown/spell/smoke)
+	// A stimpack to run faster and shrug off stuns on the way
+	cast(/datum/action/cooldown/spell/stimpack)
 	if(cast(/datum/action/cooldown/spell/jaunt/ethereal_jaunt))
 		got_away = TRUE
 	else if(teleport_to(far_area_name(), spare_scroll = FALSE))

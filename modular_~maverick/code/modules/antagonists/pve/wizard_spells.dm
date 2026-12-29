@@ -4,7 +4,8 @@
  * Each wizard rolls its own loadout from this pool with the spellbook's ten points, so no two play alike: Knock for doors,
  * two ways to hurt people, usually a way out, sometimes a Ritual (cast once it is aboard), and the rest of the points on
  * anything else here, staffs, wands, perks and odd spells included. Entries left out are ones it cannot play yet: ghost
- * roles (apprentice, guardian, demons), mind swap and rod form, and anything that needs a player's judgement.
+ * roles (apprentice, guardian, demons), mind swap and rod form, and anything that needs a player's judgement. Entries
+ * Maverick's spellbook leaves out (the staff of change, summon ghosts and the rest Bubberstation disabled) stay out.
  */
 
 /// Roles in the AI wizard's spell pool
@@ -31,7 +32,6 @@
 		/datum/spellbook_entry/infinite_guns = list(AMAS_WIZ_ATTACK, 6),
 		/datum/spellbook_entry/arcane_barrage = list(AMAS_WIZ_ATTACK, 5),
 		/datum/spellbook_entry/item/staffchaos = list(AMAS_WIZ_ATTACK, 5),
-		/datum/spellbook_entry/item/staffchange = list(AMAS_WIZ_ATTACK, 3),
 		/datum/spellbook_entry/item/staffanimation = list(AMAS_WIZ_ATTACK, 4),
 		/datum/spellbook_entry/item/staffshrink = list(AMAS_WIZ_ATTACK, 3),
 		/datum/spellbook_entry/item/lockerstaff = list(AMAS_WIZ_ATTACK, 3),
@@ -45,6 +45,7 @@
 		/datum/spellbook_entry/blink = list(AMAS_WIZ_ESCAPE, 6),
 		/datum/spellbook_entry/teleport = list(AMAS_WIZ_ESCAPE, 5),
 		/datum/spellbook_entry/smoke = list(AMAS_WIZ_ESCAPE, 4),
+		/datum/spellbook_entry/magical_stimpack = list(AMAS_WIZ_ESCAPE, 4),
 		// Everything else that helps in a fight, and the perks
 		/datum/spellbook_entry/repulse = list(AMAS_WIZ_SUPPORT, 6),
 		/datum/spellbook_entry/disabletech = list(AMAS_WIZ_SUPPORT, 5),
@@ -66,7 +67,6 @@
 		/datum/spellbook_entry/summon/events = list(AMAS_WIZ_RITUAL, 5),
 		/datum/spellbook_entry/summon/guns = list(AMAS_WIZ_RITUAL, 3),
 		/datum/spellbook_entry/summon/magic = list(AMAS_WIZ_RITUAL, 3),
-		/datum/spellbook_entry/summon/ghosts = list(AMAS_WIZ_RITUAL, 2),
 	)
 	return pool
 
