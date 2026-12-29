@@ -11041,6 +11041,7 @@
 #include "modular_~maverick\code\modules\projectiles\boxes_magazines\ammo_boxes.dm"
 #include "modular_~maverick\code\modules\projectiles\guns\railgun\railgun.dm"
 #include "modular_~maverick\code\modules\projectiles\guns\railgun\railgun_ammo.dm"
+#include "modular_~maverick\code\modules\projectiles\guns\railgun\railgun_effects.dm"
 #include "modular_~maverick\code\modules\projectiles\guns\railgun\railgun_prototype.dm"
 #include "modular_~maverick\code\modules\research\research_on_deconstruct.dm"
 #include "modular_~maverick\code\modules\respawn\respawn_round_over.dm"
