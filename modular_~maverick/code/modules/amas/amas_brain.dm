@@ -709,7 +709,8 @@
 /// With stop_at_type, only the task types listed before that one are asked.
 /datum/amas_brain/proc/find_task(stop_at_type)
 	var/check_vines = length(SSamas.vine_reports) && world.time >= next_vine_response && (!stop_at_type || stop_at_type == /datum/amas_task/patrol)
-	if(check_vines && (istype(src, /datum/amas_brain/janitor) || istype(src, /datum/amas_brain/botany)))
+	// Janitors and botanists, and everyone with a tool once the vines overrun the station, put them ahead of routine work
+	if(check_vines && vines_come_first())
 		check_vines = FALSE
 		next_vine_response = world.time + 4 SECONDS
 		var/datum/amas_task/vine_work = vine_response()

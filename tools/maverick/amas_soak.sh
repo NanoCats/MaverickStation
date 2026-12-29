@@ -1,6 +1,7 @@
 #!/bin/bash
 # Runs the AMAS soak round: an unattended stretch of a real map with AMAS staffing it and nobody playing.
 # Usage: tools/maverick/amas_soak.sh [map] [minutes]
+# Extra defines go in AMAS_SOAK_EXTRA, like AMAS_SOAK_EXTRA="-DAMAS_SOAK_VINES" for a vine outbreak and nothing else.
 # Builds with -DAMAS_SOAK (which also needs -DUNIT_TESTS), runs the map, and leaves the report in data/amas_soak.txt.
 # The soak test is the only one that runs in that build. See code/modules/unit_tests/~maverick/amas_soak.dm.
 set -euo pipefail
@@ -12,7 +13,7 @@ if [ ! -f "_maps/$MAP.json" ]; then
 	echo "No map called $MAP. Use the name of a file in _maps/ without .json, like deltastation." >&2
 	exit 1
 fi
-bash tools/build/build.sh dm -DCBT -DUNIT_TESTS -DAMAS_SOAK -DAMAS_SOAK_MINUTES=$MINUTES
+bash tools/build/build.sh dm -DCBT -DUNIT_TESTS -DAMAS_SOAK -DAMAS_SOAK_MINUTES=$MINUTES ${AMAS_SOAK_EXTRA:-}
 bash tools/ci/run_server.sh "$MAP" || true
 if [ ! -f ci_test/data/amas_soak.txt ]; then
 	echo "The soak round wrote no report. Check the server output above." >&2

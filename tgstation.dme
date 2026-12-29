@@ -10817,6 +10817,7 @@
 #include "modular_~maverick\code\modules\amas\telemetry_interactions.dm"
 #include "modular_~maverick\code\modules\amas\transit_tubes.dm"
 #include "modular_~maverick\code\modules\amas\trapped.dm"
+#include "modular_~maverick\code\modules\amas\vines.dm"
 #include "modular_~maverick\code\modules\amas\watchdog.dm"
 #include "modular_~maverick\code\modules\amas\wildlife_parity.dm"
 #include "modular_~maverick\code\modules\amas\workplace_safety.dm"

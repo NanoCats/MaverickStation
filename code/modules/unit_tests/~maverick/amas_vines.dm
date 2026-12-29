@@ -1,0 +1,127 @@
+/// A vine with one mutation from the event's own list, the way the event gives them out
+/proc/amas_test_mutated_vine(datum/unit_test/test, turf/spot, mutation_type)
+	var/obj/structure/spacevine/vine = test.allocate(/obj/structure/spacevine, spot)
+	for(var/datum/spacevine_mutation/mutation in GLOB.vine_mutations_list)
+		if(istype(mutation, mutation_type))
+			mutation.add_mutation_to_vinepiece(vine)
+			break
+	return vine
+
+/// Takes the mutations off test vines, so cleaning them up sets nothing off
+/proc/amas_test_defuse_vines(list/vines)
+	for(var/obj/structure/spacevine/vine as anything in vines)
+		if(!QDELETED(vine))
+			vine.mutations.Cut()
+
+/// Crew pick a tool that is safe for the vine in front of them, by what examining it would tell them
+/datum/unit_test/amas_vine_tools
+
+/datum/unit_test/amas_vine_tools/Run()
+	var/turf/start = run_loc_floor_bottom_left
+	var/datum/amas_brain/janitor/cleaner = amas_test_responder(start, /datum/job/janitor, /datum/amas_brain/janitor)
+	allocated += cleaner.body
+	var/obj/item/scythe/blade = allocate(/obj/item/scythe)
+	cleaner.body.put_in_hands(blade)
+	var/obj/structure/spacevine/plain = allocate(/obj/structure/spacevine, locate(start.x + 4, start.y, start.z))
+	var/obj/structure/spacevine/boom = amas_test_mutated_vine(src, locate(start.x + 4, start.y + 4, start.z), /datum/spacevine_mutation/explosive)
+	var/obj/structure/spacevine/thorny = amas_test_mutated_vine(src, locate(start.x + 1, start.y + 4, start.z), /datum/spacevine_mutation/thorns)
+	var/obj/structure/spacevine/fireproof = amas_test_mutated_vine(src, locate(start.x + 2, start.y + 4, start.z), /datum/spacevine_mutation/fire_proof)
+	var/list/vines = list(plain, boom, thorny, fireproof)
+
+	TEST_ASSERT_EQUAL(cleaner.vine_tool_for(plain, cleaner.vine_kit()), blade, "A janitor does not cut an ordinary vine with a scythe.")
+	TEST_ASSERT_NULL(cleaner.vine_tool_for(boom, cleaner.vine_kit()), "A janitor would swing a scythe at an explosive vine.")
+	// The automaton frame cannot be cut, so thorns do not stop it
+	TEST_ASSERT_EQUAL(cleaner.vine_tool_for(thorny, cleaner.vine_kit()), blade, "A janitor whose frame thorns cannot cut leaves thorny vines alone.")
+
+	var/obj/item/weldingtool/welder = allocate(/obj/item/weldingtool)
+	cleaner.body.dropItemToGround(blade)
+	cleaner.body.put_in_hands(welder)
+	TEST_ASSERT_NULL(cleaner.vine_tool_for(fireproof, cleaner.vine_kit()), "A welder was picked for a fireproof vine.")
+	TEST_ASSERT_EQUAL(cleaner.vine_tool_for(plain, cleaner.vine_kit()), welder, "A welder is not used on an ordinary vine.")
+
+	// Weed killer works from a few tiles off, so it is the tool for an explosive vine when there is no gun
+	var/obj/item/reagent_containers/spray/plantbgone/sprayer = allocate(/obj/item/reagent_containers/spray/plantbgone)
+	cleaner.body.dropItemToGround(welder)
+	cleaner.body.put_in_hands(sprayer)
+	TEST_ASSERT_EQUAL(cleaner.vine_tool_for(boom, cleaner.vine_kit()), sprayer, "Weed killer is not used on an explosive vine.")
+
+	// An explosive vine is only ever worked from a safe distance, never from next to it
+	var/datum/amas_task/cut_vines/cut = new(cleaner)
+	cut.target = boom
+	cleaner.body.forceMove(get_step(boom, WEST))
+	TEST_ASSERT(!cut.act_from_range(cleaner.body), "A janitor sprayed an explosive vine from right next to it.")
+	cut.do_job(cleaner.body)
+	TEST_ASSERT(!QDELETED(boom), "A janitor killed an explosive vine from right next to it.")
+	cut.target = boom
+	var/turf/spot = cut.interaction_spot(boom)
+	if(isnull(spot))
+		TEST_NOTICE(src, "The test room has no open tile three or more steps from the explosive vine.")
+	else
+		TEST_ASSERT(get_dist(spot, boom) >= 3, "The spot picked for the explosive vine is inside its blast.")
+	qdel(cut)
+
+	amas_test_defuse_vines(vines)
+	qdel(cleaner)
+
+/// An officer shoots vines with a laser, and keeps bullets for growth nobody can safely touch
+/datum/unit_test/amas_vine_officer
+
+/datum/unit_test/amas_vine_officer/Run()
+	var/turf/start = run_loc_floor_bottom_left
+	var/datum/amas_brain/security/officer = amas_test_responder(start, /datum/job/security_officer, /datum/amas_brain/security)
+	allocated += officer.body
+	for(var/obj/item/gun/carried in officer.body.get_all_contents())
+		qdel(carried)
+	var/obj/structure/spacevine/plain = allocate(/obj/structure/spacevine, locate(start.x + 4, start.y, start.z))
+	var/obj/structure/spacevine/boom = amas_test_mutated_vine(src, locate(start.x + 4, start.y + 4, start.z), /datum/spacevine_mutation/explosive)
+	var/obj/item/gun/ballistic/automatic/pistol/pistol = allocate(/obj/item/gun/ballistic/automatic/pistol)
+	officer.body.put_in_hands(pistol)
+	TEST_ASSERT_NULL(officer.vine_tool_for(plain, officer.vine_kit()), "An officer spends bullets on an ordinary vine.")
+	TEST_ASSERT_EQUAL(officer.vine_tool_for(boom, officer.vine_kit()), pistol, "An officer will not shoot an explosive vine with a pistol.")
+	var/obj/item/gun/energy/laser/laser = allocate(/obj/item/gun/energy/laser)
+	officer.body.dropItemToGround(pistol)
+	officer.body.put_in_hands(laser)
+	TEST_ASSERT_EQUAL(officer.vine_tool_for(plain, officer.vine_kit()), laser, "An officer does not shoot vines with a laser.")
+	amas_test_defuse_vines(list(plain, boom))
+	qdel(officer)
+
+/// The crew's push back grows with the outbreak: more of them join in, and the worst of it goes out on the radio
+/datum/unit_test/amas_vine_escalation
+
+/datum/unit_test/amas_vine_escalation/Run()
+	var/turf/start = run_loc_floor_bottom_left
+	var/datum/amas_brain/generic/assistant = amas_test_responder(start, /datum/job/assistant, /datum/amas_brain/generic)
+	allocated += assistant.body
+	var/list/old_reports = SSamas.vine_reports.Copy()
+	SSamas.vine_reports.Cut()
+	TEST_ASSERT_EQUAL(SSamas.vine_alert_level(), AMAS_VINES_NONE, "No vines seen still counts as an outbreak.")
+	TEST_ASSERT_EQUAL(assistant.vine_role(), AMAS_VINE_ROLE_CREW, "An assistant counts as vine control.")
+
+	var/obj/structure/spacevine/seen = allocate(/obj/structure/spacevine, locate(start.x + 2, start.y, start.z))
+	if(is_station_level(start.z))
+		assistant.survey_vines()
+		TEST_ASSERT(seen in SSamas.vine_reports, "A vine in plain sight did not get reported.")
+	else
+		// Crew only look for vines on the station, and the test room is not on it
+		SSamas.vine_reports += seen
+		assistant.call_in_vines(seen)
+	TEST_ASSERT(SSamas.vines_first_seen, "Calling a vine in did not start the outbreak clock.")
+	TEST_ASSERT_EQUAL(SSamas.vine_alert_level(), AMAS_VINES_REPORTED, "One vine does not count as a reported outbreak.")
+
+	var/obj/item/hatchet/hatchet = allocate(/obj/item/hatchet)
+	assistant.body.put_in_hands(hatchet)
+	TEST_ASSERT(!assistant.vines_come_first(), "An assistant drops everything for one vine.")
+	var/list/fakes = list()
+	for(var/i in 1 to 45)
+		var/datum/fake_growth = new
+		fakes += fake_growth
+		SSamas.vine_reports += fake_growth
+	TEST_ASSERT_EQUAL(SSamas.vine_alert_level(), AMAS_VINES_OVERRUN, "Forty-odd known vines do not count as overrunning the station.")
+	TEST_ASSERT(assistant.vines_come_first(), "An assistant with a hatchet keeps to routine work while vines overrun the station.")
+	assistant.body.dropItemToGround(hatchet)
+	TEST_ASSERT(!assistant.vines_come_first(), "An assistant with nothing to cut vines with puts them first anyway.")
+	TEST_ASSERT(assistant.wants_vine_tool(AMAS_VINE_ROLE_CREW, AMAS_VINES_OVERRUN, assistant.vine_kit()), "An empty handed assistant does not go for a tool when vines overrun the station.")
+
+	SSamas.vine_reports = old_reports
+	QDEL_LIST(fakes)
+	qdel(assistant)

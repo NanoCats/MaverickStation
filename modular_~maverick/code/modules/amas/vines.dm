@@ -1,0 +1,564 @@
+/**
+ * AMAS crew against space vines. Maverick's own code, built on TG's space vine event (code/modules/events/space_vines).
+ *
+ * Crew learn about vines the way players do: by seeing them (survey_vines, every few seconds) and from what others say
+ * on the radio, which is the shared vine_reports list. Anyone can examine a vine and read its mutations, so the crew go
+ * by those too. Nobody swings at an explosive vine: it gets shot or sprayed from a safe distance. Thorns are left to
+ * someone with thick gloves or a frame they cannot cut, and radioactive growth to someone the radiation cannot touch.
+ *
+ * How hard the crew push back follows how bad it looks (vine_alert_level):
+ * - Reported: janitors and botanists drop their routine work for it. Officers, engineers and atmos techs help between jobs.
+ * - Spreading: anyone else carrying a blade, a welder or weed killer helps between jobs too, and it goes out on the radio.
+ * - Overrun: responders and anyone with a tool put the vines ahead of routine work, and crew without one go and get one.
+ *
+ * Flower buds hatch man-eating plants, so they are cut first. The plants themselves are hostile wildlife for security.
+ */
+
+/// How many sighted growths the crew keep track of at once
+#define AMAS_VINE_REPORT_CAP 160
+/// An explosive vine goes off with a light blast this many tiles wide, so nobody kills one from closer than this
+#define AMAS_VINE_BLAST_CLEARANCE 3
+/// How far a crew member shoots at a vine from
+#define AMAS_VINE_SHOT_RANGE 6
+/// Known growths at which the vines count as spreading
+#define AMAS_VINE_SPREADING 12
+/// A smaller growth that has been around this long also counts as spreading
+#define AMAS_VINE_SPREADING_TIME (3 MINUTES)
+/// Known growths at which the vines count as overrunning the station
+#define AMAS_VINE_OVERRUN 40
+
+/datum/controller/subsystem/amas
+	/// Vines and flower buds the crew have seen and not yet cleared
+	var/list/vine_reports = list()
+	/// Scythes, hatchets and weed killer sprays, so the crew can find one to pick up
+	var/list/vine_tools = list()
+	/// world.time the first sighting may be called out on the radio again
+	var/next_vine_alert = 0
+	var/active_vines = 0
+	/// Every vine there is, seen or not. Only the soak and the counts read it: crew go by vine_reports.
+	var/list/all_vines = list()
+	/// world.time the crew first saw the current outbreak
+	var/vines_first_seen = 0
+	/// The highest alert the crew have called out on the radio for the current outbreak
+	var/vine_alert_called = AMAS_VINES_NONE
+
+/obj/structure/spacevine/Initialize(mapload)
+	. = ..()
+	if(SSamas)
+		SSamas.active_vines++
+		SSamas.all_vines += src
+
+/obj/structure/spacevine/Destroy()
+	if(SSamas)
+		SSamas.active_vines--
+		SSamas.all_vines -= src
+	SSamas?.vine_reports?.Remove(src)
+	return ..()
+
+/obj/structure/alien/resin/flower_bud/Destroy()
+	SSamas?.vine_reports?.Remove(src)
+	return ..()
+
+/obj/item/scythe/Initialize(mapload)
+	. = ..()
+	SSamas?.vine_tools |= src
+
+/obj/item/scythe/Destroy()
+	SSamas?.vine_tools?.Remove(src)
+	return ..()
+
+/obj/item/hatchet/Initialize(mapload)
+	. = ..()
+	SSamas?.vine_tools |= src
+
+/obj/item/hatchet/Destroy()
+	SSamas?.vine_tools?.Remove(src)
+	return ..()
+
+/obj/item/reagent_containers/spray/plantbgone/Initialize(mapload, vol)
+	. = ..()
+	SSamas?.vine_tools |= src
+
+/obj/item/reagent_containers/spray/plantbgone/Destroy()
+	SSamas?.vine_tools?.Remove(src)
+	return ..()
+
+/datum/controller/subsystem/amas/proc/loose_scythe()
+	for(var/obj/item/scythe/tool in vine_tools)
+		if(isturf(tool.loc) && is_station_level(tool.z) && istype(get_area(tool), /area/station/service) && !tool.anchored && !tool.pulledby)
+			return tool
+	return null
+
+/// How bad the vines look from what the crew have seen
+/datum/controller/subsystem/amas/proc/vine_alert_level()
+	var/known = length(vine_reports)
+	if(!known)
+		vines_first_seen = 0
+		vine_alert_called = AMAS_VINES_NONE
+		return AMAS_VINES_NONE
+	if(known >= AMAS_VINE_OVERRUN)
+		return AMAS_VINES_OVERRUN
+	if(known >= AMAS_VINE_SPREADING || (known >= 5 && vines_first_seen && world.time > vines_first_seen + AMAS_VINE_SPREADING_TIME))
+		return AMAS_VINES_SPREADING
+	return AMAS_VINES_REPORTED
+
+/// The mutations of a vine or a flower bud
+/proc/amas_growth_mutations(atom/growth)
+	if(istype(growth, /obj/structure/spacevine))
+		var/obj/structure/spacevine/vine = growth
+		return vine.mutations
+	if(istype(growth, /obj/structure/alien/resin/flower_bud))
+		var/obj/structure/alien/resin/flower_bud/bud = growth
+		return bud.mutations
+	return list()
+
+/// Whether a growth has a mutation of this type
+/proc/amas_growth_has(atom/growth, mutation_type)
+	return !isnull(locate(mutation_type) in amas_growth_mutations(growth))
+
+/// What a crew member would warn about after examining a vine, as a short phrase, or an empty string
+/proc/amas_vine_dangers(atom/growth)
+	var/list/dangers = list()
+	if(amas_growth_has(growth, /datum/spacevine_mutation/explosive))
+		dangers += "explosive"
+	if(amas_growth_has(growth, /datum/spacevine_mutation/radioactive))
+		dangers += "radioactive"
+	if(amas_growth_has(growth, /datum/spacevine_mutation/thorns))
+		dangers += "thorny"
+	if(amas_growth_has(growth, /datum/spacevine_mutation/flowering))
+		dangers += "flowering"
+	if(amas_growth_has(growth, /datum/spacevine_mutation/fire_proof))
+		dangers += "fireproof"
+	return jointext(dangers, ", ")
+
+/datum/amas_brain
+	var/next_vine_survey = 0
+	var/next_vine_response = 0
+
+/// Notes the vines and flower buds in sight, and calls them in on the radio the way a crew member would
+/datum/amas_brain/proc/survey_vines()
+	if(!isturf(body.loc) || !is_station_level(body.z))
+		return
+	var/list/seen_turfs = list()
+	for(var/turf/spot in view(6, body))
+		seen_turfs += spot
+	var/atom/first_new = note_growths(seen_turfs)
+	if(first_new)
+		call_in_vines(first_new)
+
+/// Says on the radio what we just saw, when it is news: the first sighting, or the outbreak getting worse
+/datum/amas_brain/proc/call_in_vines(atom/growth)
+	var/place = get_area_name(growth, TRUE)
+	if(!SSamas.vines_first_seen)
+		SSamas.vines_first_seen = world.time
+	var/level = SSamas.vine_alert_level()
+	if(level > SSamas.vine_alert_called && level >= AMAS_VINES_SPREADING)
+		SSamas.vine_alert_called = level
+		SSamas.next_vine_alert = world.time + 1 MINUTES
+		if(level >= AMAS_VINES_OVERRUN)
+			SSamas.dispatch_radio(body, "Vines are overrunning [place]. All hands, grab a blade or a welder and cut them back.", null)
+		else
+			SSamas.dispatch_radio(body, "The vines are spreading through [place]. Anyone with a blade, a welder or weed killer, give us a hand.", null)
+		log_activity("Called the vines in as [level >= AMAS_VINES_OVERRUN ? "overrunning" : "spreading"] at [place].")
+		return
+	if(SSamas.vine_alert_called || world.time < SSamas.next_vine_alert)
+		return
+	SSamas.vine_alert_called = AMAS_VINES_REPORTED
+	SSamas.next_vine_alert = world.time + 1 MINUTES
+	var/dangers = amas_vine_dangers(growth)
+	SSamas.dispatch_radio(body, "Space vines in [place][dangers ? ", [dangers]" : ""]. Requesting vine control.", null)
+	log_activity("Called in space vines at [place][dangers ? " ([dangers])" : ""].")
+
+/// Notes vines and flower buds on these turfs. Returns the first one nobody had reported yet.
+/datum/amas_brain/proc/note_growths(list/turfs)
+	var/atom/first_new
+	for(var/turf/spot as anything in turfs)
+		for(var/obj/structure/growth in spot)
+			if(!istype(growth, /obj/structure/spacevine) && !istype(growth, /obj/structure/alien/resin/flower_bud))
+				continue
+			if(growth in SSamas.vine_reports)
+				continue
+			if(length(SSamas.vine_reports) >= AMAS_VINE_REPORT_CAP)
+				return first_new
+			SSamas.vine_reports += growth
+			first_new ||= growth
+	return first_new
+
+/datum/amas_brain/security/warden
+	/// world.time we may look for vines on the camera we are watching again
+	var/next_camera_vine_look = 0
+
+/// The warden flicking through the cameras calls in vines it sees on them, like anything else it catches on camera
+/datum/amas_brain/security/warden/check_urgent()
+	. = ..()
+	if(!SSamas.active_vines || world.time < next_camera_vine_look)
+		return
+	var/obj/machinery/camera/camera = current_camera()
+	if(isnull(camera))
+		return
+	next_camera_vine_look = watching_until
+	var/atom/first_new = note_growths(camera.can_see())
+	if(first_new)
+		log_activity("Saw space vines on [camera.c_tag || "a camera"].")
+		call_in_vines(first_new)
+
+/// How our job takes to vines: whose work it is, who helps, and who leaves it to them
+/datum/amas_brain/proc/vine_role()
+	if(istype(src, /datum/amas_brain/janitor) || istype(src, /datum/amas_brain/botany))
+		return AMAS_VINE_ROLE_SPECIALIST
+	if(type == /datum/amas_brain/security || type == /datum/amas_brain/security/unit || istype(src, /datum/amas_brain/engineering) || istype(src, /datum/amas_brain/atmospherics))
+		return AMAS_VINE_ROLE_RESPONDER
+	return AMAS_VINE_ROLE_CREW
+
+/// Whether the vines come ahead of our routine work right now
+/datum/amas_brain/proc/vines_come_first()
+	var/role = vine_role()
+	if(role == AMAS_VINE_ROLE_SPECIALIST)
+		return TRUE
+	if(SSamas.vine_alert_level() < AMAS_VINES_OVERRUN)
+		return FALSE
+	return role == AMAS_VINE_ROLE_RESPONDER || length(vine_kit())
+
+/// Picks vine work for us, or null when we leave the vines to others for now
+/datum/amas_brain/proc/vine_response()
+	if(body.health < body.maxHealth * 0.6 || (iscyborg(body) && get_charge_percent() < AMAS_RECHARGE_URGENT))
+		return null
+	var/role = vine_role()
+	var/level = SSamas.vine_alert_level()
+	// A small growth is someone else's job. Now and then a passer-by with a knife in hand helps anyway.
+	if(role == AMAS_VINE_ROLE_CREW && level < AMAS_VINES_SPREADING && !prob(20))
+		return null
+	var/list/kit = vine_kit()
+	if(ishuman(body) && wants_vine_tool(role, level, kit))
+		var/datum/amas_task/fetch_vine_tool/fetch = new(src)
+		if(fetch.pick_target())
+			return fetch
+		qdel(fetch)
+		if(istype(src, /datum/amas_brain/janitor) && world.time >= next_order_check)
+			var/datum/amas_task/order = supply_work()
+			if(order)
+				return order
+	if(!length(kit))
+		return null
+	var/datum/amas_task/cut_vines/cut = new(src)
+	if(cut.pick_target())
+		return cut
+	qdel(cut)
+	return null
+
+/// Whether we should go and pick up a tool for the vines first
+/datum/amas_brain/proc/wants_vine_tool(role, level, list/kit)
+	if(role == AMAS_VINE_ROLE_SPECIALIST)
+		for(var/obj/item/tool as anything in kit)
+			if(istype(tool, /obj/item/scythe) || istype(tool, /obj/item/hatchet) || istype(tool, /obj/item/reagent_containers/spray))
+				return FALSE
+		return TRUE
+	return !length(kit) && level >= AMAS_VINES_OVERRUN
+
+/// The things we carry that can clear a vine: blades, lit-able welders, weed killer, and an officer's guns
+/datum/amas_brain/proc/vine_kit()
+	var/list/kit = list()
+	var/mob/living/silicon/robot/unit = body
+	var/list/carried = iscyborg(body) ? unit.model?.modules : body.get_all_contents()
+	var/gunner = istype(src, /datum/amas_brain/security)
+	for(var/obj/item/tool in carried)
+		if(istype(tool, /obj/item/gun))
+			if(!gunner)
+				continue
+			var/obj/item/gun/energy/laser = tool
+			if(istype(laser) && !amas_gun_has_mode(laser, TRUE))
+				continue
+			var/obj/item/gun/gun = tool
+			if(gun.can_shoot())
+				kit += gun
+		else if(istype(tool, /obj/item/reagent_containers/spray))
+			if(amas_weed_killer_left(tool))
+				kit += tool
+		else if(istype(tool, /obj/item/weldingtool))
+			var/obj/item/weldingtool/welder = tool
+			if(welder.get_fuel() >= 5)
+				kit += welder
+		// Skyrat's scythe has no sharp edge set, so scythes and hatchets count whatever their sharpness says
+		else if(istype(tool, /obj/item/scythe) || istype(tool, /obj/item/hatchet))
+			kit += tool
+		else if(tool.get_sharpness() && tool.force >= 8 && (tool in body.held_items))
+			kit += tool
+	return kit
+
+/// Whether a spray bottle has a spray of weed killer left in it
+/proc/amas_weed_killer_left(obj/item/reagent_containers/spray/sprayer)
+	return sprayer.reagents?.has_reagent(/datum/reagent/toxin/plantbgone, sprayer.amount_per_transfer_from_this, check_subtypes = TRUE)
+
+/// Whether thorns can cut us: thick gloves keep them off a person, and some frames cannot be cut at all
+/datum/amas_brain/proc/thorn_safe()
+	if(HAS_TRAIT(body, TRAIT_PIERCEIMMUNE) || HAS_TRAIT(body, TRAIT_PLANT_SAFE))
+		return TRUE
+	if(!iscarbon(body))
+		return FALSE
+	var/mob/living/carbon/person = body
+	for(var/obj/item/clothing/worn in person.get_equipped_items())
+		if((worn.body_parts_covered & HANDS) && (worn.clothing_flags & THICKMATERIAL))
+			return TRUE
+	return FALSE
+
+/// Whether radioactive growth can hurt us
+/datum/amas_brain/proc/radiation_safe()
+	if(!CAN_IRRADIATE(body) || HAS_TRAIT(body, TRAIT_RADIMMUNE))
+		return TRUE
+	return ishuman(body) && SSradiation.wearing_rad_protected_clothing(body)
+
+/// Whether a tool works from a distance
+/proc/amas_vine_tool_is_ranged(obj/item/tool)
+	return istype(tool, /obj/item/gun) || istype(tool, /obj/item/reagent_containers/spray)
+
+/**
+ * The best tool we have for this growth, or null when nothing we carry is safe to use on it.
+ * An explosive growth only ever gets a ranged tool, since it goes off when it dies.
+ */
+/datum/amas_brain/proc/vine_tool_for(atom/growth, list/kit)
+	var/explosive = amas_growth_has(growth, /datum/spacevine_mutation/explosive)
+	var/up_close_ok = !explosive
+	if(up_close_ok && istype(growth, /obj/structure/spacevine))
+		if(amas_growth_has(growth, /datum/spacevine_mutation/thorns) && !thorn_safe())
+			up_close_ok = FALSE
+		else if(amas_growth_has(growth, /datum/spacevine_mutation/radioactive) && !radiation_safe())
+			up_close_ok = FALSE
+	var/fire_proof = amas_growth_has(growth, /datum/spacevine_mutation/fire_proof)
+	var/hardened = amas_growth_has(growth, /datum/spacevine_mutation/hardened)
+	var/toxic = amas_growth_has(growth, /datum/spacevine_mutation/toxicity)
+	var/obj/item/best
+	var/best_rank = 0
+	for(var/obj/item/tool as anything in kit)
+		var/rank = 0
+		if(istype(tool, /obj/item/gun/energy))
+			rank = 5
+		else if(istype(tool, /obj/item/gun))
+			// Bullets are rationed metal: they go on what nobody can safely touch
+			if(!up_close_ok)
+				rank = 4
+		else if(istype(tool, /obj/item/reagent_containers/spray))
+			if(!toxic)
+				rank = 3
+		else if(!up_close_ok)
+			continue
+		else if(istype(tool, /obj/item/weldingtool))
+			if(!fire_proof)
+				rank = hardened ? 3 : 2
+		else if(istype(tool, /obj/item/scythe))
+			// A scythe sweeps the tiles around the one it hits, and an explosive vine among them would go off
+			var/obj/item/scythe/blade = tool
+			rank = 2
+			for(var/obj/structure/spacevine/nearby in range(max(1, blade.hit_range), growth))
+				if(amas_growth_has(nearby, /datum/spacevine_mutation/explosive))
+					rank = 0
+					break
+		else
+			rank = 1
+		if(rank > best_rank)
+			best_rank = rank
+			best = tool
+	return best
+
+/// Picks up a scythe, a hatchet or a weed killer spray for the vines
+/datum/amas_task/fetch_vine_tool
+	name = "Collecting a tool for the vines"
+
+/datum/amas_task/fetch_vine_tool/get_candidates()
+	return SSamas.vine_tools
+
+/datum/amas_task/fetch_vine_tool/needs_job(obj/item/tool)
+	if(!length(SSamas.vine_reports) || !isturf(tool.loc) || tool.anchored || tool.pulledby)
+		return FALSE
+	var/obj/item/reagent_containers/spray/sprayer = tool
+	if(istype(sprayer) && !amas_weed_killer_left(sprayer))
+		return FALSE
+	return istype(get_area(tool), /area/station/service) || (tool in view(6, brain.body))
+
+/datum/amas_task/fetch_vine_tool/do_job(mob/living/worker)
+	if(!brain.take_supply(target))
+		brain.skip_until[REF(target)] = world.time + 30 SECONDS
+
+/datum/amas_task/cut_vines
+	name = "Clearing space vines"
+	continuous = TRUE
+	work_time = 1 SECONDS
+	/// Strikes at the current target, so a growth our tools barely scratch is left for someone else
+	var/attempts = 0
+	/// What we can use on vines, gathered once per look at the reports
+	var/list/kit
+	/// Where we stand to shoot or spray a growth we cannot go near, and the growth it is for
+	var/turf/safe_spot
+	var/atom/safe_spot_for
+
+/datum/amas_task/cut_vines/Destroy()
+	kit = null
+	safe_spot = null
+	safe_spot_for = null
+	return ..()
+
+/datum/amas_task/cut_vines/get_candidates()
+	kit = brain.vine_kit()
+	return SSamas.vine_reports
+
+/datum/amas_task/cut_vines/still_needed()
+	kit = brain.vine_kit()
+	return length(kit) && ..()
+
+/datum/amas_task/cut_vines/needs_job(atom/growth)
+	if(!isturf(growth.loc))
+		return FALSE
+	return !isnull(brain.vine_tool_for(growth, kit || brain.vine_kit()))
+
+/// Flower buds hatch man-eating plants, so they go first
+/datum/amas_task/cut_vines/candidate_cost(atom/candidate)
+	. = ..()
+	if(istype(candidate, /obj/structure/alien/resin/flower_bud))
+		. -= 8
+
+/datum/amas_task/cut_vines/describe()
+	return "[istype(target, /obj/structure/alien/resin/flower_bud) ? "cutting down a flower bud" : "clearing space vines"] at [target ? get_area_name(target, TRUE) : "nowhere"]"
+
+/// Whether this growth has to be dealt with from a distance
+/datum/amas_task/cut_vines/proc/keep_clear_of(atom/growth)
+	return amas_growth_has(growth, /datum/spacevine_mutation/explosive)
+
+/datum/amas_task/cut_vines/interaction_spot(atom/thing)
+	if(!keep_clear_of(thing))
+		return null
+	if(safe_spot_for == thing && !QDELETED(safe_spot))
+		return safe_spot
+	var/obj/item/tool = brain.vine_tool_for(thing, kit || brain.vine_kit())
+	if(!amas_vine_tool_is_ranged(tool))
+		return null
+	var/reach = istype(tool, /obj/item/reagent_containers/spray) ? AMAS_VINE_BLAST_CLEARANCE : AMAS_VINE_SHOT_RANGE - 1
+	var/best_distance = INFINITY
+	safe_spot = null
+	safe_spot_for = thing
+	for(var/turf/open/spot in range(reach, thing))
+		var/distance = get_dist(spot, thing)
+		if(distance < AMAS_VINE_BLAST_CLEARANCE || spot.is_blocked_turf(exclude_mobs = TRUE) || (locate(/obj/structure/spacevine) in spot))
+			continue
+		if(!clear_line(spot, thing))
+			continue
+		var/walk = get_dist(brain.body, spot)
+		if(walk < best_distance)
+			best_distance = walk
+			safe_spot = spot
+	return safe_spot
+
+/// Whether a shot or a spray from this tile reaches the growth without hitting anything else first
+/datum/amas_task/cut_vines/proc/clear_line(turf/from, atom/growth, mob/living/worker)
+	for(var/turf/spot as anything in get_line(from, growth))
+		if(spot == from)
+			continue
+		if(spot.density)
+			return FALSE
+		for(var/mob/living/bystander in spot)
+			if(bystander != worker)
+				return FALSE
+		for(var/obj/obstacle in spot)
+			if(obstacle.density && obstacle != growth)
+				return FALSE
+	return TRUE
+
+/// Whether killing what lies along this line would set off an explosive vine close enough to hurt us
+/datum/amas_task/cut_vines/proc/blast_near_line(turf/from, atom/growth)
+	for(var/turf/spot as anything in get_line(from, growth))
+		if(get_dist(from, spot) >= AMAS_VINE_BLAST_CLEARANCE)
+			break
+		for(var/obj/structure/spacevine/vine in spot)
+			if(amas_growth_has(vine, /datum/spacevine_mutation/explosive))
+				return TRUE
+	return FALSE
+
+/datum/amas_task/cut_vines/proc/ready_weapon(obj/item/tool)
+	if(!tool)
+		return null
+	if(!(tool in brain.body.held_items))
+		if(iscyborg(brain.body))
+			if(!amas_hold_module(brain.body, tool))
+				return null
+		else if(!brain.free_a_hand() || !brain.body.put_in_hands(tool))
+			return null
+	var/obj/item/weldingtool/welder = tool
+	if(istype(welder) && !welder.isOn())
+		welder.switched_on(brain.body)
+		if(!welder.isOn())
+			return null
+	var/obj/item/gun/energy/laser = tool
+	if(istype(laser))
+		amas_set_gun_mode(laser, TRUE)
+	var/obj/item/reagent_containers/spray/sprayer = tool
+	if(istype(sprayer) && sprayer.stream_mode)
+		sprayer.toggle_stream_mode(brain.body)
+	return tool
+
+/datum/amas_task/cut_vines/act_from_range(mob/living/worker)
+	var/obj/item/tool = brain.vine_tool_for(target, kit || brain.vine_kit())
+	if(!amas_vine_tool_is_ranged(tool))
+		return FALSE
+	var/obj/item/reagent_containers/spray/sprayer = tool
+	var/reach = istype(sprayer) ? sprayer.spray_range : AMAS_VINE_SHOT_RANGE
+	var/distance = get_dist(worker, target)
+	if(distance > reach || (keep_clear_of(target) && distance < AMAS_VINE_BLAST_CLEARANCE) || !(target in view(reach, worker)))
+		return FALSE
+	var/turf/here = get_turf(worker)
+	if(!clear_line(here, target, worker))
+		// Standing where we meant to shoot from and still blocked: leave it a while rather than stand here forever
+		if(here == safe_spot && safe_spot_for == target)
+			note_attempt()
+		return FALSE
+	if(istype(sprayer) && blast_near_line(here, target))
+		return FALSE
+	if(!ready_weapon(tool))
+		return FALSE
+	if(istype(sprayer))
+		if(!sprayer.try_spray(target, worker))
+			return FALSE
+	else
+		var/obj/item/gun/gun = tool
+		var/obj/item/gun/energy/laser = gun
+		if(istype(laser))
+			var/obj/item/ammo_casing/energy/shot = laser.ammo_type[laser.select]
+			if(!shot?.harmful)
+				return FALSE
+		if(!gun.try_fire_gun(target, worker))
+			return FALSE
+	brain.stop_moving()
+	note_attempt()
+	return TRUE
+
+/// Some growths need more than one hit. Leave resistant ones for another crew member.
+/datum/amas_task/cut_vines/proc/note_attempt()
+	if(!QDELETED(target) && ++attempts >= 8)
+		brain.skip_until[REF(target)] = world.time + 30 SECONDS
+		target = null
+
+/datum/amas_task/cut_vines/do_job(mob/living/worker)
+	var/obj/item/tool = brain.vine_tool_for(target, kit || brain.vine_kit())
+	// Ranged tools work from act_from_range. Next to an explosive vine, nothing gets used at all.
+	if(!tool || amas_vine_tool_is_ranged(tool) || keep_clear_of(target))
+		brain.skip_until[REF(target)] = world.time + 10 SECONDS
+		target = null
+		return
+	if(!ready_weapon(tool))
+		return
+	worker.face_atom(target)
+	tool.melee_attack_chain(worker, target)
+	note_attempt()
+
+/datum/amas_task/cut_vines/on_end(mob/living/worker)
+	// A welder left burning eats its fuel and can set things alight
+	var/mob/living/silicon/robot/unit = worker
+	var/list/carried = iscyborg(worker) ? unit.model?.modules : worker?.get_all_contents()
+	for(var/obj/item/weldingtool/welder in carried)
+		if(welder.isOn())
+			welder.switched_off()
+	return ..()
+
+#undef AMAS_VINE_REPORT_CAP
+#undef AMAS_VINE_BLAST_CLEARANCE
+#undef AMAS_VINE_SHOT_RANGE
+#undef AMAS_VINE_SPREADING
+#undef AMAS_VINE_SPREADING_TIME
+#undef AMAS_VINE_OVERRUN
