@@ -14,6 +14,14 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-29 playtest Snapshot 128 Boss Rush and XR-0
+Done: Boss Rush sends sorted names and reads checkbox pairs or a single native selection. XR-0 gets ion in the radial, standard security vest storage, two-second loaded swaps and hum volume 9.
+Checked: 516.1694 normal compile clean. Isolated checkbox parser passed multi-select, duplicate, unknown, native and cancel cases. Both boss_rush_roster and boss_rush_cycle passed. Overall local minimal run failed with 754 runtimes after staging omitted GAGS configs. Do not copy icons from this run.
+Not checked: Live menu, vest, sound and combat. Wizard field findings are with leadership for the OPFOR branch.
+Decisions: Snapshot 128 blocks swaps while printing to prevent overlapping timers. For PR #183 take 509e70e4b99 only. Its d45cad1497c already handles mid-print takeover, so omit temporary guard 4ea2ca4b0b2.
+Waiting on: Live playtest.
+Next: Confirm a two-boss selection and XR-0 loaded swap to Iconoclast or ion, then verify the full post-shot print delay.
+
 ## 2026-12-29 claude/project-thread-pv1ml4 (PR #196) Snapshot 127, Liquid Latex review fixes
 Done: Reviewed Codex's Liquid Latex (snapshots 99 to 117). The latex Safe Word is now a proc verb given only to coated non-human bodies, logged like the human one; the old /mob/living/Initialize override that edited every living mob's verbs is gone. No stamina drain on a dead wearer. Coated layers hide inside Skyrat's kinky sleeping bag like the originals do. Growth caps are latex's own defines (LIQUID_LATEX_*), same values, so latex no longer needs the Bimbo quirk. Opened PR #196 (branch latex-and-cube) with Liquid Latex and The Cube on top of master, labelled Needs Playtest.
 Checked: All latex and Cube unit tests pass in CI, including the new liquid_latex_sleepbag. Full suite on runtimestation_minimal fails only amas_pve_wizard_loadouts, which comes from the wizard work.
