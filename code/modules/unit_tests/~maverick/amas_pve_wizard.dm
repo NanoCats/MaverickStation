@@ -313,7 +313,10 @@
 		if(brain.current_task == flee)
 			brain.think()
 		sleep(2)
-	TEST_ASSERT(get_dist(wizard, chaplain) > start_distance, "The wizard got no further from the null rod (still [get_dist(wizard, chaplain)] tiles, task [brain.current_task?.type]).")
+	if(get_dist(wizard, chaplain) <= start_distance)
+		var/list/recent = brain.activity_log.Copy(max(1, length(brain.activity_log) - 5))
+		TEST_FAIL("The wizard got no further from the null rod (still [get_dist(wizard, chaplain)] tiles, task [brain.current_task?.type], doing \"[brain.doing_text]\", target [flee.target ? AREACOORD(flee.target) : "none"], can work [brain.can_work()]). Recent activity: [jointext(recent, " | ")]")
+		return
 	TEST_ASSERT_EQUAL(brain.next_bark_at, spoke_until, "The wizard spoke again while it kept backing off.")
 
 /// With nobody to hurt, the wizard wrecks something for fun
