@@ -16,3 +16,12 @@ do
 	mkdir -p $1/$configdir
 	cp -r $configdir/* $1/$configdir/
 done
+
+# Both sets of cyborg skins live under code/. The HUD reads their dimensions from disk.
+for borg_sprites in modular_{zubbers,~maverick}/code/modules/silicons/borgs/sprites
+do
+	if [ -d "$borg_sprites" ]; then
+		mkdir -p "$1/$borg_sprites"
+		cp -r "$borg_sprites/." "$1/$borg_sprites/"
+	fi
+done
