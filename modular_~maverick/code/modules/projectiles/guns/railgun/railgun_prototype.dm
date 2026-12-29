@@ -15,7 +15,7 @@
 /// Sound played as a slug forms in the rails.
 #define RAILGUN_PROTOTYPE_SYNTH_SOUND 'sound/items/modsuit/loader_charge.ogg'
 /// Maker mark, in the same style as the manufacturer strings in manufacturer_strings.dm.
-#define COMPANY_AERI "It has a cyan label inscribed with \"property of <b>[span_cyan("Aeri Consultations and Services")]</b>\"."
+#define COMPANY_AERI "It has a cyan label inscribed with \"property of <b style='color:#00a8cc; text-shadow: 0 0 6px #7df2ff'>Aeri Consultations and Services</b>\"."
 
 /**
  * The FLUX XR-0
@@ -81,6 +81,10 @@
 		/obj/item/clothing/suit/wizrobe/fake,
 		/obj/item/clothing/head/wizard/fake,
 	))
+	/// Casters the targeting computer knows on sight, that wear no regalia it could read: the iconoclast slug is for them too.
+	var/static/list/occult_mobs = typecacheof(list(
+		/mob/living/basic/wizard,
+	))
 	/// The slug type being formed by the current re-form, if any.
 	var/pending_slug
 	/// Who started the current re-form, so they can be told when it lands.
@@ -102,6 +106,16 @@
 	update_appearance()
 	AddElement(/datum/element/update_icon_updates_onmob)
 	hum = new(src)
+	RegisterSignal(src, COMSIG_ITEM_WEAPON_LABEL_READOUT, PROC_REF(add_slug_notes))
+
+/// Adds the waiting slug to the "See combat information" readout, the way other guns report their ammunition.
+/obj/item/gun/railgun_prototype/proc/add_slug_notes(datum/source, list/readout)
+	SIGNAL_HANDLER
+	if(isnull(chambered))
+		return
+	var/obj/projectile/bullet/railgun/slug = chambered.projectile_type
+	readout += "\nThe rails are set for <b style='color:[initial(slug.slug_color)]'>[initial(slug.slug_name)]</b> slugs."
+	readout += chambered.add_notes_ammo()
 
 /obj/item/gun/railgun_prototype/equipped(mob/user, slot, initial)
 	. = ..()
@@ -158,12 +172,16 @@
 
 /obj/item/gun/railgun_prototype/examine(mob/user)
 	. = ..()
-	if(synthesizing || !chambered?.loaded_projectile)
-		. += span_notice("The rails are flashing red. The next slug is still forming.")
-		return
-	var/obj/projectile/bullet/railgun/slug = chambered.loaded_projectile
-	. += span_notice("A <b>[slug.slug_name]</b> slug is waiting in the rails.")
-	. += span_notice("Right-click a target to re-form the slug for it, or alt-click to pick one by hand.")
+	var/obj/projectile/bullet/railgun/slug = switching ? pending_slug : chambered?.projectile_type
+	var/slug_text = "<b style='color:[initial(slug.slug_color)]'>[initial(slug.slug_name)]</b>"
+	var/mob/living/holder = loc
+	if(istype(holder) && holder.is_holding(src) && !held_by_protean())
+		. += "It does not seem to have a round chambered." // no nanites, no slugs: to anyone else it is simply empty
+	else if(synthesizing || switching || !chambered?.loaded_projectile)
+		. += "It does not seem to have a round chambered. A [slug_text] slug is forming in the rails."
+	else
+		. += "It has a [slug_text] slug chambered."
+	. += span_notice("Right click a target to automatically select an optimal projectile, or alt click for manual selection.")
 
 /obj/item/gun/railgun_prototype/examine_more(mob/user)
 	. = ..()
@@ -174,6 +192,8 @@
 	return !synthesizing && !switching && !isnull(chambered?.loaded_projectile)
 
 /obj/item/gun/railgun_prototype/shoot_with_empty_chamber(mob/living/user)
+	if(!held_by_protean())
+		return ..() // just a dry click, as if it were out of ammo
 	if(switching)
 		balloon_alert(user, "re-forming slug!")
 		return
@@ -296,13 +316,10 @@
 	reform_slug(slug_by_name[picked], user)
 	return CLICK_ACTION_SUCCESS
 
-/// TRUE if the user may re-form the slug right now. Tells them why not.
+/// TRUE if the user may re-form the slug right now. A protean is told why not; anyone else gets nothing.
 /obj/item/gun/railgun_prototype/proc/can_reform(mob/living/user)
-	if(switching || !istype(user))
-		return FALSE
-	if(!held_by_protean())
-		balloon_alert(user, "needs a protean's grip!")
-		return FALSE
+	if(switching || !istype(user) || !held_by_protean())
+		return FALSE // in anyone else's hands it acts like an empty gun, with nothing to say
 	if(!pin?.pin_auth(user))
 		balloon_alert(user, pin?.fail_message || "no firing pin!")
 		return FALSE
@@ -366,6 +383,8 @@
 		return /obj/projectile/bullet/railgun/iridium
 	if(istype(target, /obj/vehicle))
 		return /obj/projectile/bullet/railgun/hedp
+	if(istype(target, /obj/structure/spacevine))
+		return /obj/projectile/bullet/railgun // the quickest slug: any slug tears through every vine in its path
 	if(istype(target, /obj/machinery) || istype(target, /obj/structure))
 		return /obj/projectile/bullet/railgun/frangible
 	return /obj/projectile/bullet/railgun
@@ -388,7 +407,7 @@
 		return /obj/projectile/bullet/railgun
 	if(emp_weak(target))
 		return ion_or(/obj/projectile/bullet/railgun/iridium)
-	if(wears_occult_gear(target) && allow_iconoclast)
+	if(allow_iconoclast && (wears_occult_gear(target) || is_type_in_typecache(target, occult_mobs)))
 		return /obj/projectile/bullet/railgun/iconoclast
 	if(target.mob_size >= MOB_SIZE_LARGE)
 		return /obj/projectile/bullet/railgun/hedp
@@ -483,6 +502,10 @@
 
 /obj/item/firing_pin/protean/pin_auth(mob/living/user)
 	return is_species(user, /datum/species/protean)
+
+/// No nanite link means no power and no slug, so to anyone else the gun just dry clicks like an empty one.
+/obj/item/firing_pin/protean/auth_fail(mob/living/user)
+	gun?.shoot_with_empty_chamber(user)
 
 #undef RAILGUN_PROTOTYPE_SYNTH_TIME
 #undef RAILGUN_PROTOTYPE_SWITCH_TIME
