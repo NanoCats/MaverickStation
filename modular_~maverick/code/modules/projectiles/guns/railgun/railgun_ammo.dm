@@ -86,10 +86,12 @@
 	var/form_time = 1.5 SECONDS
 	/// Icon state in the ammo icon file for the XR-0's slug menu.
 	var/radial_icon_state = "radial_tungsten"
+	/// How many times the usual refactory metal the XR-0 takes from a protean to form this slug.
+	var/metal_multiplier = 1
 	/// Colour of the slug's name on the XR-0's examine line. Mid tones, so it reads on light and dark chat.
 	var/slug_color = "#8c96a8"
 	/// Flavour and function, shown by the "?" button in the XR-0's slug menu.
-	var/slug_info = "The bread and butter of the Flux catalogue: a dense tungsten slug that bursts on impact. Wounds well, and takes off any limb already hanging on by a thread."
+	var/slug_info = "A standard lethal slug made of dark grey tungsten carbide. Most living things <i>hate</i> having one of these shoved through them at 3,500 m/s."
 
 /obj/projectile/bullet/railgun/on_hit(atom/target, blocked = 0, pierce_hit)
 	. = ..()
@@ -131,7 +133,7 @@
 	form_time = 1.5 SECONDS
 	radial_icon_state = "radial_hammer"
 	slug_color = "#b07a45"
-	slug_info = "A blunt, heavy slug for things that wear no armour and have no limbs worth aiming for. Hits creatures half again as hard as tungsten."
+	slug_info = "An exceptionally blunt, heavy slug optimized for hunting big game. Particularly effective against the galaxy's more unpleasant wildlife."
 	burst_on_hit = FALSE
 	/// Damage multiplier against simple and basic mobs.
 	var/creature_multiplier = 1.5
@@ -155,7 +157,7 @@
 	form_time = 2 SECONDS
 	radial_icon_state = "radial_mauler"
 	slug_color = "#e0565b"
-	slug_info = "A soft-nosed slug that mushrooms on contact and makes an awful mess of anyone not wearing armour. Wounds far more often, but armour counts double against it."
+	slug_info = "A hollow-point analogue that makes an awful mess of anyone unfortunate enough to be caught without armor. Arguably the most unpleasant of the lot to be hit by."
 
 /// XR-0 only. Iridium-alloy piercing: an armour piercer for armoured crew, silicons and exosuits.
 /// It keeps going after the first body and can hit one more behind it.
@@ -173,7 +175,7 @@
 	form_time = 3 SECONDS
 	radial_icon_state = "radial_iridium"
 	slug_color = "#a07ee0"
-	slug_info = "An iridium-alloy penetrator that treats body armour as a polite suggestion. Punches through armour, exosuits and silicons, and keeps going into whoever stands behind them."
+	slug_info = "An iridium-alloy armor-piercing round that treats body armor as a polite suggestion. Punches through armored personnel, exosuits and cyborgs. May overpenetrate targets."
 	burst_on_hit = FALSE
 
 /// XR-0 only. Frangible: a breaching slug that shatters on hard surfaces. Opens walls, doors, windows and
@@ -191,7 +193,7 @@
 	form_time = 2 SECONDS
 	radial_icon_state = "radial_frangible"
 	slug_color = "#4fb56a"
-	slug_info = "A breaching slug that shatters against anything hard. Opens doors, windows, walls and machines in one shot, and barely scratches people."
+	slug_info = "A specialized breaching slug that shatters against hard surfaces. Opens doors, windows, walls and machinery. Cannot close them again afterwards."
 
 /// XR-0 only. HEDP: high explosive, dual purpose. Impact damage plus a small blast, for megafauna, vehicles,
 /// walls and clustered targets. The blast spares no one, so the gun will not fire it point blank.
@@ -205,7 +207,7 @@
 	form_time = 4 SECONDS
 	radial_icon_state = "radial_hedp"
 	slug_color = "#ff8a2b"
-	slug_info = "High explosive, dual purpose: a direct hit plus a blast that does not care whose side anyone is on. For megafauna, vehicles and crowds. Will not fire point blank."
+	slug_info = "A versatile military munition engineered to defeat both armored vehicles and unarmored personnel with a single explosive projectile. Mind the blast radius."
 	burst_on_hit = FALSE
 
 /obj/projectile/bullet/railgun/hedp/on_hit(atom/target, blocked = 0, pierce_hit)
@@ -226,7 +228,8 @@
 	form_time = 10 SECONDS
 	radial_icon_state = "radial_ion"
 	slug_color = "#36a9ff"
-	slug_info = "A slug that dumps its charge into whatever it hits, as a light EMP on the target alone. Formed only for cyborgs and things that truly fear an EMP."
+	slug_info = "An exceedingly complex, sabot-mounted electromagnetic pulse munition that ruins the day of anything with electronic gizmos built into it. The additional complexity drastically increases the time and material required to print this projectile type."
+	metal_multiplier = 4
 	burst_on_hit = FALSE
 
 /obj/projectile/bullet/railgun/ion/on_hit(atom/target, blocked = 0, pierce_hit)
@@ -254,7 +257,7 @@
 	form_time = 6 SECONDS
 	radial_icon_state = "radial_iconoclast"
 	slug_color = "#d4af37"
-	slug_info = "An intricately etched projectile designed to combat horrors from beyond the veil of conventional reality. Temporarily suppresses the target's supernatural abilities."
+	slug_info = "A somewhat esoteric, rune-etched projectile designed to combat practitioners of the occult and horrors from beyond conventional reality. Inflicts minimal physical damage but readily embeds itself in its target, suppressing magical abilities until extracted."
 	burst_on_hit = FALSE
 
 /obj/projectile/bullet/railgun/iconoclast/on_hit(atom/target, blocked = 0, pierce_hit)

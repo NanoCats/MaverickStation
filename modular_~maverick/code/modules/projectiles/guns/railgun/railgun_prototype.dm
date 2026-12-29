@@ -276,9 +276,11 @@
 	var/obj/item/organ/stomach/protean/refactory = protean.get_organ_slot(ORGAN_SLOT_STOMACH)
 	if(!istype(refactory))
 		return
-	if(refactory.metal - RAILGUN_PROTOTYPE_METAL_PER_SLUG < RAILGUN_PROTOTYPE_METAL_RESERVE)
+	var/obj/projectile/bullet/railgun/slug = chambered?.projectile_type
+	var/cost = RAILGUN_PROTOTYPE_METAL_PER_SLUG * (slug ? initial(slug.metal_multiplier) : 1)
+	if(refactory.metal - cost < RAILGUN_PROTOTYPE_METAL_RESERVE)
 		return
-	refactory.metal -= RAILGUN_PROTOTYPE_METAL_PER_SLUG
+	refactory.metal -= cost
 
 // Right-click: re-form the slug for whatever was clicked. This replaces holding people up and gun bashing.
 
@@ -361,6 +363,7 @@
 	pending_slug = null
 	QDEL_NULL(chambered.loaded_projectile)
 	chambered.newshot()
+	sip_protean_metal()
 	var/obj/projectile/bullet/railgun/slug = chambered.loaded_projectile
 	if(user && loc == user)
 		to_chat(user, span_notice("A [slug.slug_name] slug materializes in the barrel."))
@@ -451,14 +454,15 @@
 
 /obj/item/gun/railgun_prototype/update_overlays()
 	. = ..()
-	var/light_state = (synthesizing || switching) ? "[icon_state]_synth" : "[icon_state]_ready"
+	// Amber flashing while re-forming to another slug, red flashing while forming the next one after a shot.
+	var/light_state = switching ? "[icon_state]_switch" : (synthesizing ? "[icon_state]_synth" : "[icon_state]_ready")
 	. += light_state
 	. += emissive_appearance(icon, light_state, src, alpha = min(src.alpha, 90), effect_type = EMISSIVE_NO_BLOOM) // a faint glow in the dark, not a lamp
 
 /obj/item/gun/railgun_prototype/worn_overlays(mutable_appearance/standing, isinhands, icon_file, bodyshape = NONE)
 	. = ..()
 	var/base_state = isinhands ? inhand_icon_state : worn_icon_state
-	var/light_state = (synthesizing || switching) ? "[base_state]_lights_synth" : "[base_state]_lights"
+	var/light_state = switching ? "[base_state]_lights_switch" : (synthesizing ? "[base_state]_lights_synth" : "[base_state]_lights")
 	. += mutable_appearance(icon_file, light_state)
 	. += emissive_appearance(icon_file, light_state, src, alpha = min(src.alpha, 90), effect_type = EMISSIVE_NO_BLOOM) // a faint glow in the dark, not a lamp
 
