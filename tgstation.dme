@@ -591,6 +591,7 @@
 #include "code\__DEFINES\~~~maverick_defines\lobby_desktop.dm"
 #include "code\__DEFINES\~~~maverick_defines\manufacturer_strings.dm"
 #include "code\__DEFINES\~~~maverick_defines\object_tf.dm"
+#include "code\__DEFINES\~~~maverick_defines\vending.dm"
 #include "code\__DEFINES\~~~maverick_defines\version.dm"
 #include "code\__DEFINES\~~~maverick_defines\warrants.dm"
 #include "code\__HELPERS\_auxtools_api.dm"
@@ -10918,5 +10919,6 @@
 #include "modular_~maverick\code\modules\szot_gunsets\gunset_catalog.dm"
 #include "modular_~maverick\code\modules\szot_gunsets\szot_gunsets.dm"
 #include "modular_~maverick\code\modules\vending\access_vendor_colors.dm"
+#include "modular_~maverick\code\modules\vending\emag_deals.dm"
 #include "modular_~maverick\code\modules\vending\robo_wardrobe_mech_suit.dm"
 // END_INCLUDE
