@@ -15,6 +15,11 @@
 #define RAILGUN_PROTOTYPE_STARVING 0.5
 /// Sound played as a slug forms in the rails.
 #define RAILGUN_PROTOTYPE_SYNTH_SOUND 'sound/items/modsuit/loader_charge.ogg'
+/// Compile time icons: the art at the default colours, and the coil lights that go on top of the recoloured body.
+#define RAILGUN_PROTOTYPE_OBJ_ICON 'modular_~maverick/icons/obj/weapons/guns/railgun_prototype.dmi'
+#define RAILGUN_PROTOTYPE_LEFT_ICON 'modular_~maverick/icons/mob/inhands/weapons/railgun_prototype_lefthand.dmi'
+#define RAILGUN_PROTOTYPE_RIGHT_ICON 'modular_~maverick/icons/mob/inhands/weapons/railgun_prototype_righthand.dmi'
+#define RAILGUN_PROTOTYPE_WORN_ICON 'modular_~maverick/icons/mob/clothing/back/railgun_prototype.dmi'
 /// Maker mark, in the same style as the manufacturer strings in manufacturer_strings.dm.
 #define COMPANY_AERI "It has a cyan label inscribed with \"property of <b style='color:#00a8cc; text-shadow: 0 0 6px #7df2ff'>Aeri Consultations and Services</b>\"."
 
@@ -34,13 +39,22 @@
 /obj/item/gun/railgun_prototype
 	name = "FLUX XR-0"
 	desc = "An experimental FLUX railgun extensively modified with an integrated nanite-fed ammunition fabrication system. Capable of synthesizing a variety of specialized projectiles, some of which are conspicuously absent from the manufacturer's catalogue, as is the weapon itself. The weapon requires a protean as a source of power and materials to operate and would be functionally worthless to anyone else."
-	icon = 'modular_~maverick/icons/obj/weapons/guns/railgun_prototype.dmi'
+	// Recolourable (GAGS), Carwo style: the defaults reproduce the art exactly. Colour 1 is the white body,
+	// colour 2 the gold trim. The compile time icons below are the art at the default colours, and hold the coil lights.
+	icon = RAILGUN_PROTOTYPE_OBJ_ICON
 	icon_state = "railgun_prototype"
+	post_init_icon_state = "railgun_prototype"
 	inhand_icon_state = "railgun_prototype"
 	worn_icon_state = "railgun_prototype"
-	lefthand_file = 'modular_~maverick/icons/mob/inhands/weapons/railgun_prototype_lefthand.dmi'
-	righthand_file = 'modular_~maverick/icons/mob/inhands/weapons/railgun_prototype_righthand.dmi'
-	worn_icon = 'modular_~maverick/icons/mob/clothing/back/railgun_prototype.dmi'
+	lefthand_file = RAILGUN_PROTOTYPE_LEFT_ICON
+	righthand_file = RAILGUN_PROTOTYPE_RIGHT_ICON
+	worn_icon = RAILGUN_PROTOTYPE_WORN_ICON
+	greyscale_config = /datum/greyscale_config/railgun_prototype
+	greyscale_config_inhand_left = /datum/greyscale_config/railgun_prototype_lefthand
+	greyscale_config_inhand_right = /datum/greyscale_config/railgun_prototype_righthand
+	greyscale_config_worn = /datum/greyscale_config/railgun_prototype_worn
+	greyscale_colors = "#EEF1F5#F2D27A"
+	flags_1 = parent_type::flags_1 | IS_PLAYER_COLORABLE_1 | NO_NEW_GAGS_PREVIEW_1
 	SET_BASE_PIXEL(-8, 0) // 48 pixels wide, like the Lanca
 	w_class = WEIGHT_CLASS_BULKY
 	weapon_weight = WEAPON_HEAVY
@@ -105,6 +119,7 @@
 	. = ..()
 	chambered = new /obj/item/ammo_casing/railgun_slug/prototype(src)
 	update_appearance()
+	AddElement(/datum/element/gags_recolorable)
 	AddElement(/datum/element/update_icon_updates_onmob)
 	hum = new(src)
 	hum.volume = 9
@@ -171,6 +186,21 @@
 /obj/item/gun/railgun_prototype/fire_sounds()
 	. = ..()
 	play_railgun_report(src)
+
+/// The XR-0 is not a ballistic gun in code, but it slings like one: it fits in any suit storage that takes ballistic guns.
+/obj/item/gun/railgun_prototype/mob_can_equip(mob/living/M, slot, disable_warning = FALSE, bypass_equip_delay_self = FALSE, ignore_equipped = FALSE, indirect_action = FALSE)
+	. = ..()
+	if(. || slot != ITEM_SLOT_SUITSTORE || !ishuman(M) || HAS_TRAIT(src, TRAIT_NODROP))
+		return
+	var/mob/living/carbon/human/wearer = M
+	if(wearer.s_store && !ignore_equipped)
+		return
+	var/obj/item/clothing/suit/suit = wearer.wear_suit
+	if(!istype(suit))
+		return
+	for(var/allowed_type in suit.allowed)
+		if(ispath(/obj/item/gun/ballistic, allowed_type))
+			return TRUE
 
 /obj/item/gun/railgun_prototype/Destroy()
 	QDEL_NULL(hum)
@@ -548,15 +578,19 @@
 	. = ..()
 	// Amber flashing while re-forming to another slug, red flashing while forming the next one after a shot.
 	var/light_state = switching ? "[icon_state]_switch" : (synthesizing ? "[icon_state]_synth" : "[icon_state]_ready")
-	. += light_state
-	. += emissive_appearance(icon, light_state, src, alpha = min(src.alpha, 90), effect_type = EMISSIVE_NO_BLOOM) // a faint glow in the dark, not a lamp
+	. += mutable_appearance(RAILGUN_PROTOTYPE_OBJ_ICON, light_state)
+	. += emissive_appearance(RAILGUN_PROTOTYPE_OBJ_ICON, light_state, src, alpha = min(src.alpha, 90), effect_type = EMISSIVE_NO_BLOOM) // a faint glow in the dark, not a lamp
 
 /obj/item/gun/railgun_prototype/worn_overlays(mutable_appearance/standing, isinhands, icon_file, bodyshape = NONE)
 	. = ..()
 	var/base_state = isinhands ? inhand_icon_state : worn_icon_state
 	var/light_state = switching ? "[base_state]_lights_switch" : (synthesizing ? "[base_state]_lights_synth" : "[base_state]_lights")
-	. += mutable_appearance(icon_file, light_state)
-	. += emissive_appearance(icon_file, light_state, src, alpha = min(src.alpha, 90), effect_type = EMISSIVE_NO_BLOOM) // a faint glow in the dark, not a lamp
+	// The body is recoloured, so its icons are made at runtime. The lights stay in the compile time icons.
+	var/lights_file = RAILGUN_PROTOTYPE_WORN_ICON
+	if(isinhands)
+		lights_file = (icon_file == lefthand_file) ? RAILGUN_PROTOTYPE_LEFT_ICON : RAILGUN_PROTOTYPE_RIGHT_ICON
+	. += mutable_appearance(lights_file, light_state)
+	. += emissive_appearance(lights_file, light_state, src, alpha = min(src.alpha, 90), effect_type = EMISSIVE_NO_BLOOM) // a faint glow in the dark, not a lamp
 
 /// A progress bar that fills on its own over a set time, for the XR-0's timed work. It follows the wielder around.
 /datum/progressbar/railgun
@@ -611,4 +645,8 @@
 #undef RAILGUN_PROTOTYPE_METAL_PER_SLUG
 #undef RAILGUN_PROTOTYPE_STARVING
 #undef RAILGUN_PROTOTYPE_SYNTH_SOUND
+#undef RAILGUN_PROTOTYPE_OBJ_ICON
+#undef RAILGUN_PROTOTYPE_LEFT_ICON
+#undef RAILGUN_PROTOTYPE_RIGHT_ICON
+#undef RAILGUN_PROTOTYPE_WORN_ICON
 #undef COMPANY_AERI
