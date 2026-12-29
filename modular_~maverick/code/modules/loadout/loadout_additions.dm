@@ -35,3 +35,9 @@
 	name = "Sol Police Helmet"
 	item_path = /obj/item/clothing/head/helmet/sec/terra
 	restricted_roles = list(ALL_JOBS_SEC)
+
+// Upstream only offered the donator version. The skins come from its reskin component.
+/datum/loadout_item/ears/kinky_headphones
+	name = "Kinky Headphones"
+	item_path = /obj/item/clothing/ears/kinky_headphones
+	erp_item = TRUE
