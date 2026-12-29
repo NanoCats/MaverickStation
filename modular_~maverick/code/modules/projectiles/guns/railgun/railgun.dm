@@ -4,7 +4,7 @@
 
 /obj/item/gun/ballistic/automatic/railgun
 	name = "FLUX Linear"
-	desc = "A heavy commercial railgun from Flux Arms Division, with two exposed rails. It throws one 20mm tungsten slug at a time, and every shot needs a fresh power cartridge."
+	desc = "A high-powered, cartridge-fed railgun, perfect for those seeking a more unusual yet exceptionally lethal weapon who also possess a frankly irresponsible amount of disposable income. All you need to know is: magnets, and it does horrible things to whatever it's pointed at."
 	// The compile time icon is the art at the default colours, so the spawn menu shows what spawns.
 	icon = 'modular_~maverick/icons/obj/weapons/guns/railgun_preview.dmi'
 	icon_state = "railgun"
@@ -77,13 +77,33 @@
 /obj/item/gun/ballistic/automatic/railgun/no_mag
 	spawnwithmagazine = FALSE
 
-// Test gunset, for the admin Weaponry loadout entry.
+// The FLUX Linear gunset: the Maverick neutral gun case shell (the same one the Carwo gunsets use), in FLUX colours.
+// It is GAGS, so the loadout livery can repaint it and the gun inside together. Admin Weaponry loadout entry for testing.
 
-/obj/item/storage/toolbox/guncase/railgun
-	name = "FLUX Linear gun case"
-	desc = "A gun case holding a FLUX Linear, a spare cartridge and a box of 20mm ferro-slugs."
+/// Graphite hull, teal latches: the colours of the Linear's coil lights.
+#define FLUX_CASE_COLORS "#3A3F47#3FF5DC"
 
-/obj/item/storage/toolbox/guncase/railgun/PopulateContents()
-	new /obj/item/gun/ballistic/automatic/railgun(src)
+/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/flux_linear
+	name = "\improper FLUX Linear gunset"
+	desc = "A graphite Flux Arms Division case with teal latches. The packing label lists a FLUX Linear, a spare cartridge and a box of 20mm ferro-slugs."
+	// The shell's compile time icon, painted at the FLUX defaults so the spawn menu shows the real case.
+	icon = 'modular_~maverick/icons/obj/weapons/guns/railgun_case_preview.dmi'
+	icon_state = "case_signature"
+	post_init_icon_state = "case_signature"
+	greyscale_config = /datum/greyscale_config/signature_case
+	greyscale_config_inhand_left = null
+	greyscale_config_inhand_right = null
+	greyscale_colors = FLUX_CASE_COLORS
+	lefthand_file = /obj/item/storage/toolbox/guncase::lefthand_file
+	righthand_file = /obj/item/storage/toolbox/guncase::righthand_file
+	inhand_icon_state = /obj/item/storage/toolbox/guncase::inhand_icon_state
+	worn_icon_state = /obj/item/storage/toolbox/guncase::worn_icon_state
+	weapon_to_spawn = /obj/item/gun/ballistic/automatic/railgun
+	extra_to_spawn = /obj/item/ammo_box/magazine/railgun
+
+/obj/item/storage/toolbox/guncase/skyrat/carwo_large_case/flux_linear/PopulateContents()
+	new weapon_to_spawn(src)
 	new /obj/item/ammo_box/magazine/railgun(src)
 	new /obj/item/ammo_box/railgun(src)
+
+#undef FLUX_CASE_COLORS

@@ -1,6 +1,6 @@
-/// Time to form the next slug after a shot.
+/// Fire delay. Each slug's own form_time decides how soon the next one is ready.
 #define RAILGUN_PROTOTYPE_SYNTH_TIME (1.5 SECONDS)
-/// Time to re-form the slug for a new target, by right-click or alt-click. One crank of the laser musket.
+/// Shortest re-form, by right-click or alt-click: one crank of the laser musket. Slugs that take longer to form take longer to re-form too.
 #define RAILGUN_PROTOTYPE_SWITCH_TIME (2 SECONDS)
 /// Bullet armour (0-100) at or above which a target gets the iridium penetrator.
 #define RAILGUN_PROTOTYPE_ARMOR_HEAVY 30
@@ -8,8 +8,6 @@
 #define RAILGUN_PROTOTYPE_ARMOR_LIGHT 10
 /// The XR-0 will not fire an HEDP slug at anything this close (in tiles). The blast would reach the wielder.
 #define RAILGUN_PROTOTYPE_HEDP_SAFE_DISTANCE 2
-/// After an ion slug is fired, the targeting computer will not form another for this long.
-#define RAILGUN_PROTOTYPE_ION_COOLDOWN (2 MINUTES)
 /// Refactory metal (in sheets) a protean wielder gives up for each slug, when she has it to spare.
 #define RAILGUN_PROTOTYPE_METAL_PER_SLUG 0.25
 /// The gun only takes metal while the refactory holds more than this, so it never starves her.
@@ -17,7 +15,7 @@
 /// Sound played as a slug forms in the rails.
 #define RAILGUN_PROTOTYPE_SYNTH_SOUND 'sound/items/modsuit/loader_charge.ogg'
 /// Maker mark, in the same style as the manufacturer strings in manufacturer_strings.dm.
-#define COMPANY_AERI "It has a cyan label inscribed with \"property of <b>[span_cyan("Aeri Consultations and Services")]</b>\"."
+#define COMPANY_AERI "It has a cyan label inscribed with \"property of <b style='color:#00a8cc; text-shadow: 0 0 6px #7df2ff'>Aeri Consultations and Services</b>\"."
 
 /**
  * The FLUX XR-0
@@ -30,12 +28,12 @@
  * Right-click a target and the targeting computer re-forms the waiting slug to suit it. Alt-click opens a
  * menu to pick one by hand. Either takes as long as one crank of a laser musket. Forming and re-forming
  * both show a progress bar but run on a timer, so the wielder can keep moving and fighting.
- * The exotic slugs exist only here. The ion (EMP) slug is right-click only, on a cooldown, and only for targets
+ * The exotic slugs exist only here, and the complicated ones take longer to form. The ion (EMP) slug is right-click only, and only for targets
  * that call for it.
  */
 /obj/item/gun/railgun_prototype
 	name = "FLUX XR-0"
-	desc = "A white and gold Flux Arms Division prototype railgun, with a slug cartridge fused to its frame. Nanites form its 20mm slugs in the rails, one at a time. Right-click a target and its targeting computer re-forms the waiting slug to suit it; alt-click picks one by hand."
+	desc = "An experimental FLUX railgun extensively modified with an integrated nanite-fed ammunition fabrication system. Capable of synthesizing a variety of specialized projectiles, some of which are conspicuously absent from the manufacturer's catalogue, as is the weapon itself. The weapon requires a protean as a source of power and materials to operate and would be functionally worthless to anyone else."
 	icon = 'modular_~maverick/icons/obj/weapons/guns/railgun_prototype.dmi'
 	icon_state = "railgun_prototype"
 	inhand_icon_state = "railgun_prototype"
@@ -83,6 +81,10 @@
 		/obj/item/clothing/suit/wizrobe/fake,
 		/obj/item/clothing/head/wizard/fake,
 	))
+	/// Casters the targeting computer knows on sight, that wear no regalia it could read: the iconoclast slug is for them too.
+	var/static/list/occult_mobs = typecacheof(list(
+		/mob/living/basic/wizard,
+	))
 	/// The slug type being formed by the current re-form, if any.
 	var/pending_slug
 	/// Who started the current re-form, so they can be told when it lands.
@@ -93,7 +95,10 @@
 	var/datum/progressbar/railgun/switch_bar
 	/// Soft hum while the gun is in someone's hand.
 	var/datum/looping_sound/railgun_hum/hum
-	COOLDOWN_DECLARE(ion_cooldown)
+	/// Timer for the slug forming after a shot, so it can be paused when the protean lets go.
+	var/synth_timer
+	/// Timer for the current re-form.
+	var/switch_timer
 
 /obj/item/gun/railgun_prototype/Initialize(mapload)
 	. = ..()
@@ -101,14 +106,55 @@
 	update_appearance()
 	AddElement(/datum/element/update_icon_updates_onmob)
 	hum = new(src)
+	RegisterSignal(src, COMSIG_ITEM_WEAPON_LABEL_READOUT, PROC_REF(add_slug_notes))
+
+/// Adds the waiting slug to the "See combat information" readout, the way other guns report their ammunition.
+/obj/item/gun/railgun_prototype/proc/add_slug_notes(datum/source, list/readout)
+	SIGNAL_HANDLER
+	if(isnull(chambered))
+		return
+	var/obj/projectile/bullet/railgun/slug = chambered.projectile_type
+	readout += "\nThe rails are set for <b style='color:[initial(slug.slug_color)]'>[initial(slug.slug_name)]</b> slugs."
+	readout += chambered.add_notes_ammo()
 
 /obj/item/gun/railgun_prototype/equipped(mob/user, slot, initial)
 	. = ..()
 	update_railgun_hum(src, hum)
+	update_nanite_link()
 
 /obj/item/gun/railgun_prototype/dropped(mob/user, silent)
 	. = ..()
 	update_railgun_hum(src, hum)
+	update_nanite_link()
+
+/// TRUE while a protean is holding the gun in a hand. The rails run on the wielder's nanites, so no slug forms otherwise.
+/obj/item/gun/railgun_prototype/proc/held_by_protean()
+	var/mob/living/holder = loc
+	return istype(holder) && holder.is_holding(src) && is_species(holder, /datum/species/protean)
+
+/**
+ * Pauses or resumes the rails when the gun changes hands.
+ *
+ * Let go of it and any slug that was forming stops, and a re-form is called off. A protean picking it back up
+ * starts the slug that was forming over again from the beginning.
+ */
+/obj/item/gun/railgun_prototype/proc/update_nanite_link()
+	if(held_by_protean())
+		if(synthesizing && !synth_timer)
+			start_synthesis()
+		return
+	if(synth_timer)
+		deltimer(synth_timer)
+		synth_timer = null
+		QDEL_NULL(synth_bar)
+	if(switching)
+		deltimer(switch_timer)
+		switch_timer = null
+		QDEL_NULL(switch_bar)
+		switching = FALSE
+		pending_slug = null
+		switch_user_ref = null
+	update_appearance()
 
 /obj/item/gun/railgun_prototype/fire_sounds()
 	. = ..()
@@ -122,27 +168,32 @@
 	return ..()
 
 /obj/item/gun/railgun_prototype/give_manufacturer_examine()
-	AddElement(/datum/element/manufacturer_examine, COMPANY_FLUX)
 	AddElement(/datum/element/manufacturer_examine, COMPANY_AERI)
 
 /obj/item/gun/railgun_prototype/examine(mob/user)
 	. = ..()
-	if(synthesizing || !chambered?.loaded_projectile)
-		. += span_notice("The rails are flashing red. The next slug is still forming.")
-		return
-	var/obj/projectile/bullet/railgun/slug = chambered.loaded_projectile
-	. += span_notice("A <b>[slug.slug_name]</b> slug is waiting in the rails.")
-	. += span_notice("Right-click a target to re-form the slug for it, or alt-click to pick one by hand.")
+	var/obj/projectile/bullet/railgun/slug = switching ? pending_slug : chambered?.projectile_type
+	var/slug_text = "<b style='color:[initial(slug.slug_color)]'>[initial(slug.slug_name)]</b>"
+	var/mob/living/holder = loc
+	if(istype(holder) && holder.is_holding(src) && !held_by_protean())
+		. += "It does not seem to have a round chambered." // no nanites, no slugs: to anyone else it is simply empty
+	else if(synthesizing || switching || !chambered?.loaded_projectile)
+		. += "It does not seem to have a round chambered. A [slug_text] slug is forming in the rails."
+	else
+		. += "It has a [slug_text] slug chambered."
+	. += span_notice("Right click a target to automatically select an optimal projectile, or alt click for manual selection.")
 
 /obj/item/gun/railgun_prototype/examine_more(mob/user)
 	. = ..()
 	. += "An experimental Flux Arms Division prototype, built for Aeri Consultations and Services. The slug cartridge is fused to the frame, and the rails spin each slug out of it and of the wielder. A protean powers it from their own body, the way they power a MODsuit, and feeds it material: the nanite link only answers to proteans, and one with mass to spare will feel the gun sip a little of it."
-	. += "Its targeting computer knows eight slugs. Tungsten for people in ordinary armour, mauler for the unarmoured, iridium-alloy piercing for heavy armour, silicons and exosuits, hammer for creatures, frangible for doors, windows and machines, and HEDP for vehicles, walls and anything huge. It saves its rare ion slug for cyborgs and the things that truly fear an EMP, and reaches for its iconoclast slug when it sees occult regalia."
+	. += "Its targeting computer knows eight slugs, and the more complicated ones take longer to form. Tungsten for people in ordinary armour, mauler for the unarmoured, iridium-alloy piercing for heavy armour, silicons and exosuits, hammer for creatures, frangible for doors, windows and machines, and HEDP for vehicles, walls and anything huge. It saves its rare ion slug for cyborgs and the things that truly fear an EMP, and reaches for its iconoclast slug when it sees occult regalia."
 
 /obj/item/gun/railgun_prototype/can_shoot()
 	return !synthesizing && !switching && !isnull(chambered?.loaded_projectile)
 
 /obj/item/gun/railgun_prototype/shoot_with_empty_chamber(mob/living/user)
+	if(!held_by_protean())
+		return ..() // just a dry click, as if it were out of ammo
 	if(switching)
 		balloon_alert(user, "re-forming slug!")
 		return
@@ -160,22 +211,32 @@
 /obj/item/gun/railgun_prototype/handle_chamber(empty_chamber = TRUE, from_firing = TRUE, chamber_next_round = TRUE)
 	if(!from_firing)
 		return
-	switch(chambered?.projectile_type)
-		if(/obj/projectile/bullet/railgun/ion)
-			COOLDOWN_START(src, ion_cooldown, RAILGUN_PROTOTYPE_ION_COOLDOWN)
-			chambered.projectile_type = /obj/projectile/bullet/railgun // never two EMPs in a row
 	start_synthesis()
 
-/// Clears the rails and starts forming the next slug, of the same kind as the last one.
+/// How long the given slug type takes to form.
+/obj/item/gun/railgun_prototype/proc/form_time_of(slug_type)
+	var/obj/projectile/bullet/railgun/slug = slug_type
+	return initial(slug.form_time)
+
+/**
+ * Clears the rails and starts forming the next slug, of the same kind as the last one.
+ *
+ * Only runs while a protean holds the gun. Otherwise the rails wait, and update_nanite_link() starts them
+ * when one picks it up.
+ */
 /obj/item/gun/railgun_prototype/proc/start_synthesis()
 	synthesizing = TRUE
 	update_appearance()
+	if(!held_by_protean())
+		return
+	var/duration = form_time_of(chambered.projectile_type)
 	playsound(src, RAILGUN_PROTOTYPE_SYNTH_SOUND, 35, TRUE)
 	QDEL_NULL(synth_bar)
-	synth_bar = show_work_bar(RAILGUN_PROTOTYPE_SYNTH_TIME)
-	addtimer(CALLBACK(src, PROC_REF(finish_synthesis)), RAILGUN_PROTOTYPE_SYNTH_TIME, TIMER_UNIQUE)
+	synth_bar = show_work_bar(duration)
+	synth_timer = addtimer(CALLBACK(src, PROC_REF(finish_synthesis)), duration, TIMER_UNIQUE | TIMER_STOPPABLE)
 
 /obj/item/gun/railgun_prototype/proc/finish_synthesis()
+	synth_timer = null
 	synthesizing = FALSE
 	finish_work_bar(synth_bar)
 	synth_bar = null
@@ -215,9 +276,11 @@
 	var/obj/item/organ/stomach/protean/refactory = protean.get_organ_slot(ORGAN_SLOT_STOMACH)
 	if(!istype(refactory))
 		return
-	if(refactory.metal - RAILGUN_PROTOTYPE_METAL_PER_SLUG < RAILGUN_PROTOTYPE_METAL_RESERVE)
+	var/obj/projectile/bullet/railgun/slug = chambered?.projectile_type
+	var/cost = RAILGUN_PROTOTYPE_METAL_PER_SLUG * (slug ? initial(slug.metal_multiplier) : 1)
+	if(refactory.metal - cost < RAILGUN_PROTOTYPE_METAL_RESERVE)
 		return
-	refactory.metal -= RAILGUN_PROTOTYPE_METAL_PER_SLUG
+	refactory.metal -= cost
 
 // Right-click: re-form the slug for whatever was clicked. This replaces holding people up and gun bashing.
 
@@ -243,7 +306,11 @@
 	var/list/slug_by_name = list()
 	for(var/obj/projectile/bullet/railgun/slug_type as anything in manual_slugs)
 		var/slug_name = initial(slug_type.slug_name)
-		choices[slug_name] = image(icon = 'modular_~maverick/icons/obj/weapons/guns/railgun_ammo.dmi', icon_state = "railgun_slug")
+		var/datum/radial_menu_choice/choice = new()
+		choice.name = "[slug_name] ([initial(slug_type.form_time) / 10]s)"
+		choice.image = image(icon = 'modular_~maverick/icons/obj/weapons/guns/railgun_ammo.dmi', icon_state = initial(slug_type.radial_icon_state))
+		choice.info = span_boldnotice(initial(slug_type.slug_info))
+		choices[slug_name] = choice
 		slug_by_name[slug_name] = slug_type
 	var/picked = show_radial_menu(user, src, choices, require_near = TRUE, tooltips = TRUE)
 	if(!picked || !can_reform(user))
@@ -251,19 +318,20 @@
 	reform_slug(slug_by_name[picked], user)
 	return CLICK_ACTION_SUCCESS
 
-/// TRUE if the user may re-form the slug right now. Tells them why not.
+/// TRUE if the user may re-form the slug right now. A protean is told why not; anyone else gets nothing.
 /obj/item/gun/railgun_prototype/proc/can_reform(mob/living/user)
-	if(switching || !istype(user))
-		return FALSE
+	if(switching || !istype(user) || !held_by_protean())
+		return FALSE // in anyone else's hands it acts like an empty gun, with nothing to say
 	if(!pin?.pin_auth(user))
 		balloon_alert(user, pin?.fail_message || "no firing pin!")
 		return FALSE
 	return TRUE
 
 /**
- * Spends RAILGUN_PROTOTYPE_SWITCH_TIME re-forming the waiting slug as wanted_slug.
+ * Re-forms the waiting slug as wanted_slug. Takes the new slug's form time, and never less than one crank.
  *
  * Runs on a timer with a progress bar, so the wielder can keep moving: right-click a target, then run.
+ * Letting go of the gun calls it off.
  */
 /obj/item/gun/railgun_prototype/proc/reform_slug(wanted_slug, mob/living/user)
 	if(chambered.projectile_type == wanted_slug && !synthesizing && chambered.loaded_projectile)
@@ -276,11 +344,13 @@
 	update_appearance()
 	playsound(src, RAILGUN_PROTOTYPE_SYNTH_SOUND, 35, TRUE)
 	QDEL_NULL(switch_bar)
-	switch_bar = show_work_bar(RAILGUN_PROTOTYPE_SWITCH_TIME)
-	addtimer(CALLBACK(src, PROC_REF(finish_reform)), RAILGUN_PROTOTYPE_SWITCH_TIME, TIMER_UNIQUE)
+	var/duration = max(RAILGUN_PROTOTYPE_SWITCH_TIME, form_time_of(wanted_slug))
+	switch_bar = show_work_bar(duration)
+	switch_timer = addtimer(CALLBACK(src, PROC_REF(finish_reform)), duration, TIMER_UNIQUE | TIMER_STOPPABLE)
 
 /// Lands the re-form started by reform_slug.
 /obj/item/gun/railgun_prototype/proc/finish_reform()
+	switch_timer = null
 	switching = FALSE
 	finish_work_bar(switch_bar)
 	switch_bar = null
@@ -293,6 +363,7 @@
 	pending_slug = null
 	QDEL_NULL(chambered.loaded_projectile)
 	chambered.newshot()
+	sip_protean_metal()
 	var/obj/projectile/bullet/railgun/slug = chambered.loaded_projectile
 	if(user && loc == user)
 		to_chat(user, span_notice("A [slug.slug_name] slug materializes in the barrel."))
@@ -315,6 +386,8 @@
 		return /obj/projectile/bullet/railgun/iridium
 	if(istype(target, /obj/vehicle))
 		return /obj/projectile/bullet/railgun/hedp
+	if(istype(target, /obj/structure/spacevine))
+		return /obj/projectile/bullet/railgun // the quickest slug: any slug tears through every vine in its path
 	if(istype(target, /obj/machinery) || istype(target, /obj/structure))
 		return /obj/projectile/bullet/railgun/frangible
 	return /obj/projectile/bullet/railgun
@@ -337,7 +410,7 @@
 		return /obj/projectile/bullet/railgun
 	if(emp_weak(target))
 		return ion_or(/obj/projectile/bullet/railgun/iridium)
-	if(wears_occult_gear(target) && allow_iconoclast)
+	if(allow_iconoclast && (wears_occult_gear(target) || is_type_in_typecache(target, occult_mobs)))
 		return /obj/projectile/bullet/railgun/iconoclast
 	if(target.mob_size >= MOB_SIZE_LARGE)
 		return /obj/projectile/bullet/railgun/hedp
@@ -375,20 +448,21 @@
 
 /// The ion slug if it is allowed and ready, otherwise the fallback slug.
 /obj/item/gun/railgun_prototype/proc/ion_or(fallback)
-	if(allow_ion && COOLDOWN_FINISHED(src, ion_cooldown))
+	if(allow_ion)
 		return /obj/projectile/bullet/railgun/ion
 	return fallback
 
 /obj/item/gun/railgun_prototype/update_overlays()
 	. = ..()
-	var/light_state = (synthesizing || switching) ? "[icon_state]_synth" : "[icon_state]_ready"
+	// Amber flashing while re-forming to another slug, red flashing while forming the next one after a shot.
+	var/light_state = switching ? "[icon_state]_switch" : (synthesizing ? "[icon_state]_synth" : "[icon_state]_ready")
 	. += light_state
 	. += emissive_appearance(icon, light_state, src, alpha = min(src.alpha, 90), effect_type = EMISSIVE_NO_BLOOM) // a faint glow in the dark, not a lamp
 
 /obj/item/gun/railgun_prototype/worn_overlays(mutable_appearance/standing, isinhands, icon_file, bodyshape = NONE)
 	. = ..()
 	var/base_state = isinhands ? inhand_icon_state : worn_icon_state
-	var/light_state = (synthesizing || switching) ? "[base_state]_lights_synth" : "[base_state]_lights"
+	var/light_state = switching ? "[base_state]_lights_switch" : (synthesizing ? "[base_state]_lights_synth" : "[base_state]_lights")
 	. += mutable_appearance(icon_file, light_state)
 	. += emissive_appearance(icon_file, light_state, src, alpha = min(src.alpha, 90), effect_type = EMISSIVE_NO_BLOOM) // a faint glow in the dark, not a lamp
 
@@ -433,12 +507,15 @@
 /obj/item/firing_pin/protean/pin_auth(mob/living/user)
 	return is_species(user, /datum/species/protean)
 
+/// No nanite link means no power and no slug, so to anyone else the gun just dry clicks like an empty one.
+/obj/item/firing_pin/protean/auth_fail(mob/living/user)
+	gun?.shoot_with_empty_chamber(user)
+
 #undef RAILGUN_PROTOTYPE_SYNTH_TIME
 #undef RAILGUN_PROTOTYPE_SWITCH_TIME
 #undef RAILGUN_PROTOTYPE_ARMOR_HEAVY
 #undef RAILGUN_PROTOTYPE_ARMOR_LIGHT
 #undef RAILGUN_PROTOTYPE_HEDP_SAFE_DISTANCE
-#undef RAILGUN_PROTOTYPE_ION_COOLDOWN
 #undef RAILGUN_PROTOTYPE_METAL_PER_SLUG
 #undef RAILGUN_PROTOTYPE_METAL_RESERVE
 #undef RAILGUN_PROTOTYPE_SYNTH_SOUND

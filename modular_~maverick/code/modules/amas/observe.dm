@@ -74,7 +74,7 @@
 			continue
 		npcs -= list(entry)
 		entry["antag"] = antag_name
-		entry["antag_group"] = "NPC antagonists"
+		entry["antag_group"] = AMAS_NPC_ANTAG_GROUP
 		antagonists += list(entry)
 	.["amas"] = amas
 

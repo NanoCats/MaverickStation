@@ -206,6 +206,12 @@
 	heart.rise(tall["height"])
 	TEST_ASSERT(heart.pixel_y > ICON_SIZE_Y - 14, "Tall chassis obscured the heart.")
 
+/// Exercise the message replacement hook without sending player speech.
+/datum/unit_test/proc/latex_test_speech(mob/living/speaker)
+	var/list/speech = list("test phrase", null, list(), TRUE, null, FALSE, null, FALSE, 7, null, list())
+	SEND_SIGNAL(speaker, COMSIG_MOB_SAY, speech)
+	return speech[SPEECH_MESSAGE]
+
 /datum/unit_test/liquid_latex/Run()
 	var/mob/living/carbon/human/consistent/target = allocate(/mob/living/carbon/human/consistent)
 	var/obj/item/reagent_containers/cup/beaker/liquid_latex/beaker = allocate(/obj/item/reagent_containers/cup/beaker/liquid_latex)
@@ -225,9 +231,9 @@
 	GLOB.maverick_debug_consent = was_consent
 	GLOB.debugging_enabled = was_debugging
 	var/datum/component/rubberization/coating = target.GetComponent(/datum/component/rubberization)
-	TEST_ASSERT(coating && !HAS_TRAIT(target, TRAIT_MUTE), "Drinking should start spreading without immediately muting")
+	TEST_ASSERT(coating && latex_test_speech(target) == "test phrase", "Drinking should start spreading without immediately muting")
 	TEST_ASSERT(length(coating.coated[BODYPARTS_LAYER]), "No body coating")
-	TEST_ASSERT_NULL(coating.coated[HEAD_LAYER], "Drinking coated gear")
+	TEST_ASSERT(length(coating.coated[HEAD_LAYER]), "Drinking missed worn gear")
 
 	GLOB.debugging_enabled = TRUE
 	GLOB.maverick_debug_consent = TRUE
@@ -236,7 +242,7 @@
 	GLOB.debugging_enabled = was_debugging
 	TEST_ASSERT(length(coating.coated[HEAD_LAYER]), "Spray did not extend coating to gear")
 	coating.process(9.5)
-	TEST_ASSERT(HAS_TRAIT(target, TRAIT_MUTE) && !target.is_blind(), "Mouth should be sealed before the eyes")
+	TEST_ASSERT(latex_test_speech(target) != "test phrase" && !target.is_blind(), "Mouth should be sealed before the eyes")
 	TEST_ASSERT(target.get_stamina_loss() > 0, "No stamina drain during spread")
 	coating.process(1.5)
 	TEST_ASSERT(target.is_blind(), "No blackout at the eye stage")
@@ -248,21 +254,53 @@
 	TEST_ASSERT(!target.is_blind(), "Coating did not restore vision")
 	if(target.mob_mood)
 		TEST_ASSERT(istype(target.mob_mood.mood_events["liquid_latex"], /datum/mood_event/latex_set), "Missing positive mood")
-	TEST_ASSERT(HAS_TRAIT(target, TRAIT_MUTE), "Adding the spray dose failed to speed up spread")
+	TEST_ASSERT(coating.coverage == 8, "Adding the spray dose failed to speed up spread")
 	TEST_ASSERT(HAS_TRAIT(target, TRAIT_SILENT_FOOTSTEPS), "Normal steps were not replaced")
-	TEST_ASSERT(!target.try_speak("test"), "Finished coating allowed speech")
+	TEST_ASSERT(latex_test_speech(target) in list("Mmmph...", "Hmmphh", "Mmmfhg", "Gmmmh...", "Mhgm...", "Hmmmp!...", "GMmmhp!"), "Gag failed to replace speech")
 	target.dropItemToGround(hat, TRUE)
 	TEST_ASSERT_NULL(coating.coated[HEAD_LAYER], "Hat stayed on after being dropped")
+	var/obj/item/clothing/head/beret/replacement = allocate(/obj/item/clothing/head/beret)
+	target.equip_to_slot_if_possible(replacement, ITEM_SLOT_HEAD)
+	TEST_ASSERT_EQUAL(target.head, replacement, "Failed to equip replacement")
+	TEST_ASSERT_NULL(coating.coated[HEAD_LAYER], "Coating transferred to a clean hat")
+	target.dropItemToGround(replacement, TRUE)
 	target.equip_to_slot_if_possible(hat, ITEM_SLOT_HEAD)
-	TEST_ASSERT(length(coating.coated[HEAD_LAYER]), "New gear was not coated")
+	TEST_ASSERT(length(coating.coated[HEAD_LAYER]), "Exposed hat lost its coating")
 	var/original_hat = target.overlays_standing[HEAD_LAYER]
 	SEND_SIGNAL(target, COMSIG_OOC_ESCAPE)
 	TEST_ASSERT_NULL(target.GetComponent(/datum/component/rubberization), "Safe Word left the coating")
 	TEST_ASSERT(!HAS_TRAIT(target, TRAIT_SILENT_FOOTSTEPS), "Normal footsteps not restored")
-	TEST_ASSERT(!HAS_TRAIT(target, TRAIT_MUTE), "Safe Word left the mute")
+	TEST_ASSERT_EQUAL(latex_test_speech(target), "test phrase", "Safe Word left the gag")
 	if(target.mob_mood)
 		TEST_ASSERT_NULL(target.mob_mood.mood_events["liquid_latex"], "Safe Word left a mood effect")
 	TEST_ASSERT_EQUAL(target.overlays_standing[HEAD_LAYER], original_hat, "Gear cache changed")
+
+/datum/unit_test/liquid_latex_equipment/Run()
+	var/mob/living/carbon/human/consistent/target = allocate(/mob/living/carbon/human/consistent)
+	target.socks = "Stockings - Cow"
+	target.update_body()
+	var/obj/item/mod/control/pre_equipped/standard/control = allocate(/obj/item/mod/control/pre_equipped/standard)
+	target.equip_to_slot_if_possible(control, ITEM_SLOT_BACK)
+	var/obj/item/gun/energy/laser/gun = allocate(/obj/item/gun/energy/laser)
+	target.put_in_hand(gun, 1)
+	target.update_held_items()
+	var/datum/component/rubberization/coating = target.AddComponent(/datum/component/rubberization)
+	coating.expose(5)
+	TEST_ASSERT(length(coating.coated[BACK_LAYER]), "MOD control was missed")
+	TEST_ASSERT(length(coating.coated[BODY_LAYER]), "Underclothing was missed")
+	var/obj/item/gun/energy/laser/clean = allocate(/obj/item/gun/energy/laser)
+	target.put_in_hand(clean, 2)
+	target.update_held_items()
+	coating.process(2)
+	var/list/hands = coating.coated[HANDS_LAYER]
+	TEST_ASSERT_EQUAL(length(hands), 2, "Missing a held gun")
+	var/mutable_appearance/first = hands[1]
+	var/mutable_appearance/second = hands[2]
+	var/mutable_appearance/clean_source = target.overlays_standing[HANDS_LAYER][2]
+	TEST_ASSERT_EQUAL(first.icon_state, "spread[coating.spread_frame]", "First gun missed spread")
+	TEST_ASSERT_EQUAL(second.icon, clean_source.icon, "Coated a gun picked up later")
+	TEST_ASSERT_EQUAL(second.icon_state, clean_source.icon_state, "Changed clean gun state")
+	SEND_SIGNAL(target, COMSIG_OOC_ESCAPE)
 
 /datum/unit_test/liquid_latex_sprites/Run()
 	var/mob/living/carbon/human/consistent/target = allocate(/mob/living/carbon/human/consistent)
@@ -320,15 +358,15 @@
 	var/datum/component/rubberization/coating = borg.GetComponent(/datum/component/rubberization)
 	TEST_ASSERT(coating && borg.get_filter("liquid_latex"), "One unit failed to coat the borg")
 	coating.process(30)
-	TEST_ASSERT(!HAS_TRAIT(borg, TRAIT_MUTE), "One unit finished too early")
+	TEST_ASSERT(latex_test_speech(borg) == "test phrase", "One unit finished too early")
 	coating.process(50)
-	TEST_ASSERT(borg.is_blind() && HAS_TRAIT(borg, TRAIT_MUTE), "Expected blackout before the one-unit dose finishes")
+	TEST_ASSERT(borg.is_blind() && latex_test_speech(borg) != "test phrase", "Expected blackout before the one-unit dose finishes")
 	coating.process(10)
-	TEST_ASSERT(HAS_TRAIT(borg, TRAIT_MUTE), "One unit never finished")
+	TEST_ASSERT(latex_test_speech(borg) != "test phrase", "One unit never finished")
 	borg.__gvb_remove_liquid_latex(list())
-	TEST_ASSERT(!borg.get_filter("liquid_latex") && !HAS_TRAIT(borg, TRAIT_MUTE), "Borg Safe Word failed")
+	TEST_ASSERT(!borg.get_filter("liquid_latex") && latex_test_speech(borg) == "test phrase", "Borg Safe Word failed")
 	coating = borg.AddComponent(/datum/component/rubberization)
-	coating.expose(1, TRUE)
+	coating.expose(1)
 	borg.__gvb_remove_liquid_latex(list())
 	TEST_ASSERT_NULL(borg.GetComponent(/datum/component/rubberization), "Early escape failed")
 
@@ -358,8 +396,17 @@
 	GLOB.debugging_enabled = was_debugging
 	var/datum/component/rubberization/coating = target.GetComponent(/datum/component/rubberization)
 	var/obj/item/organ/eyes/eyes = target.get_organ_slot(ORGAN_SLOT_EYES)
-	for(var/stage in 1 to 8)
+	var/mutable_appearance/first_mark = coating.coated[BODYPARTS_LAYER][length(parts)]
+	var/list/states = icon_states(first_mark.icon)
+	TEST_ASSERT("" in states, "Missing finished coating state")
+	for(var/frame in 1 to 33)
+		var/stage = frame == 33 ? 8 : 1 + round((frame - 1) * 7 / 32)
+		coating.spread_frame = min(frame, 32)
 		coating.update_coverage(stage)
+		var/mutable_appearance/mark = coating.coated[BODYPARTS_LAYER][length(parts)]
+		TEST_ASSERT_EQUAL(mark.icon, first_mark.icon, "Replaced the body resource on frame [frame]")
+		TEST_ASSERT_EQUAL(mark.icon_state, frame == 33 ? "" : "spread[frame]", "Wrong coating frame")
+		TEST_ASSERT(mark.icon_state in states, "Missing frame [frame]")
 		eyes.blink(restart_animation = FALSE)
 		target.update_eyes()
 		TEST_ASSERT(length(target.overlays) <= baseline && length(target.overlays) >= length(parts), "Stage [stage] duplicated or lost body layers")

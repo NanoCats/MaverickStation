@@ -7,5 +7,6 @@
 #define COMPANY_NAKAMURA "It has <b>[span_enteradio("Nakamura Engineering")]</b> stamped onto it."
 #define COMPANY_TARKON "It has <b>[span_suppradio("Tarkon Industries")]</b> stamped onto it."
 #define COMPANY_WIZARD "It bears an elaborate script that indicates it was manufactured by the <b>[span_info("Wizard Federation")]</b>!"
-#define COMPANY_FLUX "It has <b>[span_blue("FLUX")]</b> etched into the receiver, over <b>Flux Arms Division</b> in small print."
+/// The FLUX name glows teal, like the coil channel on its guns and the trim on its case.
+#define COMPANY_FLUX "The <b style='color:#14b8a6; text-shadow: 0 0 4px #3ff5dc, 0 0 8px #3ff5dc'>FLUX Arms Division</b> logo is etched into its frame."
 #define COMPANY_SERIAL_FILED "The <b>[span_grey("serial numbers have been filed off")]</b>."

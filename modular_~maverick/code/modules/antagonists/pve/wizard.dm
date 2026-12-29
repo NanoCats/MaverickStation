@@ -23,16 +23,22 @@
 /datum/amas_brain/pve/wizard
 	name = "Wizard"
 	pve_faction = "wizard"
+	pve_lines = "wizard"
 	task_types = list(
 		/datum/amas_task/wizard_regear,
 		/datum/amas_task/wizard_lie_low,
 		/datum/amas_task/wizard_finish_off,
 		/datum/amas_task/wizard_invoke_rune,
 		/datum/amas_task/wizard_draw_rune,
+		/datum/amas_task/wizard_vandalize,
 		/datum/amas_task/patrol,
 	)
-	/// The loadout we bought from the spellbook, by name
+	/// What we bought from the spellbook, by name, for logs and admins
 	var/loadout
+	/// Rituals we saved points for, by entry type, cast once we have been aboard a little while
+	var/list/pending_rituals = list()
+	/// world.time we cast our saved Rituals
+	var/ritual_at = 0
 	/// Below this share of our health we get away from the fight, rolled once so wizards differ
 	var/flee_health = 0.4
 	/// Anyone closer than this is fair game, attacking us or not. Rolled once, so some wizards are bloodier than others.
@@ -51,6 +57,30 @@
 	/// The spot picked for the next rune, and the area it was picked for
 	var/datum/weakref/rune_spot_ref
 	var/rune_spot_area
+	/// world.time we may Blink again. Blink is for getting out of a corner, not for getting around.
+	var/next_blink_at = 0
+	/// world.time we next try to get back aboard when out in space
+	var/next_rescue_at = 0
+	/// world.time we may shout again
+	var/next_bark_at = 0
+	/// world.time we may yelp again when hit
+	var/next_hurt_at = 0
+	/// world.time we next taunt anyone in sight when not fighting
+	var/next_taunt_at = 0
+	/// Officers we already mocked, by weakref
+	var/list/mocked_officers = list()
+	/// Rival wizards we already called out, by weakref
+	var/list/called_out_rivals = list()
+	/// People our magic cannot touch, by weakref, and until when we leave them alone
+	var/list/avoided = list()
+	/// world.time we may wreck something for fun again
+	var/next_vandal_at = 0
+	/// Whether our magic was suppressed last time we looked, so we complain once when it goes
+	var/was_silenced = FALSE
+	/// Whether the Wizard Federation has announced us
+	var/announced = FALSE
+	/// Whether we have said our last words
+	var/said_last_words = FALSE
 
 /datum/amas_brain/pve/wizard/New(mob/living/new_body, atom/new_home, datum/amas_watchdog/new_assignment, datum/job/new_job)
 	flee_health = AMAS_PVE_WIZARD_FLEE_HEALTH_MIN + rand() * (AMAS_PVE_WIZARD_FLEE_HEALTH_MAX - AMAS_PVE_WIZARD_FLEE_HEALTH_MIN)
@@ -58,6 +88,9 @@
 	return ..()
 
 /datum/amas_brain/pve/wizard/Destroy()
+	mocked_officers = null
+	called_out_rivals = null
+	avoided = null
 	hat_ref = null
 	robe_ref = null
 	rune_spot_ref = null
@@ -77,71 +110,28 @@
 		depart_at = world.time + rand(AMAS_PVE_WIZARD_DEN_TIME_MIN, AMAS_PVE_WIZARD_DEN_TIME_MAX)
 	else
 		departed = TRUE
+	ritual_at = max(depart_at, world.time) + rand(AMAS_PVE_WIZARD_RITUAL_DELAY_MIN, AMAS_PVE_WIZARD_RITUAL_DELAY_MAX)
+	next_taunt_at = world.time + rand(AMAS_PVE_WIZARD_TAUNT_GAP_MIN, AMAS_PVE_WIZARD_TAUNT_GAP_MAX)
+	// Put down on the station by an admin, there is no den to wait in: the Federation announces us at once
+	if(departed)
+		announce()
 
 /// Whether we are still in the Wizard Den
 /datum/amas_brain/pve/wizard/proc/in_den()
 	return istype(get_area(body), /area/centcom/wizard_station)
 
-/// The four loadouts an AI wizard picks from, ten points each, as spellbook entries and how many of each. Each has Knock for doors.
-/proc/amas_pve_wizard_loadouts()
-	var/static/list/loadouts = list(
-		"Classic" = list(
-			/datum/spellbook_entry/fireball = 1,
-			/datum/spellbook_entry/magicm = 1,
-			/datum/spellbook_entry/disintegrate = 1,
-			/datum/spellbook_entry/jaunt = 1,
-			/datum/spellbook_entry/knock = 1,
-			/datum/spellbook_entry/disabletech = 1,
-		),
-		"Battlemage" = list(
-			/datum/spellbook_entry/fireball = 2,
-			/datum/spellbook_entry/repulse = 1,
-			/datum/spellbook_entry/blink = 1,
-			/datum/spellbook_entry/knock = 1,
-			/datum/spellbook_entry/lightningbolt = 1,
-		),
-		"Hulk" = list(
-			/datum/spellbook_entry/mutate = 1,
-			/datum/spellbook_entry/fireball = 1,
-			/datum/spellbook_entry/magicm = 1,
-			/datum/spellbook_entry/blink = 1,
-			/datum/spellbook_entry/knock = 1,
-			/datum/spellbook_entry/forcewall = 1,
-		),
-		"Traveller" = list(
-			/datum/spellbook_entry/teleport = 1,
-			/datum/spellbook_entry/fireball = 1,
-			/datum/spellbook_entry/magicm = 1,
-			/datum/spellbook_entry/repulse = 1,
-			/datum/spellbook_entry/knock = 1,
-			/datum/spellbook_entry/disabletech = 1,
-		),
-	)
-	return loadouts
-
-/// Spends the spellbook's points on one of the loadouts, through the book's own purchase, the way a player's clicks do
-/datum/amas_brain/pve/wizard/proc/buy_loadout(chosen)
+/// Rolls a loadout from the whole spellbook and buys it, through the book's own purchase, the way a player's clicks do
+/datum/amas_brain/pve/wizard/proc/buy_loadout()
 	var/obj/item/spellbook/book = locate() in body.get_all_contents()
 	if(isnull(book))
 		log_activity("No spellbook to learn from.")
 		return FALSE
-	var/list/loadouts = amas_pve_wizard_loadouts()
-	loadout = chosen || pick(loadouts)
-	var/list/wanted = loadouts[loadout]
-	for(var/entry_type in wanted)
-		var/datum/spellbook_entry/entry = locate(entry_type) in book.entries
-		if(isnull(entry))
-			continue
-		for(var/i in 1 to wanted[entry_type])
-			// The book's own purchase, without its purchase log: that log is kept by player key, and we have none
-			if(!entry.can_buy(body, book) || !entry.buy_spell(body, book, log_buy = FALSE))
-				log_activity("Could not learn [entry.name] from the spellbook.")
-				break
-			entry.times++
-			book.uses -= entry.cost
+	var/list/bought = roll_loadout(book)
 	book.refunds_allowed = FALSE
-	log_activity("Learned the [loadout] loadout.")
-	log_game("PVE wizard [key_name(body)] learned the [loadout] loadout ([book.uses] points left).")
+	loadout = loadout_names(bought, book)
+	var/ritual_note = length(pending_rituals) ? ", saving points for [loadout_names(pending_rituals, book)]" : ""
+	log_activity("Learned [loadout][ritual_note].")
+	log_game("PVE wizard [key_name(body)] learned [loadout][ritual_note] ([book.uses] points left).")
 	return TRUE
 
 /// Our Grand Ritual action
@@ -207,6 +197,7 @@
 	var/atom/aim = known.click_to_activate ? (aim_carefully ? aim_at(foe) : foe) : null
 	if(!cast(spell_type, aim))
 		return FALSE
+	cast_bark(spell_type)
 	log_combat(body, foe, "cast [known.name] at", null, "(PVE [name])")
 	return TRUE
 
@@ -243,8 +234,9 @@
 		return
 	if(!ishuman(person) && !iscyborg(person))
 		return FALSE
-	if(IS_WIZARD(person))
-		return FALSE
+	// Raging Mages: any other wizard is a rival for the station
+	if(is_rival(person))
+		return TRUE
 	if(amas_is_officer(person))
 		return TRUE
 	var/obj/effect/grand_rune/rune = current_rune()
@@ -265,11 +257,19 @@
 	for(var/mob/living/person in view(AMAS_WITNESS_RANGE, body))
 		if(!is_foe(person))
 			continue
+		// Someone our magic cannot touch, while we have nothing else to hit them with, we leave alone
+		if(!can_fight_without_magic() && (avoiding(person) || silenced() || blocks_magic(person)))
+			continue
 		var/score = get_dist(body, person)
+		// 1. Whatever threatens our life right now
 		if(attacked_us(person))
-			score -= 20
+			score -= 30
 			if(amas_visibly_armed(person))
 				score -= 10
+		// 2. Rival wizards, players too
+		else if(is_rival(person))
+			score -= 20
+		// 3. Everyone else, officers first
 		else if(amas_is_officer(person))
 			score -= 5
 		if(IS_UNCONSCIOUS_OR_CRIT(person) || HAS_TRAIT(person, TRAIT_INCAPACITATED))
@@ -303,9 +303,159 @@
 		return
 	if(!isturf(body.loc))
 		return
+	// Out in space we cannot walk anywhere, so all that matters is getting back
+	if(stranded())
+		get_back_aboard()
+		return
+	cast_rituals()
 	if(move_loop)
 		knock_if_blocked()
 	return ..()
+
+/// Whether we are out in space (or over a drop), where we cannot walk
+/datum/amas_brain/pve/wizard/proc/stranded()
+	var/turf/here = get_turf(body)
+	return isspaceturf(here) || isopenspaceturf(here)
+
+/// Gets us off space and back onto solid ground: a Blink if ground is close, else Teleport or the scroll, else a jaunt
+/datum/amas_brain/pve/wizard/proc/get_back_aboard()
+	if(world.time < next_rescue_at || body.stat != STABLE || HAS_TRAIT(body, TRAIT_INCAPACITATED))
+		return
+	next_rescue_at = world.time + AMAS_PVE_WIZARD_RESCUE_CHECK
+	set_doing("Getting back aboard")
+	if(blink_away(rescue = TRUE) || teleport_to(far_area_name() || arrival_area_name(), spare_scroll = FALSE) || cast(/datum/action/cooldown/spell/jaunt/ethereal_jaunt))
+		bark("lost")
+		log_activity("Out in space at [AREACOORD(body)]. Getting back aboard.")
+
+/**
+ * Blinks somewhere safe: solid ground we can stand and breathe on, and with a foe given, out of their reach. Blink lands
+ * at random, so we only cast it when a safe spot is in range, and the spell then lands us only on one. Outside a rescue
+ * from space, we wait a while between blinks.
+ */
+/datum/amas_brain/pve/wizard/proc/blink_away(mob/living/foe, rescue = FALSE)
+	if(!rescue && world.time < next_blink_at)
+		return FALSE
+	var/datum/action/cooldown/spell/teleport/radius_turf/blink/blink = known_spell(/datum/action/cooldown/spell/teleport/radius_turf/blink)
+	if(isnull(blink) || !blink.IsAvailable(feedback = FALSE))
+		return FALSE
+	var/spot_found = FALSE
+	for(var/turf/spot as anything in RANGE_TURFS(blink.outer_tele_radius, body))
+		if(get_dist(spot, body) <= blink.inner_tele_radius || !amas_safe_landing_spot(spot))
+			continue
+		if(foe && get_dist(spot, foe) < AMAS_PVE_WIZARD_BLINK_CLEARANCE)
+			continue
+		spot_found = TRUE
+		break
+	if(!spot_found)
+		return FALSE
+	var/turf/before = get_turf(body)
+	blink.amas_safe_landing = TRUE
+	blink.amas_land_away_from = foe ? WEAKREF(foe) : null
+	cast(/datum/action/cooldown/spell/teleport/radius_turf/blink)
+	blink.amas_safe_landing = FALSE
+	blink.amas_land_away_from = null
+	if(get_turf(body) == before)
+		return FALSE
+	next_blink_at = world.time + rand(AMAS_PVE_WIZARD_BLINK_GAP_MIN, AMAS_PVE_WIZARD_BLINK_GAP_MAX)
+	return TRUE
+
+/// Says one of our own lines for the key, not too often
+/// Says one of our own lines for the key, not too often unless forced. Returns TRUE if we said something.
+/datum/amas_brain/pve/wizard/proc/bark(key, force = FALSE)
+	if((!force && world.time < next_bark_at) || body.stat == DEAD)
+		return FALSE
+	var/line = amas_line(key)
+	if(!length(line))
+		return FALSE
+	next_bark_at = world.time + AMAS_PVE_WIZARD_BARK_GAP
+	body.say(line, forced = "AMAS PVE wizard")
+	return TRUE
+
+/// Our lines are in wizard_lines.dm, not with the crew's
+/datum/amas_brain/pve/wizard/pve_line_pool(key)
+	return GLOB.amas_pve_wizard_lines[key]
+
+/datum/amas_brain/pve/wizard/on_engage(mob/living/foe)
+	bark("taunt")
+
+/// The Wizard Federation tells the station we are coming. An AI wizard always lets it.
+/datum/amas_brain/pve/wizard/proc/announce()
+	if(announced)
+		return
+	announced = TRUE
+	amas_wizard_federation_announce(null, body)
+
+/// A shout as we cast an attack spell: one for the spell if it has its own, else any casting line
+/datum/amas_brain/pve/wizard/proc/cast_bark(spell_type)
+	if(!prob(AMAS_PVE_WIZARD_CAST_BARK_CHANCE))
+		return
+	var/static/list/own_lines = list(
+		/datum/action/cooldown/spell/pointed/projectile/fireball = "cast_fireball",
+		/datum/action/cooldown/spell/pointed/projectile/lightningbolt = "cast_lightning",
+	)
+	var/key = own_lines[spell_type]
+	if(key && prob(60) && bark(key))
+		return
+	bark("cast")
+
+/// Anyone hitting us gets an earful, now and then
+/datum/amas_brain/pve/wizard/handle_attack(mob/living/offender, attack_flags)
+	. = ..()
+	if(world.time < next_hurt_at || body.stat == DEAD || !prob(AMAS_PVE_WIZARD_HURT_BARK_CHANCE))
+		return
+	next_hurt_at = world.time + AMAS_PVE_WIZARD_HURT_GAP
+	var/line = amas_line("hurt")
+	if(length(line))
+		body.say(line, forced = "AMAS PVE wizard")
+
+/// Mocks each officer who comes at us, once; taunts whoever is around now and then; and says our last words near the end
+/datum/amas_brain/pve/wizard/proc/run_mouth()
+	if(!departed || body.stat == DEAD)
+		return
+	if(!said_last_words && (body.health <= body.maxHealth * AMAS_PVE_WIZARD_LAST_WORDS_HEALTH || body.stat != STABLE))
+		said_last_words = TRUE
+		bark("last_words", force = TRUE)
+		return
+	var/silenced_now = silenced()
+	if(silenced_now && !was_silenced)
+		was_silenced = TRUE
+		bark("antimagic", force = TRUE)
+		return
+	was_silenced = silenced_now
+	for(var/mob/living/rival in view(AMAS_WITNESS_RANGE, body))
+		if(!is_rival(rival))
+			continue
+		var/datum/weakref/rival_ref = WEAKREF(rival)
+		if(rival_ref in called_out_rivals)
+			continue
+		called_out_rivals += rival_ref
+		bark("rival", force = TRUE)
+		return
+	for(var/mob/living/officer in view(AMAS_PVE_WIZARD_OFFICER_RANGE, body))
+		if(officer.stat != STABLE || !amas_is_officer(officer))
+			continue
+		var/datum/weakref/officer_ref = WEAKREF(officer)
+		if(officer_ref in mocked_officers)
+			continue
+		mocked_officers += officer_ref
+		bark("officer", force = TRUE)
+		return
+	if(world.time < next_taunt_at || body.stat != STABLE)
+		return
+	next_taunt_at = world.time + rand(AMAS_PVE_WIZARD_TAUNT_GAP_MIN, AMAS_PVE_WIZARD_TAUNT_GAP_MAX)
+	for(var/mob/living/carbon/human/listener in view(AMAS_WITNESS_RANGE, body))
+		if(listener != body && listener.stat == STABLE)
+			bark("taunt")
+			return
+
+/// Last words we never got to say go out as a gasp. The brain hears of the death through watch_attacks().
+/datum/amas_brain/pve/wizard/report_own_death()
+	if(said_last_words || QDELETED(body))
+		return
+	said_last_words = TRUE
+	var/line = amas_line("last_words")
+	if(length(line))
+		body.visible_message(span_warning("[body] gasps, \"[line]\""))
 
 /// A shut door next to us that will not open for us: Knock opens it, and every other door close by
 /datum/amas_brain/pve/wizard/proc/knock_if_blocked()
@@ -321,6 +471,8 @@
 		departed = TRUE
 		log_activity("Arrived on the station.")
 		return
+	if(world.time >= depart_at - AMAS_PVE_WIZARD_ANNOUNCE_LEAD)
+		announce()
 	if(world.time < depart_at || HAS_TRAIT(body, TRAIT_INCAPACITATED))
 		return
 	set_doing("Reading the scroll of teleportation")
@@ -330,6 +482,8 @@
 		return
 	departed = !in_den()
 	if(departed)
+		ritual_at = world.time + rand(AMAS_PVE_WIZARD_RITUAL_DELAY_MIN, AMAS_PVE_WIZARD_RITUAL_DELAY_MAX)
+		bark("arrival", force = TRUE)
 		log_activity("Teleported to [area_name].")
 		log_game("PVE wizard [key_name(body)] teleported aboard to [area_name] at [AREACOORD(body)].")
 
@@ -371,8 +525,10 @@
 		return FALSE
 	var/turf/before = get_turf(body)
 	teleport.amas_chosen_area = area_name
+	teleport.amas_safe_landing = TRUE
 	teleport.Trigger(body)
 	teleport.amas_chosen_area = null
+	teleport.amas_safe_landing = FALSE
 	return get_turf(body) != before
 
 /// Teleports to an area by the Teleport spell, or by the scroll while it has a use to spare. Returns TRUE if we went.
@@ -383,8 +539,10 @@
 	if(teleport?.IsAvailable(feedback = FALSE))
 		var/turf/before = get_turf(body)
 		teleport.amas_chosen_area = area_name
+		teleport.amas_safe_landing = TRUE
 		teleport.Trigger(body)
 		teleport.amas_chosen_area = null
+		teleport.amas_safe_landing = FALSE
 		if(get_turf(body) != before)
 			log_activity("Teleported to [area_name].")
 			return TRUE
@@ -399,6 +557,17 @@
 	var/obj/effect/dummy/phased_mob/holder = body.loc
 	var/mob/living/away_from = pick_foe_anywhere()
 	var/direction = away_from ? get_dir(away_from, holder) : pick(GLOB.cardinals)
+	// Over space, we drift to the closest solid ground instead, or we would come out of the jaunt still lost
+	var/turf/here = get_turf(holder)
+	if(isspaceturf(here) || isopenspaceturf(here))
+		var/turf/ground
+		for(var/turf/spot as anything in RANGE_TURFS(AMAS_PVE_WIZARD_SAFE_GROUND_RANGE, here))
+			if(!amas_safe_landing_spot(spot))
+				continue
+			if(isnull(ground) || get_dist(here, spot) < get_dist(here, ground))
+				ground = spot
+		if(ground)
+			direction = get_dir(here, ground)
 	for(var/step in 0 to 2)
 		addtimer(CALLBACK(src, PROC_REF(drift_step), WEAKREF(holder), direction), step * 3)
 
@@ -427,6 +596,13 @@
  * While lying low we do not go looking for a fight, but anyone right on top of us still gets one.
  */
 /datum/amas_brain/pve/wizard/check_urgent()
+	run_mouth()
+	// Magic suppressed and nothing else to fight with: get away from whoever is coming at us
+	if(departed && silenced() && !can_fight_without_magic() && !istype(current_task, /datum/amas_task/flee))
+		var/mob/living/threat = pick_foe_anywhere()
+		if(threat && get_dist(body, threat) <= AMAS_PVE_WIZARD_OFFICER_RANGE)
+			disengage(threat)
+			return
 	if(departed && world.time >= next_spell_check)
 		next_spell_check = world.time + AMAS_PVE_WIZARD_SPELL_CHECK
 		use_defensive_spells()
@@ -452,9 +628,14 @@
 	var/hurt = body.health < body.maxHealth * flee_health
 	if(hurt && !lying_low() && get_away(close_foes, foes_in_sight))
 		return
-	// Mobbed, or one on top of us while hurt: throw them all back
-	if((length(close_foes) >= 2 || (length(close_foes) && hurt)) && cast(/datum/action/cooldown/spell/aoe/repulse/wizard))
-		return
+	// Mobbed, or one on top of us while hurt: freeze them in time, or throw them all back
+	if(length(close_foes) >= 2 || (length(close_foes) && hurt))
+		if(prob(50) && cast(/datum/action/cooldown/spell/timestop))
+			return
+		if(cast(/datum/action/cooldown/spell/aoe/repulse/wizard))
+			return
+		if(cast(/datum/action/cooldown/spell/timestop))
+			return
 	// Cyborgs, androids and energy weapons all go quiet under an EMP
 	for(var/mob/living/person as anything in foes_in_sight)
 		if(get_dist(body, person) > 4)
@@ -477,14 +658,19 @@
 /// Gets out of a fight we are losing: jaunt, teleport, blink, or the scroll as a last resort. Returns TRUE if we got away.
 /datum/amas_brain/pve/wizard/proc/get_away(list/close_foes, list/foes_in_sight)
 	var/got_away = FALSE
+	// Smoke first, so they lose sight of where we went
+	cast(/datum/action/cooldown/spell/smoke)
+	// A stimpack to run faster and shrug off stuns on the way
+	cast(/datum/action/cooldown/spell/stimpack)
 	if(cast(/datum/action/cooldown/spell/jaunt/ethereal_jaunt))
 		got_away = TRUE
 	else if(teleport_to(far_area_name(), spare_scroll = FALSE))
 		got_away = TRUE
-	else if(length(close_foes) && cast(/datum/action/cooldown/spell/teleport/radius_turf/blink))
+	else if(length(close_foes) && blink_away(close_foes[1]))
 		got_away = TRUE
 	if(!got_away)
 		return FALSE
+	bark("flee")
 	lie_low_until = world.time + AMAS_PVE_WIZARD_LIE_LOW_TIME
 	if(istype(current_task, /datum/amas_task/pve_fight))
 		end_task()
@@ -504,12 +690,19 @@
 
 /// Whether a foe at this distance is one to throw a spell at from here, rather than walking up to
 /datum/amas_brain/pve/wizard/has_ranged_attack(mob/living/foe)
+	if(silenced() || blocks_magic(foe))
+		return !isnull(mundane_gun())
 	if(is_hulk())
 		return FALSE
 	var/distance = get_dist(body, foe)
 	if(distance >= AMAS_PVE_WIZARD_FIREBALL_SAFE_RANGE && spell_soon(/datum/action/cooldown/spell/pointed/projectile/fireball))
 		return TRUE
-	return spell_soon(/datum/action/cooldown/spell/aoe/magic_missile) || spell_soon(/datum/action/cooldown/spell/pointed/projectile/lightningbolt)
+	if(spell_soon(/datum/action/cooldown/spell/aoe/magic_missile) || spell_soon(/datum/action/cooldown/spell/pointed/projectile/lightningbolt))
+		return TRUE
+	for(var/option in attack_options(foe))
+		if(!ispath(option, /datum/action/cooldown/spell/touch))
+			return TRUE
+	return !isnull(ready_gun())
 
 /**
  * One attack on a foe, picked the way a wizard player would: magic missile first, since it stuns everyone in sight and
@@ -519,23 +712,38 @@
 /datum/amas_brain/pve/wizard/attack_foe(mob/living/foe)
 	body.set_combat_mode(TRUE)
 	var/distance = get_dist(body, foe)
-	var/clear = amas_clear_shot(body, foe)
-	if(clear && distance <= 7 && !IS_UNCONSCIOUS_OR_CRIT(foe) && cast_on_foe(/datum/action/cooldown/spell/aoe/magic_missile, foe))
-		return TRUE
-	if(clear && distance >= AMAS_PVE_WIZARD_FIREBALL_SAFE_RANGE && cast_on_foe(/datum/action/cooldown/spell/pointed/projectile/fireball, foe))
-		return TRUE
-	if(clear && distance >= 2 && cast_on_foe(/datum/action/cooldown/spell/pointed/projectile/lightningbolt, foe))
-		return TRUE
-	if(distance <= 5 && !is_hulk() && cast(/datum/action/cooldown/spell/apply_mutations/mutate))
-		return TRUE
-	if(body.Adjacent(foe))
-		if(smite(foe))
+	// Antimagic on them or in us: a real weapon or a plain gun, or we get out of there
+	if(silenced() || blocks_magic(foe))
+		var/obj/item/gun/plain_gun = mundane_gun()
+		if(plain_gun && distance > 1 && amas_clear_shot(body, foe) && take_in_hand(plain_gun))
+			return shoot_with(plain_gun, foe, "(PVE [name])")
+		var/obj/item/blade = melee_weapon()
+		if(blade && weapon_force(blade) >= AMAS_PVE_WIZARD_GOOD_WEAPON_FORCE)
+			if(!body.Adjacent(foe) || !take_in_hand(blade))
+				return FALSE
+			wield(blade)
+			return hit_with(blade, foe, "(PVE [name])")
+		return disengage(foe)
+	var/list/options = attack_options(foe)
+	while(length(options))
+		var/picked = pick_weight(options)
+		options -= picked
+		if(use_attack(picked, foe))
 			return TRUE
+	// Staffs, wands, and any gun we picked up or summoned, from range
+	var/obj/item/gun/gun = ready_gun()
+	if(gun && distance > 1 && amas_clear_shot(body, foe) && take_in_hand(gun))
+		return shoot_with(gun, foe, "(PVE [name])")
+	var/obj/item/weapon = melee_weapon()
+	if(body.Adjacent(foe))
 		if(is_hulk())
 			return attack_when_ready(foe, CALLBACK(src, PROC_REF(punch_now), WEAKREF(foe)))
-	// Nothing ready and they are closing in: blink away, or back off a step
-	if(distance <= 2 && !is_hulk())
-		if(cast(/datum/action/cooldown/spell/teleport/radius_turf/blink))
+		if(weapon && take_in_hand(weapon))
+			wield(weapon)
+			return hit_with(weapon, foe, "(PVE [name])")
+	// Nothing ready and they are closing in: blink away, or back off a step. A wizard with a real weapon stands its ground.
+	if(distance <= 2 && !is_hulk() && (isnull(weapon) || weapon_force(weapon) < AMAS_PVE_WIZARD_GOOD_WEAPON_FORCE))
+		if(blink_away(foe))
 			return TRUE
 		var/turf/back = get_step_away(body, foe)
 		if(back && !back.is_blocked_turf(exclude_mobs = FALSE))
@@ -547,23 +755,25 @@
 
 /// Charges the hand with Smite, then touches them with it. Returns TRUE while that is under way.
 /datum/amas_brain/pve/wizard/proc/smite(mob/living/foe)
-	var/datum/action/cooldown/spell/touch/smite/spell = known_spell(/datum/action/cooldown/spell/touch/smite)
-	if(isnull(spell))
-		return FALSE
-	if(QDELETED(spell.attached_hand))
-		if(!spell.IsAvailable(feedback = FALSE) || !free_a_hand() || !cast(/datum/action/cooldown/spell/touch/smite))
-			return FALSE
-	var/obj/item/melee/touch_attack/hand = spell.attached_hand
-	if(QDELETED(hand) || !take_in_hand(hand))
-		return FALSE
-	return hit_with(hand, foe, "(PVE [name] smite)")
+	return touch_attack(/datum/action/cooldown/spell/touch/smite, foe)
 
-/// The staff, or whatever hits hardest. A touch spell's hand is not a club.
+/// Whatever hits hardest, counting a two-handed weapon like Mjolnir as wielded. A touch spell's hand is not a club.
 /datum/amas_brain/pve/wizard/melee_weapon()
-	var/obj/item/best = ..()
-	if(istype(best, /obj/item/melee/touch_attack))
-		return null
+	var/obj/item/best
+	var/best_force = AMAS_FIGHT_BACK_MIN_FORCE - 1
+	for(var/obj/item/thing in body.get_all_contents())
+		if(isgun(thing) || (thing.item_flags & ABSTRACT) || istype(thing, /obj/item/melee/touch_attack))
+			continue
+		var/force = weapon_force(thing)
+		if(force > best_force)
+			best = thing
+			best_force = force
 	return best
+
+/// How hard a weapon hits in our hands, wielded if it takes two
+/datum/amas_brain/pve/wizard/proc/weapon_force(obj/item/weapon)
+	var/datum/component/two_handed/two_hands = weapon.GetComponent(/datum/component/two_handed)
+	return two_hands ? max(weapon.force, two_hands.force_wielded) : weapon.force
 
 /**
  * Picks where to draw the next rune in a ritual area. The rune flattens everything around it, walls included, so a spot
@@ -715,6 +925,7 @@ GLOBAL_LIST_INIT(amas_rune_blacklisted_turfs, typecacheof(list(
 	if(!ritual.IsAvailable(feedback = FALSE))
 		return // The ritual is still gathering itself after the last rune
 	wizard.set_doing("Drawing a grand rune in [get_area_name(target, TRUE)]")
+	wizard.bark("rune")
 	ritual.Trigger(worker)
 
 /datum/amas_task/wizard_draw_rune/describe()
@@ -882,6 +1093,7 @@ GLOBAL_LIST_INIT(amas_rune_blacklisted_turfs, typecacheof(list(
 		return
 	var/obj/item/weapon = wizard.melee_weapon()
 	if(weapon && wizard.take_in_hand(weapon))
+		wizard.wield(weapon)
 		wizard.hit_with(weapon, victim, "(PVE [wizard.name] finishing off)")
 		return
 	wizard.attack_when_ready(victim, CALLBACK(wizard, TYPE_PROC_REF(/datum/amas_brain, punch_now), WEAKREF(victim)))
@@ -902,6 +1114,45 @@ GLOBAL_LIST_INIT(amas_rune_blacklisted_turfs, typecacheof(list(
 /datum/action/cooldown/spell/teleport/area_teleport
 	/// Set by an AI caster just before it casts: the area to go to, by its name in GLOB.teleportlocs
 	var/amas_chosen_area
+
+/datum/action/cooldown/spell/teleport
+	/// Set by an AI caster just before it casts: land only where it can stand, breathe and walk. A player takes the risk
+	/// of a Blink into space; the AI cannot push off and float back, so it would be stuck out there.
+	var/amas_safe_landing = FALSE
+	/// Set with it for a Blink away from a foe: land out of their reach if we can
+	var/datum/weakref/amas_land_away_from
+
+/datum/action/cooldown/spell/teleport/radius_turf/get_destinations(atom/center)
+	return amas_landings(..())
+
+/datum/action/cooldown/spell/teleport/area_teleport/get_destinations(atom/center)
+	return amas_landings(..())
+
+/// The spell's own picks, cut down to safe ground for an AI caster. If none is safe, the spell's picks stand, since a
+/// teleport with nowhere to go errors out.
+/datum/action/cooldown/spell/teleport/proc/amas_landings(list/destinations)
+	if(!amas_safe_landing)
+		return destinations
+	var/atom/away_from = amas_land_away_from?.resolve()
+	var/list/safe = list()
+	var/list/clear = list()
+	for(var/turf/spot as anything in destinations)
+		if(!amas_safe_landing_spot(spot))
+			continue
+		safe += spot
+		if(away_from && get_dist(spot, away_from) >= AMAS_PVE_WIZARD_BLINK_CLEARANCE)
+			clear += spot
+	if(length(clear))
+		return clear
+	return length(safe) ? safe : destinations
+
+/// Whether an AI can land here and carry on: open ground with gravity and air, nothing in the way, no space, drop, lava or chasm
+/proc/amas_safe_landing_spot(turf/open/spot)
+	if(!istype(spot) || isspaceturf(spot) || isopenspaceturf(spot) || islava(spot) || ischasm(spot))
+		return FALSE
+	if(spot.is_blocked_turf(exclude_mobs = TRUE) || !spot.has_gravity())
+		return FALSE
+	return amas_spot_holds_air(spot)
 
 /// The AI wizard's antagonist datum: no lair trip (the event puts the body in the den), no rename prompt, and the Grand Ritual as its goal
 /datum/antagonist/wizard/pve
@@ -977,12 +1228,24 @@ GLOBAL_LIST_INIT(amas_rune_blacklisted_turfs, typecacheof(list(
 	fakeable = FALSE
 	wild_type = /mob/living/carbon/human/pve_wizard
 
+/**
+ * Gives ghosts the usual window to take the role. With no ghosts around at all, the poll would end at once and the AI
+ * wizard would appear the moment the event fired, so we wait out the window anyway, in case someone dies or observes.
+ */
+/datum/round_event/ghost_role/pve_wizard/proc/poll_for_wizard()
+	var/deadline = world.time + AMAS_PVE_WIZARD_SIGNUP_TIME
+	while(world.time < deadline)
+		if(locate(/mob/dead/observer) in GLOB.player_list)
+			return SSpolling.poll_ghost_candidates(check_jobban = ROLE_WIZARD, role = ROLE_WIZARD_MIDROUND, poll_time = max(deadline - world.time, 10 SECONDS), alert_pic = /obj/item/clothing/head/wizard, role_name_text = "space wizard", amount_to_pick = 1)
+		sleep(2 SECONDS)
+	return null
+
 /datum/round_event/ghost_role/pve_wizard/spawn_role()
 	SSmapping.lazy_load_template(LAZY_TEMPLATE_KEY_WIZARDDEN)
 	if(!length(GLOB.wizardstart))
 		return MAP_ERROR
 	var/turf/den_spot = get_turf(pick(GLOB.wizardstart))
-	var/mob/chosen_one = SSpolling.poll_ghost_candidates(check_jobban = ROLE_WIZARD, role = ROLE_WIZARD_MIDROUND, alert_pic = /obj/item/clothing/head/wizard, role_name_text = "space wizard", amount_to_pick = 1)
+	var/mob/chosen_one = poll_for_wizard()
 	if(isnull(chosen_one))
 		return spawn_wild_instead(den_spot)
 	var/mob/living/carbon/human/wizard = new(den_spot)
