@@ -281,6 +281,8 @@
 	var/mob/living/carbon/human/pve_wizard/wizard = allocate(/mob/living/carbon/human/pve_wizard, run_loc_floor_bottom_left)
 	var/datum/amas_brain/pve/wizard/brain = GLOB.amas_pve_brains[wizard]
 	brain.paused = TRUE
+	// Count the pause as handled, or the subsystem's first tick of it ends the escape the test watches
+	brain.was_paused = TRUE
 	// Take away anything it could fight with besides magic
 	for(var/obj/item/thing in wizard.get_all_contents())
 		if(isgun(thing) || brain.weapon_force(thing) >= AMAS_PVE_WIZARD_GOOD_WEAPON_FORCE)

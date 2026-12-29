@@ -347,21 +347,30 @@
 
 /datum/unit_test/amas_iconoclast_embeds/Run()
 	var/mob/living/carbon/human/consistent/shooter = allocate(/mob/living/carbon/human/consistent, run_loc_floor_bottom_left)
-	var/mob/living/carbon/human/consistent/control = allocate(/mob/living/carbon/human/consistent, run_loc_floor_top_right)
+	var/turf/next_to = locate(shooter.x + 1, shooter.y, shooter.z)
+	var/mob/living/carbon/human/consistent/control = allocate(/mob/living/carbon/human/consistent, next_to)
 	check_lodges(shooter, control, "an unarmoured person")
 	qdel(control)
-	var/mob/living/carbon/human/pve_wizard/wizard = allocate(/mob/living/carbon/human/pve_wizard, run_loc_floor_top_right)
+	var/mob/living/carbon/human/pve_wizard/wizard = allocate(/mob/living/carbon/human/pve_wizard, next_to)
 	var/datum/amas_brain/pve/wizard/brain = GLOB.amas_pve_brains[wizard]
 	brain.paused = TRUE
+	// A random kit can bring warded battlemage armour, which stops the shot before it lands. That is the ward working.
+	for(var/obj/item/worn in wizard.get_equipped_items(INCLUDE_HELD))
+		if(worn.GetComponent(/datum/component/shielded))
+			qdel(worn)
 	check_lodges(shooter, wizard, "the NPC wizard")
 	TEST_ASSERT(brain.silenced(), "The NPC wizard's magic is not suppressed with an iconoclast slug in it.")
 
+/// Fires a real iconoclast slug from the shooter at the victim, the way a railgun does, and checks it lodged
 /datum/unit_test/amas_iconoclast_embeds/proc/check_lodges(mob/living/shooter, mob/living/carbon/human/victim, who)
+	var/health_before = victim.health
 	var/obj/projectile/bullet/railgun/iconoclast/slug = new(get_turf(shooter))
+	slug.firer = shooter
+	slug.def_zone = BODY_ZONE_CHEST
 	slug.aim_projectile(victim, shooter)
 	slug.fire(get_angle(shooter, victim), victim)
 	var/obj/item/shrapnel/bullet/iconoclast/lodged = locate() in victim.get_all_contents()
-	TEST_ASSERT_NOTNULL(lodged, "An iconoclast slug did not lodge in [who].")
+	TEST_ASSERT_NOTNULL(lodged, "An iconoclast slug did not lodge in [who] (health [health_before] to [victim.health], suit [victim.wear_suit?.type]).")
 	TEST_ASSERT(iconoclast_lodged_in(victim), "The iconoclast slug in [who] is not in a limb.")
 	TEST_ASSERT(victim.has_status_effect(/datum/status_effect/iconoclast), "[capitalize(who)] has an iconoclast slug in them and no suppression.")
 
