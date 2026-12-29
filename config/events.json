@@ -48,8 +48,7 @@
 		"weight": 20,
 		"earliest_start": 6000
 	},
-	"Fake Virus": {
-		"min_players": 0,
+	"/datum/round_event_control/fake_virus": {
 		"weight": 0
 	},
 	"False Alarm": {
