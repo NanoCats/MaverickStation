@@ -10899,6 +10899,7 @@
 #include "modular_~maverick\code\modules\object_tf\tf_toolgun.dm"
 #include "modular_~maverick\code\modules\projectiles\ammo_box_belt_sprite.dm"
 #include "modular_~maverick\code\modules\projectiles\boxes_magazines\ammo_boxes.dm"
+#include "modular_~maverick\code\modules\reagents\drying_agent_spills.dm"
 #include "modular_~maverick\code\modules\research\research_on_deconstruct.dm"
 #include "modular_~maverick\code\modules\respawn\respawn_round_over.dm"
 #include "modular_~maverick\code\modules\respawn\respawn_timer.dm"
