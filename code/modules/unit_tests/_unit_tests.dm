@@ -445,6 +445,7 @@
 #include "~maverick\copy_status.dm"
 #include "~maverick\declutter_quirk_items.dm"
 #include "~maverick\default_language.dm"
+#include "~maverick\die_of_fate.dm"
 #include "~maverick\elephant_probes.dm"
 #include "~maverick\fashion_vest.dm"
 #include "~maverick\guncase_lock.dm"

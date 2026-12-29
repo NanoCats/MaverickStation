@@ -56,6 +56,8 @@ GAME_VERB_DESC(/mob/living, remove_liquid_latex, "OOC Safe Word (Liquid Latex)",
 	var/include_gear = FALSE
 	var/total_dose = 0
 	var/progress = 0
+	/// Trigger once per interval, even if another dose changes the speed.
+	var/next_bubble = 0
 	var/coverage = 0
 	var/spread_frame = 0
 	var/step_count = 0
@@ -105,6 +107,20 @@ GAME_VERB_DESC(/mob/living, remove_liquid_latex, "OOC Safe Word (Liquid Latex)",
 			wearer.adjust_stamina_loss(drain)
 		drain_elapsed = 0
 	progress = min(1, progress + seconds_per_tick * sqrt(min(total_dose, 100)) / 90)
+	// Leave room for the stretch at 4/7 and the final seal. Skip missed cues on lag.
+	if(progress >= next_bubble && progress < 0.84)
+		if(progress < 0.48 || progress >= 0.7)
+			conditional_pref_sound(wearer, pick(
+				'modular_~maverick/sound/latex/bubble1.ogg',
+				'modular_~maverick/sound/latex/bubble2.ogg',
+				'modular_~maverick/sound/latex/bubble3.ogg',
+			), 20, TRUE, -3)
+		if(progress < 0.30)
+			next_bubble = rand(38, 45) / 100
+		else if(progress < 0.7)
+			next_bubble = rand(70, 79) / 100
+		else
+			next_bubble = 1
 	var/next_stage = min(8, 1 + round(progress * 7))
 	// Even if processing lags, give the sealed-eye stage at least one tick.
 	if(coverage < 7 && next_stage == 8)
@@ -119,11 +135,11 @@ GAME_VERB_DESC(/mob/living, remove_liquid_latex, "OOC Safe Word (Liquid Latex)",
 /datum/component/rubberization/proc/update_coverage(stage)
 	var/mob/living/wearer = parent
 	if(!coverage)
-		conditional_pref_sound(wearer, 'modular_skyrat/modules/emotes/sound/voice/slime_squish.ogg', 22, TRUE, -3)
+		next_bubble = rand(16, 25) / 100
+		conditional_pref_sound(wearer, 'modular_~maverick/sound/latex/contact.ogg', 22, TRUE, -3)
 		wearer.add_mood_event("liquid_latex", /datum/mood_event/latex_spreading)
 		to_chat(wearer, span_notice("A cool film clings to you."))
 	if(coverage < 4 && stage >= 4 && stage < 8)
-		conditional_pref_sound(wearer, 'modular_skyrat/modules/modular_items/lewd_items/sounds/latex.ogg', 24, TRUE, -3)
 		wearer.add_mood_event("liquid_latex", /datum/mood_event/latex_tightening)
 		to_chat(wearer, span_warning("The latex tightens around you."))
 	if(coverage < 5 && stage >= 5 && ishuman(wearer))
@@ -140,7 +156,7 @@ GAME_VERB_DESC(/mob/living, remove_liquid_latex, "OOC Safe Word (Liquid Latex)",
 		wearer.become_blind(REF(src))
 	if(stage == 8 && coverage != 8)
 		clear_eyes()
-		conditional_pref_sound(wearer, 'modular_skyrat/modules/modular_items/lewd_items/sounds/squelch2.ogg', 18, TRUE, -3)
+		conditional_pref_sound(wearer, 'modular_~maverick/sound/latex/seal.ogg', 18, TRUE, -3)
 		wearer.add_mood_event("liquid_latex", /datum/mood_event/latex_set)
 		to_chat(wearer, span_purple("You relax into the tight embrace."))
 		if(ishuman(wearer))

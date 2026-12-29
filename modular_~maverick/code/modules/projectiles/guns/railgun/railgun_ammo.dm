@@ -1,10 +1,12 @@
 // FLUX 20mm railgun slugs, shared by the FLUX Linear and the FLUX XR-0.
 //
-// Every slug is hitscan with a teal trail. The Linear only ever fires the tungsten slug.
+// Every slug is hitscan: a thin pale bolt from muzzle to target, like the GTA V railgun's. The Linear only ever fires the tungsten slug.
 // The exotic slugs are formed by the XR-0's targeting computer and nothing else makes them.
 
-/// Teal from the rail lights, used for tracers and muzzle flash.
-#define RAILGUN_TEAL "#3ff5dc"
+/// Pale white of the bolt and its light, like the GTA V railgun's beam.
+#define RAILGUN_BOLT_LIGHT "#fff0f6"
+/// Orange of the impact light.
+#define RAILGUN_IMPACT_LIGHT "#ffa040"
 /// Caliber string for railgun slugs. Nothing else accepts it.
 #define CALIBER_RAILGUN "railgun_slug"
 /// Icon file for the magazine, the loose slug and the slug box.
@@ -17,8 +19,8 @@
 	icon_state = "railgun_slug"
 	caliber = CALIBER_RAILGUN
 	projectile_type = /obj/projectile/bullet/railgun
-	muzzle_flash_color = RAILGUN_TEAL
-	firing_effect_type = /obj/effect/temp_visual/dir_setting/firing_effect/blue
+	muzzle_flash_color = COLOR_WHITE
+	firing_effect_type = /obj/effect/temp_visual/dir_setting/firing_effect
 	/// If TRUE the slug is the whole round and nothing is left to eject. The prototype's fused cartridge turns this off.
 	var/caseless = TRUE
 
@@ -64,14 +66,15 @@
 	dismemberment = 25
 	demolition_mod = 2
 	hitscan = TRUE
-	tracer_type = /obj/effect/projectile/tracer/laser/blue
-	muzzle_type = /obj/effect/projectile/muzzle/laser/blue
-	impact_type = /obj/effect/projectile/impact/laser/blue
+	tracer_type = /obj/effect/projectile/tracer/railgun
+	muzzle_type = /obj/effect/projectile/muzzle/railgun
+	impact_type = /obj/effect/projectile/impact/sniper
 	impact_effect_type = null
-	hitscan_light_intensity = 3
-	hitscan_light_color_override = RAILGUN_TEAL
-	muzzle_flash_color_override = RAILGUN_TEAL
-	impact_light_color_override = RAILGUN_TEAL
+	hitscan_light_intensity = 2
+	hitscan_light_range = 0.5
+	hitscan_light_color_override = RAILGUN_BOLT_LIGHT
+	muzzle_flash_color_override = COLOR_WHITE
+	impact_light_color_override = RAILGUN_IMPACT_LIGHT
 	/// Short name for the slug, used in "A [slug_name] slug materializes in the barrel."
 	var/slug_name = "tungsten"
 	/// If TRUE, the slug bursts on impact with a small flash and bang. Purely the look and sound:
@@ -241,6 +244,7 @@
 	owner.balloon_alert(owner, "magic suppressed!")
 	return SPELL_CANCEL_CAST
 
-#undef RAILGUN_TEAL
+#undef RAILGUN_BOLT_LIGHT
+#undef RAILGUN_IMPACT_LIGHT
 #undef CALIBER_RAILGUN
 #undef RAILGUN_AMMO_ICON

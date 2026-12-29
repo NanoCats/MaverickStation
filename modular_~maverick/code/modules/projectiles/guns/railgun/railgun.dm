@@ -27,17 +27,37 @@
 	mag_display = TRUE
 	can_suppress = FALSE
 	fire_sound = 'modular_skyrat/modules/sec_haul/sound/rail.ogg'
+	fire_sound_volume = 90
 	burst_size = 1
 	fire_delay = 1.5 SECONDS
 	actions_types = list()
 	recoil = 1
 	spread = 0
-	light_color = "#3ff5dc"
+	light_color = COLOR_WHITE
+	/// Soft hum while the gun is in someone's hand.
+	var/datum/looping_sound/railgun_hum/hum
 
 /obj/item/gun/ballistic/automatic/railgun/Initialize(mapload)
 	. = ..()
 	AddElement(/datum/element/gags_recolorable)
 	AddElement(/datum/element/update_icon_updates_onmob)
+	hum = new(src)
+
+/obj/item/gun/ballistic/automatic/railgun/Destroy()
+	QDEL_NULL(hum)
+	return ..()
+
+/obj/item/gun/ballistic/automatic/railgun/equipped(mob/user, slot, initial)
+	. = ..()
+	update_railgun_hum(src, hum)
+
+/obj/item/gun/ballistic/automatic/railgun/dropped(mob/user, silent)
+	. = ..()
+	update_railgun_hum(src, hum)
+
+/obj/item/gun/ballistic/automatic/railgun/fire_sounds()
+	. = ..()
+	play_railgun_report(src)
 
 /obj/item/gun/ballistic/automatic/railgun/give_manufacturer_examine()
 	AddElement(/datum/element/manufacturer_examine, COMPANY_FLUX)
@@ -45,14 +65,14 @@
 /obj/item/gun/ballistic/automatic/railgun/examine_more(mob/user)
 	. = ..()
 	. += "FLUX makes experimental electromagnetic weapons and electric vehicles, and sells its arms under the Flux Arms Division name. The Linear is its flagship: clean lines, exposed rails and a price to match."
-	. += "The coil channel between the rails glows when a slug is seated. The Linear has no internal power: each cartridge is a battery and a casket for one ferro-slug, spent together on the shot. Spent cartridges go back to an ammo bench to be refilled."
+	. += "The coil channel between the rails glows teal when a slug is seated, and red once it is spent. The Linear has no internal power: each cartridge is a battery and a casket for one ferro-slug, spent together on the shot. Spent cartridges go back to an ammo bench to be refilled."
 
+/// The coil channel: teal with a slug seated, red once it is spent, like the GTA V railgun's barrel after a shot.
 /obj/item/gun/ballistic/automatic/railgun/update_overlays()
 	. = ..()
-	if(!chambered?.loaded_projectile)
-		return
-	. += "[icon_state]_ready"
-	. += emissive_appearance(icon, "[icon_state]_ready", src, alpha = src.alpha)
+	var/light_state = chambered?.loaded_projectile ? "[icon_state]_ready" : "[icon_state]_spent"
+	. += light_state
+	. += emissive_appearance(icon, light_state, src, alpha = min(src.alpha, 90), effect_type = EMISSIVE_NO_BLOOM) // a faint glow in the dark, not a lamp
 
 /obj/item/gun/ballistic/automatic/railgun/no_mag
 	spawnwithmagazine = FALSE

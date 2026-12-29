@@ -20,6 +20,22 @@ Checked: AMAS, storyteller, smart_reactive and borg skin suites, 358 of 358 on r
 Not checked: flatpack deploy and satellite placement in a live round (neither came up in the soak); MULE door choice on Delta itself.
 Decisions: security EVA not built, waiting on leadership's choice of gear. Salvage and unexaminable vines waiting on logs or a screenshot.
 
+## 2026-12-29 playtest | Snapshot 106, die of fate, clown crate and Random Chimp Event (#184)
+Done: Every die of fate rolls one 20-face table (TG's, in modular_~maverick/code/game/objects/items/dice_of_fate.dm). 1 is Bubber's smite roulette, 4 locks gear in a clown crate, 5 runs the new Random Chimp Event, 6 slowness lasts 10 minutes. Bubber's wizardly die keeps its own 20. Clown crate from Aeri's sprites replaces the wooden toy box and carries the Standard Costume Crate.
+Checked: DreamChecker clean, include and grep checks passed. New die_of_fate unit test. No local BYOND in that session, so CI is the compile.
+Not checked: A live round.
+Decisions (Aeri): no face may destroy the body, no kink smites on a 1, keep every loot face, creature swarm unchanged.
+Waiting on: Playtest.
+Next: Chimpcon tiers 4 to 1 as their own PR.
+
+## 2026-12-28 playtest | Snapshot 105, Liquid Latex sound effects
+Done: Cut five mono Vorbis cues from the approved Cooler, Gel Pop and Heavy Glug previews. The original Sound recordings are Cooler and Gel Pop. Heavy Glug mixes both. The old Cold Seal preview is excluded.
+Checked: BYOND 516.1694 compiled with zero errors and four existing warnings. All 18 focused tests passed on runtimestation_minimal. Listened to all five decoded cues. Checked 192 timing simulations, map icons, grep and includes.
+Not checked: Live client levels, nearby listener preferences or the full suite.
+Decisions: Contact glug, three variable bubbles tied to spread progress and a final gel pop. Skip missed bubbles during lag. Kept the existing sound preference, stretch, muffled speech and heel steps.
+Waiting on: Live mix feedback.
+Next: Compare 1u and 50u in a noisy room with a second listener.
+
 ## 2026-12-28 playtest | Snapshot 104, Bimbo capitalization and onset sounds
 Done: Preserve shouted lines, emphasized substitutions and initial acronyms. Restored the two chest and two rear cues from bimbo-finale with the original CC BY-NC 4.0 credits. Commit 833acf9 added the clips there. Playtest had no history for the audio folder and its onset file matched bimbo-extras.
 Checked: BYOND 516.1694 compiled with zero errors and four existing warnings. All 41 focused tests passed on runtimestation_minimal. All four OGGs decoded. Clips and credits match 67edd501aba exactly. Map icons unchanged. Grep and include checks passed.
