@@ -1,0 +1,393 @@
+//MAP CONVERTED BY dmm2tgm.py THIS HEADER COMMENT PREVENTS RECONVERSION, DO NOT REMOVE
+"aF" = (
+/obj/item/paper_bin/carbon,
+/obj/item/pen,
+/obj/structure/table/reinforced,
+/obj/machinery/light/no_nightlight/directional/west,
+/turf/open/floor/iron/shuttle/evac,
+/area/shuttle/transport)
+"cz" = (
+/obj/effect/turf_decal/stripes/white/line{
+	dir = 4;
+	color = "#ffff81"
+	},
+/obj/structure/chair/comfy/shuttle{
+	dir = 8
+	},
+/obj/machinery/computer/crew{
+	dir = 4;
+	density = 0;
+	pixel_x = -24
+	},
+/turf/open/floor/iron/shuttle/evac,
+/area/shuttle/transport)
+"fT" = (
+/obj/structure/closet/emcloset/wall{
+	pixel_x = -25
+	},
+/obj/effect/turf_decal/bot,
+/obj/structure/chair/comfy/shuttle{
+	dir = 4
+	},
+/obj/structure/window/reinforced/spawner/directional/north,
+/turf/open/floor/iron/shuttle/evac,
+/area/shuttle/transport)
+"go" = (
+/obj/effect/turf_decal/stripes/white/line{
+	dir = 8;
+	color = "#ffff81"
+	},
+/obj/effect/turf_decal/caution{
+	dir = 4
+	},
+/turf/open/floor/iron/shuttle/ferry{
+	dir = 4;
+	icon_state = "floor"
+	},
+/area/shuttle/transport)
+"gS" = (
+/obj/structure/fans/tiny/forcefield,
+/obj/machinery/door/airlock/grunge,
+/turf/open/floor/iron/shuttle/ferry,
+/area/shuttle/transport)
+"ht" = (
+/obj/structure/chair/comfy/shuttle{
+	dir = 4
+	},
+/obj/machinery/computer/crew{
+	dir = 8;
+	density = 0;
+	pixel_x = 24
+	},
+/obj/effect/turf_decal/stripes/white/line{
+	dir = 8;
+	color = "#ffff81"
+	},
+/turf/open/floor/iron/shuttle/evac,
+/area/shuttle/transport)
+"hw" = (
+/obj/effect/spawner/structure/window/reinforced/shuttle,
+/turf/open/indestructible/plating,
+/area/shuttle/transport)
+"jP" = (
+/turf/open/floor/iron/shuttle/ferry{
+	dir = 4;
+	icon_state = "floor"
+	},
+/area/shuttle/transport)
+"nC" = (
+/obj/structure/marker_beacon/burgundy,
+/turf/closed/wall/mineral/titanium/nodiagonal,
+/area/shuttle/transport)
+"oR" = (
+/obj/effect/turf_decal/bot,
+/obj/structure/closet/emcloset/wall/empty{
+	pixel_x = 26
+	},
+/obj/item/storage/toolbox/emergency,
+/obj/item/tank/internals/emergency_oxygen/engi,
+/obj/item/tank/internals/emergency_oxygen/engi,
+/obj/item/clothing/mask/gas/alt,
+/obj/item/clothing/mask/gas/alt,
+/obj/structure/window/reinforced/spawner/directional/south,
+/turf/open/floor/iron/shuttle/evac,
+/area/shuttle/transport)
+"rq" = (
+/obj/effect/turf_decal/stripes/white/line{
+	dir = 8;
+	color = "#ffff81"
+	},
+/obj/effect/turf_decal/caution{
+	dir = 4
+	},
+/turf/open/floor/iron/shuttle/ferry{
+	dir = 8;
+	icon_state = "floor"
+	},
+/area/shuttle/transport)
+"sk" = (
+/obj/structure/table/reinforced,
+/obj/item/folder,
+/obj/item/crowbar,
+/obj/machinery/light/no_nightlight/directional/east,
+/turf/open/floor/iron/shuttle/evac,
+/area/shuttle/transport)
+"tB" = (
+/obj/effect/turf_decal/stripes/white/line{
+	dir = 4;
+	color = "#ffff81"
+	},
+/obj/effect/turf_decal/caution{
+	dir = 8
+	},
+/turf/open/floor/iron/shuttle/ferry{
+	dir = 8;
+	icon_state = "floor"
+	},
+/area/shuttle/transport)
+"yF" = (
+/obj/machinery/light/no_nightlight/directional/east,
+/obj/structure/chair/comfy/shuttle{
+	dir = 8
+	},
+/turf/open/floor/iron/shuttle/evac,
+/area/shuttle/transport)
+"zs" = (
+/obj/machinery/power/shuttle_engine/propulsion{
+	pixel_y = -12
+	},
+/turf/closed/wall/mineral/plastitanium/darkpod/nodiagonal,
+/area/shuttle/transport)
+"By" = (
+/obj/structure/fans/tiny/forcefield{
+	dir = 8
+	},
+/obj/machinery/door/airlock/grunge,
+/turf/open/floor/iron/shuttle/ferry{
+	dir = 8;
+	icon_state = "floor"
+	},
+/area/shuttle/transport)
+"CC" = (
+/turf/closed/wall/mineral/titanium/nodiagonal,
+/area/shuttle/transport)
+"CM" = (
+/turf/open/floor/iron/shuttle/ferry{
+	dir = 8;
+	icon_state = "floor"
+	},
+/area/shuttle/transport)
+"Ed" = (
+/obj/effect/turf_decal/stripes/white/line{
+	dir = 4;
+	color = "#ffff81"
+	},
+/obj/structure/chair/comfy/shuttle{
+	dir = 8
+	},
+/obj/machinery/computer/security{
+	dir = 4;
+	density = 0;
+	pixel_x = -24
+	},
+/turf/open/floor/iron/shuttle/evac,
+/area/shuttle/transport)
+"Ei" = (
+/obj/effect/turf_decal/stripes/white/line{
+	dir = 2;
+	color = "#ffff81"
+	},
+/obj/machinery/door/window/brigdoor/left/directional/south{
+	req_access = list("cent_general");
+	name = "Bridge";
+	pixel_y = -3
+	},
+/turf/open/floor/iron/shuttle/ferry{
+	dir = 8;
+	icon_state = "floor"
+	},
+/area/shuttle/transport)
+"El" = (
+/obj/machinery/light/no_nightlight/directional/west,
+/obj/structure/closet/crate,
+/turf/open/floor/iron/shuttle/evac,
+/area/shuttle/transport)
+"Fz" = (
+/obj/machinery/power/shuttle_engine/heater,
+/turf/closed/wall/mineral/plastitanium/darkpod/nodiagonal,
+/area/shuttle/transport)
+"GQ" = (
+/obj/effect/turf_decal/stripes/white/line{
+	dir = 4;
+	color = "#ffff81"
+	},
+/obj/effect/turf_decal/caution{
+	dir = 8
+	},
+/turf/open/floor/iron/shuttle/ferry{
+	dir = 4;
+	icon_state = "floor"
+	},
+/area/shuttle/transport)
+"Hn" = (
+/obj/effect/turf_decal/stripes/white/line{
+	dir = 2;
+	color = "#ffff81"
+	},
+/obj/effect/turf_decal/caution{
+	dir = 1
+	},
+/turf/open/floor/iron/shuttle/ferry,
+/area/shuttle/transport)
+"Io" = (
+/obj/structure/chair/comfy/shuttle{
+	dir = 1
+	},
+/obj/machinery/computer/shuttle/ferry/request{
+	dir = 2;
+	pixel_y = 24;
+	density = 0
+	},
+/turf/open/floor/iron/shuttle/ferry{
+	dir = 4;
+	icon_state = "floor"
+	},
+/area/shuttle/transport)
+"Mr" = (
+/turf/closed/wall/mineral/titanium,
+/area/shuttle/transport)
+"ON" = (
+/obj/effect/turf_decal/stripes/white/line{
+	dir = 1;
+	color = "#ffff81"
+	},
+/turf/open/floor/iron/shuttle/ferry{
+	dir = 4;
+	icon_state = "floor"
+	},
+/area/shuttle/transport)
+"Qg" = (
+/obj/structure/fans/tiny/forcefield{
+	dir = 8
+	},
+/obj/docking_port/mobile{
+	dir = 8;
+	shuttle_id = "ferry";
+	name = "ferry shuttle";
+	port_direction = 4
+	},
+/obj/machinery/door/airlock/grunge,
+/turf/open/floor/iron/shuttle/ferry{
+	dir = 8;
+	icon_state = "floor"
+	},
+/area/shuttle/transport)
+"Ql" = (
+/obj/machinery/power/shuttle_engine/heater{
+	pixel_y = -12
+	},
+/turf/closed/wall/mineral/plastitanium/darkpod,
+/area/shuttle/transport)
+"SN" = (
+/obj/structure/chair/comfy/shuttle{
+	dir = 4
+	},
+/obj/machinery/computer/security{
+	dir = 8;
+	density = 0;
+	pixel_x = 24
+	},
+/obj/effect/turf_decal/stripes/white/line{
+	dir = 8;
+	color = "#ffff81"
+	},
+/turf/open/floor/iron/shuttle/evac,
+/area/shuttle/transport)
+"SQ" = (
+/obj/effect/turf_decal/bot,
+/obj/structure/closet/generic/wall/empty{
+	pixel_x = -25;
+	name = "first-aid closet";
+	desc = "It's a storage unit for emergency medical supplies."
+	},
+/obj/item/storage/medkit/emergency,
+/obj/item/healthanalyzer,
+/obj/item/reagent_containers/hypospray,
+/obj/structure/window/reinforced/spawner/directional/south,
+/turf/open/floor/iron/shuttle/evac,
+/area/shuttle/transport)
+"Tk" = (
+/obj/structure/fans/tiny/forcefield{
+	dir = 8
+	},
+/obj/machinery/door/airlock/grunge,
+/turf/open/floor/iron/shuttle/ferry{
+	dir = 4;
+	icon_state = "floor"
+	},
+/area/shuttle/transport)
+"UD" = (
+/obj/effect/turf_decal/bot,
+/obj/structure/chair/comfy/shuttle{
+	dir = 8
+	},
+/obj/structure/closet/emcloset/wall{
+	pixel_x = 26
+	},
+/obj/structure/window/reinforced/spawner/directional/north,
+/turf/open/floor/iron/shuttle/evac,
+/area/shuttle/transport)
+"YJ" = (
+/obj/machinery/power/shuttle_engine/propulsion,
+/obj/effect/turf_decal/stripes/white/line{
+	dir = 2;
+	color = "#ffff81"
+	},
+/turf/open/indestructible/plating,
+/area/shuttle/transport)
+
+(1,1,1) = {"
+Mr
+nC
+CC
+CC
+CC
+CC
+Tk
+By
+nC
+Fz
+YJ
+"}
+(2,1,1) = {"
+hw
+aF
+cz
+Ed
+SQ
+fT
+go
+rq
+El
+Ql
+zs
+"}
+(3,1,1) = {"
+CC
+Io
+CM
+jP
+Ei
+ON
+CM
+jP
+CM
+Hn
+gS
+"}
+(4,1,1) = {"
+hw
+sk
+ht
+SN
+oR
+UD
+GQ
+tB
+yF
+Ql
+zs
+"}
+(5,1,1) = {"
+Mr
+nC
+CC
+CC
+CC
+CC
+Tk
+Qg
+nC
+Fz
+YJ
+"}

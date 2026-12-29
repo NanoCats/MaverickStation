@@ -1,0 +1,94 @@
+{
+	"case_szot": [
+		{
+			"type": "icon_state",
+			"icon_state": "case_szot_body",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "case_szot_latch",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "case_szot_fixed",
+			"blend_mode": "overlay"
+		}
+	],
+	"case_szot_unlocked": [
+		{
+			"type": "icon_state",
+			"icon_state": "case_szot_unlocked_body",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "case_szot_unlocked_latch",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "case_szot_unlocked_fixed",
+			"blend_mode": "overlay"
+		}
+	],
+	"case_szot-open": [
+		{
+			"type": "icon_state",
+			"icon_state": "case_szot-open_body",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "case_szot-open_latch",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "case_szot-open_fixed",
+			"blend_mode": "overlay"
+		}
+	],
+	"case_szot-broken": [
+		{
+			"type": "icon_state",
+			"icon_state": "case_szot-broken_body",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "case_szot-broken_latch",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "case_szot-broken_fixed",
+			"blend_mode": "overlay"
+		}
+	]
+}

@@ -1,0 +1,33 @@
+.stamps121x54{display:inline-block;width:121px;height:54px;background-image:url('%stamps_121x54.png%');background-repeat:no-repeat;}
+.stamps32x32{display:inline-block;width:32px;height:32px;background-image:url('%stamps_32x32.png%');background-repeat:no-repeat;}
+.stamps121x54.stamp-cat_blue{background-position:-0px -0px;}
+.stamps32x32.stamp-paw_blue{background-position:-0px -0px;}
+.stamps121x54.stamp-cat_red{background-position:-121px -0px;}
+.stamps32x32.stamp-paw_red{background-position:-32px -0px;}
+.stamps121x54.stamp-cat_orange{background-position:-242px -0px;}
+.stamps32x32.stamp-paw_orange{background-position:-64px -0px;}
+.stamps121x54.stamp-cat_green{background-position:-363px -0px;}
+.stamps32x32.stamp-paw_green{background-position:-0px -32px;}
+.stamps121x54.stamp-nri{background-position:-0px -54px;}
+.stamps121x54.stamp-solfed{background-position:-121px -54px;}
+.stamps121x54.stamp-merged{background-position:-242px -54px;}
+.stamps121x54.stamp-closed{background-position:-363px -54px;}
+.stamps32x32.stamp-crow{background-position:-32px -32px;}
+.stamps121x54.stamp-warden{background-position:-0px -108px;}
+.stamps121x54.stamp-persistence{background-position:-121px -108px;}
+.stamps121x54.stamp-clown{background-position:-242px -108px;}
+.stamps121x54.stamp-deny{background-position:-363px -108px;}
+.stamps121x54.stamp-ok{background-position:-0px -162px;}
+.stamps121x54.stamp-void{background-position:-121px -162px;}
+.stamps121x54.stamp-hop{background-position:-242px -162px;}
+.stamps121x54.stamp-cmo{background-position:-363px -162px;}
+.stamps121x54.stamp-ce{background-position:-0px -216px;}
+.stamps121x54.stamp-hos{background-position:-121px -216px;}
+.stamps121x54.stamp-rd{background-position:-242px -216px;}
+.stamps121x54.stamp-cap{background-position:-363px -216px;}
+.stamps121x54.stamp-qm{background-position:-0px -270px;}
+.stamps121x54.stamp-law{background-position:-121px -270px;}
+.stamps121x54.stamp-chap{background-position:-242px -270px;}
+.stamps121x54.stamp-mime{background-position:-363px -270px;}
+.stamps121x54.stamp-centcom{background-position:-0px -324px;}
+.stamps121x54.stamp-syndicate{background-position:-121px -324px;}

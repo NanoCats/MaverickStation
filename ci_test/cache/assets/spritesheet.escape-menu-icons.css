@@ -1,0 +1,15 @@
+.escape-menu-icons40x40{display:inline-block;width:40px;height:40px;background-image:url('%escape-menu-icons_40x40.png%');background-repeat:no-repeat;}
+.escape-menu-icons96x96{display:inline-block;width:96px;height:96px;background-image:url('%escape-menu-icons_96x96.png%');background-repeat:no-repeat;}
+.escape-menu-icons40x40.template{background-position:-0px -0px;}
+.escape-menu-icons40x40.github{background-position:-40px -0px;}
+.escape-menu-icons40x40.rules{background-position:-80px -0px;}
+.escape-menu-icons40x40.changelog{background-position:-120px -0px;}
+.escape-menu-icons40x40.forums{background-position:-0px -40px;}
+.escape-menu-icons40x40.wiki{background-position:-40px -40px;}
+.escape-menu-icons40x40.resources{background-position:-80px -40px;}
+.escape-menu-icons40x40.bug{background-position:-120px -40px;}
+.escape-menu-icons40x40.config{background-position:-0px -80px;}
+.escape-menu-icons40x40.back{background-position:-40px -80px;}
+.escape-menu-icons96x96.leave-template{background-position:-0px -0px;}
+.escape-menu-icons96x96.leave-back{background-position:-96px -0px;}
+.escape-menu-icons96x96.leave-ghost{background-position:-0px -96px;}

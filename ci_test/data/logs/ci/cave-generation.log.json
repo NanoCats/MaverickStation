@@ -1,0 +1,2 @@
+{"ts":"1798506502.839196","round-id":null,"secret":0,"cat-list":["cave-generation"],"cat":"cave-generation"}
+{"ts":"2026-12-29 01:09:24.529","cat":"cave-generation","msg":"Ore Generation spawned the following vent sizes","data":{"large":5,"medium":5,"small":5},"w-state":{"tick_usage":107.89,"tick_lag":0.5,"time":190.5,"timestamp":"1798506564.530418"},"s-store":[],"id":610,"s-ver":"1.0.0"}
