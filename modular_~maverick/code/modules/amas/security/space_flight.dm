@@ -1,0 +1,67 @@
+/**
+ * Security officers in space. Leadership's call after snapshot 93: officer automatons are built with the security MODsuit
+ * in their frame, the way the paramedic and the atmospheric technician carry theirs, and its ion jetpack module takes
+ * them outside after whatever went out there. The jetpack stays switched on, so an officer never drifts off a step it
+ * took into space. Routes only cross open space when the target is out there, in space or on the lattices and catwalks around the hull,
+ * so patrols stay indoors.
+ */
+/datum/amas_brain/security
+	built_in_suit = /obj/item/mod/control/pre_equipped/security
+
+/// The warden keeps the armory and wears its own kit
+/datum/amas_brain/security/warden
+	built_in_suit = null
+
+/// The Justice Enforcer Team and the relief officers arrive in their own suits
+/datum/amas_brain/security/enforcer
+	built_in_suit = null
+
+/datum/amas_brain/security/reinforcement
+	built_in_suit = null
+
+/// The built-in suit's chestplate holds the officer's sidearm, as the armor vest it replaced did
+/datum/amas_brain/security/proc/fit_suit_holster()
+	var/mob/living/carbon/human/officer = body
+	if(!istype(officer))
+		return
+	var/obj/item/mod/control/suit = officer.back
+	if(!amas_is_built_in_suit(suit))
+		return
+	var/obj/item/clothing/suit/mod/chestplate = suit.get_part_from_slot(ITEM_SLOT_OCLOTHING)
+	if(istype(chestplate))
+		chestplate.allowed |= GLOB.security_vest_allowed
+
+/// The MODsuit jetpack module on our back, if we wear a running suit that has one
+/proc/amas_suit_jetpack(mob/living/carbon/human/wearer)
+	if(!istype(wearer))
+		return null
+	var/obj/item/mod/control/suit = wearer.back
+	if(!istype(suit) || !suit.active || suit.activating || suit.wearer != wearer)
+		return null
+	return locate(/obj/item/mod/module/jetpack) in suit.modules
+
+/// Switches our suit's jetpack on. Returns TRUE once it is running.
+/datum/amas_brain/proc/start_jetpack()
+	var/obj/item/mod/module/jetpack/jetpack = amas_suit_jetpack(body)
+	if(isnull(jetpack))
+		return FALSE
+	if(jetpack.active)
+		return TRUE
+	return jetpack.activate(body)
+
+/// Whether we can fly through open space under our own power right now
+/datum/amas_brain/proc/can_fly()
+	return start_jetpack()
+
+/// Whether a route to the target may cross open space: only if we can fly, and we or the target are out there
+/datum/amas_brain/proc/may_cross_space(atom/target)
+	var/turf/goal = get_turf(target)
+	if(isnull(goal) || goal.z != body.z)
+		return FALSE
+	if(!amas_out_in_space(goal) && !amas_out_in_space(get_turf(body)))
+		return FALSE
+	return can_fly()
+
+/// Whether a tile is out in space: open space, or the lattices and catwalks around the hull
+/proc/amas_out_in_space(turf/spot)
+	return !isnull(spot) && (isspaceturf(spot) || istype(get_area(spot), /area/space))

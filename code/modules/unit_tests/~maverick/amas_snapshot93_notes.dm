@@ -86,3 +86,57 @@
 	TEST_ASSERT_NULL(automaton.shoes, "The suit's boots did not pull in.")
 	var/list/missing = brain.missing_clothes()
 	TEST_ASSERT(!("[ITEM_SLOT_FEET]" in missing), "A unit whose MODsuit boots stand in for its shoes counted its shoes as lost.")
+
+/// Leadership's call after snapshot 93: officers carry the security MODsuit in their frame, jetpack running, holster on the chestplate
+/datum/unit_test/amas_snap93/officer_suit
+	/// Turfs the test made into space, to put back
+	var/list/spaced = list()
+
+/datum/unit_test/amas_snap93/officer_suit/Destroy()
+	for(var/turf/spot as anything in spaced)
+		spot.ChangeTurf(spaced[spot])
+	return ..()
+
+/datum/unit_test/amas_snap93/officer_suit/Run()
+	var/datum/job/officer_job = SSjob.get_job_type(/datum/job/security_officer)
+	var/mob/living/carbon/human/officer = create_amas_automaton(tile(0, 1), officer_job)
+	allocated += officer
+	var/datum/amas_brain/security/brain = new /datum/amas_brain/security(officer, tile(0, 1), null, officer_job)
+	brain.paused = TRUE
+	var/obj/item/mod/control/suit = officer.back
+	TEST_ASSERT(amas_is_built_in_suit(suit), "The officer was not built with its MODsuit.")
+	TEST_ASSERT(istype(suit, /obj/item/mod/control/pre_equipped/security), "The officer's built-in suit is not the security MODsuit.")
+	var/obj/item/mod/module/jetpack/jetpack = amas_suit_jetpack(officer)
+	TEST_ASSERT_NOTNULL(jetpack, "The officer's suit has no running jetpack module.")
+	TEST_ASSERT(jetpack.active, "The officer's jetpack is not switched on.")
+	TEST_ASSERT(istype(officer.s_store, /obj/item/gun), "The officer's sidearm is not holstered on the suit.")
+	for(var/obj/item/thing in get_turf(officer))
+		TEST_FAIL("The officer dropped [thing] on the floor when its suit went on.")
+
+	// Routes cross open space only to reach something out there
+	var/obj/item/indoors = allocate(/obj/item/trash/candy, tile(4, 1))
+	TEST_ASSERT(!brain.may_cross_space(indoors), "The officer would take a route through space to reach something indoors.")
+	for(var/dx in 1 to 3)
+		for(var/dy in 2 to 4)
+			var/turf/spot = tile(dx, dy)
+			spaced[spot] = spot.type
+			spot.ChangeTurf(/turf/open/space)
+	var/obj/item/outside = allocate(/obj/item/trash/candy, tile(2, 3))
+	TEST_ASSERT(brain.may_cross_space(outside), "An officer with a running jetpack would not cross space to reach something out there.")
+
+	var/datum/job/janitor = SSjob.get_job_type(/datum/job/janitor)
+	var/mob/living/carbon/human/sweeper = create_amas_automaton(tile(0, 0), janitor)
+	allocated += sweeper
+	var/datum/amas_brain/sweeper_brain = new /datum/amas_brain/janitor(sweeper, tile(0, 0), null, janitor)
+	sweeper_brain.paused = TRUE
+	TEST_ASSERT(!sweeper_brain.may_cross_space(outside), "A unit with no jetpack would take a route through space.")
+
+	// The officer flies out to it, and does not drift once there
+	brain.path_to(outside)
+	sleep(6 SECONDS)
+	TEST_ASSERT(get_dist(officer, outside) <= 1, "The officer did not fly out to the thing in space. It is at [officer.x - run_loc_floor_bottom_left.x],[officer.y - run_loc_floor_bottom_left.y].")
+	TEST_ASSERT(isspaceturf(get_turf(officer)), "The officer did not go out into space.")
+	TEST_ASSERT(officer.Process_Spacemove(NONE), "The officer in space cannot move under its own power.")
+	TEST_ASSERT(!brain.check_adrift(), "The officer with a running jetpack counted itself adrift.")
+	brain.stop_moving()
+	TEST_ASSERT(brain.may_cross_space(indoors), "An officer out in space would not cross space to get back inside.")

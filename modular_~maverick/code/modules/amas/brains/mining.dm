@@ -376,6 +376,9 @@
 		var/turf/open/lava/lava = checked
 		if(!lava.is_safe())
 			return FALSE
+	// Open space is safe for a unit flying its suit's jetpack, like an officer going out after someone
+	if(isspaceturf(checked) && SSamas.brain_of(walker)?.can_fly())
+		return TRUE
 	return checked.can_cross_safely(walker)
 
 /**

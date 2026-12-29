@@ -23,6 +23,11 @@
 		for(var/obj/item/thing in old_back.contents)
 			carried += thing
 		automaton.temporarilyRemoveItemFromInventory(old_back, force = TRUE)
+	// What hangs off the suit slot, like an officer's flashlight, would fall to the floor with the suit it hangs on
+	var/obj/item/hung = automaton.s_store
+	if(hung)
+		automaton.temporarilyRemoveItemFromInventory(hung, force = TRUE)
+		carried += hung
 	// Whatever the suit's parts replace comes off first, so they can deploy
 	for(var/obj/item/part as anything in suit.get_parts())
 		var/obj/item/worn = automaton.get_item_by_slot(part.slot_flags)
