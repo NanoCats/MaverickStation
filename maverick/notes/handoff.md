@@ -14,6 +14,12 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-29 claude/project-thread-g8uq73 (CI mirror project/amas-wave-ci) Snapshot 81 notes, second wave
+Done: MULE door rung tries the goal room and the department's delivery areas before any department door (mule_custom_door_drop). Shield satellites pick a tow spot that covers the most uncovered hull, 3+ tiles from any airlock (amas_shield_cover_spot); watched, the engineer throws the satellite along a clear line and switches it on where it lands (shove_out). Miners prefer the legion over its brood; the materials watchdog allows up to 2 more miners while miners are down on a mining level. Engineering deploys flatpacked flatpackers or autolathes (deploy_flatpack, SSamas.flatpacks); storage_autolathe also accepts the engineering techfab in place of the RCF. fit_supply_lane is continuous and moves straight to the next missing piece. Engineers and atmos techs answer vines with lit welders (vine_welder).
+Checked: AMAS, storyteller, smart_reactive and borg skin suites, 358 of 358 on runtimestation_minimal. Delta soak 12: 0 of 33 stuck, 0 runtimes, power 86%.
+Not checked: flatpack deploy and satellite placement in a live round (neither came up in the soak); MULE door choice on Delta itself.
+Decisions: security EVA not built, waiting on leadership's choice of gear. Salvage and unexaminable vines waiting on logs or a screenshot.
+
 ## 2026-12-28 playtest | Snapshot 104, Bimbo capitalization and onset sounds
 Done: Preserve shouted lines, emphasized substitutions and initial acronyms. Restored the two chest and two rear cues from bimbo-finale with the original CC BY-NC 4.0 credits. Commit 833acf9 added the clips there. Playtest had no history for the audio folder and its onset file matched bimbo-extras.
 Checked: BYOND 516.1694 compiled with zero errors and four existing warnings. All 41 focused tests passed on runtimestation_minimal. All four OGGs decoded. Clips and credits match 67edd501aba exactly. Map icons unchanged. Grep and include checks passed.
