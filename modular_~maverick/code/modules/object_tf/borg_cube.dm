@@ -64,7 +64,8 @@
 		previews[model_path] = model.chassis_skin_icons()
 		qdel(model)
 		qdel(preview)
-	return previews[model_path].Copy()
+	var/list/skins = previews[model_path]
+	return skins.Copy()
 
 /// Use the same image as the radial without mutating its cached appearance.
 /obj/item/borg_cube/proc/conversion_preview(model_path)
