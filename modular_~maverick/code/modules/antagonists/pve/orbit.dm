@@ -1,5 +1,8 @@
+/// The observe menu's group for antagonists the game runs itself. Aeri's call: "NPC", not "AI".
+#define AMAS_NPC_ANTAG_GROUP "NPC antagonists"
+
 /**
- * Every AI-run antagonist with a body goes in the observe menu's "AI antagonists" group, mind or not.
+ * Every antagonist the game runs itself goes in the observe menu's "NPC antagonists" group, mind or not.
  * The AMAS observe code moves mindless ones there from the NPCs. One with a mind, like the AI space wizard, could still
  * go missing (Snapshot 111: the wizard was not in the menu), so each is looked up by its body here and listed once.
  */
@@ -12,6 +15,9 @@
 	var/list/antag_entries = list()
 	for(var/list/entry as anything in antagonists)
 		antag_entries[entry["ref"]] = entry
+		// The AMAS observe code files a wild monster, like the voidwalker, under the old name
+		if(entry["antag_group"] == "AI antagonists")
+			entry["antag_group"] = AMAS_NPC_ANTAG_GROUP
 	for(var/mob/living/pve_body as anything in GLOB.amas_pve_brains)
 		var/datum/amas_brain/pve/pve_brain = GLOB.amas_pve_brains[pve_body]
 		if(QDELETED(pve_body) || QDELETED(pve_brain) || pve_body.stat == DEAD || isnull(pve_body.loc))
@@ -32,4 +38,6 @@
 			antagonists += list(entry)
 			antag_entries[body_ref] = entry
 		entry["antag"] = pve_brain.name
-		entry["antag_group"] = "AI antagonists"
+		entry["antag_group"] = AMAS_NPC_ANTAG_GROUP
+
+#undef AMAS_NPC_ANTAG_GROUP
