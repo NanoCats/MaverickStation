@@ -72,7 +72,7 @@
 	. = ..()
 	var/light_state = chambered?.loaded_projectile ? "[icon_state]_ready" : "[icon_state]_spent"
 	. += light_state
-	. += emissive_appearance(icon, light_state, src, alpha = src.alpha)
+	. += emissive_appearance(icon, light_state, src, alpha = min(src.alpha, 90), effect_type = EMISSIVE_NO_BLOOM) // a faint glow in the dark, not a lamp
 
 /obj/item/gun/ballistic/automatic/railgun/no_mag
 	spawnwithmagazine = FALSE
