@@ -22,6 +22,10 @@
 #define AMAS_VINE_SHOT_RANGE 6
 /// How far the next growth may be for a crew member to carry straight on cutting
 #define AMAS_VINE_KEEP_CUTTING_RANGE 8
+/// How long after the last new sighting the crew keep checking around for vines they have not seen
+#define AMAS_VINE_SWEEP_TIME (5 MINUTES)
+/// How many places of recent sightings the crew remember to look around
+#define AMAS_VINE_SPOTS_KEPT 40
 /// Known growths at which the vines count as spreading
 #define AMAS_VINE_SPREADING 12
 /// A smaller growth that has been around this long also counts as spreading
@@ -43,6 +47,12 @@
 	var/vines_first_seen = 0
 	/// The highest alert the crew have called out on the radio for the current outbreak
 	var/vine_alert_called = AMAS_VINES_NONE
+	/// The worst the current outbreak has looked
+	var/vine_peak_alert = AMAS_VINES_NONE
+	/// world.time someone last saw a growth nobody had reported yet
+	var/vines_last_seen_at = 0
+	/// Where growths were seen lately, for the crew to come back and look around once the patch is cleared
+	var/list/vine_spots = list()
 
 /obj/structure/spacevine/Initialize(mapload)
 	. = ..()
@@ -95,14 +105,26 @@
 /datum/controller/subsystem/amas/proc/vine_alert_level()
 	var/known = length(vine_reports)
 	if(!known)
+		// Every vine anyone has seen is gone, but the patch may have grown where nobody looked. Keep checking a while.
+		if(vine_outbreak_live())
+			return AMAS_VINES_REPORTED
 		vines_first_seen = 0
+		vines_last_seen_at = 0
 		vine_alert_called = AMAS_VINES_NONE
+		vine_peak_alert = AMAS_VINES_NONE
+		vine_spots.Cut()
 		return AMAS_VINES_NONE
+	var/level = AMAS_VINES_REPORTED
 	if(known >= AMAS_VINE_OVERRUN)
-		return AMAS_VINES_OVERRUN
-	if(known >= AMAS_VINE_SPREADING || (known >= 5 && vines_first_seen && world.time > vines_first_seen + AMAS_VINE_SPREADING_TIME))
-		return AMAS_VINES_SPREADING
-	return AMAS_VINES_REPORTED
+		level = AMAS_VINES_OVERRUN
+	else if(known >= AMAS_VINE_SPREADING || (known >= 5 && vines_first_seen && world.time > vines_first_seen + AMAS_VINE_SPREADING_TIME))
+		level = AMAS_VINES_SPREADING
+	vine_peak_alert = max(vine_peak_alert, level)
+	return level
+
+/// Whether the crew saw vines recently enough to keep looking for the rest of them
+/datum/controller/subsystem/amas/proc/vine_outbreak_live()
+	return vines_last_seen_at && world.time < vines_last_seen_at + AMAS_VINE_SWEEP_TIME
 
 /// The mutations of a vine or a flower bud
 /proc/amas_growth_mutations(atom/growth)
@@ -192,6 +214,10 @@
 			if(length(SSamas.vine_reports) >= AMAS_VINE_REPORT_CAP)
 				return first_new
 			SSamas.vine_reports += growth
+			SSamas.vines_last_seen_at = world.time
+			SSamas.vine_spots |= spot
+			if(length(SSamas.vine_spots) > AMAS_VINE_SPOTS_KEPT)
+				SSamas.vine_spots.Cut(1, 2)
 			first_new ||= growth
 	return first_new
 
@@ -226,9 +252,11 @@
 	var/role = vine_role()
 	if(role == AMAS_VINE_ROLE_SPECIALIST)
 		return TRUE
-	if(SSamas.vine_alert_level() < AMAS_VINES_OVERRUN)
-		return FALSE
-	return role == AMAS_VINE_ROLE_RESPONDER || length(vine_kit())
+	var/level = SSamas.vine_alert_level()
+	// The soak with the edge rule: engineers only joined after the alert hit overrun, by which time it was too late
+	if(role == AMAS_VINE_ROLE_RESPONDER)
+		return level >= AMAS_VINES_SPREADING
+	return level >= AMAS_VINES_OVERRUN && length(vine_kit())
 
 /// Picks vine work for us, or null when we leave the vines to others for now
 /datum/amas_brain/proc/vine_response()
@@ -255,7 +283,21 @@
 	if(cut.pick_target())
 		return cut
 	qdel(cut)
+	if(!wants_vine_sweep(role))
+		return null
+	var/datum/amas_task/sweep_vines/sweep = new(src)
+	if(sweep.pick_target())
+		return sweep
+	qdel(sweep)
 	return null
+
+/// Whether we go and look around for vines nobody has seen yet, with every known one cleared
+/datum/amas_brain/proc/wants_vine_sweep(role)
+	if(length(SSamas.vine_reports) || !SSamas.vine_outbreak_live())
+		return FALSE
+	if(role == AMAS_VINE_ROLE_SPECIALIST)
+		return TRUE
+	return role == AMAS_VINE_ROLE_RESPONDER && SSamas.vine_peak_alert >= AMAS_VINES_SPREADING
 
 /// Whether we should go and pick up a tool for the vines first
 /datum/amas_brain/proc/wants_vine_tool(role, level, list/kit)
@@ -588,10 +630,43 @@
 			welder.switched_off()
 	return ..()
 
+/**
+ * Walks to somewhere near a recent sighting to look around, once every vine anyone has seen is gone.
+ * A patch that gets cut back from the hallway keeps growing in the rooms off it, and a player would go and check.
+ * The look itself is survey_vines, which every unit does every few seconds.
+ */
+/datum/amas_task/sweep_vines
+	name = "Checking for space vines"
+
+/datum/amas_task/sweep_vines/get_candidates()
+	var/list/spots = list()
+	for(var/turf/seen as anything in shuffle(SSamas.vine_spots.Copy()))
+		if(length(spots) >= 6)
+			break
+		var/list/around = list()
+		for(var/turf/open/spot in range(7, seen))
+			if(!spot.is_blocked_turf(exclude_mobs = TRUE) && !(locate(/obj/structure/spacevine) in spot) && get_dist(spot, brain.body) > 3)
+				around += spot
+		if(length(around))
+			spots += pick(around)
+	return spots
+
+/datum/amas_task/sweep_vines/needs_job(turf/spot)
+	return !length(SSamas.vine_reports) && SSamas.vine_outbreak_live()
+
+/datum/amas_task/sweep_vines/describe()
+	return "checking for space vines around [target ? get_area_name(target, TRUE) : "nowhere"]"
+
+/datum/amas_task/sweep_vines/do_job(mob/living/worker)
+	brain.survey_vines()
+	brain.skip_until[REF(target)] = world.time + 2 MINUTES
+
 #undef AMAS_VINE_REPORT_CAP
 #undef AMAS_VINE_BLAST_CLEARANCE
 #undef AMAS_VINE_SHOT_RANGE
 #undef AMAS_VINE_KEEP_CUTTING_RANGE
+#undef AMAS_VINE_SWEEP_TIME
+#undef AMAS_VINE_SPOTS_KEPT
 #undef AMAS_VINE_SPREADING
 #undef AMAS_VINE_SPREADING_TIME
 #undef AMAS_VINE_OVERRUN

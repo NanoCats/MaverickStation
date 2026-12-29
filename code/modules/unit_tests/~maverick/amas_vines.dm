@@ -107,6 +107,7 @@
 	allocated += assistant.body
 	var/list/old_reports = SSamas.vine_reports.Copy()
 	SSamas.vine_reports.Cut()
+	SSamas.vines_last_seen_at = 0
 	TEST_ASSERT_EQUAL(SSamas.vine_alert_level(), AMAS_VINES_NONE, "No vines seen still counts as an outbreak.")
 	TEST_ASSERT_EQUAL(assistant.vine_role(), AMAS_VINE_ROLE_CREW, "An assistant counts as vine control.")
 
@@ -135,6 +136,25 @@
 	TEST_ASSERT(!assistant.vines_come_first(), "An assistant with nothing to cut vines with puts them first anyway.")
 	TEST_ASSERT(assistant.wants_vine_tool(AMAS_VINE_ROLE_CREW, AMAS_VINES_OVERRUN, assistant.vine_kit()), "An empty handed assistant does not go for a tool when vines overrun the station.")
 
-	SSamas.vine_reports = old_reports
 	QDEL_LIST(fakes)
+	SSamas.vine_reports.Cut()
+
+	// With every known vine gone, the janitor goes back to look around where the vines were, for a while
+	var/datum/amas_brain/janitor/cleaner = amas_test_responder(locate(start.x, start.y + 4, start.z), /datum/job/janitor, /datum/amas_brain/janitor)
+	allocated += cleaner.body
+	SSamas.vines_last_seen_at = world.time
+	SSamas.vine_spots = list(locate(start.x + 4, start.y, start.z))
+	TEST_ASSERT_EQUAL(SSamas.vine_alert_level(), AMAS_VINES_REPORTED, "The outbreak counted as over the moment the last known vine went.")
+	TEST_ASSERT(cleaner.wants_vine_sweep(AMAS_VINE_ROLE_SPECIALIST), "A janitor does not look around for more vines after clearing the known ones.")
+	TEST_ASSERT(!assistant.wants_vine_sweep(AMAS_VINE_ROLE_CREW), "An assistant goes looking for vines.")
+	var/datum/amas_task/sweep_vines/sweep = new(cleaner)
+	TEST_ASSERT(length(sweep.get_candidates()), "There is nowhere to look around a recent sighting.")
+	qdel(sweep)
+	SSamas.vines_last_seen_at = world.time - 10 MINUTES
+	TEST_ASSERT_EQUAL(SSamas.vine_alert_level(), AMAS_VINES_NONE, "The crew keep hunting for vines long after the last one was seen.")
+	TEST_ASSERT(!length(SSamas.vine_spots), "Old sightings outlive the outbreak.")
+
+	SSamas.vines_last_seen_at = 0
+	SSamas.vine_reports = old_reports
+	qdel(cleaner)
 	qdel(assistant)

@@ -83,10 +83,7 @@
 			mess_times.Cut(1, 2)
 			mess_kinds.Cut(1, 2)
 		if(vines_at && !vines_gone_at)
-			var/vine_count = 0
-			for(var/obj/structure/spacevine/vine in SSamas.all_vines)
-				if(is_station_level(vine.z))
-					vine_count++
+			var/vine_count = amas_soak_station_vines()
 			most_vines = max(most_vines, vine_count)
 			if(!(round(elapsed / AMAS_SOAK_SAMPLE) % 4))
 				vine_counts += "[DisplayTimeText(elapsed)] [vine_count]"
@@ -141,7 +138,7 @@
 		var/mob/living/carbon/human/caught = soak_killer?.resolve()
 		lines += "Killer on the loose: first officer there [first_officer_at ? "after [DisplayTimeText(first_officer_at - killer_at)]" : "never"], most officers at once [most_officers], backup called [killer_entry?.reinforcements_sent ? "yes" : "no"], [killer_entry?.jailed ? "jailed" : (caught ? (caught.handcuffed ? "cuffed" : (caught.stat == DEAD ? "dead" : "still loose")) : "gone")]"
 	if(vines_at)
-		lines += "Vines: most at once [most_vines], [vines_gone_at ? "all cleared after [DisplayTimeText(vines_gone_at - vines_at)]" : "[length(SSamas.all_vines)] left at the end"]. Count over time: [jointext(vine_counts, ", ")]"
+		lines += "Vines: most at once [most_vines], [vines_gone_at ? "all cleared after [DisplayTimeText(vines_gone_at - vines_at)]" : "[amas_soak_station_vines()] left at the end"]. Count over time: [jointext(vine_counts, ", ")]"
 	var/stuck_units = 0
 	for(var/datum/amas_brain/brain as anything in watches)
 		var/datum/amas_soak_watch/watch = watches[brain]
@@ -171,6 +168,13 @@
 		log_world(line)
 	if(stuck_units)
 		TEST_FAIL("[stuck_units] AMAS units got stuck during the soak. See data/amas_soak.txt.")
+
+/// How many vines there are on the station
+/proc/amas_soak_station_vines()
+	. = 0
+	for(var/obj/structure/spacevine/vine as anything in SSamas.all_vines)
+		if(is_station_level(vine.z))
+			.++
 
 /// Whether a unit's job is one that waits on purpose, like riding a shuttle or sitting out a storm
 /datum/unit_test/amas_soak/proc/current_task_waits(datum/amas_brain/brain)
@@ -249,7 +253,11 @@
 			outbreak.start()
 			SSevents.running -= outbreak
 			qdel(outbreak)
-			var/obj/structure/spacevine/first = SSamas.all_vines.len ? SSamas.all_vines[1] : null
+			var/obj/structure/spacevine/first
+			for(var/obj/structure/spacevine/vine as anything in SSamas.all_vines)
+				if(is_station_level(vine.z))
+					first = vine
+					break
 			return "vine outbreak at [first ? AREACOORD(first) : "nowhere"]"
 		if("lights")
 			var/broken = 0
