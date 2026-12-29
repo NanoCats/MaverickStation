@@ -409,7 +409,10 @@
 		return null
 	var/specialist = istype(src, /datum/amas_brain/janitor) || istype(src, /datum/amas_brain/botany)
 	var/officer = type == /datum/amas_brain/security || type == /datum/amas_brain/security/unit
-	if(!specialist && !officer && (!ishuman(body) || !prob(20)))
+	// Engineers and atmospheric technicians burn vines back with their welders, the quickest way there is.
+	// Snapshot 81: vines kept spreading while only the janitor, the botanist and officers with lasers went after them.
+	var/welder_crew = (istype(src, /datum/amas_brain/engineering) || istype(src, /datum/amas_brain/atmospherics)) && vine_welder()
+	if(!specialist && !officer && !welder_crew && (!ishuman(body) || !prob(20)))
 		return null
 	if(specialist && ishuman(body) && !(locate(/obj/item/scythe) in body.get_all_contents()))
 		var/datum/amas_task/fetch_scythe/fetch = new(src)
@@ -438,9 +441,22 @@
 	for(var/obj/item/tool in body.get_all_contents())
 		if(istype(tool, /obj/item/scythe))
 			return tool
+	// A lit welder burns a vine away in one pass
+	var/obj/item/weldingtool/welder = vine_welder()
+	if(welder)
+		return welder
 	for(var/obj/item/tool in body.held_items)
 		if(tool.force >= 8 && tool.get_sharpness() && !istype(tool, /obj/item/gun))
 			return tool
+	return null
+
+/// A welding tool we carry with fuel enough to burn some vines, or null
+/datum/amas_brain/proc/vine_welder()
+	var/mob/living/silicon/robot/unit = body
+	var/list/kit = iscyborg(body) ? unit.model?.modules : body.get_all_contents()
+	for(var/obj/item/weldingtool/welder in kit)
+		if(welder.get_fuel() >= 5)
+			return welder
 	return null
 
 /datum/amas_task/fetch_scythe
@@ -496,13 +512,18 @@
 	var/obj/item/tool = brain.vine_weapon()
 	if(!tool)
 		return null
-	if(tool in brain.body.held_items)
-		return tool
-	if(iscyborg(brain.body))
-		return amas_hold_module(brain.body, tool) ? tool : null
-	if(brain.free_a_hand() && brain.body.put_in_hands(tool))
-		return tool
-	return null
+	if(!(tool in brain.body.held_items))
+		if(iscyborg(brain.body))
+			if(!amas_hold_module(brain.body, tool))
+				return null
+		else if(!brain.free_a_hand() || !brain.body.put_in_hands(tool))
+			return null
+	var/obj/item/weldingtool/welder = tool
+	if(istype(welder) && !welder.isOn())
+		welder.switched_on(brain.body)
+		if(!welder.isOn())
+			return null
+	return tool
 
 /datum/amas_task/cut_vines/act_from_range(mob/living/worker)
 	if(get_dist(worker, target) > 6 || !(target in view(6, worker)) || !istype(brain.vine_weapon(), /obj/item/gun/energy))
@@ -542,3 +563,12 @@
 	worker.face_atom(target)
 	tool.melee_attack_chain(worker, target)
 	note_attempt()
+
+/datum/amas_task/cut_vines/on_end(mob/living/worker)
+	// A welder left burning eats its fuel and can set things alight
+	var/mob/living/silicon/robot/unit = worker
+	var/list/kit = iscyborg(worker) ? unit.model?.modules : worker?.get_all_contents()
+	for(var/obj/item/weldingtool/welder in kit)
+		if(welder.isOn())
+			welder.switched_off()
+	return ..()

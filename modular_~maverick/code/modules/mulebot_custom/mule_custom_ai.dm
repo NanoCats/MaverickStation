@@ -333,8 +333,8 @@
 		if(!is_path_in_list(door_area?.type, room_types))
 			continue
 		for(var/direction in GLOB.cardinals)
-			var/turf/open/floor/outside = get_step(door, direction)
-			if(!istype(outside))
+			var/turf/open/outside = get_step(door, direction)
+			if(!istype(outside) || isspaceturf(outside) || isgroundlessturf(outside))
 				continue
 			var/area/outside_area = get_area(outside)
 			if(!ispath(outside_area?.type, /area/station/hallway))
