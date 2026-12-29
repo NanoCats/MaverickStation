@@ -26,7 +26,7 @@ A tier with no files here plays the shipped loop. The server reads this folder o
 - **Level the tiers.** Tracks mastered at different loudness will make a higher tier sound like a step down. Aim for about -12 LUFS integrated with peaks under -1 dBTP, a little louder for each tier up. If you can't re-master a file, use the volume trims in `config/maverick/maverick_config.txt` (`MAVERICK_AMAS_WANTED_MUSIC_TRIM_LOW` and so on, in decibels).
 - **Expect a hard change.** Tracks rarely share a key, so the change between tiers is quick: the stinger hits, the new track starts and the old one fades in half a second. With the shipped loops the change waits for the next bar line. Your own tracks change at once, since the game doesn't know their tempo, so a track that starts on a strong downbeat sounds best.
 
-Players hear the music at their ambience volume setting, and not at all when that is off.
+Players hear the music at their alert music volume setting, and not at all when that is 0. While an antagonist's going-loud music plays, wanted music keeps quiet and comes back after.
 
 ## Making new shipped loops
 

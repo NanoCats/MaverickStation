@@ -12,7 +12,8 @@
  * shipped loop that is playing, under the stinger, while the old one fades in half a second. A server's own track has
  * no known tempo, so the change happens at once.
  *
- * The music follows the player's ambience volume setting, and does not play at all when that is off.
+ * The music follows the player's alert music volume setting, and does not play at all when that is 0. While going-loud
+ * music plays for someone (see alert_banner/music.dm), their wanted music keeps quiet and comes back after.
  */
 /// The loop that ships for a tier. These are procs, not global lists, because the test build sits at the engine's limit on global variables.
 /proc/amas_wanted_music_shipped(tier)
@@ -141,9 +142,9 @@
 			return CONFIG_GET(number/maverick_amas_wanted_music_trim_lockon)
 	return 0
 
-/// How loud a tier plays for someone: their ambience volume, the music level and the host's trim. 0 means off.
+/// How loud a tier plays for someone: their alert music volume, the music level and the host's trim. 0 means off.
 /datum/controller/subsystem/amas/proc/wanted_music_volume(client/listener, tier)
-	var/volume = listener?.prefs?.read_preference(/datum/preference/numeric/volume/sound_ambience_volume)
+	var/volume = listener?.prefs?.read_preference(/datum/preference/numeric/volume/sound_alert_music)
 	if(!volume)
 		return 0
 	volume *= AMAS_WANTED_MUSIC_VOLUME / 100
@@ -229,7 +230,8 @@
 
 /// Plays the right music for this person's stars. A change of tier waits for the next bar line of the loop playing.
 /datum/amas_wanted/proc/update_music(client/viewer)
-	if(isnull(viewer))
+	// Going-loud music plays over everything, and the wanted music comes back when it stops
+	if(isnull(viewer) || SSamas.alert_music_heard_by(viewer))
 		stop_music()
 		return
 	var/tier = get_music_tier()
@@ -295,10 +297,6 @@
 	music_client = null
 	music_tier = null
 	music_next_tier = null
-
-/datum/preference/numeric/volume/sound_ambience_volume/apply_to_client(client/client, value)
-	. = ..()
-	SSamas?.refresh_wanted_music(client)
 
 #undef AMAS_WANTED_MUSIC_EXTENSIONS
 #undef AMAS_WANTED_MUSIC_TIERS

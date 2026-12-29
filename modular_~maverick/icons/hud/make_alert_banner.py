@@ -1,0 +1,206 @@
+"""
+Makes alert_banner.dmi: the pieces of the Payday style alert banner, drawn white so the game can tint them.
+
+Every state is a 128x32 canvas, and the pieces sit where they belong on it, so every screen object of the banner can
+share one screen_loc. The bar is 112x22 and its bottom edge is 5 pixels up from the bottom of the canvas. The icon box
+is 11x11, to the right of the bar, with its top 5 pixels below the bar's top, level with the top of the words.
+
+States:
+    bar_fill       the bar, solid white (tinted to the kind's dark colour)
+    bar_brackets   the four corner brackets (tinted to the kind's bright colour)
+    box            the icon box, solid white (tinted to the kind's bright colour)
+    icon_<name>    a dark 9x9 glyph that sits inside the box, drawn in its final colour
+
+To add an icon, add a 9x9 grid to GLYPHS and run this again from anywhere: python3 make_alert_banner.py
+"""
+import os
+from PIL import Image
+from PIL.PngImagePlugin import PngInfo
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+W, H = 128, 32
+BAR_W, BAR_H, BAR_BOTTOM = 112, 22, 5
+BAR_TOP = H - BAR_BOTTOM - BAR_H  # row of the bar's top edge, counting down from the top
+BOX = 11
+BOX_X = BAR_W + 3
+BOX_TOP = BAR_TOP + 5
+BRACKET = 4
+INK = (12, 14, 18, 255)
+WHITE = (255, 255, 255, 255)
+
+# 9x9 glyphs, # is ink. Keep them centred on the middle column so they sit straight in the box.
+GLYPHS = {
+	"warning": [
+		"....#....",
+		"...###...",
+		"...#.#...",
+		"..##.##..",
+		"..##.##..",
+		".#######.",
+		".###.###.",
+		"#########",
+		".........",
+	],
+	"padlock": [
+		"...###...",
+		"..#...#..",
+		"..#...#..",
+		"..#...#..",
+		"#########",
+		"####.####",
+		"####.####",
+		"#########",
+		"#########",
+	],
+	"runner": [
+		"......##.",
+		"......##.",
+		"...####..",
+		"..#.##.#.",
+		"....##...",
+		"...#..#..",
+		"..#....#.",
+		".#......#",
+		"#........",
+	],
+	"radiation": [
+		"##.....##",
+		"###...###",
+		"####.####",
+		".##...##.",
+		"....#....",
+		".........",
+		"...###...",
+		"..#####..",
+		".#######.",
+	],
+	"biohazard": [
+		"...###...",
+		"..#...#..",
+		"..#...#..",
+		"...#.#...",
+		".###.###.",
+		"#..#.#..#",
+		"#...#...#",
+		"#..#.#..#",
+		".##...##.",
+	],
+	"wizard": [
+		"......##.",
+		".....##..",
+		"....###..",
+		"...####..",
+		"...#.##..",
+		"..###.##.",
+		"..######.",
+		"#########",
+		".........",
+	],
+	"skull": [
+		"..#####..",
+		".#######.",
+		"#########",
+		"#..###..#",
+		"#..###..#",
+		"####.####",
+		".#######.",
+		"..#.#.#..",
+		"..#####..",
+	],
+	"eye": [
+		".........",
+		"..#####..",
+		".##...##.",
+		"#...#...#",
+		"#..###..#",
+		"#...#...#",
+		".##...##.",
+		"..#####..",
+		".........",
+	],
+	"void": [
+		"....#....",
+		"....#....",
+		"...###...",
+		"..#####..",
+		"####.####",
+		"..#####..",
+		"...###...",
+		"....#....",
+		"....#....",
+	],
+	"cog": [
+		"...#.#...",
+		".#######.",
+		".##...##.",
+		"##.....##",
+		".#..#..#.",
+		"##.....##",
+		".##...##.",
+		".#######.",
+		"...#.#...",
+	],
+	"check": [
+		".........",
+		"........#",
+		".......##",
+		"#.....##.",
+		"##...##..",
+		".##.##...",
+		"..###....",
+		"...#.....",
+		".........",
+	],
+}
+
+def blank():
+	return Image.new("RGBA", (W, H), (0, 0, 0, 0))
+
+def bar_fill():
+	im = blank()
+	for x in range(BAR_W):
+		for y in range(BAR_TOP, BAR_TOP + BAR_H):
+			im.putpixel((x, y), WHITE)
+	return im
+
+def bar_brackets():
+	im = blank()
+	left, right, top, bottom = 0, BAR_W - 1, BAR_TOP, BAR_TOP + BAR_H - 1
+	for (cx, cy, dx, dy) in [(left, top, 1, 1), (right, top, -1, 1), (left, bottom, 1, -1), (right, bottom, -1, -1)]:
+		for i in range(BRACKET):
+			im.putpixel((cx + dx * i, cy), WHITE)
+			im.putpixel((cx, cy + dy * i), WHITE)
+	return im
+
+def box():
+	im = blank()
+	for x in range(BOX_X, BOX_X + BOX):
+		for y in range(BOX_TOP, BOX_TOP + BOX):
+			im.putpixel((x, y), WHITE)
+	return im
+
+def glyph(rows):
+	assert len(rows) == 9 and all(len(row) == 9 for row in rows)
+	im = blank()
+	for r, row in enumerate(rows):
+		for c, ch in enumerate(row):
+			if ch == "#":
+				im.putpixel((BOX_X + 1 + c, BOX_TOP + 1 + r), INK)
+	return im
+
+def main():
+	states = [("bar_fill", bar_fill()), ("bar_brackets", bar_brackets()), ("box", box())]
+	states += [("icon_" + name, glyph(rows)) for name, rows in GLYPHS.items()]
+	sheet = Image.new("RGBA", (W * len(states), H), (0, 0, 0, 0))
+	description = ["# BEGIN DMI", "version = 4.0", "\twidth = %d" % W, "\theight = %d" % H]
+	for index, (name, image) in enumerate(states):
+		sheet.paste(image, (index * W, 0))
+		description += ['state = "%s"' % name, "\tdirs = 1", "\tframes = 1"]
+	description.append("# END DMI")
+	info = PngInfo()
+	info.add_text("Description", "\n".join(description) + "\n", zip=True)
+	sheet.save(os.path.join(HERE, "alert_banner.dmi"), "PNG", pnginfo=info, optimize=True)
+	print("Wrote %d states." % len(states))
+
+if __name__ == "__main__":
+	main()
