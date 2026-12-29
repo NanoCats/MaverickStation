@@ -35,7 +35,7 @@
  */
 /obj/item/gun/railgun_prototype
 	name = "FLUX XR-0"
-	desc = "A white and gold Flux Arms Division prototype railgun, with a slug cartridge fused to its frame. Nanites form its 20mm slugs in the rails, one at a time. Right-click a target and its targeting computer re-forms the waiting slug to suit it; alt-click picks one by hand."
+	desc = "An experimental FLUX railgun extensively modified with an integrated nanite-fed ammunition fabrication system. Capable of synthesizing a variety of specialized projectiles, some of which are conspicuously absent from the manufacturer's catalogue, as is the weapon itself. The weapon requires a protean as a source of power and materials to operate and would be functionally worthless to anyone else."
 	icon = 'modular_~maverick/icons/obj/weapons/guns/railgun_prototype.dmi'
 	icon_state = "railgun_prototype"
 	inhand_icon_state = "railgun_prototype"
@@ -122,7 +122,6 @@
 	return ..()
 
 /obj/item/gun/railgun_prototype/give_manufacturer_examine()
-	AddElement(/datum/element/manufacturer_examine, COMPANY_FLUX)
 	AddElement(/datum/element/manufacturer_examine, COMPANY_AERI)
 
 /obj/item/gun/railgun_prototype/examine(mob/user)
