@@ -243,7 +243,7 @@
 		if(entry["ref"] == REF(wizard))
 			found = entry
 	TEST_ASSERT_NOTNULL(found, "The AI wizard is not in the observe menu's antagonists.")
-	TEST_ASSERT_EQUAL(found["antag_group"], "AI antagonists", "The AI wizard is not with the other AI antagonists.")
+	TEST_ASSERT_EQUAL(found["antag_group"], "NPC antagonists", "The AI wizard is not with the other NPC antagonists.")
 	for(var/tab in list("alive", "npcs", "misc", "amas"))
 		for(var/list/entry as anything in data[tab])
 			TEST_ASSERT(entry["ref"] != REF(wizard), "The AI wizard shows twice, also under [tab].")

@@ -196,7 +196,7 @@
 		bark("ritual")
 		log_activity("Cast the [entry.name] ritual.")
 		log_game("PVE wizard [key_name(body)] cast the [entry.name] ritual at [AREACOORD(body)].")
-		message_admins("The AI wizard [ADMIN_LOOKUPFLW(body)] cast the [entry.name] ritual.")
+		message_admins("The NPC wizard [ADMIN_LOOKUPFLW(body)] cast the [entry.name] ritual.")
 
 /// The names of what we learned, for the logs and the admin panel
 /datum/amas_brain/pve/wizard/proc/loadout_names(list/entry_types, obj/item/spellbook/book)
