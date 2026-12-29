@@ -882,7 +882,7 @@
 		max_path_length = path_length_cap(),
 		minimum_distance = reach_from ? 0 : 1,
 		access = get_path_access(),
-		simulated_only = TRUE,
+		simulated_only = !may_cross_space(target),
 		avoid = current_avoid_turf(),
 		subsystem = SSai_movement,
 		diagonal_handling = DIAGONAL_REMOVE_CLUNKY,

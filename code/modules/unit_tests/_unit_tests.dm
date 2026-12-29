@@ -427,6 +427,8 @@
 #include "~maverick\amas_snapshot70.dm"
 #include "~maverick\amas_snapshot74.dm"
 #include "~maverick\amas_snapshot80_backup.dm"
+#include "~maverick\amas_snapshot81_wave.dm"
+#include "~maverick\amas_snapshot93_notes.dm"
 #include "~maverick\amas_soak.dm"
 #include "~maverick\amas_synth_compat.dm"
 #include "~maverick\amas_threats.dm"

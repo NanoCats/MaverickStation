@@ -1,4 +1,4 @@
-/// An officer going off duty leaves its weapons on the armory desk and its armor in a locker, and the warden racks the weapons
+/// An officer going off duty leaves its weapons on the armory desk and its kit in a locker, and the warden racks the weapons
 /datum/unit_test/amas_officer_off_duty
 	var/list/old_areas = list()
 
@@ -28,13 +28,14 @@
 	var/datum/amas_brain/security/officer = amas_test_responder(locate(corner.x + 1, corner.y + 1, corner.z), /datum/job/security_officer, /datum/amas_brain/security)
 	var/mob/living/carbon/human/body = officer.body
 	allocated += body
-	if(!istype(body.wear_suit, /obj/item/clothing/suit/armor))
-		qdel(body.wear_suit)
-		body.equip_to_slot_or_del(new /obj/item/clothing/suit/armor/vest(body), ITEM_SLOT_OCLOTHING)
-	var/obj/item/clothing/suit/armor/vest = body.wear_suit
+	// Officers wear the security MODsuit built into their frame, which stays on; the rest of their kit goes back
 	var/list/weapons = officer.weapons_to_turn_in()
 	TEST_ASSERT(locate(/obj/item/gun/energy) in weapons, "The officer has no gun to turn in.")
-	TEST_ASSERT(vest in officer.gear_to_turn_in(), "The officer's vest is not gear to turn in.")
+	var/list/gear = officer.gear_to_turn_in()
+	TEST_ASSERT(length(gear), "The officer has no kit to turn in.")
+	for(var/obj/item/worn as anything in gear)
+		var/obj/item/mod/control/suit = body.back
+		TEST_ASSERT(!(istype(suit) && (worn == suit || (worn in suit.get_parts()))), "The officer would turn in \the [worn] of its built-in suit.")
 
 	// Recalling an officer sends it to turn its kit in first
 	officer.recall("test")
@@ -56,7 +57,8 @@
 	TEST_ASSERT(istype(gear_task), "Off duty, the officer did not head for a locker.")
 	TEST_ASSERT_EQUAL(gear_task.target, locker, "The officer picked the wrong locker.")
 	gear_task.do_job(body)
-	TEST_ASSERT_EQUAL(vest.loc, locker, "The vest did not end up in the locker.")
+	for(var/obj/item/worn as anything in gear)
+		TEST_ASSERT_EQUAL(worn.loc, locker, "\The [worn] did not end up in the locker.")
 	TEST_ASSERT(!locker.opened, "The officer left the locker open.")
 	officer.finish_task()
 

@@ -114,7 +114,12 @@
 					loaded_atmospherics += thing
 				loaded_atom_movables |= thing
 
-	SSatoms.InitializeAtoms(loaded_areas + loaded_turfs + loaded_atom_movables) // MAVERICK EDIT - turfs first, like map templates, so their air exists before the machines and mobs on them start - Original: SSatoms.InitializeAtoms(loaded_areas + loaded_atom_movables + loaded_turfs)
+	// MAVERICK EDIT BEGIN - give open turfs their air before the machines and mobs on them start. Initializing turfs first instead let lava burn uninitialized objects, and that crash left the rest of the template without air
+	for(var/turf/open/open_turf in loaded_turfs)
+		if(!open_turf.blocks_air && isnull(open_turf.air))
+			open_turf.air = open_turf.create_gas_mixture()
+	// MAVERICK EDIT END
+	SSatoms.InitializeAtoms(loaded_areas + loaded_atom_movables + loaded_turfs)
 	for(var/turf/turf as anything in loaded_turfs)
 		CALCULATE_ADJACENT_TURFS(turf, NORMAL_TURF)
 		CHECK_TICK

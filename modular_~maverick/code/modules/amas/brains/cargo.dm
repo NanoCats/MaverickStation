@@ -919,6 +919,10 @@
 /datum/amas_task/fit_supply_lane
 	name = "Fitting the cargo shuttle conveyors"
 	work_time = 1 SECONDS
+	// The whole line in one go, belt after belt, instead of one belt and off the shuttle. Snapshot 81: the cargo borg
+	// laid a single belt, walked out, and came back for the next one later.
+	continuous = TRUE
+	steps_count_as_progress = TRUE
 	var/back
 	var/ahead
 	var/channel
@@ -1050,22 +1054,38 @@
 	if(port_door)
 		if(!amas_match_freight_button(target, port_door, channel, SSshuttle.supply.shuttle_id))
 			brain.skip_until[REF(target)] = world.time + 2 MINUTES
+			target = null
 			return
 		worker.visible_message(span_notice("[worker] synchronizes the cargo door controls."))
+		next_piece()
 		return
 	if(cost && !amas_silo_pay(cost, ahead ? "a shuttle conveyor" : "a shuttle conveyor switch", worker))
+		target = null
 		return
 	if(!ahead)
 		new /obj/machinery/conveyor_switch(target, channel)
 		worker.visible_message(span_notice("[worker] installs a conveyor switch beside the door controls."))
+		next_piece()
 		return
 	var/obj/machinery/conveyor/belt = locate() in target
 	if(!belt)
 		belt = new(target, ahead, channel)
 	if(!amas_align_freight_belt(belt, back, ahead))
 		brain.log_activity("Could not align the freight belt at [AREACOORD(target)].")
+		target = null
 		return
 	worker.visible_message(span_notice("[worker] fits [belt] into the freight line."))
+	next_piece()
+
+/// Moves straight on to the next missing piece of the line, or ends the job when the line is done
+/datum/amas_task/fit_supply_lane/proc/next_piece()
+	port_door = null
+	back = null
+	ahead = null
+	cost = null
+	SSamas.next_lane_check = 0
+	var/list/pieces = get_candidates()
+	target = length(pieces) ? pieces[1] : null
 
 /// Inspect the attached paperwork before a MULE can take the shipment away.
 /datum/amas_task/check_manifest

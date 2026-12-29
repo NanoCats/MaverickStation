@@ -169,11 +169,10 @@
 		return
 	if(route_request && (brain.waiting_door?.resolve() != door || !brain.waiting_target?.resolve() || !door.amas_route_assistance(brain.body)))
 		return
-	var/obj/machinery/door/window/window = door
-	if(istype(window))
-		INVOKE_ASYNC(window, TYPE_PROC_REF(/obj/machinery/door/window, open_and_close))
-	else
-		INVOKE_ASYNC(door, TYPE_PROC_REF(/obj/machinery/door, open))
+	// Held open until the unit is through. Snapshot 93: in an engineering emergency the airlock shut again while the unit
+	// still waited on a route through it, and it had to ask all over again.
+	INVOKE_ASYNC(door, TYPE_PROC_REF(/obj/machinery/door, open))
+	new /datum/amas_door_hold(door, brain.body)
 	playsound(door, 'sound/machines/ping.ogg', 50, FALSE, SILENCED_SOUND_EXTRARANGE, ignore_walls = FALSE)
 	door.say("Opening for [brain.body.name].", forced = "AMAS let out")
 	log_game("AMAS: the core opened [door] at [AREACOORD(door)] for [key_name(brain.body)], [route_request ? "route request" : "trapped"].")
@@ -261,3 +260,51 @@
 /datum/amas_task/walk_out/describe()
 	var/obj/machinery/door/door = door_ref?.resolve()
 	return "walking out through [door || "the door"]"
+
+/**
+ * A door the core opened for a unit, held open until the unit has gone through it or the hold runs out. Airlocks would
+ * shut on their own timer, and a unit waiting on a new route through the door could miss it.
+ */
+/datum/amas_door_hold
+	var/datum/weakref/door_ref
+	var/datum/weakref/unit_ref
+	/// When the hold gives up
+	var/expires_at
+	/// Whether the unit has stood in the doorway yet
+	var/went_through = FALSE
+
+/datum/amas_door_hold/New(obj/machinery/door/door, mob/living/unit)
+	door_ref = WEAKREF(door)
+	unit_ref = WEAKREF(unit)
+	expires_at = world.time + AMAS_DOOR_HOLD_TIME
+	addtimer(CALLBACK(src, PROC_REF(check)), 1 SECONDS)
+
+/datum/amas_door_hold/proc/check()
+	var/obj/machinery/door/door = door_ref?.resolve()
+	var/mob/living/unit = unit_ref?.resolve()
+	if(QDELETED(door))
+		qdel(src)
+		return
+	if(!QDELETED(unit) && get_turf(unit) == get_turf(door))
+		went_through = TRUE
+	var/done = QDELETED(unit) || unit.stat == DEAD || unit.z != door.z || world.time > expires_at || (went_through && get_turf(unit) != get_turf(door)) || (!went_through && get_dist(unit, door) > 2)
+	if(done)
+		let_go(door)
+		qdel(src)
+		return
+	if(door.density && !door.operating)
+		// Shut by someone else, or by a fire alarm: the unit asks again if it still needs it
+		qdel(src)
+		return
+	if(door.autoclose)
+		door.autoclose_in(AMAS_DOOR_HOLD_CHECK + 2 SECONDS)
+	addtimer(CALLBACK(src, PROC_REF(check)), AMAS_DOOR_HOLD_CHECK)
+
+/// The door goes back to closing the way it normally would
+/datum/amas_door_hold/proc/let_go(obj/machinery/door/door)
+	if(door.density || door.operating)
+		return
+	if(istype(door, /obj/machinery/door/window))
+		INVOKE_ASYNC(door, TYPE_PROC_REF(/obj/machinery/door, close))
+	else if(door.autoclose)
+		door.autoclose_in(2 SECONDS)

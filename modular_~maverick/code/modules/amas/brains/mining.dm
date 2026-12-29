@@ -196,10 +196,21 @@
 		// Do not chase a goldgrub while a goliath is closing in.
 		if(!amas_fauna_can_hurt(creature))
 			distance += AMAS_MINER_WATCH_RANGE + 1
+		// A legion's skulls keep coming while the legion lives. Go for the legion, and swat a skull only when it is on us.
+		// Snapshot 81: mining cyborgs shot at skulls while the legion behind them made more and wore them down.
+		else if(istype(creature, /mob/living/basic/mining/legion_brood) && distance > 1 && amas_legion_in_sight(body))
+			distance += AMAS_MINER_WATCH_RANGE + 1
 		if(distance < closest_distance)
 			closest_distance = distance
 			closest = creature
 	return closest
+
+/// Whether a living legion is in sight with a clear shot at it
+/proc/amas_legion_in_sight(mob/living/watcher)
+	for(var/mob/living/basic/mining/legion/legion in oview(AMAS_MINER_WATCH_RANGE, watcher))
+		if(legion.stat != DEAD && amas_clear_shot(watcher, legion))
+			return TRUE
+	return FALSE
 
 /// The kinetic accelerator we fight with. An automaton takes it in hand.
 /datum/amas_brain/mining/proc/get_kinetic_gun()
@@ -365,6 +376,9 @@
 		var/turf/open/lava/lava = checked
 		if(!lava.is_safe())
 			return FALSE
+	// Open space is safe for a unit flying its suit's jetpack, like an officer going out after someone
+	if(isspaceturf(checked) && amas_flying(walker))
+		return TRUE
 	return checked.can_cross_safely(walker)
 
 /**

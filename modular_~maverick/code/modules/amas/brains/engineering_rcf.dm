@@ -344,6 +344,10 @@
 	for(var/obj/machinery/rnd/production/colony_lathe/rcf as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/rnd/production/colony_lathe))
 		if(rcf.z == brain.body.z && amas_in_engineering(rcf) && rcf.is_operational && rcf.materials?.silo == GLOB.ore_silo_default)
 			return TRUE
+	// Engineering's own techfab prints the same parts. Snapshot 81: with no RCF, engineering never got an autolathe.
+	for(var/obj/machinery/rnd/production/techfab/department/engineering/techfab as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/rnd/production/techfab/department/engineering))
+		if(techfab.z == brain.body.z && amas_in_engineering(techfab) && techfab.is_operational)
+			return TRUE
 	return FALSE
 
 /// Only a plain lighting rack, never a mixed rack or anything being pulled.

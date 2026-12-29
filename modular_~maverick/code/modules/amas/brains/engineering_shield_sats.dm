@@ -329,6 +329,8 @@
 		if(closest)
 			// Too far out to guard it from the doorway: tow it along the hull to a spot that does
 			var/turf/tow_to = closest_dist > AMAS_SHIELD_SAT_TOW_MIN ? amas_shield_tow_spot(closest[2], place, moving, brain) : null
+			// Close enough: still clear of the doorway, where it covers the most hull while guarding the place
+			tow_to ||= amas_shield_cover_spot(closest[2], moving, brain, place)
 			return closest + list(tow_to)
 	// Then spread out: farthest from the satellites already up or on their way
 	var/list/best
@@ -344,7 +346,7 @@
 		best_gap = gap
 		best_dist = dist
 		best = spot
-	return best ? best + list(null) : null
+	return best ? best + list(amas_shield_cover_spot(best[2], moving, brain)) : null
 
 /**
  * The places a meteor hit would cost the station the most, on this z level, most important first: the supermatter,
@@ -438,6 +440,78 @@
 			seen[next] = TRUE
 			queue += next
 	return best
+
+/**
+ * A spot out along the hull, reached over space from the tile outside an airlock, where a satellite covers the most hull
+ * that no other satellite covers yet, clear of the doorway. With place given, only spots that still guard it. Null if
+ * none beats the doorway. Snapshot 81: a satellite went up right outside an airlock, covering half as much hull as it
+ * could and sitting in the way of the door.
+ */
+/proc/amas_shield_cover_spot(turf/start, obj/machinery/satellite/meteor_shield/moving, datum/amas_brain/asking, turf/place)
+	var/range = initial(moving.kill_range)
+	var/list/seen = list()
+	seen[start] = TRUE
+	var/list/queue = list(start)
+	var/turf/best
+	// A spot clear of the door that covers as much as the doorway still beats the doorway
+	var/best_score = amas_shield_new_cover(start, range, moving, asking) - 1
+	var/index = 1
+	while(index <= length(queue) && index <= AMAS_SHIELD_SAT_COVER_SEARCH)
+		var/turf/spot = queue[index++]
+		if(spot != start && get_dist(spot, start) >= AMAS_SHIELD_SAT_DOOR_CLEARANCE && (isnull(place) || get_dist(spot, place) <= AMAS_SHIELD_SAT_STRATEGIC_REACH) \
+			&& amas_shield_hugs_hull(spot) && !spot.is_blocked_turf() && !amas_in_shuttle_dock(spot) && !amas_shield_by_airlock(spot) && amas_shield_spot_spaced(spot, moving, asking))
+			var/score = amas_shield_new_cover(spot, range, moving, asking)
+			if(score > best_score)
+				best_score = score
+				best = spot
+		for(var/step_dir in GLOB.cardinals)
+			var/turf/next = get_step(spot, step_dir)
+			if(isnull(next) || seen[next] || !isspaceturf(next))
+				continue
+			seen[next] = TRUE
+			queue += next
+		if(index % 50 == 0)
+			CHECK_TICK
+	return best
+
+/// How many hull tiles a satellite at this spot would cover that no other satellite, up or on its way, covers already
+/proc/amas_shield_new_cover(turf/spot, range, obj/machinery/satellite/meteor_shield/moving, datum/amas_brain/asking)
+	var/list/others = list()
+	for(var/obj/machinery/satellite/meteor_shield/sat as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/satellite/meteor_shield))
+		if(sat != moving && sat.active && sat.z == spot.z && get_dist(sat, spot) <= range * 2)
+			others += get_turf(sat)
+	for(var/datum/amas_brain/other as anything in SSamas.all_brains())
+		if(other == asking)
+			continue
+		var/datum/amas_task/deploy_shield_sat/task = other.current_task
+		if(istype(task) && task.launch)
+			var/turf/other_spot = amas_shield_final_spot(task.launch)
+			if(other_spot?.z == spot.z && get_dist(other_spot, spot) <= range * 2)
+				others += other_spot
+	. = 0
+	for(var/turf/near as anything in RANGE_TURFS(range, spot))
+		if(isspaceturf(near) || !istype(get_area(near), /area/station) || !amas_is_hull_tile(near))
+			continue
+		var/covered = FALSE
+		for(var/turf/other_spot as anything in others)
+			if(get_dist(other_spot, near) <= range)
+				covered = TRUE
+				break
+		if(!covered)
+			.++
+
+/// A station tile with space right beside it: the hull a meteor hits first
+/proc/amas_is_hull_tile(turf/spot)
+	for(var/step_dir in GLOB.cardinals)
+		if(isspaceturf(get_step(spot, step_dir)))
+			return TRUE
+	return FALSE
+
+/// Whether an airlock stands within a couple of tiles, so a satellite there would be in the way of the door
+/proc/amas_shield_by_airlock(turf/spot)
+	for(var/obj/machinery/door/airlock/door in range(AMAS_SHIELD_SAT_DOOR_CLEARANCE - 1, spot))
+		return TRUE
+	return FALSE
 
 /// Whether a space tile sits within a couple of tiles of the station's hull
 /proc/amas_shield_hugs_hull(turf/spot)
@@ -611,7 +685,7 @@
  */
 /datum/amas_task/deploy_shield_sat/proc/tow_out(mob/living/worker, turf/space, turf/tow_to)
 	if(amas_spot_watched(space) || amas_spot_watched(tow_to))
-		return FALSE
+		return shove_out(worker, space, tow_to)
 	brain.log_activity("Towing [sat] out along the hull toward [get_area_name(tow_to, TRUE)].")
 	sleep(min(get_dist(space, tow_to) * AMAS_SHIELD_SAT_TOW_TILE_TIME, AMAS_SHIELD_SAT_TOW_MAX_TIME))
 	if(QDELETED(sat) || QDELETED(worker) || sat.active || get_turf(sat) != space || !isspaceturf(tow_to) || tow_to.is_blocked_turf())
@@ -621,6 +695,31 @@
 	sat.forceMove(tow_to)
 	sat.toggle()
 	return sat.active
+
+/**
+ * With someone watching, a shove from the doorway does it for real: the satellite drifts across open space to the spot
+ * and is switched on as it gets there, which anchors it. Only along a straight line of open space, so it never fetches up
+ * against the hull halfway. Otherwise it goes up at the doorway, as before.
+ */
+/datum/amas_task/deploy_shield_sat/proc/shove_out(mob/living/worker, turf/space, turf/tow_to)
+	if(!amas_shield_clear_drift(space, tow_to))
+		return FALSE
+	worker.visible_message(span_notice("[worker] gives [sat] a hard shove out toward [get_area_name(tow_to, TRUE)]."))
+	sat.throw_at(tow_to, get_dist(space, tow_to), 1, worker, spin = FALSE)
+	var/give_up_at = world.time + get_dist(space, tow_to) * 2 SECONDS + 3 SECONDS
+	while(!QDELETED(sat) && sat.throwing && world.time < give_up_at)
+		sleep(0.2 SECONDS)
+	if(QDELETED(sat) || sat.active || !isspaceturf(get_turf(sat)) || get_dist(sat, tow_to) > 1)
+		return FALSE
+	sat.toggle()
+	return sat.active
+
+/// Whether every tile on the straight line between two space tiles is open space with nothing in the way
+/proc/amas_shield_clear_drift(turf/from, turf/to_spot)
+	for(var/turf/spot as anything in get_line(from, to_spot))
+		if(spot != from && (!isspaceturf(spot) || spot.is_blocked_turf()))
+			return FALSE
+	return TRUE
 
 /datum/amas_task/deploy_shield_sat/proc/push_fail(reason)
 	var/mob/living/body = brain?.body

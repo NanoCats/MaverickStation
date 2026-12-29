@@ -40,3 +40,20 @@
 	var/target = base_target_sheets + sheets_per_player * living_player_count()
 	status_text = "[round(sheets_in_window)] of [target] sheets in the last [DisplayTimeText(window)]"
 	return sheets_in_window / target
+
+/**
+ * Miners knocked out of action on lavaland do not dig, so AMAS sends more, up to a couple over the usual crew.
+ * Snapshot 81: a legion wore down the mining cyborgs one by one and nobody came to help.
+ */
+/datum/amas_watchdog/materials/has_room()
+	return staffed_count() < max_bodies + min(miners_down(), AMAS_MINER_REINFORCEMENTS)
+
+/// How many of our miners are out of action on a mining level
+/datum/amas_watchdog/materials/proc/miners_down()
+	. = 0
+	for(var/datum/amas_brain/brain as anything in SSamas.all_brains())
+		if(brain.assignment != src || QDELETED(brain.body) || !is_mining_level(brain.body.z))
+			continue
+		// A dead one already frees its place, so count only the ones still counted as working
+		if(brain.body.stat != DEAD && (!brain.can_work() || brain.body.health < brain.body.maxHealth * AMAS_RETREAT_HEALTH))
+			.++
