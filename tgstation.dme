@@ -10883,6 +10883,7 @@
 #include "modular_~maverick\code\modules\mob\living\basic\anthro_troopers.dm"
 #include "modular_~maverick\code\modules\mob\silicon\borg_skin_roster.dm"
 #include "modular_~maverick\code\modules\mob\silicon\omniborg.dm"
+#include "modular_~maverick\code\modules\mob\silicon\robot_held_sprites.dm"
 #include "modular_~maverick\code\modules\mod\combat_suit_storage.dm"
 #include "modular_~maverick\code\modules\mod\freelance_policing.dm"
 #include "modular_~maverick\code\modules\mod\magnetic_harness_rebuild.dm"
