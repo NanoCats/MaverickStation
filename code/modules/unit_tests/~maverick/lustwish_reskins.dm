@@ -4,7 +4,7 @@
 /datum/unit_test/lustwish_reskins/Run()
 	var/mob/living/carbon/human/consistent/wearer = allocate(/mob/living/carbon/human/consistent)
 	var/obj/item/clothing/ears/kinky_headphones/phones = allocate(/obj/item/clothing/ears/kinky_headphones)
-	TEST_ASSERT_NOTNULL(phones.GetComponent(/datum/component/reskinable_item), "The headphones have no reskin component")
+	TEST_ASSERT_EQUAL(length(phones.GetComponents(/datum/component/reskinable_item)), 1, "The headphones have no reskin component")
 
 	var/datum/loadout_item/entry = GLOB.all_loadout_datums[/obj/item/clothing/ears/kinky_headphones]
 	TEST_ASSERT_NOTNULL(entry, "The headphones are not in the loadout")
@@ -21,12 +21,13 @@
 
 	// The donator headphones only come in black
 	var/obj/item/clothing/ears/kinky_headphones/sharkenning/donator_phones = allocate(/obj/item/clothing/ears/kinky_headphones/sharkenning)
-	TEST_ASSERT_NULL(donator_phones.GetComponent(/datum/component/reskinable_item), "The donator headphones can be reskinned")
+	TEST_ASSERT_EQUAL(length(donator_phones.GetComponents(/datum/component/reskinable_item)), 0, "The donator headphones can be reskinned")
 
 	// The second alt-click option on the buttplug still works once its colour is picked
 	var/obj/item/clothing/sextoy/buttplug/plug = allocate(/obj/item/clothing/sextoy/buttplug)
-	var/datum/component/reskinable_item/plug_reskin = plug.GetComponent(/datum/component/reskinable_item)
-	TEST_ASSERT_NOTNULL(plug_reskin, "The buttplug has no reskin component")
+	var/list/plug_reskins = plug.GetComponents(/datum/component/reskinable_item)
+	TEST_ASSERT_EQUAL(length(plug_reskins), 1, "The buttplug has no reskin component")
+	var/datum/component/reskinable_item/plug_reskin = plug_reskins[1]
 	plug_reskin.set_skin_by_name("Metal")
 	TEST_ASSERT_EQUAL(plug.icon_state, "buttplug_metal_small", "The buttplug did not take the picked style")
 	plug.current_size = "big"
@@ -35,8 +36,9 @@
 
 	// Subtypes with their own sprites keep their own styles
 	var/obj/item/clothing/sextoy/eggvib/signalvib/signal_egg = allocate(/obj/item/clothing/sextoy/eggvib/signalvib)
-	var/datum/component/reskinable_item/egg_reskin = signal_egg.GetComponent(/datum/component/reskinable_item)
-	TEST_ASSERT_NOTNULL(egg_reskin, "The signal egg has no reskin component")
+	var/list/egg_reskins = signal_egg.GetComponents(/datum/component/reskinable_item)
+	TEST_ASSERT_EQUAL(length(egg_reskins), 1, "The signal egg has no reskin component")
+	var/datum/component/reskinable_item/egg_reskin = egg_reskins[1]
 	TEST_ASSERT_EQUAL(egg_reskin.get_base_reskin_type(), /datum/atom_skin/lustwish/signalvib, "The signal egg uses the plain egg's styles")
 	var/obj/item/clothing/sextoy/dildo/double_dildo/double = allocate(/obj/item/clothing/sextoy/dildo/double_dildo)
-	TEST_ASSERT_NULL(double.GetComponent(/datum/component/reskinable_item), "The double dildo picked up the plain dildo's styles")
+	TEST_ASSERT_EQUAL(length(double.GetComponents(/datum/component/reskinable_item)), 0, "The double dildo picked up the plain dildo's styles")
