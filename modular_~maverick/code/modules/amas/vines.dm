@@ -139,7 +139,8 @@
 /// Whether a growth has an open tile beside it that is free of vines, for someone to stand on and cut it from
 /proc/amas_growth_on_edge(atom/growth)
 	for(var/turf/open/spot in orange(1, growth))
-		if(spot.is_blocked_turf(exclude_mobs = TRUE) || (locate(/obj/structure/spacevine) in spot))
+		// Space counts as an open tile, but nobody walks out there to cut (soak 5: trips to vines on the hull edge)
+		if(is_space_or_openspace(spot) || spot.is_blocked_turf(exclude_mobs = TRUE) || (locate(/obj/structure/spacevine) in spot))
 			continue
 		if(spot.Adjacent(growth))
 			return TRUE
@@ -511,7 +512,7 @@
 	safe_spot_for = thing
 	for(var/turf/open/spot in range(reach, thing))
 		var/distance = get_dist(spot, thing)
-		if(distance < AMAS_VINE_BLAST_CLEARANCE || spot.is_blocked_turf(exclude_mobs = TRUE) || (locate(/obj/structure/spacevine) in spot))
+		if(distance < AMAS_VINE_BLAST_CLEARANCE || is_space_or_openspace(spot) || spot.is_blocked_turf(exclude_mobs = TRUE) || (locate(/obj/structure/spacevine) in spot))
 			continue
 		if(!clear_line(spot, thing))
 			continue
@@ -653,7 +654,7 @@
 			break
 		var/list/around = list()
 		for(var/turf/open/spot in range(7, seen))
-			if(!spot.is_blocked_turf(exclude_mobs = TRUE) && !(locate(/obj/structure/spacevine) in spot) && get_dist(spot, brain.body) > 3)
+			if(!is_space_or_openspace(spot) && !spot.is_blocked_turf(exclude_mobs = TRUE) && !(locate(/obj/structure/spacevine) in spot) && get_dist(spot, brain.body) > 3)
 				around += spot
 		if(length(around))
 			spots += pick(around)
