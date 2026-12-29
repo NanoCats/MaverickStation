@@ -1125,3 +1125,81 @@
 #define AMAS_PVE_NIGHTMARE_RETREAT_HEALTH 0.6
 /// It comes out of the dark again once it is back above this share
 #define AMAS_PVE_NIGHTMARE_HEALED_HEALTH 0.9
+
+// PVE wizard: the AI-run Space Wizard
+/// How long the PVE wizard looks around the den before it reads its scroll, a range so no two wizards leave at once
+#define AMAS_PVE_WIZARD_DEN_TIME_MIN (30 SECONDS)
+#define AMAS_PVE_WIZARD_DEN_TIME_MAX (90 SECONDS)
+/// How often the PVE wizard looks at its health and the crowd for a defensive spell
+#define AMAS_PVE_WIZARD_SPELL_CHECK (1 SECONDS)
+/// The PVE wizard gets away below a share of its health between these two, rolled once per wizard
+#define AMAS_PVE_WIZARD_FLEE_HEALTH_MIN 0.3
+#define AMAS_PVE_WIZARD_FLEE_HEALTH_MAX 0.55
+/// Anyone closer to the PVE wizard than a range between these two is fair game, rolled once per wizard
+#define AMAS_PVE_WIZARD_PREY_RANGE_MIN 3
+#define AMAS_PVE_WIZARD_PREY_RANGE_MAX 6
+/// How long the PVE wizard keeps its head down after getting away, before it goes back to its rituals
+#define AMAS_PVE_WIZARD_LIE_LOW_TIME (45 SECONDS)
+/// Anyone this close to the PVE wizard's rune is getting in its way
+#define AMAS_PVE_WIZARD_RUNE_GUARD_RANGE 3
+/// Farther than this from a ritual area, the PVE wizard teleports there when it can
+#define AMAS_PVE_WIZARD_TELEPORT_DISTANCE 40
+/// How many spots in a ritual area the PVE wizard looks at before it picks where to draw
+#define AMAS_PVE_WIZARD_SPOT_SAMPLES 80
+/// The PVE wizard keeps at least this far from a foe it throws a fireball at, so the blast does not catch it too
+#define AMAS_PVE_WIZARD_FIREBALL_SAFE_RANGE 3
+/// How far the PVE wizard looks for its hat or robe when it lost them
+#define AMAS_PVE_WIZARD_REGEAR_RANGE 6
+/// Weight of the space wizard event in the ghost track
+#define AMAS_PVE_WIZARD_EVENT_WEIGHT 3
+/// Weight of the roundstart space wizard among the roundstart events
+#define AMAS_PVE_WIZARD_ROUNDSTART_WEIGHT 2
+/// After a Blink, the PVE wizard waits a random time in this range before it blinks again, unless it is lost in space
+#define AMAS_PVE_WIZARD_BLINK_GAP_MIN (8 SECONDS)
+#define AMAS_PVE_WIZARD_BLINK_GAP_MAX (15 SECONDS)
+/// A Blink away from a foe only goes somewhere at least this far from them
+#define AMAS_PVE_WIZARD_BLINK_CLEARANCE 3
+/// How often the PVE wizard tries to get back aboard when it is out in space
+#define AMAS_PVE_WIZARD_RESCUE_CHECK (2 SECONDS)
+/// How far the PVE wizard looks for solid ground to drift to in a jaunt
+#define AMAS_PVE_WIZARD_SAFE_GROUND_RANGE 7
+/// The PVE wizard says at most one battle cry or taunt this often
+#define AMAS_PVE_WIZARD_BARK_GAP (20 SECONDS)
+/// After coming aboard, the PVE wizard casts the Ritual it saved points for after a random time in this range
+#define AMAS_PVE_WIZARD_RITUAL_DELAY_MIN (2 MINUTES)
+#define AMAS_PVE_WIZARD_RITUAL_DELAY_MAX (6 MINUTES)
+/// A melee weapon at least this strong (Mjolnir, a blade) is worth closing in with, rather than backing off
+#define AMAS_PVE_WIZARD_GOOD_WEAPON_FORCE 15
+/// The Wizard Federation announces the PVE wizard this long before it leaves the den
+#define AMAS_PVE_WIZARD_ANNOUNCE_LEAD (20 SECONDS)
+/// Chance the PVE wizard shouts as it casts an attack spell
+#define AMAS_PVE_WIZARD_CAST_BARK_CHANCE 45
+/// Chance, and the least time between, the PVE wizard yelping when hit
+#define AMAS_PVE_WIZARD_HURT_BARK_CHANCE 50
+#define AMAS_PVE_WIZARD_HURT_GAP (8 SECONDS)
+/// The PVE wizard taunts whoever is around after a random time in this range
+#define AMAS_PVE_WIZARD_TAUNT_GAP_MIN (90 SECONDS)
+#define AMAS_PVE_WIZARD_TAUNT_GAP_MAX (4 MINUTES)
+/// How close an officer comes before the PVE wizard mocks them
+#define AMAS_PVE_WIZARD_OFFICER_RANGE 5
+/// Below this share of its health, the PVE wizard says its last words
+#define AMAS_PVE_WIZARD_LAST_WORDS_HEALTH 0.1
+/// How long the space wizard event waits for a ghost before the AI wizard comes instead
+#define AMAS_PVE_WIZARD_SIGNUP_TIME (30 SECONDS)
+/// How long the PVE wizard leaves alone someone its magic cannot touch
+#define AMAS_PVE_WIZARD_AVOID_TIME (1 MINUTES)
+/// After wrecking something for fun, the PVE wizard waits a random time in this range before the next
+#define AMAS_PVE_WIZARD_VANDAL_GAP_MIN (2 MINUTES)
+#define AMAS_PVE_WIZARD_VANDAL_GAP_MAX (5 MINUTES)
+/// With nothing worth wrecking in sight, the PVE wizard looks again after this long
+#define AMAS_PVE_WIZARD_VANDAL_RETRY (30 SECONDS)
+/// Damage of the PVE wizard's kick, when it vandalises with no weapon
+#define AMAS_PVE_WIZARD_KICK_DAMAGE 20
+
+// Security and the station's anomaly alerts
+/// How long an anomaly alert at a grand rune keeps officers coming
+#define AMAS_ANOMALY_ALERT_TIME (4 MINUTES)
+/// How many officers go to one anomaly alert at once
+#define AMAS_ANOMALY_RESPONDERS 3
+/// How long an officer stays and looks once it reaches an anomaly alert
+#define AMAS_ANOMALY_LOOK_TIME (20 SECONDS)

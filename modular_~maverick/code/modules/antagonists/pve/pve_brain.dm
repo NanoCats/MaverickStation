@@ -21,6 +21,9 @@
 	var/list/foes = list()
 	/// world.time we next look around for someone to fight
 	var/next_foe_scan = 0
+	/// Our own set of spoken lines, by name. Null speaks like the crew, which suits a changeling in disguise. With a set
+	/// named, a key it has no line for says nothing. See pve_line_pool().
+	var/pve_lines
 
 /datum/amas_brain/pve/Destroy()
 	foes = null
@@ -54,6 +57,27 @@
 
 /// Hostiles do not run from a fight to tell security about it
 /datum/amas_brain/pve/check_danger()
+	return
+
+/// Not staff, so nobody in Robotics fixes us. Each antagonist looks after itself in its own way, or fights on.
+/datum/amas_brain/pve/check_repairs()
+	return
+
+/// With our own pool of lines, we say only what it has for the key, and nothing for a crew line it lacks
+/datum/amas_brain/pve/amas_line(key, list/fill, specific)
+	if(isnull(pve_lines))
+		return ..()
+	var/list/pool = pve_line_pool(key)
+	if(!length(pool))
+		return ""
+	return amas_fill_line(pick(pool), fill)
+
+/// Our own lines for a key: by default the "key_[pve_lines]" pool in lines.dm. A subtype with its own file overrides this.
+/datum/amas_brain/pve/proc/pve_line_pool(key)
+	return GLOB.amas.lines["[key]_[pve_lines]"]
+
+/// Called when we pick a fight with a foe, for a battle cry and the like
+/datum/amas_brain/pve/proc/on_engage(mob/living/foe)
 	return
 
 /datum/amas_brain/pve/proc/is_ally(mob/living/other)
@@ -107,6 +131,7 @@
 	fight.target = foe
 	log_activity("Engaging [foe].")
 	give_task(fight)
+	on_engage(foe)
 
 /// Our best gun that can fire, reloading a ballistic one from spare magazines if we have to. Null if none.
 /datum/amas_brain/pve/proc/ready_gun()
@@ -117,11 +142,17 @@
 		if(!(gun in guns) && !istype(gun.loc, /obj/item/mod/module))
 			guns += gun
 	for(var/obj/item/gun/gun as anything in guns)
+		if(!gun_is_weapon(gun))
+			continue
 		if(istype(gun, /obj/item/gun/ballistic))
 			pve_reload(gun)
 		if(gun.can_shoot())
 			return gun
 	return null
+
+/// Whether a gun is one to fight with. Subtypes leave out guns that would help a foe, like a staff of healing.
+/datum/amas_brain/pve/proc/gun_is_weapon(obj/item/gun/gun)
+	return TRUE
 
 /// Puts a fresh magazine in a ballistic gun from what we carry
 /datum/amas_brain/pve/proc/pve_reload(obj/item/gun/ballistic/gun)
@@ -186,6 +217,10 @@
 		return shoot_with(gun, foe, "(PVE [name])")
 	return attack_when_ready(foe, CALLBACK(src, PROC_REF(punch_now), WEAKREF(foe)))
 
+/// Whether we can attack this foe from where we stand. A gun for most; a wizard has its spells.
+/datum/amas_brain/pve/proc/has_ranged_attack(mob/living/foe)
+	return !isnull(ready_gun())
+
 /// The hardest hitting thing we carry that is not a gun. Subtypes with a better idea (an arm blade) override this.
 /datum/amas_brain/pve/proc/melee_weapon()
 	var/obj/item/best
@@ -239,7 +274,7 @@ GLOBAL_LIST_EMPTY(amas_pve_brains)
 	if(get_dist(worker, foe) <= 1)
 		return FALSE
 	var/datum/amas_brain/pve/hostile = brain
-	if(!(foe in view(AMAS_WITNESS_RANGE, worker)) || !amas_clear_shot(worker, foe) || isnull(hostile.ready_gun()))
+	if(!(foe in view(AMAS_WITNESS_RANGE, worker)) || !amas_clear_shot(worker, foe) || !hostile.has_ranged_attack(foe))
 		return FALSE
 	hostile.stop_moving()
 	hostile.attack_foe(foe)
