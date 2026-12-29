@@ -54,3 +54,24 @@
 	TEST_ASSERT(!amas_legion_in_sight(watcher), "A legion counted as in sight with none there.")
 	allocate(/mob/living/basic/mining/legion, tile(4, 1))
 	TEST_ASSERT(amas_legion_in_sight(watcher), "A legion in plain sight did not count as in sight.")
+
+/// A lazy template loads whole: every floor of the wizard den and the nuke ops base has air, so whoever the event puts there can breathe
+/datum/unit_test/lazy_template_air
+
+/datum/unit_test/lazy_template_air/Run()
+	for(var/key in list(LAZY_TEMPLATE_KEY_WIZARDDEN, LAZY_TEMPLATE_KEY_NUKIEBASE))
+		var/datum/turf_reservation/reservation = SSmapping.lazy_load_template(key)
+		TEST_ASSERT_NOTNULL(reservation, "[key] did not load.")
+		var/uninitialized = 0
+		var/airless = 0
+		for(var/turf/open/floor in reservation.reserved_turfs)
+			if(!(floor.flags_1 & INITIALIZED_1))
+				uninitialized++
+			if(!floor.blocks_air && isnull(floor.air))
+				airless++
+		TEST_ASSERT_EQUAL(uninitialized, 0, "[key] left floors uninitialized.")
+		TEST_ASSERT_EQUAL(airless, 0, "[key] left floors without air.")
+	// Breathing in the den must not runtime
+	TEST_ASSERT(length(GLOB.wizardstart), "The wizard den loaded without a wizard start.")
+	allocate(/mob/living/carbon/human/pve_wizard, get_turf(pick(GLOB.wizardstart)))
+	sleep(5 SECONDS)
