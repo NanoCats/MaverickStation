@@ -1177,6 +1177,22 @@
 #define AMAS_PVE_WIZARD_RITUAL_DELAY_MAX (6 MINUTES)
 /// A melee weapon at least this strong (Mjolnir, a blade) is worth closing in with, rather than backing off
 #define AMAS_PVE_WIZARD_GOOD_WEAPON_FORCE 15
+/// The Wizard Federation announces the PVE wizard this long before it leaves the den
+#define AMAS_PVE_WIZARD_ANNOUNCE_LEAD (20 SECONDS)
+/// Chance the PVE wizard shouts as it casts an attack spell
+#define AMAS_PVE_WIZARD_CAST_BARK_CHANCE 45
+/// Chance, and the least time between, the PVE wizard yelping when hit
+#define AMAS_PVE_WIZARD_HURT_BARK_CHANCE 50
+#define AMAS_PVE_WIZARD_HURT_GAP (8 SECONDS)
+/// The PVE wizard taunts whoever is around after a random time in this range
+#define AMAS_PVE_WIZARD_TAUNT_GAP_MIN (90 SECONDS)
+#define AMAS_PVE_WIZARD_TAUNT_GAP_MAX (4 MINUTES)
+/// How close an officer comes before the PVE wizard mocks them
+#define AMAS_PVE_WIZARD_OFFICER_RANGE 5
+/// Below this share of its health, the PVE wizard says its last words
+#define AMAS_PVE_WIZARD_LAST_WORDS_HEALTH 0.1
+/// How long the space wizard event waits for a ghost before the AI wizard comes instead
+#define AMAS_PVE_WIZARD_SIGNUP_TIME (30 SECONDS)
 
 // Security and the station's anomaly alerts
 /// How long an anomaly alert at a grand rune keeps officers coming

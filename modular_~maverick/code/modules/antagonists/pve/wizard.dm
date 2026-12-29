@@ -62,6 +62,16 @@
 	var/next_rescue_at = 0
 	/// world.time we may shout again
 	var/next_bark_at = 0
+	/// world.time we may yelp again when hit
+	var/next_hurt_at = 0
+	/// world.time we next taunt anyone in sight when not fighting
+	var/next_taunt_at = 0
+	/// Officers we already mocked, by weakref
+	var/list/mocked_officers = list()
+	/// Whether the Wizard Federation has announced us
+	var/announced = FALSE
+	/// Whether we have said our last words
+	var/said_last_words = FALSE
 
 /datum/amas_brain/pve/wizard/New(mob/living/new_body, atom/new_home, datum/amas_watchdog/new_assignment, datum/job/new_job)
 	flee_health = AMAS_PVE_WIZARD_FLEE_HEALTH_MIN + rand() * (AMAS_PVE_WIZARD_FLEE_HEALTH_MAX - AMAS_PVE_WIZARD_FLEE_HEALTH_MIN)
@@ -69,6 +79,9 @@
 	return ..()
 
 /datum/amas_brain/pve/wizard/Destroy()
+	if(body)
+		UnregisterSignal(body, COMSIG_LIVING_DEATH)
+	mocked_officers = null
 	hat_ref = null
 	robe_ref = null
 	rune_spot_ref = null
@@ -89,6 +102,11 @@
 	else
 		departed = TRUE
 	ritual_at = max(depart_at, world.time) + rand(AMAS_PVE_WIZARD_RITUAL_DELAY_MIN, AMAS_PVE_WIZARD_RITUAL_DELAY_MAX)
+	next_taunt_at = world.time + rand(AMAS_PVE_WIZARD_TAUNT_GAP_MIN, AMAS_PVE_WIZARD_TAUNT_GAP_MAX)
+	RegisterSignal(body, COMSIG_LIVING_DEATH, PROC_REF(on_death))
+	// Put down on the station by an admin, there is no den to wait in: the Federation announces us at once
+	if(departed)
+		announce()
 
 /// Whether we are still in the Wizard Den
 /datum/amas_brain/pve/wizard/proc/in_den()
@@ -171,6 +189,7 @@
 	var/atom/aim = known.click_to_activate ? (aim_carefully ? aim_at(foe) : foe) : null
 	if(!cast(spell_type, aim))
 		return FALSE
+	cast_bark(spell_type)
 	log_combat(body, foe, "cast [known.name] at", null, "(PVE [name])")
 	return TRUE
 
@@ -324,17 +343,88 @@
 	return TRUE
 
 /// Says one of our own lines for the key, not too often
-/datum/amas_brain/pve/wizard/proc/bark(key)
-	if(world.time < next_bark_at || body.stat != STABLE)
-		return
+/// Says one of our own lines for the key, not too often unless forced. Returns TRUE if we said something.
+/datum/amas_brain/pve/wizard/proc/bark(key, force = FALSE)
+	if((!force && world.time < next_bark_at) || body.stat == DEAD)
+		return FALSE
 	var/line = amas_line(key)
 	if(!length(line))
-		return
+		return FALSE
 	next_bark_at = world.time + AMAS_PVE_WIZARD_BARK_GAP
 	body.say(line, forced = "AMAS PVE wizard")
+	return TRUE
+
+/// Our lines are in wizard_lines.dm, not with the crew's
+/datum/amas_brain/pve/wizard/pve_line_pool(key)
+	return GLOB.amas_pve_wizard_lines[key]
 
 /datum/amas_brain/pve/wizard/on_engage(mob/living/foe)
-	bark("engage")
+	bark("taunt")
+
+/// The Wizard Federation tells the station we are coming. An AI wizard always lets it.
+/datum/amas_brain/pve/wizard/proc/announce()
+	if(announced)
+		return
+	announced = TRUE
+	amas_wizard_federation_announce(null, body)
+
+/// A shout as we cast an attack spell: one for the spell if it has its own, else any casting line
+/datum/amas_brain/pve/wizard/proc/cast_bark(spell_type)
+	if(!prob(AMAS_PVE_WIZARD_CAST_BARK_CHANCE))
+		return
+	var/static/list/own_lines = list(
+		/datum/action/cooldown/spell/pointed/projectile/fireball = "cast_fireball",
+		/datum/action/cooldown/spell/pointed/projectile/lightningbolt = "cast_lightning",
+	)
+	var/key = own_lines[spell_type]
+	if(key && prob(60) && bark(key))
+		return
+	bark("cast")
+
+/// Anyone hitting us gets an earful, now and then
+/datum/amas_brain/pve/wizard/handle_attack(mob/living/offender, attack_flags)
+	. = ..()
+	if(world.time < next_hurt_at || body.stat == DEAD || !prob(AMAS_PVE_WIZARD_HURT_BARK_CHANCE))
+		return
+	next_hurt_at = world.time + AMAS_PVE_WIZARD_HURT_GAP
+	var/line = amas_line("hurt")
+	if(length(line))
+		body.say(line, forced = "AMAS PVE wizard")
+
+/// Mocks each officer who comes at us, once; taunts whoever is around now and then; and says our last words near the end
+/datum/amas_brain/pve/wizard/proc/run_mouth()
+	if(!departed || body.stat == DEAD)
+		return
+	if(!said_last_words && (body.health <= body.maxHealth * AMAS_PVE_WIZARD_LAST_WORDS_HEALTH || body.stat != STABLE))
+		said_last_words = TRUE
+		bark("last_words", force = TRUE)
+		return
+	for(var/mob/living/officer in view(AMAS_PVE_WIZARD_OFFICER_RANGE, body))
+		if(officer.stat != STABLE || !amas_is_officer(officer))
+			continue
+		var/datum/weakref/officer_ref = WEAKREF(officer)
+		if(officer_ref in mocked_officers)
+			continue
+		mocked_officers += officer_ref
+		bark("officer", force = TRUE)
+		return
+	if(world.time < next_taunt_at || body.stat != STABLE)
+		return
+	next_taunt_at = world.time + rand(AMAS_PVE_WIZARD_TAUNT_GAP_MIN, AMAS_PVE_WIZARD_TAUNT_GAP_MAX)
+	for(var/mob/living/carbon/human/listener in view(AMAS_WITNESS_RANGE, body))
+		if(listener != body && listener.stat == STABLE)
+			bark("taunt")
+			return
+
+/// Last words we never got to say go out as a gasp
+/datum/amas_brain/pve/wizard/proc/on_death(mob/living/source, gibbed)
+	SIGNAL_HANDLER
+	if(said_last_words || gibbed)
+		return
+	said_last_words = TRUE
+	var/line = amas_line("last_words")
+	if(length(line))
+		source.visible_message(span_warning("[source] gasps, \"[line]\""))
 
 /// A shut door next to us that will not open for us: Knock opens it, and every other door close by
 /datum/amas_brain/pve/wizard/proc/knock_if_blocked()
@@ -350,6 +440,8 @@
 		departed = TRUE
 		log_activity("Arrived on the station.")
 		return
+	if(world.time >= depart_at - AMAS_PVE_WIZARD_ANNOUNCE_LEAD)
+		announce()
 	if(world.time < depart_at || HAS_TRAIT(body, TRAIT_INCAPACITATED))
 		return
 	set_doing("Reading the scroll of teleportation")
@@ -360,6 +452,7 @@
 	departed = !in_den()
 	if(departed)
 		ritual_at = world.time + rand(AMAS_PVE_WIZARD_RITUAL_DELAY_MIN, AMAS_PVE_WIZARD_RITUAL_DELAY_MAX)
+		bark("arrival", force = TRUE)
 		log_activity("Teleported to [area_name].")
 		log_game("PVE wizard [key_name(body)] teleported aboard to [area_name] at [AREACOORD(body)].")
 
@@ -472,6 +565,7 @@
  * While lying low we do not go looking for a fight, but anyone right on top of us still gets one.
  */
 /datum/amas_brain/pve/wizard/check_urgent()
+	run_mouth()
 	if(departed && world.time >= next_spell_check)
 		next_spell_check = world.time + AMAS_PVE_WIZARD_SPELL_CHECK
 		use_defensive_spells()
@@ -1083,12 +1177,24 @@ GLOBAL_LIST_INIT(amas_rune_blacklisted_turfs, typecacheof(list(
 	fakeable = FALSE
 	wild_type = /mob/living/carbon/human/pve_wizard
 
+/**
+ * Gives ghosts the usual window to take the role. With no ghosts around at all, the poll would end at once and the AI
+ * wizard would appear the moment the event fired, so we wait out the window anyway, in case someone dies or observes.
+ */
+/datum/round_event/ghost_role/pve_wizard/proc/poll_for_wizard()
+	var/deadline = world.time + AMAS_PVE_WIZARD_SIGNUP_TIME
+	while(world.time < deadline)
+		if(locate(/mob/dead/observer) in GLOB.player_list)
+			return SSpolling.poll_ghost_candidates(check_jobban = ROLE_WIZARD, role = ROLE_WIZARD_MIDROUND, poll_time = max(deadline - world.time, 10 SECONDS), alert_pic = /obj/item/clothing/head/wizard, role_name_text = "space wizard", amount_to_pick = 1)
+		sleep(2 SECONDS)
+	return null
+
 /datum/round_event/ghost_role/pve_wizard/spawn_role()
 	SSmapping.lazy_load_template(LAZY_TEMPLATE_KEY_WIZARDDEN)
 	if(!length(GLOB.wizardstart))
 		return MAP_ERROR
 	var/turf/den_spot = get_turf(pick(GLOB.wizardstart))
-	var/mob/chosen_one = SSpolling.poll_ghost_candidates(check_jobban = ROLE_WIZARD, role = ROLE_WIZARD_MIDROUND, alert_pic = /obj/item/clothing/head/wizard, role_name_text = "space wizard", amount_to_pick = 1)
+	var/mob/chosen_one = poll_for_wizard()
 	if(isnull(chosen_one))
 		return spawn_wild_instead(den_spot)
 	var/mob/living/carbon/human/wizard = new(den_spot)
