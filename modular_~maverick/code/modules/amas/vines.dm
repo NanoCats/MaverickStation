@@ -291,9 +291,10 @@
 	qdel(sweep)
 	return null
 
-/// Whether we go and look around for vines nobody has seen yet, with every known one cleared
+/// Whether we go and look around for vines when there is none we can get at to cut, known or not.
+/// The soak with the first sweeps ended with 115 vines left and the janitors mopping: every known vine was out of reach.
 /datum/amas_brain/proc/wants_vine_sweep(role)
-	if(length(SSamas.vine_reports) || !SSamas.vine_outbreak_live())
+	if(!length(SSamas.vine_reports) && !SSamas.vine_outbreak_live())
 		return FALSE
 	if(role == AMAS_VINE_ROLE_SPECIALIST)
 		return TRUE
@@ -631,7 +632,7 @@
 	return ..()
 
 /**
- * Walks to somewhere near a recent sighting to look around, once every vine anyone has seen is gone.
+ * Walks to somewhere near a recent sighting to look around, when there is no vine we can get at to cut.
  * A patch that gets cut back from the hallway keeps growing in the rooms off it, and a player would go and check.
  * The look itself is survey_vines, which every unit does every few seconds.
  */
@@ -640,7 +641,14 @@
 
 /datum/amas_task/sweep_vines/get_candidates()
 	var/list/spots = list()
-	for(var/turf/seen as anything in shuffle(SSamas.vine_spots.Copy()))
+	// Known vines nobody could get to are worth a look from another side, as well as where vines were seen lately
+	var/list/places = SSamas.vine_spots.Copy()
+	for(var/atom/growth as anything in SSamas.vine_reports)
+		if(length(places) >= AMAS_VINE_SPOTS_KEPT * 2)
+			break
+		if(isturf(growth.loc))
+			places |= growth.loc
+	for(var/turf/seen as anything in shuffle(places))
 		if(length(spots) >= 6)
 			break
 		var/list/around = list()
@@ -652,7 +660,7 @@
 	return spots
 
 /datum/amas_task/sweep_vines/needs_job(turf/spot)
-	return !length(SSamas.vine_reports) && SSamas.vine_outbreak_live()
+	return length(SSamas.vine_reports) || SSamas.vine_outbreak_live()
 
 /datum/amas_task/sweep_vines/describe()
 	return "checking for space vines around [target ? get_area_name(target, TRUE) : "nowhere"]"
