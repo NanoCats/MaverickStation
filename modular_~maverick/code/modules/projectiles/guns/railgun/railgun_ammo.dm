@@ -80,6 +80,12 @@
 	/// If TRUE, the slug bursts on impact with a small flash and bang. Purely the look and sound:
 	/// the burst's harm is already in the slug's wound and dismemberment numbers.
 	var/burst_on_hit = TRUE
+	/// How long the XR-0 takes to form this slug. The complicated slugs take longer: this is their balance, in place of cooldowns.
+	var/form_time = 1.5 SECONDS
+	/// Icon state in the ammo icon file for the XR-0's slug menu.
+	var/radial_icon_state = "radial_tungsten"
+	/// Flavour and function, shown by the "?" button in the XR-0's slug menu.
+	var/slug_info = "The bread and butter of the Flux catalogue: a dense tungsten slug that bursts on impact. Wounds well, and takes off any limb already hanging on by a thread."
 
 /obj/projectile/bullet/railgun/on_hit(atom/target, blocked = 0, pierce_hit)
 	. = ..()
@@ -101,6 +107,9 @@
 	exposed_wound_bonus = 0
 	dismemberment = 0
 	slug_name = "hammer"
+	form_time = 1.5 SECONDS
+	radial_icon_state = "radial_hammer"
+	slug_info = "A blunt, heavy slug for things that wear no armour and have no limbs worth aiming for. Hits creatures half again as hard as tungsten."
 	burst_on_hit = FALSE
 	/// Damage multiplier against simple and basic mobs.
 	var/creature_multiplier = 1.5
@@ -121,6 +130,9 @@
 	exposed_wound_bonus = 25
 	dismemberment = 35
 	slug_name = "mauler"
+	form_time = 2 SECONDS
+	radial_icon_state = "radial_mauler"
+	slug_info = "A soft-nosed slug that mushrooms on contact and makes an awful mess of anyone not wearing armour. Wounds far more often, but armour counts double against it."
 
 /// XR-0 only. Iridium-alloy piercing: an armour piercer for armoured crew, silicons and exosuits.
 /// It keeps going after the first body and can hit one more behind it.
@@ -135,6 +147,9 @@
 	projectile_piercing = PASSMOB
 	max_pierces = 1
 	slug_name = "iridium-alloy piercing"
+	form_time = 3 SECONDS
+	radial_icon_state = "radial_iridium"
+	slug_info = "An iridium-alloy penetrator that treats body armour as a polite suggestion. Punches through armour, exosuits and silicons, and keeps going into whoever stands behind them."
 	burst_on_hit = FALSE
 
 /// XR-0 only. Frangible: a breaching slug that shatters on hard surfaces. Opens walls, doors, windows and
@@ -149,6 +164,9 @@
 	demolition_mod = 200 // 3000 damage to objects: one shot opens an airlock
 	hitsound = 'sound/items/weapons/sonic_jackhammer.ogg'
 	slug_name = "frangible"
+	form_time = 2 SECONDS
+	radial_icon_state = "radial_frangible"
+	slug_info = "A breaching slug that shatters against anything hard. Opens doors, windows, walls and machines in one shot, and barely scratches people."
 
 /// XR-0 only. HEDP: high explosive, dual purpose. Impact damage plus a small blast, for megafauna, vehicles,
 /// walls and clustered targets. The blast spares no one, so the gun will not fire it point blank.
@@ -159,6 +177,9 @@
 	dismemberment = 30
 	demolition_mod = 4
 	slug_name = "HEDP"
+	form_time = 4 SECONDS
+	radial_icon_state = "radial_hedp"
+	slug_info = "High explosive, dual purpose: a direct hit plus a blast that does not care whose side anyone is on. For megafauna, vehicles and crowds. Will not fire point blank."
 	burst_on_hit = FALSE
 
 /obj/projectile/bullet/railgun/hedp/on_hit(atom/target, blocked = 0, pierce_hit)
@@ -166,8 +187,8 @@
 	explosion(target, devastation_range = -1, heavy_impact_range = -1, light_impact_range = 1, flame_range = 0, flash_range = 1, adminlog = FALSE, explosion_cause = src)
 
 /// XR-0 only, and kept rare: the targeting computer only forms one for a cyborg or for something with a real
-/// weakness to EMP (the fleshmind's wireweed, its machines and its mobs), and then not again for a while
-/// (see the XR-0). A light EMP on the target alone, with no spread.
+/// weakness to EMP (the fleshmind's wireweed, its machines and its mobs), and it takes a long time to form.
+/// A light EMP on the target alone, with no spread.
 /obj/projectile/bullet/railgun/ion
 	name = "ion slug"
 	damage = 20
@@ -176,6 +197,9 @@
 	exposed_wound_bonus = 0
 	dismemberment = 0
 	slug_name = "ion"
+	form_time = 10 SECONDS
+	radial_icon_state = "radial_ion"
+	slug_info = "A slug that dumps its charge into whatever it hits, as a light EMP on the target alone. Formed only for cyborgs and things that truly fear an EMP."
 	burst_on_hit = FALSE
 
 /obj/projectile/bullet/railgun/ion/on_hit(atom/target, blocked = 0, pierce_hit)
@@ -196,6 +220,9 @@
 	exposed_wound_bonus = 0
 	dismemberment = 0
 	slug_name = "iconoclast"
+	form_time = 6 SECONDS
+	radial_icon_state = "radial_iconoclast"
+	slug_info = "An intricately etched projectile designed to combat horrors from beyond the veil of conventional reality. Temporarily suppresses the target's supernatural abilities."
 	burst_on_hit = FALSE
 
 /obj/projectile/bullet/railgun/iconoclast/on_hit(atom/target, blocked = 0, pierce_hit)
