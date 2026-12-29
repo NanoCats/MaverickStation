@@ -383,14 +383,14 @@
 	. = ..()
 	var/light_state = (synthesizing || switching) ? "[icon_state]_synth" : "[icon_state]_ready"
 	. += light_state
-	. += emissive_appearance(icon, light_state, src, alpha = src.alpha)
+	. += emissive_appearance(icon, light_state, src, alpha = min(src.alpha, 90), effect_type = EMISSIVE_NO_BLOOM) // a faint glow in the dark, not a lamp
 
 /obj/item/gun/railgun_prototype/worn_overlays(mutable_appearance/standing, isinhands, icon_file, bodyshape = NONE)
 	. = ..()
 	var/base_state = isinhands ? inhand_icon_state : worn_icon_state
 	var/light_state = (synthesizing || switching) ? "[base_state]_lights_synth" : "[base_state]_lights"
 	. += mutable_appearance(icon_file, light_state)
-	. += emissive_appearance(icon_file, light_state, src, alpha = src.alpha)
+	. += emissive_appearance(icon_file, light_state, src, alpha = min(src.alpha, 90), effect_type = EMISSIVE_NO_BLOOM) // a faint glow in the dark, not a lamp
 
 /// A progress bar that fills on its own over a set time, for the XR-0's timed work. It follows the wielder around.
 /datum/progressbar/railgun
