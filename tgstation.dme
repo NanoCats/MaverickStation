@@ -10801,6 +10801,7 @@
 #include "modular_~maverick\code\modules\amas\lines.dm"
 #include "modular_~maverick\code\modules\amas\macro_recorder.dm"
 #include "modular_~maverick\code\modules\amas\macro_recorder_hooks.dm"
+#include "modular_~maverick\code\modules\amas\melee_choice.dm"
 #include "modular_~maverick\code\modules\amas\mess_tracking.dm"
 #include "modular_~maverick\code\modules\amas\objective_targets.dm"
 #include "modular_~maverick\code\modules\amas\observe.dm"

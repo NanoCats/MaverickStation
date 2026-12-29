@@ -760,23 +760,13 @@
 /datum/amas_brain/pve/wizard/proc/smite(mob/living/foe)
 	return touch_attack(/datum/action/cooldown/spell/touch/smite, foe)
 
-/// Whatever hits hardest, counting a two-handed weapon like Mjolnir as wielded. A touch spell's hand is not a club.
+/// The best weapon in reach, two-handed ones like Mjolnir counted as wielded (amas/melee_choice.dm)
 /datum/amas_brain/pve/wizard/melee_weapon()
-	var/obj/item/best
-	var/best_force = AMAS_FIGHT_BACK_MIN_FORCE - 1
-	for(var/obj/item/thing in body.get_all_contents())
-		if(!can_swing(thing))
-			continue
-		var/force = weapon_force(thing)
-		if(force > best_force)
-			best = thing
-			best_force = force
-	return best
+	return best_melee_weapon()
 
 /// How hard a weapon hits in our hands, wielded if it takes two
 /datum/amas_brain/pve/wizard/proc/weapon_force(obj/item/weapon)
-	var/datum/component/two_handed/two_hands = weapon.GetComponent(/datum/component/two_handed)
-	return two_hands ? max(weapon.force, two_hands.force_wielded) : weapon.force
+	return swing_force(weapon)
 
 /**
  * Picks where to draw the next rune in a ritual area. The rune flattens everything around it, walls included, so a spot

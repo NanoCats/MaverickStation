@@ -236,8 +236,9 @@
 		return shoot_with(gun, foe, "(PVE [name])")
 	if(!body.Adjacent(foe))
 		return FALSE
+	// Up close, a real weapon. Something improvised only when we have no gun ready, which beats it point blank.
 	var/obj/item/weapon = melee_weapon()
-	if(weapon && take_in_hand(weapon))
+	if(weapon && (isnull(gun) || amas_is_real_weapon(weapon)) && take_in_hand(weapon))
 		return hit_with(weapon, foe, "(PVE [name])")
 	if(gun && take_in_hand(gun))
 		return shoot_with(gun, foe, "(PVE [name])")
@@ -249,25 +250,7 @@
 
 /// The hardest hitting thing we carry that is not a gun. Subtypes with a better idea (an arm blade) override this.
 /datum/amas_brain/pve/proc/melee_weapon()
-	var/obj/item/best
-	for(var/obj/item/thing in body.get_all_contents())
-		if(thing.force < AMAS_FIGHT_BACK_MIN_FORCE || !can_swing(thing))
-			continue
-		if(isnull(best) || thing.force > best.force)
-			best = thing
-	return best
-
-/**
- * Whether we could pick this up and swing it: something on us or in a bag we carry, not a part inside another item, and
- * not a gun or a spare part. Snapshot 128: a wizard beat a medic to death with a power cell from deep in its kit.
- */
-/datum/amas_brain/pve/proc/can_swing(obj/item/thing)
-	if(isgun(thing) || (thing.item_flags & ABSTRACT) || istype(thing, /obj/item/stock_parts) || istype(thing, /obj/item/melee/touch_attack))
-		return FALSE
-	if(thing.loc == body)
-		return TRUE
-	var/obj/item/holder = thing.loc
-	return istype(holder) && holder.atom_storage && holder.loc == body
+	return best_melee_weapon()
 
 /// Every PVE brain by its body, so faction checks need not go through the AMAS rosters
 GLOBAL_LIST_EMPTY(amas_pve_brains)

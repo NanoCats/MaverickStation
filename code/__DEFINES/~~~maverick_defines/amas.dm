@@ -1222,6 +1222,10 @@
 #define AMAS_PVE_RECOVERY_BLOOD 2
 /// How long the AI wizard waits before trying to back off again after a try
 #define AMAS_PVE_WIZARD_DISENGAGE_GAP (3 SECONDS)
+
+/// Force at which an item counts as a real weapon for AMAS melee picks, whatever it is
+#define AMAS_REAL_WEAPON_FORCE 15
+
 /// After wrecking something for fun, the PVE wizard waits a random time in this range before the next
 #define AMAS_PVE_WIZARD_VANDAL_GAP_MIN (2 MINUTES)
 #define AMAS_PVE_WIZARD_VANDAL_GAP_MAX (5 MINUTES)

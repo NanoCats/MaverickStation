@@ -214,29 +214,79 @@
 			return
 		TEST_ASSERT(!istype(get_area(spot), /area/station/security/prison/visit), "A prisoner was sent to the visitation room at [AREACOORD(spot)].")
 
-/// The wizard's kit: no spare parts as weapons, and no Four Hands, which it cannot use
+/// The wizard's kit: no Four Hands, which it cannot use
 /datum/unit_test/amas_pve_wizard_kit_choices
 
 /datum/unit_test/amas_pve_wizard_kit_choices/Run()
 	TEST_ASSERT(!(/datum/spellbook_entry/perks/fourhands in amas_pve_wizard_spell_pool()), "The AI wizard can still buy Four Hands.")
+
+/**
+ * Snapshot 128: a wizard with spells to spare beat a medic to death with a power cell from its kit. Crew and NPC
+ * antagonists only swing a real weapon, or something improvised that beats their fists, and only from within reach.
+ */
+/datum/unit_test/amas_melee_choice
+
+/datum/unit_test/amas_melee_choice/Run()
 	var/turf/middle = locate(run_loc_floor_bottom_left.x + 2, run_loc_floor_bottom_left.y + 2, run_loc_floor_bottom_left.z)
 	var/mob/living/carbon/human/pve_wizard/wizard = allocate(/mob/living/carbon/human/pve_wizard, middle)
 	var/datum/amas_brain/pve/wizard/brain = GLOB.amas_pve_brains[wizard]
 	brain.paused = TRUE
+	var/fists = brain.fist_damage()
+	TEST_ASSERT(fists > 0, "The wizard's fists count for nothing.")
+	// Only what the test hands it: away with whatever weapons its loadout bought, and anything lying around
+	for(var/obj/item/thing in wizard.get_all_contents())
+		if(brain.melee_value(thing))
+			qdel(thing)
+	for(var/obj/item/loose in range(1, middle))
+		if(isturf(loose.loc))
+			qdel(loose)
+
 	var/obj/item/stock_parts/power_store/cell/cell = allocate(/obj/item/stock_parts/power_store/cell)
 	cell.forceMove(wizard)
-	TEST_ASSERT(!brain.can_swing(cell), "The wizard counts a power cell as a weapon.")
-	TEST_ASSERT(brain.melee_weapon() != cell, "The wizard reaches for a power cell to fight with.")
+	TEST_ASSERT_EQUAL(brain.melee_value(cell), 0, "A power cell counts as a weapon.")
+	var/obj/item/pen/pen = allocate(/obj/item/pen)
+	pen.forceMove(wizard)
+	TEST_ASSERT_EQUAL(brain.melee_value(pen), 0, "A pen counts as a weapon.")
+	var/obj/item/storage/toolbox/toolbox = allocate(/obj/item/storage/toolbox)
+	toolbox.forceMove(wizard)
+	TEST_ASSERT(toolbox.force > fists, "The test's toolbox ([toolbox.force]) does not hit harder than fists ([fists]).")
+	TEST_ASSERT(brain.melee_value(toolbox) > 0, "A toolbox, harder than fists, does not count as an improvised weapon.")
 	var/obj/item/knife/kitchen/knife = allocate(/obj/item/knife/kitchen)
 	knife.forceMove(wizard)
-	TEST_ASSERT(brain.can_swing(knife), "The wizard does not count a knife it carries as a weapon.")
+	TEST_ASSERT(brain.melee_value(knife) > 0, "A knife does not count as a weapon.")
+
+	// Reach: a fire axe lying next to us counts, one across the room and a knife boxed up twice do not
+	var/obj/item/fireaxe/axe = allocate(/obj/item/fireaxe, get_step(middle, NORTH))
+	TEST_ASSERT(brain.melee_value(axe) > 0, "A fire axe lying next to the wizard is not within reach.")
+	TEST_ASSERT_EQUAL(brain.best_melee_weapon(), axe, "The wizard did not pick the fire axe next to it over its toolbox and knife.")
+	axe.forceMove(run_loc_floor_bottom_left)
+	TEST_ASSERT_EQUAL(brain.melee_value(axe), 0, "A fire axe across the room counts as within reach.")
+	qdel(axe)
 	var/obj/item/storage/box/box = allocate(/obj/item/storage/box)
 	box.forceMove(wizard)
-	var/obj/item/knife/kitchen/boxed = allocate(/obj/item/knife/kitchen)
 	var/obj/item/storage/box/inner = allocate(/obj/item/storage/box)
 	inner.forceMove(box)
+	var/obj/item/knife/kitchen/boxed = allocate(/obj/item/knife/kitchen)
 	boxed.forceMove(inner)
-	TEST_ASSERT(!brain.can_swing(boxed), "The wizard counts a knife in a box inside a box as within reach.")
+	TEST_ASSERT_EQUAL(brain.melee_value(boxed), 0, "A knife in a box inside a box counts as within reach.")
+	TEST_ASSERT(brain.best_melee_weapon() != cell, "The wizard reaches for a power cell to fight with.")
+
+	// The crew choose the same way: no cell or pen when fists do better
+	var/datum/job/janitor_job = SSjob.get_job_type(/datum/job/janitor)
+	var/mob/living/carbon/human/janitor = SSamas.hire_automaton(janitor_job, run_loc_floor_top_right)
+	TEST_ASSERT_NOTNULL(janitor, "No janitor automaton was hired.")
+	var/datum/amas_brain/crew = SSamas.brain_of(janitor)
+	crew.paused = TRUE
+	for(var/obj/item/loose in range(1, janitor))
+		if(isturf(loose.loc))
+			qdel(loose)
+	for(var/obj/item/thing in janitor.get_all_contents())
+		if(crew.melee_value(thing))
+			qdel(thing)
+	var/obj/item/stock_parts/power_store/cell/crew_cell = allocate(/obj/item/stock_parts/power_store/cell)
+	crew_cell.forceMove(janitor)
+	TEST_ASSERT_NULL(crew.fight_back_weapon(take = FALSE), "A janitor with nothing but a power cell would fight with it instead of its fists.")
+	qdel(janitor)
 
 /// An NPC wizard that got away hurt heals while nobody alive sees it and it is out of the fight, and never comes back from death
 /datum/unit_test/amas_pve_offscreen_recovery

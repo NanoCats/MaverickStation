@@ -394,11 +394,7 @@
 		if(take && !amas_hold_module(unit, best))
 			return FALSE
 		return best
-	for(var/obj/item/thing in body.get_all_contents())
-		if(thing.force < AMAS_FIGHT_BACK_MIN_FORCE || isgun(thing) || (thing.item_flags & ABSTRACT) || HAS_TRAIT(thing, TRAIT_NODROP) && !(thing in body.held_items))
-			continue
-		if(isnull(best) || thing.force > best.force)
-			best = thing
+	best = best_melee_weapon()
 	if(isnull(best) || !take || (best in body.held_items))
 		return best
 	if(!free_a_hand() || !body.put_in_hands(best))
