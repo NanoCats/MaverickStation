@@ -1,9 +1,13 @@
 /**
  * PVE antagonists: AI-run stand-ins for antagonist roles, for when no player takes the role.
  *
- * They run on the same brain code as AMAS units (pathing, combat skill, aim and reflexes), but they are not AMAS staff.
+ * They run on the same body layer as AMAS units (pathing, combat skill, aim and reflexes), but they are not AMAS staff.
  * They are kept off the AMAS rosters, so AMAS treats them like any person: it sees what they wear, reports their crimes,
  * fights back when they attack and sends security after them. Each antagonist is a brain subtype with its own tasks.
+ *
+ * Their allegiance is the opposing force, so none of the crew's decisions run for them: no reports, no department radio,
+ * no Robotics, no heads' orders. Where a decision depends on whose side a unit is on, this type has its own answer.
+ * See amas/allegiance.dm.
  *
  * Fighting comes first. Anyone of another faction who attacks a PVE body, or gets in the way of its goal, is a foe. A
  * foe in sight is shot with whatever gun the body has ready, or hit with its best weapon up close.
@@ -21,6 +25,8 @@
 	var/list/foes = list()
 	/// world.time we next look around for someone to fight
 	var/next_foe_scan = 0
+	/// The radio channel our own side talks on, like the Syndicate channel. Null: we have nobody to call.
+	var/side_channel
 	/// Our own set of spoken lines, by name. Null speaks like the crew, which suits a changeling in disguise. With a set
 	/// named, a key it has no line for says nothing. See pve_line_pool().
 	var/pve_lines
@@ -38,16 +44,12 @@
 /datum/amas_brain/pve/on_body_examined(datum/source, mob/user, list/examine_list)
 	return
 
-/// Never boards the evacuation shuttle with the crew
-/datum/amas_brain/pve/check_evac()
-	return FALSE
-
-/// Hostiles are not crew: nothing they do is a crime against them to report
-/datum/amas_brain/pve/report_attack_on_self(mob/living/offender)
-	return
-
-/datum/amas_brain/pve/report_own_death()
-	return
+/**
+ * Where we go aboard the emergency shuttle. The crew gets aboard when it docks; we board only when our own objective
+ * calls for it, and a subtype that wants out that way returns a spot (AMAS_EVAC_SEAT). Boarding itself is shared.
+ */
+/datum/amas_brain/pve/evac_role()
+	return null
 
 /// Anyone who hits us is a foe, unless they are one of ours
 /datum/amas_brain/pve/handle_attack(mob/living/offender, attack_flags)
@@ -55,13 +57,18 @@
 		return
 	mark_foe(offender)
 
-/// Hostiles do not run from a fight to tell security about it
-/datum/amas_brain/pve/check_danger()
-	return
-
-/// Not staff, so nobody in Robotics fixes us. Each antagonist looks after itself in its own way, or fights on.
-/datum/amas_brain/pve/check_repairs()
-	return
+/**
+ * Says something on our own side's channel, on a radio we carry that has it. Never the crew's channels, never the
+ * common channel and never out loud: if we cannot reach our own side, nobody hears it. Returns TRUE if it went out.
+ */
+/datum/amas_brain/pve/proc/radio_own_side(message)
+	if(isnull(side_channel) || body.stat != STABLE)
+		return FALSE
+	var/obj/item/radio/own = amas_own_radio(body)
+	if(isnull(own) || !(side_channel in own.channels))
+		return FALSE
+	own.talk_into(body, message, side_channel)
+	return TRUE
 
 /// With our own pool of lines, we say only what it has for the key, and nothing for a crew line it lacks
 /datum/amas_brain/pve/amas_line(key, list/fill, specific)
@@ -98,21 +105,36 @@
 			return foes[foe_ref] > world.time
 	return attacks_on_sight && (ishuman(person) || iscyborg(person))
 
+/// Adrift in space, we ask our own side for a pickup, if we have a channel to ask on
+/datum/amas_brain/pve/call_for_pickup(turf/here)
+	radio_own_side("Adrift near [get_area_name(here, TRUE)]. Need a pickup.")
+
+/// Shut in, we ask our own side to get us out. Nobody on the station opens a door for us.
+/datum/amas_brain/pve/ask_to_be_let_out(area/place, obj/machinery/door/door)
+	radio_own_side("Shut in [place ? place.name : "here"]. Need a way out.")
+
 /// The foe in sight we should deal with first: one who can still fight back, the closest of them
 /datum/amas_brain/pve/proc/pick_foe()
 	var/mob/living/best
 	var/best_score = INFINITY
 	for(var/mob/living/person in view(AMAS_WITNESS_RANGE, body))
-		if(!is_foe(person))
+		if(!is_foe(person) || !worth_fighting(person))
 			continue
 		var/score = get_dist(body, person)
-		// Someone already down can wait
-		if(IS_UNCONSCIOUS_OR_CRIT(person) || HAS_TRAIT(person, TRAIT_INCAPACITATED))
+		// Someone stunned can wait
+		if(HAS_TRAIT(person, TRAIT_INCAPACITATED))
 			score += 10
 		if(score < best_score)
 			best_score = score
 			best = person
 	return best
+
+/**
+ * Whether a foe is one for a fight: still awake. Someone unconscious or in critical condition is no fight, so a fight
+ * against them would end the moment it started. What happens to them is up to the goal tasks, like a wizard's finisher.
+ */
+/datum/amas_brain/pve/proc/worth_fighting(mob/living/person)
+	return !IS_UNCONSCIOUS_OR_CRIT(person)
 
 /// A foe in sight takes us off whatever we were doing
 /datum/amas_brain/pve/check_urgent()
@@ -261,7 +283,7 @@ GLOBAL_LIST_EMPTY(amas_pve_brains)
 	if(QDELETED(foe) || foe.stat == DEAD || foe.z != brain.body.z || !hostile.is_foe(foe))
 		return FALSE
 	// Someone down for good is no longer a fight. The goal tasks decide what happens to them.
-	if(IS_UNCONSCIOUS_OR_CRIT(foe))
+	if(!hostile.worth_fighting(foe))
 		return FALSE
 	if(foe in view(AMAS_WITNESS_RANGE, brain.body))
 		last_seen_at = world.time

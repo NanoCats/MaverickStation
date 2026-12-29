@@ -422,8 +422,10 @@
 				return FALSE
 	return TRUE
 
-/// Asks engineering over the radio to clear what we cannot, once per blockage
+/// Asks engineering over the radio to clear what we cannot, once per blockage. An NPC antagonist has nobody to ask.
 /datum/amas_brain/proc/ask_for_clearing(atom/movable/blocker)
+	if(!is_crew())
+		return
 	var/when = SSamas.obstruction_requests[obstruction]
 	if(when && world.time < when + AMAS_OBSTRUCTION_RETRY)
 		return

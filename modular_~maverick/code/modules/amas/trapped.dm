@@ -109,9 +109,13 @@
 	if(!trapped_called)
 		trapped_called = TRUE
 		var/obj/machinery/door/door = get_closest_atom(/obj/machinery/door, exits, body)
-		SSamas.dispatch_radio(body, "[body.name] here, I'm shut in [place ? place.name : "a room"][door ? " behind [door]" : ""]. Could someone let me out?", null)
+		ask_to_be_let_out(place, door)
 	SSamas.let_out(src, exits)
 	return TRUE
+
+/// Who we ask to let us out. The crew asks on the common channel, and the AMAS core may open the door.
+/datum/amas_brain/proc/ask_to_be_let_out(area/place, obj/machinery/door/door)
+	SSamas.dispatch_radio(body, "[body.name] here, I'm shut in [place ? place.name : "a room"][door ? " behind [door]" : ""]. Could someone let me out?", null)
 
 /**
  * The AMAS core opens a door for a unit shut in behind it, as a crew AI would for a person. It only ever opens a plain
@@ -124,6 +128,9 @@
  * - not a door with vacuum on the far side.
  */
 /datum/controller/subsystem/amas/proc/let_out(datum/amas_brain/brain, list/exits, recheck = FALSE, route_request = FALSE)
+	// The station's AI core opens doors for its own crew, never for an NPC antagonist
+	if(!brain.is_crew())
+		return FALSE
 	var/mob/living/unit = brain.body
 	if(!core_online() || player_ai_on_duty() || stars_on(unit) > 0)
 		return FALSE

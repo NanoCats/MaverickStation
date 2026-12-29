@@ -1093,6 +1093,14 @@
 /// Living players and AMAS units needed before the nuclear disk can count as unsecured
 #define MAVERICK_NUKE_DISK_MIN_POP 10
 
+// Allegiance: whose side a brain decides for. See amas/allegiance.dm.
+/// The station's crew: AMAS staff, relief teams and MaxTac
+#define AMAS_SIDE_CREW "crew"
+/// The opposing force: NPC antagonists
+#define AMAS_SIDE_OPFOR "opfor"
+/// First line of a crew-only decision proc. A brain on another side gets nothing back, and the call is noted as a leak.
+#define AMAS_CREW_ONLY if(!is_crew()) { note_crew_leak(__PROC__); return; }
+
 // PVE antagonists: AI-run stand-ins for antagonist roles nobody took
 /// The lone operative's weight grows while the disk sits still. Smart Reactive counts at most this much of it.
 #define SMART_REACTIVE_LONE_OP_WEIGHT_CAP 30

@@ -95,7 +95,7 @@
 /datum/amas_brain/proc/on_body_stripped(datum/source, mob/living/stripper, obj/item/item)
 	SIGNAL_HANDLER
 	wake_up()
-	if(!isliving(stripper) || stripper == body || SSamas.brain_of(stripper) || emag_master_ref?.resolve() == stripper)
+	if(!isliving(stripper) || stripper == body || on_our_side(stripper) || emag_master_ref?.resolve() == stripper)
 		return NONE
 	if(isnull(item) || (item.loc != body && !(item in body.get_all_gear())))
 		return NONE // Being dressed or handed something, not robbed
@@ -116,6 +116,10 @@
 		body.face_atom(stripper)
 		body.visible_message(span_warning("[body] pulls away from [stripper]!"))
 		body.say(strip_line(), forced = "AMAS stripped")
+	// Holding on to our things is everyone's. What it means after that depends on whose side we are on.
+	if(!is_crew())
+		handle_attack(stripper, ATTACKER_SHOVING)
+		return
 	SSamas.note_hit(stripper, body)
 	add_grievance(stripper, ATTACKER_SHOVING)
 
@@ -144,12 +148,18 @@
 /datum/amas_brain/proc/shove_points()
 	return 0.5
 
-/// A body destroyed with someone hitting it lately is a crime, if anyone saw
 /datum/amas_brain/proc/on_body_died(datum/source, gibbed)
 	SIGNAL_HANDLER
-	INVOKE_ASYNC(src, PROC_REF(report_own_death))
+	INVOKE_ASYNC(src, PROC_REF(on_own_death))
 
+/// What we do as we die. Each side answers this its own way: the crew reports who did it.
+/datum/amas_brain/proc/on_own_death()
+	if(is_crew())
+		report_own_death()
+
+/// A body destroyed with someone hitting it lately is a crime, if anyone saw
 /datum/amas_brain/proc/report_own_death()
+	AMAS_CREW_ONLY
 	var/mob/living/killer = SSamas.last_attacker_of(body)
 	if(isnull(killer) || SSamas.brain_of(killer))
 		return
@@ -260,6 +270,7 @@
 
 /// The attack on us is a crime. Anyone else who saw it reports it. If nobody did, we report it ourselves.
 /datum/amas_brain/proc/report_attack_on_self(mob/living/offender)
+	AMAS_CREW_ONLY
 	var/officer = istype(src, /datum/amas_brain/security)
 	var/crime = officer ? "Assault on an officer" : "Assault"
 	var/crime_stars = officer ? 3 : 2
@@ -292,6 +303,7 @@
  * Bodies that are not security get out of a hostile person's way.
  */
 /datum/amas_brain/proc/check_danger()
+	AMAS_CREW_ONLY
 	if(emag_master_ref)
 		check_emag()
 		return

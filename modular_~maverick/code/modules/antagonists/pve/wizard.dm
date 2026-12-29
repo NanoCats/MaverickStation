@@ -249,13 +249,14 @@
 
 /**
  * Who to deal with first: whoever is armed and attacking us, then anyone attacking us, then officers, then whoever is
- * closest. Someone already down waits until the ones on their feet are dealt with.
+ * closest. Someone stunned waits until the ones on their feet are dealt with. Someone unconscious is no fight at all:
+ * the finisher (wizard_finish_off) goes for them once nobody awake is left.
  */
 /datum/amas_brain/pve/wizard/pick_foe()
 	var/mob/living/best
 	var/best_score = INFINITY
 	for(var/mob/living/person in view(AMAS_WITNESS_RANGE, body))
-		if(!is_foe(person))
+		if(!is_foe(person) || !worth_fighting(person))
 			continue
 		// Someone our magic cannot touch, while we have nothing else to hit them with, we leave alone
 		if(!can_fight_without_magic() && (avoiding(person) || silenced() || blocks_magic(person)))
@@ -272,7 +273,7 @@
 		// 3. Everyone else, officers first
 		else if(amas_is_officer(person))
 			score -= 5
-		if(IS_UNCONSCIOUS_OR_CRIT(person) || HAS_TRAIT(person, TRAIT_INCAPACITATED))
+		if(HAS_TRAIT(person, TRAIT_INCAPACITATED))
 			score += 40
 		if(score < best_score)
 			best_score = score
@@ -449,7 +450,7 @@
 			return
 
 /// Last words we never got to say go out as a gasp. The brain hears of the death through watch_attacks().
-/datum/amas_brain/pve/wizard/report_own_death()
+/datum/amas_brain/pve/wizard/on_own_death()
 	if(said_last_words || QDELETED(body))
 		return
 	said_last_words = TRUE
@@ -1071,9 +1072,10 @@ GLOBAL_LIST_INIT(amas_rune_blacklisted_turfs, typecacheof(list(
 	target = closest
 	return !isnull(target)
 
+/// Over once they are dead, or back on their feet: someone awake is a fight again, which the foe scan picks up
 /datum/amas_task/wizard_finish_off/still_needed()
 	var/mob/living/victim = target
-	return !QDELETED(victim) && victim.stat != DEAD && victim.z == brain.body.z
+	return !QDELETED(victim) && victim.stat != DEAD && victim.z == brain.body.z && IS_UNCONSCIOUS_OR_CRIT(victim)
 
 /datum/amas_task/wizard_finish_off/act_from_range(mob/living/worker)
 	var/datum/amas_brain/pve/wizard/wizard = brain

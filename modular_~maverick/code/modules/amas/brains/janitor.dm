@@ -393,6 +393,7 @@
 	var/next_vine_response = 0
 
 /datum/amas_brain/proc/survey_vines()
+	AMAS_CREW_ONLY
 	if(!isturf(body.loc) || !is_station_level(body.z))
 		return
 	for(var/obj/structure/spacevine/vine in view(6, body))
@@ -405,6 +406,7 @@
 			break
 
 /datum/amas_brain/proc/vine_response()
+	AMAS_CREW_ONLY
 	if(body.health < body.maxHealth * 0.6 || (iscyborg(body) && get_charge_percent() < AMAS_RECHARGE_URGENT))
 		return null
 	var/specialist = istype(src, /datum/amas_brain/janitor) || istype(src, /datum/amas_brain/botany)

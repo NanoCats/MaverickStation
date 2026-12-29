@@ -227,7 +227,7 @@
 
 	wizard.apply_damage(wizard.maxHealth * 0.8, BRUTE)
 	brain.next_repair_check = 0
-	brain.check_repairs()
+	brain.check_urgent()
 	TEST_ASSERT(!istype(brain.current_task, /datum/amas_task/seek_repair), "The badly hurt wizard went to Robotics for repairs.")
 
 /// AI antagonists, the wizard with its mind included, are listed in the observe menu
