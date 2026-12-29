@@ -1,1 +1,0 @@
-[{"name":"SendMaps","unit":"s","value":0.016736,"calls":344},{"name":"SendMaps: Initial housekeeping","unit":"s","value":0.013356,"calls":344},{"name":"SendMaps: Client loop","unit":"s","value":0.000155,"calls":344},{"name":"SendMaps: Cleanup","unit":"s","value":0.003207,"calls":344}]
