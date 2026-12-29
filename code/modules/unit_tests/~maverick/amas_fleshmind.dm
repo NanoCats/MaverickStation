@@ -28,6 +28,16 @@
 		TEST_ASSERT(weed in SSamas.wireweed_reports, "A unit next to wireweed did not report it.")
 	qdel(janitor)
 
+	// An NPC Wirepriest stands next to the same wireweed and reports nothing: it never calls in its own Fleshmind
+	var/mob/living/carbon/human/consistent/priest_body = allocate(/mob/living/carbon/human/consistent, run_loc_floor_bottom_left)
+	var/datum/amas_brain/pve/wire_priest/priest = new(priest_body, run_loc_floor_bottom_left)
+	STOP_PROCESSING(SSprocessing, priest)
+	SSamas.wireweed_reports.Cut()
+	priest.survey_wireweed()
+	TEST_ASSERT(!length(SSamas.wireweed_reports), "An NPC Wirepriest reported wireweed.")
+	TEST_ASSERT(!priest.reports_fleshmind(), "An NPC Wirepriest counts as a Fleshmind witness.")
+	qdel(priest)
+
 	qdel(weed)
 	TEST_ASSERT_EQUAL(SSamas.active_wireweed, weeds_before, "Removed wireweed was still counted.")
 	TEST_ASSERT(!(weed in SSamas.wireweed_reports), "Removed wireweed stayed on the engineers' list.")

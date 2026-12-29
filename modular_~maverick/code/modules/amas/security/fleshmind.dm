@@ -98,9 +98,13 @@
 	next_wireweed_survey = world.time + 5 SECONDS
 	survey_wireweed()
 
+/// Whether this brain reports the Fleshmind: crew do, NPC antagonists like the Wirepriest never do
+/datum/amas_brain/proc/reports_fleshmind()
+	return !istype(src, /datum/amas_brain/pve)
+
 /// Looks around for the Fleshmind. Wireweed goes on the list for the engineers, a processor core gets called in.
 /datum/amas_brain/proc/survey_wireweed()
-	if(!isturf(body.loc) || !is_station_level(body.z) || emag_master_ref)
+	if(!reports_fleshmind() || !isturf(body.loc) || !is_station_level(body.z) || emag_master_ref)
 		return
 	for(var/obj/structure/fleshmind/thing in view(6, body))
 		if(istype(thing, /obj/structure/fleshmind/structure/core))
@@ -118,6 +122,8 @@
 
 /// A unit saw a processor core: it goes out on the radio once per core, and the AMAS core asks for red alert
 /datum/controller/subsystem/amas/proc/fleshmind_core_seen(datum/amas_brain/witness, obj/structure/fleshmind/structure/core/core)
+	if(!witness?.reports_fleshmind())
+		return FALSE
 	var/key = REF(core)
 	if(fleshmind_cores_called[key])
 		return FALSE
