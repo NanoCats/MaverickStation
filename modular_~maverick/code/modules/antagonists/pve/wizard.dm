@@ -32,8 +32,12 @@
 		/datum/amas_task/wizard_draw_rune,
 		/datum/amas_task/patrol,
 	)
-	/// The loadout we bought from the spellbook, by name
+	/// What we bought from the spellbook, by name, for logs and admins
 	var/loadout
+	/// Rituals we saved points for, by entry type, cast once we have been aboard a little while
+	var/list/pending_rituals = list()
+	/// world.time we cast our saved Rituals
+	var/ritual_at = 0
 	/// Below this share of our health we get away from the fight, rolled once so wizards differ
 	var/flee_health = 0.4
 	/// Anyone closer than this is fair game, attacking us or not. Rolled once, so some wizards are bloodier than others.
@@ -84,71 +88,24 @@
 		depart_at = world.time + rand(AMAS_PVE_WIZARD_DEN_TIME_MIN, AMAS_PVE_WIZARD_DEN_TIME_MAX)
 	else
 		departed = TRUE
+	ritual_at = max(depart_at, world.time) + rand(AMAS_PVE_WIZARD_RITUAL_DELAY_MIN, AMAS_PVE_WIZARD_RITUAL_DELAY_MAX)
 
 /// Whether we are still in the Wizard Den
 /datum/amas_brain/pve/wizard/proc/in_den()
 	return istype(get_area(body), /area/centcom/wizard_station)
 
-/// The four loadouts an AI wizard picks from, ten points each, as spellbook entries and how many of each. Each has Knock for doors.
-/proc/amas_pve_wizard_loadouts()
-	var/static/list/loadouts = list(
-		"Classic" = list(
-			/datum/spellbook_entry/fireball = 1,
-			/datum/spellbook_entry/magicm = 1,
-			/datum/spellbook_entry/disintegrate = 1,
-			/datum/spellbook_entry/jaunt = 1,
-			/datum/spellbook_entry/knock = 1,
-			/datum/spellbook_entry/disabletech = 1,
-		),
-		"Battlemage" = list(
-			/datum/spellbook_entry/fireball = 2,
-			/datum/spellbook_entry/repulse = 1,
-			/datum/spellbook_entry/blink = 1,
-			/datum/spellbook_entry/knock = 1,
-			/datum/spellbook_entry/lightningbolt = 1,
-		),
-		"Hulk" = list(
-			/datum/spellbook_entry/mutate = 1,
-			/datum/spellbook_entry/fireball = 1,
-			/datum/spellbook_entry/magicm = 1,
-			/datum/spellbook_entry/blink = 1,
-			/datum/spellbook_entry/knock = 1,
-			/datum/spellbook_entry/forcewall = 1,
-		),
-		"Traveller" = list(
-			/datum/spellbook_entry/teleport = 1,
-			/datum/spellbook_entry/fireball = 1,
-			/datum/spellbook_entry/magicm = 1,
-			/datum/spellbook_entry/repulse = 1,
-			/datum/spellbook_entry/knock = 1,
-			/datum/spellbook_entry/disabletech = 1,
-		),
-	)
-	return loadouts
-
-/// Spends the spellbook's points on one of the loadouts, through the book's own purchase, the way a player's clicks do
-/datum/amas_brain/pve/wizard/proc/buy_loadout(chosen)
+/// Rolls a loadout from the whole spellbook and buys it, through the book's own purchase, the way a player's clicks do
+/datum/amas_brain/pve/wizard/proc/buy_loadout()
 	var/obj/item/spellbook/book = locate() in body.get_all_contents()
 	if(isnull(book))
 		log_activity("No spellbook to learn from.")
 		return FALSE
-	var/list/loadouts = amas_pve_wizard_loadouts()
-	loadout = chosen || pick(loadouts)
-	var/list/wanted = loadouts[loadout]
-	for(var/entry_type in wanted)
-		var/datum/spellbook_entry/entry = locate(entry_type) in book.entries
-		if(isnull(entry))
-			continue
-		for(var/i in 1 to wanted[entry_type])
-			// The book's own purchase, without its purchase log: that log is kept by player key, and we have none
-			if(!entry.can_buy(body, book) || !entry.buy_spell(body, book, log_buy = FALSE))
-				log_activity("Could not learn [entry.name] from the spellbook.")
-				break
-			entry.times++
-			book.uses -= entry.cost
+	var/list/bought = roll_loadout(book)
 	book.refunds_allowed = FALSE
-	log_activity("Learned the [loadout] loadout.")
-	log_game("PVE wizard [key_name(body)] learned the [loadout] loadout ([book.uses] points left).")
+	loadout = loadout_names(bought, book)
+	var/ritual_note = length(pending_rituals) ? ", saving points for [loadout_names(pending_rituals, book)]" : ""
+	log_activity("Learned [loadout][ritual_note].")
+	log_game("PVE wizard [key_name(body)] learned [loadout][ritual_note] ([book.uses] points left).")
 	return TRUE
 
 /// Our Grand Ritual action
@@ -314,6 +271,7 @@
 	if(stranded())
 		get_back_aboard()
 		return
+	cast_rituals()
 	if(move_loop)
 		knock_if_blocked()
 	return ..()
@@ -401,6 +359,7 @@
 		return
 	departed = !in_den()
 	if(departed)
+		ritual_at = world.time + rand(AMAS_PVE_WIZARD_RITUAL_DELAY_MIN, AMAS_PVE_WIZARD_RITUAL_DELAY_MAX)
 		log_activity("Teleported to [area_name].")
 		log_game("PVE wizard [key_name(body)] teleported aboard to [area_name] at [AREACOORD(body)].")
 
@@ -538,9 +497,14 @@
 	var/hurt = body.health < body.maxHealth * flee_health
 	if(hurt && !lying_low() && get_away(close_foes, foes_in_sight))
 		return
-	// Mobbed, or one on top of us while hurt: throw them all back
-	if((length(close_foes) >= 2 || (length(close_foes) && hurt)) && cast(/datum/action/cooldown/spell/aoe/repulse/wizard))
-		return
+	// Mobbed, or one on top of us while hurt: freeze them in time, or throw them all back
+	if(length(close_foes) >= 2 || (length(close_foes) && hurt))
+		if(prob(50) && cast(/datum/action/cooldown/spell/timestop))
+			return
+		if(cast(/datum/action/cooldown/spell/aoe/repulse/wizard))
+			return
+		if(cast(/datum/action/cooldown/spell/timestop))
+			return
 	// Cyborgs, androids and energy weapons all go quiet under an EMP
 	for(var/mob/living/person as anything in foes_in_sight)
 		if(get_dist(body, person) > 4)
@@ -563,6 +527,10 @@
 /// Gets out of a fight we are losing: jaunt, teleport, blink, or the scroll as a last resort. Returns TRUE if we got away.
 /datum/amas_brain/pve/wizard/proc/get_away(list/close_foes, list/foes_in_sight)
 	var/got_away = FALSE
+	// Smoke first, so they lose sight of where we went
+	cast(/datum/action/cooldown/spell/smoke)
+	// A stimpack to run faster and shrug off stuns on the way
+	cast(/datum/action/cooldown/spell/stimpack)
 	if(cast(/datum/action/cooldown/spell/jaunt/ethereal_jaunt))
 		got_away = TRUE
 	else if(teleport_to(far_area_name(), spare_scroll = FALSE))
@@ -596,7 +564,12 @@
 	var/distance = get_dist(body, foe)
 	if(distance >= AMAS_PVE_WIZARD_FIREBALL_SAFE_RANGE && spell_soon(/datum/action/cooldown/spell/pointed/projectile/fireball))
 		return TRUE
-	return spell_soon(/datum/action/cooldown/spell/aoe/magic_missile) || spell_soon(/datum/action/cooldown/spell/pointed/projectile/lightningbolt)
+	if(spell_soon(/datum/action/cooldown/spell/aoe/magic_missile) || spell_soon(/datum/action/cooldown/spell/pointed/projectile/lightningbolt))
+		return TRUE
+	for(var/option in attack_options(foe))
+		if(!ispath(option, /datum/action/cooldown/spell/touch))
+			return TRUE
+	return !isnull(ready_gun())
 
 /**
  * One attack on a foe, picked the way a wizard player would: magic missile first, since it stuns everyone in sight and
@@ -606,22 +579,25 @@
 /datum/amas_brain/pve/wizard/attack_foe(mob/living/foe)
 	body.set_combat_mode(TRUE)
 	var/distance = get_dist(body, foe)
-	var/clear = amas_clear_shot(body, foe)
-	if(clear && distance <= 7 && !IS_UNCONSCIOUS_OR_CRIT(foe) && cast_on_foe(/datum/action/cooldown/spell/aoe/magic_missile, foe))
-		return TRUE
-	if(clear && distance >= AMAS_PVE_WIZARD_FIREBALL_SAFE_RANGE && cast_on_foe(/datum/action/cooldown/spell/pointed/projectile/fireball, foe))
-		return TRUE
-	if(clear && distance >= 2 && cast_on_foe(/datum/action/cooldown/spell/pointed/projectile/lightningbolt, foe))
-		return TRUE
-	if(distance <= 5 && !is_hulk() && cast(/datum/action/cooldown/spell/apply_mutations/mutate))
-		return TRUE
-	if(body.Adjacent(foe))
-		if(smite(foe))
+	var/list/options = attack_options(foe)
+	while(length(options))
+		var/picked = pick_weight(options)
+		options -= picked
+		if(use_attack(picked, foe))
 			return TRUE
+	// Staffs, wands, and any gun we picked up or summoned, from range
+	var/obj/item/gun/gun = ready_gun()
+	if(gun && distance > 1 && amas_clear_shot(body, foe) && take_in_hand(gun))
+		return shoot_with(gun, foe, "(PVE [name])")
+	var/obj/item/weapon = melee_weapon()
+	if(body.Adjacent(foe))
 		if(is_hulk())
 			return attack_when_ready(foe, CALLBACK(src, PROC_REF(punch_now), WEAKREF(foe)))
-	// Nothing ready and they are closing in: blink away, or back off a step
-	if(distance <= 2 && !is_hulk())
+		if(weapon && take_in_hand(weapon))
+			wield(weapon)
+			return hit_with(weapon, foe, "(PVE [name])")
+	// Nothing ready and they are closing in: blink away, or back off a step. A wizard with a real weapon stands its ground.
+	if(distance <= 2 && !is_hulk() && (isnull(weapon) || weapon_force(weapon) < AMAS_PVE_WIZARD_GOOD_WEAPON_FORCE))
 		if(blink_away(foe))
 			return TRUE
 		var/turf/back = get_step_away(body, foe)
@@ -634,23 +610,25 @@
 
 /// Charges the hand with Smite, then touches them with it. Returns TRUE while that is under way.
 /datum/amas_brain/pve/wizard/proc/smite(mob/living/foe)
-	var/datum/action/cooldown/spell/touch/smite/spell = known_spell(/datum/action/cooldown/spell/touch/smite)
-	if(isnull(spell))
-		return FALSE
-	if(QDELETED(spell.attached_hand))
-		if(!spell.IsAvailable(feedback = FALSE) || !free_a_hand() || !cast(/datum/action/cooldown/spell/touch/smite))
-			return FALSE
-	var/obj/item/melee/touch_attack/hand = spell.attached_hand
-	if(QDELETED(hand) || !take_in_hand(hand))
-		return FALSE
-	return hit_with(hand, foe, "(PVE [name] smite)")
+	return touch_attack(/datum/action/cooldown/spell/touch/smite, foe)
 
-/// The staff, or whatever hits hardest. A touch spell's hand is not a club.
+/// Whatever hits hardest, counting a two-handed weapon like Mjolnir as wielded. A touch spell's hand is not a club.
 /datum/amas_brain/pve/wizard/melee_weapon()
-	var/obj/item/best = ..()
-	if(istype(best, /obj/item/melee/touch_attack))
-		return null
+	var/obj/item/best
+	var/best_force = AMAS_FIGHT_BACK_MIN_FORCE - 1
+	for(var/obj/item/thing in body.get_all_contents())
+		if(isgun(thing) || (thing.item_flags & ABSTRACT) || istype(thing, /obj/item/melee/touch_attack))
+			continue
+		var/force = weapon_force(thing)
+		if(force > best_force)
+			best = thing
+			best_force = force
 	return best
+
+/// How hard a weapon hits in our hands, wielded if it takes two
+/datum/amas_brain/pve/wizard/proc/weapon_force(obj/item/weapon)
+	var/datum/component/two_handed/two_hands = weapon.GetComponent(/datum/component/two_handed)
+	return two_hands ? max(weapon.force, two_hands.force_wielded) : weapon.force
 
 /**
  * Picks where to draw the next rune in a ritual area. The rune flattens everything around it, walls included, so a spot
@@ -970,6 +948,7 @@ GLOBAL_LIST_INIT(amas_rune_blacklisted_turfs, typecacheof(list(
 		return
 	var/obj/item/weapon = wizard.melee_weapon()
 	if(weapon && wizard.take_in_hand(weapon))
+		wizard.wield(weapon)
 		wizard.hit_with(weapon, victim, "(PVE [wizard.name] finishing off)")
 		return
 	wizard.attack_when_ready(victim, CALLBACK(wizard, TYPE_PROC_REF(/datum/amas_brain, punch_now), WEAKREF(victim)))

@@ -495,6 +495,10 @@
 	"rune_wizard" = list(
 		"The stars are right...", "Now, the Grand Ritual!", "Witness the old ways!", "The weave bends to my will.",
 	),
+	"ritual_wizard" = list(
+		"By the old pacts, I call upon the Federation!", "Let the station know true chaos!", "The weave answers me!",
+		"Now things get interesting.",
+	),
 	"lost_wizard" = list(
 		"Bah, the void! Back to solid ground.", "Too much blink. Far too much blink.", "Not the cold, not again!",
 	),

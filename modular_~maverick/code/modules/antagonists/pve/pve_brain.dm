@@ -138,11 +138,17 @@
 		if(!(gun in guns) && !istype(gun.loc, /obj/item/mod/module))
 			guns += gun
 	for(var/obj/item/gun/gun as anything in guns)
+		if(!gun_is_weapon(gun))
+			continue
 		if(istype(gun, /obj/item/gun/ballistic))
 			pve_reload(gun)
 		if(gun.can_shoot())
 			return gun
 	return null
+
+/// Whether a gun is one to fight with. Subtypes leave out guns that would help a foe, like a staff of healing.
+/datum/amas_brain/pve/proc/gun_is_weapon(obj/item/gun/gun)
+	return TRUE
 
 /// Puts a fresh magazine in a ballistic gun from what we carry
 /datum/amas_brain/pve/proc/pve_reload(obj/item/gun/ballistic/gun)
