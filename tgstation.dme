@@ -10881,6 +10881,7 @@
 #include "modular_~maverick\code\modules\mob\blast_ear_protection.dm"
 #include "modular_~maverick\code\modules\mob\dead\new_player\admin_rejoin_character.dm"
 #include "modular_~maverick\code\modules\mob\living\basic\anthro_troopers.dm"
+#include "modular_~maverick\code\modules\mob\living\basic\bots\bot_grab_hold.dm"
 #include "modular_~maverick\code\modules\mob\silicon\borg_skin_roster.dm"
 #include "modular_~maverick\code\modules\mob\silicon\omniborg.dm"
 #include "modular_~maverick\code\modules\mod\combat_suit_storage.dm"
