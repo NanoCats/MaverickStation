@@ -22,6 +22,14 @@ Decisions (Aeri): no face may destroy the body, no kink smites on a 1, keep ever
 Waiting on: Playtest.
 Next: Chimpcon tiers 4 to 1 as their own PR.
 
+## 2026-12-28 playtest | Snapshot 117, Liquid Latex rendering, gear and speech
+Done: Reuse one sheet with all 32 spread states and the finished state per sprite part. Prepare replacements before removing old overlays. Track worn and held gear by weak reference at each exposure, including ingestion. Stockings follow body coverage. Speech uses the ball gag replacement signal. Shortened the jar and reagent descriptions. Included the missing generated FLUX Linear case map icon.
+Checked: All 19 focused tests passed on runtimestation_minimal over Snapshot 112. Verified the full spread and blinking with 80 extra markings, MOD control, mixed hands, hat replacement, speech and release. The bulk mask probe matched the individual-frame sheet byte for byte. BYOND 516.1694 compiled the final Snapshot 117 over 116 with zero errors and four existing warnings. Grep, include order, map icons and whitespace passed.
+Not checked: Live client flicker, floating psionic hands, every MOD skin, radio playback, full suite. No repeat server run after later upstream wizard and railgun changes or flavor text edits.
+Decisions: Original items retain coverage on re-equipping. Later pickups stay clean unless exposed again. Audio keeps its existing preference check and cooldown.
+Waiting on: Leadership recipe choice for factory production and live client feedback.
+Next: Check a 50u drink with a deployed MODsuit, change hands during the spread and speak after mouth coverage. Confirm Safe Word restores appearance and voice.
+
 ## 2026-12-28 playtest | Snapshot 105, Liquid Latex sound effects
 Done: Cut five mono Vorbis cues from the approved Cooler, Gel Pop and Heavy Glug previews. The original Sound recordings are Cooler and Gel Pop. Heavy Glug mixes both. The old Cold Seal preview is excluded.
 Checked: BYOND 516.1694 compiled with zero errors and four existing warnings. All 18 focused tests passed on runtimestation_minimal. Listened to all five decoded cues. Checked 192 timing simulations, map icons, grep and includes.

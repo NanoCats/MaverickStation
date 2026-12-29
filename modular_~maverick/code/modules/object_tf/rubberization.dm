@@ -1,7 +1,7 @@
 /// Liquid Latex reacts once on exposure. Metabolism must never reapply a removed coating.
 /datum/reagent/liquid_latex
 	name = "Liquid Latex"
-	description = "A LustWish coating that silences speech. Drink for body coverage or spray to include gear. OOC Safe Word removes it."
+	description = "A self-spreading black latex that clings to skin, fabric and metal. Larger doses spread faster."
 	color = "#232228"
 	taste_description = "bitter rubber with a sharp ammonia aftertaste"
 	penetrates_skin = NONE
@@ -22,11 +22,11 @@
 	var/datum/component/rubberization/coating = exposed_mob.GetComponent(/datum/component/rubberization)
 	if(!coating)
 		coating = exposed_mob.AddComponent(/datum/component/rubberization)
-	coating.expose(dose, external)
+	coating.expose(dose)
 
 /obj/item/reagent_containers/cup/beaker/liquid_latex
 	name = "LustWish Liquid Latex"
-	desc = "Drink to coat your body. Larger doses spread faster. Spray or splash to include gear. Mutes speech until OOC Safe Word. Requires Object transformation."
+	desc = "Thick black latex clings to the glass. The fine print promises a glossy, seamless finish from head to toe."
 	list_reagents = list(/datum/reagent/liquid_latex = 50)
 
 /datum/mood_event/latex_spreading
@@ -53,21 +53,24 @@ GAME_VERB_DESC(/mob/living, remove_liquid_latex, "OOC Safe Word (Liquid Latex)",
 /datum/component/rubberization
 	dupe_mode = COMPONENT_DUPE_UNIQUE
 	var/list/coated[TOTAL_LAYERS]
-	var/include_gear = FALSE
+	/// Share identical named parts on this wearer while spreading, including across redraws.
+	var/list/spread_sheets = list()
+	/// Weak references follow the exposed items, never their replacements.
+	var/list/exposed_gear = list()
 	var/total_dose = 0
 	var/progress = 0
 	/// Trigger once per interval, even if another dose changes the speed.
 	var/next_bubble = 0
 	var/coverage = 0
-	var/spread_frame = 0
+	var/spread_frame = 1
 	var/step_count = 0
 	var/drain_elapsed = 0
 	/// Original and applied sizes keyed by the actual organ, never by slot.
 	var/list/original_sizes = list()
 	var/list/applied_sizes = list()
 	COOLDOWN_DECLARE(muffled_sound)
-	var/static/list/body_layers = list(BODYPARTS_LAYER, HAIR_LAYER, EYES_LAYER, NIPPLES_LAYER, PENIS_LAYER, VAGINA_LAYER, ANUS_LAYER)
-	var/static/list/gear_layers = list(BODY_LAYER, UNIFORM_LAYER, SUIT_LAYER, HEAD_LAYER, FACEMASK_LAYER, BACK_LAYER, NECK_LAYER, SUIT_STORE_LAYER, BELT_LAYER, GLASSES_LAYER, EARS_LAYER, SHOES_LAYER, GLOVES_LAYER, ID_LAYER, HANDS_LAYER)
+	var/static/list/body_layers = list(BODYPARTS_LAYER, BODY_LAYER, HAIR_LAYER, EYES_LAYER, NIPPLES_LAYER, PENIS_LAYER, VAGINA_LAYER, ANUS_LAYER)
+	var/static/list/gear_layers = list(UNIFORM_LAYER, SUIT_LAYER, HEAD_LAYER, FACEMASK_LAYER, BACK_LAYER, NECK_LAYER, SUIT_STORE_LAYER, BELT_LAYER, GLASSES_LAYER, EARS_LAYER, SHOES_LAYER, GLOVES_LAYER, ID_LAYER, HANDS_LAYER)
 
 /datum/component/rubberization/Initialize()
 	if(!isliving(parent))
@@ -83,17 +86,25 @@ GAME_VERB_DESC(/mob/living, remove_liquid_latex, "OOC Safe Word (Liquid Latex)",
 	RegisterSignal(wearer, COMSIG_CARBON_APPLY_OVERLAY, PROC_REF(on_apply))
 	RegisterSignal(wearer, COMSIG_CARBON_REMOVE_OVERLAY, PROC_REF(on_remove))
 
-/datum/component/rubberization/proc/expose(dose, external)
-	var/extend = external && !include_gear
-	if(extend)
-		include_gear = TRUE
+/datum/component/rubberization/proc/expose(dose)
+	var/added_gear = FALSE
+	if(ishuman(parent))
+		var/mob/living/carbon/human/human = parent
+		var/old_count = length(exposed_gear)
+		for(var/obj/item/item in human.get_equipped_items(INCLUDE_HELD))
+			exposed_gear |= WEAKREF(item)
+		if(human.s_store)
+			exposed_gear |= WEAKREF(human.s_store)
+		added_gear = length(exposed_gear) > old_count
 	total_dose += dose
 	if(!coverage)
 		START_PROCESSING(SSfastprocess, src)
 		spread_frame = 1
 		update_coverage(1)
-	else if(extend)
-		update_coverage(coverage)
+	else if(added_gear)
+		var/mob/living/carbon/human/human = parent
+		for(var/index in gear_layers)
+			refresh_layer(human, index, human.overlays_standing[index], FALSE)
 
 /// The coating continues after metabolism. Later doses speed up only the remaining spread.
 /datum/component/rubberization/process(seconds_per_tick)
@@ -145,8 +156,7 @@ GAME_VERB_DESC(/mob/living, remove_liquid_latex, "OOC Safe Word (Liquid Latex)",
 	if(coverage < 5 && stage >= 5 && ishuman(wearer))
 		enhance_figure(wearer)
 	if(coverage < 6 && stage >= 6)
-		ADD_TRAIT(wearer, TRAIT_MUTE, REF(src))
-		RegisterSignal(wearer, COMSIG_MOB_TRY_SPEECH, PROC_REF(muffle))
+		RegisterSignal(wearer, COMSIG_MOB_SAY, PROC_REF(muffle))
 	if(coverage < 7 && stage >= 7)
 		to_chat(wearer, span_warning("The glossy material creeps over your eyes."))
 		if(ishuman(wearer))
@@ -155,6 +165,7 @@ GAME_VERB_DESC(/mob/living, remove_liquid_latex, "OOC Safe Word (Liquid Latex)",
 			masked.update_visible_name()
 		wearer.become_blind(REF(src))
 	if(stage == 8 && coverage != 8)
+		spread_sheets.Cut()
 		clear_eyes()
 		conditional_pref_sound(wearer, 'modular_~maverick/sound/latex/seal.ogg', 18, TRUE, -3)
 		wearer.add_mood_event("liquid_latex", /datum/mood_event/latex_set)
@@ -178,10 +189,9 @@ GAME_VERB_DESC(/mob/living, remove_liquid_latex, "OOC Safe Word (Liquid Latex)",
 		return
 	var/mob/living/carbon/human/human = wearer
 	for(var/index in body_layers)
-		on_apply(human, index, human.overlays_standing[index])
-	if(include_gear)
-		for(var/index in gear_layers)
-			on_apply(human, index, human.overlays_standing[index])
+		refresh_layer(human, index, human.overlays_standing[index], TRUE)
+	for(var/index in gear_layers)
+		refresh_layer(human, index, human.overlays_standing[index], TRUE)
 
 /// Use the same two enlargement preferences as the station's existing size reagents.
 /datum/component/rubberization/proc/enhance_figure(mob/living/carbon/human/wearer)
@@ -231,18 +241,18 @@ GAME_VERB_DESC(/mob/living, remove_liquid_latex, "OOC Safe Word (Liquid Latex)",
 	if(!identity[VISIBLE_NAME_FORCED])
 		identity[VISIBLE_NAME_FACE] = ""
 
-/datum/component/rubberization/proc/muffle(mob/living/wearer, message, ignore_spam, forced)
+/// Replace speech through the same signal as a ball gag, including radio speech.
+/datum/component/rubberization/proc/muffle(mob/living/wearer, list/speech_args)
 	SIGNAL_HANDLER
-	if(!forced && COOLDOWN_FINISHED(src, muffled_sound))
+	speech_args[SPEECH_MESSAGE] = prob(5) ? pick("Mhgm...", "Hmmmp!...", "GMmmhp!") : pick("Mmmph...", "Hmmphh", "Mmmfhg", "Gmmmh...")
+	if(COOLDOWN_FINISHED(src, muffled_sound))
 		COOLDOWN_START(src, muffled_sound, 2 SECONDS)
-		wearer.audible_message(span_notice("[wearer] makes a muffled “Mph!”"), hearing_distance = 4, self_message = span_notice("Mph!"))
 		conditional_pref_sound(wearer, pick(
 			'modular_skyrat/modules/modular_items/lewd_items/sounds/under_moan_f1.ogg',
 			'modular_skyrat/modules/modular_items/lewd_items/sounds/under_moan_f2.ogg',
 			'modular_skyrat/modules/modular_items/lewd_items/sounds/under_moan_f3.ogg',
 			'modular_skyrat/modules/modular_items/lewd_items/sounds/under_moan_f4.ogg',
 		), 45, TRUE, -1)
-	return COMPONENT_CANNOT_SPEAK
 
 /// Replace normal footfalls only during the sealed phase. Keep stealth and movement rules.
 /datum/component/rubberization/proc/heel_step(mob/living/carbon/human/wearer, atom/oldloc, direction, forced, list/old_locs, momentum_change)
@@ -267,8 +277,7 @@ GAME_VERB_DESC(/mob/living, remove_liquid_latex, "OOC Safe Word (Liquid Latex)",
 /datum/component/rubberization/UnregisterFromParent()
 	var/mob/living/wearer = parent
 	STOP_PROCESSING(SSfastprocess, src)
-	UnregisterSignal(wearer, list(COMSIG_MOVABLE_MOVED, COMSIG_ATOM_EXAMINE, COMSIG_HUMAN_GET_VISIBLE_NAME, COMSIG_MOB_TRY_SPEECH, COMSIG_OOC_ESCAPE, COMSIG_CARBON_APPLY_OVERLAY, COMSIG_CARBON_REMOVE_OVERLAY))
-	REMOVE_TRAIT(wearer, TRAIT_MUTE, REF(src))
+	UnregisterSignal(wearer, list(COMSIG_MOVABLE_MOVED, COMSIG_ATOM_EXAMINE, COMSIG_HUMAN_GET_VISIBLE_NAME, COMSIG_MOB_SAY, COMSIG_OOC_ESCAPE, COMSIG_CARBON_APPLY_OVERLAY, COMSIG_CARBON_REMOVE_OVERLAY))
 	REMOVE_TRAIT(wearer, TRAIT_SILENT_FOOTSTEPS, REF(src))
 	if(QDELETED(wearer))
 		return
@@ -299,20 +308,104 @@ GAME_VERB_DESC(/mob/living, remove_liquid_latex, "OOC Safe Word (Liquid Latex)",
 
 /datum/component/rubberization/proc/on_apply(mob/living/carbon/human/wearer, index, original)
 	SIGNAL_HANDLER
-	if(!(index in body_layers) && !(include_gear && (index in gear_layers)))
+	refresh_layer(wearer, index, original, FALSE)
+
+/datum/component/rubberization/proc/worn_item(mob/living/carbon/human/wearer, index)
+	switch(index)
+		if(UNIFORM_LAYER)
+			return wearer.w_uniform
+		if(SUIT_LAYER)
+			return wearer.wear_suit
+		if(HEAD_LAYER)
+			return wearer.head
+		if(FACEMASK_LAYER)
+			return wearer.wear_mask
+		if(BACK_LAYER)
+			return wearer.back
+		if(NECK_LAYER)
+			return wearer.wear_neck
+		if(SUIT_STORE_LAYER)
+			return wearer.s_store
+		if(BELT_LAYER)
+			return wearer.belt
+		if(GLASSES_LAYER)
+			return wearer.glasses
+		if(EARS_LAYER)
+			return wearer.ears
+		if(SHOES_LAYER)
+			return wearer.shoes
+		if(GLOVES_LAYER)
+			return wearer.gloves
+		if(ID_LAYER)
+			return wearer.wear_id
+
+/// get_held_overlays emits one appearance per occupied hand, skipping empty hands.
+/datum/component/rubberization/proc/coat_hands(mob/living/carbon/human/wearer, list/original, list/previous)
+	var/list/result = list()
+	var/position = 0
+	for(var/obj/item/item in wearer.held_items)
+		position++
+		if(position > length(original))
+			return
+		if(!(WEAKREF(item) in exposed_gear))
+			result += original[position]
+		else if(previous)
+			result += advance_layers(list(previous[position]))
+		else
+			result += coat_layers(list(original[position]), TRUE)
+	return position == length(original) ? result : null
+
+/// Reuse the sheet between steps. Equipment or body changes arrive through on_apply
+/// and always rebuild from the new source, even during the spread.
+/datum/component/rubberization/proc/refresh_layer(mob/living/carbon/human/wearer, index, original, advancing)
+	if(!(index in body_layers) && !(index in gear_layers))
 		return
-	on_remove(wearer, index)
 	if(!original)
+		on_remove(wearer, index)
 		return
 	// Blinking uses live render sources. Hide the whole eye layer once sealed,
 	// without touching organ animation, species settings or the original overlays.
 	if(index == EYES_LAYER && coverage < 7)
 		return
-	var/list/copies = index == EYES_LAYER ? list() : coat_layers(islist(original) ? original : list(original), index in gear_layers)
-	wearer.cut_overlay(original)
+	var/list/previous = coated[index]
+	var/list/copies = list()
+	if(index == HANDS_LAYER)
+		copies = coat_hands(wearer, original, advancing ? previous : null)
+		if(!copies)
+			return
+	else if(index != EYES_LAYER)
+		if(index in gear_layers)
+			var/obj/item/item = worn_item(wearer, index)
+			if(!item || !(WEAKREF(item) in exposed_gear))
+				return
+		if(advancing && previous)
+			copies = advance_layers(previous)
+		else
+			copies = coat_layers(islist(original) ? original : list(original), index in gear_layers)
+	// Prepare before detaching. Never display both sets against the overlay limit.
+	if(previous)
+		wearer.cut_overlay(previous)
+	if(!advancing || !previous)
+		wearer.cut_overlay(original)
 	coated[index] = copies
 	if(length(copies))
 		wearer.add_overlay(copies)
+
+/// Change only the selected state, preserving nested clothing and body overlays.
+/datum/component/rubberization/proc/advance_layers(list/previous)
+	var/list/result = list()
+	for(var/source in previous)
+		var/mutable_appearance/part = new(source)
+		var/true_plane = PLANE_TO_TRUE(part.plane)
+		if(part.plane == FLOAT_PLANE || true_plane == FLOAT_PLANE || true_plane == GAME_PLANE)
+			if(part.icon)
+				part.icon_state = coverage == 8 ? "" : "spread[spread_frame]"
+			if(length(part.overlays))
+				part.overlays = advance_layers(part.overlays)
+			if(length(part.underlays))
+				part.underlays = advance_layers(part.underlays)
+		result += part
+	return result
 
 /// Preserve offsets, layers, masks, directions and visibility, including independent organ colors.
 /datum/component/rubberization/proc/coat_layers(list/originals, gear = FALSE)
@@ -336,19 +429,11 @@ GAME_VERB_DESC(/mob/living, remove_liquid_latex, "OOC Safe Word (Liquid Latex)",
 				if(coverage < 8)
 					// One appearance per source throughout the spread. Drawing both sets
 					// on a customized character can overflow MAX_ATOM_OVERLAYS.
-					var/icon/upper = icon(part.icon, part.icon_state)
-					if(islist(part.color))
-						var/list/tint = part.color
-						upper.MapColors(arglist(tint))
-					else if(part.color)
-						upper.Blend(part.color, ICON_MULTIPLY)
-					var/list/masks = spread_masks(finish.Width(), finish.Height())
-					upper.Blend(masks[2], ICON_MULTIPLY)
-					finish = new(finish)
-					finish.Blend(masks[1], ICON_MULTIPLY)
-					finish.Blend(upper, ICON_OVERLAY)
-				part.icon = finish
-				part.icon_state = ""
+					part.icon = spread_sheet(part, finish, gear)
+					part.icon_state = "spread[spread_frame]"
+				else
+					part.icon = finish
+					part.icon_state = ""
 			part.color = null
 			if(length(part.overlays))
 				part.overlays = coat_layers(part.overlays, gear)
@@ -357,10 +442,42 @@ GAME_VERB_DESC(/mob/living, remove_liquid_latex, "OOC Safe Word (Liquid Latex)",
 		result += part
 	return result
 
+/datum/component/rubberization/proc/spread_sheet(mutable_appearance/part, icon/finish, gear)
+	var/key
+	if(isfile(part.icon) && length("[part.icon]"))
+		key = "[part.icon]|[part.icon_state]|[part.layer]|[gear]|[json_encode(part.color)]"
+		if(spread_sheets[key])
+			return spread_sheets[key]
+	var/icon/upper = icon(part.icon, part.icon_state)
+	if(islist(part.color))
+		var/list/tint = part.color
+		upper.MapColors(arglist(tint))
+	else if(part.color)
+		upper.Blend(part.color, ICON_MULTIPLY)
+	// Stream one resource with all states, including the finished coating.
+	// Flatten generated sources before reusing them in 32 composite states.
+	// Otherwise BYOND retains every nested blend operation for every frame.
+	finish = icon(fcopy_rsc(finish))
+	upper = icon(fcopy_rsc(upper))
+	var/list/masks = spread_masks(finish.Width(), finish.Height())
+	var/icon/inside = new(finish)
+	var/icon/outside = new(upper)
+	for(var/frame in 1 to 32)
+		inside.Insert(finish, "spread[frame]")
+		outside.Insert(upper, "spread[frame]")
+	// Blend matching states in bulk. The default state is the finished coating.
+	inside.Blend(masks[1], ICON_MULTIPLY)
+	outside.Blend(masks[2], ICON_MULTIPLY)
+	inside.Blend(outside, ICON_OVERLAY)
+	var/resource = fcopy_rsc(inside)
+	if(key && length(spread_sheets) < MAX_ATOM_OVERLAYS)
+		spread_sheets[key] = resource
+	return resource
+
 /// Complementary elliptical masks are shared by all parts of the same size and frame.
 /datum/component/rubberization/proc/spread_masks(width, height)
 	var/static/list/cache = list()
-	var/key = "[width]|[height]|[spread_frame]"
+	var/key = "[width]|[height]"
 	if(cache[key])
 		return cache[key]
 	var/icon/inside = icon('icons/mob/human/bodyparts_greyscale.dmi', "human_r_leg", SOUTH, 1)
@@ -368,23 +485,30 @@ GAME_VERB_DESC(/mob/living, remove_liquid_latex, "OOC Safe Word (Liquid Latex)",
 	inside.DrawBox(null, 1, 1, width, height)
 	var/icon/outside = new(inside)
 	outside.DrawBox(COLOR_WHITE, 1, 1, width, height)
-	var/fraction = spread_frame / 32
-	var/radius = 1 + 12 * fraction + 3 * (fraction ** 6)
-	for(var/y in 1 to height)
-		var/dy = (y - (height + 1) / 2) * 32 / height
-		var/remainder = radius * radius - dy * dy
-		if(remainder <= 0)
-			continue
-		var/half_width = min(width / 2, round(sqrt(remainder / 0.55) + 0.5))
-		if(half_width < 1)
-			continue
-		var/left = 1 + round(width / 2 - half_width)
-		var/right = round(width / 2 + half_width)
-		inside.DrawBox(COLOR_WHITE, left, y, right, y)
-		outside.DrawBox(null, left, y, right, y)
-	if(length(cache) >= 256)
+	var/icon/covered_frames = new(outside)
+	var/icon/bare_frames = new(inside)
+	for(var/frame in 1 to 32)
+		var/icon/covered = new(inside)
+		var/icon/bare = new(outside)
+		var/fraction = frame / 32
+		var/radius = 1 + 12 * fraction + 3 * (fraction ** 6)
+		for(var/y in 1 to height)
+			var/dy = (y - (height + 1) / 2) * 32 / height
+			var/remainder = radius * radius - dy * dy
+			if(remainder <= 0)
+				continue
+			var/half_width = min(width / 2, round(sqrt(remainder / 0.55) + 0.5))
+			if(half_width < 1)
+				continue
+			var/left = 1 + round(width / 2 - half_width)
+			var/right = round(width / 2 + half_width)
+			covered.DrawBox(COLOR_WHITE, left, y, right, y)
+			bare.DrawBox(null, left, y, right, y)
+		covered_frames.Insert(fcopy_rsc(covered), "spread[frame]")
+		bare_frames.Insert(fcopy_rsc(bare), "spread[frame]")
+	if(length(cache) >= 32)
 		cache.Cut()
-	cache[key] = list(inside, outside)
+	cache[key] = list(fcopy_rsc(covered_frames), fcopy_rsc(bare_frames))
 	return cache[key]
 
 /// Match the existing Body Gloss markings on standard and digitigrade limbs.
