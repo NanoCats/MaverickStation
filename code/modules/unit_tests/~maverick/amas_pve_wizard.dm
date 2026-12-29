@@ -66,6 +66,9 @@
 		for(var/obj/item/thing in get_turf(wizard))
 			TEST_ASSERT(!istype(thing, /obj/item/gun/magic) && !istype(thing, /obj/item/mjollnir), "The wizard left [thing] on the floor after buying it.")
 		qdel(wizard)
+		// A deleted wizard drops what it held as its hands go. Clear it so the next wizard is not blamed for it.
+		for(var/obj/item/dropped in run_loc_floor_bottom_left)
+			qdel(dropped)
 	// Eight wizards with at most five spells each from dozens: they should not all have learned the same few
 	TEST_ASSERT(length(seen) >= 8, "Eight rolled loadouts only ever learned [length(seen)] spells.")
 

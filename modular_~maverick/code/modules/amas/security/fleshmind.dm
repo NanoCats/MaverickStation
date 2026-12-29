@@ -138,11 +138,15 @@
 
 // Engineers cut wireweed between hull breaches and the rest of their work
 /datum/amas_brain/engineering/New(mob/living/new_body, atom/new_home, datum/amas_watchdog/new_assignment, datum/job/new_job)
+	task_types = amas_add_wireweed_task(task_types)
+	return ..()
+
+/// A copy of a task list with wireweed cutting right after sealing hull breaches, or first if there is no hull work
+/proc/amas_add_wireweed_task(list/task_types)
 	var/list/types = task_types.Copy()
 	var/after = types.Find(/datum/amas_task/seal_hull)
 	types.Insert(after ? after + 1 : 1, /datum/amas_task/cut_wireweed)
-	task_types = types
-	return ..()
+	return types
 
 /// Cuts a tile of wireweed with wirecutters. Takes as long as it takes a player.
 /datum/amas_task/cut_wireweed

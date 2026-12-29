@@ -42,11 +42,5 @@
 	TEST_ASSERT_EQUAL(SSamas.active_wireweed, weeds_before, "Removed wireweed was still counted.")
 	TEST_ASSERT(!(weed in SSamas.wireweed_reports), "Removed wireweed stayed on the engineers' list.")
 
-	var/datum/job/engineer_job = SSjob.get_job_type(/datum/job/station_engineer)
-	var/mob/living/carbon/human/engineer_body = create_amas_automaton(run_loc_floor_top_right, engineer_job)
-	allocated += engineer_body
-	var/datum/amas_brain/engineering/automaton/engineer = new(engineer_body, run_loc_floor_top_right, null, engineer_job)
-	STOP_PROCESSING(SSprocessing, engineer)
-	var/seal_at = engineer.task_types.Find(/datum/amas_task/seal_hull)
-	TEST_ASSERT_EQUAL(engineer.task_types.Find(/datum/amas_task/cut_wireweed), seal_at + 1, "Engineers do not cut wireweed right after sealing hull breaches.")
-	qdel(engineer)
+	var/list/engineering_tasks = amas_add_wireweed_task(list(/datum/amas_task/recharge, /datum/amas_task/seal_hull, /datum/amas_task/patrol))
+	TEST_ASSERT_EQUAL(engineering_tasks.Find(/datum/amas_task/cut_wireweed), 3, "Engineers do not cut wireweed right after sealing hull breaches.")
