@@ -7,7 +7,8 @@
 	TEST_ASSERT(istype(amas_monster_of(slicer), /datum/amas_monster/fleshmind), "A fleshmind slicer is not on the AMAS monster list.")
 	TEST_ASSERT(amas_is_creature(slicer), "A fleshmind slicer does not count as a creature to put down.")
 	var/datum/amas_monster/fleshmind_tyrant/tyrant_entry = locate() in GLOB.amas.monsters
-	TEST_ASSERT(tyrant_entry?.mob_types[/mob/living/basic/fleshmind/tyrant], "The Tyrant is not on the AMAS monster list.")
+	TEST_ASSERT_NOTNULL(tyrant_entry, "The Tyrant is not on the AMAS monster list.")
+	TEST_ASSERT(tyrant_entry.mob_types[/mob/living/basic/fleshmind/tyrant], "The Tyrant entry does not match the Tyrant.")
 	qdel(slicer)
 
 	var/weeds_before = SSamas.active_wireweed
