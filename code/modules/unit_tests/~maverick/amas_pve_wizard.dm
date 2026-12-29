@@ -247,3 +247,62 @@
 	for(var/tab in list("alive", "npcs", "misc", "amas"))
 		for(var/list/entry as anything in data[tab])
 			TEST_ASSERT(entry["ref"] != REF(wizard), "The AI wizard shows twice, also under [tab].")
+
+/// Raging Mages: AI wizards fight rival wizards before anyone else, and are never on each other's side
+/datum/unit_test/amas_pve_wizard_rivals
+
+/datum/unit_test/amas_pve_wizard_rivals/Run()
+	var/mob/living/carbon/human/pve_wizard/wizard = allocate(/mob/living/carbon/human/pve_wizard, run_loc_floor_bottom_left)
+	var/datum/amas_brain/pve/wizard/brain = GLOB.amas_pve_brains[wizard]
+	brain.paused = TRUE
+	var/mob/living/carbon/human/consistent/bystander = allocate(/mob/living/carbon/human/consistent, locate(wizard.x + 1, wizard.y, wizard.z))
+	var/mob/living/carbon/human/pve_wizard/rival = allocate(/mob/living/carbon/human/pve_wizard, locate(wizard.x + 4, wizard.y, wizard.z))
+	var/datum/amas_brain/pve/wizard/rival_brain = GLOB.amas_pve_brains[rival]
+	rival_brain.paused = TRUE
+	brain.prey_range = AMAS_PVE_WIZARD_PREY_RANGE_MAX
+	TEST_ASSERT(!brain.is_ally(rival), "Two AI wizards are on the same side.")
+	TEST_ASSERT(brain.is_foe(rival), "An AI wizard leaves a rival wizard alone.")
+	TEST_ASSERT(brain.is_foe(bystander), "The bystander next to the wizard is not fair game, so this test proves nothing.")
+	TEST_ASSERT_EQUAL(brain.pick_foe(), rival, "The wizard went for a bystander before the rival wizard.")
+	brain.run_mouth()
+	TEST_ASSERT(WEAKREF(rival) in brain.called_out_rivals, "The wizard did not call out its rival.")
+
+/// Against antimagic, a wizard with nothing but spells backs off and picks on someone else
+/datum/unit_test/amas_pve_wizard_antimagic
+
+/datum/unit_test/amas_pve_wizard_antimagic/Run()
+	var/mob/living/carbon/human/pve_wizard/wizard = allocate(/mob/living/carbon/human/pve_wizard, run_loc_floor_bottom_left)
+	var/datum/amas_brain/pve/wizard/brain = GLOB.amas_pve_brains[wizard]
+	brain.paused = TRUE
+	// Take away anything it could fight with besides magic
+	for(var/obj/item/thing in wizard.get_all_contents())
+		if(isgun(thing) || brain.weapon_force(thing) >= AMAS_PVE_WIZARD_GOOD_WEAPON_FORCE)
+			qdel(thing)
+	TEST_ASSERT(!brain.can_fight_without_magic(), "The wizard still has a weapon after the test took them away.")
+	var/mob/living/carbon/human/consistent/chaplain = allocate(/mob/living/carbon/human/consistent, locate(wizard.x + 2, wizard.y, wizard.z))
+	var/obj/item/nullrod/rod = allocate(/obj/item/nullrod)
+	chaplain.put_in_active_hand(rod)
+	TEST_ASSERT(brain.blocks_magic(chaplain), "A null rod does not count as antimagic.")
+	brain.mark_foe(chaplain)
+	TEST_ASSERT_NULL(brain.pick_foe(), "The wizard picks a fight with a null rod and nothing but spells.")
+	brain.attack_foe(chaplain)
+	TEST_ASSERT(brain.avoiding(chaplain), "The wizard did not back off from the null rod.")
+	TEST_ASSERT(!brain.has_ranged_attack(chaplain), "The wizard thinks its spells reach through a null rod.")
+
+/// With nobody to hurt, the wizard wrecks something for fun
+/datum/unit_test/amas_pve_wizard_vandalism
+
+/datum/unit_test/amas_pve_wizard_vandalism/Run()
+	var/mob/living/carbon/human/pve_wizard/wizard = allocate(/mob/living/carbon/human/pve_wizard, run_loc_floor_bottom_left)
+	var/datum/amas_brain/pve/wizard/brain = GLOB.amas_pve_brains[wizard]
+	brain.paused = TRUE
+	var/obj/machinery/vending/snack/machine = allocate(/obj/machinery/vending/snack, locate(wizard.x + 1, wizard.y, wizard.z))
+	brain.next_vandal_at = 0
+	var/datum/amas_task/wizard_vandalize/vandalize = new(brain)
+	TEST_ASSERT(vandalize.pick_target(), "The wizard found nothing to wreck next to a vending machine.")
+	TEST_ASSERT_EQUAL(vandalize.target, machine, "The wizard went to wreck something else.")
+	var/integrity_before = machine.get_integrity()
+	vandalize.do_job(wizard)
+	TEST_ASSERT(QDELETED(machine) || machine.get_integrity() < integrity_before, "The wizard did not damage the vending machine.")
+	TEST_ASSERT(brain.next_vandal_at > world.time, "The wizard keeps no gap between bouts of vandalism.")
+	qdel(vandalize)

@@ -1193,6 +1193,15 @@
 #define AMAS_PVE_WIZARD_LAST_WORDS_HEALTH 0.1
 /// How long the space wizard event waits for a ghost before the AI wizard comes instead
 #define AMAS_PVE_WIZARD_SIGNUP_TIME (30 SECONDS)
+/// How long the PVE wizard leaves alone someone its magic cannot touch
+#define AMAS_PVE_WIZARD_AVOID_TIME (1 MINUTES)
+/// After wrecking something for fun, the PVE wizard waits a random time in this range before the next
+#define AMAS_PVE_WIZARD_VANDAL_GAP_MIN (2 MINUTES)
+#define AMAS_PVE_WIZARD_VANDAL_GAP_MAX (5 MINUTES)
+/// With nothing worth wrecking in sight, the PVE wizard looks again after this long
+#define AMAS_PVE_WIZARD_VANDAL_RETRY (30 SECONDS)
+/// Damage of the PVE wizard's kick, when it vandalises with no weapon
+#define AMAS_PVE_WIZARD_KICK_DAMAGE 20
 
 // Security and the station's anomaly alerts
 /// How long an anomaly alert at a grand rune keeps officers coming

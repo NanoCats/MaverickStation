@@ -6,7 +6,8 @@
  * Pools: announce (the Wizard Federation's warning before he comes aboard, for every wizard), announce_centcom (the rare
  * Central Command version that replaces it), arrival, cast (any attack spell, plus fake spell names), cast_fireball and
  * cast_lightning (just those spells, on top of cast), taunt (in a fight and now and then out of one), officer (security
- * comes at him), hurt, last_words, and the small ones: excuse_me, flee, rune, ritual, lost.
+ * comes at him), rival (another wizard), antimagic (magic stops working on or for him), hurt, last_words, and the
+ * small ones: excuse_me, flee, rune, ritual, lost.
  */
 GLOBAL_LIST_INIT(amas_pve_wizard_lines, list(
 	"announce" = list(
@@ -87,6 +88,26 @@ GLOBAL_LIST_INIT(amas_pve_wizard_lines, list(
 	),
 	"officer" = list(
 		"Oh no! A man with a stun baton! My one weakness, allegedly!",
+	),
+	// Raging Mages: another wizard is spotted
+	"rival" = list(
+		"I'M THE ONE WHO CASTS MAGIC AROUND HERE BUSTER",
+		"THIS STATION IS MINE, ASSHOLE!",
+		"I CAST BETTER SPELLS THAN YOU!",
+		"YOUR SCHOOL OF MAGIC IS A DIPLOMA MILL!",
+		"I CHALLENGE YOU TO UNREASONABLE WIZARD VIOLENCE!",
+		"Oh, hi Mark",
+	),
+	// A null rod, an iconoclast slug or any other antimagic, on them or in him
+	"antimagic" = list(
+		"WHO THE FUCK TURNED OFF MY WIZARD?",
+		"OH, YOU CHEAP MUNDANE BITCH!",
+		"MY WIZARDRY! MY FUCKING WIZARDRY!",
+		"THAT'S A PROHIBITED ANTIMAGICAL MUNITION!",
+		"YOU FIGHT LIKE A YOU'RE AFRAID OF MAGIC!",
+		"I DID NOT CONSENT TO BECOMING A REGULAR GUY!",
+		"TACTICAL WIZARD WITHDRAWAL!",
+		"THIS IS EXACTLY WHY I HATE TECHNOLOGY!",
 	),
 	"hurt" = list(
 		"OW! YOU FUCK!",
