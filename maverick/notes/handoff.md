@@ -14,6 +14,14 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-29 claude/amas-wizard (#181) | Snapshots 113 to 122, AI wizard: varied spells, Aeri's voice, Raging Mages, antimagic, safe blinks
+Done: The AI wizard rolls its own loadout from the whole spellbook (pool in pve/wizard_spells.dm): Knock, two ways to hurt people, usually a way out, 40% a Ritual (Summon Events, Guns or Magic) cast 2 to 6 minutes after it comes aboard, the rest on anything in the pool, staffs, wands, Mjolnir and perks included. attack_foe picks among every attack that fits at random, weighted. Blink and Teleport land only on safe ground, Blink waits 8 to 15 s between casts, and a wizard out in space blinks, teleports or jaunts back. Wizard lines are Aeri's, in pve/wizard_lines.dm (one list per moment, add lines freely). The Wizard Federation announces every AI wizard 20 s before it leaves the den (10% Central Command version); player wizards get a one-use "Federation Announcement" button. The event waits 30 s for a ghost even when none is online. Raging Mages (pve/wizard_doctrine.dm): rival wizards, players too, are foes and come second after whoever attacks it. Against antimagic (null rod, iconoclast slug) it uses a real melee weapon or a plain gun, else backs off for a minute. With nobody to hurt it vandalises vending machines, arcades, plants and sinks away from space. PVE antagonists no longer go to Robotics or say crew lines. AI antagonists show under "AI antagonists" in Orbit. The Cube's static type lint warning on playtest got a type annotation in snapshot 121.
+Checked: DreamChecker clean. 18 wizard unit tests, all green with the full CI suite on snapshot 122.
+Not checked: A live round with each spell. The LINDA runtime is fixed on the AMAS playable thread's branch, not here.
+Decisions: Left out of the pool: staff of change and summon ghosts (disabled on Maverick), apprentice, guardian, demons, mind swap, rod form, lichdom, Tesla blast, enchanted armour, soulstones. A few small line pools (excuse_me, flee, rune, ritual, lost) are Claude's, in Aeri's voice.
+Waiting on: Aeri's playtest.
+Next: none.
+
 ## 2026-12-29 playtest | Snapshot 106, die of fate, clown crate and Random Chimp Event (#184)
 Done: Every die of fate rolls one 20-face table (TG's, in modular_~maverick/code/game/objects/items/dice_of_fate.dm). 1 is Bubber's smite roulette, 4 locks gear in a clown crate, 5 runs the new Random Chimp Event, 6 slowness lasts 10 minutes. Bubber's wizardly die keeps its own 20. Clown crate from Aeri's sprites replaces the wooden toy box and carries the Standard Costume Crate.
 Checked: DreamChecker clean, include and grep checks passed. New die_of_fate unit test. No local BYOND in that session, so CI is the compile.
