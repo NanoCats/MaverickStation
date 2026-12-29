@@ -180,3 +180,152 @@
 	qdel(again)
 	for(var/obj/item/thing in middle)
 		TEST_ASSERT(!istype(thing, /obj/item/gun/magic) && !istype(thing, /obj/item/mjollnir), "The wizard dropped [thing] during the test.")
+
+/// Snapshot 128: a medic reported the wizard and walked up to treat it the next second. Known attackers get no care until secured.
+/datum/unit_test/amas_medic_withholds_care
+
+/datum/unit_test/amas_medic_withholds_care/Run()
+	var/datum/job/doctor_job = SSjob.get_job_type(/datum/job/doctor)
+	var/mob/living/carbon/human/doctor = SSamas.hire_automaton(doctor_job, run_loc_floor_bottom_left)
+	TEST_ASSERT_NOTNULL(doctor, "No doctor automaton was hired.")
+	var/datum/amas_brain/medic = SSamas.brain_of(doctor)
+	medic.paused = TRUE
+	var/mob/living/carbon/human/consistent/patient = allocate(/mob/living/carbon/human/consistent, run_loc_floor_top_right)
+	TEST_ASSERT(!medic.care_withheld_from(patient), "The medic keeps its care from an ordinary patient.")
+	TEST_ASSERT(patient in medic.medical_candidates(list(patient), TRUE), "The medic does not consider an ordinary patient in sight.")
+
+	medic.hostile_until[WEAKREF(patient)] = world.time + 1 MINUTES
+	TEST_ASSERT(medic.care_withheld_from(patient), "The medic would treat someone it turned hostile to.")
+	TEST_ASSERT(!(patient in medic.medical_candidates(list(patient), TRUE)), "The medic still picks a known attacker as a patient.")
+
+	var/obj/item/restraints/handcuffs/cuffs = allocate(/obj/item/restraints/handcuffs, patient)
+	patient.set_handcuffed(cuffs)
+	TEST_ASSERT(!medic.care_withheld_from(patient), "The medic keeps its care from an attacker who is cuffed.")
+	patient.set_handcuffed(null)
+	qdel(doctor)
+
+/// Sentenced prisoners go to the prisoner side of the permanent brig, never the visitation room that opens onto the hall
+/datum/unit_test/amas_permabrig_not_visitation
+
+/datum/unit_test/amas_permabrig_not_visitation/Run()
+	for(var/i in 1 to 20)
+		var/turf/spot = amas_permabrig_turf()
+		if(isnull(spot))
+			return
+		TEST_ASSERT(!istype(get_area(spot), /area/station/security/prison/visit), "A prisoner was sent to the visitation room at [AREACOORD(spot)].")
+
+/// The wizard's kit: no spare parts as weapons, and no Four Hands, which it cannot use
+/datum/unit_test/amas_pve_wizard_kit_choices
+
+/datum/unit_test/amas_pve_wizard_kit_choices/Run()
+	TEST_ASSERT(!(/datum/spellbook_entry/perks/fourhands in amas_pve_wizard_spell_pool()), "The AI wizard can still buy Four Hands.")
+	var/turf/middle = locate(run_loc_floor_bottom_left.x + 2, run_loc_floor_bottom_left.y + 2, run_loc_floor_bottom_left.z)
+	var/mob/living/carbon/human/pve_wizard/wizard = allocate(/mob/living/carbon/human/pve_wizard, middle)
+	var/datum/amas_brain/pve/wizard/brain = GLOB.amas_pve_brains[wizard]
+	brain.paused = TRUE
+	var/obj/item/stock_parts/power_store/cell/cell = allocate(/obj/item/stock_parts/power_store/cell)
+	cell.forceMove(wizard)
+	TEST_ASSERT(!brain.can_swing(cell), "The wizard counts a power cell as a weapon.")
+	TEST_ASSERT(brain.melee_weapon() != cell, "The wizard reaches for a power cell to fight with.")
+	var/obj/item/knife/kitchen/knife = allocate(/obj/item/knife/kitchen)
+	knife.forceMove(wizard)
+	TEST_ASSERT(brain.can_swing(knife), "The wizard does not count a knife it carries as a weapon.")
+	var/obj/item/storage/box/box = allocate(/obj/item/storage/box)
+	box.forceMove(wizard)
+	var/obj/item/knife/kitchen/boxed = allocate(/obj/item/knife/kitchen)
+	var/obj/item/storage/box/inner = allocate(/obj/item/storage/box)
+	inner.forceMove(box)
+	boxed.forceMove(inner)
+	TEST_ASSERT(!brain.can_swing(boxed), "The wizard counts a knife in a box inside a box as within reach.")
+
+/// An NPC wizard that got away hurt heals while nobody alive sees it and it is out of the fight, and never comes back from death
+/datum/unit_test/amas_pve_offscreen_recovery
+
+/datum/unit_test/amas_pve_offscreen_recovery/Run()
+	var/turf/middle = locate(run_loc_floor_bottom_left.x + 2, run_loc_floor_bottom_left.y + 2, run_loc_floor_bottom_left.z)
+	var/mob/living/carbon/human/pve_wizard/wizard = allocate(/mob/living/carbon/human/pve_wizard, middle)
+	var/datum/amas_brain/pve/wizard/brain = GLOB.amas_pve_brains[wizard]
+	STOP_PROCESSING(SSprocessing, brain)
+	TEST_ASSERT(brain.offscreen_recovery, "The NPC wizard does not recover offscreen.")
+	var/datum/amas_brain/pve/lone_operative/operative_type = /datum/amas_brain/pve/lone_operative
+	TEST_ASSERT(!initial(operative_type.offscreen_recovery), "Offscreen recovery is on for the lone operative, which has not opted in.")
+
+	wizard.apply_damage(60, BRUTE, BODY_ZONE_CHEST)
+	var/obj/item/bodypart/arm = wizard.get_bodypart(BODY_ZONE_L_ARM)
+	arm.force_wound_upwards(/datum/wound/blunt/bone/moderate)
+	TEST_ASSERT(length(wizard.all_wounds), "The test could not break the wizard's arm.")
+
+	// Just hit: nothing yet
+	var/health_before = wizard.health
+	brain.recover_offscreen(10)
+	TEST_ASSERT_EQUAL(wizard.health, health_before, "The wizard healed right after taking damage.")
+
+	// Long enough after the damage: it heals
+	brain.last_damaged_at = world.time - AMAS_PVE_RECOVERY_DELAY - 1
+	brain.recover_offscreen(10)
+	TEST_ASSERT(wizard.health > health_before, "The wizard did not heal out of sight and out of the fight.")
+	TEST_ASSERT(length(wizard.all_wounds), "The wizard's arm healed before it had been unseen long enough.")
+
+	// Long enough unseen: wounds close
+	brain.next_injury_mend_at = world.time
+	brain.recover_offscreen(1)
+	TEST_ASSERT(!length(wizard.all_wounds), "The wizard's broken arm never healed while it hid.")
+
+	// A foe in sight stops it
+	var/mob/living/carbon/human/consistent/hunter = allocate(/mob/living/carbon/human/consistent, run_loc_floor_top_right)
+	brain.mark_foe(hunter)
+	wizard.apply_damage(30, BRUTE, BODY_ZONE_CHEST)
+	brain.last_damaged_at = world.time - AMAS_PVE_RECOVERY_DELAY - 1
+	health_before = wizard.health
+	brain.recover_offscreen(10)
+	TEST_ASSERT_EQUAL(wizard.health, health_before, "The wizard healed with a foe looking right at it.")
+	qdel(hunter)
+
+	// The dead stay dead
+	wizard.death()
+	health_before = wizard.health
+	brain.last_damaged_at = world.time - AMAS_PVE_RECOVERY_DELAY - 1
+	brain.recover_offscreen(10)
+	TEST_ASSERT_EQUAL(wizard.stat, DEAD, "Offscreen recovery brought a dead wizard back.")
+	TEST_ASSERT_EQUAL(wizard.health, health_before, "Offscreen recovery healed a dead wizard.")
+
+/**
+ * Codex's question from the XR-0 playtest: does an iconoclast slug lodge in a carbon and in the NPC wizard, and does the
+ * suppression last while it stays in? A real shot at each.
+ */
+/datum/unit_test/amas_iconoclast_embeds
+
+/datum/unit_test/amas_iconoclast_embeds/Run()
+	var/mob/living/carbon/human/consistent/shooter = allocate(/mob/living/carbon/human/consistent, run_loc_floor_bottom_left)
+	var/mob/living/carbon/human/consistent/control = allocate(/mob/living/carbon/human/consistent, run_loc_floor_top_right)
+	check_lodges(shooter, control, "an unarmoured person")
+	qdel(control)
+	var/mob/living/carbon/human/pve_wizard/wizard = allocate(/mob/living/carbon/human/pve_wizard, run_loc_floor_top_right)
+	var/datum/amas_brain/pve/wizard/brain = GLOB.amas_pve_brains[wizard]
+	brain.paused = TRUE
+	check_lodges(shooter, wizard, "the NPC wizard")
+	TEST_ASSERT(brain.silenced(), "The NPC wizard's magic is not suppressed with an iconoclast slug in it.")
+
+/datum/unit_test/amas_iconoclast_embeds/proc/check_lodges(mob/living/shooter, mob/living/carbon/human/victim, who)
+	var/obj/projectile/bullet/railgun/iconoclast/slug = new(get_turf(shooter))
+	slug.aim_projectile(victim, shooter)
+	slug.fire(get_angle(shooter, victim), victim)
+	var/obj/item/shrapnel/bullet/iconoclast/lodged = locate() in victim.get_all_contents()
+	TEST_ASSERT_NOTNULL(lodged, "An iconoclast slug did not lodge in [who].")
+	TEST_ASSERT(iconoclast_lodged_in(victim), "The iconoclast slug in [who] is not in a limb.")
+	TEST_ASSERT(victim.has_status_effect(/datum/status_effect/iconoclast), "[capitalize(who)] has an iconoclast slug in them and no suppression.")
+
+/// Snapshot 128: after an admin let go of the NPC wizard, it stayed see-through with the SSD sign over it
+/datum/unit_test/amas_driven_body_logout
+
+/datum/unit_test/amas_driven_body_logout/Run()
+	var/turf/middle = locate(run_loc_floor_bottom_left.x + 2, run_loc_floor_bottom_left.y + 2, run_loc_floor_bottom_left.z)
+	var/mob/living/carbon/human/pve_wizard/wizard = allocate(/mob/living/carbon/human/pve_wizard, middle)
+	var/datum/amas_brain/pve/wizard/brain = GLOB.amas_pve_brains[wizard]
+	brain.paused = TRUE
+	wizard.Logout()
+	TEST_ASSERT_EQUAL(wizard.alpha, 255, "The NPC wizard turned see-through when a player left it.")
+	TEST_ASSERT(!wizard.ssd_indicator, "The NPC wizard got the SSD sign when a player left it.")
+	var/mob/living/carbon/human/consistent/player_body = allocate(/mob/living/carbon/human/consistent, run_loc_floor_top_right)
+	player_body.Logout()
+	TEST_ASSERT(player_body.ssd_indicator, "A player's body lost its SSD sign.")

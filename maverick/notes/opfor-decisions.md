@@ -46,9 +46,14 @@ Decisions each side answers its own way:
 - Being attacked (`handle_attack`): crew weighs grievances and reports; OPFOR marks a foe.
 - Dying (`on_own_death`): crew reports who did it; the wizard says its last words.
 - Who counts as its side (`on_our_side`): crew means AMAS units; OPFOR means its own faction.
+- Whether someone it runs from is still a danger (`still_threatened_by`): crew uses hostility and wildlife; OPFOR uses its foes, and the wizard also whoever it is avoiding.
+- Who gets care (`care_withheld_from`): a crew medic holds back from someone it turned hostile to, a visible threat or anyone at `AMAS_CARE_WITHHELD_STARS` stars, until they are cuffed or in the brig.
+
+Opposing force only, opt-in per type:
+- Offscreen recovery (`antagonists/pve/offscreen_recovery.dm`, `offscreen_recovery`): heals while no living player sees it and it is out of the fight. On for the wizard only.
 
 ## Not built yet
 
-- Treatment: no unit seeks treatment for itself today. When an NPC antagonist gets a squad medic or self-healing, add an OPFOR hook for it. Medbay stays crew-only.
+- Treatment: offscreen recovery is the first OPFOR self-healing. A squad medic for NPC antagonists would be an OPFOR hook. Medbay stays crew-only.
 - Escape: no NPC antagonist wants the crew's shuttle yet. A subtype that does returns `AMAS_EVAC_SEAT` from `evac_role()`.
 - PR #198 (Wirepriest) hooks `/datum/amas_brain/check_urgent()` for wireweed reports. Once this lands it must use `check_crew_urgent()`. A patch is in the project files under `maverick/patches/amas-wireweed/`.

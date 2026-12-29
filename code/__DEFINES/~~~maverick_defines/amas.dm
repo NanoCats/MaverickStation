@@ -1093,6 +1093,9 @@
 /// Living players and AMAS units needed before the nuclear disk can count as unsecured
 #define MAVERICK_NUKE_DISK_MIN_POP 10
 
+/// Stars at which a medic keeps its care from someone until they are secured
+#define AMAS_CARE_WITHHELD_STARS 3
+
 // Allegiance: whose side a brain decides for. See amas/allegiance.dm.
 /// The station's crew: AMAS staff, relief teams and MaxTac
 #define AMAS_SIDE_CREW "crew"
@@ -1207,6 +1210,18 @@
 #define AMAS_PVE_WIZARD_SIGNUP_TIME (30 SECONDS)
 /// How long the PVE wizard leaves alone someone its magic cannot touch
 #define AMAS_PVE_WIZARD_AVOID_TIME (1 MINUTES)
+/// Offscreen recovery (antagonists/pve/offscreen_recovery.dm): how long after the last damage an unseen NPC antagonist starts to heal
+#define AMAS_PVE_RECOVERY_DELAY (45 SECONDS)
+/// Share of its health it heals each second while recovering
+#define AMAS_PVE_RECOVERY_RATE 0.01
+/// How long it has to stay unseen and out of the fight before wounds start closing
+#define AMAS_PVE_RECOVERY_INJURY_DELAY (90 SECONDS)
+/// Time between closing one wound and the next
+#define AMAS_PVE_RECOVERY_WOUND_GAP (10 SECONDS)
+/// Blood it gets back each second once wounds start closing
+#define AMAS_PVE_RECOVERY_BLOOD 2
+/// How long the AI wizard waits before trying to back off again after a try
+#define AMAS_PVE_WIZARD_DISENGAGE_GAP (3 SECONDS)
 /// After wrecking something for fun, the PVE wizard waits a random time in this range before the next
 #define AMAS_PVE_WIZARD_VANDAL_GAP_MIN (2 MINUTES)
 #define AMAS_PVE_WIZARD_VANDAL_GAP_MAX (5 MINUTES)

@@ -842,6 +842,8 @@
 		var/secondary = isnull(person.mind) && !(person in SSamas.automatons)
 		if(secondary != sensor_only)
 			continue
+		if(person.stat != DEAD && care_withheld_from(person))
+			continue
 		if(!secondary)
 			if(can_locate(person))
 				result += person
@@ -852,6 +854,24 @@
 		else if(amas_has_crew_monitor(src) && amas_sensors_show_location(person, body))
 			result += person
 	return result
+
+/**
+ * Whether we keep our care from someone we know to be an active attacker: someone we turned hostile to, someone who
+ * visibly is a threat (wizard robes, an operative's suit), or someone wanted for violence. Once they are secured, cuffed
+ * or in the brig, they get treated like anyone. Snapshot 128: a medic reported the wizard and walked up to treat it the
+ * next second, and was beaten to death.
+ */
+/datum/amas_brain/proc/care_withheld_from(mob/living/carbon/human/patient)
+	if(amas_in_custody(patient))
+		return FALSE
+	return is_hostile_to(patient) || !isnull(amas_threat_on(patient)) || SSamas.stars_on(patient) >= AMAS_CARE_WITHHELD_STARS
+
+/// Whether someone is secured: cuffed, or held in the permanent brig, a holding cell, interrogation or execution
+/proc/amas_in_custody(mob/living/person)
+	var/mob/living/carbon/held = person
+	if(istype(held) && held.handcuffed)
+		return TRUE
+	return is_type_in_list(get_area(person), list(/area/station/security/prison, /area/station/security/holding_cell, /area/station/security/interrogation, /area/station/security/execution))
 
 /// Do this once, after patients. Do not undo a player's later decision to move a chest.
 /datum/controller/subsystem/amas

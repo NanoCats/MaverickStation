@@ -57,7 +57,8 @@
 		/datum/spellbook_entry/spacetime_dist = list(AMAS_WIZ_SUPPORT, 3),
 		/datum/spellbook_entry/scream_for_me = list(AMAS_WIZ_SUPPORT, 3),
 		/datum/spellbook_entry/duffelbag = list(AMAS_WIZ_SUPPORT, 3),
-		/datum/spellbook_entry/perks/fourhands = list(AMAS_WIZ_SUPPORT, 2),
+		// Four Hands is left out: the AI wizard carries at most AMAS_WIZ_MAX_ITEMS items and has no use for the extra
+		// hands. Put it back once it can fill them on purpose.
 		/datum/spellbook_entry/perks/magnetism = list(AMAS_WIZ_SUPPORT, 3),
 		/datum/spellbook_entry/perks/slime_friends = list(AMAS_WIZ_SUPPORT, 2),
 		/datum/spellbook_entry/perks/transparence = list(AMAS_WIZ_SUPPORT, 2),

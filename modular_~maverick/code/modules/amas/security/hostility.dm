@@ -518,7 +518,11 @@
 
 /datum/amas_task/flee/still_needed()
 	var/mob/living/threat = threat_ref?.resolve()
-	return !QDELETED(target) && threat && threat.stat != DEAD && (brain.is_hostile_to(threat) || amas_is_dangerous_wildlife(threat)) && !brain.body.Adjacent(target)
+	return !QDELETED(target) && threat && threat.stat != DEAD && brain.still_threatened_by(threat) && !brain.body.Adjacent(target)
+
+/// Whether someone we are running from is still a danger to us. The crew goes by who turned hostile and loose wildlife.
+/datum/amas_brain/proc/still_threatened_by(mob/living/threat)
+	return is_hostile_to(threat) || amas_is_dangerous_wildlife(threat)
 
 /datum/amas_task/flee/describe()
 	var/mob/living/threat = threat_ref?.resolve()

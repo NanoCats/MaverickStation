@@ -96,6 +96,10 @@
 		return
 	foes[WEAKREF(foe)] = world.time + duration
 
+/// An NPC antagonist runs from its own foes. They are kept in foes, not in the crew's hostility list.
+/datum/amas_brain/pve/still_threatened_by(mob/living/threat)
+	return is_foe(threat)
+
 /// Whether this person is one to fight right now
 /datum/amas_brain/pve/proc/is_foe(mob/living/person)
 	if(QDELETED(person) || person == body || person.stat == DEAD || is_ally(person))
@@ -247,11 +251,23 @@
 /datum/amas_brain/pve/proc/melee_weapon()
 	var/obj/item/best
 	for(var/obj/item/thing in body.get_all_contents())
-		if(thing.force < AMAS_FIGHT_BACK_MIN_FORCE || isgun(thing) || (thing.item_flags & ABSTRACT))
+		if(thing.force < AMAS_FIGHT_BACK_MIN_FORCE || !can_swing(thing))
 			continue
 		if(isnull(best) || thing.force > best.force)
 			best = thing
 	return best
+
+/**
+ * Whether we could pick this up and swing it: something on us or in a bag we carry, not a part inside another item, and
+ * not a gun or a spare part. Snapshot 128: a wizard beat a medic to death with a power cell from deep in its kit.
+ */
+/datum/amas_brain/pve/proc/can_swing(obj/item/thing)
+	if(isgun(thing) || (thing.item_flags & ABSTRACT) || istype(thing, /obj/item/stock_parts) || istype(thing, /obj/item/melee/touch_attack))
+		return FALSE
+	if(thing.loc == body)
+		return TRUE
+	var/obj/item/holder = thing.loc
+	return istype(holder) && holder.atom_storage && holder.loc == body
 
 /// Every PVE brain by its body, so faction checks need not go through the AMAS rosters
 GLOBAL_LIST_EMPTY(amas_pve_brains)

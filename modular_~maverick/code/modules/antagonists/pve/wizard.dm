@@ -77,6 +77,8 @@
 	var/next_vandal_at = 0
 	/// Whether our magic was suppressed last time we looked, so we complain once when it goes
 	var/was_silenced = FALSE
+	/// world.time we may try to back off again after a try, so a failed escape is not retried every tick
+	var/next_disengage_at = 0
 	/// Whether the Wizard Federation has announced us
 	var/announced = FALSE
 	/// Whether we have said our last words
@@ -399,15 +401,13 @@
 		return
 	bark("cast")
 
-/// Anyone hitting us gets an earful, now and then
+/// Anyone hitting us gets an earful, now and then, within the same gap as every other line
 /datum/amas_brain/pve/wizard/handle_attack(mob/living/offender, attack_flags)
 	. = ..()
 	if(world.time < next_hurt_at || body.stat == DEAD || !prob(AMAS_PVE_WIZARD_HURT_BARK_CHANCE))
 		return
 	next_hurt_at = world.time + AMAS_PVE_WIZARD_HURT_GAP
-	var/line = amas_line("hurt")
-	if(length(line))
-		body.say(line, forced = "AMAS PVE wizard")
+	bark("hurt")
 
 /// Mocks each officer who comes at us, once; taunts whoever is around now and then; and says our last words near the end
 /datum/amas_brain/pve/wizard/proc/run_mouth()
@@ -736,14 +736,16 @@
 	if(gun && distance > 1 && amas_clear_shot(body, foe) && take_in_hand(gun))
 		return shoot_with(gun, foe, "(PVE [name])")
 	var/obj/item/weapon = melee_weapon()
+	var/good_weapon = weapon && weapon_force(weapon) >= AMAS_PVE_WIZARD_GOOD_WEAPON_FORCE
+	// Up close, a hulk's fists or a real weapon. Anything weaker waits until we have tried to make some space.
 	if(body.Adjacent(foe))
 		if(is_hulk())
 			return attack_when_ready(foe, CALLBACK(src, PROC_REF(punch_now), WEAKREF(foe)))
-		if(weapon && take_in_hand(weapon))
+		if(good_weapon && take_in_hand(weapon))
 			wield(weapon)
 			return hit_with(weapon, foe, "(PVE [name])")
 	// Nothing ready and they are closing in: blink away, or back off a step. A wizard with a real weapon stands its ground.
-	if(distance <= 2 && !is_hulk() && (isnull(weapon) || weapon_force(weapon) < AMAS_PVE_WIZARD_GOOD_WEAPON_FORCE))
+	if(distance <= 2 && !is_hulk() && !good_weapon)
 		if(blink_away(foe))
 			return TRUE
 		var/turf/back = get_step_away(body, foe)
@@ -763,7 +765,7 @@
 	var/obj/item/best
 	var/best_force = AMAS_FIGHT_BACK_MIN_FORCE - 1
 	for(var/obj/item/thing in body.get_all_contents())
-		if(isgun(thing) || (thing.item_flags & ABSTRACT) || istype(thing, /obj/item/melee/touch_attack))
+		if(!can_swing(thing))
 			continue
 		var/force = weapon_force(thing)
 		if(force > best_force)

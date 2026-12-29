@@ -285,9 +285,27 @@
 	TEST_ASSERT(brain.blocks_magic(chaplain), "A null rod does not count as antimagic.")
 	brain.mark_foe(chaplain)
 	TEST_ASSERT_NULL(brain.pick_foe(), "The wizard picks a fight with a null rod and nothing but spells.")
+	// On foot, so the test can watch it go: no blink
+	brain.next_blink_at = world.time + 10 MINUTES
 	brain.attack_foe(chaplain)
 	TEST_ASSERT(brain.avoiding(chaplain), "The wizard did not back off from the null rod.")
 	TEST_ASSERT(!brain.has_ranged_attack(chaplain), "The wizard thinks its spells reach through a null rod.")
+
+	// Snapshot 128: the escape ended the tick it started and began again 43 times, with a line each time
+	var/datum/amas_task/flee/flee = brain.current_task
+	TEST_ASSERT(istype(flee), "The wizard backing off is not running away (task: [brain.current_task?.type]).")
+	TEST_ASSERT(flee.still_needed(), "The wizard's escape from the null rod ends as soon as it starts.")
+	var/spoke_until = brain.next_bark_at
+	TEST_ASSERT(brain.disengage(chaplain), "Asked again, the wizard does not keep running.")
+	TEST_ASSERT_EQUAL(brain.current_task, flee, "Asked again, the wizard started a new escape instead of keeping the one it had.")
+	var/start_distance = get_dist(wizard, chaplain)
+	var/waited = 0
+	while(get_dist(wizard, chaplain) <= start_distance && waited++ < 50)
+		if(brain.current_task == flee)
+			brain.think()
+		sleep(2)
+	TEST_ASSERT(get_dist(wizard, chaplain) > start_distance, "The wizard got no further from the null rod (still [get_dist(wizard, chaplain)] tiles, task [brain.current_task?.type]).")
+	TEST_ASSERT_EQUAL(brain.next_bark_at, spoke_until, "The wizard spoke again while it kept backing off.")
 
 /// With nobody to hurt, the wizard wrecks something for fun
 /datum/unit_test/amas_pve_wizard_vandalism
