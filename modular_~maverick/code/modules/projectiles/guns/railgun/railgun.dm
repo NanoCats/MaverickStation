@@ -4,7 +4,7 @@
 
 /obj/item/gun/ballistic/automatic/railgun
 	name = "FLUX Linear"
-	desc = "A heavy commercial railgun from Flux Arms Division, with two exposed rails. It throws one 20mm tungsten slug at a time, and every shot needs a fresh power cartridge."
+	desc = "A high-powered, cartridge-fed railgun, perfect for those seeking a more unusual yet exceptionally lethal weapon who also possess a frankly irresponsible amount of disposable income. All you need to know is: magnets, and it does horrible things to whatever it's pointed at."
 	// The compile time icon is the art at the default colours, so the spawn menu shows what spawns.
 	icon = 'modular_~maverick/icons/obj/weapons/guns/railgun_preview.dmi'
 	icon_state = "railgun"
