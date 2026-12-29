@@ -12,10 +12,13 @@
 	TEST_ASSERT(brain.wears_garb(), "The wizard does not wear its hat and robe, so its robed spells would not work.")
 	TEST_ASSERT_NOTNULL(brain.ritual(), "The wizard has no Grand Ritual.")
 	TEST_ASSERT_NOTNULL(brain.known_spell(/datum/action/cooldown/spell/aoe/knock), "The wizard did not learn Knock, so it cannot open doors.")
-	TEST_ASSERT_NOTNULL(brain.known_spell(/datum/action/cooldown/spell/pointed/projectile/fireball), "The wizard did not learn Fireball.")
 	var/obj/item/spellbook/book = locate() in wizard.get_all_contents()
 	TEST_ASSERT_NOTNULL(book, "The wizard has no spellbook.")
-	TEST_ASSERT_EQUAL(book.uses, 0, "The wizard left points unspent on the [brain.loadout] loadout.")
+	var/saved = 0
+	for(var/ritual_type in brain.pending_rituals)
+		var/datum/spellbook_entry/ritual_entry = amas_spellbook_entry(book, ritual_type)
+		saved += ritual_entry.cost
+	TEST_ASSERT(book.uses <= saved + 1, "The wizard left [book.uses - saved] points unspent on [brain.loadout].")
 	TEST_ASSERT(brain.spell_ready(/datum/action/cooldown/spell/aoe/knock), "Knock does not pass its own checks on a robed wizard.")
 
 	// AMAS security knows it on sight
@@ -34,18 +37,37 @@
 	TEST_ASSERT_EQUAL(wizard.wear_suit, robe, "The wizard did not put its robe back on.")
 	qdel(regear)
 
-/// Every AI loadout spends exactly the spellbook's ten points and includes Knock
+/// Every entry in the AI wizard's pool is a real spellbook entry, and rolled loadouts vary and always fight
 /datum/unit_test/amas_pve_wizard_loadouts
 
 /datum/unit_test/amas_pve_wizard_loadouts/Run()
-	var/list/loadouts = amas_pve_wizard_loadouts()
-	for(var/loadout_name in loadouts)
-		var/list/wanted = loadouts[loadout_name]
-		var/total = 0
-		for(var/datum/spellbook_entry/entry_type as anything in wanted)
-			total += initial(entry_type.cost) * wanted[entry_type]
-		TEST_ASSERT_EQUAL(total, 10, "The [loadout_name] loadout does not cost ten points.")
-		TEST_ASSERT(wanted[/datum/spellbook_entry/knock], "The [loadout_name] loadout has no Knock.")
+	var/list/pool = amas_pve_wizard_spell_pool()
+	var/list/seen = list()
+	for(var/i in 1 to 8)
+		var/mob/living/carbon/human/pve_wizard/wizard = allocate(/mob/living/carbon/human/pve_wizard, run_loc_floor_bottom_left)
+		var/datum/amas_brain/pve/wizard/brain = GLOB.amas_pve_brains[wizard]
+		brain.paused = TRUE
+		var/obj/item/spellbook/book = locate() in wizard.get_all_contents()
+		for(var/entry_type in pool)
+			TEST_ASSERT_NOTNULL(amas_spellbook_entry(book, entry_type), "[entry_type] in the AI wizard's pool is not in the spellbook.")
+		TEST_ASSERT_NOTNULL(brain.known_spell(/datum/action/cooldown/spell/aoe/knock), "A rolled loadout has no Knock: [brain.loadout].")
+		var/has_attack = FALSE
+		for(var/datum/action/cooldown/spell/known in wizard.actions)
+			seen[known.type] = TRUE
+		for(var/obj/item/thing in wizard.get_all_contents())
+			if(isgun(thing) || brain.weapon_force(thing) >= AMAS_PVE_WIZARD_GOOD_WEAPON_FORCE)
+				has_attack = TRUE
+		for(var/entry_type in pool)
+			var/list/info = pool[entry_type]
+			var/datum/spellbook_entry/entry = amas_spellbook_entry(book, entry_type)
+			if(info[1] == "attack" && entry.times)
+				has_attack = TRUE
+		TEST_ASSERT(has_attack, "A rolled loadout has no way to hurt anyone: [brain.loadout].")
+		for(var/obj/item/thing in get_turf(wizard))
+			TEST_ASSERT(!istype(thing, /obj/item/gun/magic) && !istype(thing, /obj/item/mjollnir), "The wizard left [thing] on the floor after buying it.")
+		qdel(wizard)
+	// Eight wizards with at most five spells each from dozens: they should not all have learned the same few
+	TEST_ASSERT(length(seen) >= 8, "Eight rolled loadouts only ever learned [length(seen)] spells.")
 
 /// Bystanders are left alone. Officers, attackers and anyone at the rune are in the way.
 /datum/unit_test/amas_pve_wizard_foes

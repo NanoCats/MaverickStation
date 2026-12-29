@@ -1172,6 +1172,11 @@
 #define AMAS_PVE_WIZARD_SAFE_GROUND_RANGE 7
 /// The PVE wizard says at most one battle cry or taunt this often
 #define AMAS_PVE_WIZARD_BARK_GAP (20 SECONDS)
+/// After coming aboard, the PVE wizard casts the Ritual it saved points for after a random time in this range
+#define AMAS_PVE_WIZARD_RITUAL_DELAY_MIN (2 MINUTES)
+#define AMAS_PVE_WIZARD_RITUAL_DELAY_MAX (6 MINUTES)
+/// A melee weapon at least this strong (Mjolnir, a blade) is worth closing in with, rather than backing off
+#define AMAS_PVE_WIZARD_GOOD_WEAPON_FORCE 15
 
 // Security and the station's anomaly alerts
 /// How long an anomaly alert at a grand rune keeps officers coming
