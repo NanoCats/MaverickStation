@@ -378,6 +378,7 @@
 #include "wizard_loadout.dm"
 // MAVERICK EDIT BEGIN - Maverick unit tests
 #include "~maverick\borg_skin_roster.dm"
+#include "~maverick\cigarette_fueltank.dm"
 #include "~maverick\citation_payments.dm"
 #include "~maverick\copy_status.dm"
 #include "~maverick\declutter_quirk_items.dm"
