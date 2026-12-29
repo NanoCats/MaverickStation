@@ -435,7 +435,7 @@
 	var/mob/living/carbon/human/consistent/target = allocate(/mob/living/carbon/human/consistent)
 	var/obj/item/organ/genital/breasts/chest = new
 	chest.Insert(target, FALSE, FALSE)
-	chest.set_size(BIMBO_BREAST_FLOOR_MAX - 1)
+	chest.set_size(LIQUID_LATEX_BREAST_MAX - 1)
 	var/obj/item/organ/genital/penis/existing = new
 	existing.Insert(target, FALSE, FALSE)
 	existing.set_size(11)
@@ -446,7 +446,7 @@
 	coating.update_coverage(5)
 	GLOB.maverick_debug_consent = was_consent
 	TEST_ASSERT_EQUAL(existing.genital_size, 11, "Growth bypassed enlargement consent")
-	TEST_ASSERT_EQUAL(chest.genital_size, BIMBO_BREAST_FLOOR_MAX - 1, "Growth bypassed chest consent")
+	TEST_ASSERT_EQUAL(chest.genital_size, LIQUID_LATEX_BREAST_MAX - 1, "Growth bypassed chest consent")
 	SEND_SIGNAL(target, COMSIG_OOC_ESCAPE)
 	coating = target.AddComponent(/datum/component/rubberization)
 	GLOB.debugging_enabled = TRUE
@@ -455,13 +455,13 @@
 	GLOB.maverick_debug_consent = was_consent
 	GLOB.debugging_enabled = was_debugging
 	TEST_ASSERT_EQUAL(existing.genital_size, 12, "Length cap not respected")
-	TEST_ASSERT_EQUAL(chest.genital_size, BIMBO_BREAST_FLOOR_MAX, "Chest cap not respected")
+	TEST_ASSERT_EQUAL(chest.genital_size, LIQUID_LATEX_BREAST_MAX, "Chest cap not respected")
 	TEST_ASSERT_NULL(target.get_organ_slot(ORGAN_SLOT_TESTICLES), "Created a missing organ")
 	coating.update_coverage(7)
 	existing.set_size(14)
 	SEND_SIGNAL(target, COMSIG_OOC_ESCAPE)
 	TEST_ASSERT(!target.is_blind(), "Safe Word failed during blackout")
-	TEST_ASSERT_EQUAL(chest.genital_size, BIMBO_BREAST_FLOOR_MAX - 1, "Original size not restored")
+	TEST_ASSERT_EQUAL(chest.genital_size, LIQUID_LATEX_BREAST_MAX - 1, "Original size not restored")
 	TEST_ASSERT_EQUAL(existing.genital_size, 14, "Overwrote an independent change")
 
 /datum/unit_test/latex_and_cube_smites/Run()
