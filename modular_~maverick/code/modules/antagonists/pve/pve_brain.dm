@@ -21,6 +21,9 @@
 	var/list/foes = list()
 	/// world.time we next look around for someone to fight
 	var/next_foe_scan = 0
+	/// Our own pool of spoken lines in lines.dm, as the suffix of each key ("excuse_me_wizard"). Null speaks like the crew,
+	/// which suits a changeling in disguise. With a pool set, a key it has no line for says nothing.
+	var/pve_lines
 
 /datum/amas_brain/pve/Destroy()
 	foes = null
@@ -54,6 +57,23 @@
 
 /// Hostiles do not run from a fight to tell security about it
 /datum/amas_brain/pve/check_danger()
+	return
+
+/// Not staff, so nobody in Robotics fixes us. Each antagonist looks after itself in its own way, or fights on.
+/datum/amas_brain/pve/check_repairs()
+	return
+
+/// With our own pool of lines, we say only what it has for the key, and nothing for a crew line it lacks
+/datum/amas_brain/pve/amas_line(key, list/fill, specific)
+	if(isnull(pve_lines))
+		return ..()
+	var/list/pool = GLOB.amas.lines["[key]_[pve_lines]"]
+	if(!length(pool))
+		return ""
+	return amas_fill_line(pick(pool), fill)
+
+/// Called when we pick a fight with a foe, for a battle cry and the like
+/datum/amas_brain/pve/proc/on_engage(mob/living/foe)
 	return
 
 /datum/amas_brain/pve/proc/is_ally(mob/living/other)
@@ -107,6 +127,7 @@
 	fight.target = foe
 	log_activity("Engaging [foe].")
 	give_task(fight)
+	on_engage(foe)
 
 /// Our best gun that can fire, reloading a ballistic one from spare magazines if we have to. Null if none.
 /datum/amas_brain/pve/proc/ready_gun()
