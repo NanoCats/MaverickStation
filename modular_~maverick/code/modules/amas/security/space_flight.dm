@@ -56,18 +56,23 @@
 		return null
 	return locate(/obj/item/mod/module/jetpack) in suit.modules
 
-/// Switches our suit's jetpack on. Returns TRUE once it is running.
+/// Switches our suit's jetpack on. Returns TRUE once it is running. Never sleeps, so path callbacks can ask.
 /datum/amas_brain/proc/start_jetpack()
 	var/obj/item/mod/module/jetpack/jetpack = amas_suit_jetpack(body)
 	if(isnull(jetpack))
 		return FALSE
-	if(jetpack.active)
-		return TRUE
-	return jetpack.activate(body)
+	if(!jetpack.active)
+		INVOKE_ASYNC(jetpack, TYPE_PROC_REF(/obj/item/mod/module, activate), body)
+	return jetpack.active
 
 /// Whether we can fly through open space under our own power right now
 /datum/amas_brain/proc/can_fly()
 	return start_jetpack()
+
+/// Whether a body is flying a running suit jetpack, without switching anything on
+/proc/amas_flying(mob/living/walker)
+	var/obj/item/mod/module/jetpack/jetpack = amas_suit_jetpack(walker)
+	return jetpack?.active
 
 /// Whether a route to the target may cross open space: only if we can fly, and we or the target are out there
 /datum/amas_brain/proc/may_cross_space(atom/target)
