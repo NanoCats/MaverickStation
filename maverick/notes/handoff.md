@@ -14,6 +14,14 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-29 claude/project-thread-pv1ml4 (PR #196) Snapshot 127, Liquid Latex review fixes
+Done: Reviewed Codex's Liquid Latex (snapshots 99 to 117). The latex Safe Word is now a proc verb given only to coated non-human bodies, logged like the human one; the old /mob/living/Initialize override that edited every living mob's verbs is gone. No stamina drain on a dead wearer. Coated layers hide inside Skyrat's kinky sleeping bag like the originals do. Growth caps are latex's own defines (LIQUID_LATEX_*), same values, so latex no longer needs the Bimbo quirk. Opened PR #196 (branch latex-and-cube) with Liquid Latex and The Cube on top of master, labelled Needs Playtest.
+Checked: All latex and Cube unit tests pass in CI, including the new liquid_latex_sleepbag. Full suite on runtimestation_minimal fails only amas_pve_wizard_loadouts, which comes from the wizard work.
+Not checked: Live round with the fixes.
+Decisions: Latex stays unwashable and drinking still coats worn gear (leadership, Dec 29).
+Waiting on: Playtest of PR #196 before merge.
+Next: None.
+
 ## 2026-12-29 claude/project-thread-g8uq73 (CI mirror project/amas-wave-ci) Snapshot 81 notes, second wave
 Done: MULE door rung tries the goal room and the department's delivery areas before any department door (mule_custom_door_drop). Shield satellites pick a tow spot that covers the most uncovered hull, 3+ tiles from any airlock (amas_shield_cover_spot); watched, the engineer throws the satellite along a clear line and switches it on where it lands (shove_out). Miners prefer the legion over its brood; the materials watchdog allows up to 2 more miners while miners are down on a mining level. Engineering deploys flatpacked flatpackers or autolathes (deploy_flatpack, SSamas.flatpacks); storage_autolathe also accepts the engineering techfab in place of the RCF. fit_supply_lane is continuous and moves straight to the next missing piece. Engineers and atmos techs answer vines with lit welders (vine_welder).
 Checked: AMAS, storyteller, smart_reactive and borg skin suites, 358 of 358 on runtimestation_minimal. Delta soak 12: 0 of 33 stuck, 0 runtimes, power 86%.
