@@ -14,6 +14,14 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-29 playtest | Snapshot 106, die of fate, clown crate and Random Chimp Event (#184)
+Done: Every die of fate rolls one 20-face table (TG's, in modular_~maverick/code/game/objects/items/dice_of_fate.dm). 1 is Bubber's smite roulette, 4 locks gear in a clown crate, 5 runs the new Random Chimp Event, 6 slowness lasts 10 minutes. Bubber's wizardly die keeps its own 20. Clown crate from Aeri's sprites replaces the wooden toy box and carries the Standard Costume Crate.
+Checked: DreamChecker clean, include and grep checks passed. New die_of_fate unit test. No local BYOND in that session, so CI is the compile.
+Not checked: A live round.
+Decisions (Aeri): no face may destroy the body, no kink smites on a 1, keep every loot face, creature swarm unchanged.
+Waiting on: Playtest.
+Next: Chimpcon tiers 4 to 1 as their own PR.
+
 ## 2026-12-28 playtest | Snapshot 105, Liquid Latex sound effects
 Done: Cut five mono Vorbis cues from the approved Cooler, Gel Pop and Heavy Glug previews. The original Sound recordings are Cooler and Gel Pop. Heavy Glug mixes both. The old Cold Seal preview is excluded.
 Checked: BYOND 516.1694 compiled with zero errors and four existing warnings. All 18 focused tests passed on runtimestation_minimal. Listened to all five decoded cues. Checked 192 timing simulations, map icons, grep and includes.
