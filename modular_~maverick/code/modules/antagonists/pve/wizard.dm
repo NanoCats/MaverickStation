@@ -30,6 +30,7 @@
 		/datum/amas_task/wizard_finish_off,
 		/datum/amas_task/wizard_invoke_rune,
 		/datum/amas_task/wizard_draw_rune,
+		/datum/amas_task/wizard_vandalize,
 		/datum/amas_task/patrol,
 	)
 	/// What we bought from the spellbook, by name, for logs and admins
@@ -68,6 +69,14 @@
 	var/next_taunt_at = 0
 	/// Officers we already mocked, by weakref
 	var/list/mocked_officers = list()
+	/// Rival wizards we already called out, by weakref
+	var/list/called_out_rivals = list()
+	/// People our magic cannot touch, by weakref, and until when we leave them alone
+	var/list/avoided = list()
+	/// world.time we may wreck something for fun again
+	var/next_vandal_at = 0
+	/// Whether our magic was suppressed last time we looked, so we complain once when it goes
+	var/was_silenced = FALSE
 	/// Whether the Wizard Federation has announced us
 	var/announced = FALSE
 	/// Whether we have said our last words
@@ -82,6 +91,8 @@
 	if(body)
 		UnregisterSignal(body, COMSIG_LIVING_DEATH)
 	mocked_officers = null
+	called_out_rivals = null
+	avoided = null
 	hat_ref = null
 	robe_ref = null
 	rune_spot_ref = null
@@ -226,8 +237,9 @@
 		return
 	if(!ishuman(person) && !iscyborg(person))
 		return FALSE
-	if(IS_WIZARD(person))
-		return FALSE
+	// Raging Mages: any other wizard is a rival for the station
+	if(is_rival(person))
+		return TRUE
 	if(amas_is_officer(person))
 		return TRUE
 	var/obj/effect/grand_rune/rune = current_rune()
@@ -248,11 +260,19 @@
 	for(var/mob/living/person in view(AMAS_WITNESS_RANGE, body))
 		if(!is_foe(person))
 			continue
+		// Someone our magic cannot touch, while we have nothing else to hit them with, we leave alone
+		if(!can_fight_without_magic() && (avoiding(person) || silenced() || blocks_magic(person)))
+			continue
 		var/score = get_dist(body, person)
+		// 1. Whatever threatens our life right now
 		if(attacked_us(person))
-			score -= 20
+			score -= 30
 			if(amas_visibly_armed(person))
 				score -= 10
+		// 2. Rival wizards, players too
+		else if(is_rival(person))
+			score -= 20
+		// 3. Everyone else, officers first
 		else if(amas_is_officer(person))
 			score -= 5
 		if(IS_UNCONSCIOUS_OR_CRIT(person) || HAS_TRAIT(person, TRAIT_INCAPACITATED))
@@ -398,6 +418,21 @@
 	if(!said_last_words && (body.health <= body.maxHealth * AMAS_PVE_WIZARD_LAST_WORDS_HEALTH || body.stat != STABLE))
 		said_last_words = TRUE
 		bark("last_words", force = TRUE)
+		return
+	var/silenced_now = silenced()
+	if(silenced_now && !was_silenced)
+		was_silenced = TRUE
+		bark("antimagic", force = TRUE)
+		return
+	was_silenced = silenced_now
+	for(var/mob/living/rival in view(AMAS_WITNESS_RANGE, body))
+		if(!is_rival(rival))
+			continue
+		var/datum/weakref/rival_ref = WEAKREF(rival)
+		if(rival_ref in called_out_rivals)
+			continue
+		called_out_rivals += rival_ref
+		bark("rival", force = TRUE)
 		return
 	for(var/mob/living/officer in view(AMAS_PVE_WIZARD_OFFICER_RANGE, body))
 		if(officer.stat != STABLE || !amas_is_officer(officer))
@@ -566,6 +601,12 @@
  */
 /datum/amas_brain/pve/wizard/check_urgent()
 	run_mouth()
+	// Magic suppressed and nothing else to fight with: get away from whoever is coming at us
+	if(departed && silenced() && !can_fight_without_magic() && !istype(current_task, /datum/amas_task/flee))
+		var/mob/living/threat = pick_foe_anywhere()
+		if(threat && get_dist(body, threat) <= AMAS_PVE_WIZARD_OFFICER_RANGE)
+			disengage(threat)
+			return
 	if(departed && world.time >= next_spell_check)
 		next_spell_check = world.time + AMAS_PVE_WIZARD_SPELL_CHECK
 		use_defensive_spells()
@@ -653,6 +694,8 @@
 
 /// Whether a foe at this distance is one to throw a spell at from here, rather than walking up to
 /datum/amas_brain/pve/wizard/has_ranged_attack(mob/living/foe)
+	if(silenced() || blocks_magic(foe))
+		return !isnull(mundane_gun())
 	if(is_hulk())
 		return FALSE
 	var/distance = get_dist(body, foe)
@@ -673,6 +716,18 @@
 /datum/amas_brain/pve/wizard/attack_foe(mob/living/foe)
 	body.set_combat_mode(TRUE)
 	var/distance = get_dist(body, foe)
+	// Antimagic on them or in us: a real weapon or a plain gun, or we get out of there
+	if(silenced() || blocks_magic(foe))
+		var/obj/item/gun/plain_gun = mundane_gun()
+		if(plain_gun && distance > 1 && amas_clear_shot(body, foe) && take_in_hand(plain_gun))
+			return shoot_with(plain_gun, foe, "(PVE [name])")
+		var/obj/item/blade = melee_weapon()
+		if(blade && weapon_force(blade) >= AMAS_PVE_WIZARD_GOOD_WEAPON_FORCE)
+			if(!body.Adjacent(foe) || !take_in_hand(blade))
+				return FALSE
+			wield(blade)
+			return hit_with(blade, foe, "(PVE [name])")
+		return disengage(foe)
 	var/list/options = attack_options(foe)
 	while(length(options))
 		var/picked = pick_weight(options)
