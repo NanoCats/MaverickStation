@@ -105,11 +105,18 @@
 	if(!istype(person) || isnull(job?.outfit))
 		return
 	var/datum/outfit/outfit = job.outfit
+	// A slot our MODsuit has a part for is the suit's, even with the part pulled in. Soak 13: atmos techs, whose built-in
+	// suit replaced their shoes, went for new shoes the first time the boots retracted.
+	var/suit_slots = NONE
+	var/obj/item/mod/control/suit = person.back
+	if(istype(suit))
+		for(var/obj/item/part as anything in suit.get_parts())
+			suit_slots |= part.slot_flags
 	var/uniform = initial(outfit.uniform)
-	if(uniform && isnull(person.w_uniform))
+	if(uniform && isnull(person.w_uniform) && !(suit_slots & ITEM_SLOT_ICLOTHING))
 		.["[ITEM_SLOT_ICLOTHING]"] = uniform
 	var/shoes = initial(outfit.shoes)
-	if(shoes && isnull(person.shoes) && person.num_legs >= 2)
+	if(shoes && isnull(person.shoes) && person.num_legs >= 2 && !(suit_slots & ITEM_SLOT_FEET))
 		.["[ITEM_SLOT_FEET]"] = shoes
 
 /// Sends us to a wardrobe vendor when our clothes are gone. Returns TRUE if it gave us the task.

@@ -68,3 +68,21 @@
 	allocated += automaton.w_uniform
 	allocated += automaton.shoes
 	qdel(redress)
+
+/// A unit whose built-in MODsuit took the place of its shoes does not go for new shoes when the boots pull in
+/datum/unit_test/amas_snap93/redress_suit_boots
+
+/datum/unit_test/amas_snap93/redress_suit_boots/Run()
+	var/datum/job/atmos = SSjob.get_job_type(/datum/job/atmospheric_technician)
+	var/mob/living/carbon/human/automaton = create_amas_automaton(tile(0, 0), atmos)
+	allocated += automaton
+	var/datum/amas_brain/brain = new /datum/amas_brain/atmospherics(automaton, tile(0, 0), null, atmos)
+	brain.paused = TRUE
+	var/obj/item/mod/control/suit = amas_give_built_in_suit(automaton, /obj/item/mod/control/pre_equipped/atmospheric)
+	TEST_ASSERT(istype(suit), "The atmos unit did not get its built-in suit.")
+	var/obj/item/boots = suit.get_part_from_slot(ITEM_SLOT_FEET)
+	TEST_ASSERT_NOTNULL(boots, "The atmos suit has no boots.")
+	suit.retract(null, boots, instant = TRUE)
+	TEST_ASSERT_NULL(automaton.shoes, "The suit's boots did not pull in.")
+	var/list/missing = brain.missing_clothes()
+	TEST_ASSERT(!("[ITEM_SLOT_FEET]" in missing), "A unit whose MODsuit boots stand in for its shoes counted its shoes as lost.")
