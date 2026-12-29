@@ -15,6 +15,18 @@
 	/// Time between onset stages. A var so tests can run it fast.
 	var/onset_step = BIMBO_HARDCORE_ONSET_STEP
 
+/// Keep the stage cues local and respect each listener's preferences.
+/datum/component/bimbo/proc/play_onset_cue(cue)
+	var/turf/origin = get_turf(parent)
+	if(!origin || CONFIG_GET(flag/disable_erp_preferences))
+		return
+	for(var/mob/listener in get_hearers_in_view(4, origin))
+		if(!listener.client?.prefs || !listener.mob_consents(/datum/preference/toggle/master_erp_preferences))
+			continue
+		if(!listener.mob_consents(/datum/preference/toggle/erp/bimbofication) || !listener.mob_consents(/datum/preference/toggle/erp/sounds))
+			continue
+		listener.playsound_local(origin, cue, 24, FALSE, max_distance = 4, use_reverb = FALSE)
+
 /datum/component/bimbo/proc/hardcore_onset_step(stage)
 	var/mob/living/carbon/human/holder = parent
 	if(holder.stat == DEAD)
@@ -125,7 +137,8 @@
 			span_userlove("Your chest tightens and tingles, and your whole body hums like a limb waking up, everywhere at once."),
 		)
 		return
-	grow_to_floor(breasts, BIMBO_BREAST_FLOOR_MAX, instant = TRUE)
+	if(grow_to_floor(breasts, BIMBO_BREAST_FLOOR_MAX, instant = TRUE))
+		play_onset_cue(pick('modular_~maverick/sound/bimbo/boing1.ogg', 'modular_~maverick/sound/bimbo/boing2.ogg'))
 	holder.update_body()
 	if(uniform)
 		holder.visible_message(
@@ -151,7 +164,8 @@
 			span_userlove("Your hips rock once, all by themselves."),
 		)
 		return
-	grow_to_floor(butt, BIMBO_BUTT_FLOOR_MAX, instant = TRUE)
+	if(grow_to_floor(butt, BIMBO_BUTT_FLOOR_MAX, instant = TRUE))
+		play_onset_cue(pick('modular_~maverick/sound/bimbo/bounce1.ogg', 'modular_~maverick/sound/bimbo/bounce2.ogg'))
 	holder.update_body()
 	if(uniform)
 		holder.visible_message(

@@ -86,6 +86,8 @@ GLOBAL_LIST_INIT(bimbo_openers, list(
 	var/list/words = splittext(message, " ")
 	if(!length(words))
 		return message
+	// Capture emphasis before the accent adds its own words.
+	var/shouting = message == uppertext(message) && message != LOWER_TEXT(message)
 	var/word_cap = get_word_length_cap(intensity)
 	var/list/nearby_names = intensity >= BIMBO_BUBBLEHEADED_INTENSITY ? get_nearby_names() : null
 	var/first_word = LOWER_TEXT(replacetext(words[1], regex(@"\W", "g"), ""))
@@ -99,8 +101,8 @@ GLOBAL_LIST_INIT(bimbo_openers, list(
 
 	// An opener, unless the line already has one
 	if(intensity >= BIMBO_AIRHEAD_INTENSITY && !(first_word in GLOB.bimbo_openers) && prob(intensity / 4))
-		// Lowercase the old first letter, except for "I" and its contractions
-		var/keep_capital = first_word == "i" || findtext(words[1], "I'") == 1
+		// Keep acronyms and emphasized words intact after an opener.
+		var/keep_capital = words[1] == uppertext(words[1]) || first_word == "i" || findtext(words[1], "I'") == 1
 		var/rest = keep_capital ? message : "[LOWER_TEXT(copytext_char(message, 1, 2))][copytext_char(message, 2)]"
 		message = "[pick("Um,", "Like,", "Omg,", "Okay so,")] [rest]"
 
@@ -111,7 +113,7 @@ GLOBAL_LIST_INIT(bimbo_openers, list(
 			message = "[copytext_char(message, 1, -1)]?"
 		else if(!(last_char in list("!", "?", "~", ",")))
 			message += "?"
-	return message
+	return shouting ? uppertext(message) : message
 
 /// Runs one word through the accent. Punctuation around the word and a leading capital are kept.
 /datum/component/bimbo/proc/bimbofy_word(word, intensity, word_cap, list/nearby_names)
@@ -132,6 +134,7 @@ GLOBAL_LIST_INIT(bimbo_openers, list(
 	if(lower in GLOB.bimbo_kept_words)
 		return word
 
+	var/emphasized = lower != core && core == uppertext(core)
 	if(nearby_names && (lower in nearby_names) && prob(40))
 		core = pick("babe", "hun", "sweetie", "bestie")
 	else if(GLOB.bimbo_accent[lower] && prob(intensity * 0.6))
@@ -139,6 +142,8 @@ GLOBAL_LIST_INIT(bimbo_openers, list(
 		core = (core != lower && length(core)) ? "[uppertext(copytext_char(swapped, 1, 2))][copytext_char(swapped, 2)]" : swapped
 	else if(intensity >= BIMBO_BUBBLEHEADED_INTENSITY && length_char(core) > word_cap && prob(BIMBO_FORGET_WORD_CHANCE))
 		core = pick("thingy", "whatsit", "thingamajig", "whatchamacallit")
+	if(emphasized)
+		core = uppertext(core)
 	return "[lead][core][tail]"
 
 /// Words longer than this can get forgotten. 14 letters at the airhead tier, 10 at full intensity.

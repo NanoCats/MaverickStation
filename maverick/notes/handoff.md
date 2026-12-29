@@ -14,6 +14,14 @@ Waiting on: what leadership needs to answer or test.
 Next: the next step, if there is one.
 ```
 
+## 2026-12-28 playtest | Snapshot 104, Bimbo capitalization and onset sounds
+Done: Preserve shouted lines, emphasized substitutions and initial acronyms. Restored the two chest and two rear cues from bimbo-finale with the original CC BY-NC 4.0 credits. Commit 833acf9 added the clips there. Playtest had no history for the audio folder and its onset file matched bimbo-extras.
+Checked: BYOND 516.1694 compiled with zero errors and four existing warnings. All 41 focused tests passed on runtimestation_minimal. All four OGGs decoded. Clips and credits match 67edd501aba exactly. Map icons unchanged. Grep and include checks passed.
+Not checked: Live client sound levels, preference combinations, full test suite.
+Decisions: Kept the four-tile range and filtered listeners by master, bimbofication and sound preferences. Only play on actual growth in the staged onset. No change to gradual growth, Latex audio or the rest of bimbo-finale.
+Waiting on: Leadership feedback on the separate Cold Seal preview.
+Next: Check both onset stages with opted-in and opted-out listeners nearby. Check an all-caps announcement.
+
 ## 2026-12-28 playtest | Snapshot 103, Liquid Latex and The Cube
 Done: Rounded 32-frame spread from the torso. Stronger gear reflections, shorter sounds, high heel steps, a bitter taste, capped stamina drain and earlier muting. Blindness lasts from eye coverage to completion. Consent-gated size changes restore on Safe Word. The Cube uses one protected directive. Added Latexify and ownerless Borgify smites. Guarded missing undershirt and underwear entries in shared visibility code.
 Checked: Built on the Snapshot 102 Cargo changes with BYOND 516.1694. Zero errors, four existing warnings. All 16 focused tests passed on runtimestation_minimal, including missing clothing, two simultaneous wearers, size rollback, smites and Cube self-use. Grep lint, include order and map icons passed. All 54560 sampled pixels matched across 160 partial renders. Snapshot 100 also passed all 13 tests.

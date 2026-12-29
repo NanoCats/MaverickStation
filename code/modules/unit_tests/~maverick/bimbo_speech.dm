@@ -17,3 +17,13 @@
 		for(var/opener in stacked_on_interjection)
 			TEST_ASSERT(!findtext(result, opener), "Put an opener in front of an interjection: [result]")
 
+	// Force accent substitutions so the word tests cannot pass by chance.
+	TEST_ASSERT_EQUAL(bimbo.bimbofy_word("YES!", 200, 10, null), "TOTALLY!", "Lost all-caps emphasis")
+	TEST_ASSERT_EQUAL(bimbo.bimbofy_word("Yes!", 200, 10, null), "Totally!", "Lost sentence case")
+	TEST_ASSERT_EQUAL(bimbo.bimbofy_word("yes!", 200, 10, null), "totally!", "Lost lowercase")
+	TEST_ASSERT_EQUAL(bimbo.bimbofy_word("(NO)", 200, 10, null), "(NO WAY)", "Lost multiword emphasis")
+	for(var/i in 1 to 50)
+		var/shout = bimbo.bimbofy_message("BUT YES THANKS FOR STOPPING BY!", BIMBO_MAX_INTENSITY)
+		TEST_ASSERT_EQUAL(shout, uppertext(shout), "Accent broke a shouted line: [shout]")
+		var/mixed = bimbo.bimbofy_message("AI please say YES!", BIMBO_MAX_INTENSITY)
+		TEST_ASSERT(findtextEx(mixed, "AI ") && (findtextEx(mixed, "YES!") || findtextEx(mixed, "TOTALLY!")), "Lost mixed-case emphasis: [mixed]")
