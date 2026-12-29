@@ -50,6 +50,7 @@ type GreyscaleMenuData = {
   sprites_dir: string;
   icon_state: string;
   refreshing: boolean;
+  preview_reloads?: number; // MAVERICK EDIT - Manual preview reload counter, keys the preview image
 };
 
 //BUBBER ADDITION START - dynamic uniforms
@@ -320,21 +321,43 @@ const IconStatesDisplay = (props) => {
   );
 };
 
+// MAVERICK EDIT BEGIN - Preview recovers from failed image loads
+// The image retries on its own (fixErrors). Its key changes on a manual reload, which
+// remounts it with a fresh retry count. The cell keeps a fixed height so the remount does not
+// make the rows below jump. Added the refresh button and null guards on sprites.
 const PreviewDisplay = (props) => {
-  const { data } = useBackend<GreyscaleMenuData>();
+  const { act, data } = useBackend<GreyscaleMenuData>();
+  const finished = data.sprites?.finished;
+  const steps = data.sprites?.steps;
   return (
-    <Section title={`Preview (${data.sprites_dir})`}>
+    <Section
+      title={`Preview (${data.sprites_dir})`}
+      buttons={
+        <Button
+          icon="sync"
+          tooltip="Refresh preview"
+          onClick={() => act('reload_preview')}
+        />
+      }
+    >
       <Table>
         <Table.Row>
           <Table.Cell width="50%">
             <PreviewCompassSelect />
           </Table.Cell>
-          {data.sprites?.finished ? (
-            <Table.Cell>
-              <Image m={0} mx="10%" src={data.sprites.finished} width="75%" />
+          {finished ? (
+            <Table.Cell height="8rem" verticalAlign="middle">
+              <Image
+                key={`${finished}|${data.preview_reloads || 0}`}
+                fixErrors
+                m={0}
+                mx="10%"
+                src={finished}
+                width="75%"
+              />
             </Table.Cell>
           ) : (
-            <Table.Cell>
+            <Table.Cell height="8rem" verticalAlign="middle">
               <Box>
                 <Icon name="image" ml="25%" size={5} />
               </Box>
@@ -342,11 +365,11 @@ const PreviewDisplay = (props) => {
           )}
         </Table.Row>
       </Table>
-      {!!data.unlocked && `Time Spent: ${data.sprites.time_spent}ms`}
+      {!!data.unlocked && `Time Spent: ${data.sprites?.time_spent ?? 0}ms`}
       <Divider />
       {!data.refreshing && (
         <Table>
-          {!!data.generate_full_preview && data.sprites.steps !== null && (
+          {!!data.generate_full_preview && !!steps && (
             <Table.Row header>
               <Table.Cell width="50%" textAlign="center">
                 Layer Source
@@ -360,8 +383,8 @@ const PreviewDisplay = (props) => {
             </Table.Row>
           )}
           {!!data.generate_full_preview &&
-            data.sprites.steps !== null &&
-            data.sprites.steps.map((item) => (
+            !!steps &&
+            steps.map((item) => (
               <Table.Row key={`${item.result}|${item.layer}`}>
                 <Table.Cell verticalAlign="middle">
                   {item.config_name}
@@ -379,19 +402,35 @@ const PreviewDisplay = (props) => {
     </Section>
   );
 };
+// MAVERICK EDIT END
 
 const SingleSprite = (props) => {
   const { source } = props;
-  return <Image src={source} />;
+  return <Image fixErrors src={source} />; // MAVERICK EDIT - Retry failed loads - Original: return <Image src={source} />;
 };
 
+// MAVERICK EDIT BEGIN - Centre the loading cog over the window
+// Original: <Box height={0} mt="-100%"><Icon name="cog" height={22.7} opacity={0.5} size={25} spin /></Box>
 const LoadingAnimation = () => {
   return (
-    <Box height={0} mt="-100%">
-      <Icon name="cog" height={22.7} opacity={0.5} size={25} spin />
+    <Box
+      position="fixed"
+      top={0}
+      left={0}
+      right={0}
+      bottom={0}
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        pointerEvents: 'none',
+      }}
+    >
+      <Icon name="cog" opacity={0.5} size={6} spin />
     </Box>
   );
 };
+// MAVERICK EDIT END
 
 export const GreyscaleModifyMenu = (props) => {
   const { act, data } = useBackend<GreyscaleMenuData>();
