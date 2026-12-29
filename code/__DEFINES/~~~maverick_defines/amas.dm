@@ -1176,3 +1176,10 @@
 
 /// How many miners over the usual crew AMAS sends while miners are out of action on lavaland
 #define AMAS_MINER_REINFORCEMENTS 2
+
+/// How long the core holds a door open for a unit it opened it for
+#define AMAS_DOOR_HOLD_TIME (20 SECONDS)
+/// How often a held door checks whether the unit is through
+#define AMAS_DOOR_HOLD_CHECK (1 SECONDS)
+/// How long a unit that lost its clothes waits before looking for a vendor again when it found none
+#define AMAS_REDRESS_RETRY (2 MINUTES)

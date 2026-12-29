@@ -749,6 +749,10 @@
 		stranded_until = 0
 		give_ups_in_a_row = 0
 		hold_until = 0
+		// Into the doorway at once, where it cannot shut on us, then plan the rest of the way from there
+		if(get_dist(body, door) == 1 && isturf(body.loc) && !body.buckled && !body.pulledby)
+			stop_moving()
+			step_towards(body, door)
 		wake_up()
 	waiting_door = null
 	waiting_target = null
