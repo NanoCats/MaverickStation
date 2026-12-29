@@ -496,7 +496,15 @@ ADMIN_VERB(boss_rush, R_SPAWN, "Boss Rush", "Debug mode for NPC antagonists: dep
 	var/list/entries_by_name = list()
 	for(var/datum/boss_rush_entry/entry as anything in boss_rush_entries())
 		entries_by_name[entry.name] = entry
-	var/list/picked_names = tgui_input_checkboxes(user, "Which NPC antagonists? Each comes once, one at a time, in a random order. A summary follows the last one.", "Boss Rush", sort_list(entries_by_name), min_checked = 1)
+	var/selections = tgui_input_checkboxes(user, "Which NPC antagonists? Each comes once, one at a time, in a random order. A summary follows the last one.", "Boss Rush", sort_list(assoc_to_keys(entries_by_name)), min_checked = 1)
+	// TGUI returns [name, index] pairs. Native input returns a single name.
+	var/list/picked_names = list()
+	if(istext(selections) && entries_by_name[selections])
+		picked_names += selections
+	else if(islist(selections))
+		for(var/list/choice in selections)
+			if(length(choice) && istext(choice[1]) && entries_by_name[choice[1]])
+				picked_names |= choice[1]
 	if(!length(picked_names))
 		return
 	var/new_placement = tgui_alert(user, "Where do they land? Hallways put them in plain sight. Their usual way in is the same as a real round (maintenance, space, a meteor, the wizard den). Fleshmind always comes where its own event puts it..", "Boss Rush", list(BOSS_RUSH_PLACE_HALLWAYS, BOSS_RUSH_PLACE_USUAL, BOSS_RUSH_PLACE_HERE))
