@@ -21,8 +21,8 @@
 	var/list/foes = list()
 	/// world.time we next look around for someone to fight
 	var/next_foe_scan = 0
-	/// Our own pool of spoken lines in lines.dm, as the suffix of each key ("excuse_me_wizard"). Null speaks like the crew,
-	/// which suits a changeling in disguise. With a pool set, a key it has no line for says nothing.
+	/// Our own set of spoken lines, by name. Null speaks like the crew, which suits a changeling in disguise. With a set
+	/// named, a key it has no line for says nothing. See pve_line_pool().
 	var/pve_lines
 
 /datum/amas_brain/pve/Destroy()
@@ -67,10 +67,14 @@
 /datum/amas_brain/pve/amas_line(key, list/fill, specific)
 	if(isnull(pve_lines))
 		return ..()
-	var/list/pool = GLOB.amas.lines["[key]_[pve_lines]"]
+	var/list/pool = pve_line_pool(key)
 	if(!length(pool))
 		return ""
 	return amas_fill_line(pick(pool), fill)
+
+/// Our own lines for a key: by default the "key_[pve_lines]" pool in lines.dm. A subtype with its own file overrides this.
+/datum/amas_brain/pve/proc/pve_line_pool(key)
+	return GLOB.amas.lines["[key]_[pve_lines]"]
 
 /// Called when we pick a fight with a foe, for a battle cry and the like
 /datum/amas_brain/pve/proc/on_engage(mob/living/foe)

@@ -218,8 +218,12 @@
 	brain.paused = TRUE
 	TEST_ASSERT_EQUAL(brain.amas_line("repairs"), "", "The wizard has a crew line about Robotics.")
 	TEST_ASSERT_EQUAL(brain.amas_line("retreat"), "", "The wizard has a crew line about repairs.")
-	TEST_ASSERT(brain.amas_line("excuse_me") in GLOB.amas.lines["excuse_me_wizard"], "The wizard asks to get past like the crew.")
-	TEST_ASSERT(brain.amas_line("engage") in GLOB.amas.lines["engage_wizard"], "The wizard has no battle cry.")
+	TEST_ASSERT(brain.amas_line("excuse_me") in GLOB.amas_pve_wizard_lines["excuse_me"], "The wizard asks to get past like the crew.")
+	for(var/key in list("announce", "announce_centcom", "arrival", "cast", "cast_fireball", "cast_lightning", "taunt", "officer", "hurt", "last_words", "flee", "rune", "ritual", "lost"))
+		TEST_ASSERT(length(GLOB.amas_pve_wizard_lines[key]), "The wizard has no [key] lines.")
+		TEST_ASSERT(brain.amas_line(key) in GLOB.amas_pve_wizard_lines[key], "The wizard does not use its own [key] lines.")
+	TEST_ASSERT(brain.bark("taunt", force = TRUE), "The wizard could not taunt anyone.")
+	TEST_ASSERT(brain.announced, "A wizard put down on the station was not announced by the Federation.")
 
 	wizard.apply_damage(wizard.maxHealth * 0.8, BRUTE)
 	brain.next_repair_check = 0
