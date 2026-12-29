@@ -337,7 +337,11 @@
  * Letting go of the gun calls it off.
  */
 /obj/item/gun/railgun_prototype/proc/reform_slug(wanted_slug, mob/living/user)
-	if(chambered.projectile_type == wanted_slug && !synthesizing && chambered.loaded_projectile)
+	// An empty chamber must finish printing before a swap can start.
+	if(synthesizing || !chambered.loaded_projectile)
+		balloon_alert(user, "slug forming!")
+		return
+	if(chambered.projectile_type == wanted_slug)
 		var/obj/projectile/bullet/railgun/same = chambered.loaded_projectile
 		balloon_alert(user, "[same.slug_name] already loaded")
 		return
