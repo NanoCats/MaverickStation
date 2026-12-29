@@ -562,6 +562,26 @@ GAME_VERB_PROC_DESC(/mob/living, remove_liquid_latex, "OOC Safe Word (Liquid Lat
 		cache[cache_key] = base
 	return base
 
+/// Cut coated copies the same way an outside effect cuts the originals. A later redraw brings them back.
+/datum/component/rubberization/proc/hide_layers(list/indices)
+	var/mob/living/carbon/human/wearer = parent
+	for(var/index in indices)
+		on_remove(wearer, index)
+
+/// Skyrat's sleeping bag hides these layers by cutting the cached overlays directly, which
+/// would leave the coated copies poking out of the bag. Hide those too.
+/obj/item/clothing/suit/straight_jacket/kinky_sleepbag/equipped(mob/user, slot)
+	. = ..()
+	if(!ishuman(user) || !(slot & ITEM_SLOT_OCLOTHING))
+		return
+	var/datum/component/rubberization/coating = user.GetComponent(/datum/component/rubberization)
+	if(!coating)
+		return
+	var/list/hidden = list(SHOES_LAYER, BELT_LAYER, NECK_LAYER, BACK_LAYER)
+	if(bag_state == "inflated")
+		hidden += list(HEAD_LAYER, HAIR_LAYER)
+	coating.hide_layers(hidden)
+
 /// Use the same exposure as a splash, with the normal opt-in and Safe Word.
 /datum/smite/latexify
 	name = "Latexify"

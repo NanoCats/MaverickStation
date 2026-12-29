@@ -507,3 +507,16 @@
 	TEST_ASSERT(!upper_sprite.is_hidden(target), "Missing underwear should not cover the chest")
 	qdel(lower_sprite)
 	qdel(upper_sprite)
+
+/// Skyrat's sleeping bag hides worn layers directly. The coated copies must hide with them.
+/datum/unit_test/liquid_latex_sleepbag/Run()
+	var/mob/living/carbon/human/consistent/target = allocate(/mob/living/carbon/human/consistent)
+	target.equip_to_slot_if_possible(allocate(/obj/item/clothing/shoes/sneakers/black), ITEM_SLOT_FEET)
+	var/datum/component/rubberization/coating = target.AddComponent(/datum/component/rubberization)
+	coating.expose(5)
+	TEST_ASSERT(length(coating.coated[SHOES_LAYER]), "Shoes were not coated")
+	var/obj/item/clothing/suit/straight_jacket/kinky_sleepbag/bag = allocate(/obj/item/clothing/suit/straight_jacket/kinky_sleepbag)
+	bag.fold(target)
+	TEST_ASSERT(target.equip_to_slot_if_possible(bag, ITEM_SLOT_OCLOTHING, bypass_equip_delay_self = TRUE), "Could not put on the sleeping bag")
+	TEST_ASSERT_NULL(coating.coated[SHOES_LAYER], "Coated shoes showed through the sleeping bag")
+	SEND_SIGNAL(target, COMSIG_OOC_ESCAPE)
