@@ -147,3 +147,77 @@
 	qdel(officer)
 	qdel(rune)
 	TEST_ASSERT(!length(SSamas.open_anomaly_alerts()), "The alert outlived its rune.")
+
+/// The AI wizard only blinks or teleports onto safe ground, and gets back aboard when it ends up in space anyway
+/datum/unit_test/amas_pve_wizard_safe_landing
+
+/datum/unit_test/amas_pve_wizard_safe_landing/Run()
+	var/turf/open/floor = run_loc_floor_bottom_left
+	var/turf/void = locate(floor.x + 1, floor.y + 1, floor.z)
+	var/old_type = void.type
+	// A test room without gravity or air (some test maps) has no safe ground to check against
+	if(!floor.has_gravity() || !amas_spot_holds_air(floor))
+		return
+	TEST_ASSERT(amas_safe_landing_spot(floor), "A plain floor with air does not count as a safe landing.")
+	void.ChangeTurf(/turf/open/space)
+	TEST_ASSERT(!amas_safe_landing_spot(void), "Space counts as a safe landing.")
+
+	var/datum/action/cooldown/spell/teleport/radius_turf/blink/spell = new
+	var/list/picks = list(floor, void)
+	TEST_ASSERT_EQUAL(length(spell.amas_landings(picks)), 2, "A player's Blink lost its landings in space.")
+	spell.amas_safe_landing = TRUE
+	var/list/safe = spell.amas_landings(picks)
+	TEST_ASSERT(length(safe) == 1 && (floor in safe), "An AI Blink can still land in space.")
+	TEST_ASSERT_EQUAL(length(spell.amas_landings(list(void))), 1, "An AI Blink with no safe spot has nowhere to go and would error.")
+	qdel(spell)
+
+	var/mob/living/carbon/human/pve_wizard/wizard = allocate(/mob/living/carbon/human/pve_wizard, void)
+	var/datum/amas_brain/pve/wizard/brain = GLOB.amas_pve_brains[wizard]
+	brain.paused = TRUE
+	if(!brain.known_spell(/datum/action/cooldown/spell/teleport/radius_turf/blink))
+		var/datum/action/cooldown/spell/teleport/radius_turf/blink/blink = new(wizard.mind || wizard)
+		blink.Grant(wizard)
+	TEST_ASSERT(brain.stranded(), "The wizard does not notice it is out in space.")
+	brain.get_back_aboard()
+	TEST_ASSERT(!brain.stranded(), "The wizard stayed out in space.")
+	TEST_ASSERT(amas_safe_landing_spot(get_turf(wizard)), "The wizard got back onto ground that is not safe: [get_turf(wizard)].")
+
+	// Blinking away from a foe waits between casts, so it is not the wizard's way of getting around
+	brain.next_blink_at = world.time + 10 SECONDS
+	TEST_ASSERT(!brain.blink_away(), "The wizard blinked again before its gap was up.")
+	void.ChangeTurf(old_type)
+
+/// The AI wizard talks like a wizard, never like the crew, and does not go to Robotics for repairs
+/datum/unit_test/amas_pve_wizard_talks
+
+/datum/unit_test/amas_pve_wizard_talks/Run()
+	var/mob/living/carbon/human/pve_wizard/wizard = allocate(/mob/living/carbon/human/pve_wizard, run_loc_floor_bottom_left)
+	var/datum/amas_brain/pve/wizard/brain = GLOB.amas_pve_brains[wizard]
+	brain.paused = TRUE
+	TEST_ASSERT_EQUAL(brain.amas_line("repairs"), "", "The wizard has a crew line about Robotics.")
+	TEST_ASSERT_EQUAL(brain.amas_line("retreat"), "", "The wizard has a crew line about repairs.")
+	TEST_ASSERT(brain.amas_line("excuse_me") in GLOB.amas.lines["excuse_me_wizard"], "The wizard asks to get past like the crew.")
+	TEST_ASSERT(brain.amas_line("engage") in GLOB.amas.lines["engage_wizard"], "The wizard has no battle cry.")
+
+	wizard.apply_damage(wizard.maxHealth * 0.8, BRUTE)
+	brain.next_repair_check = 0
+	brain.check_repairs()
+	TEST_ASSERT(!istype(brain.current_task, /datum/amas_task/seek_repair), "The badly hurt wizard went to Robotics for repairs.")
+
+/// AI antagonists, the wizard with its mind included, are listed in the observe menu
+/datum/unit_test/amas_pve_wizard_orbit
+
+/datum/unit_test/amas_pve_wizard_orbit/Run()
+	var/mob/living/carbon/human/pve_wizard/wizard = allocate(/mob/living/carbon/human/pve_wizard, run_loc_floor_bottom_left)
+	var/datum/amas_brain/pve/wizard/brain = GLOB.amas_pve_brains[wizard]
+	brain.paused = TRUE
+	var/list/data = GLOB.orbit_menu.ui_static_data(null)
+	var/list/found
+	for(var/list/entry as anything in data["antagonists"])
+		if(entry["ref"] == REF(wizard))
+			found = entry
+	TEST_ASSERT_NOTNULL(found, "The AI wizard is not in the observe menu's antagonists.")
+	TEST_ASSERT_EQUAL(found["antag_group"], "AI antagonists", "The AI wizard is not with the other AI antagonists.")
+	for(var/tab in list("alive", "npcs", "misc", "amas"))
+		for(var/list/entry as anything in data[tab])
+			TEST_ASSERT(entry["ref"] != REF(wizard), "The AI wizard shows twice, also under [tab].")

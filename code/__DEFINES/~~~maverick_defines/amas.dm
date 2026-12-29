@@ -1161,6 +1161,17 @@
 #define AMAS_PVE_WIZARD_EVENT_WEIGHT 3
 /// Weight of the roundstart space wizard among the roundstart events
 #define AMAS_PVE_WIZARD_ROUNDSTART_WEIGHT 2
+/// After a Blink, the PVE wizard waits a random time in this range before it blinks again, unless it is lost in space
+#define AMAS_PVE_WIZARD_BLINK_GAP_MIN (8 SECONDS)
+#define AMAS_PVE_WIZARD_BLINK_GAP_MAX (15 SECONDS)
+/// A Blink away from a foe only goes somewhere at least this far from them
+#define AMAS_PVE_WIZARD_BLINK_CLEARANCE 3
+/// How often the PVE wizard tries to get back aboard when it is out in space
+#define AMAS_PVE_WIZARD_RESCUE_CHECK (2 SECONDS)
+/// How far the PVE wizard looks for solid ground to drift to in a jaunt
+#define AMAS_PVE_WIZARD_SAFE_GROUND_RANGE 7
+/// The PVE wizard says at most one battle cry or taunt this often
+#define AMAS_PVE_WIZARD_BARK_GAP (20 SECONDS)
 
 // Security and the station's anomaly alerts
 /// How long an anomaly alert at a grand rune keeps officers coming

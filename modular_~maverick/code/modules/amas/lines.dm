@@ -480,6 +480,24 @@
 	"hazard_unresolved_borg" = list(
 		"No contact with %what% in %place%. Report remains open.",
 	),
+	// The AI space wizard (PVE). Only these keys, so it never talks like the crew.
+	"excuse_me_wizard" = list(
+		"Out of my way, mortal!", "Move, or be moved!", "Step aside, peasant.", "Make way for the Federation!",
+	),
+	"engage_wizard" = list(
+		"You dare?!", "Your end is written in the stars!", "Feel the wrath of the Federation!", "I'll turn you into a newt!",
+		"Another fool for the pyre!", "Behold, true power!", "You should have stayed in bed today.", "Kneel!",
+	),
+	"flee_wizard" = list(
+		"This isn't over!", "You'll rue this day!", "A tactical withdrawal!", "I'll be back, and I'll bring friends!",
+		"Curse you all!", "Not like this!",
+	),
+	"rune_wizard" = list(
+		"The stars are right...", "Now, the Grand Ritual!", "Witness the old ways!", "The weave bends to my will.",
+	),
+	"lost_wizard" = list(
+		"Bah, the void! Back to solid ground.", "Too much blink. Far too much blink.", "Not the cold, not again!",
+	),
 )
 
 /// Out of a hundred, how many human-shaped bodies swear when things get hairy

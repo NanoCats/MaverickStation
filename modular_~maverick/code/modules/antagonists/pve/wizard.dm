@@ -23,6 +23,7 @@
 /datum/amas_brain/pve/wizard
 	name = "Wizard"
 	pve_faction = "wizard"
+	pve_lines = "wizard"
 	task_types = list(
 		/datum/amas_task/wizard_regear,
 		/datum/amas_task/wizard_lie_low,
@@ -51,6 +52,12 @@
 	/// The spot picked for the next rune, and the area it was picked for
 	var/datum/weakref/rune_spot_ref
 	var/rune_spot_area
+	/// world.time we may Blink again. Blink is for getting out of a corner, not for getting around.
+	var/next_blink_at = 0
+	/// world.time we next try to get back aboard when out in space
+	var/next_rescue_at = 0
+	/// world.time we may shout again
+	var/next_bark_at = 0
 
 /datum/amas_brain/pve/wizard/New(mob/living/new_body, atom/new_home, datum/amas_watchdog/new_assignment, datum/job/new_job)
 	flee_health = AMAS_PVE_WIZARD_FLEE_HEALTH_MIN + rand() * (AMAS_PVE_WIZARD_FLEE_HEALTH_MAX - AMAS_PVE_WIZARD_FLEE_HEALTH_MIN)
@@ -303,9 +310,73 @@
 		return
 	if(!isturf(body.loc))
 		return
+	// Out in space we cannot walk anywhere, so all that matters is getting back
+	if(stranded())
+		get_back_aboard()
+		return
 	if(move_loop)
 		knock_if_blocked()
 	return ..()
+
+/// Whether we are out in space (or over a drop), where we cannot walk
+/datum/amas_brain/pve/wizard/proc/stranded()
+	var/turf/here = get_turf(body)
+	return isspaceturf(here) || isopenspaceturf(here)
+
+/// Gets us off space and back onto solid ground: a Blink if ground is close, else Teleport or the scroll, else a jaunt
+/datum/amas_brain/pve/wizard/proc/get_back_aboard()
+	if(world.time < next_rescue_at || body.stat != STABLE || HAS_TRAIT(body, TRAIT_INCAPACITATED))
+		return
+	next_rescue_at = world.time + AMAS_PVE_WIZARD_RESCUE_CHECK
+	set_doing("Getting back aboard")
+	if(blink_away(rescue = TRUE) || teleport_to(far_area_name() || arrival_area_name(), spare_scroll = FALSE) || cast(/datum/action/cooldown/spell/jaunt/ethereal_jaunt))
+		bark("lost")
+		log_activity("Out in space at [AREACOORD(body)]. Getting back aboard.")
+
+/**
+ * Blinks somewhere safe: solid ground we can stand and breathe on, and with a foe given, out of their reach. Blink lands
+ * at random, so we only cast it when a safe spot is in range, and the spell then lands us only on one. Outside a rescue
+ * from space, we wait a while between blinks.
+ */
+/datum/amas_brain/pve/wizard/proc/blink_away(mob/living/foe, rescue = FALSE)
+	if(!rescue && world.time < next_blink_at)
+		return FALSE
+	var/datum/action/cooldown/spell/teleport/radius_turf/blink/blink = known_spell(/datum/action/cooldown/spell/teleport/radius_turf/blink)
+	if(isnull(blink) || !blink.IsAvailable(feedback = FALSE))
+		return FALSE
+	var/spot_found = FALSE
+	for(var/turf/spot as anything in RANGE_TURFS(blink.outer_tele_radius, body))
+		if(get_dist(spot, body) <= blink.inner_tele_radius || !amas_safe_landing_spot(spot))
+			continue
+		if(foe && get_dist(spot, foe) < AMAS_PVE_WIZARD_BLINK_CLEARANCE)
+			continue
+		spot_found = TRUE
+		break
+	if(!spot_found)
+		return FALSE
+	var/turf/before = get_turf(body)
+	blink.amas_safe_landing = TRUE
+	blink.amas_land_away_from = foe ? WEAKREF(foe) : null
+	cast(/datum/action/cooldown/spell/teleport/radius_turf/blink)
+	blink.amas_safe_landing = FALSE
+	blink.amas_land_away_from = null
+	if(get_turf(body) == before)
+		return FALSE
+	next_blink_at = world.time + rand(AMAS_PVE_WIZARD_BLINK_GAP_MIN, AMAS_PVE_WIZARD_BLINK_GAP_MAX)
+	return TRUE
+
+/// Says one of our own lines for the key, not too often
+/datum/amas_brain/pve/wizard/proc/bark(key)
+	if(world.time < next_bark_at || body.stat != STABLE)
+		return
+	var/line = amas_line(key)
+	if(!length(line))
+		return
+	next_bark_at = world.time + AMAS_PVE_WIZARD_BARK_GAP
+	body.say(line, forced = "AMAS PVE wizard")
+
+/datum/amas_brain/pve/wizard/on_engage(mob/living/foe)
+	bark("engage")
 
 /// A shut door next to us that will not open for us: Knock opens it, and every other door close by
 /datum/amas_brain/pve/wizard/proc/knock_if_blocked()
@@ -371,8 +442,10 @@
 		return FALSE
 	var/turf/before = get_turf(body)
 	teleport.amas_chosen_area = area_name
+	teleport.amas_safe_landing = TRUE
 	teleport.Trigger(body)
 	teleport.amas_chosen_area = null
+	teleport.amas_safe_landing = FALSE
 	return get_turf(body) != before
 
 /// Teleports to an area by the Teleport spell, or by the scroll while it has a use to spare. Returns TRUE if we went.
@@ -383,8 +456,10 @@
 	if(teleport?.IsAvailable(feedback = FALSE))
 		var/turf/before = get_turf(body)
 		teleport.amas_chosen_area = area_name
+		teleport.amas_safe_landing = TRUE
 		teleport.Trigger(body)
 		teleport.amas_chosen_area = null
+		teleport.amas_safe_landing = FALSE
 		if(get_turf(body) != before)
 			log_activity("Teleported to [area_name].")
 			return TRUE
@@ -399,6 +474,17 @@
 	var/obj/effect/dummy/phased_mob/holder = body.loc
 	var/mob/living/away_from = pick_foe_anywhere()
 	var/direction = away_from ? get_dir(away_from, holder) : pick(GLOB.cardinals)
+	// Over space, we drift to the closest solid ground instead, or we would come out of the jaunt still lost
+	var/turf/here = get_turf(holder)
+	if(isspaceturf(here) || isopenspaceturf(here))
+		var/turf/ground
+		for(var/turf/spot as anything in RANGE_TURFS(AMAS_PVE_WIZARD_SAFE_GROUND_RANGE, here))
+			if(!amas_safe_landing_spot(spot))
+				continue
+			if(isnull(ground) || get_dist(here, spot) < get_dist(here, ground))
+				ground = spot
+		if(ground)
+			direction = get_dir(here, ground)
 	for(var/step in 0 to 2)
 		addtimer(CALLBACK(src, PROC_REF(drift_step), WEAKREF(holder), direction), step * 3)
 
@@ -481,10 +567,11 @@
 		got_away = TRUE
 	else if(teleport_to(far_area_name(), spare_scroll = FALSE))
 		got_away = TRUE
-	else if(length(close_foes) && cast(/datum/action/cooldown/spell/teleport/radius_turf/blink))
+	else if(length(close_foes) && blink_away(close_foes[1]))
 		got_away = TRUE
 	if(!got_away)
 		return FALSE
+	bark("flee")
 	lie_low_until = world.time + AMAS_PVE_WIZARD_LIE_LOW_TIME
 	if(istype(current_task, /datum/amas_task/pve_fight))
 		end_task()
@@ -535,7 +622,7 @@
 			return attack_when_ready(foe, CALLBACK(src, PROC_REF(punch_now), WEAKREF(foe)))
 	// Nothing ready and they are closing in: blink away, or back off a step
 	if(distance <= 2 && !is_hulk())
-		if(cast(/datum/action/cooldown/spell/teleport/radius_turf/blink))
+		if(blink_away(foe))
 			return TRUE
 		var/turf/back = get_step_away(body, foe)
 		if(back && !back.is_blocked_turf(exclude_mobs = FALSE))
@@ -715,6 +802,7 @@ GLOBAL_LIST_INIT(amas_rune_blacklisted_turfs, typecacheof(list(
 	if(!ritual.IsAvailable(feedback = FALSE))
 		return // The ritual is still gathering itself after the last rune
 	wizard.set_doing("Drawing a grand rune in [get_area_name(target, TRUE)]")
+	wizard.bark("rune")
 	ritual.Trigger(worker)
 
 /datum/amas_task/wizard_draw_rune/describe()
@@ -902,6 +990,45 @@ GLOBAL_LIST_INIT(amas_rune_blacklisted_turfs, typecacheof(list(
 /datum/action/cooldown/spell/teleport/area_teleport
 	/// Set by an AI caster just before it casts: the area to go to, by its name in GLOB.teleportlocs
 	var/amas_chosen_area
+
+/datum/action/cooldown/spell/teleport
+	/// Set by an AI caster just before it casts: land only where it can stand, breathe and walk. A player takes the risk
+	/// of a Blink into space; the AI cannot push off and float back, so it would be stuck out there.
+	var/amas_safe_landing = FALSE
+	/// Set with it for a Blink away from a foe: land out of their reach if we can
+	var/datum/weakref/amas_land_away_from
+
+/datum/action/cooldown/spell/teleport/radius_turf/get_destinations(atom/center)
+	return amas_landings(..())
+
+/datum/action/cooldown/spell/teleport/area_teleport/get_destinations(atom/center)
+	return amas_landings(..())
+
+/// The spell's own picks, cut down to safe ground for an AI caster. If none is safe, the spell's picks stand, since a
+/// teleport with nowhere to go errors out.
+/datum/action/cooldown/spell/teleport/proc/amas_landings(list/destinations)
+	if(!amas_safe_landing)
+		return destinations
+	var/atom/away_from = amas_land_away_from?.resolve()
+	var/list/safe = list()
+	var/list/clear = list()
+	for(var/turf/spot as anything in destinations)
+		if(!amas_safe_landing_spot(spot))
+			continue
+		safe += spot
+		if(away_from && get_dist(spot, away_from) >= AMAS_PVE_WIZARD_BLINK_CLEARANCE)
+			clear += spot
+	if(length(clear))
+		return clear
+	return length(safe) ? safe : destinations
+
+/// Whether an AI can land here and carry on: open ground with gravity and air, nothing in the way, no space, drop, lava or chasm
+/proc/amas_safe_landing_spot(turf/open/spot)
+	if(!istype(spot) || isspaceturf(spot) || isopenspaceturf(spot) || islava(spot) || ischasm(spot))
+		return FALSE
+	if(spot.is_blocked_turf(exclude_mobs = TRUE) || !spot.has_gravity())
+		return FALSE
+	return amas_spot_holds_air(spot)
 
 /// The AI wizard's antagonist datum: no lair trip (the event puts the body in the den), no rename prompt, and the Grand Ritual as its goal
 /datum/antagonist/wizard/pve
