@@ -44,6 +44,8 @@
 	var/list/pool = amas_pve_wizard_spell_pool()
 	var/list/seen = list()
 	for(var/i in 1 to 8)
+		// Deleted wizards, here or in earlier tests, drop what they held as their hands go. Clear it so this wizard is not blamed for it.
+		clear_dropped_gear()
 		var/mob/living/carbon/human/pve_wizard/wizard = allocate(/mob/living/carbon/human/pve_wizard, run_loc_floor_bottom_left)
 		var/datum/amas_brain/pve/wizard/brain = GLOB.amas_pve_brains[wizard]
 		brain.paused = TRUE
@@ -66,11 +68,13 @@
 		for(var/obj/item/thing in get_turf(wizard))
 			TEST_ASSERT(!istype(thing, /obj/item/gun/magic) && !istype(thing, /obj/item/mjollnir), "The wizard left [thing] on the floor after buying it.")
 		qdel(wizard)
-		// A deleted wizard drops what it held as its hands go. Clear it so the next wizard is not blamed for it.
-		for(var/obj/item/dropped in run_loc_floor_bottom_left)
-			qdel(dropped)
+	clear_dropped_gear()
 	// Eight wizards with at most five spells each from dozens: they should not all have learned the same few
 	TEST_ASSERT(length(seen) >= 8, "Eight rolled loadouts only ever learned [length(seen)] spells.")
+
+/datum/unit_test/amas_pve_wizard_loadouts/proc/clear_dropped_gear()
+	for(var/obj/item/dropped in run_loc_floor_bottom_left)
+		qdel(dropped)
 
 /// Bystanders are left alone. Officers, attackers and anyone at the rune are in the way.
 /datum/unit_test/amas_pve_wizard_foes
