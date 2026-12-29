@@ -33,6 +33,19 @@
 	// The automaton frame cannot be cut, so thorns do not stop it
 	TEST_ASSERT_EQUAL(cleaner.vine_tool_for(thorny, cleaner.vine_kit()), blade, "A janitor whose frame thorns cannot cut leaves thorny vines alone.")
 
+	// A vine boxed in by other vines has nowhere to stand and cut it from, so nobody walks off to try
+	var/obj/structure/spacevine/boxed_in = allocate(/obj/structure/spacevine, locate(start.x + 2, start.y + 1, start.z))
+	for(var/turf/around as anything in RANGE_TURFS(1, boxed_in))
+		if(around != boxed_in.loc && around != get_turf(cleaner.body))
+			allocate(/obj/structure/spacevine, around)
+	var/datum/amas_task/cut_vines/edge_check = new(cleaner)
+	edge_check.kit = cleaner.vine_kit()
+	TEST_ASSERT(!edge_check.needs_job(boxed_in), "A janitor with a scythe goes for a vine in the middle of a patch.")
+	qdel(edge_check)
+	for(var/turf/around as anything in RANGE_TURFS(1, boxed_in))
+		for(var/obj/structure/spacevine/vine in around)
+			qdel(vine)
+
 	var/obj/item/weldingtool/welder = allocate(/obj/item/weldingtool)
 	cleaner.body.dropItemToGround(blade)
 	cleaner.body.put_in_hands(welder)

@@ -112,6 +112,15 @@
 		return bud.mutations
 	return list()
 
+/// Whether a growth has an open tile beside it that is free of vines, for someone to stand on and cut it from
+/proc/amas_growth_on_edge(atom/growth)
+	for(var/turf/open/spot in orange(1, growth))
+		if(spot.is_blocked_turf(exclude_mobs = TRUE) || (locate(/obj/structure/spacevine) in spot))
+			continue
+		if(spot.Adjacent(growth))
+			return TRUE
+	return FALSE
+
 /// Whether a growth has a mutation of this type
 /proc/amas_growth_has(atom/growth, mutation_type)
 	return !isnull(locate(mutation_type) in amas_growth_mutations(growth))
@@ -407,7 +416,12 @@
 /datum/amas_task/cut_vines/needs_job(atom/growth)
 	if(!isturf(growth.loc))
 		return FALSE
-	return !isnull(brain.vine_tool_for(growth, kit || brain.vine_kit()))
+	var/obj/item/tool = brain.vine_tool_for(growth, kit || brain.vine_kit())
+	if(isnull(tool))
+		return FALSE
+	// Crew do not path through vines, so a blade or a welder can only work the edge of a patch. Going for one deep
+	// inside it only ends in a failed route. The first soak with this code: 82 of those in 14 minutes.
+	return amas_vine_tool_is_ranged(tool) || amas_growth_on_edge(growth)
 
 /// Flower buds hatch man-eating plants, so they go first
 /datum/amas_task/cut_vines/candidate_cost(atom/candidate)
@@ -416,7 +430,9 @@
 		. -= 8
 
 /datum/amas_task/cut_vines/describe()
-	return "[istype(target, /obj/structure/alien/resin/flower_bud) ? "cutting down a flower bud" : "clearing space vines"] at [target ? get_area_name(target, TRUE) : "nowhere"]"
+	// Once the growth is gone it has no area left to name
+	var/place = target?.loc ? " at [get_area_name(target, TRUE)]" : ""
+	return "[istype(target, /obj/structure/alien/resin/flower_bud) ? "cutting down a flower bud" : "clearing space vines"][place]"
 
 /// Whether this growth has to be dealt with from a distance
 /datum/amas_task/cut_vines/proc/keep_clear_of(atom/growth)
