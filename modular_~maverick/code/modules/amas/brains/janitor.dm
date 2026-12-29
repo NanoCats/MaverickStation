@@ -361,15 +361,19 @@
 	var/next_vine_alert = 0
 
 	var/active_vines = 0
+	/// Every vine there is, seen or not. Only the soak and the counts read it: crew go by vine_reports.
+	var/list/all_vines = list()
 
 /obj/structure/spacevine/Initialize(mapload)
 	. = ..()
 	if(SSamas)
 		SSamas.active_vines++
+		SSamas.all_vines += src
 
 /obj/structure/spacevine/Destroy()
 	if(SSamas)
 		SSamas.active_vines--
+		SSamas.all_vines -= src
 	SSamas?.vine_reports?.Remove(src)
 	return ..()
 

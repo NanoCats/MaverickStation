@@ -53,13 +53,24 @@
 	var/started = world.time
 	var/ends = started + AMAS_SOAK_MINUTES MINUTES
 	// When each mess happens, and what it is
+#ifdef AMAS_SOAK_VINES
+	// A vine outbreak and nothing else, so the report shows how the crew does against the vines alone
+	var/list/mess_times = list(1 MINUTES)
+	var/list/mess_kinds = list("vines")
+#else
 	var/list/mess_times = list(2 MINUTES, 3 MINUTES, 5 MINUTES, 6 MINUTES, 7 MINUTES, 8 MINUTES, 12 MINUTES)
 	var/list/mess_kinds = list("blast", "killer", "fire", "relief", "breach", "lights", "blast")
+#endif
 	var/list/mess_log = list()
 	// How security answers a killer on the loose: when the first officer got there, and how many came
 	var/killer_at = 0
 	var/first_officer_at = 0
 	var/most_officers = 0
+	// How the crew does against a vine outbreak: the most vines at once, and when the last one went
+	var/vines_at = 0
+	var/most_vines = 0
+	var/vines_gone_at = 0
+	var/list/vine_counts = list()
 	while(world.time < ends)
 		sleep(AMAS_SOAK_SAMPLE)
 		var/elapsed = world.time - started
@@ -67,8 +78,20 @@
 			mess_log += "[DisplayTimeText(elapsed)]: [make_mess(mess_kinds[1])]"
 			if(mess_kinds[1] == "killer")
 				killer_at = world.time
+			if(mess_kinds[1] == "vines")
+				vines_at = world.time
 			mess_times.Cut(1, 2)
 			mess_kinds.Cut(1, 2)
+		if(vines_at && !vines_gone_at)
+			var/vine_count = 0
+			for(var/obj/structure/spacevine/vine in SSamas.all_vines)
+				if(is_station_level(vine.z))
+					vine_count++
+			most_vines = max(most_vines, vine_count)
+			if(!(round(elapsed / AMAS_SOAK_SAMPLE) % 4))
+				vine_counts += "[DisplayTimeText(elapsed)] [vine_count]"
+			if(!vine_count && world.time > vines_at + AMAS_SOAK_SAMPLE)
+				vines_gone_at = world.time
 		var/mob/living/carbon/human/killer = soak_killer?.resolve()
 		if(killer_at && killer && !QDELETED(killer))
 			var/near = 0
@@ -117,6 +140,8 @@
 		var/datum/amas_wanted/killer_entry = soak_killer_entry
 		var/mob/living/carbon/human/caught = soak_killer?.resolve()
 		lines += "Killer on the loose: first officer there [first_officer_at ? "after [DisplayTimeText(first_officer_at - killer_at)]" : "never"], most officers at once [most_officers], backup called [killer_entry?.reinforcements_sent ? "yes" : "no"], [killer_entry?.jailed ? "jailed" : (caught ? (caught.handcuffed ? "cuffed" : (caught.stat == DEAD ? "dead" : "still loose")) : "gone")]"
+	if(vines_at)
+		lines += "Vines: most at once [most_vines], [vines_gone_at ? "all cleared after [DisplayTimeText(vines_gone_at - vines_at)]" : "[length(SSamas.all_vines)] left at the end"]. Count over time: [jointext(vine_counts, ", ")]"
 	var/stuck_units = 0
 	for(var/datum/amas_brain/brain as anything in watches)
 		var/datum/amas_soak_watch/watch = watches[brain]
@@ -213,6 +238,19 @@
 			var/turf/open/spot = pick(hallway_turfs)
 			spot.atmos_spawn_air("[GAS_PLASMA]=30;[GAS_O2]=30;[TURF_TEMPERATURE(1000)]")
 			return "fire at [AREACOORD(spot)]"
+		if("vines")
+			// The real event's start, so the vines begin where and how they would in a round
+			var/datum/round_event_control/spacevine/control = locate() in SSevents.control
+			var/datum/round_event/spacevine/outbreak = new(FALSE, control)
+#ifdef AMAS_SOAK_VINE_MUTATION
+			outbreak.mutations_overridden = TRUE
+			outbreak.override_mutations = list(AMAS_SOAK_VINE_MUTATION)
+#endif
+			outbreak.start()
+			SSevents.running -= outbreak
+			qdel(outbreak)
+			var/obj/structure/spacevine/first = SSamas.all_vines.len ? SSamas.all_vines[1] : null
+			return "vine outbreak at [first ? AREACOORD(first) : "nowhere"]"
 		if("lights")
 			var/broken = 0
 			for(var/obj/machinery/light/light as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/light))
