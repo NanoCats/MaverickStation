@@ -20,6 +20,8 @@
 #define AMAS_VINE_BLAST_CLEARANCE 3
 /// How far a crew member shoots at a vine from
 #define AMAS_VINE_SHOT_RANGE 6
+/// How far the next growth may be for a crew member to carry straight on cutting
+#define AMAS_VINE_KEEP_CUTTING_RANGE 8
 /// Known growths at which the vines count as spreading
 #define AMAS_VINE_SPREADING 12
 /// A smaller growth that has been around this long also counts as spreading
@@ -411,7 +413,21 @@
 
 /datum/amas_task/cut_vines/still_needed()
 	kit = brain.vine_kit()
-	return length(kit) && ..()
+	if(!length(kit))
+		return FALSE
+	if(..())
+		return TRUE
+	// The growth we were on is gone: move on to the next one close by, the way a player keeps cutting along the edge.
+	// Ending the task here sent units off to routine work between every vine, and the patch outgrew them (soak 1).
+	target = null
+	attempts = 0
+	if(!pick_target())
+		return FALSE
+	if(get_dist(brain.body, target) > AMAS_VINE_KEEP_CUTTING_RANGE)
+		target = null
+		return FALSE
+	brain.jobs_done++
+	return TRUE
 
 /datum/amas_task/cut_vines/needs_job(atom/growth)
 	if(!isturf(growth.loc))
@@ -575,6 +591,7 @@
 #undef AMAS_VINE_REPORT_CAP
 #undef AMAS_VINE_BLAST_CLEARANCE
 #undef AMAS_VINE_SHOT_RANGE
+#undef AMAS_VINE_KEEP_CUTTING_RANGE
 #undef AMAS_VINE_SPREADING
 #undef AMAS_VINE_SPREADING_TIME
 #undef AMAS_VINE_OVERRUN
