@@ -25,6 +25,9 @@
 	extra_range = -12 // only the wielder and people right next to them hear it
 	falloff_exponent = 10
 	ignore_walls = FALSE
+	// A sound token cuts the hum the moment the loop stops (holstered, put down, stowed), instead of letting the last
+	// two second sample play out.
+	use_sound_tokens = TRUE
 
 /**
  * Starts or stops a railgun's hum to match where it is.
