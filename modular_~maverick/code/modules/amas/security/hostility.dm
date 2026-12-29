@@ -300,7 +300,7 @@
 	if(react_to_monster())
 		return
 	var/flee_range = danger_flee_range()
-	var/mob/living/threat = closest_hostile() || closest_dangerous_wildlife(flee_range, ignore_weak = TRUE)
+	var/mob/living/threat = closest_hostile() || closest_visible_threat(flee_range) || closest_dangerous_wildlife(flee_range, ignore_weak = TRUE)
 	if(isnull(threat))
 		return
 	// Nobody outruns a bee. A pest on us gets swatted, and one buzzing around the room gets ignored.

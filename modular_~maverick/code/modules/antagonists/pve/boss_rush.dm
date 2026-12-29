@@ -1,9 +1,11 @@
 /**
  * Boss Rush: a debug mode for testing NPC antagonists without waiting for the storyteller.
  *
- * An admin starts it from the AMAS control panel's Tools tab, or with the Boss Rush verb. It deploys NPC antagonists one
- * after another. Each one is announced with what it is and where it landed, and admins and ghosts get a link that
- * follows it. The next one comes a short breather after the current one dies, or when the time limit runs out.
+ * An admin starts it from the AMAS control panel's Tools tab, or with the Boss Rush verb. It deploys each picked NPC
+ * antagonist once, in a random order. Each one is announced with what it is and where it landed, and admins and ghosts
+ * get a link that follows it. The next one comes a short breather after the current one goes down, or when the time
+ * limit runs out. After the last one, Boss Rush ends with a summary: how long each boss lasted, how it ended, and who
+ * died while it was out.
  *
  * Every NPC antagonist the storyteller can run by itself needs a /datum/boss_rush_entry here. The boss_rush_roster unit
  * test fails if a ghost role event has a wild_type with no entry, so new ones can't be forgotten.
@@ -13,15 +15,16 @@
 #define BOSS_RUSH_PLACE_USUAL "Their usual way in"
 #define BOSS_RUSH_PLACE_HERE "Where I stand"
 
+/// How many victims a summary line names before it just counts
+#define BOSS_RUSH_NAMED_VICTIMS 5
+
 /// The Boss Rush, made the first time an admin starts one
 GLOBAL_DATUM(boss_rush, /datum/boss_rush)
 
 /datum/boss_rush
 	/// Whether bosses are being deployed
 	var/running = FALSE
-	/// The entries the admin picked
-	var/list/datum/boss_rush_entry/roster = list()
-	/// Entries still to come this lap. A fresh shuffled lap starts when it runs out.
+	/// Entries still to come. Each picked entry comes once.
 	var/list/datum/boss_rush_entry/queue = list()
 	/// Where bosses are put: one of the BOSS_RUSH_PLACE defines
 	var/placement = BOSS_RUSH_PLACE_HALLWAYS
@@ -33,49 +36,53 @@ GLOBAL_DATUM(boss_rush, /datum/boss_rush)
 	var/breather = 30 SECONDS
 	/// Whether the station hears about each boss too, not only admins and ghosts
 	var/station_announcement = TRUE
-	/// The boss we are waiting on
-	var/mob/living/current_boss
-	/// What the current boss is
-	var/datum/boss_rush_entry/current_entry
+	/// The boss we are waiting on: a mob, or a structure like a Fleshmind core
+	var/atom/movable/current_boss
+	/// The record for the current boss
+	var/datum/boss_rush_record/current_record
 	/// Timer for the next deployment, or the current boss's time limit
 	var/next_timer
 	/// world.time the next boss is due
 	var/next_due = 0
-	/// How many bosses this rush has deployed
-	var/deployed = 0
-	/// How many of them went down
-	var/defeated = 0
+	/// One record per boss deployed, in order
+	var/list/datum/boss_rush_record/records = list()
+	/// The last summary, kept for the panel and for admins who missed it
+	var/last_summary
 
 /datum/boss_rush/Destroy()
 	stop()
 	here = null
+	QDEL_LIST(records)
 	return ..()
 
-/// Starts deploying bosses. The first one comes after a few seconds.
+/// Starts a rush through the picked entries. The first boss comes after a few seconds.
 /datum/boss_rush/proc/start(list/datum/boss_rush_entry/picked, new_placement, turf/new_here)
 	if(!length(picked))
 		return FALSE
 	stop()
-	roster = picked.Copy()
-	queue = list()
+	queue = shuffle(picked.Copy())
 	placement = new_placement
 	here = new_here
-	deployed = 0
-	defeated = 0
+	QDEL_LIST(records)
 	running = TRUE
+	RegisterSignal(SSdcs, COMSIG_GLOB_MOB_DEATH, PROC_REF(on_someone_died), override = TRUE)
 	schedule_next(5 SECONDS)
 	return TRUE
 
-/// Stops the rush. Bosses already out stay unless delete_bosses is set.
-/datum/boss_rush/proc/stop(delete_bosses = FALSE)
+/// Stops the rush. The boss out now stays unless delete_boss is set.
+/datum/boss_rush/proc/stop(delete_boss = FALSE)
+	if(!running)
+		return
 	running = FALSE
+	UnregisterSignal(SSdcs, COMSIG_GLOB_MOB_DEATH)
 	if(next_timer)
 		deltimer(next_timer)
 		next_timer = null
 	next_due = 0
-	var/mob/living/boss = current_boss
-	release_boss()
-	if(delete_bosses && !QDELETED(boss))
+	queue = list()
+	var/atom/movable/boss = current_boss
+	end_boss(delete_boss ? "deleted by an admin" : "still going when Boss Rush was stopped")
+	if(delete_boss && !QDELETED(boss))
 		qdel(boss)
 
 /// Deploys the next boss in a moment
@@ -85,15 +92,10 @@ GLOBAL_DATUM(boss_rush, /datum/boss_rush)
 	next_due = world.time + delay
 	next_timer = addtimer(CALLBACK(src, PROC_REF(deploy_next)), delay, TIMER_STOPPABLE)
 
-/// Takes the next entry from the lap, shuffling a new lap when this one is done
-/datum/boss_rush/proc/next_entry()
-	if(!length(queue))
-		queue = shuffle(roster.Copy())
-	var/datum/boss_rush_entry/entry = queue[1]
-	queue.Cut(1, 2)
-	return entry
-
-/// Deploys one boss now. Returns the boss, or null if nothing could be put down.
+/**
+ * Deploys the next boss now, or ends the rush when every boss has had its turn. Returns the boss, or null.
+ * A boss still out when this runs ran out of time: it stays where it is, and we stop waiting on it.
+ */
 /datum/boss_rush/proc/deploy_next(turf/forced_spot)
 	// Called early by an admin or a test, a deployment still waiting must not fire as well
 	if(next_timer)
@@ -102,10 +104,13 @@ GLOBAL_DATUM(boss_rush, /datum/boss_rush)
 	if(!running)
 		return null
 	if(current_boss)
-		// The old boss ran out of time. It stays where it is; we stop waiting on it.
-		message_admins("Boss Rush: time is up for [current_boss] ([current_entry.name]), so the next one is coming. [ADMIN_FLW(current_boss)]")
-		release_boss()
-	var/datum/boss_rush_entry/entry = next_entry()
+		message_admins("Boss Rush: time is up for [current_record.name]. It stays where it is. [ADMIN_FLW(current_boss)]")
+		end_boss("ran out the clock")
+	if(!length(queue))
+		finish()
+		return null
+	var/datum/boss_rush_entry/entry = queue[1]
+	queue.Cut(1, 2)
 	var/use_usual = placement == BOSS_RUSH_PLACE_USUAL
 	var/turf/spot = forced_spot
 	if(isnull(spot))
@@ -118,21 +123,21 @@ GLOBAL_DATUM(boss_rush, /datum/boss_rush)
 			// No usual way in on this map, or no spot was saved: a hallway always works
 			use_usual = FALSE
 			spot = boss_rush_hallway_turf()
-	if(isnull(spot))
-		message_admins("Boss Rush: found nowhere to put [entry.name]. Trying again in a minute.")
-		schedule_next(1 MINUTES)
-		return null
-	var/mob/living/boss = entry.deploy(spot, use_usual)
+	var/atom/movable/boss = spot ? entry.deploy(spot, use_usual) : null
 	if(QDELETED(boss))
-		message_admins("Boss Rush: [entry.name] failed to spawn. Trying the next one in a minute.")
-		schedule_next(1 MINUTES)
+		message_admins("Boss Rush: [entry.name] could not be put down[spot ? "" : " (found nowhere to put it)"]. Skipping it.")
+		var/datum/boss_rush_record/skipped = new(entry.name, null)
+		skipped.outcome = "could not be spawned"
+		records += skipped
+		schedule_next(5 SECONDS)
 		return null
 	current_boss = boss
-	current_entry = entry
-	deployed++
-	RegisterSignal(boss, COMSIG_LIVING_DEATH, PROC_REF(on_boss_down))
+	current_record = new(entry.name, use_usual ? entry.usual_way_text(spot) : get_area_name(spot, TRUE))
+	records += current_record
+	if(isliving(boss))
+		RegisterSignal(boss, COMSIG_LIVING_DEATH, PROC_REF(on_boss_down))
 	RegisterSignal(boss, COMSIG_QDELETING, PROC_REF(on_boss_down))
-	announce(boss, entry, spot, use_usual)
+	announce(boss, spot)
 	if(time_limit > 0)
 		next_due = world.time + time_limit
 		next_timer = addtimer(CALLBACK(src, PROC_REF(deploy_next)), time_limit, TIMER_STOPPABLE)
@@ -140,49 +145,147 @@ GLOBAL_DATUM(boss_rush, /datum/boss_rush)
 		next_due = 0
 	return boss
 
-/// Stops watching the current boss
-/datum/boss_rush/proc/release_boss()
-	if(current_boss)
-		UnregisterSignal(current_boss, list(COMSIG_LIVING_DEATH, COMSIG_QDELETING))
+/// Closes the current boss's record and stops watching it
+/datum/boss_rush/proc/end_boss(outcome)
+	if(isnull(current_boss))
+		return
+	UnregisterSignal(current_boss, list(COMSIG_LIVING_DEATH, COMSIG_QDELETING))
+	current_record.close(outcome)
 	current_boss = null
-	current_entry = null
+	current_record = null
 
-/// The current boss died or was deleted: a short breather, then the next one
-/datum/boss_rush/proc/on_boss_down(mob/living/source)
+/// The current boss died or was destroyed: a short breather, then the next one
+/datum/boss_rush/proc/on_boss_down(atom/movable/source)
 	SIGNAL_HANDLER
 	if(source != current_boss)
 		return
-	defeated++
-	var/name = current_entry.name
-	var/turf/where = get_turf(source)
-	release_boss()
+	var/outcome = "destroyed"
+	if(isliving(source))
+		var/mob/living/living_boss = source
+		if(living_boss.stat == DEAD)
+			outcome = living_boss.lastattacker ? "killed by [living_boss.lastattacker]" : "killed"
+		else
+			outcome = "deleted"
+	var/datum/boss_rush_record/record = current_record
+	end_boss(outcome)
 	if(!running)
 		return
-	message_admins("Boss Rush: [name] is down[where ? " in [get_area_name(where, TRUE)]" : ""]. The next one comes in [DisplayTimeText(breather)].")
-	schedule_next(breather)
+	message_admins("Boss Rush: [record.name] is down after [DisplayTimeText(record.lasted())], [outcome].[length(queue) ? " The next one comes in [DisplayTimeText(breather)]." : " That was the last one."]")
+	schedule_next(length(queue) ? breather : 2 SECONDS)
+
+/// Counts crew who die while a boss is out, against that boss
+/datum/boss_rush/proc/on_someone_died(datum/source, mob/living/died, gibbed)
+	SIGNAL_HANDLER
+	if(isnull(current_record) || died == current_boss || GLOB.amas_pve_brains[died])
+		return
+	if(!ishuman(died) && !iscyborg(died))
+		return
+	current_record.add_victim(died)
 
 /// Tells admins and ghosts where the boss is, with a link to follow it, and the station if that is on
-/datum/boss_rush/proc/announce(mob/living/boss, datum/boss_rush_entry/entry, turf/spot, used_usual_way)
-	var/where = used_usual_way ? entry.usual_way_text(spot) : get_area_name(spot, TRUE)
+/datum/boss_rush/proc/announce(atom/movable/boss, turf/spot)
+	var/number = length(records)
+	var/where = current_record.where
 	var/follow_link = "<a href='byond://?_src_=holder;[HrefToken(forceGlobal = TRUE)];adminplayerobservefollow=[REF(boss)]'>Follow it</a>"
 	var/jump_link = "<a href='byond://?_src_=holder;[HrefToken(forceGlobal = TRUE)];adminplayerobservecoodjump=1;X=[spot.x];Y=[spot.y];Z=[spot.z]'>Jump to where it landed</a>"
-	message_admins(span_adminnotice("<b>Boss Rush #[deployed]:</b> [entry.name] deployed to [where]. [follow_link] | [jump_link]"))
-	log_admin("Boss Rush: [entry.name] ([boss.type]) deployed at [AREACOORD(spot)].")
-	deadchat_broadcast(" [entry.name] deployed to [where].", "<b>Boss Rush</b>", follow_target = boss, turf_target = spot, message_type = DEADCHAT_ANNOUNCEMENT)
+	message_admins(span_adminnotice("<b>Boss Rush #[number]:</b> [current_record.name] deployed to [where]. [follow_link] | [jump_link]"))
+	log_admin("Boss Rush: [current_record.name] ([boss.type]) deployed at [AREACOORD(spot)].")
+	deadchat_broadcast(" [current_record.name] deployed to [where].", "<b>Boss Rush</b>", follow_target = boss, turf_target = spot, message_type = DEADCHAT_ANNOUNCEMENT)
 	if(station_announcement)
-		minor_announce("[entry.name] deployed to [where].", "Boss Rush")
+		minor_announce("[current_record.name] deployed to [where].", "Boss Rush")
+
+/// Every boss has had its turn: post the summary and stop
+/datum/boss_rush/proc/finish()
+	stop()
+	post_summary()
+	deadchat_broadcast(" finished. [length(records)] NPC antagonists deployed.", "<b>Boss Rush</b>", message_type = DEADCHAT_ANNOUNCEMENT)
+	if(station_announcement)
+		minor_announce("Boss Rush complete.", "Boss Rush")
+
+/// Shows admins how the rush went, and keeps it for the panel
+/datum/boss_rush/proc/post_summary()
+	if(!length(records))
+		return
+	last_summary = summary()
+	to_chat(GLOB.admins, boxed_message(last_summary))
+	log_admin("Boss Rush results: [strip_html_full(last_summary)]")
+
+/// The end of rush report: one line per boss, then totals
+/datum/boss_rush/proc/summary()
+	var/list/lines = list("<b>Boss Rush results</b>")
+	var/player_deaths = 0
+	var/unit_deaths = 0
+	var/total_time = 0
+	for(var/datum/boss_rush_record/record as anything in records)
+		lines += record.summary_line()
+		player_deaths += record.player_deaths
+		unit_deaths += record.unit_deaths
+		total_time += record.lasted()
+	lines += "<b>Total:</b> [length(records)] bosses over [DisplayTimeText(total_time)]. Crew lost: [player_deaths] players, [unit_deaths] AMAS units."
+	return jointext(lines, "\n")
 
 /// A line for the AMAS control panel
 /datum/boss_rush/proc/status_text()
 	if(!running)
-		return "Off"
+		return last_summary ? "Off. The last rush had [length(records)] bosses; its results went to admin chat" : "Off"
 	var/list/parts = list()
 	if(current_boss)
-		parts += "[current_entry.name] is out ([DisplayTimeText(max(next_due - world.time, 0))] left)"
+		parts += "[current_record.name] is out[next_due ? " ([DisplayTimeText(max(next_due - world.time, 0))] left)" : ""]"
 	else if(next_due)
 		parts += "next boss in [DisplayTimeText(max(next_due - world.time, 0))]"
-	parts += "[deployed] deployed, [defeated] down"
+	parts += "[length(queue)] still to come"
 	return jointext(parts, ", ")
+
+/**
+ * What happened to one boss in a rush.
+ */
+/datum/boss_rush_record
+	/// What the boss was
+	var/name
+	/// Where it was deployed, as announced
+	var/where
+	/// world.time it was deployed
+	var/started_at
+	/// world.time it went down or we stopped waiting on it, or null while it is out
+	var/ended_at
+	/// How it ended
+	var/outcome = "still out"
+	/// Players who died while it was out
+	var/player_deaths = 0
+	/// AMAS units who died while it was out
+	var/unit_deaths = 0
+	/// Names of the first few who died
+	var/list/victims = list()
+
+/datum/boss_rush_record/New(name, where)
+	src.name = name
+	src.where = where
+	started_at = world.time
+
+/datum/boss_rush_record/proc/close(new_outcome)
+	outcome = new_outcome
+	ended_at = world.time
+
+/// How long the boss was out
+/datum/boss_rush_record/proc/lasted()
+	return (ended_at || world.time) - started_at
+
+/datum/boss_rush_record/proc/add_victim(mob/living/died)
+	if(SSamas.brain_of(died))
+		unit_deaths++
+	else
+		player_deaths++
+	if(length(victims) < BOSS_RUSH_NAMED_VICTIMS)
+		victims += died.real_name
+
+/datum/boss_rush_record/proc/summary_line()
+	if(isnull(where))
+		return "<b>[name]:</b> [outcome]."
+	var/deaths = player_deaths + unit_deaths
+	var/death_text = "nobody died"
+	if(deaths)
+		death_text = "[deaths] died ([player_deaths] players, [unit_deaths] AMAS units: [jointext(victims, ", ")][deaths > length(victims) ? " and more" : ""])"
+	return "<b>[name]:</b> deployed to [where], lasted [DisplayTimeText(lasted())], [outcome]. While it was out, [death_text]."
 
 /**
  * A random open spot in a station hallway, primary hallways first. The boss lands in plain sight, which is the point
@@ -232,8 +335,8 @@ GLOBAL_DATUM(boss_rush, /datum/boss_rush)
 /datum/boss_rush_entry
 	/// What the announcement calls it
 	var/name = "Debug boss"
-	/// The mob to spawn. It sets itself up as an NPC antagonist in Initialize.
-	var/mob/living/mob_type
+	/// What to spawn: usually a mob that sets itself up as an NPC antagonist in Initialize, or a structure like a Fleshmind core
+	var/atom/movable/mob_type
 	/// Whether admins can pick it. Off for the base type and test entries.
 	var/selectable = FALSE
 
@@ -314,7 +417,22 @@ GLOBAL_DATUM(boss_rush, /datum/boss_rush)
 /datum/boss_rush_entry/wizard/usual_way_text(turf/spot)
 	return "the Wizard Federation den"
 
-ADMIN_VERB(boss_rush, R_SPAWN, "Boss Rush", "Debug mode for NPC antagonists: deploys them one after another, each announced with a link to follow it.", ADMIN_CATEGORY_EVENTS)
+/**
+ * A Fleshmind outbreak, the way Bubberstation's Fleshmind event starts one when no ghost takes the Wirepriest: a
+ * processor core that grows wireweed from where it lands. Boss Rush waits on the core.
+ */
+/datum/boss_rush_entry/fleshmind
+	name = "Fleshmind"
+	mob_type = /obj/structure/fleshmind/structure/core
+	selectable = TRUE
+
+/datum/boss_rush_entry/fleshmind/usual_spawn_turf()
+	return wireweed_get_valid_loc()
+
+/datum/boss_rush_entry/fleshmind/usual_way_text(turf/spot)
+	return get_area_name(spot, TRUE)
+
+ADMIN_VERB(boss_rush, R_SPAWN, "Boss Rush", "Debug mode for NPC antagonists: deploys each one once, announced with a link to follow it, then sums up how it went.", ADMIN_CATEGORY_EVENTS)
 	if(SSticker.current_state != GAME_STATE_PLAYING)
 		to_chat(user, span_warning("Boss Rush needs a round in progress."))
 		return
@@ -325,10 +443,10 @@ ADMIN_VERB(boss_rush, R_SPAWN, "Boss Rush", "Debug mode for NPC antagonists: dep
 	var/list/entries_by_name = list()
 	for(var/datum/boss_rush_entry/entry as anything in boss_rush_entries())
 		entries_by_name[entry.name] = entry
-	var/list/picked_names = tgui_input_checkboxes(user, "Which NPC antagonists? They come one at a time in a random order, and the order reshuffles after each lap.", "Boss Rush", sort_list(entries_by_name), min_checked = 1)
+	var/list/picked_names = tgui_input_checkboxes(user, "Which NPC antagonists? Each comes once, one at a time, in a random order. A summary follows the last one.", "Boss Rush", sort_list(entries_by_name), min_checked = 1)
 	if(!length(picked_names))
 		return
-	var/new_placement = tgui_alert(user, "Where do they land? Hallways put them in plain sight. Their usual way in is the same as a real round (maintenance, space, a meteor, the wizard den).", "Boss Rush", list(BOSS_RUSH_PLACE_HALLWAYS, BOSS_RUSH_PLACE_USUAL, BOSS_RUSH_PLACE_HERE))
+	var/new_placement = tgui_alert(user, "Where do they land? Hallways put them in plain sight. Their usual way in is the same as a real round (maintenance, space, a meteor, the wizard den, Fleshmind's usual spots).", "Boss Rush", list(BOSS_RUSH_PLACE_HALLWAYS, BOSS_RUSH_PLACE_USUAL, BOSS_RUSH_PLACE_HERE))
 	if(!new_placement)
 		return
 	var/list/picked = list()
@@ -353,7 +471,7 @@ ADMIN_VERB(boss_rush, R_SPAWN, "Boss Rush", "Debug mode for NPC antagonists: dep
 			rush.deploy_next()
 			message_admins("[key_name_admin(user)] skipped Boss Rush to the next boss.")
 		if("Change time limit")
-			var/minutes = tgui_input_number(user, "Minutes a boss gets before the next one comes anyway. The old one stays. 0 waits for it to die, however long that takes.", "Boss Rush", rush.time_limit / (1 MINUTES), max_value = 120, min_value = 0)
+			var/minutes = tgui_input_number(user, "Minutes a boss gets before the next one comes anyway. The old one stays. 0 waits for it to go down, however long that takes.", "Boss Rush", rush.time_limit / (1 MINUTES), max_value = 120, min_value = 0)
 			if(isnull(minutes))
 				return
 			rush.time_limit = minutes MINUTES
@@ -362,10 +480,12 @@ ADMIN_VERB(boss_rush, R_SPAWN, "Boss Rush", "Debug mode for NPC antagonists: dep
 			rush.station_announcement = !rush.station_announcement
 			message_admins("[key_name_admin(user)] turned Boss Rush station announcements [rush.station_announcement ? "on" : "off"].")
 		if("Stop", "Stop and delete the current boss")
-			rush.stop(delete_bosses = (choice == "Stop and delete the current boss"))
+			rush.stop(delete_boss = (choice == "Stop and delete the current boss"))
 			log_admin("[key_name(user)] stopped Boss Rush.")
 			message_admins("[key_name_admin(user)] stopped Boss Rush.")
+			rush.post_summary()
 
 #undef BOSS_RUSH_PLACE_HALLWAYS
 #undef BOSS_RUSH_PLACE_USUAL
 #undef BOSS_RUSH_PLACE_HERE
+#undef BOSS_RUSH_NAMED_VICTIMS
