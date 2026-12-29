@@ -108,6 +108,7 @@ GLOBAL_LIST_INIT(amas_pve_wizard_lines, list(
 		"I DID NOT CONSENT TO BECOMING A REGULAR GUY!",
 		"TACTICAL WIZARD WITHDRAWAL!",
 		"THIS IS EXACTLY WHY I HATE TECHNOLOGY!",
+		"Oh, hi Mark",
 	),
 	"hurt" = list(
 		"OW! YOU FUCK!",
