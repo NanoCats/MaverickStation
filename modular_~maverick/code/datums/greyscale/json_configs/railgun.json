@@ -43,5 +43,12 @@
 			"icon_state": "railgun_ready",
 			"blend_mode": "overlay"
 		}
+	],
+	"railgun_spent": [
+		{
+			"type": "icon_state",
+			"icon_state": "railgun_spent",
+			"blend_mode": "overlay"
+		}
 	]
 }

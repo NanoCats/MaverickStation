@@ -16,8 +16,6 @@
 #define RAILGUN_PROTOTYPE_METAL_RESERVE 3
 /// Sound played as a slug forms in the rails.
 #define RAILGUN_PROTOTYPE_SYNTH_SOUND 'sound/items/modsuit/loader_charge.ogg'
-/// Teal from the rail lights.
-#define RAILGUN_PROTOTYPE_TEAL "#3ff5dc"
 /// Maker mark, in the same style as the manufacturer strings in manufacturer_strings.dm.
 #define COMPANY_AERI "It has a cyan label inscribed with \"property of <b>[span_cyan("Aeri Consultations and Services")]</b>\"."
 
@@ -52,8 +50,9 @@
 	resistance_flags = FIRE_PROOF | ACID_PROOF
 	pin = /obj/item/firing_pin/protean
 	fire_sound = 'modular_skyrat/modules/sec_haul/sound/rail.ogg'
+	fire_sound_volume = 90
 	fire_delay = RAILGUN_PROTOTYPE_SYNTH_TIME
-	light_color = RAILGUN_PROTOTYPE_TEAL
+	light_color = COLOR_WHITE
 	/// TRUE while the next slug is forming after a shot. The gun cannot fire until it finishes.
 	var/synthesizing = FALSE
 	/// TRUE while the wielder is re-forming the slug for a new target.
@@ -92,6 +91,8 @@
 	var/datum/progressbar/railgun/synth_bar
 	/// Progress bar for the current re-form.
 	var/datum/progressbar/railgun/switch_bar
+	/// Soft hum while the gun is in someone's hand.
+	var/datum/looping_sound/railgun_hum/hum
 	COOLDOWN_DECLARE(ion_cooldown)
 
 /obj/item/gun/railgun_prototype/Initialize(mapload)
@@ -99,8 +100,22 @@
 	chambered = new /obj/item/ammo_casing/railgun_slug/prototype(src)
 	update_appearance()
 	AddElement(/datum/element/update_icon_updates_onmob)
+	hum = new(src)
+
+/obj/item/gun/railgun_prototype/equipped(mob/user, slot, initial)
+	. = ..()
+	update_railgun_hum(src, hum)
+
+/obj/item/gun/railgun_prototype/dropped(mob/user, silent)
+	. = ..()
+	update_railgun_hum(src, hum)
+
+/obj/item/gun/railgun_prototype/fire_sounds()
+	. = ..()
+	play_railgun_report(src)
 
 /obj/item/gun/railgun_prototype/Destroy()
+	QDEL_NULL(hum)
 	QDEL_NULL(synth_bar)
 	QDEL_NULL(switch_bar)
 	switch_user_ref = null
@@ -427,5 +442,4 @@
 #undef RAILGUN_PROTOTYPE_METAL_PER_SLUG
 #undef RAILGUN_PROTOTYPE_METAL_RESERVE
 #undef RAILGUN_PROTOTYPE_SYNTH_SOUND
-#undef RAILGUN_PROTOTYPE_TEAL
 #undef COMPANY_AERI
