@@ -156,7 +156,7 @@
 	slug_name = "mauler"
 	form_time = 2 SECONDS
 	radial_icon_state = "radial_mauler"
-	slug_color = "#e0565b"
+	slug_color = "#3a5fc0"
 	slug_info = "A hollow-point analogue that makes an awful mess of anyone unfortunate enough to be caught without armor. Arguably the most unpleasant of the lot to be hit by."
 
 /// XR-0 only. Iridium-alloy piercing: an armour piercer for armoured crew, silicons and exosuits.
@@ -174,6 +174,7 @@
 	slug_name = "iridium-alloy piercing"
 	form_time = 3 SECONDS
 	radial_icon_state = "radial_iridium"
+	metal_multiplier = 2
 	slug_color = "#a07ee0"
 	slug_info = "An iridium-alloy armor-piercing round that treats body armor as a polite suggestion. Punches through armored personnel, exosuits and cyborgs. May overpenetrate targets."
 	burst_on_hit = FALSE
@@ -192,7 +193,8 @@
 	slug_name = "frangible"
 	form_time = 2 SECONDS
 	radial_icon_state = "radial_frangible"
-	slug_color = "#4fb56a"
+	metal_multiplier = 1.5
+	slug_color = "#4a7fe0"
 	slug_info = "A specialized breaching slug that shatters against hard surfaces. Opens doors, windows, walls and machinery. Cannot close them again afterwards."
 
 /// XR-0 only. HEDP: high explosive, dual purpose. Impact damage plus a small blast, for megafauna, vehicles,
@@ -206,6 +208,7 @@
 	slug_name = "HEDP"
 	form_time = 4 SECONDS
 	radial_icon_state = "radial_hedp"
+	metal_multiplier = 2
 	slug_color = "#ff8a2b"
 	slug_info = "A versatile military munition engineered to defeat both armored vehicles and unarmored personnel with a single explosive projectile. Mind the blast radius."
 	burst_on_hit = FALSE
@@ -256,7 +259,8 @@
 	slug_name = "iconoclast"
 	form_time = 6 SECONDS
 	radial_icon_state = "radial_iconoclast"
-	slug_color = "#d4af37"
+	metal_multiplier = 3
+	slug_color = "#8f5bff"
 	slug_info = "A somewhat esoteric, rune-etched projectile designed to combat practitioners of the occult and horrors from beyond conventional reality. Inflicts minimal physical damage but readily embeds itself in its target, suppressing magical abilities until extracted."
 	burst_on_hit = FALSE
 
