@@ -86,6 +86,8 @@
 	var/form_time = 1.5 SECONDS
 	/// Icon state in the ammo icon file for the XR-0's slug menu.
 	var/radial_icon_state = "radial_tungsten"
+	/// How many times the usual refactory metal the XR-0 takes from a protean to form this slug.
+	var/metal_multiplier = 1
 	/// Colour of the slug's name on the XR-0's examine line. Mid tones, so it reads on light and dark chat.
 	var/slug_color = "#8c96a8"
 	/// Flavour and function, shown by the "?" button in the XR-0's slug menu.
@@ -226,7 +228,8 @@
 	form_time = 10 SECONDS
 	radial_icon_state = "radial_ion"
 	slug_color = "#36a9ff"
-	slug_info = "An exceedingly complex electromagnetic projectile that ruins the day of anything with electronic gizmos built into it. Requires considerably longer to fabricate than conventional slugs."
+	slug_info = "An exceedingly complex, sabot-mounted electromagnetic pulse munition that ruins the day of anything with electronic gizmos built into it. The additional complexity drastically increases the time and material required to print this projectile type."
+	metal_multiplier = 4
 	burst_on_hit = FALSE
 
 /obj/projectile/bullet/railgun/ion/on_hit(atom/target, blocked = 0, pierce_hit)

@@ -276,9 +276,11 @@
 	var/obj/item/organ/stomach/protean/refactory = protean.get_organ_slot(ORGAN_SLOT_STOMACH)
 	if(!istype(refactory))
 		return
-	if(refactory.metal - RAILGUN_PROTOTYPE_METAL_PER_SLUG < RAILGUN_PROTOTYPE_METAL_RESERVE)
+	var/obj/projectile/bullet/railgun/slug = chambered?.projectile_type
+	var/cost = RAILGUN_PROTOTYPE_METAL_PER_SLUG * (slug ? initial(slug.metal_multiplier) : 1)
+	if(refactory.metal - cost < RAILGUN_PROTOTYPE_METAL_RESERVE)
 		return
-	refactory.metal -= RAILGUN_PROTOTYPE_METAL_PER_SLUG
+	refactory.metal -= cost
 
 // Right-click: re-form the slug for whatever was clicked. This replaces holding people up and gun bashing.
 
@@ -361,6 +363,7 @@
 	pending_slug = null
 	QDEL_NULL(chambered.loaded_projectile)
 	chambered.newshot()
+	sip_protean_metal()
 	var/obj/projectile/bullet/railgun/slug = chambered.loaded_projectile
 	if(user && loc == user)
 		to_chat(user, span_notice("A [slug.slug_name] slug materializes in the barrel."))
