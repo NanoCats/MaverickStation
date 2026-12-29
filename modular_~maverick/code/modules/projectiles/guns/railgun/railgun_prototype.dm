@@ -1,6 +1,6 @@
 /// Fire delay. Each slug's own form_time decides how soon the next one is ready.
 #define RAILGUN_PROTOTYPE_SYNTH_TIME (1.5 SECONDS)
-/// Shortest re-form, by right-click or alt-click: one crank of the laser musket. Slugs that take longer to form take longer to re-form too.
+/// Fixed swap time for a loaded slug, independent of post-shot printing.
 #define RAILGUN_PROTOTYPE_SWITCH_TIME (2 SECONDS)
 /// Bullet armour (0-100) at or above which a target gets the iridium penetrator.
 #define RAILGUN_PROTOTYPE_ARMOR_HEAVY 30
@@ -29,8 +29,7 @@
  * Right-click a target and the targeting computer re-forms the waiting slug to suit it. Alt-click opens a
  * menu to pick one by hand. Either takes as long as one crank of a laser musket. Forming and re-forming
  * both show a progress bar but run on a timer, so the wielder can keep moving and fighting.
- * The exotic slugs exist only here, and the complicated ones take longer to form. The ion (EMP) slug is right-click only, and only for targets
- * that call for it.
+ * The exotic slugs exist only here, and the complicated ones take longer to form.
  */
 /obj/item/gun/railgun_prototype
 	name = "FLUX XR-0"
@@ -56,11 +55,11 @@
 	var/synthesizing = FALSE
 	/// TRUE while the wielder is re-forming the slug for a new target.
 	var/switching = FALSE
-	/// If FALSE, the targeting computer never forms ion (EMP) slugs.
+	/// If FALSE, neither targeting nor manual selection offers ion (EMP) slugs.
 	var/allow_ion = TRUE
 	/// If FALSE, the targeting computer never forms iconoclast (antimagic) slugs.
 	var/allow_iconoclast = TRUE
-	/// Slugs the wielder can pick by hand with alt-click. Ion is right-click only, on purpose.
+	/// Slugs the wielder can pick by hand with alt-click.
 	var/static/list/manual_slugs = list(
 		/obj/projectile/bullet/railgun,
 		/obj/projectile/bullet/railgun/hammer,
@@ -68,6 +67,7 @@
 		/obj/projectile/bullet/railgun/iridium,
 		/obj/projectile/bullet/railgun/frangible,
 		/obj/projectile/bullet/railgun/hedp,
+		/obj/projectile/bullet/railgun/ion,
 		/obj/projectile/bullet/railgun/iconoclast,
 	)
 	/// Visible occult gear that makes the targeting computer reach for an iconoclast slug.
@@ -107,6 +107,7 @@
 	update_appearance()
 	AddElement(/datum/element/update_icon_updates_onmob)
 	hum = new(src)
+	hum.volume = 9
 	RegisterSignal(src, COMSIG_ITEM_WEAPON_LABEL_READOUT, PROC_REF(add_slug_notes))
 
 /// Adds the waiting slug to the "See combat information" readout, the way other guns report their ammunition.
@@ -354,16 +355,18 @@
 		return
 	reform_slug(classify_target(target, user), user)
 
-/// Alt-click: pick the slug by hand from a menu. Same one crank as a right-click. Ion is not on it.
+/// Alt-click: pick the slug by hand from a menu. Same one crank as a right-click.
 /obj/item/gun/railgun_prototype/click_alt(mob/user)
 	if(!isliving(user) || !can_reform(user))
 		return CLICK_ACTION_BLOCKING
 	var/list/choices = list()
 	var/list/slug_by_name = list()
 	for(var/obj/projectile/bullet/railgun/slug_type as anything in manual_slugs)
+		if(slug_type == /obj/projectile/bullet/railgun/ion && !allow_ion)
+			continue
 		var/slug_name = initial(slug_type.slug_name)
 		var/datum/radial_menu_choice/choice = new()
-		choice.name = "[slug_name] ([initial(slug_type.form_time) / 10]s)"
+		choice.name = "[slug_name] (print [initial(slug_type.form_time) / 10]s)"
 		choice.image = image(icon = 'modular_~maverick/icons/obj/weapons/guns/railgun_ammo.dmi', icon_state = initial(slug_type.radial_icon_state))
 		choice.info = span_boldnotice(initial(slug_type.slug_info))
 		choices[slug_name] = choice
@@ -387,7 +390,7 @@
 	return TRUE
 
 /**
- * Re-forms the waiting slug as wanted_slug. Takes the new slug's form time, and never less than one crank.
+ * Re-forms the waiting slug as wanted_slug. Swapping takes one crank regardless of slug type.
  *
  * Runs on a timer with a progress bar, so the wielder can keep moving: right-click a target, then run.
  * Letting go of the gun calls it off.
@@ -411,7 +414,7 @@
 	update_appearance()
 	playsound(src, RAILGUN_PROTOTYPE_SYNTH_SOUND, 35, TRUE)
 	QDEL_NULL(switch_bar)
-	var/duration = max(RAILGUN_PROTOTYPE_SWITCH_TIME, form_time_of(wanted_slug))
+	var/duration = RAILGUN_PROTOTYPE_SWITCH_TIME
 	switch_bar = show_work_bar(duration)
 	switch_timer = addtimer(CALLBACK(src, PROC_REF(finish_reform)), duration, TIMER_UNIQUE | TIMER_STOPPABLE)
 
