@@ -111,9 +111,11 @@ GLOBAL_DATUM(boss_rush, /datum/boss_rush)
 		return null
 	var/datum/boss_rush_entry/entry = queue[1]
 	queue.Cut(1, 2)
-	var/use_usual = placement == BOSS_RUSH_PLACE_USUAL
+	var/use_usual = placement == BOSS_RUSH_PLACE_USUAL || entry.picks_own_spot
 	var/turf/spot = forced_spot
-	if(isnull(spot))
+	if(isnull(spot) && entry.picks_own_spot)
+		spot = entry.usual_spawn_turf()
+	else if(isnull(spot))
 		switch(placement)
 			if(BOSS_RUSH_PLACE_HERE)
 				spot = here
@@ -131,13 +133,15 @@ GLOBAL_DATUM(boss_rush, /datum/boss_rush)
 		records += skipped
 		schedule_next(5 SECONDS)
 		return null
+	// Some bosses end up somewhere other than the spot they were given, like a Fleshmind core placed by its own event
+	var/turf/landed = get_turf(boss) || spot
 	current_boss = boss
-	current_record = new(entry.name, use_usual ? entry.usual_way_text(spot) : get_area_name(spot, TRUE))
+	current_record = new(entry.name, use_usual ? entry.usual_way_text(landed) : get_area_name(landed, TRUE))
 	records += current_record
 	if(isliving(boss))
 		RegisterSignal(boss, COMSIG_LIVING_DEATH, PROC_REF(on_boss_down))
 	RegisterSignal(boss, COMSIG_QDELETING, PROC_REF(on_boss_down))
-	announce(boss, spot)
+	announce(boss, landed)
 	if(time_limit > 0)
 		next_due = world.time + time_limit
 		next_timer = addtimer(CALLBACK(src, PROC_REF(deploy_next)), time_limit, TIMER_STOPPABLE)
@@ -339,6 +343,8 @@ GLOBAL_DATUM(boss_rush, /datum/boss_rush)
 	var/atom/movable/mob_type
 	/// Whether admins can pick it. Off for the base type and test entries.
 	var/selectable = FALSE
+	/// Whether it always comes its usual way, whatever placement the admin picked, because its own event decides where
+	var/picks_own_spot = FALSE
 
 /// Where this kind of antagonist comes in during a real round, or null to use a hallway instead
 /datum/boss_rush_entry/proc/usual_spawn_turf()
@@ -418,19 +424,30 @@ GLOBAL_DATUM(boss_rush, /datum/boss_rush)
 	return "the Wizard Federation den"
 
 /**
- * A Fleshmind outbreak, the way Bubberstation's Fleshmind event starts one when no ghost takes the Wirepriest: a
- * processor core that grows wireweed from where it lands. Boss Rush waits on the core.
+ * A Fleshmind outbreak, started through Bubberstation's own Fleshmind event the way it starts when no ghost takes the
+ * Wirepriest: the event places the processor core, and Maverick's NPC Wirepriest wakes beside it where that is built in.
+ * The event picks the spot, so placement does not apply. Boss Rush waits on the core.
  */
 /datum/boss_rush_entry/fleshmind
 	name = "Fleshmind"
 	mob_type = /obj/structure/fleshmind/structure/core
 	selectable = TRUE
+	picks_own_spot = TRUE
 
+/// Any station spot will do: the event chooses its own and ignores this one
 /datum/boss_rush_entry/fleshmind/usual_spawn_turf()
-	return wireweed_get_valid_loc()
+	return get_safe_random_station_turf()
 
-/datum/boss_rush_entry/fleshmind/usual_way_text(turf/spot)
-	return get_area_name(spot, TRUE)
+/datum/boss_rush_entry/fleshmind/deploy(turf/spot, usual_way)
+	var/list/cores_before = GLOB.fleshmind_cores.Copy()
+	var/datum/round_event/fleshmind/outbreak = new(FALSE)
+	SSevents.running -= outbreak
+	outbreak.fallback_spawn()
+	qdel(outbreak)
+	for(var/obj/structure/fleshmind/structure/core/core as anything in GLOB.fleshmind_cores)
+		if(!(core in cores_before) && !QDELETED(core))
+			return core
+	return null
 
 ADMIN_VERB(boss_rush, R_SPAWN, "Boss Rush", "Debug mode for NPC antagonists: deploys each one once, announced with a link to follow it, then sums up how it went.", ADMIN_CATEGORY_EVENTS)
 	if(SSticker.current_state != GAME_STATE_PLAYING)
@@ -446,7 +463,7 @@ ADMIN_VERB(boss_rush, R_SPAWN, "Boss Rush", "Debug mode for NPC antagonists: dep
 	var/list/picked_names = tgui_input_checkboxes(user, "Which NPC antagonists? Each comes once, one at a time, in a random order. A summary follows the last one.", "Boss Rush", sort_list(entries_by_name), min_checked = 1)
 	if(!length(picked_names))
 		return
-	var/new_placement = tgui_alert(user, "Where do they land? Hallways put them in plain sight. Their usual way in is the same as a real round (maintenance, space, a meteor, the wizard den, Fleshmind's usual spots).", "Boss Rush", list(BOSS_RUSH_PLACE_HALLWAYS, BOSS_RUSH_PLACE_USUAL, BOSS_RUSH_PLACE_HERE))
+	var/new_placement = tgui_alert(user, "Where do they land? Hallways put them in plain sight. Their usual way in is the same as a real round (maintenance, space, a meteor, the wizard den). Fleshmind always comes where its own event puts it..", "Boss Rush", list(BOSS_RUSH_PLACE_HALLWAYS, BOSS_RUSH_PLACE_USUAL, BOSS_RUSH_PLACE_HERE))
 	if(!new_placement)
 		return
 	var/list/picked = list()
