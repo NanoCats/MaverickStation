@@ -23,7 +23,9 @@
 	STOP_PROCESSING(SSprocessing, janitor)
 	SSamas.wireweed_reports.Cut()
 	janitor.survey_wireweed()
-	TEST_ASSERT(weed in SSamas.wireweed_reports, "A unit next to wireweed did not report it.")
+	// Units only look out for wireweed on the station. Some test maps put the test room on a level of its own.
+	if(is_station_level(run_loc_floor_bottom_left.z))
+		TEST_ASSERT(weed in SSamas.wireweed_reports, "A unit next to wireweed did not report it.")
 	qdel(janitor)
 
 	qdel(weed)
