@@ -178,8 +178,16 @@
 		return
 	if(wizard.back?.atom_storage?.attempt_insert(thing, wizard, messages = FALSE))
 		return
-	if(!wizard.put_in_hands(thing))
-		thing.forceMove(wizard.drop_location())
+	if(wizard.put_in_hands(thing))
+		return
+	// Both hands full: put away whatever in them is not a weapon, like the spellbook, and take it in that hand
+	for(var/obj/item/held in wizard.held_items)
+		if(isgun(held) || weapon_force(held) >= AMAS_PVE_WIZARD_GOOD_WEAPON_FORCE)
+			continue
+		if(wizard.back?.atom_storage?.attempt_insert(held, wizard, messages = FALSE) && wizard.put_in_hands(thing))
+			return
+	log_activity("Nowhere to carry [thing]. Left it on the floor.")
+	thing.forceMove(wizard.drop_location())
 
 /// Casts the Rituals we saved points for, once we have been aboard a little while
 /datum/amas_brain/pve/wizard/proc/cast_rituals()
