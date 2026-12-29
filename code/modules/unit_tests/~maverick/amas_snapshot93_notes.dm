@@ -106,6 +106,7 @@
 	var/obj/item/mod/control/suit = officer.back
 	TEST_ASSERT(amas_is_built_in_suit(suit), "The officer was not built with its MODsuit.")
 	TEST_ASSERT(istype(suit, /obj/item/mod/control/pre_equipped/security), "The officer's built-in suit is not the security MODsuit.")
+	TEST_ASSERT(locate(/obj/item/mod/module/storage/large_capacity) in suit.modules, "The officer's suit did not get the full-size storage module.")
 	var/obj/item/mod/module/jetpack/jetpack = amas_suit_jetpack(officer)
 	TEST_ASSERT_NOTNULL(jetpack, "The officer's suit has no running jetpack module.")
 	TEST_ASSERT(jetpack.active, "The officer's jetpack is not switched on.")
@@ -132,8 +133,11 @@
 	TEST_ASSERT(!sweeper_brain.may_cross_space(outside), "A unit with no jetpack would take a route through space.")
 
 	// The officer flies out to it, and does not drift once there
-	brain.path_to(outside)
-	sleep(6 SECONDS)
+	var/flight_ends = world.time + 15 SECONDS
+	while(get_dist(officer, outside) > 1 && world.time < flight_ends)
+		if(!brain.move_loop)
+			brain.path_to(outside)
+		sleep(0.5 SECONDS)
 	TEST_ASSERT(get_dist(officer, outside) <= 1, "The officer did not fly out to the thing in space. It is at [officer.x - run_loc_floor_bottom_left.x],[officer.y - run_loc_floor_bottom_left.y].")
 	TEST_ASSERT(isspaceturf(get_turf(officer)), "The officer did not go out into space.")
 	TEST_ASSERT(officer.Process_Spacemove(NONE), "The officer in space cannot move under its own power.")

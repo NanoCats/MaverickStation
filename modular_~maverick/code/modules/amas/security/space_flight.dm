@@ -6,7 +6,23 @@
  * so patrols stay indoors.
  */
 /datum/amas_brain/security
-	built_in_suit = /obj/item/mod/control/pre_equipped/security
+	built_in_suit = /obj/item/mod/control/pre_equipped/security/amas_officer
+
+/**
+ * The security MODsuit as built into an officer's frame. Its storage takes the officer's whole backpack, so it has the
+ * full-size storage module in place of the compact one, which still fits the suit's complexity.
+ */
+/obj/item/mod/control/pre_equipped/security/amas_officer
+	applied_modules = list(
+		/obj/item/mod/module/storage/large_capacity,
+		/obj/item/mod/module/magnetic_harness,
+		/obj/item/mod/module/flashlight,
+		/obj/item/mod/module/jetpack,
+		/obj/item/mod/module/pepper_shoulders,
+		/obj/item/mod/module/criminalcapture,
+		/obj/item/mod/module/quick_cuff,
+		/obj/item/mod/module/headprotector,
+	)
 
 /// The warden keeps the armory and wears its own kit
 /datum/amas_brain/security/warden
