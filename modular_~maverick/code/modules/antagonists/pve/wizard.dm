@@ -88,8 +88,6 @@
 	return ..()
 
 /datum/amas_brain/pve/wizard/Destroy()
-	if(body)
-		UnregisterSignal(body, COMSIG_LIVING_DEATH)
 	mocked_officers = null
 	called_out_rivals = null
 	avoided = null
@@ -114,7 +112,6 @@
 		departed = TRUE
 	ritual_at = max(depart_at, world.time) + rand(AMAS_PVE_WIZARD_RITUAL_DELAY_MIN, AMAS_PVE_WIZARD_RITUAL_DELAY_MAX)
 	next_taunt_at = world.time + rand(AMAS_PVE_WIZARD_TAUNT_GAP_MIN, AMAS_PVE_WIZARD_TAUNT_GAP_MAX)
-	RegisterSignal(body, COMSIG_LIVING_DEATH, PROC_REF(on_death))
 	// Put down on the station by an admin, there is no den to wait in: the Federation announces us at once
 	if(departed)
 		announce()
@@ -451,15 +448,14 @@
 			bark("taunt")
 			return
 
-/// Last words we never got to say go out as a gasp
-/datum/amas_brain/pve/wizard/proc/on_death(mob/living/source, gibbed)
-	SIGNAL_HANDLER
-	if(said_last_words || gibbed)
+/// Last words we never got to say go out as a gasp. The brain hears of the death through watch_attacks().
+/datum/amas_brain/pve/wizard/report_own_death()
+	if(said_last_words || QDELETED(body))
 		return
 	said_last_words = TRUE
 	var/line = amas_line("last_words")
 	if(length(line))
-		source.visible_message(span_warning("[source] gasps, \"[line]\""))
+		body.visible_message(span_warning("[body] gasps, \"[line]\""))
 
 /// A shut door next to us that will not open for us: Knock opens it, and every other door close by
 /datum/amas_brain/pve/wizard/proc/knock_if_blocked()

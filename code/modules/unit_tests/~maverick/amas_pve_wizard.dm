@@ -293,10 +293,15 @@
 /datum/unit_test/amas_pve_wizard_vandalism
 
 /datum/unit_test/amas_pve_wizard_vandalism/Run()
-	var/mob/living/carbon/human/pve_wizard/wizard = allocate(/mob/living/carbon/human/pve_wizard, run_loc_floor_bottom_left)
+	// The middle of the room, away from the space outside it: the wizard never wrecks anything that close to space
+	var/turf/middle = locate(round((run_loc_floor_bottom_left.x + run_loc_floor_top_right.x) / 2), round((run_loc_floor_bottom_left.y + run_loc_floor_top_right.y) / 2), run_loc_floor_bottom_left.z)
+	var/turf/beside = locate(middle.x + 1, middle.y, middle.z)
+	if(amas_rune_spot_vents(beside))
+		return
+	var/mob/living/carbon/human/pve_wizard/wizard = allocate(/mob/living/carbon/human/pve_wizard, middle)
 	var/datum/amas_brain/pve/wizard/brain = GLOB.amas_pve_brains[wizard]
 	brain.paused = TRUE
-	var/obj/machinery/vending/snack/machine = allocate(/obj/machinery/vending/snack, locate(wizard.x + 1, wizard.y, wizard.z))
+	var/obj/machinery/vending/snack/machine = allocate(/obj/machinery/vending/snack, beside)
 	brain.next_vandal_at = 0
 	var/datum/amas_task/wizard_vandalize/vandalize = new(brain)
 	TEST_ASSERT(vandalize.pick_target(), "The wizard found nothing to wreck next to a vending machine.")
