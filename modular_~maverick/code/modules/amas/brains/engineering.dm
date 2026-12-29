@@ -22,6 +22,7 @@
 		/datum/amas_task/refit_hull,
 		/datum/amas_task/fix_floor,
 		/datum/amas_task/storage_autolathe,
+		/datum/amas_task/deploy_flatpack,
 		/datum/amas_task/patrol,
 	)
 
@@ -47,6 +48,7 @@
 		/datum/amas_task/refit_hull,
 		/datum/amas_task/fix_floor,
 		/datum/amas_task/storage_autolathe,
+		/datum/amas_task/deploy_flatpack,
 		/datum/amas_task/patrol,
 	)
 

@@ -289,8 +289,13 @@
 
 		if(MULE_RUNG_DOOR)
 			var/datum/job_department/dept = mule_custom_find_department(GLOB.areas_by_type[goal])
+			// The door of the room the crate is for, or the department's front rooms, before any door of the department.
+			// Snapshot 81: engineering crates on Delta went to the tech storage door, the nearest engineering door to the bay.
+			var/list/front_rooms = list(goal) | (dept?.department_delivery_areas || list())
+			var/turf/best = mule_custom_door_drop(mule, front_rooms)
+			if(best)
+				return best
 			var/family = dept?.primary_work_area || goal
-			var/turf/best
 			var/best_dist = INFINITY
 			for(var/obj/machinery/door/airlock/door as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/door/airlock))
 				if(door.z != mule.z)
@@ -316,6 +321,31 @@
 			return best
 
 	return null
+
+/// The hallway tile outside the nearest airlock into one of these rooms, or null
+/proc/mule_custom_door_drop(mob/living/basic/bot/mulebot/custom/mule, list/room_types)
+	var/turf/best
+	var/best_dist = INFINITY
+	for(var/obj/machinery/door/airlock/door as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/door/airlock))
+		if(door.z != mule.z)
+			continue
+		var/area/door_area = get_area(door)
+		if(!is_path_in_list(door_area?.type, room_types))
+			continue
+		for(var/direction in GLOB.cardinals)
+			var/turf/open/floor/outside = get_step(door, direction)
+			if(!istype(outside))
+				continue
+			var/area/outside_area = get_area(outside)
+			if(!ispath(outside_area?.type, /area/station/hallway))
+				continue
+			if(outside.is_blocked_turf(exclude_mobs = TRUE) || (locate(/obj/structure/closet) in outside))
+				continue
+			var/dist = get_dist(mule, outside)
+			if(dist < best_dist)
+				best = outside
+				best_dist = dist
+	return best
 
 /// A directional windoor on the far edge of the square leaves the receiving side open.
 /proc/mule_custom_drop_clear(turf/drop, obj/machinery/navbeacon/beacon)

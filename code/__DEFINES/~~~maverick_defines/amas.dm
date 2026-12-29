@@ -766,6 +766,10 @@
 #define AMAS_SHIELD_SAT_TOW_MIN 7
 /// Space tiles searched for a tow spot
 #define AMAS_SHIELD_SAT_TOW_SEARCH 6000
+/// How many space tiles around an airlock are weighed for the spot that covers the most hull
+#define AMAS_SHIELD_SAT_COVER_SEARCH 400
+/// How far a satellite stays from an airlock, in tiles, so it is never in the way of the door
+#define AMAS_SHIELD_SAT_DOOR_CLEARANCE 3
 /// A tow spot stays within this many tiles of the hull
 #define AMAS_SHIELD_SAT_HULL_GAP 2
 /// Time per tile of a tow
@@ -1169,3 +1173,6 @@
 #define AMAS_ANOMALY_RESPONDERS 3
 /// How long an officer stays and looks once it reaches an anomaly alert
 #define AMAS_ANOMALY_LOOK_TIME (20 SECONDS)
+
+/// How many miners over the usual crew AMAS sends while miners are out of action on lavaland
+#define AMAS_MINER_REINFORCEMENTS 2
