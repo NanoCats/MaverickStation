@@ -239,6 +239,15 @@
 			break
 	return edge && fireproof * 2 > edge
 
+/// How many aggressive vines could grow straight into this tile, lashing whoever stands on it
+/proc/amas_aggressive_vines_beside(turf/spot)
+	. = 0
+	for(var/direction in GLOB.cardinals)
+		var/turf/next = get_step(spot, direction)
+		var/obj/structure/spacevine/vine = next && (locate(/obj/structure/spacevine) in next)
+		if(vine && amas_growth_has(vine, /datum/spacevine_mutation/aggressive_spread))
+			.++
+
 /// Whether a conductive vine sits on a bare cable, so a metal tool that hits it carries a shock, the way the vine checks it
 /proc/amas_vine_live(atom/growth)
 	var/obj/structure/spacevine/vine = growth
@@ -798,6 +807,9 @@
 			continue
 		var/diagonal = (get_dir(spot, growth) in GLOB.diagonals)
 		var/score = get_dist(brain.body, spot) + (diagonal ? 2 : 0)
+		// Vines only spread straight out, and aggressive ones lash whoever stands where they grow,
+		// so a player cutting them stands off the corner of the patch. We do the same.
+		score += amas_aggressive_vines_beside(spot) * 20
 		if(score < best)
 			best = score
 			safe_spot = spot

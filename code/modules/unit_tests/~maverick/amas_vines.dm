@@ -455,3 +455,25 @@
 	TEST_ASSERT(fireproof_edge, "A fireproof edge does not count as fireproof.")
 	amas_test_defuse_vines(list(glowing, fireproof))
 	qdel(assistant)
+
+/// Aggressive vines lash whoever stands where they grow, and they only grow straight out, so crew cut them from a corner
+/datum/unit_test/amas_vine_aggressive_corner
+
+/datum/unit_test/amas_vine_aggressive_corner/Run()
+	var/turf/start = run_loc_floor_bottom_left
+	var/datum/amas_brain/generic/assistant = amas_test_responder(start, /datum/job/assistant, /datum/amas_brain/generic)
+	allocated += assistant.body
+	var/obj/item/knife/kitchen/knife = allocate(/obj/item/knife/kitchen)
+	assistant.body.drop_all_held_items()
+	assistant.body.put_in_hands(knife)
+	var/obj/structure/spacevine/plain = allocate(/obj/structure/spacevine, locate(start.x + 3, start.y + 3, start.z))
+	var/datum/amas_task/cut_vines/cut = new(assistant)
+	cut.kit = assistant.vine_kit()
+	var/turf/spot = cut.edge_spot(plain)
+	TEST_ASSERT(spot && (get_dir(spot, plain) in GLOB.cardinals), "An assistant cuts an ordinary vine from a corner when a side is closer.")
+	qdel(plain)
+	var/obj/structure/spacevine/aggressive = amas_test_mutated_vine(src, locate(start.x + 3, start.y + 3, start.z), /datum/spacevine_mutation/aggressive_spread)
+	spot = cut.edge_spot(aggressive)
+	TEST_ASSERT(spot && (get_dir(spot, aggressive) in GLOB.diagonals), "An assistant stands where an aggressive vine can grow into them.")
+	qdel(cut)
+	amas_test_defuse_vines(list(aggressive))
