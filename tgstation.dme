@@ -11075,6 +11075,7 @@
 #include "modular_~maverick\code\modules\storyteller\smart_reactive\measure.dm"
 #include "modular_~maverick\code\modules\storyteller\smart_reactive\panel.dm"
 #include "modular_~maverick\code\modules\storyteller\smart_reactive\rolls.dm"
+#include "modular_~maverick\code\modules\storyteller\smart_reactive\summon_events.dm"
 #include "modular_~maverick\code\modules\surgery\reviver_rework.dm"
 #include "modular_~maverick\code\modules\surgery\synth_self_surgery.dm"
 #include "modular_~maverick\code\modules\surgery\tongue_voicebox_hybrid.dm"
