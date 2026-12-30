@@ -227,7 +227,13 @@
 /datum/unit_test/amas_air_supply_setup
 
 /datum/unit_test/amas_air_supply_setup/Run()
+	// The pipes fill in the first seconds of the round
 	var/list/found = amas_air_supply_pumps()
+	for(var/i in 1 to 6)
+		if(length(found))
+			break
+		sleep(5 SECONDS)
+		found = amas_air_supply_pumps()
 	if(!length(found))
 		TEST_NOTICE(src, "No air supply pump on this map.")
 		return

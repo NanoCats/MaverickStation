@@ -921,7 +921,8 @@
 			continue
 		found += pump
 		var/datum/pipeline/line = pump.parents[2]
-		if(isnull(line))
+		// Only air goes to the vents: a pump fed from the mix or the waste line stays as it is
+		if(isnull(line) || !amas_line_holds_air(pump.parents[1]))
 			continue
 		var/vents = 0
 		for(var/obj/machinery/atmospherics/components/unary/vent_pump/vent in line.other_atmos_machines)
@@ -932,8 +933,17 @@
 	for(var/obj/machinery/atmospherics/components/binary/pump/supply as anything in .)
 		for(var/obj/machinery/atmospherics/components/binary/pump/pump as anything in found)
 			var/datum/pipeline/line = pump.parents[1]
-			if(pump.parents[2] == supply.parents[1] && line?.air.return_pressure() > AMAS_DISTRO_TANK_PRESSURE)
+			if(pump.parents[2] == supply.parents[1] && line?.air.return_pressure() > AMAS_DISTRO_TANK_PRESSURE && amas_line_holds_air(line))
 				. |= pump
+
+/// Whether a pipe net holds breathable air: enough pressure, about a fifth oxygen, and no plasma
+/proc/amas_line_holds_air(datum/pipeline/line)
+	var/datum/gas_mixture/air = line?.air
+	if(isnull(air) || air.return_pressure() < ONE_ATMOSPHERE / 2)
+		return FALSE
+	var/total = air.total_moles()
+	var/oxygen = total ? (air.moles[/datum/gas/oxygen] || 0) / total : 0
+	return oxygen >= 0.16 && oxygen <= 0.3 && !(air.moles[/datum/gas/plasma])
 
 /datum/amas_task/set_up_distro/get_candidates()
 	return amas_air_supply_pumps()
