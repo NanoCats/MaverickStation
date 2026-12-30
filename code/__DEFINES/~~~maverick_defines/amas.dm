@@ -651,6 +651,8 @@
 #define AMAS_BLAST_REPORT_WAIT (20 SECONDS)
 /// A sealed room whose air is more than this fraction of gas a portable scrubber takes out gets a scrubber
 #define AMAS_ROOM_FOUL_FRACTION 0.01
+/// How long a room has to read sealed before atmos turns its vents back on or refills it
+#define AMAS_ROOM_SEAL_SETTLE (30 SECONDS)
 /// A portable scrubber holding this much has filled up and goes to a waste port. It stops scrubbing at 100 atmospheres.
 #define AMAS_SCRUBBER_FULL_PRESSURE (ONE_ATMOSPHERE * 50)
 /// A portable scrubber on a waste port is drained below this

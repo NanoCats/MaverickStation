@@ -44,6 +44,9 @@
 		if(current != /datum/air_alarm_mode/off && SSamas.canary_shows(ALARM_ATMOS, room))
 			return /datum/air_alarm_mode/off
 		return null
+	// Only a room that has stayed sealed for a while gets its air back
+	if(!amas_room_sealed_steady(spot))
+		return null
 	switch(ours)
 		if(/datum/air_alarm_mode/refill)
 			if(pressure >= ONE_ATMOSPHERE * AMAS_ALARM_REFILL_DONE)

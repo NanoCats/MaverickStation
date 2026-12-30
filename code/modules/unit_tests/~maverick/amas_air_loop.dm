@@ -99,6 +99,8 @@
 	priority = TEST_LONGER
 
 /datum/unit_test/amas_alarm_modes/Run()
+	// Rooms count as sealed at once here; amas_seal_settle tests the wait
+	SSamas.seal_settle_time = 0
 	var/turf/open/floor/middle = amas_test_hallway_patch()
 	if(isnull(middle))
 		TEST_NOTICE(src, "No clear station hallway on this map.")
@@ -214,3 +216,26 @@
 	TEST_ASSERT(!amas_spare_scrubber(scrubber), "A full scrubber was counted as ready for a room.")
 	qdel(scrubbing)
 	SSamas.scrubbers_out.Cut()
+
+/// A room has to stay sealed for a while before atmos trusts it
+/datum/unit_test/amas_seal_settle/Run()
+	var/turf/open/floor/middle = amas_test_hallway_patch()
+	if(isnull(middle))
+		TEST_NOTICE(src, "No clear station hallway on this map.")
+		return
+	SSamas.seal_settle_time = AMAS_ROOM_SEAL_SETTLE
+	SSamas.room_sealed_since.Cut()
+	TEST_ASSERT(amas_room_sealed(middle), "The hallway is not sealed.")
+	TEST_ASSERT(!amas_room_sealed_steady(middle), "A room seen sealed for the first time was trusted at once.")
+	var/key = "[REF(middle.loc)]|[middle.z]"
+	SSamas.room_sealed_since[key] = world.time - AMAS_ROOM_SEAL_SETTLE
+	TEST_ASSERT(amas_room_sealed_steady(middle), "A room sealed long enough was not trusted.")
+	var/turf/hole = get_step(middle, EAST)
+	var/floor_type = hole.type
+	hole.ChangeTurf(/turf/open/space)
+	SSamas.sealed_room_cache.Cut()
+	TEST_ASSERT(!amas_room_sealed_steady(middle), "An open room was trusted as sealed.")
+	TEST_ASSERT_NULL(SSamas.room_sealed_since[key], "The room kept its sealed time after it opened.")
+	hole.ChangeTurf(floor_type)
+	SSamas.sealed_room_cache.Cut()
+	SSamas.room_sealed_since.Cut()

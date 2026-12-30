@@ -229,6 +229,8 @@
 	priority = TEST_LONGER
 
 /datum/unit_test/amas_vent_minding/Run()
+	// Rooms count as sealed at once here; amas_seal_settle tests the wait
+	SSamas.seal_settle_time = 0
 	var/obj/machinery/atmospherics/components/unary/vent_pump/vent
 	var/turf/open/floor/spot
 	for(var/obj/machinery/atmospherics/components/unary/vent_pump/found as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/atmospherics/components/unary/vent_pump))
@@ -399,6 +401,8 @@
 	priority = TEST_LONGER
 
 /datum/unit_test/amas_room_canister/Run()
+	// Rooms count as sealed at once here; amas_seal_settle tests the wait
+	SSamas.seal_settle_time = 0
 	var/turf/open/floor/middle = amas_test_hallway_patch()
 	if(isnull(middle))
 		TEST_NOTICE(src, "No clear station hallway on this map.")
@@ -482,6 +486,8 @@
 	priority = TEST_LONGER
 
 /datum/unit_test/amas_fill_air_pump/Run()
+	// Rooms count as sealed at once here; amas_seal_settle tests the wait
+	SSamas.seal_settle_time = 0
 	var/turf/open/floor/middle = amas_test_hallway_patch()
 	if(isnull(middle))
 		TEST_NOTICE(src, "No clear station hallway on this map.")
