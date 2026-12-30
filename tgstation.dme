@@ -11064,6 +11064,7 @@
 #include "modular_~maverick\code\modules\projectiles\tech_shell_box_refit.dm"
 #include "modular_~maverick\code\modules\projectiles\ammunition\plain_ammo_names.dm"
 #include "modular_~maverick\code\modules\projectiles\boxes_magazines\ammo_boxes.dm"
+#include "modular_~maverick\code\modules\reagents\drying_agent_spills.dm"
 #include "modular_~maverick\code\modules\projectiles\guns\railgun\railgun.dm"
 #include "modular_~maverick\code\modules\projectiles\guns\railgun\railgun_ammo.dm"
 #include "modular_~maverick\code\modules\projectiles\guns\railgun\railgun_effects.dm"
