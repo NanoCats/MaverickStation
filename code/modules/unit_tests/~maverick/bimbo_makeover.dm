@@ -260,7 +260,10 @@
 /datum/unit_test/bimbo_perks/Run()
 	var/mob/living/carbon/human/consistent/user = allocate(/mob/living/carbon/human/consistent)
 	TEST_ASSERT(!bimbo_quirk_allowed(null), "No preferences allowed the quirk")
-	TEST_ASSERT(!user.add_quirk(/datum/quirk/bimbo), "Quirk applied without a client")
+	// Without the pref the quirk attaches like any quirk but does nothing
+	TEST_ASSERT(user.add_quirk(/datum/quirk/bimbo), "Quirk refused to attach without a client")
+	TEST_ASSERT_NULL(user.GetComponent(/datum/component/bimbo), "Quirk acted without the Bimbofication pref")
+	user.remove_quirk(/datum/quirk/bimbo)
 	var/datum/component/bimbo/effect = user.AddComponent(/datum/component/bimbo, 10, FALSE, "#AA1155")
 	TEST_ASSERT(!effect.baffles_rift(), "Low intensity ignored a rift")
 	user.clean_lips()

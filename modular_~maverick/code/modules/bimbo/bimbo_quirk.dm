@@ -18,6 +18,8 @@
 	)
 
 /datum/quirk/bimbo/add(client/client_source)
+	if(inert)
+		return
 	var/intensity = client_source?.prefs.read_preference(/datum/preference/numeric/bimbo_intensity) || BIMBO_QUIRK_MIN_INTENSITY
 	var/color = client_source?.prefs.read_preference(/datum/preference/color/bimbo_lipstick_color) || BIMBO_DEFAULT_LIPSTICK_COLOR
 	if(client_source?.prefs.read_preference(/datum/preference/toggle/bimbo_hardcore))
@@ -185,7 +187,14 @@
 		return TRUE
 	return ..()
 
+/// With Bimbofication off the quirk still attaches, like any quirk, but does nothing: no change, no kit, no text.
 /datum/quirk/bimbo/add_to_holder(mob/living/new_holder, quirk_transfer = FALSE, client/client_source, unique = TRUE, announce = TRUE)
-	if(!bimbo_quirk_allowed(client_source?.prefs || new_holder?.client?.prefs))
-		return FALSE
+	inert = !bimbo_quirk_allowed(client_source?.prefs || new_holder?.client?.prefs)
+	if(inert)
+		gain_text = null
+		lose_text = null
 	return ..()
+
+/datum/quirk/bimbo
+	/// Added without the Bimbofication pref. Selection already refuses this, so it only happens if the pref changed later.
+	var/inert = FALSE

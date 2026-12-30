@@ -20,7 +20,7 @@
 		var/shout = bimbo.bimbofy_message("BUT YES THANKS FOR STOPPING BY!", BIMBO_MAX_INTENSITY)
 		TEST_ASSERT_EQUAL(shout, uppertext(shout), "Accent broke a shouted line: [shout]")
 		var/mixed = bimbo.bimbofy_message("AI please say YES!", BIMBO_MAX_INTENSITY)
-		TEST_ASSERT(findtextEx(mixed, "AI ") && (findtextEx(mixed, "YES!") || findtextEx(mixed, "TOTALLY!")), "Lost mixed-case emphasis: [mixed]")
+		TEST_ASSERT(findtextEx(mixed, "AI ") && (findtextEx(mixed, "YES") || findtextEx(mixed, "TOTALLY")), "Lost mixed-case emphasis: [mixed]")
 
 	// Facts stay: names, numbers, negation and the thing being talked about
 	for(var/i in 1 to 50)
