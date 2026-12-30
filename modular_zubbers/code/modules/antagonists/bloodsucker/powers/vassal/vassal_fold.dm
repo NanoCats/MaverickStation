@@ -45,7 +45,7 @@
 		owner.balloon_alert(owner, "blood bag needed!")
 		return FALSE
 	if(istype(blood_bag, /obj/item/reagent_containers/blood/o_minus/bloodsucker))
-		owner.balloon_alert(owner, "already bloodsucker blood!")
+		owner.balloon_alert(owner, "already vampire blood!") // MAVERICK EDIT - Vampire rename
 
 	bloodbag = blood_bag
 	return TRUE

@@ -10,9 +10,11 @@
 	show_in_antagpanel = FALSE
 	antag_hud_name = "ghoul4"
 	special_type = REVENGE_GHOUL
-	ghoul_description = "The Revenge Ghoul will not deconvert on a Bloodsucker's Final Death, \
+	// MAVERICK EDIT BEGIN - Vampire rename
+	ghoul_description = "The Revenge Ghoul will not deconvert on a Vampire's Final Death, \
 		instead they will gain all your Powers, and the objective to take revenge for your demise. \
 		They additionally maintain Ghouls their Master's departure, rather than become aimless."
+	// MAVERICK EDIT END
 
 	///all ex-ghouls brought back into the fold.
 	var/list/datum/antagonist/ex_ghoul/ex_ghouls = list()

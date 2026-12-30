@@ -18,7 +18,7 @@
 	coffin = claimed
 	bloodsucker_haven_area = current_area
 	to_chat(owner, span_userdanger("You have claimed the [claimed] as your place of immortal rest! Your haven is now [bloodsucker_haven_area]."))
-	to_chat(owner, span_announce("Bloodsucker Tip: Find new haven recipes in the Structures tab of the <i>Crafting Menu</i>, including the <i>Persuasion Rack</i> for converting crew into Ghouls."))
+	to_chat(owner, span_announce("Vampire Tip: Find new haven recipes in the Structures tab of the <i>Crafting Menu</i>, including the <i>Persuasion Rack</i> for converting crew into Ghouls.")) // MAVERICK EDIT - Vampire rename
 	return TRUE
 
 /// From crate.dm
@@ -196,7 +196,7 @@
 			bloodsucker_structure.unbolt()
 	if(!silent)
 		if(manual)
-			to_chat(resident, span_cult_italic("You have unclaimed your coffin! This also unclaims all your other Bloodsucker structures!"))
+			to_chat(resident, span_cult_italic("You have unclaimed your coffin! This also unclaims all your other Vampire structures!")) // MAVERICK EDIT - Vampire rename
 		else
 			to_chat(resident, span_cult_italic("You sense that the link with your coffin and your sacred haven has been broken! You will need to seek another."))
 	// Remove resident. Because this object isnt removed from the game immediately (GC?) we need to give them a way to see they don't have a home anymore.

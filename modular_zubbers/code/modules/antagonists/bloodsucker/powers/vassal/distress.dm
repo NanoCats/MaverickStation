@@ -2,8 +2,10 @@
 	name = "Distress"
 	desc = "Injure yourself, allowing you to make a desperate call for help to your Master."
 	button_icon_state = "power_distress"
+	// MAVERICK EDIT BEGIN - Vampire rename
 	power_explanation = "Distress:\n\
-		Use this Power from anywhere and your Master Bloodsucker will instantly be alerted of your location."
+		Use this Power from anywhere and your Master Vampire will instantly be alerted of your location."
+	// MAVERICK EDIT END
 	power_flags = NONE
 	check_flags = NONE
 	purchase_flags = NONE

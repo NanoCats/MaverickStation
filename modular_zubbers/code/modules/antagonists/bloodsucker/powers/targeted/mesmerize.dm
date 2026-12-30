@@ -58,7 +58,7 @@
 	. += "You cannot wear anything covering your face, and both parties must be facing eachother."
 	. += "Obviously, both parties need to not be blind."
 	. += "Right clicking with the ability will apply a knockdown for [DisplayTimeText(combat_mesmerize_time())], but will also confuse your victim for [DisplayTimeText(get_power_time())]."
-	. += "If your target is already mesmerized or a bloodsucker, the Power will fail."
+	. += "If your target is already mesmerized or a vampire, the Power will fail." // MAVERICK EDIT - Vampire rename
 	. += "Once mesmerized, the target will be unable to move for [DisplayTimeText(get_power_time())] and muted for [DisplayTimeText(get_mute_time())], scaling with level."
 	. += "At level [MESMERIZE_GLASSES_LEVEL], you will be able to use the power through items covering your face."
 	. += "At level [MESMERIZE_FACING_LEVEL], you will be able to mesmerize regardless of your target's direction."
@@ -97,7 +97,7 @@
 #endif
 	// Bloodsucker
 	if(IS_BLOODSUCKER(current_target))
-		owner.balloon_alert(owner, "bloodsuckers are immune to [src].")
+		owner.balloon_alert(owner, "vampires are immune to [src].") // MAVERICK EDIT - Vampire rename
 		return FALSE
 	// Dead/Unconscious
 	if(IS_UNCONSCIOUS_OR_CRIT(current_target))

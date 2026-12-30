@@ -8,7 +8,7 @@ Scrape by Space Station 13, or take over it, ghoulizing your way.
 
 const Bloodsucker: Antagonist = {
   key: 'bloodsucker',
-  name: 'Bloodsucker',
+  name: 'Vampire', // MAVERICK EDIT - Vampire rename
   description: [VAMPIRE_MECHANICAL_DESCRIPTION],
   category: Category.Roundstart,
 };

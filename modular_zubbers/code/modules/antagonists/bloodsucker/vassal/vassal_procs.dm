@@ -33,7 +33,7 @@
 		returnIcon = "[icon2html('modular_zubbers/icons/misc/language.dmi', world, "ghoul")]"
 	// You serve a different Master than I do.
 	else
-		returnString += "[p_they(TRUE)] bears the mark of another Bloodsucker"
+		returnString += "[p_they(TRUE)] bears the mark of another Vampire" // MAVERICK EDIT - Vampire rename
 		returnIcon = "[icon2html('modular_zubbers/icons/misc/language.dmi', world, "ghoul_grey")]"
 
 	returnString += "</span>\]" // \n"  Don't need spacers. Using . += "" in examine.dm does this on its own.
