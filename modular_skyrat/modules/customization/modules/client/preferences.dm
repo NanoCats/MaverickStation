@@ -28,10 +28,11 @@
 			quirks_edited = TRUE
 			continue
 
+		var/quirk_name = quirk // MAVERICK EDIT - Remove the quirk's name, not its path, or hidden quirks stay in the list
 		quirk = SSquirks.quirks[quirk]
 		// Explanation for this is above.
 		if(!quirk || initial(quirk.hidden_quirk))
-			all_quirks.Remove(quirk)
+			all_quirks.Remove(quirk_name) // MAVERICK EDIT - Remove the quirk's name, not its path
 			quirks_edited = TRUE
 
 	return quirks_edited

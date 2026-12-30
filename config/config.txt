@@ -150,10 +150,12 @@ NO_DEAD_VOTE
 ## 0 = Cannot respawn (default)
 ## 1 = Can respawn
 ## 2 = Can respawn if choosing a different character
-ALLOW_RESPAWN 0
+# MAVERICK EDIT - respawn is set in maverick/maverick_config.txt, which loads before this line
+#ALLOW_RESPAWN 0
 
 ## Respawn delay (deciseconds), which doesn't allow to return to lobby
-RESPAWN_DELAY 0
+# MAVERICK EDIT - respawn delay is set in maverick/maverick_config.txt, which loads before this line
+#RESPAWN_DELAY 0
 
 ## set a hosted by name for unix platforms
 HOSTEDBY Yournamehere

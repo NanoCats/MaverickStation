@@ -82,6 +82,35 @@
 	sync_storage_lock()
 	update_appearance()
 
+/// An emag shorts the lock out, the same as beating it open but quick and quiet
+/obj/item/storage/toolbox/guncase/emag_act(mob/user, obj/item/card/emag/emag_card)
+	if(!case_lock)
+		return ..()
+	if(case_lock_broken)
+		balloon_alert(user, "lock already broken!")
+		return FALSE
+	do_sparks(3, TRUE, src)
+	balloon_alert(user, "lock shorted out")
+	break_case_lock()
+	return TRUE
+
+/obj/item/storage/toolbox/guncase/examine(mob/user)
+	. = ..()
+	if(!case_lock)
+		return
+	if(case_lock_broken)
+		. += span_notice("The lock appears to be broken.")
+	var/wear = (case_scuffing / max_integrity) * 100
+	switch(wear)
+		if(1 to 25)
+			. += "It looks a little scuffed."
+		if(25 to 60)
+			. += "It looks slightly damaged."
+		if(60 to 90)
+			. += "It appears heavily damaged."
+		if(90 to INFINITY)
+			. += span_warning("It's falling apart!")
+
 /obj/item/storage/toolbox/guncase/take_damage(damage_amount, damage_type, damage_flag, sound_effect, attack_dir, armour_penetration)
 	. = ..()
 	if(!case_lock || isnull(damage_amount) || damage_amount <= 0)
@@ -145,3 +174,13 @@
 		balloon_alert(user, "it's locked!")
 		return CLICK_ACTION_BLOCKING
 	return ..()
+
+// A keyed case follows its owner's rename, the same way their ID and PDA do. Some names land after the
+// loadout has already stamped the case: the clown's and mime's stage names, the Nameless quirk, a midround
+// traitor's alias. Without this the case stayed keyed to the old name, the ID now carried the new one, and
+// a case with no access of its own then had nobody at all who could open it.
+/mob/replace_identification_name(oldname, newname)
+	. = ..()
+	for(var/obj/item/storage/toolbox/guncase/carried_case in get_all_contents())
+		if(carried_case.keyed_to && carried_case.keyed_to == oldname)
+			carried_case.keyed_to = newname
