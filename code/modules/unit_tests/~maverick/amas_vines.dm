@@ -397,3 +397,35 @@
 	TEST_ASSERT_NULL(assistant.vine_tool_for(thorny, assistant.vine_kit()), "A badly hurt assistant keeps cutting thorny vines.")
 	amas_test_defuse_vines(list(thorny))
 	qdel(assistant)
+
+/// A conductive vine on a bare cable shocks whoever hits it with metal, so only crew in insulated gloves take a welder to it
+/datum/unit_test/amas_vine_live
+
+/datum/unit_test/amas_vine_live/Run()
+	var/turf/start = run_loc_floor_bottom_left
+	var/mob/living/carbon/human/consistent/person = allocate(/mob/living/carbon/human/consistent, start)
+	var/datum/amas_brain/generic/assistant = new(person, start, null, SSjob.get_job_type(/datum/job/assistant))
+	STOP_PROCESSING(SSprocessing, assistant)
+	var/obj/item/weldingtool/welder = allocate(/obj/item/weldingtool)
+	person.put_in_hands(welder)
+	welder.welding = TRUE
+	var/turf/open/spot = locate(start.x + 2, start.y, start.z)
+	var/turf/original = spot.type
+	spot = spot.ChangeTurf(/turf/open/floor/plating)
+	var/obj/structure/cable/wire = allocate(/obj/structure/cable, spot)
+	var/obj/structure/spacevine/live = amas_test_mutated_vine(src, spot, /datum/spacevine_mutation/conductive)
+	TEST_ASSERT(amas_vine_live(live), "A conductive vine on a bare cable does not count as live.")
+	TEST_ASSERT_NULL(assistant.vine_tool_for(live, assistant.vine_kit()), "An assistant without insulated gloves takes a welder to a live vine.")
+	var/list/old_reports = SSamas.vine_reports.Copy()
+	SSamas.vine_reports = list(live)
+	var/gap = assistant.vine_kit_gap(assistant.vine_kit())
+	SSamas.vine_reports = old_reports
+	TEST_ASSERT(!gap, "A live vine sends an assistant for a knife, which would shock them too.")
+	var/obj/item/clothing/gloves/color/yellow/insulated = allocate(/obj/item/clothing/gloves/color/yellow)
+	person.equip_to_slot_or_del(insulated, ITEM_SLOT_GLOVES)
+	TEST_ASSERT_EQUAL(assistant.vine_tool_for(live, assistant.vine_kit()), welder, "An assistant in insulated gloves will not weld a live vine.")
+	welder.welding = FALSE
+	amas_test_defuse_vines(list(live))
+	qdel(wire)
+	qdel(assistant)
+	spot.ChangeTurf(original)

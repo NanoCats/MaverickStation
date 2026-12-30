@@ -225,6 +225,14 @@
 			return TRUE
 	return FALSE
 
+/// Whether a conductive vine sits on a bare cable, so a metal tool that hits it carries a shock, the way the vine checks it
+/proc/amas_vine_live(atom/growth)
+	var/obj/structure/spacevine/vine = growth
+	if(!istype(vine) || !amas_growth_has(vine, /datum/spacevine_mutation/conductive))
+		return FALSE
+	var/turf/spot = get_turf(vine)
+	return !spot.overfloor_placed && !isnull(spot.get_cable_node())
+
 /// Whether an explosive vine is close enough to this tile that its blast, or the chain it sets off, would reach it
 /proc/amas_near_explosive_vine(turf/spot)
 	if(!spot)
@@ -425,6 +433,9 @@
 			break
 		if(!amas_growth_on_edge(growth) || amas_growth_has(growth, /datum/spacevine_mutation/explosive))
 			continue
+		// A knife would not help with these either, so they are no reason to go and get one
+		if(up_close_harmful(growth) || (amas_vine_live(growth) && !shock_safe()))
+			continue
 		if(isnull(vine_tool_for(growth, kit)))
 			return TRUE
 	return FALSE
@@ -493,6 +504,20 @@
 /datum/amas_brain/proc/thorns_bearable()
 	return body.health >= body.maxHealth * AMAS_VINE_THORN_HEALTH
 
+/// Whether touching this growth would hurt us whatever we swing at it
+/datum/amas_brain/proc/up_close_harmful(atom/growth)
+	if(!istype(growth, /obj/structure/spacevine))
+		return FALSE
+	if(amas_growth_has(growth, /datum/spacevine_mutation/thorns) && !thorn_safe() && !thorns_bearable())
+		return TRUE
+	return amas_growth_has(growth, /datum/spacevine_mutation/radioactive) && !radiation_safe()
+
+/// Insulated gloves, or a body that does not take shocks
+/datum/amas_brain/proc/shock_safe()
+	if(HAS_TRAIT(body, TRAIT_SHOCKIMMUNE) || HAS_TRAIT(body, TRAIT_PLANT_SAFE))
+		return TRUE
+	return iscarbon(body) && body.get_item_by_slot(ITEM_SLOT_GLOVES)?.siemens_coefficient == 0
+
 /datum/amas_brain/proc/radiation_safe()
 	if(!CAN_IRRADIATE(body) || HAS_TRAIT(body, TRAIT_RADIMMUNE))
 		return TRUE
@@ -507,13 +532,8 @@
  * An explosive growth only ever gets a ranged tool, since it goes off when it dies.
  */
 /datum/amas_brain/proc/vine_tool_for(atom/growth, list/kit)
-	var/explosive = amas_growth_has(growth, /datum/spacevine_mutation/explosive)
-	var/up_close_ok = !explosive
-	if(up_close_ok && istype(growth, /obj/structure/spacevine))
-		if(amas_growth_has(growth, /datum/spacevine_mutation/thorns) && !thorn_safe() && !thorns_bearable())
-			up_close_ok = FALSE
-		else if(amas_growth_has(growth, /datum/spacevine_mutation/radioactive) && !radiation_safe())
-			up_close_ok = FALSE
+	var/up_close_ok = !amas_growth_has(growth, /datum/spacevine_mutation/explosive) && !up_close_harmful(growth)
+	var/live = amas_vine_live(growth) && !shock_safe()
 	var/fire_proof = amas_growth_has(growth, /datum/spacevine_mutation/fire_proof)
 	var/hardened = amas_growth_has(growth, /datum/spacevine_mutation/hardened)
 	var/toxic = amas_growth_has(growth, /datum/spacevine_mutation/toxicity)
@@ -531,6 +551,9 @@
 			if(!toxic)
 				rank = 3
 		else if(!up_close_ok)
+			continue
+		// A metal tool on a live vine shocks whoever swings it
+		else if(live && (tool.obj_flags & CONDUCTS_ELECTRICITY))
 			continue
 		else if(istype(tool, /obj/item/weldingtool))
 			if(!fire_proof)
