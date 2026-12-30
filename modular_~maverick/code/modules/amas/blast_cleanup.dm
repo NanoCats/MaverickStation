@@ -281,6 +281,13 @@
 			if(isspaceturf(neighbor))
 				sealed = FALSE
 				break
+			// Airless plating or a catwalk outside the station leads to space too, through a grille with no window
+			// (Delta soak, Dec 30: the Warehouse read sealed for half an hour while it leaked out that way)
+			if(!istype(neighbor.loc, /area/station))
+				var/datum/gas_mixture/outside = neighbor.return_air()
+				if(!outside || outside.return_pressure() < ONE_ATMOSPHERE * 0.2)
+					sealed = FALSE
+					break
 		if(!sealed)
 			break
 	SSamas.sealed_room_cache[key] = list(world.time, sealed)

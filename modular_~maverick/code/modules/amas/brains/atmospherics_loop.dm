@@ -82,6 +82,8 @@
 
 /datum/amas_task/keep_air_loop/describe()
 	var/turf/spot = get_turf(target)
+	if(isnull(spot))
+		return "swapping a feed pump for a volume pump"
 	if(isturf(target))
 		return "fitting a volume pump in [get_area_name(spot, TRUE)]"
 	var/obj/machinery/atmospherics/components/binary/pump = target
