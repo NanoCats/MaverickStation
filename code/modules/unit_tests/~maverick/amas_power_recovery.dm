@@ -53,7 +53,7 @@
 	var/datum/material/plasma = SSmaterials.get_material(/datum/material/plasma)
 	var/datum/material/glass = SSmaterials.get_material(/datum/material/glass)
 	var/datum/material/iron = SSmaterials.get_material(/datum/material/iron)
-	silo.materials.insert_amount_mat(SHEET_MATERIAL_AMOUNT * 20, plasma)
+	silo.materials.insert_amount_mat(SHEET_MATERIAL_AMOUNT * 10, plasma)
 	silo.materials.insert_amount_mat(SHEET_MATERIAL_AMOUNT * 60, glass)
 	silo.materials.insert_amount_mat(SHEET_MATERIAL_AMOUNT * 60, iron)
 

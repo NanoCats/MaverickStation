@@ -183,14 +183,12 @@
 /// What the silo keeps back from power work, in sheets, so the hull, the lathes and science are never starved for it
 /proc/amas_power_silo_reserve(mat_type)
 	switch(mat_type)
-		if(/datum/material/iron)
-			return 40
-		if(/datum/material/glass)
-			return 30
+		if(/datum/material/iron, /datum/material/glass)
+			return 20
 		if(/datum/material/plasma, /datum/material/titanium)
-			return 10
-		if(/datum/material/gold)
 			return 5
+		if(/datum/material/gold)
+			return 2
 	return 0
 
 /// Whether the silo holds these materials with its reserve for other work still left over
