@@ -21,7 +21,7 @@
 #define RAILGUN_PROTOTYPE_RIGHT_ICON 'modular_~maverick/icons/mob/inhands/weapons/railgun_prototype_righthand.dmi'
 #define RAILGUN_PROTOTYPE_WORN_ICON 'modular_~maverick/icons/mob/clothing/back/railgun_prototype.dmi'
 /// Maker mark, in the same style as the manufacturer strings in manufacturer_strings.dm.
-#define COMPANY_AERI "It has a cyan label inscribed with \"property of <b style='color:#00a8cc; text-shadow: 0 0 6px #7df2ff'>Aeri Consultations and Services</b>\"."
+#define COMPANY_AERI "It has a cyan label inscribed with \"property of <b style='color:#00a8cc; text-shadow: 0 0 6px #7df2ff; white-space: nowrap'>Aeri&nbsp;Consultations&nbsp;and&nbsp;Services</b>\"."
 
 /**
  * The FLUX XR-0

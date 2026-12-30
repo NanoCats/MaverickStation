@@ -38,11 +38,15 @@
 	if(!hum)
 		return
 	var/mob/living/holder = railgun.loc
-	if(istype(holder) && holder.is_holding(railgun))
-		if(!hum.is_active())
-			hum.start(railgun)
-	else
+	if(!istype(holder) || !holder.is_holding(railgun))
 		hum.stop()
+		return
+	// The hum plays from the wielder, not the gun. A held gun never moves by itself, so a hum played from it
+	// would stay where it started while the wielder walks off.
+	if(hum.is_active() && hum.parent != holder)
+		hum.stop()
+	if(!hum.is_active())
+		hum.start(holder)
 
 /// The report's explosive boom, layered on top of the gun's own fire sound. Heard well across the station.
 /proc/play_railgun_report(atom/source)
