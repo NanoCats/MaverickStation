@@ -39,6 +39,7 @@
 		/datum/amas_task/recharge,
 		/datum/amas_task/refill_extinguisher,
 		/datum/amas_task/fight_fire,
+		/datum/amas_task/mind_vents,
 		/datum/amas_task/reset_fire_alarm,
 		/datum/amas_task/fix_air_alarm,
 		/datum/amas_task/patrol,
@@ -54,6 +55,7 @@
 	task_types = list(
 		/datum/amas_task/refill_extinguisher,
 		/datum/amas_task/fight_fire,
+		/datum/amas_task/mind_vents,
 		/datum/amas_task/reset_fire_alarm,
 		/datum/amas_task/fix_air_alarm,
 		/datum/amas_task/patrol,
@@ -893,3 +895,94 @@
 	if(filter_types == previous)
 		remove_filters(/datum/gas/nitrogen)
 
+/**
+ * Vents and breaches. A vent in a room open to space blows the station's air supply out into space, and on a map like
+ * Delta, where some vents sit outside from the start, the supply pipes never fill. Nobody's air comes back while that
+ * goes on. An atmos tech shuts off any vent blowing into vacuum, from the room's air alarm when it has one, and turns it
+ * back on once the room is sealed again, so the room fills.
+ * (Aeri's playtest notes, Dec 30: atmos units restore the air once a room seals again.)
+ */
+/datum/amas_task/mind_vents
+	name = "Minding the vents"
+	work_time = 2 SECONDS
+	/// The vent we are switching, when the target is its room's air alarm
+	var/obj/machinery/atmospherics/components/unary/vent_pump/vent
+
+/datum/amas_task/mind_vents/Destroy()
+	vent = null
+	return ..()
+
+/datum/controller/subsystem/amas
+	/// Vents an atmos unit shut off because they blew into vacuum, to turn back on once their room is sealed
+	var/list/obj/machinery/atmospherics/components/unary/vent_pump/vents_shut = list()
+
+/// Whether a vent blows the air supply into vacuum: on, releasing, in a room open to space, with next to no air around it
+/proc/amas_vent_wasting_air(obj/machinery/atmospherics/components/unary/vent_pump/checked)
+	if(!checked.on || checked.welded || checked.pump_direction != ATMOS_DIRECTION_RELEASING)
+		return FALSE
+	var/turf/open/spot = get_turf(checked)
+	if(!istype(spot) || amas_room_sealed(spot))
+		return FALSE
+	var/datum/gas_mixture/air = spot.return_air()
+	return isnull(air) || air.return_pressure() < ONE_ATMOSPHERE * 0.2
+
+/datum/amas_task/mind_vents/get_candidates()
+	var/list/found = list()
+	for(var/obj/machinery/atmospherics/components/unary/vent_pump/checked as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/atmospherics/components/unary/vent_pump))
+		if(!is_station_level(checked.z) || !istype(get_area(checked), /area/station) || !checked.is_operational)
+			continue
+		if(SSamas.vents_shut[checked] || amas_vent_wasting_air(checked))
+			found += checked
+	return found
+
+/datum/amas_task/mind_vents/needs_job(obj/machinery/atmospherics/components/unary/vent_pump/checked)
+	if(QDELETED(checked) || !checked.is_operational)
+		return FALSE
+	if(SSamas.vents_shut[checked])
+		// Ours to turn back on, unless somebody already did
+		if(checked.on)
+			SSamas.vents_shut -= checked
+			return FALSE
+		return amas_room_sealed(get_turf(checked))
+	return amas_vent_wasting_air(checked)
+
+/// The room's air alarm, where a vent is switched from, or the vent itself in a room with none
+/datum/amas_task/mind_vents/proc/switch_spot(obj/machinery/atmospherics/components/unary/vent_pump/checked)
+	var/area/room = get_area(checked)
+	for(var/obj/machinery/airalarm/alarm as anything in GLOB.air_alarms)
+		if(get_area(alarm) == room && !(alarm.machine_stat & (NOPOWER|BROKEN)) && brain.is_reachable(alarm))
+			return alarm
+	return checked
+
+/datum/amas_task/mind_vents/pick_target()
+	. = ..()
+	if(!.)
+		return
+	vent = target
+	target = switch_spot(vent)
+
+/datum/amas_task/mind_vents/still_needed()
+	return !QDELETED(vent) && needs_job(vent)
+
+/datum/amas_task/mind_vents/claim_key()
+	return vent
+
+/datum/amas_task/mind_vents/describe()
+	return "[SSamas.vents_shut[vent] ? "turning a vent back on" : "shutting off a vent blowing into space"] in [get_area_name(vent, TRUE)]"
+
+/datum/amas_task/mind_vents/brief()
+	return "Minding the vents ([get_area_name(vent, TRUE)])"
+
+/datum/amas_task/mind_vents/do_job(mob/living/worker)
+	if(!needs_job(vent))
+		return
+	var/reopen = !!SSamas.vents_shut[vent]
+	vent.on = reopen
+	vent.update_appearance(UPDATE_ICON)
+	vent.investigate_log("was turned [reopen ? "on" : "off"] by [key_name(worker)]", INVESTIGATE_ATMOS)
+	if(reopen)
+		SSamas.vents_shut -= vent
+	else
+		SSamas.vents_shut[vent] = TRUE
+	worker.visible_message(span_notice("[worker] turns [reopen ? "on" : "off"] a vent in [get_area_name(vent, TRUE)]."))
+	brain.log_activity("Turned [reopen ? "on" : "off"] a vent in [get_area_name(vent, TRUE)][reopen ? ", now the room is sealed" : ", it was blowing into space"].")

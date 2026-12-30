@@ -185,3 +185,84 @@
 	TEST_ASSERT_NULL(amas_janitor_room(janitor), "The janitor took the same room straight back.")
 	janitor.room_breaks[room] = world.time - 1
 	TEST_ASSERT_EQUAL(amas_janitor_room(janitor), room, "The janitor never came back to the room.")
+
+/// The waste line runs once the recycler has better parts, and not before. A janitor pulls the lever once a shift.
+/datum/unit_test/amas_recycling_line
+	priority = TEST_LONGER
+
+/datum/unit_test/amas_recycling_line/Run()
+	var/obj/machinery/recycler/recycler
+	for(var/obj/machinery/recycler/found as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/recycler))
+		if(is_station_level(found.z) && length(amas_recycler_belt_ids(found)))
+			recycler = found
+			break
+	if(isnull(recycler))
+		TEST_NOTICE(src, "No recycler on a belt on this map.")
+		return
+	var/turf/spot = get_turf(recycler)
+	var/datum/amas_brain/janitor/janitor = amas_test_responder(spot, /datum/job/janitor, /datum/amas_brain/janitor)
+	allocated += janitor.body
+	var/datum/amas_task/start_recycling/start = new(janitor)
+	TEST_ASSERT(!amas_recycler_upgraded(recycler), "The recycler started the shift upgraded.")
+	TEST_ASSERT(!length(start.get_candidates()), "A janitor would start a stock recycler.")
+	for(var/datum/stock_part/part in recycler.component_parts)
+		recycler.component_parts -= part
+		recycler.component_parts += GLOB.stock_part_datums[/datum/stock_part/servo/tier2]
+		break
+	TEST_ASSERT(amas_recycler_upgraded(recycler), "The recycler did not count as upgraded with a better servo.")
+	var/list/levers = start.get_candidates()
+	TEST_ASSERT(length(levers), "A janitor would not start an upgraded recycler.")
+	var/obj/machinery/conveyor_switch/lever = levers[1]
+	start.target = lever
+	TEST_ASSERT(start.needs_job(lever), "The janitor would not pull the recycler lever.")
+	start.do_job(janitor.body)
+	TEST_ASSERT(lever.position, "The recycler belt is still off.")
+	// Somebody stops it again, and it stays stopped
+	lever.attack_hand(janitor.body)
+	TEST_ASSERT(!start.needs_job(lever), "The janitor would start the belt again after somebody stopped it.")
+	qdel(start)
+	SSamas.recycling_started.Cut()
+
+/// Atmos shuts off a vent blowing into space, and turns it back on once the room is sealed again
+/datum/unit_test/amas_vent_minding
+	priority = TEST_LONGER
+
+/datum/unit_test/amas_vent_minding/Run()
+	var/obj/machinery/atmospherics/components/unary/vent_pump/vent
+	var/turf/open/floor/spot
+	for(var/obj/machinery/atmospherics/components/unary/vent_pump/found as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/atmospherics/components/unary/vent_pump))
+		if(found.on && found.is_operational && istype(get_area(found), /area/station/hallway) && amas_room_sealed(get_turf(found)))
+			for(var/turf/open/floor/near in RANGE_TURFS(2, found))
+				if(near.loc == get_area(found) && near != get_turf(found) && !near.is_blocked_turf())
+					spot = near
+					break
+		if(spot)
+			vent = found
+			break
+	if(isnull(vent))
+		TEST_NOTICE(src, "No vent in a station hallway on this map.")
+		return
+	var/datum/amas_brain/atmospherics/atmos = amas_test_responder(get_step(spot, SOUTH), /datum/job/atmospheric_technician, /datum/amas_brain/atmospherics)
+	allocated += atmos.body
+	var/floor_type = spot.type
+	// A hole to space in the room, and the air gone
+	spot.ChangeTurf(/turf/open/space)
+	SSamas.sealed_room_cache.Cut()
+	var/turf/open/vent_spot = get_turf(vent)
+	vent_spot.air.remove_ratio(1)
+	var/datum/amas_task/mind_vents/minding = new(atmos)
+	TEST_ASSERT(minding.needs_job(vent), "Atmos left a vent blowing into space.")
+	minding.vent = vent
+	minding.target = vent
+	minding.do_job(atmos.body)
+	TEST_ASSERT(!vent.on, "The vent blowing into space is still on.")
+	TEST_ASSERT(!minding.needs_job(vent), "Atmos would turn the vent back on with the room still open.")
+	// Sealed again
+	var/turf/space_spot = get_turf(spot)
+	space_spot.ChangeTurf(floor_type)
+	SSamas.sealed_room_cache.Cut()
+	TEST_ASSERT(minding.needs_job(vent), "Atmos would not turn the vent back on in a sealed room.")
+	minding.do_job(atmos.body)
+	TEST_ASSERT(vent.on, "The vent did not go back on.")
+	qdel(minding)
+	SSamas.vents_shut.Cut()
