@@ -3,14 +3,18 @@
 
 /datum/bloodsucker_clan/ventrue
 	name = CLAN_VENTRUE
+	// MAVERICK EDIT BEGIN - Vampire rename
 	description = "The Ventrue Clan is extremely snobby with their meals, and refuse to drink blood from people without a mind. \n\
 		You may have up to %MAX_POWERS% powers, anything further will be ranks to spend on their Favorite Ghoul through a Persuasion Rack. \n\
 		The Favorite Ghoul will slowly turn more Vampiric this way, until they finally lose their last bits of Humanity. \n\
-		Once you finish your embracing, the newly sired vampire will become just a ghoul, and you'll be able to sire another bloodsucker."
+		Once you finish your embracing, the newly sired vampire will become just a ghoul, and you'll be able to sire another vampire."
+	// MAVERICK EDIT END
 	clan_objective = /datum/objective/bloodsucker/embrace
 	join_icon_state = "ventrue"
+	// MAVERICK EDIT BEGIN - Vampire rename
 	join_description = "Lose the ability to drink from mindless mobs, can't level up or gain new powers, \
-		instead you raise a ghoul into a Bloodsucker."
+		instead you raise a ghoul into a Vampire."
+	// MAVERICK EDIT END
 	blood_drink_type = BLOODSUCKER_DRINK_SNOBBY
 	level_cost = BLOODSUCKER_LEVELUP_PERCENTAGE_VENTRUE
 
@@ -135,7 +139,7 @@
 		ghouldatum.traits += traits_to_add
 
 /datum/bloodsucker_clan/ventrue/favorite_ghoul_gain(datum/antagonist/bloodsucker/source, datum/antagonist/ghoul/ghouldatum)
-	to_chat(source.owner.current, span_announce("* Bloodsucker Tip: You can now upgrade your Favorite Ghoul by buckling them onto a persuasion rack!"))
+	to_chat(source.owner.current, span_announce("* Vampire Tip: You can now upgrade your Favorite Ghoul by buckling them onto a persuasion rack!")) // MAVERICK EDIT - Vampire rename
 	ghouldatum.BuyPower(/datum/action/cooldown/bloodsucker/distress)
 
 /datum/bloodsucker_clan/ventrue/is_valid_ghoul(datum/antagonist/ghoul/ghoul_type)
