@@ -10921,6 +10921,7 @@
 #include "modular_~maverick\code\modules\antagonists\pve\wizard_spells.dm"
 #include "modular_~maverick\code\modules\antagonists\voidwalker\wild_voidwalker.dm"
 #include "modular_~maverick\code\modules\arousal_overlay\arousal_overlay.dm"
+#include "modular_~maverick\code\modules\atmospherics\machinery\components\components_base.dm"
 #include "modular_~maverick\code\modules\automapper\automapper_disable.dm"
 #include "modular_~maverick\code\modules\bimbo\bimbo_attack.dm"
 #include "modular_~maverick\code\modules\bimbo\bimbo_body.dm"

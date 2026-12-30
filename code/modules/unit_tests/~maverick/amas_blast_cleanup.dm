@@ -570,3 +570,20 @@
 	SSamas.air_pump_roles[pump] = AMAS_PUMP_FEED
 	TEST_ASSERT_NULL(amas_air_supply_target(pump), "A tank feed with no full tank behind it was given a pressure.")
 	SSamas.air_pump_roles -= pump
+
+/// A machine with both sides on one pipe net moves both sides when that pipe net merges into another
+/datum/unit_test/amas_pipenet_both_sides
+
+/datum/unit_test/amas_pipenet_both_sides/Run()
+	var/obj/machinery/atmospherics/components/binary/pump/pump = allocate(/obj/machinery/atmospherics/components/binary/pump, run_loc_floor_bottom_left)
+	var/datum/pipeline/old_net = new
+	var/datum/pipeline/new_net = new
+	pump.parents[1] = old_net
+	pump.parents[2] = old_net
+	pump.replace_pipenet(old_net, new_net)
+	TEST_ASSERT_EQUAL(pump.parents[1], new_net, "The pump's intake did not move to the new pipe net.")
+	TEST_ASSERT_EQUAL(pump.parents[2], new_net, "The pump's outlet kept the old pipe net.")
+	pump.parents[1] = null
+	pump.parents[2] = null
+	qdel(old_net)
+	qdel(new_net)
