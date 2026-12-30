@@ -142,6 +142,7 @@
 
 /// Starts a radio call about a crime this body saw
 /datum/amas_brain/proc/start_witness_call(mob/living/offender, crime, crime_stars, callout)
+	AMAS_CREW_ONLY
 	if(calling_in)
 		return
 	calling_in = new(src, offender, crime, crime_stars, callout)
@@ -168,6 +169,11 @@
  */
 /datum/controller/subsystem/amas/proc/dispatch_radio(atom/movable/speaker, message, channel)
 	var/mob/living/talker = speaker
+	// The crew's radio path. An NPC antagonist talks to its own side with radio_own_side().
+	var/datum/amas_brain/pve/opfor = GLOB.amas_pve_brains[talker]
+	if(opfor)
+		opfor.note_crew_leak("dispatch_radio")
+		return
 	if(isliving(talker) && brain_of(talker))
 		var/obj/item/radio/own = amas_own_radio(talker)
 		if(isnull(own))

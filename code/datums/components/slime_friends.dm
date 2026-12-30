@@ -36,9 +36,11 @@
 	RegisterSignal(living_parent, COMSIG_ENTER_AREA, PROC_REF(start_slime_prodaction))
 
 /datum/component/slime_friends/Destroy(force)
-	. = ..()
+	// MAVERICK EDIT BEGIN - read the parent before ..() clears it, or deleting the wizard runtimes
 	var/mob/living/living_parent = parent
-	living_parent.remove_faction(FACTION_SLIME)
+	. = ..()
+	living_parent?.remove_faction(FACTION_SLIME)
+	// MAVERICK EDIT END
 	timer = null
 
 /// Start slime prodaction when we leave wizden.

@@ -574,6 +574,7 @@
  *   holds it up. It ends once its objective is met, or once it can no longer be done here.
  */
 /datum/amas_brain/proc/check_head_orders()
+	AMAS_CREW_ONLY
 	if(world.time < next_head_order_check || body.client)
 		return FALSE
 	next_head_order_check = world.time + AMAS_HEAD_ORDER_CHECK

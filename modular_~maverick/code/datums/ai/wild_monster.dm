@@ -116,8 +116,7 @@
 		var/turf/last = path[length(path)]
 		if(adjacent ? is_beside(goal_turf, last) : last == goal_turf)
 			return TRUE
-	var/datum/callback/check = CALLBACK(src, adjacent ? PROC_REF(is_beside) : PROC_REF(is_turf), goal_turf)
-	var/list/route = search(here, check, max_dist, path_to = TRUE)
+	var/list/route = find_route(here, goal_turf, adjacent, max_dist)
 	if(!length(route))
 		stop_walking()
 		return FALSE
@@ -126,6 +125,69 @@
 	path_adjacent = adjacent
 	failed_steps = 0
 	return TRUE
+
+/**
+ * The shortest path from one turf to another, or to beside it, as a list of turfs with the start left out. Null if
+ * there is none within max_dist or the search runs past AMAS_WILD_SEARCH_LIMIT turfs.
+ *
+ * An A* search that heads straight for the goal. The plain search() spreads out evenly, which out in open space used up
+ * its turf budget before it got anywhere: round two of snapshot 128 had the voidwalker drifting a few tiles at a time
+ * and barely hunting, because every trip to someone across the station came back with no path.
+ */
+/datum/ai_controller/basic_controller/wild_monster/proc/find_route(turf/start, turf/goal, adjacent = FALSE, max_dist = 20)
+	if(isnull(start) || isnull(goal) || start.z != goal.z)
+		return null
+	var/list/came_from = list()
+	var/list/cost = list()
+	came_from[start] = start
+	cost[start] = 0
+	var/list/buckets = list()
+	var/first = route_estimate(start, goal, adjacent)
+	while(length(buckets) <= first)
+		buckets += list(list())
+	buckets[first + 1] += start
+	var/bucket_index = first + 1
+	var/expanded = 0
+	while(bucket_index <= length(buckets))
+		var/list/bucket = buckets[bucket_index]
+		if(!length(bucket))
+			bucket_index++
+			continue
+		// Last in, first out among equals: keeps going the way it was going, a straight line in open space
+		var/turf/here = bucket[length(bucket)]
+		bucket.Cut(length(bucket))
+		// Reached again later at a lower cost: this entry is stale
+		if(cost[here] + route_estimate(here, goal, adjacent) + 1 != bucket_index)
+			continue
+		if(adjacent ? is_beside(goal, here) : here == goal)
+			var/list/route = list()
+			while(here != start)
+				route.Insert(1, here)
+				here = came_from[here]
+			return route
+		if(++expanded > AMAS_WILD_SEARCH_LIMIT)
+			return null
+		for(var/direction in GLOB.cardinals)
+			var/turf/next = get_step(here, direction)
+			if(isnull(next) || get_dist(start, next) > max_dist)
+				continue
+			var/next_cost = cost[here] + 1
+			if(!isnull(cost[next]) && cost[next] <= next_cost)
+				continue
+			if(!can_pass(here, next))
+				continue
+			cost[next] = next_cost
+			came_from[next] = here
+			var/total = next_cost + route_estimate(next, goal, adjacent)
+			while(length(buckets) <= total)
+				buckets += list(list())
+			buckets[total + 1] += next
+	return null
+
+/// How many steps at least from a turf to the goal, or to beside it, moving one tile at a time
+/datum/ai_controller/basic_controller/wild_monster/proc/route_estimate(turf/from, turf/goal, adjacent)
+	var/steps = abs(from.x - goal.x) + abs(from.y - goal.y)
+	return adjacent ? max(steps - 1, 0) : steps
 
 /datum/ai_controller/basic_controller/wild_monster/proc/stop_walking()
 	path.Cut()

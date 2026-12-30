@@ -149,7 +149,9 @@
 	return brain.medical_candidates(amas_patients(), sensor_only)
 
 /datum/amas_task/treat_patient/needs_job(mob/living/carbon/human/patient)
-	return amas_needs_treatment(patient)
+	// Checked again on every tick of care, not only when picking: round two of snapshot 128 had a medic recognise the
+	// nightmare and go back to treating it two seconds later
+	return amas_needs_treatment(patient) && !brain.care_withheld_from(patient)
 
 /datum/amas_task/treat_patient/describe()
 	return "treating [target] in [get_area_name(target, TRUE)]"
@@ -755,7 +757,7 @@
 	return brain.medical_candidates(amas_crit_crew(), sensor_only)
 
 /datum/amas_task/recover_body/rescue/needs_job(mob/living/carbon/human/person)
-	if(!amas_needs_rescue(person) || leaves_for_brig_physician(person) || amas_wheeled_by_other(person, brain.body))
+	if(!amas_needs_rescue(person) || leaves_for_brig_physician(person) || amas_wheeled_by_other(person, brain.body) || brain.care_withheld_from(person))
 		return FALSE
 	return isnull(person.pulledby) || person.pulledby == brain.body
 
@@ -764,7 +766,7 @@
 		return FALSE
 	switch(stage)
 		if(RECOVERY_FETCH)
-			return amas_needs_rescue(patient)
+			return amas_needs_rescue(patient) && !brain.care_withheld_from(patient)
 		if(RECOVERY_CARRY, RECOVERY_STAUNCH)
 			return !QDELETED(target)
 	return patient.stat >= SOFT_CRIT || amas_needs_treatment(patient)
@@ -842,6 +844,8 @@
 		var/secondary = isnull(person.mind) && !(person in SSamas.automatons)
 		if(secondary != sensor_only)
 			continue
+		if(person.stat != DEAD && care_withheld_from(person))
+			continue
 		if(!secondary)
 			if(can_locate(person))
 				result += person
@@ -852,6 +856,24 @@
 		else if(amas_has_crew_monitor(src) && amas_sensors_show_location(person, body))
 			result += person
 	return result
+
+/**
+ * Whether we keep our care from someone we know to be an active attacker: someone we turned hostile to, someone who
+ * visibly is a threat (wizard robes, an operative's suit), or someone wanted for violence. Once they are secured, cuffed
+ * or in the brig, they get treated like anyone. Snapshot 128: a medic reported the wizard and walked up to treat it the
+ * next second, and was beaten to death.
+ */
+/datum/amas_brain/proc/care_withheld_from(mob/living/carbon/human/patient)
+	if(amas_in_custody(patient))
+		return FALSE
+	return is_hostile_to(patient) || !isnull(amas_threat_on(patient)) || SSamas.stars_on(patient) >= AMAS_CARE_WITHHELD_STARS
+
+/// Whether someone is secured: cuffed, or held in the permanent brig, a holding cell, interrogation or execution
+/proc/amas_in_custody(mob/living/person)
+	var/mob/living/carbon/held = person
+	if(istype(held) && held.handcuffed)
+		return TRUE
+	return is_type_in_list(get_area(person), list(/area/station/security/prison, /area/station/security/holding_cell, /area/station/security/interrogation, /area/station/security/execution))
 
 /// Do this once, after patients. Do not undo a player's later decision to move a chest.
 /datum/controller/subsystem/amas

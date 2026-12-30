@@ -219,6 +219,7 @@
  * Called each think with a current task. Returns TRUE if the unit left its work as too dangerous this tick.
  */
 /datum/amas_brain/proc/check_workplace()
+	AMAS_CREW_ONLY
 	var/datum/amas_task/task = current_task
 	if(isnull(task) || task.exempt_from_hazards() || task.ordered || working)
 		return FALSE
@@ -380,7 +381,8 @@
 	if(!routine || isnull(threat))
 		return
 	note_danger(AMAS_REASON_TOO_DANGEROUS, "[capitalize(threat.name)] at [get_area_name(threat, TRUE)]", get_turf(threat))
-	if(amas_is_wildlife(threat) && !(hazard_tolerance & AMAS_HAZARD_CREATURES))
+	// Crew: the creature we ran from gets reported to security
+	if(is_crew() && amas_is_wildlife(threat) && !(hazard_tolerance & AMAS_HAZARD_CREATURES))
 		SSamas.report_hazard(src, threat)
 
 

@@ -44,6 +44,8 @@
 	var/list/pool = amas_pve_wizard_spell_pool()
 	var/list/seen = list()
 	for(var/i in 1 to 8)
+		// Deleted wizards, here or in earlier tests, drop what they held as their hands go. Clear it so this wizard is not blamed for it.
+		clear_dropped_gear()
 		var/mob/living/carbon/human/pve_wizard/wizard = allocate(/mob/living/carbon/human/pve_wizard, run_loc_floor_bottom_left)
 		var/datum/amas_brain/pve/wizard/brain = GLOB.amas_pve_brains[wizard]
 		brain.paused = TRUE
@@ -66,8 +68,13 @@
 		for(var/obj/item/thing in get_turf(wizard))
 			TEST_ASSERT(!istype(thing, /obj/item/gun/magic) && !istype(thing, /obj/item/mjollnir), "The wizard left [thing] on the floor after buying it.")
 		qdel(wizard)
+	clear_dropped_gear()
 	// Eight wizards with at most five spells each from dozens: they should not all have learned the same few
 	TEST_ASSERT(length(seen) >= 8, "Eight rolled loadouts only ever learned [length(seen)] spells.")
+
+/datum/unit_test/amas_pve_wizard_loadouts/proc/clear_dropped_gear()
+	for(var/obj/item/dropped in run_loc_floor_bottom_left)
+		qdel(dropped)
 
 /// Bystanders are left alone. Officers, attackers and anyone at the rune are in the way.
 /datum/unit_test/amas_pve_wizard_foes
@@ -227,7 +234,7 @@
 
 	wizard.apply_damage(wizard.maxHealth * 0.8, BRUTE)
 	brain.next_repair_check = 0
-	brain.check_repairs()
+	brain.check_urgent()
 	TEST_ASSERT(!istype(brain.current_task, /datum/amas_task/seek_repair), "The badly hurt wizard went to Robotics for repairs.")
 
 /// AI antagonists, the wizard with its mind included, are listed in the observe menu
@@ -274,6 +281,8 @@
 	var/mob/living/carbon/human/pve_wizard/wizard = allocate(/mob/living/carbon/human/pve_wizard, run_loc_floor_bottom_left)
 	var/datum/amas_brain/pve/wizard/brain = GLOB.amas_pve_brains[wizard]
 	brain.paused = TRUE
+	// Count the pause as handled, or the subsystem's first tick of it ends the escape the test watches
+	brain.was_paused = TRUE
 	// Take away anything it could fight with besides magic
 	for(var/obj/item/thing in wizard.get_all_contents())
 		if(isgun(thing) || brain.weapon_force(thing) >= AMAS_PVE_WIZARD_GOOD_WEAPON_FORCE)
@@ -285,9 +294,31 @@
 	TEST_ASSERT(brain.blocks_magic(chaplain), "A null rod does not count as antimagic.")
 	brain.mark_foe(chaplain)
 	TEST_ASSERT_NULL(brain.pick_foe(), "The wizard picks a fight with a null rod and nothing but spells.")
+	// On foot, so the test can watch it go: no blink
+	brain.next_blink_at = world.time + 10 MINUTES
 	brain.attack_foe(chaplain)
 	TEST_ASSERT(brain.avoiding(chaplain), "The wizard did not back off from the null rod.")
 	TEST_ASSERT(!brain.has_ranged_attack(chaplain), "The wizard thinks its spells reach through a null rod.")
+
+	// Snapshot 128: the escape ended the tick it started and began again 43 times, with a line each time
+	var/datum/amas_task/flee/flee = brain.current_task
+	TEST_ASSERT(istype(flee), "The wizard backing off is not running away (task: [brain.current_task?.type]).")
+	TEST_ASSERT(flee.still_needed(), "The wizard's escape from the null rod ends as soon as it starts.")
+	TEST_ASSERT(!isspaceturf(flee.target), "The wizard is running out into space to hide behind the wall.")
+	var/spoke_until = brain.next_bark_at
+	TEST_ASSERT(brain.disengage(chaplain), "Asked again, the wizard does not keep running.")
+	TEST_ASSERT_EQUAL(brain.current_task, flee, "Asked again, the wizard started a new escape instead of keeping the one it had.")
+	var/start_distance = get_dist(wizard, chaplain)
+	var/waited = 0
+	while(get_dist(wizard, chaplain) <= start_distance && waited++ < 50)
+		if(brain.current_task == flee)
+			brain.think()
+		sleep(2)
+	if(get_dist(wizard, chaplain) <= start_distance)
+		var/list/recent = brain.activity_log.Copy(max(1, length(brain.activity_log) - 5))
+		TEST_FAIL("The wizard got no further from the null rod (still [get_dist(wizard, chaplain)] tiles, task [brain.current_task?.type], doing \"[brain.doing_text]\", target [flee.target ? AREACOORD(flee.target) : "none"], can work [brain.can_work()]). Recent activity: [jointext(recent, " | ")]")
+		return
+	TEST_ASSERT_EQUAL(brain.next_bark_at, spoke_until, "The wizard spoke again while it kept backing off.")
 
 /// With nobody to hurt, the wizard wrecks something for fun
 /datum/unit_test/amas_pve_wizard_vandalism
