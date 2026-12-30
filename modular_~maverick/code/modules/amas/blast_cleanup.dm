@@ -241,6 +241,29 @@
  * Only space counts: a missing inner wall or window leaves the room as closed as the room next door, and waiting for
  * it held up the floor and the sweeping in the whole room (bomb soak).
  */
+/datum/controller/subsystem/amas
+	/// When each room was first seen sealed since it was last seen open, as "room ref|z" to world.time
+	var/list/room_sealed_since = list()
+	/// How long a room has to stay sealed before atmos trusts it, see amas_room_sealed_steady()
+	var/seal_settle_time = AMAS_ROOM_SEAL_SETTLE
+
+/**
+ * Whether a room has stayed sealed for a while. A room can read sealed one moment and open the next, while a firelock
+ * cycles or a patched hole gives again; a vent turned back on in that moment blows the station's air into space
+ * (Meta soak, Dec 30: Hydroponics flickered open and shut for forty minutes and drained the air supply).
+ */
+/proc/amas_room_sealed_steady(turf/spot)
+	var/area/room = spot?.loc
+	if(!istype(room))
+		return FALSE
+	var/key = "[REF(room)]|[spot.z]"
+	if(!amas_room_sealed(spot))
+		SSamas.room_sealed_since -= key
+		return FALSE
+	if(isnull(SSamas.room_sealed_since[key]))
+		SSamas.room_sealed_since[key] = world.time
+	return world.time - SSamas.room_sealed_since[key] >= SSamas.seal_settle_time
+
 /proc/amas_room_sealed(turf/spot)
 	var/area/room = spot?.loc
 	if(!istype(room, /area/station))

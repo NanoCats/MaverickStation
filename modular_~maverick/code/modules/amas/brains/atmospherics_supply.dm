@@ -73,7 +73,7 @@
 			alarm = found
 			break
 	var/turf/open/spot = alarm?.loc
-	if(!istype(spot) || !amas_room_sealed(spot))
+	if(!istype(spot) || !amas_room_sealed_steady(spot))
 		return FALSE
 	var/datum/gas_mixture/air = spot.return_air()
 	if(air && air.return_pressure() >= AMAS_ROOM_THIN_AIR)

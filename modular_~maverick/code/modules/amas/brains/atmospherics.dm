@@ -961,7 +961,7 @@
 		if(checked.on)
 			SSamas.vents_shut -= checked
 			return FALSE
-		return amas_room_sealed(get_turf(checked))
+		return amas_room_sealed_steady(get_turf(checked))
 	return amas_vent_wasting_air(checked)
 
 /// The room's air alarm, where a vent is switched from, or the vent itself in a room with none
