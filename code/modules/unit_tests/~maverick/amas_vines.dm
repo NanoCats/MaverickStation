@@ -377,3 +377,23 @@
 	TEST_ASSERT(cut.candidate_cost(target) < get_dist(officer.body, target), "Explosive vines are not put first for a unit that can shoot them.")
 	qdel(cut)
 	amas_test_defuse_vines(list(target, other))
+
+/// Thorns cut now and then, so a healthy unit keeps cutting thorny vines, and a hurt one leaves them
+/datum/unit_test/amas_vine_thorns
+
+/datum/unit_test/amas_vine_thorns/Run()
+	var/turf/start = run_loc_floor_bottom_left
+	// Automaton frames shrug off thorns, so this one is a plain human, as a cyborg would be
+	var/mob/living/carbon/human/consistent/person = allocate(/mob/living/carbon/human/consistent, start)
+	var/datum/amas_brain/generic/assistant = new(person, start, null, SSjob.get_job_type(/datum/job/assistant))
+	STOP_PROCESSING(SSprocessing, assistant)
+	TEST_ASSERT(!assistant.thorn_safe(), "The test assistant is safe from thorns.")
+	var/obj/item/knife/kitchen/knife = allocate(/obj/item/knife/kitchen)
+	assistant.body.drop_all_held_items()
+	assistant.body.put_in_hands(knife)
+	var/obj/structure/spacevine/thorny = amas_test_mutated_vine(src, locate(start.x + 2, start.y, start.z), /datum/spacevine_mutation/thorns)
+	TEST_ASSERT_EQUAL(assistant.vine_tool_for(thorny, assistant.vine_kit()), knife, "A healthy assistant will not cut a thorny vine.")
+	assistant.body.apply_damage(assistant.body.maxHealth * 0.5, BRUTE, spread_damage = TRUE)
+	TEST_ASSERT_NULL(assistant.vine_tool_for(thorny, assistant.vine_kit()), "A badly hurt assistant keeps cutting thorny vines.")
+	amas_test_defuse_vines(list(thorny))
+	qdel(assistant)

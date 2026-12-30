@@ -18,6 +18,8 @@
 #define AMAS_VINE_REPORT_CAP 160
 /// An explosive vine goes off with a light blast this many tiles wide, so nobody kills one from closer than this
 #define AMAS_VINE_BLAST_CLEARANCE 3
+/// Share of full health a unit keeps cutting thorny vines down to
+#define AMAS_VINE_THORN_HEALTH 0.7
 /// How far a crew member shoots at a vine from
 #define AMAS_VINE_SHOT_RANGE 6
 /// How far the next growth may be for a crew member to carry straight on cutting
@@ -484,6 +486,13 @@
 	return FALSE
 
 /// Whether radioactive growth can hurt us
+/**
+ * Thorns only cut now and then (one hit in ten, a bit of brute), so a healthy unit, like a player,
+ * takes the scratches and keeps cutting, then stops to get patched up once they add up.
+ */
+/datum/amas_brain/proc/thorns_bearable()
+	return body.health >= body.maxHealth * AMAS_VINE_THORN_HEALTH
+
 /datum/amas_brain/proc/radiation_safe()
 	if(!CAN_IRRADIATE(body) || HAS_TRAIT(body, TRAIT_RADIMMUNE))
 		return TRUE
@@ -501,7 +510,7 @@
 	var/explosive = amas_growth_has(growth, /datum/spacevine_mutation/explosive)
 	var/up_close_ok = !explosive
 	if(up_close_ok && istype(growth, /obj/structure/spacevine))
-		if(amas_growth_has(growth, /datum/spacevine_mutation/thorns) && !thorn_safe())
+		if(amas_growth_has(growth, /datum/spacevine_mutation/thorns) && !thorn_safe() && !thorns_bearable())
 			up_close_ok = FALSE
 		else if(amas_growth_has(growth, /datum/spacevine_mutation/radioactive) && !radiation_safe())
 			up_close_ok = FALSE
@@ -937,6 +946,7 @@
 
 #undef AMAS_VINE_REPORT_CAP
 #undef AMAS_VINE_BLAST_CLEARANCE
+#undef AMAS_VINE_THORN_HEALTH
 #undef AMAS_VINE_SHOT_RANGE
 #undef AMAS_VINE_KEEP_CUTTING_RANGE
 #undef AMAS_VINE_SWEEP_TIME
