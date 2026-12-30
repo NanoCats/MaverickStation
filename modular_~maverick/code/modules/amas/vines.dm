@@ -225,6 +225,20 @@
 			return TRUE
 	return FALSE
 
+/// Whether most of the known vine edge is fireproof, so a welder is the wrong tool to go and get
+/proc/amas_vine_edge_fireproof()
+	var/edge = 0
+	var/fireproof = 0
+	for(var/obj/structure/spacevine/growth in SSamas.vine_reports)
+		if(!amas_growth_on_edge(growth))
+			continue
+		edge++
+		if(amas_growth_has(growth, /datum/spacevine_mutation/fire_proof))
+			fireproof++
+		if(edge >= 30)
+			break
+	return edge && fireproof * 2 > edge
+
 /// Whether a conductive vine sits on a bare cable, so a metal tool that hits it carries a shock, the way the vine checks it
 /proc/amas_vine_live(atom/growth)
 	var/obj/structure/spacevine/vine = growth
@@ -377,8 +391,11 @@
 		if(fetch.pick_target())
 			return fetch
 		qdel(fetch)
-		// Nothing lying about: a welder from the tool vendor does the job, the way a player would grab one
+		// Nothing lying about: a welder from the tool vendor does the job, the way a player would grab one,
+		// unless the edge is fireproof, where a kitchen knife does what a welder cannot
 		var/datum/amas_task/vend_vine_tool/vend = new(src)
+		if(amas_vine_edge_fireproof())
+			vend.product = /obj/item/knife/kitchen
 		if(vend.pick_target())
 			return vend
 		qdel(vend)
@@ -500,17 +517,19 @@
 /**
  * Thorns only cut now and then (one hit in ten, a bit of brute), so a healthy unit, like a player,
  * takes the scratches and keeps cutting, then stops to get patched up once they add up.
+ * The same goes for the odd dose off a radioactive vine.
  */
-/datum/amas_brain/proc/thorns_bearable()
+/datum/amas_brain/proc/healthy_for_vines()
 	return body.health >= body.maxHealth * AMAS_VINE_THORN_HEALTH
 
 /// Whether touching this growth would hurt us whatever we swing at it
 /datum/amas_brain/proc/up_close_harmful(atom/growth)
 	if(!istype(growth, /obj/structure/spacevine))
 		return FALSE
-	if(amas_growth_has(growth, /datum/spacevine_mutation/thorns) && !thorn_safe() && !thorns_bearable())
+	if(amas_growth_has(growth, /datum/spacevine_mutation/thorns) && !thorn_safe() && !healthy_for_vines())
 		return TRUE
-	return amas_growth_has(growth, /datum/spacevine_mutation/radioactive) && !radiation_safe()
+	// Like a player, a healthy unit takes the odd dose cutting a radioactive vine and stops once it has been dosed
+	return amas_growth_has(growth, /datum/spacevine_mutation/radioactive) && !radiation_safe() && (HAS_TRAIT(body, TRAIT_IRRADIATED) || !healthy_for_vines())
 
 /// Insulated gloves, or a body that does not take shocks
 /datum/amas_brain/proc/shock_safe()

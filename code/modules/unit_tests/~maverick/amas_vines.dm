@@ -429,3 +429,29 @@
 	qdel(wire)
 	qdel(assistant)
 	spot.ChangeTurf(original)
+
+/// A healthy unit cuts a radioactive vine and stops once dosed, and a fireproof edge sends crew to the knife vendor instead of the welder one
+/datum/unit_test/amas_vine_radioactive
+
+/datum/unit_test/amas_vine_radioactive/Run()
+	var/turf/start = run_loc_floor_bottom_left
+	var/mob/living/carbon/human/consistent/person = allocate(/mob/living/carbon/human/consistent, start)
+	var/datum/amas_brain/generic/assistant = new(person, start, null, SSjob.get_job_type(/datum/job/assistant))
+	STOP_PROCESSING(SSprocessing, assistant)
+	var/obj/item/knife/kitchen/knife = allocate(/obj/item/knife/kitchen)
+	person.put_in_hands(knife)
+	var/obj/structure/spacevine/glowing = amas_test_mutated_vine(src, locate(start.x + 2, start.y, start.z), /datum/spacevine_mutation/radioactive)
+	TEST_ASSERT(!assistant.radiation_safe(), "The test assistant is safe from radiation.")
+	TEST_ASSERT_EQUAL(assistant.vine_tool_for(glowing, assistant.vine_kit()), knife, "A healthy assistant will not cut a radioactive vine.")
+	ADD_TRAIT(person, TRAIT_IRRADIATED, TRAIT_SOURCE_UNIT_TESTS)
+	TEST_ASSERT_NULL(assistant.vine_tool_for(glowing, assistant.vine_kit()), "An irradiated assistant keeps cutting radioactive vines.")
+	REMOVE_TRAIT(person, TRAIT_IRRADIATED, TRAIT_SOURCE_UNIT_TESTS)
+
+	var/obj/structure/spacevine/fireproof = amas_test_mutated_vine(src, locate(start.x + 4, start.y, start.z), /datum/spacevine_mutation/fire_proof)
+	var/list/old_reports = SSamas.vine_reports.Copy()
+	SSamas.vine_reports = list(fireproof)
+	var/fireproof_edge = amas_vine_edge_fireproof()
+	SSamas.vine_reports = old_reports
+	TEST_ASSERT(fireproof_edge, "A fireproof edge does not count as fireproof.")
+	amas_test_defuse_vines(list(glowing, fireproof))
+	qdel(assistant)
