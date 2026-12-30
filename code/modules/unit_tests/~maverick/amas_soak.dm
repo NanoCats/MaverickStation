@@ -18,6 +18,10 @@
 #define AMAS_SOAK_SAMPLE (15 SECONDS)
 /// No movement and no finished work for this long counts as stuck
 #define AMAS_SOAK_STUCK_TIME (4 MINUTES)
+#ifndef AMAS_SOAK_VINE_PLAYER_PACE
+/// How often the stand-in player cuts a vine, in deciseconds
+#define AMAS_SOAK_VINE_PLAYER_PACE 20
+#endif
 /// Giving up on this many targets in one soak means a unit is looping, not working
 #define AMAS_SOAK_GIVE_UP_LIMIT 25
 
@@ -185,13 +189,14 @@
 		TEST_FAIL("[stuck_units] AMAS units got stuck during the soak. See data/amas_soak.txt.")
 
 /// A stand-in for a player who joins the vine fight a minute after it starts. It is no mob: it walks a point toward the
-/// nearest vine at about four tiles a second, ignoring walls, and cuts one vine every two seconds once it gets there.
+/// nearest vine at about four tiles a second, ignoring walls, and cuts one vine every AMAS_SOAK_VINE_PLAYER_PACE once it
+/// gets there (two seconds by default; a slower pace stands in for a player who also does other things).
 /// Unless AMAS_SOAK_VINE_PLAYER_ALONE is set, each cut tells the crew the same way a real player's cut does.
 /datum/unit_test/amas_soak/proc/stand_in_player(ends)
 	sleep(1 MINUTES)
 	var/turf/at
 	while(world.time < ends)
-		sleep(2 SECONDS)
+		sleep(AMAS_SOAK_VINE_PLAYER_PACE)
 		var/obj/structure/spacevine/target
 		var/best = INFINITY
 		for(var/obj/structure/spacevine/vine as anything in SSamas.all_vines)
@@ -208,7 +213,7 @@
 		var/turf/goal = get_turf(target)
 		if(!at || at.z != goal.z)
 			at = goal
-		for(var/i in 1 to 8)
+		for(var/i in 1 to max(1, round(AMAS_SOAK_VINE_PLAYER_PACE / 2.5)))
 			if(get_dist(at, goal) <= 1)
 				break
 			at = get_step_towards(at, goal)
