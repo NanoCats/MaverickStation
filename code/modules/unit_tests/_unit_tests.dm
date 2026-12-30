@@ -462,6 +462,7 @@
 #include "~maverick\fashion_vest.dm"
 #include "~maverick\guncase_lock.dm"
 #include "~maverick\gunset_catalog.dm"
+#include "~maverick\implant_tools_crafting.dm"
 #include "~maverick\heat_pump_emissive.dm"
 #include "~maverick\laser_sight.dm"
 #include "~maverick\lazy_template_atmos.dm"
