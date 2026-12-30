@@ -259,6 +259,12 @@
 				return list(AMAS_REASON_FIRE, "Fire at [get_area_name(work_spot, TRUE)]", near, "[AMAS_REASON_FIRE]:[REF(get_area(near))]", null, null)
 	if((tolerance & AMAS_HAZARD_CREATURES) == AMAS_HAZARD_CREATURES)
 		return null
+	// Work close enough to a nest sets it off. Security is told about it, and clears it.
+	if(!(tolerance & AMAS_HAZARD_WILDLIFE))
+		var/obj/structure/mob_spawner/nest = amas_nest_near(work_spot, seen)
+		if(nest)
+			SSamas.report_nest(src, nest)
+			return list(AMAS_REASON_TOO_DANGEROUS, "A nest near the work at [get_area_name(work_spot, TRUE)]", get_turf(nest), "[AMAS_REASON_TOO_DANGEROUS]:[REF(nest)]", "a nest", null)
 	for(var/mob/living/creature in seen)
 		if(creature == body || get_dist(creature, work_spot) > AMAS_HAZARD_RADIUS)
 			continue

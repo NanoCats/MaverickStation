@@ -206,7 +206,8 @@
 	// A creature someone reported counts even while it minds its own business
 	var/mob/living/creature = close_menace || closest_dangerous_wildlife(loose_counts = TRUE) || reported_creature_in_sight()
 	if(isnull(creature))
-		take_hazard_report()
+		if(!check_nests())
+			take_hazard_report()
 		return
 	var/datum/amas_hazard_report/report = SSamas.hazard_report_on(creature)
 	if(report)

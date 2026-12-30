@@ -172,6 +172,9 @@
 
 /// A target that is down or pinned in place is easier to hit
 /proc/amas_is_easy_target(mob/living/target)
+	// A nest or anything else that never moves
+	if(!isliving(target))
+		return TRUE
 	return target.body_position == LYING_DOWN || HAS_TRAIT(target, TRAIT_IMMOBILIZED) || HAS_TRAIT(target, TRAIT_INCAPACITATED) || target.buckled
 
 ADMIN_VERB(amas_combat_skill, R_ADMIN, "AMAS Combat Skill", "Tune how well AMAS units fight: the best and worst reaction time, aim and pace, where most units land, and how wide the spread is.", ADMIN_CATEGORY_DEBUG)
