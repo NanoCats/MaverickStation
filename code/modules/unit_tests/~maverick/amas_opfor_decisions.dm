@@ -150,7 +150,7 @@
 	var/mob/living/carbon/human/consistent/officer = allocate(/mob/living/carbon/human/consistent, officer_spot)
 	brain.mark_foe(officer)
 	// Suffocation, not brute: brute on one random limb stops at that limb's cap and may not drop them
-	officer.adjustOxyLoss(officer.maxHealth * 1.3)
+	officer.adjust_oxy_loss(officer.maxHealth * 1.3)
 	TEST_ASSERT(IS_UNCONSCIOUS_OR_CRIT(officer) && officer.stat != DEAD, "The officer is not down and alive for the test (stat [officer.stat]).")
 	TEST_ASSERT_NULL(brain.pick_foe(), "The wizard picks a fight with an officer who is already down.")
 
