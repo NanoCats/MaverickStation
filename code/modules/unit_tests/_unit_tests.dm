@@ -406,6 +406,7 @@
 #include "~maverick\sign_indestructible_walls.dm"
 #include "~maverick\starting_id_in_pda.dm"
 #include "~maverick\succubus_burst.dm"
+#include "~maverick\vampire_countermeasures.dm"
 // MAVERICK EDIT END
 // SKYRAT EDIT START
 #include "~skyrat\automapper.dm"
