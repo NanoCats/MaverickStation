@@ -1,4 +1,4 @@
-// The Iconoclast slug lodges in people, wizard robes or not, and suppresses magic until it comes out. Things it cannot
+// The Iconoclast slug lodges in people, wizard robes or not, shows that it has, and suppresses magic until it comes out. Things it cannot
 // lodge in get a timed suppression instead. Firing either railgun also lights its coils with a short blue arc.
 
 /datum/unit_test/railgun_iconoclast
@@ -38,6 +38,9 @@
 	var/datum/status_effect/iconoclast/suppression = wizard.has_status_effect(/datum/status_effect/iconoclast)
 	TEST_ASSERT_NOTNULL(suppression, "A lodged Iconoclast slug did not suppress magic")
 	TEST_ASSERT_EQUAL(suppression.duration, STATUS_EFFECT_PERMANENT, "A lodged Iconoclast slug put a timer on the suppression")
+	TEST_ASSERT_NOTNULL(wizard.alerts[ALERT_EMBEDDED_OBJECT], "A lodged Iconoclast slug gave its victim no embedded object alert")
+	TEST_ASSERT(!slug.get_embed().stealthy_embed, "A lodged Iconoclast slug is hidden from examine, like an ordinary bullet")
+	TEST_ASSERT(slug.get_embed().jostle_chance > 0, "A lodged Iconoclast slug does not jostle")
 	TEST_ASSERT(gun.arcing, "The XR-0 did not light its coils with an arc when it fired")
 	gun.end_arc()
 	TEST_ASSERT(!gun.arcing, "The XR-0's arc did not end")

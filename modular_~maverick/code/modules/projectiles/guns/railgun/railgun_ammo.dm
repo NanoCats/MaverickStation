@@ -275,11 +275,16 @@
 	victim.apply_status_effect(/datum/status_effect/iconoclast, ICONOCLAST_LOOSE_DURATION)
 
 /// The iconoclast slug always lodges: its runes bite through armour, and into targets that normally resist embeds.
-/// Everything after that (falling out, being pulled or cut out) works like any other embedded bullet.
+/// Unlike other bullets it is not hidden: the victim gets the embedded object alert and it shows on examine, so they know
+/// why their magic is gone and how to fix it. It jostles like a thrown knife, falls out on its own like any bullet, and
+/// pulling it out by hand takes a few seconds of standing still, so a caster cannot shrug it off mid-fight.
 /datum/embedding/bullet/iconoclast
 	embed_chance = 100
 	pain_mult = 1
+	jostle_chance = 5
 	jostle_pain_mult = 1
+	rip_time = 5 SECONDS
+	stealthy_embed = FALSE
 	immune_traits = list()
 
 /datum/embedding/bullet/iconoclast/roll_embed_chance(mob/living/carbon/victim, hit_zone, datum/thrownthing/throwingdatum)
