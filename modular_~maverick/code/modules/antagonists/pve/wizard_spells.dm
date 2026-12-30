@@ -57,7 +57,8 @@
 		/datum/spellbook_entry/spacetime_dist = list(AMAS_WIZ_SUPPORT, 3),
 		/datum/spellbook_entry/scream_for_me = list(AMAS_WIZ_SUPPORT, 3),
 		/datum/spellbook_entry/duffelbag = list(AMAS_WIZ_SUPPORT, 3),
-		/datum/spellbook_entry/perks/fourhands = list(AMAS_WIZ_SUPPORT, 2),
+		// Four Hands is left out: the AI wizard carries at most AMAS_WIZ_MAX_ITEMS items and has no use for the extra
+		// hands. Put it back once it can fill them on purpose.
 		/datum/spellbook_entry/perks/magnetism = list(AMAS_WIZ_SUPPORT, 3),
 		/datum/spellbook_entry/perks/slime_friends = list(AMAS_WIZ_SUPPORT, 2),
 		/datum/spellbook_entry/perks/transparence = list(AMAS_WIZ_SUPPORT, 2),
@@ -177,8 +178,21 @@
 		return
 	if(wizard.back?.atom_storage?.attempt_insert(thing, wizard, messages = FALSE))
 		return
-	if(!wizard.put_in_hands(thing))
-		thing.forceMove(wizard.drop_location())
+	if(wizard.put_in_hands(thing))
+		return
+	// Both hands full: put away whatever in them is not a weapon, like the spellbook, and take it in that hand. Then a
+	// held weapon small enough for the bag, so a bulky buy like Mjollnir is not the one left behind (#198's tests).
+	var/list/to_bag = list()
+	for(var/obj/item/held in wizard.held_items)
+		if(!isgun(held) && weapon_force(held) < AMAS_PVE_WIZARD_GOOD_WEAPON_FORCE)
+			to_bag.Insert(1, held)
+		else
+			to_bag += held
+	for(var/obj/item/held as anything in to_bag)
+		if(wizard.back?.atom_storage?.attempt_insert(held, wizard, messages = FALSE) && wizard.put_in_hands(thing))
+			return
+	log_activity("Nowhere to carry [thing]. Left it on the floor.")
+	thing.forceMove(wizard.drop_location())
 
 /// Casts the Rituals we saved points for, once we have been aboard a little while
 /datum/amas_brain/pve/wizard/proc/cast_rituals()

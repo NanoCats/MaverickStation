@@ -94,7 +94,7 @@ Combat skill (`skill.dm`): units fight like people, not like RoboCop. Each one r
 
 Combat telemetry (`telemetry.dm`): configured by `MAVERICK_AMAS_COMBAT_TELEMETRY`. The AMAS Telemetry button controls both logs independently for the current round. It follows every player in a body and every AMAS unit and writes `amas_combat.log` in the round's log folder: reaction time (target in view within 7 tiles to first attack, waits over 10 seconds left out), shots, hits and hit rate, melee attacks, pace, time to put the target down, and damage taken, with a summary every 5 minutes. AMAS units are logged with their skill level beside the humans. It checks everyone's view five times a second, so it is for test builds.
 
-Wanted music: a loop plays for anyone with stars, more intense as they climb (one or two stars, three or four, five, six). The four shipped loops are synthesized by `modular_~maverick/sound/amas/wanted/make_loops.py`. Drop a file named for the tier (`low`, `mid`, `high`, `lockon`; ogg, mp3 or wav) into `config/maverick/wanted_music/` to play your own; that folder is gitignored. It plays at the player's ambience volume.
+Wanted music: a loop plays for anyone with stars, more intense as they climb (one or two stars, three or four, five, six). The four shipped loops are synthesized by `modular_~maverick/sound/amas/wanted/make_loops.py`. Drop a file named for the tier (`low`, `mid`, `high`, `lockon`; ogg, mp3 or wav) into `config/maverick/wanted_music/` to play your own; that folder is gitignored. It plays at the player's alert music volume, and keeps quiet while going-loud music plays (see `modular_~maverick/code/modules/alert_banner/`).
 
 ### Dispatch
 

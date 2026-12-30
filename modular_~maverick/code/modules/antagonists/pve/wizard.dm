@@ -77,6 +77,8 @@
 	var/next_vandal_at = 0
 	/// Whether our magic was suppressed last time we looked, so we complain once when it goes
 	var/was_silenced = FALSE
+	/// world.time we may try to back off again after a try, so a failed escape is not retried every tick
+	var/next_disengage_at = 0
 	/// Whether the Wizard Federation has announced us
 	var/announced = FALSE
 	/// Whether we have said our last words
@@ -138,6 +140,15 @@
 /datum/amas_brain/pve/wizard/proc/ritual()
 	var/datum/antagonist/wizard/wizard_datum = IS_WIZARD(body)
 	return wizard_datum?.ritual
+
+/**
+ * Whether the Grand Ritual is ready to draw the next rune, or will be by the time we get there. Until then we leave the
+ * rune alone and roam, fight or vandalise. Round two of snapshot 128: the wizard teleported to the ritual area and
+ * stood on the spot for 95 seconds waiting for the ritual to gather itself.
+ */
+/datum/amas_brain/pve/wizard/proc/ritual_ready_soon()
+	var/datum/action/cooldown/grand_ritual/ritual = ritual()
+	return ritual && ritual.next_use_time <= world.time + AMAS_PVE_WIZARD_RITUAL_LEAD
 
 /// The rune we drew and have not finished, if any
 /datum/amas_brain/pve/wizard/proc/current_rune()
@@ -249,13 +260,14 @@
 
 /**
  * Who to deal with first: whoever is armed and attacking us, then anyone attacking us, then officers, then whoever is
- * closest. Someone already down waits until the ones on their feet are dealt with.
+ * closest. Someone stunned waits until the ones on their feet are dealt with. Someone unconscious is no fight at all:
+ * the finisher (wizard_finish_off) goes for them once nobody awake is left.
  */
 /datum/amas_brain/pve/wizard/pick_foe()
 	var/mob/living/best
 	var/best_score = INFINITY
 	for(var/mob/living/person in view(AMAS_WITNESS_RANGE, body))
-		if(!is_foe(person))
+		if(!is_foe(person) || !worth_fighting(person))
 			continue
 		// Someone our magic cannot touch, while we have nothing else to hit them with, we leave alone
 		if(!can_fight_without_magic() && (avoiding(person) || silenced() || blocks_magic(person)))
@@ -272,7 +284,7 @@
 		// 3. Everyone else, officers first
 		else if(amas_is_officer(person))
 			score -= 5
-		if(IS_UNCONSCIOUS_OR_CRIT(person) || HAS_TRAIT(person, TRAIT_INCAPACITATED))
+		if(HAS_TRAIT(person, TRAIT_INCAPACITATED))
 			score += 40
 		if(score < best_score)
 			best_score = score
@@ -398,15 +410,13 @@
 		return
 	bark("cast")
 
-/// Anyone hitting us gets an earful, now and then
+/// Anyone hitting us gets an earful, now and then, within the same gap as every other line
 /datum/amas_brain/pve/wizard/handle_attack(mob/living/offender, attack_flags)
 	. = ..()
-	if(world.time < next_hurt_at || body.stat == DEAD || !prob(AMAS_PVE_WIZARD_HURT_BARK_CHANCE))
+	if(QDELETED(body) || world.time < next_hurt_at || body.stat == DEAD || !prob(AMAS_PVE_WIZARD_HURT_BARK_CHANCE))
 		return
 	next_hurt_at = world.time + AMAS_PVE_WIZARD_HURT_GAP
-	var/line = amas_line("hurt")
-	if(length(line))
-		body.say(line, forced = "AMAS PVE wizard")
+	bark("hurt")
 
 /// Mocks each officer who comes at us, once; taunts whoever is around now and then; and says our last words near the end
 /datum/amas_brain/pve/wizard/proc/run_mouth()
@@ -449,7 +459,7 @@
 			return
 
 /// Last words we never got to say go out as a gasp. The brain hears of the death through watch_attacks().
-/datum/amas_brain/pve/wizard/report_own_death()
+/datum/amas_brain/pve/wizard/on_own_death()
 	if(said_last_words || QDELETED(body))
 		return
 	said_last_words = TRUE
@@ -735,14 +745,16 @@
 	if(gun && distance > 1 && amas_clear_shot(body, foe) && take_in_hand(gun))
 		return shoot_with(gun, foe, "(PVE [name])")
 	var/obj/item/weapon = melee_weapon()
+	var/good_weapon = weapon && weapon_force(weapon) >= AMAS_PVE_WIZARD_GOOD_WEAPON_FORCE
+	// Up close, a hulk's fists or a real weapon. Anything weaker waits until we have tried to make some space.
 	if(body.Adjacent(foe))
 		if(is_hulk())
 			return attack_when_ready(foe, CALLBACK(src, PROC_REF(punch_now), WEAKREF(foe)))
-		if(weapon && take_in_hand(weapon))
+		if(good_weapon && take_in_hand(weapon))
 			wield(weapon)
 			return hit_with(weapon, foe, "(PVE [name])")
 	// Nothing ready and they are closing in: blink away, or back off a step. A wizard with a real weapon stands its ground.
-	if(distance <= 2 && !is_hulk() && (isnull(weapon) || weapon_force(weapon) < AMAS_PVE_WIZARD_GOOD_WEAPON_FORCE))
+	if(distance <= 2 && !is_hulk() && !good_weapon)
 		if(blink_away(foe))
 			return TRUE
 		var/turf/back = get_step_away(body, foe)
@@ -757,23 +769,13 @@
 /datum/amas_brain/pve/wizard/proc/smite(mob/living/foe)
 	return touch_attack(/datum/action/cooldown/spell/touch/smite, foe)
 
-/// Whatever hits hardest, counting a two-handed weapon like Mjolnir as wielded. A touch spell's hand is not a club.
+/// The best weapon in reach, two-handed ones like Mjolnir counted as wielded (amas/melee_choice.dm)
 /datum/amas_brain/pve/wizard/melee_weapon()
-	var/obj/item/best
-	var/best_force = AMAS_FIGHT_BACK_MIN_FORCE - 1
-	for(var/obj/item/thing in body.get_all_contents())
-		if(isgun(thing) || (thing.item_flags & ABSTRACT) || istype(thing, /obj/item/melee/touch_attack))
-			continue
-		var/force = weapon_force(thing)
-		if(force > best_force)
-			best = thing
-			best_force = force
-	return best
+	return best_melee_weapon()
 
 /// How hard a weapon hits in our hands, wielded if it takes two
 /datum/amas_brain/pve/wizard/proc/weapon_force(obj/item/weapon)
-	var/datum/component/two_handed/two_hands = weapon.GetComponent(/datum/component/two_handed)
-	return two_hands ? max(weapon.force, two_hands.force_wielded) : weapon.force
+	return swing_force(weapon)
 
 /**
  * Picks where to draw the next rune in a ritual area. The rune flattens everything around it, walls included, so a spot
@@ -887,7 +889,7 @@ GLOBAL_LIST_INIT(amas_rune_blacklisted_turfs, typecacheof(list(
 /datum/amas_task/wizard_draw_rune/pick_target()
 	var/datum/amas_brain/pve/wizard/wizard = brain
 	var/datum/action/cooldown/grand_ritual/ritual = wizard.ritual()
-	if(isnull(ritual) || wizard.current_rune())
+	if(isnull(ritual) || wizard.current_rune() || !wizard.ritual_ready_soon())
 		return FALSE
 	ritual.validate_area()
 	target = wizard.pick_rune_spot(ritual.target_area)
@@ -1071,9 +1073,10 @@ GLOBAL_LIST_INIT(amas_rune_blacklisted_turfs, typecacheof(list(
 	target = closest
 	return !isnull(target)
 
+/// Over once they are dead, or back on their feet: someone awake is a fight again, which the foe scan picks up
 /datum/amas_task/wizard_finish_off/still_needed()
 	var/mob/living/victim = target
-	return !QDELETED(victim) && victim.stat != DEAD && victim.z == brain.body.z
+	return !QDELETED(victim) && victim.stat != DEAD && victim.z == brain.body.z && IS_UNCONSCIOUS_OR_CRIT(victim)
 
 /datum/amas_task/wizard_finish_off/act_from_range(mob/living/worker)
 	var/datum/amas_brain/pve/wizard/wizard = brain

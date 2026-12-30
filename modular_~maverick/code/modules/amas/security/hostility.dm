@@ -95,7 +95,7 @@
 /datum/amas_brain/proc/on_body_stripped(datum/source, mob/living/stripper, obj/item/item)
 	SIGNAL_HANDLER
 	wake_up()
-	if(!isliving(stripper) || stripper == body || SSamas.brain_of(stripper) || emag_master_ref?.resolve() == stripper)
+	if(!isliving(stripper) || stripper == body || on_our_side(stripper) || emag_master_ref?.resolve() == stripper)
 		return NONE
 	if(isnull(item) || (item.loc != body && !(item in body.get_all_gear())))
 		return NONE // Being dressed or handed something, not robbed
@@ -116,6 +116,10 @@
 		body.face_atom(stripper)
 		body.visible_message(span_warning("[body] pulls away from [stripper]!"))
 		body.say(strip_line(), forced = "AMAS stripped")
+	// Holding on to our things is everyone's. What it means after that depends on whose side we are on.
+	if(!is_crew())
+		handle_attack(stripper, ATTACKER_SHOVING)
+		return
 	SSamas.note_hit(stripper, body)
 	add_grievance(stripper, ATTACKER_SHOVING)
 
@@ -144,12 +148,18 @@
 /datum/amas_brain/proc/shove_points()
 	return 0.5
 
-/// A body destroyed with someone hitting it lately is a crime, if anyone saw
 /datum/amas_brain/proc/on_body_died(datum/source, gibbed)
 	SIGNAL_HANDLER
-	INVOKE_ASYNC(src, PROC_REF(report_own_death))
+	INVOKE_ASYNC(src, PROC_REF(on_own_death))
 
+/// What we do as we die. Each side answers this its own way: the crew reports who did it.
+/datum/amas_brain/proc/on_own_death()
+	if(is_crew())
+		report_own_death()
+
+/// A body destroyed with someone hitting it lately is a crime, if anyone saw
 /datum/amas_brain/proc/report_own_death()
+	AMAS_CREW_ONLY
 	var/mob/living/killer = SSamas.last_attacker_of(body)
 	if(isnull(killer) || SSamas.brain_of(killer))
 		return
@@ -260,6 +270,7 @@
 
 /// The attack on us is a crime. Anyone else who saw it reports it. If nobody did, we report it ourselves.
 /datum/amas_brain/proc/report_attack_on_self(mob/living/offender)
+	AMAS_CREW_ONLY
 	var/officer = istype(src, /datum/amas_brain/security)
 	var/crime = officer ? "Assault on an officer" : "Assault"
 	var/crime_stars = officer ? 3 : 2
@@ -292,6 +303,7 @@
  * Bodies that are not security get out of a hostile person's way.
  */
 /datum/amas_brain/proc/check_danger()
+	AMAS_CREW_ONLY
 	if(emag_master_ref)
 		check_emag()
 		return
@@ -382,11 +394,7 @@
 		if(take && !amas_hold_module(unit, best))
 			return FALSE
 		return best
-	for(var/obj/item/thing in body.get_all_contents())
-		if(thing.force < AMAS_FIGHT_BACK_MIN_FORCE || isgun(thing) || (thing.item_flags & ABSTRACT) || HAS_TRAIT(thing, TRAIT_NODROP) && !(thing in body.held_items))
-			continue
-		if(isnull(best) || thing.force > best.force)
-			best = thing
+	best = best_melee_weapon()
 	if(isnull(best) || !take || (best in body.held_items))
 		return best
 	if(!free_a_hand() || !body.put_in_hands(best))
@@ -490,6 +498,9 @@
 		var/hidden = !(spot in in_sight)
 		if((!hidden && distance <= threat_distance) || distance < 2 || spot.is_blocked_turf() || !brain.is_reachable(spot))
 			continue
+		// Behind a wall counts as hidden, and so does the space outside it. Nobody runs out into space to hide.
+		if(((isspaceturf(spot) || isopenspaceturf(spot)) && !amas_flying(brain.body)) || !amas_turf_is_safe(spot, brain.body))
+			continue
 		// Hiding counts for more than distance, and a short run for a little more than a long one
 		var/score = distance + (hidden ? 20 : 0) - get_dist(here, spot) * 0.5
 		if(score > best_score)
@@ -506,7 +517,11 @@
 
 /datum/amas_task/flee/still_needed()
 	var/mob/living/threat = threat_ref?.resolve()
-	return !QDELETED(target) && threat && threat.stat != DEAD && (brain.is_hostile_to(threat) || amas_is_dangerous_wildlife(threat)) && !brain.body.Adjacent(target)
+	return !QDELETED(target) && threat && threat.stat != DEAD && brain.still_threatened_by(threat) && !brain.body.Adjacent(target)
+
+/// Whether someone we are running from is still a danger to us. The crew goes by who turned hostile and loose wildlife.
+/datum/amas_brain/proc/still_threatened_by(mob/living/threat)
+	return is_hostile_to(threat) || amas_is_dangerous_wildlife(threat)
 
 /datum/amas_task/flee/describe()
 	var/mob/living/threat = threat_ref?.resolve()

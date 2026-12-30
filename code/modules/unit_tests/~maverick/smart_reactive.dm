@@ -392,3 +392,42 @@
 	SSevents.running -= event
 	event.spawned_mobs?.Cut()
 	qdel(event)
+
+/// Summon Events adds wizard events to Smart Reactive's picks and raises its intensity, without shutting off normal events
+/datum/unit_test/smart_reactive_summon_events
+
+/datum/unit_test/smart_reactive_summon_events/Run()
+	var/was_wizardmode = SSevents.wizardmode
+	var/was_upper = SSevents.frequency_upper
+	var/datum/storyteller/smart_reactive/director = new
+	var/datum/round_event_control/normal = smart_reactive_test_event("normal", EVENT_TRACK_MODERATE)
+	var/datum/round_event_control/wizard_one = new /datum/round_event_control/wizard/magical_rain
+	var/datum/round_event_control/wizard_two = new /datum/round_event_control/wizard/object_rain
+	var/list/real_uncategorized = SSgamemode.uncategorized
+	SSgamemode.uncategorized = list(wizard_one)
+
+	SSevents.wizardmode = FALSE
+	var/normal_before = normal.can_spawn_event(0)
+	TEST_ASSERT(!wizard_one.can_spawn_event(0), "A wizard event could run without Summon Events.")
+	TEST_ASSERT_EQUAL(director.summon_events_factor(), 1, "Intensity was raised without Summon Events.")
+	TEST_ASSERT(!(wizard_one in director.candidate_events()), "A wizard event was in the picks without Summon Events.")
+
+	// The first cast, as summon_events() leaves things
+	SSevents.wizardmode = TRUE
+	SSevents.frequency_upper = 5 MINUTES
+	TEST_ASSERT_EQUAL(normal.can_spawn_event(0), normal_before, "Summon Events changed whether a normal event can run.")
+	TEST_ASSERT_EQUAL(director.summon_events_factor(), SMART_REACTIVE_SUMMON_EVENTS_FIRST, "The first cast did not raise intensity.")
+	TEST_ASSERT(wizard_one in director.candidate_events(), "A wizard event was not in the picks under Summon Events.")
+	TEST_ASSERT(director.event_family(wizard_one) != director.event_family(wizard_two), "Two different wizard events count as one family, so only one could come up at a time.")
+
+	// Two more casts take two minutes off the upper bound
+	SSevents.frequency_upper = 3 MINUTES
+	TEST_ASSERT_EQUAL(director.summon_events_factor(), SMART_REACTIVE_SUMMON_EVENTS_FIRST + 2 * SMART_REACTIVE_SUMMON_EVENTS_PER_CAST, "Further casts did not raise intensity again.")
+	director.check_summon_events()
+	TEST_ASSERT(findtext(director.decisions[length(director.decisions)], "Summon Events is active"), "Summon Events was not noted in the decision log.")
+
+	SSevents.wizardmode = was_wizardmode
+	SSevents.frequency_upper = was_upper
+	SSgamemode.uncategorized = real_uncategorized
+	qdel(wizard_one)
+	qdel(wizard_two)

@@ -832,7 +832,8 @@
 	if(!isliving(walker) || walker.client)
 		return FALSE
 	var/datum/amas_brain/brain = SSamas.brain_of(walker)
-	return istype(brain, /datum/amas_brain/atmospherics) || istype(brain, /datum/amas_brain/engineering)
+	// Janitors too: the cleanup after a bomb is behind the firelocks that dropped for it (bomb soak)
+	return istype(brain, /datum/amas_brain/atmospherics) || istype(brain, /datum/amas_brain/engineering) || istype(brain, /datum/amas_brain/janitor)
 
 #undef AMAS_FIRE_SPRAY_RANGE
 #undef AMAS_FIRE_SHOUT_WAIT

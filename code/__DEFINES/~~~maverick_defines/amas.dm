@@ -609,8 +609,12 @@
 #define AMAS_HOLD_RECHECK_TIME (10 SECONDS)
 /// The air pressure a room needs before a unit clears its fire alarm
 #define AMAS_HULL_SAFE_PRESSURE (ONE_ATMOSPHERE * 0.8)
-/// Hull fault: plating where the blueprints had a tiled floor. Refit work, done once the room holds air.
+/// Hull fault: plating where the blueprints had a tiled floor. Refit work, done once the room is sealed.
 #define AMAS_HULL_TILE "tile"
+/// How long a janitor leaves a room alone after it could not reach a mess there
+#define AMAS_JANITOR_ROOM_BREAK (5 MINUTES)
+/// Hull fault: a directional window the blueprints have on a tile, missing
+#define AMAS_HULL_DIR_WINDOW "dir_window"
 /// Engineer tools: hand tools, sheets and floor tiles
 #define AMAS_TOOLS_HAND 0
 /// Engineer tools: an RCD, once science researched it
@@ -757,6 +761,8 @@
 #define AMAS_VOIDWALKER_HIDE_CLEARANCE 4
 /// How far a hurt wild voidwalker looks for somewhere to heal
 #define AMAS_VOIDWALKER_HIDE_RANGE 30
+/// How many of the closest people a prowling wild voidwalker checks for a window or hull wall to hunt them through
+#define AMAS_VOIDWALKER_GROUND_TRIES 5
 
 /// How far apart engineers put up meteor shield satellites, in tiles. A satellite guards 14 tiles around it, so this keeps them from overlapping much.
 #define AMAS_SHIELD_SAT_SPACING 15
@@ -1099,6 +1105,17 @@
 /// Living players and AMAS units needed before the nuclear disk can count as unsecured
 #define MAVERICK_NUKE_DISK_MIN_POP 10
 
+/// Stars at which a medic keeps its care from someone until they are secured
+#define AMAS_CARE_WITHHELD_STARS 3
+
+// Allegiance: whose side a brain decides for. See amas/allegiance.dm.
+/// The station's crew: AMAS staff, relief teams and MaxTac
+#define AMAS_SIDE_CREW "crew"
+/// The opposing force: NPC antagonists
+#define AMAS_SIDE_OPFOR "opfor"
+/// First line of a crew-only decision proc. A brain on another side gets nothing back, and the call is noted as a leak.
+#define AMAS_CREW_ONLY if(!is_crew()) { note_crew_leak(__PROC__); return; }
+
 // PVE antagonists: AI-run stand-ins for antagonist roles nobody took
 /// The lone operative's weight grows while the disk sits still. Smart Reactive counts at most this much of it.
 #define SMART_REACTIVE_LONE_OP_WEIGHT_CAP 30
@@ -1135,6 +1152,16 @@
 #define AMAS_PVE_NIGHTMARE_RETREAT_HEALTH 0.6
 /// It comes out of the dark again once it is back above this share
 #define AMAS_PVE_NIGHTMARE_HEALED_HEALTH 0.9
+/// How close someone has to come to the core before an NPC Wirepriest treats them as a foe
+#define AMAS_PVE_WIREPRIEST_GUARD_RANGE 4
+/// How far an NPC Wirepriest wanders from its core before it walks back
+#define AMAS_PVE_WIREPRIEST_LEASH 12
+/// Same cooldown as the Create Tech Structure power
+#define AMAS_PVE_WIREPRIEST_BUILD_COOLDOWN (2 MINUTES)
+/// Same cooldown as the Create Wireweed power
+#define AMAS_PVE_WIREPRIEST_PLANT_COOLDOWN (10 SECONDS)
+/// Same cooldown as the Call Flesh Reinforcements power
+#define AMAS_PVE_WIREPRIEST_CALL_COOLDOWN (2 MINUTES)
 
 /// How many times a call an officer could not reach is passed to the next officer
 #define AMAS_RESPOND_HANDOFFS 2
@@ -1205,6 +1232,28 @@
 #define AMAS_PVE_WIZARD_SIGNUP_TIME (30 SECONDS)
 /// How long the PVE wizard leaves alone someone its magic cannot touch
 #define AMAS_PVE_WIZARD_AVOID_TIME (1 MINUTES)
+/// Offscreen recovery (antagonists/pve/offscreen_recovery.dm): how long after the last damage an unseen NPC antagonist starts to heal
+#define AMAS_PVE_RECOVERY_DELAY (45 SECONDS)
+/// Share of its health it heals each second while recovering
+#define AMAS_PVE_RECOVERY_RATE 0.01
+/// How long it has to stay unseen and out of the fight before wounds start closing
+#define AMAS_PVE_RECOVERY_INJURY_DELAY (90 SECONDS)
+/// Time between closing one wound and the next
+#define AMAS_PVE_RECOVERY_WOUND_GAP (10 SECONDS)
+/// Blood it gets back each second once wounds start closing
+#define AMAS_PVE_RECOVERY_BLOOD 2
+/// How long the AI wizard waits before trying to back off again after a try
+#define AMAS_PVE_WIZARD_DISENGAGE_GAP (3 SECONDS)
+
+/// An NPC antagonist off the station proper that found no way aboard looks again after this long
+#define AMAS_PVE_FOOTHOLD_RETRY (30 SECONDS)
+
+/// The PVE wizard heads for its next rune only once the Grand Ritual is ready, or will be within this long
+#define AMAS_PVE_WIZARD_RITUAL_LEAD (15 SECONDS)
+
+/// Force at which an item counts as a real weapon for AMAS melee picks, whatever it is
+#define AMAS_REAL_WEAPON_FORCE 15
+
 /// After wrecking something for fun, the PVE wizard waits a random time in this range before the next
 #define AMAS_PVE_WIZARD_VANDAL_GAP_MIN (2 MINUTES)
 #define AMAS_PVE_WIZARD_VANDAL_GAP_MAX (5 MINUTES)
@@ -1231,6 +1280,15 @@
 /// How long a unit that lost its clothes waits before looking for a vendor again when it found none
 #define AMAS_REDRESS_RETRY (2 MINUTES)
 
+// How bad a vine outbreak looks to the crew. See modular_~maverick/code/modules/amas/vines.dm.
+#define AMAS_VINES_NONE 0
+#define AMAS_VINES_REPORTED 1
+#define AMAS_VINES_SPREADING 2
+#define AMAS_VINES_OVERRUN 3
+// How a job takes to vines: leaves them to others, helps, or makes them its work
+#define AMAS_VINE_ROLE_CREW 0
+#define AMAS_VINE_ROLE_RESPONDER 1
+#define AMAS_VINE_ROLE_SPECIALIST 2
 /// How many tiles further a morgue outside medbay counts as, so the paramedic uses medbay's morgue unless it is far away
 #define AMAS_MORGUE_NOT_MEDICAL 60
 /// How close a creature that only bites may come before an officer with a working gun backs away from it while shooting

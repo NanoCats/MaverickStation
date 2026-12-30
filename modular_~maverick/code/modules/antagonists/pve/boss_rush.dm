@@ -104,8 +104,8 @@ GLOBAL_DATUM(boss_rush, /datum/boss_rush)
 	if(!running)
 		return null
 	if(current_boss)
-		message_admins("Boss Rush: time is up for [current_record.name]. It stays where it is. [ADMIN_FLW(current_boss)]")
-		end_boss("ran out the clock")
+		message_admins("Boss Rush: time is up for [current_record.name], but it is still out there and stays where it is. [ADMIN_FLW(current_boss)]")
+		end_boss("still alive when its time ran out")
 	if(!length(queue))
 		finish()
 		return null
@@ -113,9 +113,9 @@ GLOBAL_DATUM(boss_rush, /datum/boss_rush)
 	queue.Cut(1, 2)
 	var/use_usual = placement == BOSS_RUSH_PLACE_USUAL || entry.picks_own_spot
 	var/turf/spot = forced_spot
-	if(isnull(spot) && entry.picks_own_spot)
-		spot = entry.usual_spawn_turf()
-	else if(isnull(spot))
+	// An entry whose own event picks the site needs no spot from us. Rolling a placeholder turf first only gave it one more
+	// way to fail (snapshot 128: "found nowhere to put it" though the event had sites to pick from).
+	if(isnull(spot) && !entry.picks_own_spot)
 		switch(placement)
 			if(BOSS_RUSH_PLACE_HERE)
 				spot = here
@@ -125,18 +125,25 @@ GLOBAL_DATUM(boss_rush, /datum/boss_rush)
 			// No usual way in on this map, or no spot was saved: a hallway always works
 			use_usual = FALSE
 			spot = boss_rush_hallway_turf()
-	var/atom/movable/boss = spot ? entry.deploy(spot, use_usual) : null
+		if(isnull(spot))
+			skip_entry(entry, "found nowhere on the station to put it")
+			return null
+	var/atom/movable/boss
+	try
+		boss = entry.deploy(spot, use_usual)
+	catch(var/exception/error)
+		stack_trace("Boss Rush: deploying [entry.type] failed: [error]")
 	if(QDELETED(boss))
-		message_admins("Boss Rush: [entry.name] could not be put down[spot ? "" : " (found nowhere to put it)"]. Skipping it.")
-		var/datum/boss_rush_record/skipped = new(entry.name, null)
-		skipped.outcome = "could not be spawned"
-		records += skipped
-		schedule_next(5 SECONDS)
+		skip_entry(entry, entry.picks_own_spot ? "its own event could not start it" : "it failed to spawn")
 		return null
 	// Some bosses end up somewhere other than the spot they were given, like a Fleshmind core placed by its own event
 	var/turf/landed = get_turf(boss) || spot
+	if(isnull(landed))
+		skip_entry(entry, "it spawned nowhere on the map")
+		qdel(boss)
+		return null
 	current_boss = boss
-	current_record = new(entry.name, use_usual ? entry.usual_way_text(landed) : get_area_name(landed, TRUE))
+	current_record = new(entry.name, use_usual ? entry.usual_way_text(landed) : get_area_name(landed, TRUE), boss)
 	records += current_record
 	if(isliving(boss))
 		RegisterSignal(boss, COMSIG_LIVING_DEATH, PROC_REF(on_boss_down))
@@ -148,6 +155,15 @@ GLOBAL_DATUM(boss_rush, /datum/boss_rush)
 	else
 		next_due = 0
 	return boss
+
+/// Records an entry that could not be deployed and moves on to the next one
+/datum/boss_rush/proc/skip_entry(datum/boss_rush_entry/entry, reason)
+	message_admins("Boss Rush: skipped [entry.name], because [reason].")
+	log_admin("Boss Rush: skipped [entry.name] ([reason]).")
+	var/datum/boss_rush_record/skipped = new(entry.name, null)
+	skipped.outcome = "skipped, because [reason]"
+	records += skipped
+	schedule_next(5 SECONDS)
 
 /// Closes the current boss's record and stops watching it
 /datum/boss_rush/proc/end_boss(outcome)
@@ -260,15 +276,22 @@ GLOBAL_DATUM(boss_rush, /datum/boss_rush)
 	var/unit_deaths = 0
 	/// Names of the first few who died
 	var/list/victims = list()
+	/// The boss itself, to tell whether one that ran out its time is still out there
+	var/datum/weakref/boss_ref
+	/// Set when we stopped waiting on the boss while it was still alive
+	var/left_alive = FALSE
 
-/datum/boss_rush_record/New(name, where)
+/datum/boss_rush_record/New(name, where, atom/movable/boss)
 	src.name = name
 	src.where = where
 	started_at = world.time
+	if(boss)
+		boss_ref = WEAKREF(boss)
 
 /datum/boss_rush_record/proc/close(new_outcome)
 	outcome = new_outcome
 	ended_at = world.time
+	left_alive = still_out_there()
 
 /// How long the boss was out
 /datum/boss_rush_record/proc/lasted()
@@ -282,14 +305,27 @@ GLOBAL_DATUM(boss_rush, /datum/boss_rush)
 	if(length(victims) < BOSS_RUSH_NAMED_VICTIMS)
 		victims += died.real_name
 
+/// Whether the boss is still alive and in the round
+/datum/boss_rush_record/proc/still_out_there()
+	var/atom/movable/boss = boss_ref?.resolve()
+	if(QDELETED(boss))
+		return FALSE
+	if(isliving(boss))
+		var/mob/living/living_boss = boss
+		return living_boss.stat != DEAD
+	return TRUE
+
 /datum/boss_rush_record/proc/summary_line()
 	if(isnull(where))
 		return "<b>[name]:</b> [outcome]."
+	var/afterwards = ""
+	if(left_alive)
+		afterwards = still_out_there() ? " It is still out there now." : " It went down later."
 	var/deaths = player_deaths + unit_deaths
 	var/death_text = "nobody died"
 	if(deaths)
 		death_text = "[deaths] died ([player_deaths] players, [unit_deaths] AMAS units: [jointext(victims, ", ")][deaths > length(victims) ? " and more" : ""])"
-	return "<b>[name]:</b> deployed to [where], lasted [DisplayTimeText(lasted())], [outcome]. While it was out, [death_text]."
+	return "<b>[name]:</b> deployed to [where], lasted [DisplayTimeText(lasted())], [outcome]. While it was out, [death_text].[afterwards]"
 
 /**
  * A random open spot in a station hallway, primary hallways first. The boss lands in plain sight, which is the point
@@ -434,11 +470,11 @@ GLOBAL_DATUM(boss_rush, /datum/boss_rush)
 	selectable = TRUE
 	picks_own_spot = TRUE
 
-/// Any station spot will do: the event chooses its own and ignores this one
-/datum/boss_rush_entry/fleshmind/usual_spawn_turf()
-	return get_safe_random_station_turf()
-
+/// The event picks its own site, so spot is always null here
 /datum/boss_rush_entry/fleshmind/deploy(turf/spot, usual_way)
+	// The event's fallback crashes when it finds nowhere to grow. Check first so a bad map reads as a skip, not a runtime.
+	if(isnull(wireweed_get_valid_loc()))
+		return null
 	var/list/cores_before = GLOB.fleshmind_cores.Copy()
 	var/datum/round_event/fleshmind/outbreak = new(FALSE)
 	SSevents.running -= outbreak
@@ -471,7 +507,7 @@ ADMIN_VERB(boss_rush, R_SPAWN, "Boss Rush", "Debug mode for NPC antagonists: dep
 				picked_names |= choice[1]
 	if(!length(picked_names))
 		return
-	var/new_placement = tgui_alert(user, "Where do they land? Hallways put them in plain sight. Their usual way in is the same as a real round (maintenance, space, a meteor, the wizard den). Fleshmind always comes where its own event puts it..", "Boss Rush", list(BOSS_RUSH_PLACE_HALLWAYS, BOSS_RUSH_PLACE_USUAL, BOSS_RUSH_PLACE_HERE))
+	var/new_placement = tgui_alert(user, "Where do they land? Hallways put them in plain sight. Their usual way in is the same as a real round (maintenance, space, a meteor, the wizard den). Fleshmind always comes where its own event puts it.", "Boss Rush", list(BOSS_RUSH_PLACE_HALLWAYS, BOSS_RUSH_PLACE_USUAL, BOSS_RUSH_PLACE_HERE))
 	if(!new_placement)
 		return
 	var/list/picked = list()

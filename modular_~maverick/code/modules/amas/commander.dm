@@ -224,9 +224,9 @@
 
 /datum/amas_directive/repair_damage
 	name = "Repair station damage"
-	desc = "Seals hull breaches, refits the hull, and fixes broken APCs and cut cables."
+	desc = "Seals hull breaches, refits the hull, fixes broken APCs and cut cables, and clears blast wreckage."
 	department = DEPARTMENT_ENGINEERING
-	task_types = list(/datum/amas_task/seal_hull, /datum/amas_task/refit_hull, /datum/amas_task/fix_apc, /datum/amas_task/fix_cable)
+	task_types = list(/datum/amas_task/seal_hull, /datum/amas_task/refit_hull, /datum/amas_task/fix_floor/blast, /datum/amas_task/fix_apc, /datum/amas_task/fix_cable, /datum/amas_task/clear_wreckage)
 	done_when_no_work = TRUE
 
 /datum/amas_directive/repair_damage/done_text()
@@ -574,6 +574,7 @@
  *   holds it up. It ends once its objective is met, or once it can no longer be done here.
  */
 /datum/amas_brain/proc/check_head_orders()
+	AMAS_CREW_ONLY
 	if(world.time < next_head_order_check || body.client)
 		return FALSE
 	next_head_order_check = world.time + AMAS_HEAD_ORDER_CHECK

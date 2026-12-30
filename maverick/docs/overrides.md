@@ -54,7 +54,7 @@ A switched-off feature can come back and causes no sync conflicts.
 | A feature, behind a toggle | config entry plus an early return in a proc override | `modular_~maverick/code/modules/jobs/blacksmith_job.dm` |
 | A cargo pack | `order_flags = ORDER_INVISIBLE` (keep `ORDER_GOODY` if it had it) | `shotgun_packs.dm` |
 | An automapper room | add its template name to `MAVERICK_AUTOMAPPER_DISABLED` | `config/maverick/maverick_config.txt` |
-| A random event | set its `weight` to 0 in `config/events.json` (PR #105) | JSON has no comments, so say so in the PR |
+| A random event | add an entry keyed by its typepath with `"weight": 0` to `config/events.json`, like `"/datum/round_event_control/fake_virus"`. Entries keyed by the event's name are TG's format and do nothing here: the storyteller only reads typepath keys, and TG's name loader is off (`EVENTS_CONFIG_ENABLED`). | JSON has no comments, so say so in the PR |
 | A whole upstream feature | add its files to `maverick/angle_grinder.txt` (playtest branch) | [layering.md](layering.md) |
 
 ## 4. Signals and roundstart hooks

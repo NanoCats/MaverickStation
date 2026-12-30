@@ -12,6 +12,7 @@
 /datum/amas_brain/pve/lone_operative
 	name = "Lone operative"
 	pve_faction = "syndicate"
+	side_channel = RADIO_CHANNEL_SYNDICATE
 	task_types = list(
 		/datum/amas_task/lone_op_guard_nuke,
 		/datum/amas_task/lone_op_arm_nuke,

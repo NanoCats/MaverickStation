@@ -662,6 +662,7 @@
  * instead of staying in their seats (round 70). Only places they can walk to without CentCom access.
  */
 /datum/amas_brain/proc/check_centcom_arrival()
+	AMAS_CREW_ONLY
 	var/obj/docking_port/mobile/emergency/shuttle = SSshuttle.emergency
 	if(isnull(shuttle) || shuttle.mode != SHUTTLE_ENDGAME || body.z != shuttle.z || is_station_level(body.z))
 		return FALSE

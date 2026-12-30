@@ -56,6 +56,7 @@ Watchdog numbers today:
 
 - **A new task:** subtype `/datum/amas_task`, override `get_candidates()` (use `SSmachines.get_machines_by_type_and_subtypes()` for machines), `needs_job()` and `do_job()`. Add it to a brain's `task_types`. Log what it did with `log_game("AMAS: ...")`.
 - **A new watchdog:** subtype `/datum/amas_watchdog`, set `name`, override `measure()` (it must not call the parent; the base proc crashes on purpose). Set `dispatch_unit_model` and `dispatch_brain` if a cyborg can fix it. `SSamas` picks it up by itself.
+- **A new behaviour for a brain:** decide first whether it is a body skill, a crew decision or a decision each side makes its own way. NPC antagonists inherit the crew brain, so a crew habit added without a gate reaches them. See [maverick/notes/opfor-decisions.md](../notes/opfor-decisions.md).
 - **Tests:** extend `amas_units.dm`. Use a plain `/mob/living/silicon/robot` in tests; model frames start a transform animation that outlives the test.
 - **Admin testing:** "Build AMAS Unit" skips warmup and grace. "AMAS Status" shows every watchdog and unit.
 

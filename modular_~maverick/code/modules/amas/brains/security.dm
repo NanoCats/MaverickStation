@@ -1167,11 +1167,16 @@
 			return outside
 	return null
 
-/// A free spot in the permanent brig, or anywhere in security on maps without one
+/**
+ * A free spot in the permanent brig, or anywhere in security on maps without one. Never the visitation room, which
+ * opens onto the hall. Snapshot 128: a wizard sentenced to the permabrig was left in visitation and walked out.
+ */
 /proc/amas_permabrig_turf()
 	var/list/prison_areas = list()
 	var/list/security_areas = list()
 	for(var/area_type in GLOB.the_station_areas)
+		if(ispath(area_type, /area/station/security/prison/visit))
+			continue
 		if(ispath(area_type, /area/station/security/prison))
 			prison_areas += area_type
 		else if(ispath(area_type, /area/station/security))

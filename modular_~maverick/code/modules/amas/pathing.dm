@@ -358,8 +358,12 @@
 		log_activity("Adrift in open space at [amas_note_where(body)]. Calling for a pickup.")
 		amas_note("ADRIFT [amas_note_who(body)] at [amas_note_where(body)], last job: [current_task ? current_task.describe() : "none"]")
 		set_doing("Adrift in space, waiting for a pickup")
-		SSamas.dispatch_radio(body, "[body.name] adrift in space near [get_area_name(here, TRUE)], requesting a pickup.", RADIO_CHANNEL_ENGINEERING)
+		call_for_pickup(here)
 	return TRUE
+
+/// Who we ask to come and get us out of space. The crew asks Engineering.
+/datum/amas_brain/proc/call_for_pickup(turf/here)
+	SSamas.dispatch_radio(body, "[body.name] adrift in space near [get_area_name(here, TRUE)], requesting a pickup.", RADIO_CHANNEL_ENGINEERING)
 
 /**
  * Path timing, to see where AMAS units stand still. A unit with no route yet waits on the station's shared pathfinder
@@ -662,13 +666,28 @@
 	can_astar_pass = CANASTARPASS_ALWAYS_PROC
 
 /obj/structure/spacevine/CanAStarPass(to_dir, datum/can_pass_info/pass_info)
-	return !amas_route_worker(pass_info) && ..()
+	var/mob/living/worker = amas_route_worker(pass_info)
+	if(!worker)
+		return ..()
+	// Someone out cutting vines with a blade or a welder plans through vines it can cut, and cuts them as it reaches them.
+	// Soak with a fixed outbreak: the vines closed the hallway, every route to the far edge went round through the
+	// kitchen, and units were shut in there over and over while the patch grew from 21 vines to 165.
+	var/datum/amas_brain/brain = SSamas.brain_of(worker)
+	var/datum/amas_task/cut_vines/cutting = brain?.current_task
+	return istype(cutting) && cutting.can_cut_through(src) && ..()
 
-/// Guard against a new vine growing across a path between planning and movement.
+/// Guard against a new vine growing across a path between planning and movement. A unit out cutting vines cuts that one.
 /datum/amas_brain/proc/avoid_live_vines(mob/living/worker, atom/destination)
 	SIGNAL_HANDLER
-	if(SSamas.active_vines && !worker.client && !worker.pulledby && isturf(destination) && (locate(/obj/structure/spacevine) in destination))
-		return COMPONENT_MOVABLE_BLOCK_PRE_MOVE
+	if(!SSamas.active_vines || worker.client || worker.pulledby || !isturf(destination))
+		return
+	var/obj/structure/spacevine/vine = locate() in destination
+	if(!vine)
+		return
+	var/datum/amas_task/cut_vines/cutting = current_task
+	if(istype(cutting) && cutting.target != vine && cutting.can_cut_through(vine))
+		cutting.cut_into(vine)
+	return COMPONENT_MOVABLE_BLOCK_PRE_MOVE
 
 /// Only autonomous crew use the additional route permissions.
 /proc/amas_route_worker(datum/can_pass_info/info)

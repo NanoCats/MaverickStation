@@ -17,6 +17,7 @@
  * Only strike teams and units under an emag's control fight on to the end.
  */
 /datum/amas_brain/proc/check_repairs()
+	AMAS_CREW_ONLY
 	var/health_left = body.health / body.maxHealth
 	var/retreating = health_left < AMAS_RETREAT_HEALTH && fights_to_the_end() == FALSE
 	if(world.time < next_repair_check || leaving)

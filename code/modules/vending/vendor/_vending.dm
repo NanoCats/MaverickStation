@@ -425,7 +425,7 @@
 	if(obj_flags & EMAGGED)
 		return FALSE
 	obj_flags |= EMAGGED
-	balloon_alert(user, "product lock disabled")
+	balloon_alert(user, maverick_emag_alert_text()) // MAVERICK EDIT - emagged vendors also unlock deals and contraband
 	return TRUE
 
 

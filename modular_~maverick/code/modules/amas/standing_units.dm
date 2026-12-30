@@ -292,7 +292,8 @@
 		for(var/datum/amas_brain/extra as anything in standing)
 			if(length(standing) <= wanted)
 				break
-			if(extra.current_task?.ordered || extra.has_head_order())
+			// A spare pair of hands stays until the cleanup after a bomb is done (bomb soak: one left mid-repair)
+			if(extra.current_task?.ordered || extra.has_head_order() || extra.needed_for_cleanup())
 				continue
 			// A revived miner can overlap its replacement. An off-station miner cannot walk to the factory.
 			// Release the roster slot, keep working and let the normal trip bring the unit home.

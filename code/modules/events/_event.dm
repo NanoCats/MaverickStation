@@ -90,7 +90,7 @@
 		return FALSE
 	if(weight == 0) // BUBBER EDIT: Weight check added
 		return FALSE
-	if(!allow_magic && wizardevent != SSevents.wizardmode)
+	if(!allow_magic && wizardevent && !SSevents.wizardmode) // MAVERICK EDIT - Summon Events adds wizard events to the pool instead of shutting off every other event
 		return FALSE
 	if(players_amt < min_players)
 		return FALSE
