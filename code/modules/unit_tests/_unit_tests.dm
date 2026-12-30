@@ -377,7 +377,6 @@
 #include "weird_food.dm"
 #include "wizard_loadout.dm"
 // MAVERICK EDIT BEGIN - Maverick unit tests
-#include "~maverick\antimagic_rules.dm"
 #include "~maverick\alert_banners.dm"
 #include "~maverick\amas_armory.dm"
 #include "~maverick\amas_assassination_targets.dm"
@@ -445,6 +444,7 @@
 #include "~maverick\amas_wanted_music.dm"
 #include "~maverick\amas_warden.dm"
 #include "~maverick\ampcheck_pda.dm"
+#include "~maverick\antimagic_rules.dm"
 #include "~maverick\bimbo_extras.dm"
 #include "~maverick\bimbo_makeover.dm"
 #include "~maverick\bimbo_speech.dm"
