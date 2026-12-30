@@ -357,8 +357,14 @@
 	while(length(SSair.rebuild_queue) || length(SSair.expansion_queue))
 		SSair.process_rebuilds()
 	SSamas.cleanup_zones[spot] = 0
+	SSamas.cleanup_zone_times[spot] = world.time
 	SSamas.cleanup_scan = null
 	TEST_ASSERT_EQUAL(amas_air_supply_target(), ONE_ATMOSPHERE, "The air supply would go up with air pipes still broken.")
+	// Long after the blast, the supply goes back up even with a pipe missing
+	SSamas.cleanup_zone_times[spot] = world.time - AMAS_DISTRO_HOLD_TIME - 1
+	SSamas.cleanup_scan = null
+	TEST_ASSERT_EQUAL(amas_air_supply_target(), AMAS_DISTRO_PRESSURE, "The air supply was held down long after the blast.")
+	SSamas.cleanup_zone_times[spot] = world.time
 	var/datum/amas_brain/atmospherics/atmos = amas_test_responder(get_step(spot, SOUTH), /datum/job/atmospheric_technician, /datum/amas_brain/atmospherics)
 	allocated += atmos.body
 	var/datum/amas_task/fix_blast_pipes/fix = new(atmos)
@@ -384,6 +390,7 @@
 	SSamas.cleanup_scan = null
 	TEST_ASSERT_EQUAL(amas_air_supply_target(), AMAS_DISTRO_PRESSURE, "The air supply stayed down with the air pipes laid again.")
 	SSamas.cleanup_zones -= spot
+	SSamas.cleanup_zone_times -= spot
 	SSamas.cleanup_scan = null
 	SSamas.blast_pipes -= spot
 
@@ -576,6 +583,8 @@
 
 /datum/unit_test/amas_pipenet_both_sides/Run()
 	var/obj/machinery/atmospherics/components/binary/pump/pump = allocate(/obj/machinery/atmospherics/components/binary/pump, run_loc_floor_bottom_left)
+	// The pump may have joined a real pipe net under the test floor. Keep those to put back, or it can't leave them on delete.
+	var/list/real_parents = pump.parents.Copy()
 	var/datum/pipeline/old_net = new
 	var/datum/pipeline/new_net = new
 	pump.parents[1] = old_net
@@ -583,7 +592,6 @@
 	pump.replace_pipenet(old_net, new_net)
 	TEST_ASSERT_EQUAL(pump.parents[1], new_net, "The pump's intake did not move to the new pipe net.")
 	TEST_ASSERT_EQUAL(pump.parents[2], new_net, "The pump's outlet kept the old pipe net.")
-	pump.parents[1] = null
-	pump.parents[2] = null
+	pump.parents = real_parents
 	qdel(old_net)
 	qdel(new_net)

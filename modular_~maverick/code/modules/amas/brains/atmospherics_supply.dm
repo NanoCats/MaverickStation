@@ -42,9 +42,30 @@
 			return alarm.loc?.return_air()
 	return null
 
+/datum/controller/subsystem/amas
+	/// Rooms that had breathable air at a normal pressure when an atmos unit first looked, as area to TRUE or FALSE
+	var/list/area/room_air_baseline
+
+/// Whether a room is meant to hold breathable air: it did when an atmos unit first looked, at the start of the shift. A server room or a vacuum chamber is left as it is.
+/proc/amas_room_meant_for_air(area/room)
+	if(isnull(SSamas.room_air_baseline))
+		SSamas.room_air_baseline = list()
+		for(var/obj/machinery/airalarm/alarm as anything in GLOB.air_alarms)
+			var/area/checked = get_area(alarm)
+			if(!is_station_level(alarm.z) || !isnull(SSamas.room_air_baseline[checked]))
+				continue
+			var/datum/gas_mixture/air = alarm.loc?.return_air()
+			// Rooms a blast already reached count as meant for air
+			var/blasted = FALSE
+			for(var/turf/epicenter as anything in SSamas.cleanup_zones)
+				if(get_area(epicenter) == checked)
+					blasted = TRUE
+			SSamas.room_air_baseline[checked] = blasted || (air && air.return_pressure() >= ONE_ATMOSPHERE * 0.8 && amas_gas_breathable(air))
+	return SSamas.room_air_baseline[room]
+
 /// Whether a room is sealed and short of air, with no vent there able to fill it
 /proc/amas_room_needs_canister(area/room)
-	if(!amas_is_kept_area(room))
+	if(!amas_is_kept_area(room) || !amas_room_meant_for_air(room))
 		return FALSE
 	var/obj/machinery/airalarm/alarm
 	for(var/obj/machinery/airalarm/found as anything in GLOB.air_alarms)
