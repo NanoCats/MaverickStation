@@ -209,6 +209,13 @@ GLOBAL_LIST_INIT(bimbo_drawn_out, list(
  * Emergencies stop at contractions plus maybe a frightened opener.
  */
 /datum/component/bimbo/proc/bimbofy_message(message, intensity)
+	// A shouted line stays shouted, whatever the accent adds to it
+	var/shouting = message == uppertext(message) && message != LOWER_TEXT(message)
+	message = bimbofy_line(message, intensity)
+	return shouting ? uppertext(message) : message
+
+/// The accent itself. bimbofy_message wraps it so emphasis survives.
+/datum/component/bimbo/proc/bimbofy_line(message, intensity)
 	// Keep a direct refusal unequivocal, including its punctuation.
 	var/static/regex/firm_answer = new(@"^\s*(no|nope|stop|don't|do not|leave me alone|back off)\b", "i")
 	if(intensity <= 0 || !length(trimtext(message)) || firm_answer.Find(message))
@@ -358,7 +365,14 @@ GLOBAL_LIST_INIT(bimbo_drawn_out, list(
 	return "[word_parts.group[1]][dragged][word_parts.group[3]]"
 
 /// Picks a mannerism from a list, skipping the ones used last, and remembers it
-/datum/component/bimbo/proc/pick_bimbo_mannerism(list/options)
+/datum/component/bimbo/proc/pick_bimbo_mannerism(list/options, avoid_like = FALSE)
+	// One "like" per line is plenty
+	if(avoid_like)
+		var/list/without_like = list()
+		for(var/option in options)
+			if(!findtext(option, "like"))
+				without_like += option
+		options = without_like
 	var/list/fresh = options - recent_mannerisms
 	if(!length(fresh))
 		fresh = length(recent_mannerisms) ? options - recent_mannerisms[length(recent_mannerisms)] : options
@@ -377,7 +391,7 @@ GLOBAL_LIST_INIT(bimbo_drawn_out, list(
 	if(first_word in GLOB.bimbo_openers)
 		return message
 	var/list/options = GLOB.bimbo_mannerisms[mood]["openers"]
-	var/opener = pick_bimbo_mannerism(options)
+	var/opener = pick_bimbo_mannerism(options, findtext(message, "like"))
 	if(!opener)
 		return message
 	// Lowercase the old first letter, except for "I" and its contractions, and names (anything capitalised after the first letter of the line is kept)
@@ -393,7 +407,7 @@ GLOBAL_LIST_INIT(bimbo_drawn_out, list(
 	var/last_char = copytext_char(message, -1)
 	if(last_char == "?" || last_char == "~" || last_char == ",")
 		return message
-	var/closer = pick_bimbo_mannerism(options)
+	var/closer = pick_bimbo_mannerism(options, findtext(message, "like"))
 	if(!closer)
 		return message
 	var/body = message
@@ -446,7 +460,11 @@ GLOBAL_LIST_INIT(bimbo_drawn_out, list(
 
 	if(GLOB.bimbo_accent[lower] && prob(intensity * 0.8))
 		var/swapped = GLOB.bimbo_accent[lower]
-		core = capitalised ? "[uppertext(copytext_char(swapped, 1, 2))][copytext_char(swapped, 2)]" : swapped
+		// A word said in capitals keeps all of them, so "YES!" becomes "TOTALLY!" and not "Totally!"
+		if(capitalised && length_char(core) > 1 && core == uppertext(core))
+			core = uppertext(swapped)
+		else
+			core = capitalised ? "[uppertext(copytext_char(swapped, 1, 2))][copytext_char(swapped, 2)]" : swapped
 	else if(intensity >= BIMBO_BUBBLEHEADED_INTENSITY && length_char(core) > word_cap && prob(BIMBO_FORGET_WORD_CHANCE))
 		// She stumbles over long words but still says them
 		if(prob(50))

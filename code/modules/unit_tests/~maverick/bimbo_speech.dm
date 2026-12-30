@@ -6,11 +6,21 @@
 	var/datum/component/bimbo/bimbo = speaker.AddComponent(/datum/component/bimbo, BIMBO_MAX_INTENSITY)
 
 	// Openers never stack onto a line that already has one
-	var/static/list/stacked_on_interjection = list("Um, god", "Like, god", "Omg, god", "Okay so, god", "Ooh, god", "Yay, god")
+	var/list/stacked_on_interjection = list("Um, god", "Like, god", "Omg, god", "Okay so, god", "Ooh, god", "Yay, god")
 	for(var/i in 1 to 50)
 		var/result = bimbo.bimbofy_message("God that's so hot.", BIMBO_MAX_INTENSITY)
 		for(var/opener in stacked_on_interjection)
 			TEST_ASSERT(!findtext(result, opener), "Put an opener in front of an interjection: [result]")
+
+	// Capitals survive the accent: shouted lines, emphasized swaps and acronyms
+	TEST_ASSERT_EQUAL(bimbo.bimbofy_word("YES!", 200, 10, null, TRUE), "TOTALLY!", "Lost all-caps emphasis")
+	TEST_ASSERT_EQUAL(bimbo.bimbofy_word("Yes!", 200, 10, null, TRUE), "Totally!", "Lost sentence case")
+	TEST_ASSERT_EQUAL(bimbo.bimbofy_word("yes!", 200, 10, null, FALSE), "totally!", "Lost lowercase")
+	for(var/i in 1 to 50)
+		var/shout = bimbo.bimbofy_message("BUT YES THANKS FOR STOPPING BY!", BIMBO_MAX_INTENSITY)
+		TEST_ASSERT_EQUAL(shout, uppertext(shout), "Accent broke a shouted line: [shout]")
+		var/mixed = bimbo.bimbofy_message("AI please say YES!", BIMBO_MAX_INTENSITY)
+		TEST_ASSERT(findtextEx(mixed, "AI ") && (findtextEx(mixed, "YES!") || findtextEx(mixed, "TOTALLY!")), "Lost mixed-case emphasis: [mixed]")
 
 	// Facts stay: names, numbers, negation and the thing being talked about
 	for(var/i in 1 to 50)
@@ -33,7 +43,7 @@
 		TEST_ASSERT(findtext(result, "no"), "A no stopped being a no: [result]")
 
 	// Two lines in a row never get the same added opener
-	var/static/list/all_openers = list("Um,", "Like,", "Okay so,", "Sooo,", "Okay, like,")
+	var/list/all_openers = list("Um,", "Like,", "Okay so,", "Sooo,", "Okay, like,")
 	var/last_opener
 	for(var/i in 1 to 60)
 		var/result = bimbo.bimbofy_message("The cargo shuttle is late again.", BIMBO_MAX_INTENSITY)

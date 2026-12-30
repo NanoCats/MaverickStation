@@ -1,3 +1,17 @@
+/// A suit must have room for all three at any complexity, and fitting one must not turn it on.
+/datum/unit_test/bimbo_mod_accessories/Run()
+	var/obj/item/mod/control/suit = allocate(/obj/item/mod/control/pre_equipped/atmospheric)
+	var/original_complexity = suit.complexity
+	for(var/module_path in list(/obj/item/mod/module/lustwish_accessory/plug, /obj/item/mod/module/lustwish_accessory/gag, /obj/item/mod/module/lustwish_accessory/vibrator))
+		var/obj/item/mod/module/accessory = allocate(module_path)
+		TEST_ASSERT(suit.install(accessory, silent = TRUE), "[module_path] failed to install.")
+		TEST_ASSERT_EQUAL(accessory.module_type, MODULE_TOGGLE, "[module_path] lacks a toggle.")
+		TEST_ASSERT(!accessory.active, "[module_path] started on.")
+		TEST_ASSERT_EQUAL(suit.complexity, original_complexity, "[module_path] consumed complexity.")
+		TEST_ASSERT(!accessory.active_power_cost && !accessory.idle_power_cost && !accessory.use_energy_cost, "[module_path] uses charge.")
+		var/obj/item/mod/module/duplicate = allocate(module_path)
+		TEST_ASSERT(!suit.install(duplicate, silent = TRUE), "Installed [module_path] twice.")
+
 /// Every bimbo gets the Makeover button, and it goes away with the component.
 /datum/unit_test/bimbo_restyle_action
 
@@ -59,7 +73,7 @@
 
 /datum/unit_test/bimbo_makeover_schemes/Run()
 	TEST_ASSERT(length(GLOB.bimbo_makeover_schemes) >= 3, "The Makeover menu has too few schemes")
-	var/static/regex/hex_color = new(@"^#[0-9a-fA-F]{6}$")
+	var/regex/hex_color = new(@"^#[0-9a-fA-F]{6}$")
 	for(var/scheme in GLOB.bimbo_makeover_schemes)
 		var/list/palette = GLOB.bimbo_makeover_schemes[scheme]
 		TEST_ASSERT(islist(palette) && length(palette), "The [scheme] scheme has no colors")
@@ -125,6 +139,8 @@
 /datum/unit_test/bimbo_keeps_lustwish_wear
 
 /datum/unit_test/bimbo_keeps_lustwish_wear/Run()
+	var/obj/item/clothing/gloves/cat/paws = allocate(/obj/item/clothing/gloves/cat)
+	TEST_ASSERT(is_thematic_piece(paws), "Cat Gloves must survive the reality overwrite.")
 	for(var/path in list(/obj/item/clothing/neck/kink_collar, /obj/item/clothing/neck/human_petcollar/choker, /obj/item/clothing/gloves/ball_mittens, /obj/item/clothing/neck/flower_collar))
 		var/obj/item/piece = allocate(path)
 		TEST_ASSERT(is_thematic_piece(piece), "[path] from the LustWish is not kept by the Bimbo overwrite")
@@ -198,3 +214,21 @@
 	TEST_ASSERT(spot != middle, "The walk aims for a blocked tile")
 	TEST_ASSERT(spot != get_step(middle, NORTH), "The walk aims for the wall side of the mirror")
 	TEST_ASSERT_EQUAL(get_dist(spot, middle), 1, "The fallback spot is not next to the mirror")
+
+/// The blue LustWish Makeover keeps each part of a LustWish item in its role: dark stays dark, purple trim turns teal
+/datum/unit_test/bimbo_makeover_blue_roles
+
+/datum/unit_test/bimbo_makeover_blue_roles/Run()
+	var/list/roles = GLOB.bimbo_makeover_roles["LustWish (blue)"]
+	TEST_ASSERT_EQUAL(bimbo_role_color("#242329", roles), "#242329", "The blue Makeover recolored a LustWish item's dark body.")
+	TEST_ASSERT_EQUAL(bimbo_role_color("#7B48A6", roles), "#1B88AD", "The blue Makeover did not turn the purple trim into the real teal trim.")
+	TEST_ASSERT_EQUAL(bimbo_role_color("#15B1BF", roles), "#15B1BF", "A teal part did not stay teal.")
+	var/mob/living/carbon/human/consistent/target = allocate(/mob/living/carbon/human/consistent)
+	var/obj/item/clothing/gloves/latex_gloves = allocate(/obj/item/clothing/gloves/ball_mittens/loadout_paw, get_turf(target))
+	target.put_in_hands(latex_gloves)
+	if(latex_gloves.greyscale_config && latex_gloves.greyscale_colors)
+		bimbo_makeover_inventory(target, GLOB.bimbo_makeover_schemes["LustWish (blue)"], roles)
+		var/list/after = SSgreyscale.ParseColorString(latex_gloves.greyscale_colors)
+		TEST_ASSERT_EQUAL(LOWER_TEXT(after[1]), "#242329", "The mittens' dark body did not stay dark after the blue Makeover.")
+		TEST_ASSERT_EQUAL(LOWER_TEXT(after[2]), "#1b88ad", "The mittens' purple trim did not turn teal after the blue Makeover.")
+		TEST_ASSERT_EQUAL(LOWER_TEXT(after[3]), "#15b1bf", "The mittens' teal accent did not stay teal after the blue Makeover.")
