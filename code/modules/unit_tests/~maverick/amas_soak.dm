@@ -289,7 +289,16 @@
 				ok++
 		qdel(probe)
 		units += "[brain.body.real_name] ([brain.current_task ? brain.current_task.name : "idle"]) [ok]/[skipped]/[taken]/[danger]/[not_needed]"
-	return "[length(SSamas.vine_reports)] reported, [edge] on the edge. [jointext(units, "; ")]"
+	var/list/mutation_counts = list()
+	for(var/obj/structure/spacevine/vine as anything in SSamas.all_vines)
+		if(!is_station_level(vine.z))
+			continue
+		for(var/datum/spacevine_mutation/mutation as anything in vine.mutations)
+			mutation_counts[mutation.name] += 1
+	var/list/mutation_parts = list()
+	for(var/name in mutation_counts)
+		mutation_parts += "[name] [mutation_counts[name]]"
+	return "[length(SSamas.vine_reports)] reported, [edge] on the edge[length(mutation_parts) ? " (mutations: [jointext(mutation_parts, ", ")])" : ""]. [jointext(units, "; ")]"
 
 /// How many vines there are on the station
 /proc/amas_soak_station_vines()
