@@ -1096,13 +1096,32 @@
 		return null
 	if(pump && isnull(pump.parents[2]))
 		return ONE_ATMOSPHERE
-	if(length(SSamas.cleanup_zones))
-		var/datum/amas_cleanup_scan/scan = SSamas.scan_cleanup()
-		for(var/turf/spot as anything in scan.broken_pipes)
-			for(var/list/entry as anything in amas_missing_pipes(spot))
-				if(!ispath(entry[1], /obj/structure/disposalpipe))
-					return ONE_ATMOSPHERE
+	if(amas_supply_pipes_broken())
+		return ONE_ATMOSPHERE
 	return AMAS_DISTRO_PRESSURE
+
+/**
+ * Whether a recent blast left the air supply's own pipes open: a missing vent, or a missing blue supply pipe.
+ * A missing scrubber or disposal pipe leaks nothing from the supply. After AMAS_DISTRO_HOLD_TIME the supply goes back
+ * up even if a pipe is still missing, because one pipe nobody can reach should not hold the whole station at one
+ * atmosphere; the vents in a room open to space get shut on their own.
+ */
+/proc/amas_supply_pipes_broken()
+	if(!length(SSamas.cleanup_zones))
+		return FALSE
+	var/datum/amas_cleanup_scan/scan = SSamas.scan_cleanup()
+	for(var/turf/epicenter as anything in SSamas.cleanup_zones)
+		if(world.time > SSamas.cleanup_zone_times[epicenter] + AMAS_DISTRO_HOLD_TIME)
+			continue
+		var/reach = SSamas.cleanup_zones[epicenter]
+		for(var/turf/spot as anything in scan.broken_pipes)
+			if(spot.z != epicenter.z || get_dist(spot, epicenter) > reach)
+				continue
+			for(var/list/entry as anything in amas_missing_pipes(spot))
+				var/pipe_type = entry[1]
+				if(ispath(pipe_type, /obj/machinery/atmospherics/components/unary/vent_pump) || findtext("[pipe_type]", "/supply") || (length(entry) >= 5 && entry[5] == COLOR_BLUE))
+					return TRUE
+	return FALSE
 
 /datum/amas_task/set_up_distro/get_candidates()
 	return amas_air_supply_pumps()

@@ -639,6 +639,8 @@
 #define AMAS_PUMP_SUPPLY "supply"
 /// An air supply pump that fills the supply pump's intake from a full tank
 #define AMAS_PUMP_FEED "feed"
+/// How long after a blast the air supply waits at one atmosphere for its broken supply pipes, at most
+#define AMAS_DISTRO_HOLD_TIME (10 MINUTES)
 /// Hull fault: a directional window the blueprints have on a tile, missing
 #define AMAS_HULL_DIR_WINDOW "dir_window"
 /// Engineer tools: hand tools, sheets and floor tiles
