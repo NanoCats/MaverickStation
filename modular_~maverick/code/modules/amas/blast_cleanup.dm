@@ -431,7 +431,8 @@
 	if(!length(SSamas.cleanup_zones))
 		return list()
 	var/list/found = list()
-	for(var/obj/item/thing as anything in SSamas.scan_cleanup().debris)
+	var/datum/amas_cleanup_scan/scan = SSamas.scan_cleanup()
+	for(var/obj/item/thing as anything in scan.debris)
 		if(amas_is_salvage(thing))
 			found += thing
 	return found
