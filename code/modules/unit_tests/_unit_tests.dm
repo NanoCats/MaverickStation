@@ -448,6 +448,7 @@
 #include "~maverick\bimbo_makeover.dm"
 #include "~maverick\bimbo_speech.dm"
 #include "~maverick\borg_skin_roster.dm"
+#include "~maverick\bot_grab_hold.dm"
 #include "~maverick\changeling_attrition.dm"
 #include "~maverick\cigarette_fueltank.dm"
 #include "~maverick\boss_rush.dm"
