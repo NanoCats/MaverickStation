@@ -304,6 +304,7 @@
 	var/datum/amas_task/flee/flee = brain.current_task
 	TEST_ASSERT(istype(flee), "The wizard backing off is not running away (task: [brain.current_task?.type]).")
 	TEST_ASSERT(flee.still_needed(), "The wizard's escape from the null rod ends as soon as it starts.")
+	TEST_ASSERT(!isspaceturf(flee.target), "The wizard is running out into space to hide behind the wall.")
 	var/spoke_until = brain.next_bark_at
 	TEST_ASSERT(brain.disengage(chaplain), "Asked again, the wizard does not keep running.")
 	TEST_ASSERT_EQUAL(brain.current_task, flee, "Asked again, the wizard started a new escape instead of keeping the one it had.")

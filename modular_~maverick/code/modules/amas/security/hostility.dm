@@ -498,6 +498,9 @@
 		var/hidden = !(spot in in_sight)
 		if((!hidden && distance <= threat_distance) || distance < 2 || spot.is_blocked_turf() || !brain.is_reachable(spot))
 			continue
+		// Behind a wall counts as hidden, and so does the space outside it. Nobody runs out into space to hide.
+		if(((isspaceturf(spot) || isopenspaceturf(spot)) && !amas_flying(brain.body)) || !amas_turf_is_safe(spot, brain.body))
+			continue
 		// Hiding counts for more than distance, and a short run for a little more than a long one
 		var/score = distance + (hidden ? 20 : 0) - get_dist(here, spot) * 0.5
 		if(score > best_score)
