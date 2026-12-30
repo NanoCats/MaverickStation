@@ -653,3 +653,10 @@ Not checked: the Ystervark sheen layer has not been seen in game.
 Decisions: the Lanca stays under Imports on the cargo budget, in a crate that opens with a weapon permit (leadership decision).
 Waiting on: #80 merge when CI is green (approved by leadership).
 Next: ammo bands, then the ammo colour survey (`tasks/ammo-colour-survey.md`).
+## 2026-12-30 amas-snapshot128-crew Crew bugs from the second snapshot 128 round
+Done: a death in custody logs "Custody ended: X died in Y before reaching Z", not "Done" (new `outcome()` task hook). Paramedics prefer medbay's morgue, recheck they still have the body, step off the tray and never close it on anyone else. Cold room plastic flaps (`require_resting = FALSE`) no longer count as a wall in `amas_edge` and `amas_can_stand_on`: on Delta the cold room's way out is a maintenance hatch with those flaps, so crew there read as shut in and the core kept opening the delivery windoor back into the same room. A part of the unit's own room it cannot walk to (a stage behind railings and curtains) is found after two give-ups, skipped, and not counted toward being stranded. Shut-in notes name each door and why. Trespass exit picks a hallway over maintenance, holds the door, and says "Exit opened for X. Please leave Y." Patching up stops cuts with no wound behind them and logs the bleed rate. Officers bring their built-in suit back up after an EMP.
+Checked: `amas_snapshot128_notes.dm` (8 tests). A Delta probe showed the cold room hatch edge came back null; soak 16 showed the windoor loop and the theater stage.
+Not checked: Theater and cold room in a live round.
+Decisions: dropped a "can I get back out" check before asking the core to open a door; it stranded janitors who rely on the core to get into a room and back out.
+Waiting on: leadership playtest.
+Next: retest on Delta per Codex's plan. Seven tests (cargo lifecycle, geofence, strike shuttle x4, roboticist fetches) fail locally with and without this work; playtest CI passes them.

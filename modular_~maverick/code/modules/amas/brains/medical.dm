@@ -166,15 +166,29 @@
 		patient.adjust_oxy_loss(-AMAS_TREATMENT_OXY_HEAL)
 	patient.heal_overall_damage(brute = AMAS_TREATMENT_HEAL, burn = AMAS_TREATMENT_HEAL)
 	patient.adjust_tox_loss(-AMAS_TREATMENT_HEAL / 2)
+	var/bleed_before = amas_bleed_rate(patient)
 	// A patch also makes progress on the tissue injury behind recurring burns.
 	for(var/datum/wound/wound as anything in patient.all_wounds)
 		if(istype(wound, /datum/wound/burn/flesh))
 			wound.on_synthflesh(AMAS_TREATMENT_HEAL)
 		if(wound.blood_flow)
 			wound.adjust_blood_flow(-AMAS_TREATMENT_BLEED_REDUCTION)
+	// Bleeding that comes from no wound, like a cut or thinned blood, stops under the dressing too. Before this a patient
+	// bleeding that way was patched up round after round, healed in full, and still bleeding.
+	for(var/obj/item/bodypart/part as anything in patient.get_bodyparts())
+		if(part.generic_bleedstacks > 0)
+			part.adjustBleedStacks(-AMAS_TREATMENT_BLEED_REDUCTION * 5, minimum = 0)
+			part.refresh_bleed_rate()
 	playsound(patient, 'sound/items/gauze/bandage_end1.ogg', 30, TRUE)
 	worker.visible_message(span_notice("[worker] patches up [patient]'s injuries."))
-	log_game("AMAS: [worker.real_name] treated [key_name(patient)] at [AREACOORD(patient)].")
+	var/bleed_note = bleed_before ? ", bleeding [round(bleed_before, 0.1)] to [round(amas_bleed_rate(patient), 0.1)]" : ""
+	log_game("AMAS: [worker.real_name] treated [key_name(patient)] at [AREACOORD(patient)][bleed_note].")
+
+/// How fast someone is bleeding, from every wound and cut together
+/proc/amas_bleed_rate(mob/living/carbon/patient)
+	. = 0
+	for(var/obj/item/bodypart/part as anything in patient.get_bodyparts())
+		. += part.cached_bleed_rate
 
 /**
  * Whether a dead body needs fetching: lying out somewhere, not already in a morgue tray or a bag.
@@ -625,8 +639,19 @@
 /datum/amas_task/recover_body/proc/store(mob/living/worker)
 	var/obj/structure/bodycontainer/morgue/morgue = destination
 	set_down(worker)
-	if(!(locate(/mob/living) in morgue.contents))
-		patient.forceMove(get_step(morgue, morgue.dir))
+	// Someone may have taken the body off us while we set it down
+	if(QDELETED(patient) || !isturf(patient.loc) || get_dist(worker, patient) > 1 || patient.buckled || (patient.pulledby && patient.pulledby != worker))
+		brain.log_activity("Lost hold of [patient] at the morgue.")
+		target = null
+		return
+	var/turf/tray_spot = get_step(morgue, morgue.dir)
+	// Closing the tray takes everyone on it. Snapshot 128: a paramedic shut itself in with the body.
+	if(get_turf(worker) == tray_spot)
+		for(var/turf/open/aside in get_adjacent_open_turfs(tray_spot))
+			if(aside != get_turf(morgue) && !aside.is_blocked_turf(exclude_mobs = FALSE) && worker.Move(aside, get_dir(tray_spot, aside)))
+				break
+	if(!(locate(/mob/living) in morgue.contents) && amas_tray_clear(tray_spot, patient))
+		patient.forceMove(tray_spot)
 		morgue.close()
 	if(patient.loc == morgue)
 		brain.log_activity("Put [patient] in the morgue.")
@@ -701,10 +726,20 @@
 		if(isnull(tray_spot) || tray_spot.is_blocked_turf(exclude_mobs = TRUE, source_atom = morgue.connected))
 			continue
 		var/distance = get_dist(worker, morgue)
+		// Medbay's morgue first. Snapshot 128: a paramedic took a body to the Detective's Office twice and got shut in there.
+		if(!istype(get_area(morgue), /area/station/medical))
+			distance += AMAS_MORGUE_NOT_MEDICAL
 		if(distance < best_distance)
 			best_distance = distance
 			best = morgue
 	return best
+
+/// Whether nobody but the body stands on a morgue tray's tile, so closing the tray shuts in only the body
+/proc/amas_tray_clear(turf/tray_spot, mob/living/body)
+	for(var/mob/living/someone in tray_spot)
+		if(someone != body)
+			return FALSE
+	return TRUE
 
 /datum/amas_task/recover_body/on_end(mob/living/worker)
 	if(worker && carrying(worker))

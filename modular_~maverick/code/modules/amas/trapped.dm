@@ -90,6 +90,17 @@
 			queue += next
 	return exits
 
+/// Why a door is shut to someone, in a word or two, for the logs
+/proc/amas_door_shut_reason(obj/machinery/door/door)
+	var/obj/machinery/door/airlock/airlock = door
+	if(door.welded)
+		return "welded"
+	if(istype(airlock) && airlock.locked)
+		return "bolted"
+	if(!door.hasPower())
+		return "no power"
+	return "no access"
+
 /**
  * Called when a unit is about to wait out its route failures. Returns TRUE if it was shut in and did something about it,
  * in which case it waits a short while instead.
@@ -104,7 +115,12 @@
 	if(!trapped_since)
 		trapped_since = world.time
 		log_activity("Shut in [place ? place.name : "here"] with no way out.")
-		amas_note("TRAPPED [amas_note_who(body)] at [amas_note_where(body)], [length(exits)] doors shut")
+		// Which doors and why, so a round's logs show what shut the unit in. Snapshot 128 had crew shut in the Kitchen and
+		// its cold room nine times, though both let anyone out at roundstart, and the logs could not say what changed.
+		var/list/reasons = list()
+		for(var/obj/machinery/door/door as anything in exits)
+			reasons += "[door.name] ([amas_door_shut_reason(door)])"
+		amas_note("TRAPPED [amas_note_who(body)] at [amas_note_where(body)], [length(exits)] doors shut: [jointext(reasons, ", ")]")
 	set_doing("Shut in [place ? place.name : "here"], asking to be let out")
 	if(!trapped_called)
 		trapped_called = TRUE

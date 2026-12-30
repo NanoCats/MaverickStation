@@ -253,6 +253,8 @@
 	var/datum/amas_task/recover_body/storing = new(brain)
 	storing.patient = lost
 	storing.destination = morgue
+	// The paramedic has carried the body to the morgue: it lies beside them
+	lost.forceMove(get_step(run_loc_floor_bottom_left, NORTH))
 	storing.store(automaton)
 	TEST_ASSERT_EQUAL(lost.loc, morgue, "The body past saving did not end up in the morgue tray.")
 	TEST_ASSERT(!amas_needs_recovery(lost), "A body in the morgue still needed recovery.")
