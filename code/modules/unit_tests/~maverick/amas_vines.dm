@@ -257,3 +257,29 @@
 	cleaner.current_task = null
 	qdel(cut)
 	amas_test_defuse_vines(list(boom))
+
+/// A unit whose welder is running dry tops it up at a fuel tank, with the welder off
+/datum/unit_test/amas_vine_refuel
+
+/datum/unit_test/amas_vine_refuel/Run()
+	var/turf/start = run_loc_floor_bottom_left
+	var/datum/amas_brain/engineering/engineer = amas_test_responder(start, /datum/job/station_engineer, /datum/amas_brain/engineering)
+	allocated += engineer.body
+	for(var/obj/item/weldingtool/carried in engineer.body.get_all_contents())
+		qdel(carried)
+	var/obj/item/weldingtool/welder = allocate(/obj/item/weldingtool)
+	engineer.body.drop_all_held_items()
+	TEST_ASSERT(engineer.body.put_in_hands(welder), "The engineer could not hold the welder.")
+	welder.reagents.clear_reagents()
+	welder.reagents.add_reagent(/datum/reagent/fuel, 2)
+	var/obj/structure/reagent_dispensers/fueltank/tank = allocate(/obj/structure/reagent_dispensers/fueltank, locate(start.x + 1, start.y, start.z))
+	TEST_ASSERT_EQUAL(amas_thirsty_welder(engineer.body), welder, "A welder with 2 fuel left does not count as running dry.")
+	TEST_ASSERT(tank in GLOB.amas.fuel_tanks, "Fuel tanks are not tracked for refills.")
+	var/datum/amas_task/refuel_welder/refuel = new(engineer)
+	TEST_ASSERT(refuel.needs_job(tank), "A full fuel tank is no use for a dry welder.")
+	refuel.target = tank
+	refuel.do_job(engineer.body)
+	TEST_ASSERT_EQUAL(welder.get_fuel(), welder.max_fuel, "The welder was not filled up at the fuel tank.")
+	TEST_ASSERT(!welder.isOn(), "The welder was lit while being filled.")
+	TEST_ASSERT_NULL(amas_thirsty_welder(engineer.body), "A full welder still counts as running dry.")
+	qdel(refuel)

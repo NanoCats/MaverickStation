@@ -63,6 +63,18 @@
 	/// world.time a unit may next say on the radio that it is coming to help the player
 	var/next_player_vine_callout = 0
 
+/datum/amas_globals
+	/// Fuel tanks, for topping up welders
+	var/list/obj/structure/reagent_dispensers/fueltank/fuel_tanks = list()
+
+/obj/structure/reagent_dispensers/fueltank/Initialize(mapload)
+	. = ..()
+	GLOB.amas?.fuel_tanks += src
+
+/obj/structure/reagent_dispensers/fueltank/Destroy()
+	GLOB.amas?.fuel_tanks -= src
+	return ..()
+
 /obj/structure/spacevine/Initialize(mapload)
 	. = ..()
 	if(SSamas)
@@ -318,6 +330,12 @@
 	if(role == AMAS_VINE_ROLE_CREW && level < AMAS_VINES_SPREADING && !prob(20))
 		return null
 	var/list/kit = vine_kit()
+	// A welder running dry gets topped up at a fuel tank first, the way a player keeps theirs going
+	if(ishuman(body) && amas_thirsty_welder(body))
+		var/datum/amas_task/refuel_welder/refuel = new(src)
+		if(refuel.pick_target())
+			return refuel
+		qdel(refuel)
 	if(ishuman(body) && wants_vine_tool(role, level, kit))
 		var/datum/amas_task/fetch_vine_tool/fetch = new(src)
 		if(fetch.pick_target())
@@ -514,6 +532,42 @@
 	worker.visible_message(span_notice("[worker] gets [welder] out of [vendor]."))
 	brain.log_activity("Got [welder] from [vendor] for the vines.")
 	log_game("AMAS: [worker.real_name] took [welder] from [vendor] at [AREACOORD(vendor)] for vine control.")
+
+/// A welder we carry that is low on fuel: under a quarter full, or too low to light for a vine
+/proc/amas_thirsty_welder(mob/living/carrier)
+	for(var/obj/item/weldingtool/welder in carrier.get_all_contents())
+		if(welder.get_fuel() < max(5, welder.max_fuel / 4))
+			return welder
+	return null
+
+/// Tops up a low welder at a fuel tank. Soak with a fixed outbreak: crew got the patch down to 10 vines, then their
+/// welders ran dry and they went back to the tool vendor or wandered off, and it grew back past 200.
+/datum/amas_task/refuel_welder
+	name = "Refilling a welder for the vines"
+
+/datum/amas_task/refuel_welder/get_candidates()
+	var/list/tanks = list()
+	for(var/obj/structure/reagent_dispensers/fueltank/tank as anything in GLOB.amas.fuel_tanks)
+		if(!QDELETED(tank) && tank.z == brain.body.z && isturf(tank.loc))
+			tanks += tank
+	return tanks
+
+/datum/amas_task/refuel_welder/needs_job(obj/structure/reagent_dispensers/fueltank/tank)
+	var/obj/item/weldingtool/welder = amas_thirsty_welder(brain.body)
+	return welder && tank.reagents?.get_reagent_amount(/datum/reagent/fuel) >= welder.max_fuel - welder.get_fuel() && !tank.rig
+
+/datum/amas_task/refuel_welder/do_job(mob/living/worker)
+	var/obj/item/weldingtool/welder = amas_thirsty_welder(worker)
+	if(!welder)
+		return
+	// A lit welder against a fuel tank is a bomb
+	if(welder.isOn())
+		welder.switched_off()
+	if(welder.isOn() || (!(welder in worker.held_items) && (!brain.free_a_hand() || !worker.put_in_hands(welder))))
+		return
+	var/obj/structure/reagent_dispensers/fueltank/tank = target
+	tank.welder_act(worker, welder)
+	brain.log_activity("Refilled [welder] at [tank] for the vines.")
 
 /datum/amas_task/cut_vines
 	name = "Clearing space vines"
