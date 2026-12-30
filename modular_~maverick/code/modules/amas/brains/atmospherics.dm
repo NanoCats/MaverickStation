@@ -993,10 +993,11 @@
 
 /**
  * The air supply. On a map like Delta the pump that feeds the station's vents, left at its mapped setting, never fills
- * the vent pipes, and a room sealed after a breach never gets its air back. An atmos tech turns that pump, and the one
- * that feeds it from the air tank, up to full, but only while the air pipes hold: with a blast's broken pipes still
- * open, full pressure pours the air tank out through them, so the pumps go back to their normal setting until the pipes
- * are laid again. (Aeri's notes, Dec 30: atmos fixes the pipes, then turns the supply up.)
+ * the vent pipes, and a room sealed after a breach never gets its air back. An atmos tech turns the pump that feeds the
+ * supply from the air tank up to full, and the supply pump itself up to three atmospheres. Not to full: at full the
+ * vent pipes soak up the whole air tank (on Meta, 1200 kPa in the pipes and the tank down to 87), and one leak then
+ * loses all of it. While a blast's broken air pipes wait, the supply pump goes back to one atmosphere until they are
+ * laid again. (Aeri's notes, Dec 30: atmos fixes the pipes, then turns the supply up.)
  *
  * A pump somebody else set is left as they set it.
  */
@@ -1041,15 +1042,25 @@
 	var/oxygen = total ? (air.moles[/datum/gas/oxygen] || 0) / total : 0
 	return oxygen >= 0.16 && oxygen <= 0.3 && !(air.moles[/datum/gas/plasma])
 
-/// The pressure the air supply should run at now: full while the pipes hold, normal while a blast's broken pipes wait
-/proc/amas_air_supply_target()
+/// Whether a pump feeds the station's vents, rather than feeding that pump from a tank
+/proc/amas_pump_feeds_vents(obj/machinery/atmospherics/components/binary/pump/pump)
+	var/datum/pipeline/line = pump.parents[2]
+	var/vents = 0
+	for(var/obj/machinery/atmospherics/components/unary/vent_pump/vent in line?.other_atmos_machines)
+		vents++
+	return vents >= AMAS_DISTRO_MIN_VENTS
+
+/// The pressure an air supply pump should run at now: a tank feed at full; the supply at three atmospheres while the pipes hold, one while a blast's broken pipes wait
+/proc/amas_air_supply_target(obj/machinery/atmospherics/components/binary/pump/pump)
+	if(pump && !amas_pump_feeds_vents(pump))
+		return MAX_OUTPUT_PRESSURE
 	if(length(SSamas.cleanup_zones))
 		var/datum/amas_cleanup_scan/scan = SSamas.scan_cleanup()
 		for(var/turf/spot as anything in scan.broken_pipes)
 			for(var/list/entry as anything in amas_missing_pipes(spot))
 				if(!ispath(entry[1], /obj/structure/disposalpipe))
 					return ONE_ATMOSPHERE
-	return MAX_OUTPUT_PRESSURE
+	return AMAS_DISTRO_PRESSURE
 
 /datum/amas_task/set_up_distro/get_candidates()
 	return amas_air_supply_pumps()
@@ -1061,8 +1072,9 @@
 	// Somebody else set it since we did
 	if(!isnull(ours) && (pump.target_pressure != ours || !pump.on))
 		return FALSE
-	var/wanted = amas_air_supply_target()
-	if(isnull(ours) && wanted == ONE_ATMOSPHERE)
+	var/wanted = amas_air_supply_target(pump)
+	// Left as mapped until we turn it up, and never turned down from a higher mapped setting
+	if(isnull(ours) && (wanted == ONE_ATMOSPHERE || (pump.on && pump.target_pressure >= wanted)))
 		return FALSE
 	return !pump.on || pump.target_pressure != wanted
 
@@ -1076,14 +1088,14 @@
 	var/obj/machinery/atmospherics/components/binary/pump/pump = target
 	if(!needs_job(pump))
 		return
-	var/wanted = amas_air_supply_target()
+	var/wanted = amas_air_supply_target(pump)
 	if(!pump.on)
 		pump.set_on(TRUE)
 	pump.target_pressure = wanted
 	SSamas.distro_pumps_set[pump] = wanted
 	pump.update_appearance(UPDATE_ICON)
 	pump.investigate_log("was set to [wanted] kPa by [key_name(worker)]", INVESTIGATE_ATMOS)
-	var/full = wanted == MAX_OUTPUT_PRESSURE
-	worker.visible_message(span_notice("[worker] turns [pump] [full ? "up to full" : "back down while the pipes are broken"]."))
-	brain.log_activity("Turned [pump] [full ? "up to full" : "back down, the blast broke air pipes"] at [get_area_name(pump, TRUE)].")
+	var/down = wanted == ONE_ATMOSPHERE
+	worker.visible_message(span_notice("[worker] sets [pump] to [round(wanted)] kPa."))
+	brain.log_activity("Set [pump] to [round(wanted)] kPa[down ? " while the blast's broken air pipes wait" : ""] at [get_area_name(pump, TRUE)].")
 	log_game("AMAS: [worker.real_name] set [pump] to [wanted] kPa at [AREACOORD(pump)].")
