@@ -164,3 +164,24 @@
 	SSamas.drop_cleanup_zone(bare)
 	var/turf/open/floor/restored = bare
 	restored.air.copy_from(next.return_air())
+
+/// A janitor that cannot reach a mess leaves that room alone for a while, instead of standing there trying
+/datum/unit_test/amas_janitor_room_break
+
+/datum/unit_test/amas_janitor_room_break/Run()
+	var/turf/open/floor/spot = amas_test_hallway_patch()
+	if(isnull(spot))
+		TEST_NOTICE(src, "No clear station hallway on this map.")
+		return
+	var/datum/amas_brain/janitor/janitor = amas_test_responder(spot, /datum/job/janitor, /datum/amas_brain/janitor)
+	allocated += janitor.body
+	var/area/room = get_area(spot)
+	TEST_ASSERT_EQUAL(amas_janitor_room(janitor), room, "The janitor did not take up the room it stands in.")
+	var/datum/amas_task/clean_mess/mop_job = new(janitor)
+	mop_job.target = get_step(spot, NORTH)
+	mop_job.on_unreachable(janitor.body)
+	qdel(mop_job)
+	TEST_ASSERT_NULL(janitor.work_room, "The janitor kept working a room with a mess it could not reach.")
+	TEST_ASSERT_NULL(amas_janitor_room(janitor), "The janitor took the same room straight back.")
+	janitor.room_breaks[room] = world.time - 1
+	TEST_ASSERT_EQUAL(amas_janitor_room(janitor), room, "The janitor never came back to the room.")

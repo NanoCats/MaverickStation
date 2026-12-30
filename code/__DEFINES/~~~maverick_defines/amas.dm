@@ -609,6 +609,8 @@
 #define AMAS_HULL_SAFE_PRESSURE (ONE_ATMOSPHERE * 0.8)
 /// Hull fault: plating where the blueprints had a tiled floor. Refit work, done once the room is sealed.
 #define AMAS_HULL_TILE "tile"
+/// How long a janitor leaves a room alone after it could not reach a mess there
+#define AMAS_JANITOR_ROOM_BREAK (5 MINUTES)
 /// Hull fault: a directional window the blueprints have on a tile, missing
 #define AMAS_HULL_DIR_WINDOW "dir_window"
 /// Engineer tools: hand tools, sheets and floor tiles

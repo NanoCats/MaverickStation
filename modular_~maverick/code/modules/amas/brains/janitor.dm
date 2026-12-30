@@ -125,8 +125,9 @@
 		return in_room
 	// The room is done: only messes in plain sight on the way to the next one
 	var/list/seen = list()
+	var/datum/amas_brain/janitor/janitor = brain
 	for(var/obj/effect/decal/cleanable/mess in view(AMAS_JANITOR_SIGHT, brain.body))
-		if(mess.is_mopped && isturf(mess.loc) && amas_is_kept_area(get_area(mess)))
+		if(mess.is_mopped && isturf(mess.loc) && amas_is_kept_area(get_area(mess)) && !(istype(janitor) && janitor.on_break_from(get_area(mess))))
 			seen |= mess.loc
 	return seen
 
@@ -135,6 +136,26 @@
 		if(mess.is_mopped)
 			return TRUE
 	return FALSE
+
+/// A mess it cannot get to ends the visit to that room, rather than pinning the janitor there trying for it. Bomb soak:
+/// a janitor stood in the Theater for 18 minutes, failing over and over to reach a spot behind the stage.
+/datum/amas_task/clean_mess/on_unreachable(mob/living/worker)
+	var/datum/amas_brain/janitor/janitor = brain
+	if(!istype(janitor))
+		return
+	var/area/room = get_area(target)
+	janitor.room_breaks[room] = world.time + AMAS_JANITOR_ROOM_BREAK
+	SSamas.swept_rooms[room] = world.time
+	if(janitor.work_room == room)
+		janitor.work_room = null
+
+/datum/amas_brain/janitor
+	/// Rooms this janitor leaves alone for a while after it could not reach a mess there, to when
+	var/list/room_breaks = list()
+
+/// Whether a janitor is leaving a room alone for now
+/datum/amas_brain/janitor/proc/on_break_from(area/room)
+	return room_breaks[room] && world.time < room_breaks[room]
 
 /datum/amas_task/clean_mess/start_job(mob/living/worker)
 	worker.visible_message(span_notice("[worker] starts mopping up the mess on [target]."))
@@ -245,7 +266,7 @@
 		return get_area(brain.body)
 	if(isnull(janitor.work_room))
 		var/area/here = get_area(brain.body)
-		if(amas_is_kept_area(here))
+		if(amas_is_kept_area(here) && !janitor.on_break_from(here))
 			janitor.work_room = here
 	return janitor.work_room
 
