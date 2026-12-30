@@ -404,7 +404,7 @@
 /// Anyone hitting us gets an earful, now and then, within the same gap as every other line
 /datum/amas_brain/pve/wizard/handle_attack(mob/living/offender, attack_flags)
 	. = ..()
-	if(world.time < next_hurt_at || body.stat == DEAD || !prob(AMAS_PVE_WIZARD_HURT_BARK_CHANCE))
+	if(QDELETED(body) || world.time < next_hurt_at || body.stat == DEAD || !prob(AMAS_PVE_WIZARD_HURT_BARK_CHANCE))
 		return
 	next_hurt_at = world.time + AMAS_PVE_WIZARD_HURT_GAP
 	bark("hurt")
