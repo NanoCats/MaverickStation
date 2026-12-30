@@ -956,7 +956,7 @@
 	unreachable -= key
 	tube_trips_tried -= key
 	log_game("AMAS: [body.real_name] could not reach [target] at [AREACOORD(target)] and gave up on it for [DisplayTimeText(wait)].")
-	note_area_give_up(target, wait)
+	var/fenced = note_area_give_up(target, wait)
 	last_route_failure = "[target] at [AREACOORD(target)]"
 	log_activity("Gave up: could not reach [target] at [get_area_name(target, TRUE)]. Trying again in [DisplayTimeText(wait)].")
 	// A directive held up by the way there says so, rather than reading as in progress
@@ -971,7 +971,9 @@
 		tasks_abandoned_total++
 		current_task.on_unreachable(body)
 		end_task()
-	give_ups_in_a_row++
+	// Targets fenced off from us, like a stage behind its railings, say nothing about whether we are cut off
+	if(!fenced)
+		give_ups_in_a_row++
 	if(give_ups_in_a_row >= AMAS_STRANDED_GIVE_UPS)
 		become_stranded()
 		return
@@ -993,6 +995,8 @@
 	var/list/shut_room_entrances = list()
 	/// When to look at a shut room's ways in again, by area
 	var/list/shut_room_recheck_at = list()
+	/// Tiles of the room we are in that we found fenced off from us, like a stage, with when to try them again
+	var/list/fenced_turfs = list()
 
 /**
  * Giving up on a second target in the same room soon after the first asks why. The answer decides what we skip:
@@ -1004,8 +1008,10 @@
  */
 /datum/amas_brain/proc/note_area_give_up(atom/target, wait)
 	var/area/place = get_area(target)
-	if(isnull(place) || get_area(body) == place)
-		return
+	if(isnull(place))
+		return FALSE
+	if(get_area(body) == place)
+		return note_fenced_give_up(target, wait)
 	var/list/entry = area_give_ups[place]
 	var/count = (entry && world.time - entry[2] <= AMAS_AREA_GIVE_UP_WINDOW) ? entry[1] + 1 : 1
 	area_give_ups[place] = list(count, world.time)
@@ -1026,6 +1032,60 @@
 	shut_room_recheck_at[place] = world.time + AMAS_SHUT_ROOM_RECHECK
 	log_activity("Every way into [get_area_name(place, TRUE)] is shut to me. Leaving the room until one opens.")
 	log_game("AMAS: [body.real_name] found every way into [place] shut at [AREACOORD(target)] and leaves it until one opens.")
+
+/**
+ * Giving up on a second target in the room we stand in asks whether that part of the room is fenced off from us, like
+ * a stage behind railings and closed curtains or the far side of a counter. If it is, the whole fenced part is left for
+ * a while, and the give-ups do not count toward being cut off. Soak 16: a janitor in Delta's theater kept trying the
+ * stage's floors and stood still for minutes at a time, waiting out route failures that were never about it.
+ * Returns TRUE when the target is in a fenced part.
+ */
+/datum/amas_brain/proc/note_fenced_give_up(atom/target, wait)
+	var/area/place = get_area(target)
+	var/key = "inside [REF(place)]"
+	var/list/entry = area_give_ups[key]
+	var/count = (entry && world.time - entry[2] <= AMAS_AREA_GIVE_UP_WINDOW) ? entry[1] + 1 : 1
+	area_give_ups[key] = list(count, world.time)
+	if(count < AMAS_AREA_GIVE_UPS)
+		return FALSE
+	var/list/region = amas_fenced_part(get_turf(target), get_turf(body), new /datum/can_pass_info(body, get_path_access()))
+	if(!length(region))
+		return FALSE
+	var/until = world.time + max(wait, AMAS_FENCED_SKIP)
+	for(var/turf/spot as anything in region)
+		fenced_turfs[spot] = until
+	area_give_ups -= key
+	log_activity("Part of [get_area_name(place, TRUE)] is fenced off from me. Leaving those [length(region)] tiles for [DisplayTimeText(until - world.time)].")
+	return TRUE
+
+/**
+ * The tiles of a room that can be walked to from a starting tile without leaving the room, by the route finder's rules.
+ * Null when that part of the room holds our own tile, or is too big to be a fenced corner of it.
+ */
+/proc/amas_fenced_part(turf/start, turf/ours, datum/can_pass_info/pass_info)
+	if(isnull(start) || isnull(ours) || start == ours)
+		return null
+	var/area/place = start.loc
+	var/list/seen = list()
+	seen[start] = TRUE
+	var/list/queue = list(start)
+	var/index = 1
+	while(index <= length(queue))
+		if(length(queue) > AMAS_FENCED_PART_TILES)
+			return null
+		var/turf/spot = queue[index]
+		index++
+		for(var/dir in GLOB.cardinals)
+			var/turf/next = get_step(spot, dir)
+			if(isnull(next) || seen[next] || next.loc != place || next.density)
+				continue
+			if(spot.LinkBlockedWithAccess(next, pass_info))
+				continue
+			if(next == ours)
+				return null
+			seen[next] = TRUE
+			queue += next
+	return queue
 
 /// Whether we could walk into a room through at least one of its ways in, by the route finder's own rules
 /datum/amas_brain/proc/room_open_to_us(list/entrances)
@@ -1082,6 +1142,7 @@
 	area_give_ups.Cut()
 	shut_room_entrances.Cut()
 	shut_room_recheck_at.Cut()
+	fenced_turfs.Cut()
 	give_ups_in_a_row = 0
 	stranded_until = 0
 
@@ -1120,6 +1181,13 @@
 		var/area/place = get_area(target)
 		if(place && unreachable_areas[place] && area_still_skipped(place))
 			return FALSE
+	if(length(fenced_turfs))
+		var/turf/target_turf = get_turf(target)
+		var/fenced_until = fenced_turfs[target_turf]
+		if(fenced_until)
+			if(fenced_until > world.time)
+				return FALSE
+			fenced_turfs -= target_turf
 	var/skip_time = skip_until[REF(target)]
 	return isnull(skip_time) || world.time >= skip_time
 

@@ -895,6 +895,10 @@
 /// Giving up on this many targets in one room within AMAS_AREA_GIVE_UP_WINDOW leaves the whole room for a while
 #define AMAS_AREA_GIVE_UPS 2
 #define AMAS_AREA_GIVE_UP_WINDOW (2 MINUTES)
+/// How long a fenced-off part of the room we are in, like a stage, is left alone at least
+#define AMAS_FENCED_SKIP (5 MINUTES)
+/// The most tiles a fenced-off part of a room can have before it counts as the room itself
+#define AMAS_FENCED_PART_TILES 150
 /// How often a unit looks again at a room it left because every way in was shut
 #define AMAS_SHUT_ROOM_RECHECK (15 SECONDS)
 // What became of a report of a dangerous creature at work

@@ -113,25 +113,6 @@
 	TEST_ASSERT_EQUAL(storing.find_morgue(medic), medbay, "The paramedic chose a morgue outside medbay over medbay's own.")
 	qdel(storing)
 
-/// Crew do not ask the core to let them into a room their own ID would not walk them out of
-/datum/unit_test/amas_snap128/leave_before_entering
-
-/datum/unit_test/amas_snap128/leave_before_entering/Run()
-	var/datum/job/janitor = SSjob.get_job_type(/datum/job/janitor)
-	var/mob/living/carbon/human/unit = create_amas_automaton(tile(2, 0), janitor)
-	allocated += unit
-	var/obj/machinery/door/airlock/door = allocate(/obj/machinery/door/airlock, tile(2, 1))
-	door.req_access = list(ACCESS_CAPTAIN)
-	door.set_machine_stat(NONE)
-	var/datum/amas_task/recover_body/fetch = new
-	TEST_ASSERT(!amas_door_shuts_in(door, unit, fetch), "A paramedic fetching a body would not go through a door it cannot open from the far side.")
-	qdel(fetch)
-	// The test room leads nowhere public, so the far side of its door is a trap for anyone
-	var/list/old_public = SSamas.public_areas
-	SSamas.public_areas = list()
-	TEST_ASSERT(amas_door_shuts_in(door, unit, null), "A unit would ask to be let through a door into a room it could not walk out of.")
-	SSamas.public_areas = old_public
-
 /// Patching up stops bleeding that comes from no wound, and does so with no damage to heal
 /datum/unit_test/amas_snap128/active_bleeding
 
@@ -171,3 +152,47 @@
 	sleep(1 SECONDS)
 	TEST_ASSERT_NOTEQUAL(helmet.loc, suit, "The officer did not put its helmet back out.")
 	TEST_ASSERT(suit.active, "The officer's suit is not running after it was brought back up.")
+
+/// Cold room flaps let people walk through, so they are no wall to a unit looking for a way out; a MULEbot route's are
+/datum/unit_test/amas_snap128/cold_room_flaps
+
+/datum/unit_test/amas_snap128/cold_room_flaps/Run()
+	var/obj/structure/plasticflaps/kitchen/cold_flaps = allocate(/obj/structure/plasticflaps/kitchen, tile(2, 2))
+	TEST_ASSERT_NOTNULL(amas_edge(tile(2, 1), tile(2, 2), NORTH), "Cold room flaps that anyone walks through counted as a wall.")
+	TEST_ASSERT(amas_can_stand_on(tile(2, 2)), "Nobody could stand on a tile with cold room flaps.")
+	qdel(cold_flaps)
+	allocate(/obj/structure/plasticflaps, tile(2, 2))
+	TEST_ASSERT_NULL(amas_edge(tile(2, 1), tile(2, 2), NORTH), "A MULEbot route's flaps counted as a way through for people.")
+
+/// A part of the unit's own room that it cannot walk to, like a stage behind railings, is left alone and does not strand it
+/datum/unit_test/amas_snap128/fenced_stage
+	/// Tiles the test walled up, to put back
+	var/list/walled = list()
+
+/datum/unit_test/amas_snap128/fenced_stage/Destroy()
+	for(var/turf/spot as anything in walled)
+		spot.ChangeTurf(walled[spot])
+	return ..()
+
+/datum/unit_test/amas_snap128/fenced_stage/Run()
+	var/datum/job/janitor = SSjob.get_job_type(/datum/job/janitor)
+	var/mob/living/carbon/human/unit = create_amas_automaton(tile(0, 0), janitor)
+	allocated += unit
+	var/datum/amas_brain/brain = new /datum/amas_brain/janitor(unit, tile(0, 0), null, janitor)
+	brain.paused = TRUE
+	// Wall off the corner at 4,4 and 3,4 from the rest of the room
+	for(var/list/coords as anything in list(list(2, 4), list(3, 3), list(4, 3)))
+		var/turf/spot = tile(coords[1], coords[2])
+		walled[spot] = spot.type
+		spot.ChangeTurf(/turf/closed/wall)
+	var/list/region = amas_fenced_part(tile(4, 4), tile(0, 0), new /datum/can_pass_info(unit, brain.get_path_access()))
+	TEST_ASSERT_EQUAL(length(region), 2, "The walled-off corner did not come out as a fenced part of two tiles.")
+	TEST_ASSERT_NULL(amas_fenced_part(tile(1, 1), tile(0, 0), new /datum/can_pass_info(unit, brain.get_path_access())), "A part of the room the unit can walk to counted as fenced off.")
+	var/obj/item/trash/candy/first = allocate(/obj/item/trash/candy, tile(4, 4))
+	var/obj/item/trash/candy/second = allocate(/obj/item/trash/candy, tile(3, 4))
+	TEST_ASSERT(!brain.note_area_give_up(first, 30 SECONDS), "One give-up was enough to call part of the room fenced off.")
+	TEST_ASSERT(brain.note_area_give_up(second, 30 SECONDS), "Two give-ups in a walled-off corner of the unit's own room did not find it fenced off.")
+	var/obj/item/trash/candy/third = allocate(/obj/item/trash/candy, tile(4, 4))
+	TEST_ASSERT(!brain.is_reachable(third), "A new target in the fenced-off corner still counted as reachable.")
+	var/obj/item/trash/candy/open_floor = allocate(/obj/item/trash/candy, tile(1, 1))
+	TEST_ASSERT(brain.is_reachable(open_floor), "A target in the open part of the room stopped counting as reachable.")

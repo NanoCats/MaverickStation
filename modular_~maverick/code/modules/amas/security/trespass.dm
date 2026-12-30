@@ -87,10 +87,20 @@
 				locked += door
 			continue
 		if(istype(thing, /obj/structure/plasticflaps))
-			return null
+			if(amas_flaps_stop_people(thing))
+				return null
+			continue
 		if(thing.density && !(thing.flags_1 & ON_BORDER_1) && !amas_wall_mounted(thing))
 			return null
 	return length(locked) ? locked : TRUE
+
+/**
+ * Whether plastic flaps keep a standing person out. A MULEbot route's flaps do. A cold room's flaps let anyone walk
+ * through. Snapshot 128: Delta's cold room hatch has cold room flaps in its doorway, and counting them as a wall left
+ * crew who reached the cold room shut in, with the core opening the delivery window into the same room over and over.
+ */
+/proc/amas_flaps_stop_people(obj/structure/plasticflaps/flaps)
+	return flaps.require_resting
 
 /// Whether a door wants any access at all
 /obj/machinery/door/proc/requires_access()
@@ -101,7 +111,9 @@
 /proc/amas_can_stand_on(turf/spot)
 	for(var/obj/thing in spot)
 		if(istype(thing, /obj/structure/plasticflaps))
-			return FALSE
+			if(amas_flaps_stop_people(thing))
+				return FALSE
+			continue
 		if(istype(thing, /obj/machinery/door/poddoor))
 			if(thing.density)
 				return FALSE
