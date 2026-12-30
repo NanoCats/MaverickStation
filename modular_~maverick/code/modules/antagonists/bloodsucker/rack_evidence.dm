@@ -108,21 +108,23 @@
 	display_name = "Ultraviolet Countermeasures"
 	description = "Lamps tuned to the light that blood drinkers cannot stand."
 	prerequisite_nodes = list(/datum/techweb_node/construction)
-	unlocked_designs = list(/datum/design/uv_lamp)
+	unlocked_designs = list(/datum/design/uv_lamp, /datum/design/uv_lamp/bulb)
 	research_costs = list(TECHWEB_POINT_TYPE_GENERIC = TECHWEB_TIER_1_POINTS)
 	required_experiments = list(/datum/experiment/scanning/vampire_evidence)
 	announce_channels = list(RADIO_CHANNEL_SCIENCE, RADIO_CHANNEL_SECURITY, RADIO_CHANNEL_ENGINEERING)
 
 /datum/design/uv_lamp
-	name = "UV Lamp"
-	desc = "A replacement lamp that fits any bulb or tube socket. Vampires burn in its light."
+	name = "Full-Spectrum LED Tube"
+	desc = "A plastic LED tube for tube sockets and floodlights. Vampires burn in its light."
 	build_type = PROTOLATHE | AWAY_LATHE
-	materials = list(
-		/datum/material/glass = SMALL_MATERIAL_AMOUNT * 2,
-		/datum/material/iron = SMALL_MATERIAL_AMOUNT,
-	)
-	build_path = /obj/item/light/uv
+	materials = list(/datum/material/plastic = SMALL_MATERIAL_AMOUNT * 2)
+	build_path = /obj/item/light/tube/uv
 	category = list(
 		RND_CATEGORY_CONSTRUCTION + RND_SUBCATEGORY_CONSTRUCTION_LIGHTING,
 	)
 	departmental_flags = DEPARTMENT_BITFLAG_SECURITY | DEPARTMENT_BITFLAG_ENGINEERING | DEPARTMENT_BITFLAG_SERVICE | DEPARTMENT_BITFLAG_SCIENCE
+
+/datum/design/uv_lamp/bulb
+	name = "Full-Spectrum LED Bulb"
+	desc = "A plastic LED bulb for bulb sockets. Vampires burn in its light."
+	build_path = /obj/item/light/bulb/uv
