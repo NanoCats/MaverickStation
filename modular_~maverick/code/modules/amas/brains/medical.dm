@@ -149,7 +149,9 @@
 	return brain.medical_candidates(amas_patients(), sensor_only)
 
 /datum/amas_task/treat_patient/needs_job(mob/living/carbon/human/patient)
-	return amas_needs_treatment(patient)
+	// Checked again on every tick of care, not only when picking: round two of snapshot 128 had a medic recognise the
+	// nightmare and go back to treating it two seconds later
+	return amas_needs_treatment(patient) && !brain.care_withheld_from(patient)
 
 /datum/amas_task/treat_patient/describe()
 	return "treating [target] in [get_area_name(target, TRUE)]"
@@ -755,7 +757,7 @@
 	return brain.medical_candidates(amas_crit_crew(), sensor_only)
 
 /datum/amas_task/recover_body/rescue/needs_job(mob/living/carbon/human/person)
-	if(!amas_needs_rescue(person) || leaves_for_brig_physician(person) || amas_wheeled_by_other(person, brain.body))
+	if(!amas_needs_rescue(person) || leaves_for_brig_physician(person) || amas_wheeled_by_other(person, brain.body) || brain.care_withheld_from(person))
 		return FALSE
 	return isnull(person.pulledby) || person.pulledby == brain.body
 
@@ -764,7 +766,7 @@
 		return FALSE
 	switch(stage)
 		if(RECOVERY_FETCH)
-			return amas_needs_rescue(patient)
+			return amas_needs_rescue(patient) && !brain.care_withheld_from(patient)
 		if(RECOVERY_CARRY, RECOVERY_STAUNCH)
 			return !QDELETED(target)
 	return patient.stat >= SOFT_CRIT || amas_needs_treatment(patient)

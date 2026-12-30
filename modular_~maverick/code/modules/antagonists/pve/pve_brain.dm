@@ -25,6 +25,10 @@
 	var/list/foes = list()
 	/// world.time we next look around for someone to fight
 	var/next_foe_scan = 0
+	/// world.time we next check whether we are standing on the station proper, and look for a way aboard if not
+	var/next_foothold_check = 0
+	/// Whether we already noted that we found no way aboard from where we are
+	var/noted_no_way_aboard = FALSE
 	/// The radio channel our own side talks on, like the Syndicate channel. Null: we have nobody to call.
 	var/side_channel
 	/// Our own set of spoken lines, by name. Null speaks like the crew, which suits a changeling in disguise. With a set
@@ -117,6 +121,71 @@
 /datum/amas_brain/pve/ask_to_be_let_out(area/place, obj/machinery/door/door)
 	radio_own_side("Shut in [place ? place.name : "here"]. Need a way out.")
 
+/// Out in space or on a catwalk, "shut in" means we have not got aboard yet: climb in rather than wait at a door
+/datum/amas_brain/pve/get_out_own_way(list/exits)
+	return plan_way_in()
+
+/**
+ * Something in the way that the crew would ask engineering to clear: we have nobody to ask, so we break it. A blow with
+ * whatever we would fight with, or a kick. Round two of snapshot 128: the wizard called Engineering about a plank
+ * barricade and gave up.
+ */
+/datum/amas_brain/pve/break_through(atom/movable/blocker)
+	if(!isobj(blocker) || (blocker.resistance_flags & INDESTRUCTIBLE) || !body.Adjacent(blocker) || body.stat != STABLE)
+		return FALSE
+	if(world.time < body.next_move)
+		return TRUE
+	var/obj/thing = blocker
+	body.set_combat_mode(TRUE)
+	body.face_atom(thing)
+	var/obj/item/weapon = best_melee_weapon()
+	if(weapon && take_in_hand(weapon))
+		weapon.melee_attack_chain(body, thing)
+	else
+		body.do_attack_animation(thing, ATTACK_EFFECT_KICK)
+		playsound(thing, 'sound/effects/bang.ogg', 50, TRUE)
+		body.visible_message(span_danger("[body] kicks [thing]!"))
+		thing.take_damage(AMAS_PVE_WIZARD_KICK_DAMAGE, BRUTE, MELEE, TRUE, get_dir(body, thing), 0)
+	body.changeNext_move(CLICK_CD_MELEE)
+	return TRUE
+
+/**
+ * Whether we still have to get aboard: on a station level but not on the station proper, out in space or on a catwalk
+ * or hut that only space joins to the rest. Round two of snapshot 128: the changeling from the meat meteor stalked a
+ * botanist from out in space, tried to walk to a transit tube and asked to be let out of space.
+ */
+/datum/amas_brain/pve/proc/needs_foothold()
+	var/turf/here = get_turf(body)
+	if(isnull(here) || !is_station_level(here.z))
+		return FALSE
+	var/area/place = get_area(here)
+	if(!istype(place, /area/space) && !istype(place, /area/station))
+		return FALSE
+	return !amas_station_mainland(here)
+
+/**
+ * Off the station proper, we climb aboard before going after anyone, unless a foe is right on us. Returns TRUE if we
+ * are climbing in.
+ */
+/datum/amas_brain/pve/proc/get_aboard_first()
+	if(!needs_foothold())
+		noted_no_way_aboard = FALSE
+		return FALSE
+	var/datum/amas_task/pve_fight/fight = current_task
+	if(istype(fight) && fight.target && body.Adjacent(fight.target))
+		return FALSE
+	if(plan_way_in())
+		noted_no_way_aboard = FALSE
+		if(istype(fight))
+			end_task()
+		return TRUE
+	// The search is not cheap, and nothing changes quickly out here
+	next_foothold_check = world.time + AMAS_PVE_FOOTHOLD_RETRY
+	if(!noted_no_way_aboard)
+		noted_no_way_aboard = TRUE
+		log_activity("Outside the station at [amas_note_where(body)] with no way aboard from here.")
+	return FALSE
+
 /// The foe in sight we should deal with first: one who can still fight back, the closest of them
 /datum/amas_brain/pve/proc/pick_foe()
 	var/mob/living/best
@@ -140,9 +209,13 @@
 /datum/amas_brain/pve/proc/worth_fighting(mob/living/person)
 	return !IS_UNCONSCIOUS_OR_CRIT(person)
 
-/// A foe in sight takes us off whatever we were doing
+/// A foe in sight takes us off whatever we were doing, once we stand on the station proper
 /datum/amas_brain/pve/check_urgent()
 	. = ..()
+	if(world.time >= next_foothold_check)
+		next_foothold_check = world.time + AMAS_PVE_SCAN_INTERVAL
+		if(get_aboard_first())
+			return
 	if(world.time < next_foe_scan || istype(current_task, /datum/amas_task/pve_fight))
 		return
 	next_foe_scan = world.time + AMAS_PVE_SCAN_INTERVAL

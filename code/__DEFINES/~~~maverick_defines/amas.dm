@@ -1223,6 +1223,12 @@
 /// How long the AI wizard waits before trying to back off again after a try
 #define AMAS_PVE_WIZARD_DISENGAGE_GAP (3 SECONDS)
 
+/// An NPC antagonist off the station proper that found no way aboard looks again after this long
+#define AMAS_PVE_FOOTHOLD_RETRY (30 SECONDS)
+
+/// The PVE wizard heads for its next rune only once the Grand Ritual is ready, or will be within this long
+#define AMAS_PVE_WIZARD_RITUAL_LEAD (15 SECONDS)
+
 /// Force at which an item counts as a real weapon for AMAS melee picks, whatever it is
 #define AMAS_REAL_WEAPON_FORCE 15
 

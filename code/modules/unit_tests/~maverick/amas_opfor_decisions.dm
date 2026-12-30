@@ -194,15 +194,24 @@
 	var/mob/living/carbon/human/consistent/patient = allocate(/mob/living/carbon/human/consistent, run_loc_floor_top_right)
 	TEST_ASSERT(!medic.care_withheld_from(patient), "The medic keeps its care from an ordinary patient.")
 	TEST_ASSERT(patient in medic.medical_candidates(list(patient), TRUE), "The medic does not consider an ordinary patient in sight.")
+	// Round two of snapshot 128: the medic recognised the nightmare, then went back to treating it two seconds later
+	patient.mind_initialize()
+	patient.adjust_oxy_loss(patient.maxHealth * 1.3)
+	var/datum/amas_task/treat_patient/care = new(medic)
+	care.target = patient
+	TEST_ASSERT(care.still_needed(), "The medic does not want to treat a patient in crit, so this test proves nothing.")
 
 	medic.hostile_until[WEAKREF(patient)] = world.time + 1 MINUTES
 	TEST_ASSERT(medic.care_withheld_from(patient), "The medic would treat someone it turned hostile to.")
 	TEST_ASSERT(!(patient in medic.medical_candidates(list(patient), TRUE)), "The medic still picks a known attacker as a patient.")
+	TEST_ASSERT(!care.still_needed(), "The medic carries on treating someone it has just recognised as an attacker.")
 
 	var/obj/item/restraints/handcuffs/cuffs = allocate(/obj/item/restraints/handcuffs, patient)
 	patient.set_handcuffed(cuffs)
 	TEST_ASSERT(!medic.care_withheld_from(patient), "The medic keeps its care from an attacker who is cuffed.")
+	TEST_ASSERT(care.still_needed(), "The medic will not treat a cuffed prisoner in crit.")
 	patient.set_handcuffed(null)
+	qdel(care)
 	qdel(doctor)
 
 /// Sentenced prisoners go to the prisoner side of the permanent brig, never the visitation room that opens onto the hall
@@ -386,6 +395,81 @@
 	wizard.Logout()
 	TEST_ASSERT_EQUAL(wizard.alpha, 255, "The NPC wizard turned see-through when a player left it.")
 	TEST_ASSERT(!wizard.ssd_indicator, "The NPC wizard got the SSD sign when a player left it.")
+	var/mob/living/carbon/human/consistent/onlooker = allocate(/mob/living/carbon/human/consistent, locate(middle.x + 1, middle.y, middle.z))
+	var/seen = jointext(wizard.examine(onlooker), " ")
+	TEST_ASSERT(!findtext(seen, "catatonic") && !findtext(seen, "absent-minded stare"), "Examining the NPC wizard calls it catatonic or logged off while its brain runs it.")
 	var/mob/living/carbon/human/consistent/player_body = allocate(/mob/living/carbon/human/consistent, run_loc_floor_top_right)
 	player_body.Logout()
 	TEST_ASSERT(player_body.ssd_indicator, "A player's body lost its SSD sign.")
+
+/**
+ * Round two of snapshot 128 asked whether the NPC wizard skips the robe and hat that some spells need. It goes through the
+ * same checks as a player: Magic Missile needs the garb, Fireball does not, for either of them.
+ */
+/datum/unit_test/amas_pve_wizard_garb
+
+/datum/unit_test/amas_pve_wizard_garb/Run()
+	var/turf/middle = locate(run_loc_floor_bottom_left.x + 2, run_loc_floor_bottom_left.y + 2, run_loc_floor_bottom_left.z)
+	var/mob/living/carbon/human/pve_wizard/wizard = allocate(/mob/living/carbon/human/pve_wizard, middle)
+	var/datum/amas_brain/pve/wizard/brain = GLOB.amas_pve_brains[wizard]
+	brain.paused = TRUE
+	var/datum/action/cooldown/spell/aoe/magic_missile/missile = new(wizard)
+	missile.Grant(wizard)
+	var/datum/action/cooldown/spell/pointed/projectile/fireball/fireball = new(wizard)
+	fireball.Grant(wizard)
+	// A random kit can swap the robe for battlemage armour, so dress it in the plain robe and hat
+	qdel(wizard.wear_suit)
+	qdel(wizard.head)
+	wizard.equip_to_slot_or_del(new /obj/item/clothing/suit/wizrobe(wizard), ITEM_SLOT_OCLOTHING)
+	wizard.equip_to_slot_or_del(new /obj/item/clothing/head/wizard(wizard), ITEM_SLOT_HEAD)
+	TEST_ASSERT(HAS_TRAIT(wizard.wear_suit, TRAIT_CASTING_CLOTHING), "The NPC wizard does not wear a casting robe, so this test proves nothing.")
+	TEST_ASSERT(missile.IsAvailable(), "The NPC wizard cannot cast Magic Missile in its robe and hat.")
+	qdel(wizard.wear_suit)
+	TEST_ASSERT(!missile.IsAvailable(), "The NPC wizard can cast Magic Missile without its robe.")
+	TEST_ASSERT(fireball.IsAvailable(), "The NPC wizard cannot cast Fireball without its robe, which a player can.")
+	qdel(missile)
+	qdel(fireball)
+
+/// Round two of snapshot 128: the wizard stood on its rune spot for 95 seconds waiting on the ritual. It waits elsewhere.
+/datum/unit_test/amas_pve_wizard_ritual_wait
+
+/datum/unit_test/amas_pve_wizard_ritual_wait/Run()
+	var/turf/middle = locate(run_loc_floor_bottom_left.x + 2, run_loc_floor_bottom_left.y + 2, run_loc_floor_bottom_left.z)
+	var/mob/living/carbon/human/pve_wizard/wizard = allocate(/mob/living/carbon/human/pve_wizard, middle)
+	var/datum/amas_brain/pve/wizard/brain = GLOB.amas_pve_brains[wizard]
+	brain.paused = TRUE
+	var/datum/action/cooldown/grand_ritual/ritual = brain.ritual()
+	TEST_ASSERT_NOTNULL(ritual, "The NPC wizard has no Grand Ritual.")
+	ritual.next_use_time = world.time + 2 MINUTES
+	TEST_ASSERT(!brain.ritual_ready_soon(), "The wizard thinks a ritual two minutes off is ready.")
+	var/datum/amas_task/wizard_draw_rune/draw = new(brain)
+	TEST_ASSERT(!draw.pick_target(), "The wizard heads for its next rune while the ritual is still two minutes off.")
+	ritual.next_use_time = world.time + AMAS_PVE_WIZARD_RITUAL_LEAD / 2
+	TEST_ASSERT(brain.ritual_ready_soon(), "The wizard does not set off for a ritual that is ready by the time it gets there.")
+	ritual.next_use_time = 0
+	qdel(draw)
+
+/// Round two of snapshot 128: the changeling climbed a kitchen counter that led nowhere and called the way clear
+/datum/unit_test/amas_climb_needs_a_way_down
+
+/datum/unit_test/amas_climb_needs_a_way_down/Run()
+	var/datum/job/janitor_job = SSjob.get_job_type(/datum/job/janitor)
+	var/mob/living/carbon/human/janitor = SSamas.hire_automaton(janitor_job, run_loc_floor_bottom_left)
+	TEST_ASSERT_NOTNULL(janitor, "No janitor automaton was hired.")
+	var/datum/amas_brain/crew = SSamas.brain_of(janitor)
+	crew.paused = TRUE
+	var/turf/table_spot = locate(janitor.x + 1, janitor.y, janitor.z)
+	var/obj/structure/table/table = allocate(/obj/structure/table, table_spot)
+	TEST_ASSERT(crew.climb_leads_somewhere(table_spot), "A table in an open room counts as a climb to nowhere.")
+	// Hem the table in: it leads nowhere unless what we want is right next to it
+	var/list/hem = list()
+	for(var/direction in GLOB.cardinals)
+		var/turf/beside = get_step(table_spot, direction)
+		if(beside == get_turf(janitor) || isclosedturf(beside))
+			continue
+		hem += allocate(/obj/structure/window/fulltile, beside)
+	TEST_ASSERT(!crew.climb_leads_somewhere(table_spot), "A table with no free floor beyond it counts as a way through.")
+	qdel(table)
+	for(var/obj/structure/window/pane as anything in hem)
+		qdel(pane)
+	qdel(janitor)

@@ -225,6 +225,25 @@
 	spaced = null
 	return ..()
 
+/// Round two of snapshot 128: a hurt voidwalker with no way out to space stood still and died. Cornered, it fights back.
+/datum/unit_test/amas_wild_voidwalker_cornered
+
+/datum/unit_test/amas_wild_voidwalker_cornered/Run()
+	var/turf/middle = locate(run_loc_floor_bottom_left.x + 2, run_loc_floor_bottom_left.y + 2, run_loc_floor_bottom_left.z)
+	var/mob/living/basic/voidwalker/wild/walker = allocate(/mob/living/basic/voidwalker/wild, middle)
+	var/datum/ai_controller/basic_controller/wild_monster/voidwalker/brain = walker.ai_controller
+	if(brain.space_near(middle, AMAS_VOIDWALKER_HUNT_RANGE))
+		TEST_NOTICE(src, "This map's test room opens onto space, so the voidwalker is never cornered here.")
+		return
+	var/mob/living/carbon/human/consistent/guard = allocate(/mob/living/carbon/human/consistent, locate(middle.x + 1, middle.y, middle.z))
+	walker.apply_damage(walker.maxHealth * 0.8, BRUTE)
+	walker.next_move = 0
+	walker.next_click = 0
+	var/oxy_before = guard.get_oxy_loss()
+	brain.think()
+	TEST_ASSERT(brain.retreating, "A badly hurt voidwalker did not try to fall back.")
+	TEST_ASSERT(guard.get_oxy_loss() > oxy_before, "A hurt voidwalker with no way out to space did not fight the guard next to it.")
+
 /// A wild voidwalker with nobody by a window turns the hull next to them into glass, and the windows it passed through
 /// firm up again even if it dies before they do
 /datum/unit_test/amas_wild_voidwalker_breach

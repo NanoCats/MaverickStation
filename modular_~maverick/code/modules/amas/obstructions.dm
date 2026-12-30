@@ -294,8 +294,14 @@
 		return TRUE
 	if((obstruction_skills & AMAS_CLEAR_BREACH) && plant_breaching_charge(blocker))
 		return TRUE
+	if(!station_part && break_through(blocker))
+		return TRUE
 	ask_for_clearing(blocker)
 	drop_obstruction("asked engineering to clear it")
+	return FALSE
+
+/// Breaks something in the way by force. Returns TRUE while at it. The crew asks engineering instead.
+/datum/amas_brain/proc/break_through(atom/movable/blocker)
 	return FALSE
 
 /// Drags something loose onto a free tile beside it, out of the line we are walking
@@ -319,10 +325,32 @@
 	for(var/atom/movable/blocker as anything in blockers)
 		if(!HAS_TRAIT(blocker, TRAIT_CLIMBABLE) || (blocker.flags_1 & ON_BORDER_1))
 			return FALSE
+	if(!climb_leads_somewhere(obstruction))
+		return FALSE
 	body.visible_message(span_notice("[body] starts climbing onto [blockers[1]]."))
 	climbing_onto = obstruction
 	obstruction_work_until = world.time + AMAS_CLIMB_TIME
 	return TRUE
+
+/**
+ * Whether getting up onto a tile gets us anywhere: from up there we can reach what we were heading for, or step down
+ * onto a free floor tile other than the one we climbed from. Round two of snapshot 128: the changeling climbed a kitchen
+ * counter, called the way clear, and still could not reach the botanist behind it.
+ */
+/datum/amas_brain/proc/climb_leads_somewhere(turf/onto)
+	if(isnull(onto))
+		return FALSE
+	var/atom/heading_for = obstruction_for?.resolve()
+	if(heading_for && get_dist(onto, heading_for) <= 1 && onto.Adjacent(heading_for))
+		return TRUE
+	var/turf/here = get_turf(body)
+	for(var/direction in GLOB.cardinals)
+		var/turf/down = get_step(onto, direction)
+		if(isnull(down) || down == here || !isopenturf(down) || isspaceturf(down) || down.is_blocked_turf(exclude_mobs = TRUE))
+			continue
+		if(onto.Adjacent(down))
+			return TRUE
+	return FALSE
 
 /// Finishes a climb: steps onto the tile over what is on it, the way the climbable element does it for a person
 /datum/amas_brain/proc/finish_climbing()

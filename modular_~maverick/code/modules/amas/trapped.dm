@@ -105,6 +105,9 @@
 		trapped_since = world.time
 		log_activity("Shut in [place ? place.name : "here"] with no way out.")
 		amas_note("TRAPPED [amas_note_who(body)] at [amas_note_where(body)], [length(exits)] doors shut")
+	// Anyone who can get themselves out does that first, before anyone is asked for help
+	if(get_out_own_way(exits))
+		return TRUE
 	set_doing("Shut in [place ? place.name : "here"], asking to be let out")
 	if(!trapped_called)
 		trapped_called = TRUE
@@ -112,6 +115,10 @@
 		ask_to_be_let_out(place, door)
 	SSamas.let_out(src, exits)
 	return TRUE
+
+/// Gets out of being shut in without asking anyone, like a wizard's Knock. Returns TRUE if it is getting out. The crew asks.
+/datum/amas_brain/proc/get_out_own_way(list/exits)
+	return FALSE
 
 /// Who we ask to let us out. The crew asks on the common channel, and the AMAS core may open the door.
 /datum/amas_brain/proc/ask_to_be_let_out(area/place, obj/machinery/door/door)

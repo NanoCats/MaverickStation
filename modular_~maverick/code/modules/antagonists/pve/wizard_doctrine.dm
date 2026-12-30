@@ -184,3 +184,30 @@
 
 /datum/amas_task/wizard_vandalize/brief()
 	return "Vandalising"
+
+/**
+ * Shut in on the station, we get ourselves out before anything else: Knock if a shut door is close enough, then Teleport,
+ * which may spend the scroll's last charge since this is a rescue, then a jaunt or a blink. Round two of snapshot 128:
+ * the wizard called the crew for help twice before trying any of these.
+ */
+/datum/amas_brain/pve/wizard/get_out_own_way(list/exits)
+	if(..())
+		return TRUE
+	if(body.stat != STABLE || HAS_TRAIT(body, TRAIT_INCAPACITATED))
+		return FALSE
+	var/datum/action/cooldown/spell/aoe/knock/knock = known_spell(/datum/action/cooldown/spell/aoe/knock)
+	if(knock?.IsAvailable(feedback = FALSE))
+		for(var/obj/machinery/door/door as anything in exits)
+			if(QDELETED(door) || !door.density || get_dist(body, door) > knock.aoe_radius)
+				continue
+			if(cast(/datum/action/cooldown/spell/aoe/knock))
+				log_activity("Shut in at [get_area_name(body, TRUE)]. Cast Knock to get out.")
+				return TRUE
+			break
+	if(teleport_to(far_area_name(), spare_scroll = FALSE))
+		log_activity("Shut in. Teleported out.")
+		return TRUE
+	if(cast(/datum/action/cooldown/spell/jaunt/ethereal_jaunt) || blink_away(rescue = TRUE))
+		log_activity("Shut in. Slipped out by magic.")
+		return TRUE
+	return FALSE

@@ -141,6 +141,15 @@
 	var/datum/antagonist/wizard/wizard_datum = IS_WIZARD(body)
 	return wizard_datum?.ritual
 
+/**
+ * Whether the Grand Ritual is ready to draw the next rune, or will be by the time we get there. Until then we leave the
+ * rune alone and roam, fight or vandalise. Round two of snapshot 128: the wizard teleported to the ritual area and
+ * stood on the spot for 95 seconds waiting for the ritual to gather itself.
+ */
+/datum/amas_brain/pve/wizard/proc/ritual_ready_soon()
+	var/datum/action/cooldown/grand_ritual/ritual = ritual()
+	return ritual && ritual.next_use_time <= world.time + AMAS_PVE_WIZARD_RITUAL_LEAD
+
 /// The rune we drew and have not finished, if any
 /datum/amas_brain/pve/wizard/proc/current_rune()
 	var/datum/action/cooldown/grand_ritual/ritual = ritual()
@@ -880,7 +889,7 @@ GLOBAL_LIST_INIT(amas_rune_blacklisted_turfs, typecacheof(list(
 /datum/amas_task/wizard_draw_rune/pick_target()
 	var/datum/amas_brain/pve/wizard/wizard = brain
 	var/datum/action/cooldown/grand_ritual/ritual = wizard.ritual()
-	if(isnull(ritual) || wizard.current_rune())
+	if(isnull(ritual) || wizard.current_rune() || !wizard.ritual_ready_soon())
 		return FALSE
 	ritual.validate_area()
 	target = wizard.pick_rune_spot(ritual.target_area)

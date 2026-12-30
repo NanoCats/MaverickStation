@@ -9,6 +9,7 @@
  * - Its usual blows choke. Someone who doesn't breathe, like a synth, gets its other blow instead.
  * - Once they are down it drags them out through a window into space, where it can take them.
  * - Badly hurt, it drops what it is doing and flies off away from the station, out of sight, until it has healed.
+ *   With no way out to space, it fights whoever is closest instead of waiting to die.
  */
 /mob/living/basic/voidwalker/wild
 	ai_controller = /datum/ai_controller/basic_controller/wild_monster/voidwalker
@@ -30,6 +31,8 @@
 	var/converting = FALSE
 	/// Out in the dark away from the station, where we heal after a fight
 	var/turf/retreat_goal
+	/// Whether this retreat was already written to the log, where it went or that it had nowhere to go
+	var/retreat_logged = FALSE
 
 /datum/ai_controller/basic_controller/wild_monster/voidwalker/think()
 	var/mob/living/basic/voidwalker/walker = pawn
@@ -42,10 +45,21 @@
 		if(walker.health >= walker.maxHealth * AMAS_VOIDWALKER_HEALED_HEALTH)
 			retreating = FALSE
 			retreat_goal = null
+			retreat_logged = FALSE
 		else
 			drop_prey()
 			step_delay = AMAS_VOIDWALKER_FLEE_STEP
-			escape()
+			if(escape())
+				return
+			// Nowhere to run, like the armory an admin dropped it in during round two of snapshot 128: it stood there
+			// and died. Cornered, it turns on whoever is closest.
+			var/mob/living/carbon/human/cornered_by = closest_threat()
+			if(!retreat_logged)
+				retreat_logged = TRUE
+				log_game("Wild voidwalker [key_name(walker)] is hurt with no way out to space at [AREACOORD(walker)][cornered_by ? ", fighting [key_name(cornered_by)]" : ""].")
+			if(cornered_by)
+				step_delay = AMAS_VOIDWALKER_HUNT_STEP
+				close_in(cornered_by)
 			return
 	var/mob/living/carbon/human/prey = prey_ref?.resolve()
 	if(!is_prey(prey) || world.time - hunting_since > AMAS_VOIDWALKER_HUNT_TIME)
@@ -177,19 +191,34 @@
 /**
  * Gets away to heal: out into space, then off into the dark well away from the station and from where the fight was,
  * instead of waiting just outside the window it left through.
+ * Returns FALSE when there is no way out to space from here.
  */
 /datum/ai_controller/basic_controller/wild_monster/voidwalker/proc/escape()
 	var/turf/here = get_turf(pawn)
 	if(!is_space(here))
 		retreat_goal = null
-		head_to_space()
-		return
+		return head_to_space()
 	if(isnull(retreat_goal))
 		retreat_goal = search(here, CALLBACK(src, PROC_REF(is_hideout), here, AMAS_VOIDWALKER_HIDE_CLEARANCE), AMAS_VOIDWALKER_HIDE_RANGE)
 		if(isnull(retreat_goal)) // Space crowded with station: settle for somewhere just out of reach
 			retreat_goal = search(here, CALLBACK(src, PROC_REF(is_hideout), here, 1), AMAS_VOIDWALKER_HIDE_RANGE)
+		if(retreat_goal && !retreat_logged)
+			retreat_logged = TRUE
+			log_game("Wild voidwalker [key_name(pawn)] is retreating from [AREACOORD(here)] to [AREACOORD(retreat_goal)] to heal.")
 	if(retreat_goal && here != retreat_goal && !go_to(retreat_goal, max_dist = AMAS_VOIDWALKER_HIDE_RANGE))
 		retreat_goal = null
+	// Out in space we are out of reach already, with a hiding spot or not
+	return TRUE
+
+/// The closest person on their feet who can see us, for a cornered voidwalker to fight
+/datum/ai_controller/basic_controller/wild_monster/voidwalker/proc/closest_threat()
+	var/mob/living/carbon/human/closest
+	for(var/mob/living/carbon/human/person in view(AMAS_VOIDWALKER_EXIT_RANGE, pawn))
+		if(person.stat != STABLE || person.has_trauma_type(/datum/brain_trauma/voided))
+			continue
+		if(isnull(closest) || get_dist(pawn, person) < get_dist(pawn, closest))
+			closest = person
+	return closest
 
 /// Somewhere in space far enough from where we started fleeing, with nothing but space for a few tiles all round
 /datum/ai_controller/basic_controller/wild_monster/voidwalker/proc/is_hideout(turf/fled_from, clearance, turf/spot)
