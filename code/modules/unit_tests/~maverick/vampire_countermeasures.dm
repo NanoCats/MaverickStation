@@ -76,9 +76,14 @@
 
 /datum/unit_test/uv_lamp_sockets/Run()
 	var/mob/living/carbon/human/consistent/fitter = allocate(/mob/living/carbon/human/consistent, run_loc_floor_bottom_left)
-	for(var/fixture_type in list(/obj/machinery/light/empty, /obj/machinery/light/small/empty))
-		var/obj/machinery/light/fixture = allocate(fixture_type, run_loc_floor_bottom_left)
-		TEST_ASSERT(!QDELETED(fixture) && fixture.loc, "[fixture_type] did not survive being placed")
+	// Each fixture gets its own turf: with map test logging on, a second same-facing light on a tile deletes itself.
+	var/list/fixture_spots = list(/obj/machinery/light/empty = run_loc_floor_bottom_left, /obj/machinery/light/small/empty = run_loc_floor_top_right)
+	for(var/fixture_type in fixture_spots)
+		var/turf/fixture_spot = fixture_spots[fixture_type]
+		fitter.forceMove(fixture_spot)
+		var/obj/machinery/light/fixture = allocate(fixture_type, fixture_spot)
+		TEST_ASSERT(!QDELETED(fixture), "[fixture_type] was deleted as soon as it was placed")
+		TEST_ASSERT_NOTNULL(fixture.loc, "[fixture_type] lost its location as soon as it was placed")
 		var/socket_type = fixture.light_type
 		var/obj/item/light/uv/lamp = allocate(/obj/item/light/uv)
 		fitter.put_in_hands(lamp)
@@ -108,7 +113,7 @@
 		TEST_ASSERT_EQUAL(fixture.item_interaction(fitter, normal), ITEM_INTERACT_SUCCESS, "[fixture_type] refused its own lamp type")
 		TEST_ASSERT(!fixture.uv_lamp, "An ordinary lamp in [fixture_type] kept the UV identity")
 		var/obj/item/light/uv/broken_lamp = locate(/obj/item/light/uv) in fitter.held_items
-		broken_lamp ||= locate(/obj/item/light/uv) in run_loc_floor_bottom_left
+		broken_lamp ||= locate(/obj/item/light/uv) in fixture_spot
 		TEST_ASSERT_NOTNULL(broken_lamp, "Swapping out a broken UV lamp in [fixture_type] did not give it back")
 		TEST_ASSERT_EQUAL(broken_lamp.status, LIGHT_BROKEN, "The swapped out UV lamp was not broken")
 		qdel(broken_lamp)
@@ -119,7 +124,7 @@
 		fixture.update(trigger = FALSE, play_sound = FALSE)
 		TEST_ASSERT(!fixture.uv_lamp, "An emptied [fixture_type] kept the UV identity")
 
-	var/obj/machinery/light/colour_fixture = allocate(/obj/machinery/light/small, run_loc_floor_bottom_left)
+	var/obj/machinery/light/colour_fixture = allocate(/obj/machinery/light/small, locate(run_loc_floor_bottom_left.x + 1, run_loc_floor_bottom_left.y, run_loc_floor_bottom_left.z))
 	colour_fixture.bulb_colour = UV_LAMP_COLOUR
 	colour_fixture.on = TRUE
 	colour_fixture.update(trigger = FALSE, play_sound = FALSE)
@@ -148,7 +153,8 @@
 	var/datum/status_effect/vampire_uv/uv = vampire.has_status_effect(/datum/status_effect/vampire_uv)
 	TEST_ASSERT_NOTNULL(uv, "A new vampire has no UV status effect")
 
-	var/datum/action/cooldown/bloodsucker/fortitude/fortitude = vampire_datum.BuyPower(/datum/action/cooldown/bloodsucker/fortitude)
+	var/datum/action/cooldown/bloodsucker/fortitude/fortitude = locate() in vampire_datum.powers
+	fortitude ||= vampire_datum.BuyPower(/datum/action/cooldown/bloodsucker/fortitude)
 	fortitude.Activate()
 	var/brute_full = GET_PHYSIOLOGY(vampire, BRUTE)
 	TEST_ASSERT(brute_full < 1, "Fortitude did not reduce brute damage")
