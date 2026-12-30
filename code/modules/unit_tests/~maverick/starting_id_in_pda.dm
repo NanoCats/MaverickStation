@@ -23,6 +23,18 @@
 	TEST_ASSERT(maverick_tuck_id_in_pda(packed), "The ID card was not moved into a PDA in the bag.")
 	check_tucked(packed, bag_card)
 
+	// Hands full at spawn: the job gear case, and the PDA in it, landed at their feet.
+	var/mob/living/carbon/human/consistent/dropped = allocate(/mob/living/carbon/human/consistent)
+	dropped.equipOutfit(/datum/outfit/job/assistant/consistent)
+	var/obj/item/card/id/floor_card = dropped.wear_id
+	var/obj/item/modular_computer/pda/floor_pda = dropped.belt
+	var/obj/item/storage/briefcase/empty/case = allocate(/obj/item/storage/briefcase/empty, get_turf(dropped))
+	dropped.temporarilyRemoveItemFromInventory(floor_pda, force = TRUE)
+	floor_pda.forceMove(case)
+	TEST_ASSERT(maverick_tuck_id_in_pda(dropped), "The ID card was not moved into a PDA in a case at their feet.")
+	check_tucked(dropped, floor_card)
+	TEST_ASSERT(!(floor_pda in case.contents), "The PDA stayed in the case at their feet.")
+
 	// No PDA at all: the card stays where it is.
 	var/mob/living/carbon/human/consistent/inmate = allocate(/mob/living/carbon/human/consistent)
 	inmate.equipOutfit(/datum/outfit/job/prisoner)

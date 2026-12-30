@@ -58,7 +58,7 @@
 	crew.update_ID_card()
 	return TRUE
 
-/// Finds the PDA a crew member started with: one in a slot first, then one in a bag. Skips synth brain PDAs.
+/// Finds the PDA a crew member started with: one in a slot first, then one in a bag, then one in a case at their feet. Skips synth brain PDAs.
 /proc/maverick_find_starting_pda(mob/living/carbon/human/crew)
 	var/list/candidates = list()
 	for(var/obj/item/worn as anything in crew.get_equipped_items(INCLUDE_POCKETS | INCLUDE_HELD))
@@ -74,4 +74,13 @@
 		if(get(pda.loc, /mob) != crew)
 			continue
 		return pda
+	// With full hands, a job gear case drops at the crew member's feet, and the PDA the loadout pushed out can be in it
+	var/turf/feet = get_turf(crew)
+	if(isnull(feet))
+		return null
+	for(var/obj/item/storage/briefcase/case in feet)
+		for(var/obj/item/modular_computer/pda/pda in case.get_all_contents())
+			if(istype(pda, /obj/item/modular_computer/pda/synth) || !isnull(pda.stored_id))
+				continue
+			return pda
 	return null
