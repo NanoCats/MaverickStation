@@ -78,3 +78,18 @@
 	TEST_ASSERT(cultist in rune.can_invoke(cultist), "The invoker was not counted")
 	ADD_TRAIT(cultist, TRAIT_MANSUS_INHIBITION, "unit_test")
 	TEST_ASSERT(!(cultist in rune.can_invoke(cultist)), "An inhibited invoker was counted")
+
+/// Heretic blades lose their magic on hit for an inhibited wielder or against a protected victim.
+/datum/unit_test/antimagic_heretic_blades
+
+/datum/unit_test/antimagic_heretic_blades/Run()
+	var/mob/living/carbon/human/consistent/wielder = allocate(/mob/living/carbon/human/consistent, run_loc_floor_bottom_left)
+	var/mob/living/carbon/human/consistent/victim = allocate(/mob/living/carbon/human/consistent, run_loc_floor_bottom_left)
+	var/obj/item/melee/sickly_blade/blade = allocate(/obj/item/melee/sickly_blade)
+
+	TEST_ASSERT(!blade.magic_fails_against(wielder, victim), "Blade magic failed on an unprotected victim")
+	ADD_TRAIT(victim, TRAIT_ANTIMAGIC, "unit_test")
+	TEST_ASSERT(blade.magic_fails_against(wielder, victim), "Blade magic went through antimagic")
+	REMOVE_TRAIT(victim, TRAIT_ANTIMAGIC, "unit_test")
+	ADD_TRAIT(wielder, TRAIT_MANSUS_INHIBITION, "unit_test")
+	TEST_ASSERT(blade.magic_fails_against(wielder, victim), "An inhibited heretic's blade still used magic")

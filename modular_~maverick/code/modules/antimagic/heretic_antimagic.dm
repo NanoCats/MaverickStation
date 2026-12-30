@@ -14,3 +14,41 @@
 		if(person_on_rune != user && person_on_rune.has_status_effect(/datum/status_effect/star_mark) && person_on_rune.can_block_magic(MAGIC_RESISTANCE))
 			person_on_rune.remove_status_effect(/datum/status_effect/star_mark)
 	return ..()
+
+/// Heretic blades work as plain blades for an inhibited wielder, or against someone protected from magic:
+/// no path upgrades on hit, no mark detonation, and no shattering the blade to teleport away.
+/obj/item/melee/sickly_blade/proc/magic_fails_against(mob/living/user, atom/target)
+	if(user?.magic_inhibited())
+		return TRUE
+	var/mob/living/victim = target
+	return istype(victim) && victim.can_block_magic(MAGIC_RESISTANCE, charge_cost = 0)
+
+/obj/item/melee/sickly_blade/afterattack(atom/target, mob/user, list/modifiers, list/attack_modifiers)
+	if(magic_fails_against(user, target))
+		return
+	return ..()
+
+/obj/item/melee/sickly_blade/ranged_interact_with_atom(atom/interacting_with, mob/living/user, list/modifiers)
+	if(magic_fails_against(user, interacting_with))
+		return NONE
+	return ..()
+
+/obj/item/melee/sickly_blade/attack_self(mob/user)
+	if(user?.magic_inhibited())
+		user.balloon_alert(user, "inhibited!")
+		return
+	return ..()
+
+/// The living heart's tracking pulse is magic.
+/datum/action/cooldown/track_target/IsAvailable(feedback = FALSE)
+	if(owner?.magic_inhibited())
+		if(feedback)
+			owner.balloon_alert(owner, "inhibited!")
+		return FALSE
+	return ..()
+
+/// Opening a void conduit with the blade is magic.
+/datum/heretic_knowledge/void_conduit/on_blade_preattack(mob/living/source, atom/target, obj/item/sword)
+	if(source?.magic_inhibited())
+		return NONE
+	return ..()
