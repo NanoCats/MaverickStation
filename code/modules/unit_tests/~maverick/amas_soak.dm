@@ -159,6 +159,16 @@
 		lines += "Vine work each minute (reported vines, on the edge, then per unit with a tool: what it is doing, and of the reported vines how many it could take, are skipped, claimed, near danger, or not its job):"
 		lines += vine_notes
 	if(vines_at)
+		var/list/mutation_counts = list()
+		for(var/obj/structure/spacevine/vine as anything in SSamas.all_vines)
+			if(!is_station_level(vine.z))
+				continue
+			for(var/datum/spacevine_mutation/mutation as anything in vine.mutations)
+				mutation_counts[mutation.name] += 1
+		var/list/mutation_parts = list()
+		for(var/name in mutation_counts)
+			mutation_parts += "[name] [mutation_counts[name]]"
+		lines += "Mutations on the vines left: [length(mutation_parts) ? jointext(mutation_parts, ", ") : "none"]"
 		lines += "Vines: most at once [most_vines], [vines_gone_at ? "all cleared after [DisplayTimeText(vines_gone_at - vines_at)]" : "[amas_soak_station_vines()] left at the end"]. Count over time: [jointext(vine_counts, ", ")]"
 	var/stuck_units = 0
 	for(var/datum/amas_brain/brain as anything in watches)

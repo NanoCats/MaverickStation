@@ -306,3 +306,23 @@
 	TEST_ASSERT(SSamas.room_for_vine_report(edge), "A full list of vines deep inside the patch has no room for one at the edge.")
 	TEST_ASSERT_EQUAL(length(SSamas.vine_reports), full - 1, "Making room did not drop a vine from deep inside the patch.")
 	SSamas.vine_reports = old_reports
+
+/// A unit with only a welder notices that a fireproof vine at the edge needs another tool
+/datum/unit_test/amas_vine_kit_gap
+
+/datum/unit_test/amas_vine_kit_gap/Run()
+	var/turf/start = run_loc_floor_bottom_left
+	var/list/old_reports = SSamas.vine_reports.Copy()
+	var/datum/amas_brain/engineering/engineer = amas_test_responder(start, /datum/job/station_engineer, /datum/amas_brain/engineering)
+	allocated += engineer.body
+	var/obj/structure/spacevine/plain = allocate(/obj/structure/spacevine, locate(start.x + 3, start.y, start.z))
+	var/obj/structure/spacevine/fireproof = amas_test_mutated_vine(src, locate(start.x + 3, start.y + 3, start.z), /datum/spacevine_mutation/fire_proof)
+	var/list/kit = engineer.vine_kit()
+	TEST_ASSERT(length(kit), "The engineer has nothing to cut vines with.")
+	SSamas.vine_reports = list(plain)
+	TEST_ASSERT(!engineer.vine_kit_gap(kit), "A welder counts as the wrong tool for an ordinary vine.")
+	SSamas.vine_reports = list(plain, fireproof)
+	if(!engineer.vine_tool_for(fireproof, kit))
+		TEST_ASSERT(engineer.vine_kit_gap(kit), "A unit with only a welder does not notice it needs another tool for a fireproof vine.")
+	SSamas.vine_reports = old_reports
+	amas_test_defuse_vines(list(fireproof))

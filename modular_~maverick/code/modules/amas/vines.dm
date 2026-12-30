@@ -373,6 +373,12 @@
 	if(cut.pick_target())
 		return cut
 	qdel(cut)
+	// Vines at the edge our tools are no good on, like fireproof ones in front of a welder: pick up a blade or a spray
+	if(ishuman(body) && vine_kit_gap(kit))
+		var/datum/amas_task/fetch_vine_tool/fetch = new(src)
+		if(fetch.pick_target())
+			return fetch
+		qdel(fetch)
 	if(!wants_vine_sweep(role))
 		return null
 	var/datum/amas_task/sweep_vines/sweep = new(src)
@@ -389,6 +395,22 @@
 	if(role == AMAS_VINE_ROLE_SPECIALIST)
 		return TRUE
 	return role == AMAS_VINE_ROLE_RESPONDER && SSamas.vine_peak_alert >= AMAS_VINES_SPREADING
+
+/**
+ * Whether known vines at the edge need a tool we do not carry. The vines pick up mutations as they spread, and a soak
+ * with a fixed outbreak showed AMAS engineers with only a welder taking none of the edge while human crew with blades
+ * worked it.
+ */
+/datum/amas_brain/proc/vine_kit_gap(list/kit)
+	var/looked = 0
+	for(var/obj/structure/spacevine/growth in SSamas.vine_reports)
+		if(looked++ >= 30)
+			break
+		if(!amas_growth_on_edge(growth) || amas_growth_has(growth, /datum/spacevine_mutation/explosive))
+			continue
+		if(isnull(vine_tool_for(growth, kit)))
+			return TRUE
+	return FALSE
 
 /// Whether we should go and pick up a tool for the vines first
 /datum/amas_brain/proc/wants_vine_tool(role, level, list/kit)
