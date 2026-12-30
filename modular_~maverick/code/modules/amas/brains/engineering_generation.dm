@@ -36,6 +36,8 @@
 #define AMAS_SOLAR_BUILD_RANGE 50
 /// How far from the edge of the map engineers keep their building, clear of the transition into the next level
 #define AMAS_SOLAR_MAP_EDGE 10
+/// The most units out building generation at once, so the rest of engineering keeps up with repairs
+#define AMAS_POWER_CREW_MAX 2
 
 /datum/controller/subsystem/amas
 	/// Whether engineers are building generation because the station draws more power than it makes
@@ -479,6 +481,12 @@
 
 /datum/amas_task/array_trip/pick_target()
 	if(!SSamas.power_recovery)
+		return FALSE
+	var/crew_out = 0
+	for(var/datum/amas_brain/other as anything in SSamas.all_brains())
+		if(other != brain && istype(other.current_task, /datum/amas_task/array_trip))
+			crew_out++
+	if(crew_out >= AMAS_POWER_CREW_MAX)
 		return FALSE
 	var/list/claimed = SSamas.claimed_targets(type, brain)
 	var/list/by_distance = list()
@@ -955,3 +963,4 @@
 #undef AMAS_SOLAR_SEARCH_WAIT
 #undef AMAS_SOLAR_BUILD_RANGE
 #undef AMAS_SOLAR_MAP_EDGE
+#undef AMAS_POWER_CREW_MAX
