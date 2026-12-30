@@ -133,3 +133,15 @@
 #define SMART_REACTIVE_PULSAR_CHANCE 6
 /// Percent chance the hostile personnel line shows when there is nobody, or hides when there is
 #define SMART_REACTIVE_ADVISORY_FALSE_INTEL_CHANCE 15
+
+// Summon Events: wizard events join Smart Reactive's picks and the intensity goes up while it is active
+/// Intensity multiplier for the first cast
+#define SMART_REACTIVE_SUMMON_EVENTS_FIRST 2
+/// Added to the multiplier for each further cast
+#define SMART_REACTIVE_SUMMON_EVENTS_PER_CAST 0.5
+/// Casts past this add nothing more (TG's own speedup also stops there)
+#define SMART_REACTIVE_SUMMON_EVENTS_MAX_CASTS 5
+/// The event frequency upper bound TG's first cast sets, to count later casts from
+#define SMART_REACTIVE_SUMMON_EVENTS_FIRST_UPPER (5 MINUTES)
+/// How much more often a wizard event is picked than its own weight says, while Summon Events lasts
+#define SMART_REACTIVE_SUMMON_EVENTS_WIZARD_WEIGHT 5

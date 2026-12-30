@@ -63,14 +63,16 @@
 	var/roundstart_antags = 0
 	/// Advisory level given in this round's Central Command report, once sent
 	var/advisory
+	/// How many times Summon Events was cast, as of our last look, so the log notes each change once
+	var/summon_events_seen = 0
 
 /datum/storyteller/smart_reactive/New()
 	. = ..()
 	get_combat_record()
 
-/// Config intensity times the admin's own multiplier
+/// Config intensity times the admin's own multiplier, raised while Summon Events is active
 /datum/storyteller/smart_reactive/proc/intensity()
-	return max(CONFIG_GET(number/maverick_director_intensity), 0) * admin_intensity
+	return max(CONFIG_GET(number/maverick_director_intensity), 0) * admin_intensity * summon_events_factor()
 
 /**
  * Sets the admin intensity multiplier, 0 to SMART_REACTIVE_INTENSITY_MAX in steps of 0.01, and updates the target
@@ -115,6 +117,7 @@
 	reading = new
 	reading.take(src)
 	target = reading.target_for(intensity())
+	check_summon_events()
 	get_combat_record().save()
 	. = run_ambient()
 	var/datum/round_event_control/bought = run_pressure()
@@ -262,6 +265,9 @@
 		return "meteor_wave"
 	var/list/parts = splittext("[event.type]", "/")
 	// "", "datum", "round_event_control", family, variant...
+	// Wizard events all share the wizard path, but each is its own thing, so each is its own family
+	if(event.wizardevent && length(parts) >= 5)
+		return "[parts[4]]/[parts[5]]"
 	return length(parts) >= 4 ? parts[4] : REF(event) // A bare control (made up by a test or an admin) is its own family
 
 /datum/storyteller/smart_reactive/proc/is_meteor_event(datum/round_event_control/event)
@@ -350,21 +356,20 @@
 	var/appetite = reading ? reading.appetite : 1
 	var/list/sizes = list()
 	var/largest = 0
-	for(var/track in SSgamemode.event_tracks)
-		for(var/datum/round_event_control/event as anything in SSgamemode.event_pools[track])
-			if(isnull(event) || event.roundstart != roundstart)
-				continue
-			if(!roundstart && is_ambient(event))
-				continue
-			if(!include_antags && is_antag_event(event))
-				continue
-			var/size = event_size(event)
-			if(size > high || size <= 0)
-				continue
-			if(!can_pick(event, pop))
-				continue
-			sizes[event] = size
-			largest = max(largest, size)
+	for(var/datum/round_event_control/event as anything in candidate_events())
+		if(isnull(event) || event.roundstart != roundstart)
+			continue
+		if(!roundstart && is_ambient(event))
+			continue
+		if(!include_antags && is_antag_event(event))
+			continue
+		var/size = event_size(event)
+		if(size > high || size <= 0)
+			continue
+		if(!can_pick(event, pop))
+			continue
+		sizes[event] = size
+		largest = max(largest, size)
 	if(!length(sizes))
 		return null
 	// A target bigger than any single event (high intensity) would leave the window empty and pick nothing at all.
@@ -380,6 +385,9 @@
 		var/size = sizes[event]
 		if(size >= low || (size >= threat_low && is_threat(event)))
 			var/weight = repetition_weight(event) * family_weight(event)
+			// Summon Events: the wizard's own events turn up far more often while it lasts
+			if(event.wizardevent)
+				weight *= SMART_REACTIVE_SUMMON_EVENTS_WIZARD_WEIGHT
 			if(is_threat(event))
 				// Fighters want bad guys: threats weigh appetite squared, so I CRAVE BLOOD makes them about three times as likely
 				weight *= clamp(appetite * appetite, 0.1, 4)
