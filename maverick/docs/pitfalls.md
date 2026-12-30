@@ -39,6 +39,7 @@ Traps that cost earlier sessions time. Each line says what to do instead.
 - **Robot model frames play a transform animation** that outlives a unit test. Build a plain `/mob/living/silicon/robot` in tests.
 - **Changing a `.bt.json` needs its compiled copy too** (`python3 tools/build_bt.py`).
 - **`.dmm` edits are lost at the next sync.** Use a landmark override, a fix-up subsystem or the automapper ([overrides.md](overrides.md)).
+- **NPC antagonist brains inherit every crew habit.** PR #181: the AI wizard walked to Robotics for repairs until it got its own opt-out. Gate crew decisions with `AMAS_CREW_ONLY` or `check_crew_urgent()` ([../notes/opfor-decisions.md](../notes/opfor-decisions.md)).
 - **Paths in `tgstation.dme` use backslashes.** Search it with `grep -F`. Files must use LF line endings and end with a newline (lint).
 
 ## Git and GitHub

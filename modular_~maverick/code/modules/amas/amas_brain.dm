@@ -426,7 +426,12 @@
 	if(dozing)
 		SSamas.dozing_ticks++
 
-/// One tick of the brain's work, once we know the body can work
+/**
+ * One tick of the brain's work, once we know the body can work.
+ *
+ * Most steps are body skills every side uses. A step that is a crew decision runs only for crew brains (is_crew()), so
+ * an NPC antagonist never picks it up by inheriting this loop. See allegiance.dm before adding a step.
+ */
 /datum/amas_brain/proc/think()
 	// Still riding a drop pod in: nothing to do until it opens. Work picked from inside one ran on z 0 (soak 9).
 	if(istype(body.loc, /obj/structure/closet/supplypod))
@@ -441,10 +446,12 @@
 	if(ride_tube())
 		return
 
-	if(check_recall())
+	// Crew: sent home once the department is healthy
+	if(is_crew() && check_recall())
 		return
 
-	if(check_centcom_arrival())
+	// Crew: a look around CentCom once the shuttle lands there
+	if(is_crew() && check_centcom_arrival())
 		return
 
 	check_flashlight()
@@ -455,7 +462,8 @@
 
 	if(waiting_door)
 		check_route_door()
-	if(SSamas.active_vines && world.time >= next_vine_survey)
+	// Crew: vines get called in on the radio
+	if(is_crew() && SSamas.active_vines && world.time >= next_vine_survey)
 		next_vine_survey = world.time + 5 SECONDS
 		survey_vines()
 	// Fauna off the station sleeps until someone comes near. We count as someone.
@@ -483,7 +491,7 @@
 		stranded_until = world.time + AMAS_EVAC_STRANDED_RETRY
 	// Cut off: still fight back, but try no paths until the wait is over
 	if(world.time < stranded_until)
-		if(!check_knocked_loose())
+		if(!check_knocked_loose() && is_crew())
 			check_danger()
 		if(isnull(current_task))
 			return
@@ -491,7 +499,9 @@
 
 	// Grabbing a gun that was knocked out of our hands comes before anything else
 	if(!check_knocked_loose())
-		check_danger()
+		// Crew: running from danger and telling security about it. An NPC antagonist fights in check_urgent().
+		if(is_crew())
+			check_danger()
 		check_urgent()
 
 	// The emergency shuttle is docked: get aboard
@@ -501,8 +511,8 @@
 	if(isnull(current_task) || istype(current_task, /datum/amas_task/patrol))
 		check_regear()
 
-	// A head's directive goes ahead of routine work, so it is looked at before we pick any
-	if(check_head_orders())
+	// Crew: a head's directive goes ahead of routine work, so it is looked at before we pick any
+	if(is_crew() && check_head_orders())
 		return
 
 	if(isnull(current_task))
@@ -525,7 +535,8 @@
 	if(check_stall())
 		return
 
-	if(check_workplace())
+	// Crew: leaving work that turned dangerous, and reporting what made it so
+	if(is_crew() && check_workplace())
 		return
 
 	check_pending_callout()
@@ -599,6 +610,7 @@
  * Returns TRUE while we are on our way out.
  */
 /datum/amas_brain/proc/check_recall()
+	AMAS_CREW_ONLY
 	if(leaving)
 		leave_station()
 		return TRUE
@@ -708,7 +720,8 @@
 /// Asks each task type, in priority order, for a job. Returns a new task or null.
 /// With stop_at_type, only the task types listed before that one are asked.
 /datum/amas_brain/proc/find_task(stop_at_type)
-	var/check_vines = (length(SSamas.vine_reports) || SSamas.vine_outbreak_live()) && world.time >= next_vine_response && (!stop_at_type || stop_at_type == /datum/amas_task/patrol)
+	// Crew only: an NPC antagonist never volunteers for vine control
+	var/check_vines = is_crew() && (length(SSamas.vine_reports) || SSamas.vine_outbreak_live()) && world.time >= next_vine_response && (!stop_at_type || stop_at_type == /datum/amas_task/patrol)
 	// Janitors and botanists, and everyone with a tool once the vines overrun the station, put them ahead of routine work
 	if(check_vines && vines_come_first())
 		check_vines = FALSE
@@ -724,7 +737,7 @@
 			if(support)
 				return support
 		// Between real work and a patrol, see whether the department's free order is going to waste
-		if(ispath(task_type, /datum/amas_task/patrol) && world.time >= next_order_check)
+		if(is_crew() && ispath(task_type, /datum/amas_task/patrol) && world.time >= next_order_check)
 			next_order_check = world.time + AMAS_ORDER_CHECK_TIME
 			var/datum/amas_task/department_order/order = new(src)
 			if(order.pick_target())
@@ -735,8 +748,8 @@
 		var/datum/amas_task/task = new task_type(src)
 		// A task that picked a target we gave up on lately waits its turn, so a retry loop cannot spin every second
 		if(task.pick_target() && (isnull(task.target) || is_reachable(task.target)))
-			// A head of staff reserved this job or its machine for the crew
-			var/datum/amas_head_order/reserved = SSamas.reservation_over(department, task)
+			// A head of staff reserved this job or its machine for the crew. Only the crew answers to the heads.
+			var/datum/amas_head_order/reserved = is_crew() ? SSamas.reservation_over(department, task) : null
 			if(!reserved)
 				return task
 			var/atom/work = task.claim_key() || task.target
@@ -1210,9 +1223,11 @@
 		body.ghostize(FALSE)
 	qdel(body)
 
-/// Walks back home and parks there
+/// Walks back home and parks there. Only the crew reports standing by and keeps track of work on hold.
 /datum/amas_brain/proc/go_home()
-	if(!reported_idle)
+	if(!is_crew())
+		abandoned_tasks = 0
+	else if(!reported_idle)
 		reported_idle = TRUE
 		hold_code = null
 		hold_reason = work_on_hold()
@@ -1391,7 +1406,8 @@
 	hold_code = null
 	pending_callout = null
 	task_started_at = world.time
-	if(isnull(task.callout_line()))
+	// Crew: big jobs are called out on the department radio
+	if(!is_crew() || isnull(task.callout_line()))
 		return
 	// Said on arrival, not from across the station, so the radio call means someone is actually there
 	var/atom/job = task.claim_key() || task.target
@@ -1414,6 +1430,7 @@
 
 /// Puts a job's callout on the department radio, once per job
 /datum/amas_brain/proc/call_out_task(datum/amas_task/task)
+	AMAS_CREW_ONLY
 	var/line = task.callout_line()
 	var/channel = amas_department_channel(department)
 	if(isnull(line) || isnull(channel))

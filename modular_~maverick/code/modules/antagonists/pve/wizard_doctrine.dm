@@ -56,26 +56,47 @@
 			return avoided[person_ref] > world.time
 	return FALSE
 
+/// We keep running from whoever we are avoiding, not only from foes
+/datum/amas_brain/pve/wizard/still_threatened_by(mob/living/threat)
+	return ..() || avoiding(threat)
+
 /**
  * Backs off from someone we cannot fight: a blink if our magic still works, else on foot, and leaves them alone for a
  * while. Returns TRUE if we are getting away.
+ *
+ * Already running from them, we keep running. A failed try waits AMAS_PVE_WIZARD_DISENGAGE_GAP before the next, however
+ * it is called. The line about antimagic is said once, when the suppression starts (run_mouth()), so this one only
+ * speaks if the bark gap allows. Snapshot 128: the escape ended the tick it started and restarted 43 times, with a forced
+ * line each time.
  */
 /datum/amas_brain/pve/wizard/proc/disengage(mob/living/foe)
+	var/datum/amas_task/flee/running = current_task
+	if(istype(running) && running.threat_ref?.resolve() == foe)
+		return TRUE
+	if(world.time < next_disengage_at)
+		return FALSE
+	next_disengage_at = world.time + AMAS_PVE_WIZARD_DISENGAGE_GAP
 	for(var/datum/weakref/person_ref as anything in avoided.Copy())
 		if(avoided[person_ref] <= world.time || isnull(person_ref.resolve()))
 			avoided -= person_ref
 	avoided[WEAKREF(foe)] = world.time + AMAS_PVE_WIZARD_AVOID_TIME
 	if(istype(current_task, /datum/amas_task/pve_fight))
 		end_task()
-	log_activity("[foe] is protected from magic[silenced() ? ", and so am I" : ""]. Backing off.")
-	bark("antimagic", force = TRUE)
 	if(!silenced() && blink_away(foe))
+		log_activity("Blinked away from [foe]: [blocks_magic(foe) ? "they are protected from magic" : "my magic cannot reach them"].")
 		return TRUE
 	var/datum/amas_task/flee/flee = new(src)
 	flee.threat_ref = WEAKREF(foe)
 	if(!flee.pick_target())
 		qdel(flee)
 		return FALSE
+	var/list/reasons = list()
+	if(silenced())
+		reasons += "my magic is suppressed"
+	if(blocks_magic(foe))
+		reasons += "[foe] is protected from magic"
+	log_activity("Backing off from [foe][length(reasons) ? ": [english_list(reasons)]" : ""].")
+	bark("antimagic")
 	give_task(flee)
 	return TRUE
 
@@ -163,3 +184,30 @@
 
 /datum/amas_task/wizard_vandalize/brief()
 	return "Vandalising"
+
+/**
+ * Shut in on the station, we get ourselves out before anything else: Knock if a shut door is close enough, then Teleport,
+ * which may spend the scroll's last charge since this is a rescue, then a jaunt or a blink. Round two of snapshot 128:
+ * the wizard called the crew for help twice before trying any of these.
+ */
+/datum/amas_brain/pve/wizard/get_out_own_way(list/exits)
+	if(..())
+		return TRUE
+	if(body.stat != STABLE || HAS_TRAIT(body, TRAIT_INCAPACITATED))
+		return FALSE
+	var/datum/action/cooldown/spell/aoe/knock/knock = known_spell(/datum/action/cooldown/spell/aoe/knock)
+	if(knock?.IsAvailable(feedback = FALSE))
+		for(var/obj/machinery/door/door as anything in exits)
+			if(QDELETED(door) || !door.density || get_dist(body, door) > knock.aoe_radius)
+				continue
+			if(cast(/datum/action/cooldown/spell/aoe/knock))
+				log_activity("Shut in at [get_area_name(body, TRUE)]. Cast Knock to get out.")
+				return TRUE
+			break
+	if(teleport_to(far_area_name(), spare_scroll = FALSE))
+		log_activity("Shut in. Teleported out.")
+		return TRUE
+	if(cast(/datum/action/cooldown/spell/jaunt/ethereal_jaunt) || blink_away(rescue = TRUE))
+		log_activity("Shut in. Slipped out by magic.")
+		return TRUE
+	return FALSE

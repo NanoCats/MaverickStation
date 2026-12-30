@@ -312,6 +312,7 @@
 
 /// Notes the vines and flower buds in sight, and calls them in on the radio the way a crew member would
 /datum/amas_brain/proc/survey_vines()
+	AMAS_CREW_ONLY
 	if(!isturf(body.loc) || !is_station_level(body.z))
 		return
 	var/list/seen_turfs = list()
@@ -403,6 +404,7 @@
 
 /// Picks vine work for us, or null when we leave the vines to others for now
 /datum/amas_brain/proc/vine_response()
+	AMAS_CREW_ONLY
 	if(body.health < body.maxHealth * 0.6 || (iscyborg(body) && get_charge_percent() < AMAS_RECHARGE_URGENT))
 		return null
 	var/role = vine_role()

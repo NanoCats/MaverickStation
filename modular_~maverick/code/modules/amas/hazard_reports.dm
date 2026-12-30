@@ -75,6 +75,9 @@
  * nothing goes out on the radio. Returns the report.
  */
 /datum/controller/subsystem/amas/proc/report_hazard(datum/amas_brain/witness, mob/living/creature)
+	if(!witness.is_crew())
+		witness.note_crew_leak("report_hazard")
+		return null
 	prune_hazard_reports()
 	var/turf/where = get_turf(creature)
 	if(isnull(where))

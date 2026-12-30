@@ -358,8 +358,12 @@
 		log_activity("Adrift in open space at [amas_note_where(body)]. Calling for a pickup.")
 		amas_note("ADRIFT [amas_note_who(body)] at [amas_note_where(body)], last job: [current_task ? current_task.describe() : "none"]")
 		set_doing("Adrift in space, waiting for a pickup")
-		SSamas.dispatch_radio(body, "[body.name] adrift in space near [get_area_name(here, TRUE)], requesting a pickup.", RADIO_CHANNEL_ENGINEERING)
+		call_for_pickup(here)
 	return TRUE
+
+/// Who we ask to come and get us out of space. The crew asks Engineering.
+/datum/amas_brain/proc/call_for_pickup(turf/here)
+	SSamas.dispatch_radio(body, "[body.name] adrift in space near [get_area_name(here, TRUE)], requesting a pickup.", RADIO_CHANNEL_ENGINEERING)
 
 /**
  * Path timing, to see where AMAS units stand still. A unit with no route yet waits on the station's shared pathfinder
