@@ -496,6 +496,7 @@
 #include "~maverick\robo_wardrobe_mech_suit.dm"
 #include "~maverick\robot_model_gc.dm"
 #include "~maverick\sign_indestructible_walls.dm"
+#include "~maverick\simple_bots.dm"
 #include "~maverick\smart_reactive.dm"
 #include "~maverick\smart_reactive_counts.dm"
 #include "~maverick\sol_ammo_on_cargo.dm"
