@@ -1,18 +1,22 @@
 /**
  * Combat skill: AMAS units fight like people, not like RoboCop.
  *
- * Each unit rolls a skill level when it comes online, from 0 (a sluggish newbie) to 1 (a very robust human player).
- * The roll is the average of three dice, so most units land in the middle and only a few are near either end.
+ * Each unit rolls two levels when it comes online, each from 0 (a sluggish newbie) to 1 (a very robust human player):
+ * its reflexes and its aim. They are rolled apart, so a quick fighter can still be a poor shot, as with people.
+ * Each roll is the average of three dice, so most units land in the middle and only a few are near either end.
  * Nobody is better than the best profile; the roll is clamped there.
  *
- * The skill level sets three things:
- * - Reaction time: how long a unit takes to act on a target it has just noticed.
- * - Aim: how often a shot at range goes wide. Up close nobody misses, and a target that is down is easier to hit.
+ * Reflexes set two things:
+ * - Reaction time: how long a unit takes to act on a target it has just noticed, or to notice that someone it is
+ *   chasing went another way.
  * - Pace: the shortest time between two attacks. A brain thinks once a second, so even the best attacks once a second,
  *   which is slower than a robust human with a gun.
+ * Aim sets how often a shot at range goes wide. Up close nobody misses, and a target that is down is easier to hit.
+ *
+ * NPC antagonists roll on the same curve, a little higher (AMAS_SKILL_NPC_ANTAG_BIAS).
  *
  * Admins tune the best and worst profiles, where most units land and how wide the spread is with "AMAS Combat Skill".
- * Changing a profile applies to every unit at once, since each unit only keeps its skill level.
+ * Changing a profile applies to every unit at once, since each unit only keeps its levels.
  */
 /datum/controller/subsystem/amas
 	/// Reaction time of the best unit, in deciseconds. The ceiling: a very robust human player.
@@ -39,8 +43,10 @@
 	return clamp(skill_center / 100 + roll * 2 * skill_spread / 100 + bias, 0, 1)
 
 /datum/amas_brain
-	/// How good a fighter this unit is, from 0 (a sluggish newbie) to 1 (a very robust human player)
+	/// How quick this unit's reflexes are, from 0 (a sluggish newbie) to 1 (a very robust human player)
 	var/combat_skill = 0.5
+	/// How good a shot this unit is, on the same scale. Rolled apart from its reflexes.
+	var/aim_skill = 0.5
 	/// Added to the skill roll for this kind of unit
 	var/skill_bias = 0
 	/// What we are fighting right now
@@ -53,8 +59,13 @@
 	var/attack_timer
 
 /datum/amas_brain/New(mob/living/new_body, atom/new_home, datum/amas_watchdog/new_assignment, datum/job/new_job)
-	combat_skill = SSamas.roll_combat_skill(skill_bias)
+	roll_skills()
 	return ..()
+
+/// Rolls our reflexes and our aim afresh
+/datum/amas_brain/proc/roll_skills()
+	combat_skill = SSamas.roll_combat_skill(skill_bias)
+	aim_skill = SSamas.roll_combat_skill(skill_bias)
 
 /datum/amas_brain/Destroy()
 	deltimer(attack_timer)
@@ -65,7 +76,10 @@
 /datum/amas_brain/security/enforcer
 	skill_bias = AMAS_SKILL_ENFORCER_BIAS
 
-/// A value between the worst and best profile, for our skill level
+/datum/amas_brain/pve
+	skill_bias = AMAS_SKILL_NPC_ANTAG_BIAS
+
+/// A value between the worst and best profile, for our reflexes
 /datum/amas_brain/proc/skill_value(best, worst)
 	return worst + (best - worst) * combat_skill
 
@@ -75,7 +89,7 @@
 
 /// Percent chance that a shot at range goes wide
 /datum/amas_brain/proc/miss_chance()
-	return round(skill_value(SSamas.skill_best_miss, SSamas.skill_worst_miss), 0.1)
+	return round(SSamas.skill_worst_miss + (SSamas.skill_best_miss - SSamas.skill_worst_miss) * aim_skill, 0.1)
 
 /// Shortest deciseconds between two attacks
 /datum/amas_brain/proc/attack_pace()
@@ -83,7 +97,7 @@
 
 /// One line for the panel and logs
 /datum/amas_brain/proc/describe_skill()
-	return "[round(combat_skill * 100)]% (reacts in [reaction_time() / 10]s, misses [miss_chance()]% at range, attacks every [attack_pace() / 10]s at best)"
+	return "reflexes [round(combat_skill * 100)]% (reacts in [reaction_time() / 10]s, attacks every [attack_pace() / 10]s at best), aim [round(aim_skill * 100)]% (misses [miss_chance()]% at range)"
 
 /**
  * Runs an attack once our reflexes allow it.
@@ -214,7 +228,10 @@ ADMIN_VERB(amas_combat_skill, R_ADMIN, "AMAS Combat Skill", "Tune how well AMAS 
 			SSamas.vars["skill_[setting]"] = value
 		if("reroll")
 			for(var/datum/amas_brain/brain as anything in SSamas.all_brains())
-				brain.combat_skill = SSamas.roll_combat_skill(brain.skill_bias)
+				brain.roll_skills()
+			for(var/mob/living/body as anything in GLOB.amas_pve_brains)
+				var/datum/amas_brain/pve/npc = GLOB.amas_pve_brains[body]
+				npc?.roll_skills()
 			value = "done"
 	log_admin("[key_name(user)] set AMAS combat skill [setting] to [value].")
 	message_admins("[key_name_admin(user)] set AMAS combat skill [setting] to [value].")
