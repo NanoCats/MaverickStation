@@ -225,6 +225,21 @@
 	spaced = null
 	return ..()
 
+/// Monsters the game runs head straight for where they are going, so a long trip does not run out of search budget
+/datum/unit_test/amas_wild_monster_route
+
+/datum/unit_test/amas_wild_monster_route/Run()
+	var/mob/living/basic/voidwalker/wild/walker = allocate(/mob/living/basic/voidwalker/wild, run_loc_floor_bottom_left)
+	var/datum/ai_controller/basic_controller/wild_monster/voidwalker/brain = walker.ai_controller
+	var/list/route = brain.find_route(run_loc_floor_bottom_left, run_loc_floor_top_right)
+	var/shortest = abs(run_loc_floor_top_right.x - run_loc_floor_bottom_left.x) + abs(run_loc_floor_top_right.y - run_loc_floor_bottom_left.y)
+	TEST_ASSERT_EQUAL(length(route), shortest, "The route across the test room is not the shortest one.")
+	TEST_ASSERT_EQUAL(route[length(route)], run_loc_floor_top_right, "The route does not end where it was going.")
+	var/list/beside = brain.find_route(run_loc_floor_bottom_left, run_loc_floor_top_right, adjacent = TRUE)
+	TEST_ASSERT_EQUAL(length(beside), shortest - 1, "The route to beside the far corner is not one step shorter.")
+	TEST_ASSERT(brain.go_to(run_loc_floor_top_right), "The voidwalker found no way across the test room.")
+	brain.stop_walking()
+
 /// Round two of snapshot 128: a hurt voidwalker with no way out to space stood still and died. Cornered, it fights back.
 /datum/unit_test/amas_wild_voidwalker_cornered
 

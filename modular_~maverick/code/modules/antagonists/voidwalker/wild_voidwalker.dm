@@ -254,21 +254,33 @@
 	if(length(spots))
 		go_to(pick(spots), max_dist = 8)
 
-/// Space along the hull near the closest person on this level who is out of reach for now, or null
+/**
+ * Space along the hull near the closest people on this level who are out of reach for now, or null. The first of the
+ * few closest with a window or a hull wall we could get at them through. Round two of snapshot 128: it only looked at
+ * the one closest person, and when they had no window near, it went nowhere.
+ */
 /datum/ai_controller/basic_controller/wild_monster/voidwalker/proc/hunting_ground(turf/here)
-	var/mob/living/carbon/human/closest
-	var/closest_dist = INFINITY
+	var/list/by_distance = list()
 	for(var/mob/living/carbon/human/person as anything in GLOB.human_list)
 		if(person.z != here.z || person.stat == DEAD || !isturf(person.loc) || gave_up_on(person) || person.has_trauma_type(/datum/brain_trauma/voided))
 			continue
 		var/dist = get_dist(here, person)
-		if(dist <= AMAS_VOIDWALKER_HUNT_RANGE / 2 || dist >= closest_dist)
+		if(dist <= AMAS_VOIDWALKER_HUNT_RANGE / 2)
 			continue
-		closest = person
-		closest_dist = dist
-	if(isnull(closest))
-		return null
-	return space_near(get_turf(closest), AMAS_VOIDWALKER_HUNT_RANGE)
+		by_distance[person] = dist
+	sortTim(by_distance, GLOBAL_PROC_REF(cmp_numeric_asc), associative = TRUE)
+	var/can_breach = can_breach()
+	var/tried = 0
+	for(var/mob/living/carbon/human/person as anything in by_distance)
+		if(++tried > AMAS_VOIDWALKER_GROUND_TRIES)
+			break
+		var/turf/ground = space_near(get_turf(person), AMAS_VOIDWALKER_HUNT_RANGE)
+		if(isnull(ground) && can_breach)
+			var/turf/closed/wall/wall = hull_wall_near(person)
+			ground = wall ? outside_of(wall) : null
+		if(ground)
+			return ground
+	return null
 
 /datum/ai_controller/basic_controller/wild_monster/voidwalker/proc/hunt(mob/living/carbon/human/prey)
 	var/mob/living/basic/voidwalker/walker = pawn

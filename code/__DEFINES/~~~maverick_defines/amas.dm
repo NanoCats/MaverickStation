@@ -755,6 +755,8 @@
 #define AMAS_VOIDWALKER_HIDE_CLEARANCE 4
 /// How far a hurt wild voidwalker looks for somewhere to heal
 #define AMAS_VOIDWALKER_HIDE_RANGE 30
+/// How many of the closest people a prowling wild voidwalker checks for a window or hull wall to hunt them through
+#define AMAS_VOIDWALKER_GROUND_TRIES 5
 
 /// How far apart engineers put up meteor shield satellites, in tiles. A satellite guards 14 tiles around it, so this keeps them from overlapping much.
 #define AMAS_SHIELD_SAT_SPACING 15
