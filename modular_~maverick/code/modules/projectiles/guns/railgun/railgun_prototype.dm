@@ -110,6 +110,8 @@
 	var/datum/progressbar/railgun/switch_bar
 	/// Soft hum while the gun is in someone's hand.
 	var/datum/looping_sound/railgun_hum/hum
+	/// TRUE for the moment after a shot while an electric arc lights the coils blue.
+	var/arcing = FALSE
 	/// Timer for the slug forming after a shot, so it can be paused when the protean lets go.
 	var/synth_timer
 	/// Timer for the current re-form.
@@ -186,6 +188,14 @@
 /obj/item/gun/railgun_prototype/fire_sounds()
 	. = ..()
 	play_railgun_report(src)
+	arcing = TRUE
+	update_appearance()
+	start_railgun_arc(src, CALLBACK(src, PROC_REF(end_arc)))
+
+/// The arc after a shot is over: the coils go back to their usual colour.
+/obj/item/gun/railgun_prototype/proc/end_arc()
+	arcing = FALSE
+	update_appearance()
 
 /// The XR-0 is not a ballistic gun in code, but it slings like one: it fits in any suit storage that takes ballistic guns.
 /obj/item/gun/railgun_prototype/mob_can_equip(mob/living/M, slot, disable_warning = FALSE, bypass_equip_delay_self = FALSE, ignore_equipped = FALSE, indirect_action = FALSE)
@@ -577,6 +587,9 @@
 /obj/item/gun/railgun_prototype/update_overlays()
 	. = ..()
 	// Amber flashing while re-forming to another slug, red flashing while forming the next one after a shot.
+	if(arcing)
+		. += railgun_arc_overlays(RAILGUN_PROTOTYPE_OBJ_ICON, "[icon_state]_ready", src)
+		return
 	var/light_state = switching ? "[icon_state]_switch" : (synthesizing ? "[icon_state]_synth" : "[icon_state]_ready")
 	. += mutable_appearance(RAILGUN_PROTOTYPE_OBJ_ICON, light_state)
 	. += emissive_appearance(RAILGUN_PROTOTYPE_OBJ_ICON, light_state, src, alpha = min(src.alpha, 90), effect_type = EMISSIVE_NO_BLOOM) // a faint glow in the dark, not a lamp
@@ -589,6 +602,9 @@
 	var/lights_file = RAILGUN_PROTOTYPE_WORN_ICON
 	if(isinhands)
 		lights_file = (icon_file == lefthand_file) ? RAILGUN_PROTOTYPE_LEFT_ICON : RAILGUN_PROTOTYPE_RIGHT_ICON
+	if(arcing)
+		. += railgun_arc_overlays(lights_file, "[base_state]_lights", src)
+		return
 	. += mutable_appearance(lights_file, light_state)
 	. += emissive_appearance(lights_file, light_state, src, alpha = min(src.alpha, 90), effect_type = EMISSIVE_NO_BLOOM) // a faint glow in the dark, not a lamp
 

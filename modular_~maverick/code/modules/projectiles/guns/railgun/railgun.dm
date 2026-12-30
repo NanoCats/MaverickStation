@@ -36,6 +36,8 @@
 	light_color = COLOR_WHITE
 	/// Soft hum while the gun is in someone's hand.
 	var/datum/looping_sound/railgun_hum/hum
+	/// TRUE for the moment after a shot while an electric arc lights the coils blue.
+	var/arcing = FALSE
 
 /obj/item/gun/ballistic/automatic/railgun/Initialize(mapload)
 	. = ..()
@@ -58,6 +60,14 @@
 /obj/item/gun/ballistic/automatic/railgun/fire_sounds()
 	. = ..()
 	play_railgun_report(src)
+	arcing = TRUE
+	update_appearance()
+	start_railgun_arc(src, CALLBACK(src, PROC_REF(end_arc)))
+
+/// The arc after a shot is over: the coils go back to their usual colour.
+/obj/item/gun/ballistic/automatic/railgun/proc/end_arc()
+	arcing = FALSE
+	update_appearance()
 
 /obj/item/gun/ballistic/automatic/railgun/give_manufacturer_examine()
 	AddElement(/datum/element/manufacturer_examine, COMPANY_FLUX)
@@ -71,6 +81,9 @@
 /obj/item/gun/ballistic/automatic/railgun/update_overlays()
 	. = ..()
 	var/light_state = chambered?.loaded_projectile ? "[icon_state]_ready" : "[icon_state]_spent"
+	if(arcing)
+		. += railgun_arc_overlays(icon, "[icon_state]_ready", src)
+		return
 	. += light_state
 	. += emissive_appearance(icon, light_state, src, alpha = min(src.alpha, 90), effect_type = EMISSIVE_NO_BLOOM) // a faint glow in the dark, not a lamp
 
