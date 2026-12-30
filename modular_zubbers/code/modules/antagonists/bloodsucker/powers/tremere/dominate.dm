@@ -62,7 +62,7 @@
 
 /datum/action/cooldown/bloodsucker/targeted/mesmerize/dominate/CheckCanTarget(atom/target_atom)
 	var/mob/living/selected_target = target_atom
-	if(level_current >= DOMINATE_GHOULIZE_LEVEL && (IS_GHOUL(selected_target) || selected_target.stat >= SOFT_CRIT))
+	if(level_current >= DOMINATE_GHOULIZE_LEVEL && IS_UNCONSCIOUS(selected_target)) // MAVERICK EDIT - Only a revival or conversion skips the Mesmerize checks, matching FireTargetedPower
 		if(selected_target?.mind && owner.Adjacent(selected_target))
 			return TRUE
 	. = ..()
@@ -120,6 +120,8 @@
 	else
 		owner.balloon_alert(owner, "attempting to ghoul.")
 	if(!do_after(user, 6 SECONDS, target, NONE, TRUE))
+		return FALSE
+	if(ghoulize_blocked(target)) // MAVERICK EDIT - Antimagic put on during the channel still stops it
 		return FALSE
 	if(!victim_has_blood(target))
 		return FALSE

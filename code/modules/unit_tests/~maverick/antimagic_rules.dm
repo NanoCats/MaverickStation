@@ -105,3 +105,55 @@
 	TEST_ASSERT(!knowledge.summon_ritual_mob(heretic, run_loc_floor_bottom_left, /mob/living/basic/heretic_summon/fire_shark), "An inhibited heretic summoned a monster")
 	TEST_ASSERT_EQUAL(length(GLOB.mob_living_list), mobs_before, "A summon was spawned for an inhibited heretic")
 	qdel(knowledge)
+
+/// A heretic collared during the ten second ghost poll loses the summon.
+/datum/unit_test/antimagic_heretic_summon_poll
+
+/datum/unit_test/antimagic_heretic_summon_poll/Run()
+	var/mob/living/carbon/human/consistent/heretic = allocate(/mob/living/carbon/human/consistent, run_loc_floor_bottom_left)
+	var/mob/living/basic/heretic_summon/fire_shark/shark = allocate(/mob/living/basic/heretic_summon/fire_shark, run_loc_floor_bottom_left)
+	var/datum/heretic_knowledge/knowledge = new /datum/heretic_knowledge/summon/fire_shark()
+	TEST_ASSERT(!knowledge.cancel_summon_if_inhibited(heretic, shark, run_loc_floor_bottom_left), "A free heretic lost the summon after the poll")
+	ADD_TRAIT(heretic, TRAIT_MANSUS_INHIBITION, "unit_test")
+	TEST_ASSERT(knowledge.cancel_summon_if_inhibited(heretic, shark, run_loc_floor_bottom_left), "A heretic collared during the poll kept the summon")
+	TEST_ASSERT_EQUAL(shark.alpha, 0, "The cancelled summon did not fade out")
+	qdel(knowledge)
+
+/// Dominate's revive and convert shortcut covers only unconscious targets, and antimagic stops it.
+/datum/unit_test/antimagic_dominate
+
+/datum/unit_test/antimagic_dominate/Run()
+	var/turf/start = run_loc_floor_bottom_left
+	var/turf/next = locate(start.x + 1, start.y, start.z)
+	var/mob/living/carbon/human/consistent/vampire = allocate(/mob/living/carbon/human/consistent, start)
+	vampire.mind_initialize()
+	var/datum/antagonist/bloodsucker/vampire_datum = vampire.mind.add_antag_datum(/datum/antagonist/bloodsucker)
+	var/datum/action/cooldown/bloodsucker/targeted/mesmerize/dominate/dominate = new
+	dominate.Grant(vampire)
+	dominate.level_current = 2 // DOMINATE_GHOULIZE_LEVEL, defined after the unit tests compile
+
+	var/mob/living/carbon/human/consistent/ghoul = allocate(/mob/living/carbon/human/consistent, next)
+	ghoul.mind_initialize()
+	var/datum/antagonist/ghoul/ghoul_datum = new
+	ghoul_datum.master = vampire_datum
+	ghoul.mind.add_antag_datum(ghoul_datum)
+	TEST_ASSERT(ghoul.mind.has_antag_datum(/datum/antagonist/ghoul), "Test ghoul is not a ghoul")
+	dominate.target_ref = null
+	TEST_ASSERT(dominate.CheckCanTarget(ghoul), "Dominate cannot target an adjacent conscious ghoul")
+	TEST_ASSERT_EQUAL(dominate.target_ref?.resolve(), ghoul, "A conscious ghoul skipped the Mesmerize checks and was not marked as the target")
+	ADD_TRAIT(ghoul, TRAIT_ANTIMAGIC, "unit_test")
+	TEST_ASSERT(!dominate.CheckCanTarget(ghoul), "Antimagic did not stop Dominate on an adjacent ghoul")
+
+	var/mob/living/carbon/human/consistent/sleeper = allocate(/mob/living/carbon/human/consistent, next)
+	sleeper.mind_initialize()
+	sleeper.Unconscious(1 MINUTES)
+	TEST_ASSERT(IS_UNCONSCIOUS(sleeper), "Test sleeper is awake")
+	TEST_ASSERT(dominate.CheckCanTarget(sleeper), "Dominate cannot pick an unconscious target to convert")
+	TEST_ASSERT(!dominate.ghoulize_blocked(sleeper), "An unprotected target blocked conversion")
+	ADD_TRAIT(sleeper, TRAIT_ANTIMAGIC, "unit_test")
+	TEST_ASSERT(!dominate.CheckCanTarget(sleeper), "Antimagic did not stop Dominate converting an unconscious target")
+	TEST_ASSERT(dominate.ghoulize_blocked(sleeper), "Antimagic put on during the channel did not stop conversion")
+
+	ghoul.mind.remove_antag_datum(/datum/antagonist/ghoul)
+	vampire.mind.remove_antag_datum(/datum/antagonist/bloodsucker)
+	qdel(dominate)

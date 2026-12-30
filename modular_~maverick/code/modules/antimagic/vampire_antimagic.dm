@@ -45,3 +45,20 @@
 		target_ref = null
 		owner.balloon_alert(owner, "[victim] resists!")
 		return FALSE
+
+/// Dominate (Bubberstation, modular_zubbers/.../powers/tremere/dominate.dm) skips the Mesmerize checks when it revives a
+/// ghoul or converts an unconscious target. Antimagic still stops that, both when the target is picked and once the
+/// six second channel ends, since a protective item can be put on in between.
+/datum/action/cooldown/bloodsucker/targeted/mesmerize/dominate/CheckCanTarget(atom/target_atom)
+	. = ..()
+	if(!.)
+		return
+	if(ghoulize_blocked(target_atom))
+		return FALSE
+
+/datum/action/cooldown/bloodsucker/targeted/mesmerize/dominate/proc/ghoulize_blocked(mob/living/target)
+	if(!istype(target) || !target.can_block_magic(MAGIC_RESISTANCE|MAGIC_RESISTANCE_MIND, charge_cost = 0))
+		return FALSE
+	target_ref = null
+	owner?.balloon_alert(owner, "[target] resists!")
+	return TRUE
