@@ -6,14 +6,14 @@
 /datum/unit_test/vampire_rack_evidence/Run()
 	var/turf/floor = run_loc_floor_bottom_left
 	var/obj/structure/bloodsucker/ghoulrack/real_rack = allocate(/obj/structure/bloodsucker/ghoulrack, floor)
-	real_rack.vampire_made = TRUE
+	real_rack.vampire_lair = TRUE
 	real_rack.deconstruct(FALSE)
 	TEST_ASSERT_EQUAL(count_scrap(floor), 1, "A smashed vampire rack did not leave exactly one sample")
 	TEST_ASSERT(locate(/obj/item/stack/sheet/iron) in floor, "A smashed vampire rack lost its ordinary salvage")
 	clear_scrap(floor)
 
 	var/obj/structure/bloodsucker/ghoulrack/tidy_rack = allocate(/obj/structure/bloodsucker/ghoulrack, floor)
-	tidy_rack.vampire_made = TRUE
+	tidy_rack.vampire_lair = TRUE
 	tidy_rack.deconstruct(TRUE)
 	TEST_ASSERT_EQUAL(count_scrap(floor), 0, "Taking a vampire rack apart with tools left a sample")
 
@@ -22,9 +22,36 @@
 	TEST_ASSERT_EQUAL(count_scrap(floor), 0, "A rack no vampire made left a sample")
 
 	var/obj/structure/bloodsucker/ghoulrack/deleted_rack = allocate(/obj/structure/bloodsucker/ghoulrack, floor)
-	deleted_rack.vampire_made = TRUE
+	deleted_rack.vampire_lair = TRUE
 	qdel(deleted_rack)
 	TEST_ASSERT_EQUAL(count_scrap(floor), 0, "Deleting a vampire rack left a sample")
+
+	// A lair with only a metal coffin still gives Security something to take to Science.
+	var/mob/living/carbon/human/consistent/vampire = allocate(/mob/living/carbon/human/consistent, floor)
+	vampire.mind_initialize()
+	vampire.mind.add_antag_datum(/datum/antagonist/bloodsucker)
+	var/obj/structure/closet/crate/coffin/metalcoffin/vampire_coffin = allocate(/obj/structure/closet/crate/coffin/metalcoffin, floor)
+	vampire_coffin.on_craft_completion(list(), null, vampire)
+	vampire_coffin.deconstruct(FALSE)
+	TEST_ASSERT_EQUAL(count_scrap(floor), 1, "A smashed vampire coffin did not leave exactly one sample")
+	TEST_ASSERT(locate(/obj/item/vampire_evidence/metal) in floor, "A metal coffin left a sample of the wrong material")
+	TEST_ASSERT(locate(/obj/item/stack/sheet/iron) in floor, "A smashed vampire coffin lost its ordinary salvage")
+	clear_scrap(floor)
+
+	var/obj/structure/closet/crate/coffin/plain_coffin = allocate(/obj/structure/closet/crate/coffin, floor)
+	plain_coffin.on_craft_completion(list(), null, null)
+	plain_coffin.deconstruct(FALSE)
+	TEST_ASSERT_EQUAL(count_scrap(floor), 0, "A coffin no vampire built or claimed left a sample")
+
+	var/obj/structure/closet/crate/coffin/metalcoffin/tidy_coffin = allocate(/obj/structure/closet/crate/coffin/metalcoffin, floor)
+	tidy_coffin.on_craft_completion(list(), null, vampire)
+	tidy_coffin.deconstruct(TRUE)
+	TEST_ASSERT_EQUAL(count_scrap(floor), 0, "Taking a vampire coffin apart with tools left a sample")
+
+	var/obj/structure/bloodsucker/candelabrum/candle = allocate(/obj/structure/bloodsucker/candelabrum, floor)
+	candle.bolt(vampire)
+	TEST_ASSERT(candle.vampire_lair, "A candelabrum a vampire secured was not marked")
+	vampire.mind.remove_antag_datum(/datum/antagonist/bloodsucker)
 
 /datum/unit_test/vampire_rack_evidence/proc/count_scrap(turf/floor)
 	. = 0
@@ -54,7 +81,7 @@
 
 	TEST_ASSERT(!web.research_node(node), "Points alone researched the UV node")
 
-	var/obj/item/vampire_evidence/scrap = allocate(/obj/item/vampire_evidence, run_loc_floor_bottom_left)
+	var/obj/item/vampire_evidence/scrap = allocate(/obj/item/vampire_evidence/metal, run_loc_floor_bottom_left)
 	TEST_ASSERT(experiment.perform_experiment_actions(null, scrap), "Scanning the sample did not count")
 	TEST_ASSERT(QDELETED(scrap), "The destructive scan did not use up the sample")
 	TEST_ASSERT(experiment.is_complete(), "One sample did not complete the scan")
