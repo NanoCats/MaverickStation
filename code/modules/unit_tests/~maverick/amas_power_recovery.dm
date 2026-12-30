@@ -74,7 +74,7 @@
 	panel.connect_to_network()
 	console.search_for_connected()
 	TEST_ASSERT(panel in console.connected_panels, "The test panel was not linked to its console.")
-	TEST_ASSERT(walkway in amas_solar_spine(console, walkway.z), "The cabled floor between console and panel did not count as the array's walkway.")
+	TEST_ASSERT(walkway in amas_solar_spine(console.powernet, walkway.z), "The cabled floor between console and panel did not count as the array's walkway.")
 
 	var/datum/amas_task/array_trip/upgrade_solars/upgrade = new(brain)
 	var/list/found = upgrade.next_work(console, walkway)
@@ -95,13 +95,13 @@
 	qdel(upgrade)
 
 	// A new panel goes on a free tile beside the walkway
-	var/list/site = amas_solar_build_site(console, walkway.z, walkway)
+	var/list/site = amas_solar_build_site(console.powernet, console, walkway.z, walkway)
 	TEST_ASSERT_NOTNULL(site, "The unit found nowhere beside the walkway for a new panel.")
 	TEST_ASSERT_EQUAL(site?[3], "panel", "The first thing to build was not a panel.")
 	TEST_ASSERT_EQUAL(site?[2], walkway, "The unit would not stand on the walkway to build.")
 	var/turf/new_spot = site[1]
 	var/datum/amas_task/array_trip/expand_solars/expand = new(brain)
-	expand.console_ref = WEAKREF(console)
+	expand.site_ref = WEAKREF(console)
 	expand.kind = "panel"
 	expand.work = new_spot
 	expand.target = new_spot
