@@ -477,3 +477,27 @@
 	TEST_ASSERT(spot && (get_dir(spot, aggressive) in GLOB.diagonals), "An assistant stands where an aggressive vine can grow into them.")
 	qdel(cut)
 	amas_test_defuse_vines(list(aggressive))
+
+/// A hardened or fireproof edge sends for weed killer, which kills them whatever they resist, and a toxic edge does not
+/datum/unit_test/amas_vine_weed_killer_order
+
+/datum/unit_test/amas_vine_weed_killer_order/Run()
+	var/turf/start = run_loc_floor_bottom_left
+	var/obj/structure/spacevine/hard = amas_test_mutated_vine(src, locate(start.x + 2, start.y + 2, start.z), /datum/spacevine_mutation/hardened)
+	var/obj/structure/spacevine/toxic = amas_test_mutated_vine(src, locate(start.x + 5, start.y + 2, start.z), /datum/spacevine_mutation/hardened)
+	for(var/datum/spacevine_mutation/toxicity/poison in GLOB.vine_mutations_list)
+		poison.add_mutation_to_vinepiece(toxic)
+	var/list/old_reports = SSamas.vine_reports.Copy()
+	SSamas.vine_reports = list(hard)
+	var/wants_for_hard = amas_vine_edge_wants_spray()
+	SSamas.vine_reports = list(toxic)
+	var/wants_for_toxic = amas_vine_edge_wants_spray()
+	SSamas.vine_reports = old_reports
+	TEST_ASSERT(wants_for_hard, "A hardened vine edge does not send for weed killer.")
+	TEST_ASSERT(!wants_for_toxic, "A toxic vine edge sends for weed killer, which does nothing to it.")
+	var/obj/item/reagent_containers/spray/plantbgone/sprayer = allocate(/obj/item/reagent_containers/spray/plantbgone, start)
+	// Only weed killer on the station counts, and some maps run tests off it
+	if(is_station_level(start.z))
+		TEST_ASSERT(SSamas.loose_weed_killer(), "Weed killer lying on the floor does not count as loose.")
+	qdel(sprayer)
+	amas_test_defuse_vines(list(hard, toxic))

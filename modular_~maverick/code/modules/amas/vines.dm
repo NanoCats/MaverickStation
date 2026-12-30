@@ -248,6 +248,28 @@
 		if(vine && amas_growth_has(vine, /datum/spacevine_mutation/aggressive_spread))
 			.++
 
+/// Whether the known vine edge is mostly hardened or fireproof and not toxic, so weed killer beats blades and welders there
+/proc/amas_vine_edge_wants_spray()
+	var/edge = 0
+	var/tough = 0
+	for(var/obj/structure/spacevine/growth in SSamas.vine_reports)
+		if(!amas_growth_on_edge(growth))
+			continue
+		edge++
+		if(!amas_growth_has(growth, /datum/spacevine_mutation/toxicity) && (amas_growth_has(growth, /datum/spacevine_mutation/hardened) || amas_growth_has(growth, /datum/spacevine_mutation/fire_proof)))
+			tough++
+		if(edge >= 30)
+			break
+	return edge && tough * 2 > edge
+
+/// Whether the crew already have weed killer to pick up or in hand on the station
+/datum/controller/subsystem/amas/proc/loose_weed_killer()
+	for(var/obj/item/reagent_containers/spray/sprayer in vine_tools)
+		// Sprays shut away in a locker are no help: the crew only pick up what lies about or is already in a hand
+		if(is_station_level(sprayer.z) && (isturf(sprayer.loc) || ismob(sprayer.loc)) && amas_weed_killer_left(sprayer))
+			return TRUE
+	return FALSE
+
 /// Whether a conductive vine sits on a bare cable, so a metal tool that hits it carries a shock, the way the vine checks it
 /proc/amas_vine_live(atom/growth)
 	var/obj/structure/spacevine/vine = growth

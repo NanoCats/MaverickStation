@@ -97,8 +97,27 @@
 		request_tools = prob(min(90, 35 + length(SSamas.vine_reports)))
 	return request_tools
 
+// Weed killer kills a vine whatever it is hardened or fireproof against, unless it is toxic
+/datum/supply_pack/service/amas_weed_killer
+	name = "Weed Killer Crate"
+	desc = "Three Plant-B-Gone sprays for invasive vines."
+	crate_name = "weed killer crate"
+	cost = CARGO_CRATE_VALUE * 2
+	contains = list(/obj/item/reagent_containers/spray/plantbgone = 3)
+
+/// Weed killer for vines our blades and welders do badly on, the way a crew that knows vines would send for it
+/datum/amas_acquisition/weed_killer
+	department = DEPARTMENT_SERVICE
+	pack_type = /datum/supply_pack/service/amas_weed_killer
+
+/datum/amas_acquisition/weed_killer/wanted()
+	if(length(SSamas.vine_reports) < 15 || SSamas.loose_weed_killer() || !..())
+		return FALSE
+	return amas_vine_edge_wants_spray()
+
 /datum/amas_globals/var/list/acquisition_types = list(
 	/datum/amas_acquisition/vine_tools,
+	/datum/amas_acquisition/weed_killer,
 	/datum/amas_acquisition/colony_kit,
 )
 
