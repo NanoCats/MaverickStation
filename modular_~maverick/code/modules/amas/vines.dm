@@ -865,13 +865,26 @@
 
 /datum/amas_task/sweep_vines/get_candidates()
 	var/list/spots = list()
-	// Known vines nobody could get to are worth a look from another side, as well as where vines were seen lately
-	var/list/places = SSamas.vine_spots.Copy()
+	// Look where the patch is growing: known vines at its edge and the newest sightings. Looking around every known vine
+	// kept the crew circling the middle of the patch while it grew out of sight (soak with a fixed outbreak: 135 known
+	// vines, none of them at the edge, and the patch passing 250).
+	var/list/places = list()
 	for(var/atom/growth as anything in SSamas.vine_reports)
-		if(length(places) >= AMAS_VINE_SPOTS_KEPT * 2)
+		if(length(places) >= 20)
 			break
-		if(isturf(growth.loc))
+		if(isturf(growth.loc) && amas_growth_on_edge(growth))
 			places |= growth.loc
+	var/seen_count = length(SSamas.vine_spots)
+	for(var/i in max(1, seen_count - 9) to seen_count)
+		if(i >= 1)
+			places |= SSamas.vine_spots[i]
+	// Nothing at the edge or seen lately: known vines nobody could get to are worth a look from another side
+	if(!length(places))
+		for(var/atom/growth as anything in SSamas.vine_reports)
+			if(length(places) >= AMAS_VINE_SPOTS_KEPT * 2)
+				break
+			if(isturf(growth.loc))
+				places |= growth.loc
 	for(var/turf/seen as anything in shuffle(places))
 		if(length(spots) >= 6)
 			break
