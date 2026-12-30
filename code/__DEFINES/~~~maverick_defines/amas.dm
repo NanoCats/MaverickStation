@@ -1233,3 +1233,5 @@
 
 /// How many tiles further a morgue outside medbay counts as, so the paramedic uses medbay's morgue unless it is far away
 #define AMAS_MORGUE_NOT_MEDICAL 60
+/// How close a creature that only bites may come before an officer with a working gun backs away from it while shooting
+#define AMAS_CULL_KEEP_AWAY 2

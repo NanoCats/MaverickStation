@@ -79,7 +79,8 @@
 /datum/amas_brain/proc/pull_back()
 	if(istype(current_task, /datum/amas_task/flee))
 		return
-	var/mob/living/threat = closest_hostile()
+	// A creature counts as much as a person. Snapshot 128 soaks: officers nearly broken by giant spiders stood their ground.
+	var/mob/living/threat = closest_hostile() || closest_dangerous_wildlife(loose_counts = TRUE)
 	if(isnull(threat))
 		return
 	var/datum/amas_task/flee/flee = new(src)

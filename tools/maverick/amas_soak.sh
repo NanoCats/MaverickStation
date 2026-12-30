@@ -13,7 +13,15 @@ if [ ! -f "_maps/$MAP.json" ]; then
 	exit 1
 fi
 bash tools/build/build.sh dm -DCBT -DUNIT_TESTS -DAMAS_SOAK -DAMAS_SOAK_MINUTES=$MINUTES
-bash tools/ci/run_server.sh "$MAP" || true
+# Run the map the way tools/ci/run_server.sh does, with one difference: the live server's config
+# (config/skyrat/skyrat_config.txt) turns off the decay subsystem's mob nests, and the CI config does not.
+# Without this, Delta soaks filled maintenance with nest spiders that a real round never has.
+tools/deploy.sh ci_test
+mkdir -p ci_test/config ci_test/data
+cp tools/ci/ci_config.txt ci_test/config/config.txt
+echo "SSDECAY_DISABLE_NESTS" >> ci_test/config/config.txt
+cp "_maps/$MAP.json" ci_test/data/next_map.json
+(cd ci_test && DreamDaemon tgstation.dmb -close -trusted -verbose -params "log-directory=ci") || true
 if [ ! -f ci_test/data/amas_soak.txt ]; then
 	echo "The soak round wrote no report. Check the server output above." >&2
 	exit 1

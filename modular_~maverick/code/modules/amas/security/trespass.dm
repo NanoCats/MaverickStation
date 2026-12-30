@@ -297,6 +297,9 @@
 			continue
 		if(SSamas.stars_on(person) >= 2 || amas_trespass_handled(person))
 			continue
+		// An officer does not order its own commander out of a room
+		if(amas_security_command(person))
+			continue
 		var/on_deck = !isnull(amas_flight_deck_under(person))
 		if((deck_only || weapons_free) && !on_deck)
 			continue
@@ -308,6 +311,15 @@
 		place_name = on_deck ? "the flight deck" : restricted_area.name
 		return TRUE
 	return FALSE
+
+/**
+ * Whether someone is above security in the chain of command, going by the ID they show, as a sechud reads it: the head of
+ * security or the captain. Snapshot 128: an officer told Aeri, its own head of security, to leave Engineering.
+ */
+/proc/amas_security_command(mob/living/person)
+	var/obj/item/card/id/card = person.get_idcard(hand_first = TRUE)
+	var/list/access = card?.GetAccess()
+	return (ACCESS_HOS in access) || (ACCESS_CAPTAIN in access)
 
 /// Keep unconscious patients and abandoned bodies out of the billing system.
 /proc/amas_can_answer_warning(mob/living/person)
@@ -476,5 +488,8 @@
 	INVOKE_ASYNC(best, TYPE_PROC_REF(/obj/machinery/door, open))
 	// Held open until they are through, so the way out does not shut in their face
 	new /datum/amas_door_hold(best, person)
-	best.say("Exit opened for [person.name]. Please leave [restricted_area.name].", forced = "AMAS trespass")
+	// The door names the officer who asked, as it does for anyone the core opens a door for. Snapshot 128: the line named
+	// the person being sent out, so it read as their own request.
+	best.say("Opening for [brain.body.name].", forced = "AMAS trespass")
 	brain.log_activity("Had the core open [best] so [person] could leave [restricted_area.name].")
+	log_game("AMAS: [key_name(brain.body)] had the core open [best] at [AREACOORD(best)] for [key_name(person)] to leave by.")

@@ -498,6 +498,11 @@
 	. = ..()
 	if(QDELETED(body) || QDELETED(offender) || emag_master_ref || world.time < next_backup_call)
 		return
+	// A creature mauling an officer calls for backup too. Snapshot 128 soaks: giant spiders took officers one at a time.
+	if(amas_is_creature(offender))
+		if(offender.stat != DEAD && amas_is_dangerous_wildlife(offender, loose_counts = TRUE))
+			call_backup(offender)
+		return
 	if(!is_hostile_to(offender) && SSamas.stars_on(offender) < 2)
 		return
 	call_backup(offender)

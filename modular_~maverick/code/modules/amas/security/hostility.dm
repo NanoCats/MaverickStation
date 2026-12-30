@@ -644,12 +644,20 @@
 /datum/amas_task/cull_wildlife/act_from_range(mob/living/worker)
 	var/datum/amas_brain/security/officer = brain
 	var/mob/living/creature = target
-	if(get_dist(worker, creature) <= 1 || !(creature in view(AMAS_WITNESS_RANGE, worker)))
+	if(!(creature in view(AMAS_WITNESS_RANGE, worker)))
 		return FALSE
 	// A bee darts off the tile before the shot lands. Soak 5: a security cyborg emptied its cell twice at bees in
 	// Mech Bay and never hit one. Close in and swat it instead.
 	if(amas_is_swarm_pest(creature))
 		return FALSE
+	// Right beside us: back off from a biter if we can and shoot as we go, else fight it where we stand
+	if(get_dist(worker, creature) <= 1)
+		var/obj/item/gun/close_gun = officer.get_gun(TRUE)
+		if(!close_gun?.can_shoot() || amas_has_ranged_attack(creature) || !officer.back_away_from(creature))
+			return FALSE
+		if(officer.shoot_at(creature, TRUE))
+			attacks++
+		return TRUE
 	// A glass door allows sight. Save the attack budget until the shot can reach the animal.
 	for(var/turf/spot as anything in get_line(worker, creature))
 		for(var/obj/machinery/door/door in spot)
@@ -658,9 +666,20 @@
 	// Webs catch most shots. Close in and use the baton instead.
 	if(amas_webs_on_shot(worker, creature))
 		return FALSE
+	var/obj/item/gun/gun = officer.get_gun(TRUE)
+	var/keeps_distance = gun?.can_shoot() && !amas_has_ranged_attack(creature) && amas_clear_shot(worker, creature)
 	if(officer.shoot_at(creature, TRUE))
 		attacks++
-	return FALSE
+	if(!keeps_distance)
+		return FALSE
+	// Something that only bites gets shot from where we stand, and backed away from once it comes close, rather than
+	// walked up to. Snapshot 128 soaks: officers closed in on giant spiders and went from full health to broken in nine
+	// seconds of their bites.
+	if(get_dist(worker, creature) <= AMAS_CULL_KEEP_AWAY)
+		officer.back_away_from(creature)
+	else
+		officer.stop_moving()
+	return TRUE
 
 /**
  * Whether spider webs lie on the line of a shot, the target's own tile included. A web stops most bullets and beams
@@ -785,3 +804,22 @@
 
 /datum/amas_task/retrieve_item/describe()
 	return "grabbing [target] off the floor"
+
+/**
+ * Backs away from a creature for a moment, to keep it out of biting range while we shoot. Only onto a safe floor tile
+ * that takes us further from it. Returns TRUE if we started backing away.
+ */
+/datum/amas_brain/proc/back_away_from(mob/living/creature)
+	if(body.buckled || body.pulledby || body.stat != STABLE || HAS_TRAIT(body, TRAIT_IMMOBILIZED))
+		return FALSE
+	var/turf/here = get_turf(body)
+	var/turf/away = get_step_away(body, creature)
+	if(isnull(away) || away == here || away.density || isspaceturf(away) || isgroundlessturf(away) || !amas_turf_is_safe(away, body))
+		return FALSE
+	if(locate(/mob/living) in away)
+		return FALSE
+	if(here.LinkBlockedWithAccess(away, new /datum/can_pass_info(body, get_path_access())))
+		return FALSE
+	stop_moving()
+	GLOB.move_manager.move_away(body, creature, AMAS_CULL_KEEP_AWAY + 2, max(body.cached_multiplicative_slowdown, 1), 1 SECONDS)
+	return TRUE

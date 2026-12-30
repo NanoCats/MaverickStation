@@ -196,3 +196,49 @@
 	TEST_ASSERT(!brain.is_reachable(third), "A new target in the fenced-off corner still counted as reachable.")
 	var/obj/item/trash/candy/open_floor = allocate(/obj/item/trash/candy, tile(1, 1))
 	TEST_ASSERT(brain.is_reachable(open_floor), "A target in the open part of the room stopped counting as reachable.")
+
+/// An officer with a working gun shoots a creature that only bites from where it stands, backs away once it is close, and calls backup when bitten
+/datum/unit_test/amas_snap128/officer_keeps_distance
+
+/datum/unit_test/amas_snap128/officer_keeps_distance/Run()
+	var/datum/job/officer_job = SSjob.get_job_type(/datum/job/security_officer)
+	var/mob/living/carbon/human/officer = create_amas_automaton(tile(0, 2), officer_job)
+	allocated += officer
+	var/datum/amas_brain/security/brain = new /datum/amas_brain/security(officer, tile(0, 2), null, officer_job)
+	brain.paused = TRUE
+	var/mob/living/basic/spider/giant/spider = allocate(/mob/living/basic/spider/giant, tile(4, 2))
+	spider.ai_controller?.set_ai_status(AI_STATUS_OFF)
+	var/obj/item/gun/gun = brain.get_gun(TRUE)
+	TEST_ASSERT(gun?.can_shoot(), "The officer has no loaded gun to test with.")
+	var/datum/amas_task/cull_wildlife/cull = new(brain)
+	cull.set_creature(spider)
+	brain.current_task = cull
+	TEST_ASSERT(cull.act_from_range(officer), "An officer with a clear shot at a giant spider walked up to it instead of shooting from where it stood.")
+	TEST_ASSERT_EQUAL(get_turf(officer), tile(0, 2), "The officer moved toward a giant spider it could shoot from where it stood.")
+	// It closes in: the officer backs away
+	spider.forceMove(tile(1, 2))
+	officer.forceMove(tile(2, 2))
+	TEST_ASSERT(cull.act_from_range(officer), "An officer with a giant spider beside it did not keep shooting and back away.")
+	sleep(1 SECONDS)
+	TEST_ASSERT(get_dist(officer, spider) > 1, "The officer stayed in reach of the giant spider's bite.")
+	brain.current_task = null
+	qdel(cull)
+	// Bitten: backup is called, as for a person who attacks an officer
+	brain.next_backup_call = 0
+	brain.handle_attack(spider, NONE)
+	TEST_ASSERT(brain.next_backup_call > world.time, "An officer bitten by a giant spider did not call for backup.")
+
+/// A nearly broken officer pulls back from a creature, not only from a person
+/datum/unit_test/amas_snap128/pull_back_from_creature
+
+/datum/unit_test/amas_snap128/pull_back_from_creature/Run()
+	var/datum/job/officer_job = SSjob.get_job_type(/datum/job/security_officer)
+	var/mob/living/carbon/human/officer = create_amas_automaton(tile(0, 2), officer_job)
+	allocated += officer
+	var/datum/amas_brain/security/brain = new /datum/amas_brain/security(officer, tile(0, 2), null, officer_job)
+	brain.paused = TRUE
+	var/mob/living/basic/spider/giant/spider = allocate(/mob/living/basic/spider/giant, tile(3, 2))
+	spider.ai_controller?.set_ai_status(AI_STATUS_OFF)
+	TEST_ASSERT(amas_is_dangerous_wildlife(spider, loose_counts = TRUE), "A giant spider loose on the station did not count as dangerous.")
+	brain.pull_back()
+	TEST_ASSERT(istype(brain.current_task, /datum/amas_task/flee), "A nearly broken officer did not pull back from a giant spider.")
