@@ -4,7 +4,8 @@
  * Each key holds a list of lines. A key can have variants: "key_borg" for cyborg bodies, and "key_<department>"
  * (lower case, like "key_science") for one department's people. amas_line() picks the most specific pool there is.
  * Lines can carry placeholders, filled in by the caller: %CALLOUT% and %callout% (a threat's callout, loud or plain),
- * %PLACE% and %place% (an area name, loud or plain), %AREA% (a restricted area's name).
+ * %a_callout% and %A_callout% (the callout with "a" or "an" in front), %PLACE% and %place% (an area name, loud or plain),
+ * %AREA% (a restricted area's name).
  */
 /datum/amas_globals/var/list/lines = list(
 	// Hit once by someone who is probably not trying
@@ -81,13 +82,14 @@
 	),
 	// Under fire from a nukie or the like
 	"threat_attack" = list(
-		"OH GOD, %CALLOUT%! %PLACE%!", "%CALLOUT% IN %PLACE%! HELP!", "%CALLOUT%! %CALLOUT% IN %PLACE%!",
-		"I'M HIT! %CALLOUT% IN %PLACE%!", "HELP! %CALLOUT%! %PLACE%!", "SOMEBODY! %CALLOUT% IN %PLACE%!",
-		"THEY'RE SHOOTING AT ME! %PLACE%!",
+		"Help! %Callout% in %place%!", "I'm hit! %Callout%, %place%!", "They're shooting at me! %place%!",
+		"Get it off me! %Callout%! %place%!", "Somebody help! %A_callout%'s on me in %place%!",
+		"%Callout%! %place%! I need help!", "Oh god, %a_callout%! %place%!", "I'm getting killed here! %place%!",
+		"HELP! %place%!",
 	),
 	"threat_attack_borg" = list(
-		"Under fire from %callout%. %place%.", "Hostile %callout% engaging this unit in %place%.",
-		"Taking damage from %callout%. Location: %place%.", "Mayday. %callout% in %place%.",
+		"Under fire from %a_callout%. %place%.", "Hostile %callout% engaging this unit in %place%.",
+		"Taking damage from %a_callout%. Location: %place%.", "Mayday. %Callout% in %place%.",
 	),
 	// Saw someone commit a crime
 	"witness" = list(
@@ -112,8 +114,10 @@
 	),
 	// Saw a nukie or the like
 	"threat_spot" = list(
-		"%Callout%! Security!", "Oh no, it's a %callout%!", "%CALLOUT%! %CALLOUT%!", "Is that a %callout%?! SECURITY!",
-		"RUN! %CALLOUT%!", "Holy... %callout%! Get security!", "We've got a %callout%! Everybody out!",
+		"%Callout%! Security!", "Oh no. That's %a_callout%!", "We've got hostiles!", "Run! %Callout%!",
+		"Hostile! Hostile!", "Get security, it's %a_callout%!", "Everybody out, there's %a_callout%!",
+		"Is that %a_callout%? Security!", "Bad guy! Bad guy!", "Uh. Security? SECURITY!", "Oh, that's not good.",
+		"Heads up, %a_callout%!",
 	),
 	"threat_spot_borg" = list(
 		"Hostile identified: %callout%. Alerting security.", "Threat detected. Notifying security.",
@@ -348,71 +352,150 @@
 		"Are you insane?! Security!", "Oh hell no. Security!", "Yeah, I'm calling that in, asshole.",
 	),
 	"threat_spot_rough" = list(
-		"OH SHIT! %CALLOUT%!", "Oh fuck, oh fuck! %CALLOUT%!", "Holy shit, that's a %callout%! SECURITY!",
-		"Nope. Nope nope nope. %CALLOUT%!", "Are you fucking kidding me?! %CALLOUT%!",
+		"OH SHIT, %CALLOUT%!", "Fuck! %Callout%!", "Oh hell no. %Callout%!", "Holy shit, that's %a_callout%!",
+		"Are you fucking kidding me? %Callout%!", "Shit shit shit, hostiles!", "Oh, we're fucked.",
+		"Goddamn it, %a_callout%!", "Nope. Nope nope nope. %Callout%!",
 	),
 	"threat_attack_rough" = list(
-		"FUCK! %CALLOUT% IN %PLACE%!", "SHIT, I'M HIT! %CALLOUT%! %PLACE%!", "GET THIS %CALLOUT% OFF ME! %PLACE%!",
-		"OH GOD DAMN IT! %CALLOUT% IN %PLACE%!",
+		"FUCK! %Callout% in %place%!", "Shit, I'm hit! %Callout%, %place%!",
+		"Get this fucking %callout% off me! %place%!", "God damn it! %Callout% in %place%!",
+		"I'm getting fucked up here! %place%!",
 	),
 	"halt_rough" = list(
 		"Freeze, asshole!", "Don't you fucking move!", "On the ground, now, dirtbag!", "Stop running, damn it!",
 	),
 	// Threat sightings in plain words: these mix in with the general threat lines
 	"threat_spot_nukie" = list(
-		"OH SHIT, IT'S THE FUCKING SYNDICATE!!", "NUCLEAR OPERATIVES! EVERYBODY RUN!", "Red suits! The Syndicate is here!",
-		"Is that... oh no. OH NO. NUKIES!", "Somebody grab the disk! NUKIES!", "Syndicate boarders! Get to cover!",
+		"OH SHIT, NUKIE!", "It's the motherfucking Syndicate!", "We've got hostiles!", "Red suits! Red suits!",
+		"Nukies! Get to cover!", "Somebody grab the disk!", "Syndicate boarders!", "Ops! We've got ops!",
+		"That's a nuke op. Run!",
 	),
 	"threat_attack_nukie" = list(
-		"THE SYNDICATE'S SHOOTING AT ME! %PLACE%!", "NUKIES! THEY'RE IN %PLACE%! THEY'RE KILLING US!",
-		"RED SUITS IN %PLACE%! I'M HIT!", "SYNDICATE OPERATIVES! %PLACE%! HELP!",
+		"The Syndicate's shooting at me! %place%!", "Nukies in %place%! They're killing us!",
+		"Red suits in %place%! I'm hit!", "Nuke ops! %place%! Help!", "OH SHIT, NUKIES! %place%!",
 	),
 	"threat_spot_syndie" = list(
-		"Is that a Syndicate agent?!", "That's Syndicate gear! Security!", "Oh hell, that's a traitor! Security!",
-		"Syndie! Syndie! Security!", "Security, there's a Syndicate agent here!",
+		"Is that a Syndicate agent?", "That's Syndicate gear! Security!", "Oh hell, that's a traitor! Security!",
+		"Syndie! Syndie! Security!", "Traitor! Somebody stop them!",
 	),
 	"threat_attack_syndie" = list(
-		"SYNDICATE AGENT IN %PLACE%! THEY'RE ATTACKING!", "TRAITOR IN %PLACE%! I'M HIT!", "SYNDIE! %PLACE%! HELP ME!",
+		"Syndicate agent in %place%! They're attacking!", "Traitor in %place%! I'm hit!",
+		"Syndie! %place%! Help me!",
 	),
 	"threat_spot_wizard" = list(
-		"Is that a WIZARD?!", "Oh no, a Space Wizard! Run!", "Wizard! Duck the fireballs!",
-		"Robes and a beard... WIZARD! Security!", "Magic guy! There's a magic guy!",
+		"Is that a wizard?", "Oh no, a space wizard! Run!", "Wizard! Duck the fireballs!",
+		"Robes and a beard. WIZARD!", "Magic guy! There's a magic guy!",
 	),
 	"threat_attack_wizard" = list(
-		"THE WIZARD'S CASTING AT ME! %PLACE%!", "WIZARD IN %PLACE%! IT'S MAGIC! HELP!", "I'M ON FIRE! WIZARD! %PLACE%!",
+		"The wizard's casting at me! %place%!", "Wizard in %place%! Help!", "I'm on fire! Wizard! %place%!",
 	),
 	"threat_spot_ninja" = list(
-		"NINJA! There's a ninja!", "Was that a ninja?!", "Space ninja! Watch the shadows!", "Oh hell, a ninja! Security!",
+		"Ninja! There's a ninja!", "Was that a ninja?", "Space ninja! Watch the shadows!",
+		"Oh hell, a ninja! Security!",
 	),
 	"threat_attack_ninja" = list(
-		"NINJA IN %PLACE%! IT'S CUTTING ME UP!", "I CAN'T SEE IT! NINJA! %PLACE%!", "SWORD! NINJA! %PLACE%! HELP!",
+		"Ninja in %place%! It's cutting me up!", "I can't see it! Ninja! %place%!", "Sword! Ninja! %place%! Help!",
 	),
 	"threat_spot_changeling" = list(
-		"What the hell is that arm?! CHANGELING!", "That's not human! Changeling!", "Oh god, it's a changeling! Security!",
-		"Its arm turned into a blade! CHANGELING!",
+		"What the hell is that arm? CHANGELING!", "That's not human! Changeling!",
+		"Oh god, it's a changeling! Security!", "Its arm turned into a blade!",
 	),
 	"threat_attack_changeling" = list(
-		"CHANGELING IN %PLACE%! IT'S GOT A BLADE!", "IT'S NOT HUMAN! %PLACE%! HELP!", "THE CHANGELING'S ON ME! %PLACE%!",
+		"Changeling in %place%! It's got a blade!", "It's not human! %place%! Help!",
+		"The changeling's on me! %place%!",
 	),
 	"threat_spot_nightmare" = list(
-		"Something in the dark! It's eating the lights!", "Its arm is a blade made of shadow! NIGHTMARE!",
-		"The lights just went out... there's something there!", "Nightmare! Get the lights back on!",
+		"Something's eating the lights!", "Its arm is made of shadow!", "Lights just went out. Something's there!",
+		"Nightmare! Get the lights back on!",
 	),
 	"threat_attack_nightmare" = list(
-		"NIGHTMARE IN %PLACE%! I CAN'T SEE IT!", "IT CAME OUT OF THE DARK! %PLACE%! HELP!", "THE SHADOW THING'S ON ME! %PLACE%!",
+		"Nightmare in %place%! I can't see it!", "It came out of the dark! %place%! Help!",
+		"The shadow thing's on me! %place%!",
 	),
 	"threat_spot_cultist" = list(
-		"Cultist! Red robes, glowing sword!", "Blood cult! Somebody get the chaplain!", "Cultist! Security! Chaplain!",
-		"Oh no, the blood cult's here!",
+		"Cultist! Red robes, glowing sword!", "Blood cult! Somebody get the chaplain!",
+		"Cultist! Security! Chaplain!", "Oh no, the blood cult's here!",
 	),
 	"threat_attack_cultist" = list(
-		"CULTIST IN %PLACE%! GET THE CHAPLAIN!", "BLOOD CULT! %PLACE%! THEY'RE ATTACKING!",
+		"Cultist in %place%! Get the chaplain!", "Blood cult! %place%! They're attacking!",
 	),
 	"threat_spot_voidwalker" = list(
-		"Something's in the windows! VOIDWALKER!", "Voidwalker! Stay away from the glass!", "Is that... out in space? VOIDWALKER!",
+		"Something's in the windows! Voidwalker!", "Voidwalker! Stay away from the glass!",
+		"Something's out in space. Voidwalker!",
 	),
 	"threat_attack_voidwalker" = list(
-		"VOIDWALKER IN %PLACE%! IT CAME THROUGH THE GLASS!", "IT'S DRAGGING ME! VOIDWALKER! %PLACE%!",
+		"Voidwalker in %place%! It came through the glass!", "It's dragging me! Voidwalker! %place%!",
+	),
+	"threat_spot_heretic" = list(
+		"Heretic! Watch the weird runes!", "Is that guy reading a living book? Heretic!",
+		"Heretic! Don't let them touch you!",
+	),
+	"threat_attack_heretic" = list(
+		"Heretic in %place%! I'm hit!", "The heretic's on me! %place%!",
+	),
+	"threat_spot_abductor" = list(
+		"Aliens! Actual aliens!", "Grey guys! Abductors!", "Abductor! Don't let them take you!",
+	),
+	"threat_attack_abductor" = list(
+		"Abductors in %place%! They're grabbing people!", "Alien's got me! %place%!",
+	),
+	// Calling a threat in on the radio. Officers use the security pool, everyone else this one.
+	"threat_radio" = list(
+		"%Callout% in %place%!", "%A_callout% in %place%! Security!", "Security, %a_callout% in %place%!",
+		"Hostiles in %place%!", "We've got %a_callout% in %place%, send help!",
+		"Security to %place%, there's %a_callout%!", "Help! %Callout% in %place%!",
+		"Anyone near %place%? %Callout%!", "Heads up, %a_callout% in %place%!",
+	),
+	"threat_radio_security" = list(
+		"Contact, %callout%, %place%.", "Confirmed contact. %Callout% in %place%.", "Eyes on %a_callout%, %place%.",
+		"Hostile in %place%. %Callout%.", "%Callout% spotted in %place%, moving in.",
+		"Positive contact, %place%. %Callout%.", "Tango in %place%. %Callout%.",
+		"Got %a_callout% in %place%. Need backup.",
+	),
+	"threat_radio_borg" = list(
+		"Alert: %callout% detected in %place%.", "Hostile %callout% sighted in %place%.",
+		"Security alert. %Callout% in %place%.",
+	),
+	"threat_radio_rough" = list(
+		"%Callout% in fucking %place%!", "Shit, %a_callout% in %place%! Get down here!",
+		"Security, get your asses to %place%! %Callout%!", "Holy shit, %a_callout% in %place%!",
+	),
+	"threat_radio_nukie" = list(
+		"There's a dude in a bloodred at %place%!", "Nukies in %place%!", "Red suits in %place%!",
+		"It's the Syndicate! They're in %place%!", "Nuke ops in %place%! Guard the disk!",
+	),
+	"threat_radio_syndie" = list(
+		"Traitor in %place%!", "Syndie in %place%! Security!", "Someone in Syndicate gear in %place%!",
+	),
+	"threat_radio_wizard" = list(
+		"Wizard in %place%!", "There's a guy in a dress throwing fireballs in %place%!",
+	),
+	"threat_radio_ninja" = list(
+		"Ninja in %place%! Watch the shadows!", "Something with a sword in %place%! Ninja!",
+	),
+	"threat_radio_changeling" = list(
+		"Changeling in %place%! It's got a blade arm!", "Something not human in %place%!",
+	),
+	"threat_radio_nightmare" = list(
+		"Something's eating the lights in %place%!", "Nightmare in %place%! Bring a flashlight!",
+	),
+	"threat_radio_cultist" = list(
+		"Blood cult in %place%! Get the chaplain!", "Cultists in %place%!",
+	),
+	"threat_radio_voidwalker" = list(
+		"Voidwalker at the windows in %place%!", "Something in the glass at %place%!",
+	),
+	"threat_radio_heretic" = list(
+		"Heretic in %place%!", "Weird runes and a creepy guy in %place%! Heretic!",
+	),
+	"threat_radio_abductor" = list(
+		"Aliens in %place%!", "Abductors in %place%! They're taking people!",
+	),
+	// The warden, catching a threat on the cameras
+	"threat_camera" = list(
+		"%Callout% on camera in %place%!", "Cameras have %a_callout% in %place%.",
+		"Eyes on %a_callout% in %place%, on camera.", "I've got %a_callout% on the cameras, %place%.",
+		"%Callout% on camera. %place%. Move in.",
 	),
 	// MaxTac, target left the level
 	"stand_down_offlevel" = list(
@@ -530,7 +613,7 @@
 /// Fills a line's placeholders, given as placeholder to text
 /proc/amas_fill_line(line, list/fill)
 	for(var/placeholder in fill)
-		line = replacetext(line, placeholder, fill[placeholder])
+		line = replacetextEx(line, placeholder, fill[placeholder])
 	return line
 
 /// The fill list for a threat callout and a place
@@ -540,6 +623,9 @@
 		fill["%CALLOUT%"] = uppertext(callout)
 		fill["%Callout%"] = capitalize(LOWER_TEXT(callout))
 		fill["%callout%"] = LOWER_TEXT(callout)
+		var/with_article = "[findtext("aeiou", copytext(fill["%callout%"], 1, 2)) ? "an" : "a"] [fill["%callout%"]]"
+		fill["%a_callout%"] = with_article
+		fill["%A_callout%"] = capitalize(with_article)
 	if(place)
 		fill["%PLACE%"] = uppertext(place)
 		fill["%place%"] = place
