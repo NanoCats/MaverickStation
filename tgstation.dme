@@ -597,6 +597,7 @@
 #include "code\__DEFINES\~~~maverick_defines\manufacturer_strings.dm"
 #include "code\__DEFINES\~~~maverick_defines\mulebot.dm"
 #include "code\__DEFINES\~~~maverick_defines\object_tf.dm"
+#include "code\__DEFINES\~~~maverick_defines\vending.dm"
 #include "code\__DEFINES\~~~maverick_defines\smart_reactive.dm"
 #include "code\__DEFINES\~~~maverick_defines\version.dm"
 #include "code\__DEFINES\~~~maverick_defines\warrants.dm"
@@ -11111,5 +11112,6 @@
 #include "modular_~maverick\code\modules\trappiste_gunsets\trappiste_gags.dm"
 #include "modular_~maverick\code\modules\trappiste_gunsets\trappiste_gunsets.dm"
 #include "modular_~maverick\code\modules\vending\access_vendor_colors.dm"
+#include "modular_~maverick\code\modules\vending\emag_deals.dm"
 #include "modular_~maverick\code\modules\vending\robo_wardrobe_mech_suit.dm"
 // END_INCLUDE
