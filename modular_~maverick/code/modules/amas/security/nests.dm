@@ -94,7 +94,7 @@
 	return TRUE
 
 /datum/amas_task/clear_nest/on_end(mob/living/worker)
-	if(QDELETED(target) && worker)
+	if(QDELETED(target) && !QDELETED(worker)) // a unit deleted mid-task says nothing
 		brain.log_activity("Cleared the nest.")
 		SSamas.dispatch_radio(worker, brain.amas_line("nest_cleared", list("%place%" = get_area_name(worker, TRUE))), RADIO_CHANNEL_SECURITY)
 
