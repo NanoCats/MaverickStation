@@ -403,6 +403,11 @@
 				if(is_station_level(vine.z))
 					first = vine
 					break
+#ifdef AMAS_SOAK_VINE_FROZEN
+			// No new mutations as the vines spread, so two soaks with the same mutations face the same vines
+			if(first?.master)
+				first.master.mutativeness = 0
+#endif
 			return "vine outbreak at [first ? AREACOORD(first) : "nowhere"]"
 		if("lights")
 			var/broken = 0

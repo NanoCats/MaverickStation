@@ -5,6 +5,8 @@
 # Vine comparisons: -DAMAS_SOAK_VINE_FIXED starts the same plain outbreak every run, -DAMAS_SOAK_VINE_PLAYER adds a stand-in
 # player who cuts vines (one every 2 seconds, or -DAMAS_SOAK_VINE_PLAYER_PACE=60 for every 6), and
 # -DAMAS_SOAK_VINE_PLAYER_ALONE keeps the crew from hearing about its cuts. -DAMAS_SOAK_QUIET halts the storyteller for the soak.
+# -DAMAS_SOAK_VINE_MUTATION=/datum/spacevine_mutation/thorns,/datum/spacevine_mutation/hardened starts the vines with those
+# mutations, and -DAMAS_SOAK_VINE_FROZEN stops new ones as they spread, so paired soaks face the same vines.
 # Builds with -DAMAS_SOAK (which also needs -DUNIT_TESTS), runs the map, and leaves the report in data/amas_soak.txt.
 # The soak test is the only one that runs in that build. See code/modules/unit_tests/~maverick/amas_soak.dm.
 set -euo pipefail
