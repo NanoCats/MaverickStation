@@ -561,8 +561,8 @@
 	var/obj/item/tool = brain.vine_tool_for(growth, kit || brain.vine_kit())
 	if(isnull(tool))
 		return FALSE
-	// Crew do not path through vines, so a blade or a welder can only work the edge of a patch. Going for one deep
-	// inside it only ends in a failed route. The first soak with this code: 82 of those in 14 minutes.
+	// A blade or a welder works the edge of a patch. Going for one deep inside it ended in a failed route (the first soak
+	// with this code: 82 of those in 14 minutes). Vines in the way to the edge now get cut on the walk there.
 	return amas_vine_tool_is_ranged(tool) || amas_growth_on_edge(growth)
 
 /// Flower buds hatch man-eating plants, so they go first
@@ -711,6 +711,20 @@
 	brain.stop_moving()
 	note_attempt()
 	return TRUE
+
+/// Whether we can hack through this vine on the way to our target, close up with a blade or a welder
+/datum/amas_task/cut_vines/proc/can_cut_through(obj/structure/spacevine/vine)
+	if(keep_clear_of(vine))
+		return FALSE
+	var/obj/item/tool = brain.vine_tool_for(vine, kit || brain.vine_kit())
+	return tool && !amas_vine_tool_is_ranged(tool)
+
+/// A vine stands in our way: cut it from where we stand, then carry on
+/datum/amas_task/cut_vines/proc/cut_into(obj/structure/spacevine/vine)
+	target = vine
+	attempts = 0
+	safe_spot = get_turf(brain.body)
+	safe_spot_for = vine
 
 /// Some growths need more than one hit. Leave resistant ones for another crew member.
 /datum/amas_task/cut_vines/proc/note_attempt()

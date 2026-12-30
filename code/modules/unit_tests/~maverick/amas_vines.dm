@@ -220,3 +220,37 @@
 	TEST_ASSERT(welder in assistant.vine_kit(), "A fresh welder does not count as something to cut vines with.")
 	SSamas.vine_reports = old_reports
 	qdel(assistant)
+
+/// A unit out cutting vines with a blade plans its route through vines it can cut, and cuts the one in its way
+/datum/unit_test/amas_vine_cut_through
+
+/datum/unit_test/amas_vine_cut_through/Run()
+	var/turf/start = run_loc_floor_bottom_left
+	var/datum/amas_brain/janitor/cleaner = amas_test_responder(start, /datum/job/janitor, /datum/amas_brain/janitor)
+	allocated += cleaner.body
+	var/obj/item/scythe/blade = allocate(/obj/item/scythe)
+	cleaner.body.put_in_hands(blade)
+	var/obj/structure/spacevine/in_the_way = allocate(/obj/structure/spacevine, locate(start.x + 1, start.y, start.z))
+	var/obj/structure/spacevine/beyond = allocate(/obj/structure/spacevine, locate(start.x + 3, start.y, start.z))
+	var/obj/structure/spacevine/boom = amas_test_mutated_vine(src, locate(start.x + 6, start.y + 3, start.z), /datum/spacevine_mutation/explosive)
+	var/datum/can_pass_info/pass = new(cleaner.body, cleaner.get_path_access())
+
+	TEST_ASSERT(!in_the_way.CanAStarPass(EAST, pass), "A unit with no vine work plans its route through vines.")
+
+	var/datum/amas_task/cut_vines/cut = new(cleaner)
+	cut.kit = cleaner.vine_kit()
+	cut.target = beyond
+	cleaner.current_task = cut
+	TEST_ASSERT(in_the_way.CanAStarPass(EAST, pass), "A unit cutting vines with a scythe cannot plan through a vine it can cut.")
+	TEST_ASSERT(!boom.CanAStarPass(NORTH, pass), "A unit cutting vines plans its route through an explosive vine.")
+
+	TEST_ASSERT(cleaner.avoid_live_vines(cleaner.body, get_turf(in_the_way)) & COMPONENT_MOVABLE_BLOCK_PRE_MOVE, "A unit walked onto a vine.")
+	TEST_ASSERT_EQUAL(cut.target, in_the_way, "A unit cutting vines does not cut the vine in its way.")
+	TEST_ASSERT_EQUAL(cut.interaction_spot(in_the_way), start, "A unit does not cut the vine in its way from where it stands.")
+	cut.target = beyond
+	cleaner.avoid_live_vines(cleaner.body, get_turf(boom))
+	TEST_ASSERT_EQUAL(cut.target, beyond, "A unit swings a blade at an explosive vine in its way.")
+
+	cleaner.current_task = null
+	qdel(cut)
+	amas_test_defuse_vines(list(boom))
