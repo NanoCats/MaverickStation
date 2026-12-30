@@ -507,7 +507,7 @@ ADMIN_VERB(boss_rush, R_SPAWN, "Boss Rush", "Debug mode for NPC antagonists: dep
 				picked_names |= choice[1]
 	if(!length(picked_names))
 		return
-	var/new_placement = tgui_alert(user, "Where do they land? Hallways put them in plain sight. Their usual way in is the same as a real round (maintenance, space, a meteor, the wizard den). Fleshmind always comes where its own event puts it..", "Boss Rush", list(BOSS_RUSH_PLACE_HALLWAYS, BOSS_RUSH_PLACE_USUAL, BOSS_RUSH_PLACE_HERE))
+	var/new_placement = tgui_alert(user, "Where do they land? Hallways put them in plain sight. Their usual way in is the same as a real round (maintenance, space, a meteor, the wizard den). Fleshmind always comes where its own event puts it.", "Boss Rush", list(BOSS_RUSH_PLACE_HALLWAYS, BOSS_RUSH_PLACE_USUAL, BOSS_RUSH_PLACE_HERE))
 	if(!new_placement)
 		return
 	var/list/picked = list()
