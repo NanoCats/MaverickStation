@@ -242,3 +242,15 @@
 	TEST_ASSERT(amas_is_dangerous_wildlife(spider, loose_counts = TRUE), "A giant spider loose on the station did not count as dangerous.")
 	brain.pull_back()
 	TEST_ASSERT(istype(brain.current_task, /datum/amas_task/flee), "A nearly broken officer did not pull back from a giant spider.")
+
+/// Security reads its own commanders off their IDs, and leaves them be in any room
+/datum/unit_test/amas_snap128/security_command
+
+/datum/unit_test/amas_snap128/security_command/Run()
+	var/mob/living/carbon/human/hos = allocate(/mob/living/carbon/human/consistent, tile(1, 1))
+	var/obj/item/card/id/advanced/card = allocate(/obj/item/card/id/advanced, tile(1, 1))
+	card.access = list(ACCESS_SECURITY, ACCESS_HOS)
+	hos.put_in_hands(card)
+	TEST_ASSERT(amas_security_command(hos), "Security did not read a head of security's ID as its commander.")
+	var/mob/living/carbon/human/assistant = allocate(/mob/living/carbon/human/consistent, tile(2, 1))
+	TEST_ASSERT(!amas_security_command(assistant), "Security read someone with no ID as its commander.")
