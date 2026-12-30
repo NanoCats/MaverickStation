@@ -273,3 +273,154 @@
 #undef REFILL_STEP_CLOSE
 #undef REFILL_STEP_RETURN
 #undef REFILL_STEP_PICKUP
+
+/**
+ * Gas miners. The oxygen and nitrogen miners in atmos keep the air tank topped up. When a blast or anything else
+ * destroys one, engineering's order console buys the gas miner crate, and an atmos tech takes the beacon from it to
+ * where the old miner stood and calls a new one down.
+ */
+/datum/controller/subsystem/amas
+	/// Where each kind of station gas miner stood, by miner type, noted the first time anyone asks
+	var/list/gas_miner_spots
+
+/// The gases the station keeps miners for
+GLOBAL_LIST_INIT(amas_kept_gas_miners, list(
+	/obj/machinery/atmospherics/miner/oxygen,
+	/obj/machinery/atmospherics/miner/nitrogen,
+))
+
+/// Where the station's oxygen and nitrogen miners stood: miner type to a list of turfs
+/proc/amas_gas_miner_spots()
+	if(!isnull(SSamas.gas_miner_spots))
+		return SSamas.gas_miner_spots
+	SSamas.gas_miner_spots = list()
+	for(var/miner_type in GLOB.amas_kept_gas_miners)
+		var/list/spots = list()
+		for(var/obj/machinery/atmospherics/miner/miner as anything in SSmachines.get_machines_by_type(miner_type))
+			if(is_station_level(miner.z) && istype(get_area(miner), /area/station))
+				spots += get_turf(miner)
+		if(length(spots))
+			SSamas.gas_miner_spots[miner_type] = spots
+	return SSamas.gas_miner_spots
+
+/// The kind of gas miner the station has lost, with where it stood, or null if every kind is still there
+/proc/amas_lost_gas_miner()
+	var/list/spots = amas_gas_miner_spots()
+	for(var/miner_type in spots)
+		var/found = FALSE
+		for(var/obj/machinery/atmospherics/miner/miner as anything in SSmachines.get_machines_by_type(miner_type))
+			if(is_station_level(miner.z) && istype(get_area(miner), /area/station))
+				found = TRUE
+				break
+		if(!found)
+			return miner_type
+	return null
+
+/datum/amas_acquisition/gas_miner
+	pack_type = /datum/supply_pack/engineering/gas_miner
+	department = DEPARTMENT_ENGINEERING
+
+/datum/amas_acquisition/gas_miner/wanted()
+	if(!..() || isnull(amas_lost_gas_miner()))
+		return FALSE
+	// One already on the station, in a crate or loose
+	for(var/obj/item/summon_beacon/gas_miner/beacon in world)
+		var/turf/at = get_turf(beacon)
+		if(at && is_station_level(at.z))
+			return FALSE
+	return TRUE
+
+/datum/amas_globals/New()
+	. = ..()
+	acquisition_types |= /datum/amas_acquisition/gas_miner
+
+/datum/amas_task/plant_gas_miner
+	name = "Calling down a gas miner"
+	work_time = 3 SECONDS
+	/// The beacon, while the target is the spot or the crate it came in
+	var/obj/item/summon_beacon/gas_miner/beacon
+
+/datum/amas_task/plant_gas_miner/Destroy()
+	beacon = null
+	return ..()
+
+/// A free tile where a lost miner of this kind stood, or next to it in the same room
+/proc/amas_gas_miner_spot(miner_type)
+	var/list/spots = amas_gas_miner_spots()[miner_type]
+	for(var/turf/open/spot as anything in spots)
+		if(!spot.is_blocked_turf(exclude_mobs = TRUE))
+			return spot
+		for(var/turf/open/near in orange(1, spot))
+			if(near.loc == spot.loc && !near.is_blocked_turf(exclude_mobs = TRUE))
+				return near
+	return null
+
+/datum/amas_task/plant_gas_miner/pick_target()
+	target = null
+	beacon = null
+	var/miner_type = amas_lost_gas_miner()
+	if(isnull(miner_type))
+		return FALSE
+	var/mob/living/body = brain.body
+	beacon = locate(/obj/item/summon_beacon/gas_miner) in body.get_all_contents()
+	if(beacon)
+		target = amas_gas_miner_spot(miner_type)
+		return !isnull(target)
+	var/list/claimed = SSamas.claimed_targets(type, brain)
+	var/best = INFINITY
+	for(var/obj/item/summon_beacon/gas_miner/found in world)
+		var/turf/at = get_turf(found)
+		if(at?.z != body.z || !istype(at.loc, /area/station))
+			continue
+		// Loose on the floor, or in a closed crate on the floor
+		var/atom/reach = found.loc
+		if(istype(reach, /obj/structure/closet/crate))
+			var/obj/structure/closet/crate/crate = reach
+			if(crate.opened || !isturf(crate.loc))
+				continue
+		else if(!isturf(reach))
+			continue
+		if(claimed[reach] || !brain.is_reachable(reach))
+			continue
+		var/distance = get_dist(body, reach)
+		if(distance < best)
+			best = distance
+			beacon = found
+			target = reach
+	return !isnull(target)
+
+/datum/amas_task/plant_gas_miner/still_needed()
+	return !QDELETED(beacon) && !QDELETED(target) && !isnull(amas_lost_gas_miner())
+
+/datum/amas_task/plant_gas_miner/describe()
+	if(isturf(target))
+		return "calling down a gas miner in [get_area_name(target, TRUE)]"
+	return "fetching the gas miner beacon from [get_area_name(target, TRUE)]"
+
+/datum/amas_task/plant_gas_miner/do_job(mob/living/worker)
+	if(!still_needed())
+		return
+	if(!isturf(target))
+		var/obj/structure/closet/crate/crate = target
+		if(istype(crate) && !crate.opened && !crate.open(worker))
+			return
+		brain.take_supply(beacon)
+		return
+	var/miner_type = amas_lost_gas_miner()
+	var/turf/spot = target
+	if(isnull(miner_type) || !(locate(beacon) in worker.get_all_contents()))
+		return
+	beacon.selected_atom = miner_type
+	beacon.uses--
+	podspawn(list(
+		"target" = spot,
+		"path" = /obj/structure/closet/supplypod/podspawn,
+		"style" = /datum/pod_style/centcom,
+		"spawn" = miner_type,
+	))
+	var/obj/machinery/atmospherics/miner/fake = miner_type
+	worker.visible_message(span_notice("[worker] calls a new [initial(fake.name)] down with [beacon]."))
+	brain.log_activity("Called down a new [initial(fake.name)] in [get_area_name(spot, TRUE)] to replace the one the station lost.")
+	log_game("AMAS: [worker.real_name] called a [initial(fake.name)] down at [AREACOORD(spot)].")
+	if(beacon.uses <= 0)
+		qdel(beacon)

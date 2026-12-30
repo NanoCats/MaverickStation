@@ -430,3 +430,37 @@
 	TEST_ASSERT_EQUAL(get_turf(canister), home, "The canister did not go back where it came from.")
 	TEST_ASSERT(!SSamas.room_canisters[canister], "The canister is still marked as out.")
 	qdel(refill)
+
+/// When the station loses a gas miner, atmos takes the gas miner beacon out of its crate and heads for where the miner stood
+/datum/unit_test/amas_gas_miner_beacon
+	priority = TEST_LONGER
+
+/datum/unit_test/amas_gas_miner_beacon/Run()
+	var/turf/open/floor/middle = amas_test_hallway_patch()
+	if(isnull(middle))
+		TEST_NOTICE(src, "No clear station hallway on this map.")
+		return
+	var/list/old_spots = SSamas.gas_miner_spots
+	// A kind of miner the station does not have, standing for a lost one
+	var/turf/open/floor/spot = get_step(get_step(middle, EAST), EAST)
+	SSamas.gas_miner_spots = list(/obj/machinery/atmospherics/miner/n2o = list(spot))
+	for(var/obj/machinery/atmospherics/miner/n2o/miner as anything in SSmachines.get_machines_by_type(/obj/machinery/atmospherics/miner/n2o))
+		if(is_station_level(miner.z))
+			SSamas.gas_miner_spots = old_spots
+			TEST_NOTICE(src, "This map has a nitrous oxide miner on the station.")
+			return
+	TEST_ASSERT_EQUAL(amas_lost_gas_miner(), /obj/machinery/atmospherics/miner/n2o, "The lost miner was not noticed.")
+	var/obj/structure/closet/crate/secure/engineering/crate = allocate(/obj/structure/closet/crate/secure/engineering, get_step(middle, WEST))
+	crate.locked = FALSE
+	var/obj/item/summon_beacon/gas_miner/beacon = allocate(/obj/item/summon_beacon/gas_miner, crate)
+	var/datum/amas_brain/atmospherics/atmos = amas_test_responder(get_step(middle, SOUTH), /datum/job/atmospheric_technician, /datum/amas_brain/atmospherics)
+	allocated += atmos.body
+	var/datum/amas_task/plant_gas_miner/plant = new(atmos)
+	TEST_ASSERT(plant.pick_target(), "Atmos did not go for the gas miner beacon.")
+	TEST_ASSERT_EQUAL(plant.target, crate, "Atmos did not go to the crate with the beacon.")
+	plant.do_job(atmos.body)
+	TEST_ASSERT(beacon in atmos.body.get_all_contents(), "Atmos did not take the beacon from the crate.")
+	TEST_ASSERT(plant.pick_target(), "Atmos did not plan where the new miner goes.")
+	TEST_ASSERT_EQUAL(plant.target, spot, "Atmos did not head for where the lost miner stood.")
+	qdel(plant)
+	SSamas.gas_miner_spots = old_spots
