@@ -254,3 +254,54 @@
 	TEST_ASSERT(amas_security_command(hos), "Security did not read a head of security's ID as its commander.")
 	var/mob/living/carbon/human/assistant = allocate(/mob/living/carbon/human/consistent, tile(2, 1))
 	TEST_ASSERT(!amas_security_command(assistant), "Security read someone with no ID as its commander.")
+
+/// Leadership's call: every head of staff walks free anywhere in their own department
+/datum/unit_test/amas_snap128/heads_own_department
+
+/datum/unit_test/amas_snap128/heads_own_department/Run()
+	var/list/heads = list(
+		/datum/job/captain = DEPARTMENT_COMMAND,
+		/datum/job/chief_engineer = DEPARTMENT_ENGINEERING,
+		/datum/job/chief_medical_officer = DEPARTMENT_MEDICAL,
+		/datum/job/research_director = DEPARTMENT_SCIENCE,
+		/datum/job/quartermaster = DEPARTMENT_CARGO,
+		/datum/job/head_of_personnel = DEPARTMENT_SERVICE,
+		/datum/job/head_of_security = DEPARTMENT_SECURITY,
+	)
+	for(var/job_type in heads)
+		var/datum/job/head = SSjob.get_job_type(job_type)
+		var/obj/item/card/id/advanced/card = allocate(/obj/item/card/id/advanced, tile(0, 0))
+		card.assignment = head.title
+		TEST_ASSERT(amas_card_works_in(card, heads[job_type]), "Security would treat the [head.title] as an outsider in their own department.")
+
+/// Crew keep their work away from a creature nest and tell security, and an officer shoots the nest until it is gone
+/datum/unit_test/amas_snap128/nests
+
+/datum/unit_test/amas_snap128/nests/Run()
+	SSamas.reported_nests.Cut()
+	var/datum/job/janitor = SSjob.get_job_type(/datum/job/janitor)
+	var/mob/living/carbon/human/sweeper = create_amas_automaton(tile(0, 0), janitor)
+	allocated += sweeper
+	var/datum/amas_brain/sweeper_brain = new /datum/amas_brain/janitor(sweeper, tile(0, 0), null, janitor)
+	sweeper_brain.paused = TRUE
+	var/obj/structure/mob_spawner/spiders/nest = allocate(/obj/structure/mob_spawner/spiders, tile(4, 4))
+	// Nothing comes out of it during the test
+	nest.max_mobs = 0
+	var/list/hazard = sweeper_brain.workplace_hazard(tile(3, 3))
+	TEST_ASSERT_NOTNULL(hazard, "A janitor saw nothing wrong with work right beside a spider nest.")
+	TEST_ASSERT(nest in SSamas.open_nests(), "A janitor driven off by a nest did not tell security about it.")
+
+	var/datum/job/officer_job = SSjob.get_job_type(/datum/job/security_officer)
+	var/mob/living/carbon/human/officer = create_amas_automaton(tile(0, 2), officer_job)
+	allocated += officer
+	var/datum/amas_brain/security/brain = new /datum/amas_brain/security(officer, tile(0, 2), null, officer_job)
+	brain.paused = TRUE
+	TEST_ASSERT(brain.check_nests(), "An officer with a nest in sight did not go to clear it.")
+	TEST_ASSERT(istype(brain.current_task, /datum/amas_task/clear_nest), "The officer took the wrong job for a nest.")
+	brain.paused = FALSE
+	var/give_up_at = world.time + 30 SECONDS
+	while(!QDELETED(nest) && world.time < give_up_at)
+		sleep(1 SECONDS)
+	TEST_ASSERT(QDELETED(nest), "The officer did not shoot the nest down in 30 seconds.")
+	brain.paused = TRUE
+	TEST_ASSERT(!length(SSamas.open_nests()), "A nest that is gone is still on security's list.")

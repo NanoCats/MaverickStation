@@ -461,6 +461,16 @@
 		"Security: hostile fauna, %what%, in %place%. Work suspended pending removal.",
 		"Requesting security: %what% in %place%. This unit has withdrawn.",
 	),
+	// A worker who found a creature nest by its work, and the officer who cleared one
+	"nest_report" = list(
+		"Security, there's a nest in %place%. Things keep crawling out of it.", "Nest in %place%. Can someone clear it?",
+	),
+	"nest_report_borg" = list(
+		"Security: creature nest in %place%. Work suspended pending removal.",
+	),
+	"nest_cleared" = list(
+		"Nest in %place% is gone.", "Cleared the nest in %place%.",
+	),
 	// An officer taking such a report, and how it ended
 	"hazard_ack" = list(
 		"Copy, on my way to %place% for %what%.", "Got it, checking %place% for %what%.", "Heading to %place%. I'll take care of %what%.",

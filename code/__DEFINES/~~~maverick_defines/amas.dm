@@ -1293,3 +1293,5 @@
 #define AMAS_MORGUE_NOT_MEDICAL 60
 /// How close a creature that only bites may come before an officer with a working gun backs away from it while shooting
 #define AMAS_CULL_KEEP_AWAY 2
+/// Shots an officer spends on a creature nest before it leaves the nest for a while
+#define AMAS_NEST_SHOT_BUDGET 30
