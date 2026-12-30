@@ -259,3 +259,36 @@
 		return .
 	var/obj/structure/fleshmind/structure/core/core = GLOB.fleshmind_cores[length(GLOB.fleshmind_cores)]
 	return spawn_wild_instead(wirepriest_spawn_spot(core))
+
+/**
+ * The NPC Wirepriest on its own, as the Spawn Wire Priest event runs it when no ghost takes the role. It wakes next to
+ * the newest core. With no core on the station, a Fleshmind outbreak starts first and the Wirepriest that wakes with it
+ * is the boss.
+ */
+/datum/boss_rush_entry/wire_priest
+	name = "Wirepriest"
+	mob_type = /mob/living/carbon/human/pve_wirepriest
+	selectable = TRUE
+	picks_own_spot = TRUE
+
+/// Next to the newest core. With no core, any station spot will do: the outbreak picks its own.
+/datum/boss_rush_entry/wire_priest/usual_spawn_turf()
+	if(length(GLOB.fleshmind_cores))
+		return wirepriest_spawn_spot(GLOB.fleshmind_cores[length(GLOB.fleshmind_cores)])
+	return get_safe_random_station_turf()
+
+/datum/boss_rush_entry/wire_priest/usual_way_text(turf/spot)
+	return "a Fleshmind core in [get_area_name(spot, TRUE)]"
+
+/datum/boss_rush_entry/wire_priest/deploy(turf/spot, usual_way)
+	if(length(GLOB.fleshmind_cores))
+		return new mob_type(spot)
+	// No core yet: the outbreak's own fallback wakes a Wirepriest beside the core it places
+	var/datum/round_event/fleshmind/outbreak = new(FALSE)
+	SSevents.running -= outbreak
+	outbreak.fallback_spawn()
+	qdel(outbreak)
+	if(!length(GLOB.fleshmind_cores))
+		return null
+	var/obj/structure/fleshmind/structure/core/core = GLOB.fleshmind_cores[length(GLOB.fleshmind_cores)]
+	return locate(/mob/living/carbon/human/pve_wirepriest) in orange(1, core)
