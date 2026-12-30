@@ -305,3 +305,31 @@
 	TEST_ASSERT(QDELETED(nest), "The officer did not shoot the nest down in 30 seconds.")
 	brain.paused = TRUE
 	TEST_ASSERT(!length(SSamas.open_nests()), "A nest that is gone is still on security's list.")
+
+/// Threat lines keep the case they were written in, use "an" before a vowel, and fill every placeholder
+/datum/unit_test/amas_spotted_lines
+
+/datum/unit_test/amas_spotted_lines/Run()
+	var/list/fill = amas_callout_fill("ABDUCTOR", "Bar")
+	TEST_ASSERT_EQUAL(amas_fill_line("Oh no. That's %a_callout%!", fill), "Oh no. That's an abductor!", "A plain callout was not filled in lower case with its article.")
+	TEST_ASSERT_EQUAL(amas_fill_line("%A_callout% in %place%! %CALLOUT%!", fill), "An abductor in Bar! ABDUCTOR!", "Callout case variants were mixed up.")
+	TEST_ASSERT_EQUAL(amas_fill_line("Heads up, %a_callout%!", amas_callout_fill("NUKIE")), "Heads up, a nukie!", "A callout starting with a consonant got the wrong article.")
+	for(var/key in GLOB.amas.lines)
+		if(!findtext(key, "threat_"))
+			continue
+		for(var/line in GLOB.amas.lines[key])
+			var/filled = amas_fill_line(line, amas_callout_fill("NUKIE", "Bar"))
+			TEST_ASSERT(!findtext(filled, "%"), "The [key] line [line] kept an unfilled placeholder.")
+	var/datum/amas_brain/security/officer = amas_test_responder(run_loc_floor_bottom_left, /datum/job/security_officer, /datum/amas_brain/security)
+	allocated += officer.body
+	officer.paused = TRUE
+	officer.rough_talker = FALSE
+	var/list/officer_pool = GLOB.amas.lines["threat_radio_security"] + GLOB.amas.lines["threat_radio_nukie"]
+	for(var/i in 1 to 20)
+		var/radio = officer.amas_line("threat_radio", amas_callout_fill("NUKIE", "Bar"), "NUKIE")
+		var/found = FALSE
+		for(var/line in officer_pool)
+			if(amas_fill_line(line, amas_callout_fill("NUKIE", "Bar")) == radio)
+				found = TRUE
+				break
+		TEST_ASSERT(found, "An officer's radio call came from outside the officer and nukie pools: [radio]")

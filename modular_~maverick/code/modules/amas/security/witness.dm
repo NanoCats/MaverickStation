@@ -129,7 +129,7 @@
 	// Officers call it in on their own channel. Everyone else calls for security on the common channel, as crew do.
 	var/channel = istype(brain, /datum/amas_brain/security) ? RADIO_CHANNEL_SECURITY : null
 	if(callout)
-		SSamas.dispatch_radio(body, "[callout] in [get_area_name(crime_turf, TRUE)]!", channel)
+		SSamas.dispatch_radio(body, brain.amas_line("threat_radio", amas_callout_fill(callout, get_area_name(crime_turf, TRUE)), callout), channel)
 		SSamas.threat_called_in(callout, crime_turf)
 	else
 		SSamas.dispatch_radio(body, "[channel ? "" : "Security! "][crime] at [get_area_name(crime_turf, TRUE)]. Suspect: [suspect].", channel)

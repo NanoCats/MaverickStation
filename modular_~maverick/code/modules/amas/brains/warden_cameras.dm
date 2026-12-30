@@ -79,7 +79,7 @@
 	entry.seen(offender)
 	var/place = get_area_name(offender, TRUE)
 	if(callout)
-		SSamas.security_radio(body, "[callout] on camera in [place]!")
+		SSamas.security_radio(body, amas_line("threat_camera", amas_callout_fill(callout, place), callout))
 		SSamas.threat_called_in(callout, offender)
 	else
 		SSamas.security_radio(body, "On camera: [LOWER_TEXT(crime)] in [place]. Suspect: [entry.spoken_name()].")
