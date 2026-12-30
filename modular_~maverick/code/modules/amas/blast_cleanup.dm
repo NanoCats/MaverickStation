@@ -193,7 +193,11 @@
 /datum/amas_brain/janitor/needed_for_cleanup()
 	return SSamas.cleanup_work_left()
 
-/// Whether a room has no hole left in it to space, so work that needs a closed room can start, air or no air
+/**
+ * Whether a room has no hole left in it to space, so work that needs a closed room can start, air or no air.
+ * Only space counts: a missing inner wall or window leaves the room as closed as the room next door, and waiting for
+ * it held up the floor and the sweeping in the whole room (bomb soak).
+ */
 /proc/amas_room_sealed(turf/spot)
 	var/area/room = spot?.loc
 	if(!istype(room, /area/station))
@@ -202,7 +206,17 @@
 	var/list/cached = SSamas.sealed_room_cache[key]
 	if(cached && cached[1] == world.time)
 		return cached[2]
-	var/sealed = !amas_open_breach(room, spot.z)
+	var/sealed = TRUE
+	for(var/turf/open/inside in room.get_turfs_by_zlevel(spot.z))
+		if(isspaceturf(inside) || istype(inside, /turf/open/misc/asteroid/airless))
+			sealed = FALSE
+			break
+		for(var/turf/neighbor as anything in inside.atmos_adjacent_turfs)
+			if(isspaceturf(neighbor))
+				sealed = FALSE
+				break
+		if(!sealed)
+			break
 	SSamas.sealed_room_cache[key] = list(world.time, sealed)
 	return sealed
 

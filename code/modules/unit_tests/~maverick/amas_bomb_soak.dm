@@ -202,6 +202,38 @@
 		parts += "[room.name]: [fed] of [vents] vents fed[alarm ? ", alarm mode [alarm.selected_mode?.name]" : ""]"
 	return "    no air: [jointext(parts, "; ")]"
 
+/// For hull work still left at the end, what is around each spot, to tell why nobody could get to it
+/datum/amas_bomb_site/proc/hull_summary()
+	var/list/parts = list()
+	for(var/turf/spot as anything in site_turfs())
+		if(length(parts) >= 6)
+			break
+		var/fault = amas_hull_fault(spot, refit = TRUE)
+		if(!fault)
+			continue
+		var/list/around = list()
+		for(var/direction in GLOB.cardinals)
+			var/turf/next = get_step(spot, direction)
+			var/what = isspaceturf(next) ? "space" : (isclosedturf(next) ? "wall" : "floor")
+			var/obj/machinery/door/firedoor/firelock = locate() in next
+			if(firelock?.density)
+				what += "+firelock"
+			var/obj/machinery/door/airlock/airlock = locate() in next
+			if(airlock)
+				what += airlock.locked ? "+bolted airlock" : "+airlock"
+			if(next.is_blocked_turf(exclude_mobs = TRUE) && !firelock && !airlock && !isclosedturf(next))
+				what += "+blocked"
+			around += "[dir2text(direction)] [what]"
+		var/obj/blocker
+		for(var/obj/thing in spot)
+			if(thing.density && thing.anchored)
+				blocker = thing
+				break
+		parts += "[fault] at [spot.x],[spot.y] ([get_area_name(spot, TRUE)])[blocker ? " under [blocker.name]" : ""]: [jointext(around, ", ")]"
+	if(!length(parts))
+		return null
+	return "    hull left: [jointext(parts, "; ")]"
+
 /datum/amas_bomb_site/proc/debris_summary()
 	if(!length(debris_left))
 		return null
@@ -225,6 +257,7 @@
 #ifdef AMAS_SOAK_BOMB_BIG
 	plan += list(list("time" = 9 MINUTES, "name" = "Syndicate bomb", "kind" = "room", "ranges" = list(3, 9, 17)))
 #endif
+	var/vents_at_start = amas_soak_fed_vents()
 	var/list/datum/amas_bomb_site/sites = list()
 	var/list/watches = list()
 	// Engineers and janitors seen patrolling or standing by while a site still needs work, in samples, by unit name
@@ -272,6 +305,7 @@
 	var/list/report_lines = list("AMAS bomb soak on [SSmapping.current_map.map_name], [AMAS_SOAK_MINUTES] minutes")
 	report_lines += "Runtimes during the soak: [GLOB.total_runtimes - runtimes_at_start]"
 	report_lines += lines
+	report_lines += "Station vents with air to give: [vents_at_start] at the start, [amas_soak_fed_vents()] at the end"
 	var/unrestored = 0
 	var/list/site_report = list()
 	for(var/datum/amas_bomb_site/site as anything in sites)
@@ -282,6 +316,9 @@
 		var/debris = site.debris_summary()
 		if(debris)
 			report_lines += debris
+		var/hull = site.hull_summary()
+		if(hull)
+			report_lines += hull
 		var/air = site.air_summary()
 		if(air)
 			report_lines += air
@@ -315,6 +352,19 @@
 		TEST_FAIL("[unrestored] bomb sites were not restored. See data/amas_soak.txt.")
 	if(stuck_units)
 		TEST_FAIL("[stuck_units] AMAS units got stuck during the bomb soak. See data/amas_soak.txt.")
+
+/// How many vents on the station have air behind them to give, as "fed of total"
+/proc/amas_soak_fed_vents()
+	var/total = 0
+	var/fed = 0
+	for(var/obj/machinery/atmospherics/components/unary/vent_pump/vent as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/atmospherics/components/unary/vent_pump))
+		if(!is_station_level(vent.z) || !istype(get_area(vent), /area/station))
+			continue
+		total++
+		var/datum/gas_mixture/supply = vent.airs[1]
+		if(vent.is_operational && vent.on && !vent.welded && vent.nodes[1] && supply?.return_pressure() > ONE_ATMOSPHERE * 0.5)
+			fed++
+	return "[fed] of [total]"
 
 /**
  * A spot for a bomb, away from the sites already used. inner: a hallway by a plain wall, well away from space.
