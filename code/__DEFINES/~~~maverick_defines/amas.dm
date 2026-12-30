@@ -1231,5 +1231,14 @@
 /// How long a unit that lost its clothes waits before looking for a vendor again when it found none
 #define AMAS_REDRESS_RETRY (2 MINUTES)
 
+// How bad a vine outbreak looks to the crew. See modular_~maverick/code/modules/amas/vines.dm.
+#define AMAS_VINES_NONE 0
+#define AMAS_VINES_REPORTED 1
+#define AMAS_VINES_SPREADING 2
+#define AMAS_VINES_OVERRUN 3
+// How a job takes to vines: leaves them to others, helps, or makes them its work
+#define AMAS_VINE_ROLE_CREW 0
+#define AMAS_VINE_ROLE_RESPONDER 1
+#define AMAS_VINE_ROLE_SPECIALIST 2
 /// How many tiles further a morgue outside medbay counts as, so the paramedic uses medbay's morgue unless it is far away
 #define AMAS_MORGUE_NOT_MEDICAL 60

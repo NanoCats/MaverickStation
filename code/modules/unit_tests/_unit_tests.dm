@@ -435,6 +435,7 @@
 #include "~maverick\amas_threats.dm"
 #include "~maverick\amas_transit.dm"
 #include "~maverick\amas_units.dm"
+#include "~maverick\amas_vines.dm"
 #include "~maverick\amas_wanted_music.dm"
 #include "~maverick\amas_warden.dm"
 #include "~maverick\ampcheck_pda.dm"

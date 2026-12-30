@@ -341,12 +341,12 @@
 	TEST_ASSERT(!cleaner.body.Move(get_turf(vine), EAST), "The janitor walked onto a newly grown vine.")
 	SSamas.vine_reports |= vine
 	var/obj/item/scythe/tool = allocate(/obj/item/scythe, run_loc_floor_bottom_left)
-	var/datum/amas_task/fetch_scythe/fetch = new(cleaner)
+	var/datum/amas_task/fetch_vine_tool/fetch = new(cleaner)
 	TEST_ASSERT(fetch.needs_job(tool), "The janitor ignored an available scythe.")
 	fetch.target = tool
 	fetch.do_job(cleaner.body)
 	qdel(fetch)
-	TEST_ASSERT_EQUAL(cleaner.vine_weapon(), tool, "The janitor did not collect the scythe.")
+	TEST_ASSERT_EQUAL(cleaner.vine_tool_for(vine, cleaner.vine_kit()), tool, "The janitor did not collect the scythe.")
 	var/datum/amas_task/cut_vines/cut = new(cleaner)
 	cut.target = vine
 	TEST_ASSERT(cut.needs_job(vine), "The janitor cannot target an ordinary vine.")

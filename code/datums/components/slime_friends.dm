@@ -36,10 +36,12 @@
 	RegisterSignal(living_parent, COMSIG_ENTER_AREA, PROC_REF(start_slime_prodaction))
 
 /datum/component/slime_friends/Destroy(force)
-	. = ..()
+	// MAVERICK EDIT BEGIN - parent is gone after ..(), so a wizard with this spell runtimed on delete (AMAS wizard tests)
 	var/mob/living/living_parent = parent
-	living_parent.remove_faction(FACTION_SLIME)
+	living_parent?.remove_faction(FACTION_SLIME)
 	timer = null
+	return ..()
+	// MAVERICK EDIT END
 
 /// Start slime prodaction when we leave wizden.
 /datum/component/slime_friends/proc/start_slime_prodaction(mob/living/friend, area/new_area)

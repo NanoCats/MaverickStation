@@ -168,11 +168,15 @@
 #endif
 
 #if defined(UNIT_TESTS)
+// MAVERICK EDIT BEGIN - the AMAS soak round is a long unattended stretch of a live round, so it skips the hard delete search, which stalls the server on every failed delete
+#ifndef AMAS_SOAK
 //Hard del testing defines
 #define REFERENCE_TRACKING
 #define REFERENCE_TRACKING_DEBUG
 #define FIND_REF_NO_CHECK_TICK
 #define GC_FAILURE_HARD_LOOKUP
+#endif
+// MAVERICK EDIT END
 //Ensures all early assets can actually load early
 #define DO_NOT_DEFER_ASSETS
 //Always gen assets, unit tests will check if the contributor needs to update them
