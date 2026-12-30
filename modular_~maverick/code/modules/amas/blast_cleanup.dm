@@ -45,6 +45,7 @@
 	cleanup_scan = null
 	for(var/turf/spot as anything in RANGE_TURFS(cleanup_zones[epicenter], epicenter))
 		if(!istype(spot.loc, /area/station))
+			note_hull_edge(spot)
 			continue
 		var/layers = NONE
 		for(var/obj/structure/cable/cable in spot)
@@ -57,6 +58,38 @@
 			for(var/atom/movable/inner as anything in thing.get_all_contents())
 				if(amas_scrap_type(inner) || istype(inner, /obj/structure/girder) || istype(inner, /obj/structure/frame))
 					pre_blast_things[WEAKREF(inner)] = TRUE
+
+/**
+ * Some of the hull sits outside every station room on the map: a wall or window in a space area, right against a room.
+ * The blueprints only cover station rooms, so a blast through one left a hole to space nobody ever closed (bomb soak:
+ * Delta's departures checkpoint). Just before the blast lands, any such wall or window beside a station room goes on
+ * the blueprints too.
+ */
+/datum/controller/subsystem/amas/proc/note_hull_edge(turf/spot)
+	var/obj/structure/window/pane
+	if(locate(/obj/structure/grille) in spot)
+		for(var/obj/structure/window/window in spot)
+			if(window.fulltile)
+				pane = window
+				break
+	if(!iswallturf(spot) && isnull(pane))
+		return
+	var/beside_room = FALSE
+	for(var/turf/next as anything in get_adjacent_open_turfs(spot))
+		if(istype(next.loc, /area/station))
+			beside_room = TRUE
+			break
+	if(!beside_room)
+		return
+	hull_edges[spot] = TRUE
+	if(iswallturf(spot))
+		blueprint_walls[spot] = spot.type
+	else
+		blueprint_windows[spot] = pane.type
+
+/datum/controller/subsystem/amas
+	/// Hull outside the station rooms, put on the blueprints when a blast was about to hit it
+	var/list/turf/hull_edges = list()
 
 /// Whether a thing is the kind of scrap a blast leaves: glass, metal, cable, pipe fittings and machine parts
 /proc/amas_scrap_type(atom/movable/thing)

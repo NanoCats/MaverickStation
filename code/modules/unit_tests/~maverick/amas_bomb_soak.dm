@@ -159,8 +159,9 @@
 		peak[kind] = max(peak[kind], counts[kind])
 		if(counts[kind])
 			last_bad[kind] = elapsed
-			// Pipes and belongings are counted for the record but not part of the standard yet
-			if(kind != "pipe" && kind != "belongings")
+			// Pipes, belongings and air are counted for the record but not part of the standard yet. Air is the
+			// atmospheric technicians' job, and on some maps the vents have nothing to give from the start.
+			if(kind != "pipe" && kind != "belongings" && kind != "no_air")
 				whole = FALSE
 	if(whole && !restored_at)
 		restored_at = elapsed
@@ -258,6 +259,7 @@
 	plan += list(list("time" = 9 MINUTES, "name" = "Syndicate bomb", "kind" = "room", "ranges" = list(3, 9, 17)))
 #endif
 	var/vents_at_start = amas_soak_fed_vents()
+	var/silo_at_start = amas_soak_silo_text()
 	var/list/datum/amas_bomb_site/sites = list()
 	var/list/watches = list()
 	// Engineers and janitors seen patrolling or standing by while a site still needs work, in samples, by unit name
@@ -306,6 +308,7 @@
 	report_lines += "Runtimes during the soak: [GLOB.total_runtimes - runtimes_at_start]"
 	report_lines += lines
 	report_lines += "Station vents with air to give: [vents_at_start] at the start, [amas_soak_fed_vents()] at the end"
+	report_lines += "Ore silo: [silo_at_start] at the start, [amas_soak_silo_text()] at the end"
 	var/unrestored = 0
 	var/list/site_report = list()
 	for(var/datum/amas_bomb_site/site as anything in sites)
@@ -352,6 +355,17 @@
 		TEST_FAIL("[unrestored] bomb sites were not restored. See data/amas_soak.txt.")
 	if(stuck_units)
 		TEST_FAIL("[stuck_units] AMAS units got stuck during the bomb soak. See data/amas_soak.txt.")
+
+/// The iron, glass and plasteel in the ore silo, in sheets
+/proc/amas_soak_silo_text()
+	var/obj/machinery/ore_silo/silo = GLOB.ore_silo_default
+	if(QDELETED(silo))
+		return "no silo"
+	var/list/parts = list()
+	for(var/mat_type in list(/datum/material/iron, /datum/material/glass, /datum/material/alloy/plasteel))
+		var/datum/material/mat = SSmaterials.get_material(mat_type)
+		parts += "[round(silo.materials.get_material_amount(mat) / SHEET_MATERIAL_AMOUNT)] [LOWER_TEXT(mat.name)]"
+	return jointext(parts, ", ")
 
 /// How many vents on the station have air behind them to give, as "fed of total"
 /proc/amas_soak_fed_vents()

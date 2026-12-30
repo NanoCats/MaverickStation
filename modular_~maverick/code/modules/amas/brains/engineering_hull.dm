@@ -110,7 +110,7 @@
  * the wall that stood there, or the window that stood there over its grille.
  */
 /proc/amas_hull_fault(turf/spot, refit = FALSE)
-	if(!istype(spot?.loc, /area/station))
+	if(!istype(spot?.loc, /area/station) && !SSamas.hull_edges[spot])
 		return null
 	if(isspaceturf(spot) || istype(spot, /turf/open/misc/asteroid/airless))
 		return AMAS_HULL_FLOOR
