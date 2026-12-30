@@ -10980,6 +10980,8 @@
 #include "modular_~maverick\code\modules\customization\species\proteans\protean_modsuit_pins.dm"
 #include "modular_~maverick\code\modules\emotes\cat_screams.dm"
 #include "modular_~maverick\code\modules\emotes\vibe.dm"
+#include "modular_~maverick\code\modules\events\event_player_minimums.dm"
+#include "modular_~maverick\code\modules\events\major\fleshmind_event.dm"
 #include "modular_~maverick\code\modules\events\assassination_attempt.dm"
 #include "modular_~maverick\code\modules\events\heretic_events.dm"
 #include "modular_~maverick\code\modules\events\random_chimp_event.dm"
