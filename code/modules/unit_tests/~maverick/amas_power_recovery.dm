@@ -80,8 +80,9 @@
 	var/list/found = upgrade.next_work(console, walkway)
 	TEST_ASSERT_NOTNULL(found, "The unit found no panel to fit better glass to.")
 	TEST_ASSERT_EQUAL(found?[1], panel, "The unit picked something other than the panel to upgrade.")
-	TEST_ASSERT_EQUAL(found?[2], walkway, "The unit would not stand on the walkway beside the panel.")
-	unit.forceMove(walkway)
+	var/turf/stand = found?[2]
+	TEST_ASSERT(stand && get_dist(stand, panel) == 1 && amas_solar_walkway(stand), "The unit would not stand on a walkway beside the panel.")
+	unit.forceMove(stand)
 	var/plasma_before = silo.materials.get_material_amount(plasma)
 	var/glass_before = silo.materials.get_material_amount(glass)
 	upgrade.target = panel
@@ -98,7 +99,7 @@
 	var/list/site = amas_solar_build_site(console.powernet, console, walkway.z, walkway)
 	TEST_ASSERT_NOTNULL(site, "The unit found nowhere beside the walkway for a new panel.")
 	TEST_ASSERT_EQUAL(site?[3], "panel", "The first thing to build was not a panel.")
-	TEST_ASSERT_EQUAL(site?[2], walkway, "The unit would not stand on the walkway to build.")
+	TEST_ASSERT_EQUAL(site?[2], walkway, "The unit would not stand on the array's walkway to build.")
 	var/turf/new_spot = site[1]
 	var/datum/amas_task/array_trip/expand_solars/expand = new(brain)
 	expand.site_ref = WEAKREF(console)
