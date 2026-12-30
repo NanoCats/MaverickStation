@@ -223,30 +223,46 @@
 	qdel(start)
 	SSamas.recycling_started.Cut()
 
-/// Atmos turns the air supply up to full, once
-/datum/unit_test/amas_air_supply_setup
+/// Atmos shuts off a vent blowing into space, and turns it back on once the room is sealed again
+/datum/unit_test/amas_vent_minding
+	priority = TEST_LONGER
 
-/datum/unit_test/amas_air_supply_setup/Run()
-	// The pipes fill in the first seconds of the round
-	var/list/found = amas_air_supply_pumps()
-	for(var/i in 1 to 6)
-		if(length(found))
+/datum/unit_test/amas_vent_minding/Run()
+	var/obj/machinery/atmospherics/components/unary/vent_pump/vent
+	var/turf/open/floor/spot
+	for(var/obj/machinery/atmospherics/components/unary/vent_pump/found as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/atmospherics/components/unary/vent_pump))
+		if(found.on && found.is_operational && istype(get_area(found), /area/station/hallway) && amas_room_sealed(get_turf(found)))
+			for(var/turf/open/floor/near in RANGE_TURFS(2, found))
+				if(near.loc == get_area(found) && near != get_turf(found) && !near.is_blocked_turf())
+					spot = near
+					break
+		if(spot)
+			vent = found
 			break
-		sleep(5 SECONDS)
-		found = amas_air_supply_pumps()
-	if(!length(found))
-		TEST_NOTICE(src, "No air supply pump on this map.")
+	if(isnull(vent))
+		TEST_NOTICE(src, "No vent in a station hallway on this map.")
 		return
-	var/obj/machinery/atmospherics/components/binary/pump/pump = found[1]
-	var/datum/amas_brain/atmospherics/atmos = amas_test_responder(get_turf(pump), /datum/job/atmospheric_technician, /datum/amas_brain/atmospherics)
+	var/datum/amas_brain/atmospherics/atmos = amas_test_responder(get_step(spot, SOUTH), /datum/job/atmospheric_technician, /datum/amas_brain/atmospherics)
 	allocated += atmos.body
-	var/datum/amas_task/set_up_distro/setup = new(atmos)
-	setup.target = pump
-	TEST_ASSERT(setup.needs_job(pump), "Atmos would not turn up the air supply pump.")
-	setup.do_job(atmos.body)
-	TEST_ASSERT(pump.on, "The air supply pump is off.")
-	TEST_ASSERT_EQUAL(pump.target_pressure, MAX_OUTPUT_PRESSURE, "The air supply pump is not at full pressure.")
-	pump.target_pressure = ONE_ATMOSPHERE
-	TEST_ASSERT(!setup.needs_job(pump), "Atmos would turn the pump up again after somebody turned it down.")
-	qdel(setup)
-	SSamas.distro_pumps_set.Cut()
+	var/floor_type = spot.type
+	// A hole to space in the room, and the air gone
+	spot.ChangeTurf(/turf/open/space)
+	SSamas.sealed_room_cache.Cut()
+	var/turf/open/vent_spot = get_turf(vent)
+	vent_spot.air.remove_ratio(1)
+	var/datum/amas_task/mind_vents/minding = new(atmos)
+	TEST_ASSERT(minding.needs_job(vent), "Atmos left a vent blowing into space.")
+	minding.vent = vent
+	minding.target = vent
+	minding.do_job(atmos.body)
+	TEST_ASSERT(!vent.on, "The vent blowing into space is still on.")
+	TEST_ASSERT(!minding.needs_job(vent), "Atmos would turn the vent back on with the room still open.")
+	// Sealed again
+	var/turf/space_spot = get_turf(spot)
+	space_spot.ChangeTurf(floor_type)
+	SSamas.sealed_room_cache.Cut()
+	TEST_ASSERT(minding.needs_job(vent), "Atmos would not turn the vent back on in a sealed room.")
+	minding.do_job(atmos.body)
+	TEST_ASSERT(vent.on, "The vent did not go back on.")
+	qdel(minding)
+	SSamas.vents_shut.Cut()
