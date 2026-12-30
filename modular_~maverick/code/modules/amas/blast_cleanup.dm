@@ -442,8 +442,15 @@
 		carried += stack
 	return carried
 
-/// The bag on a unit's back, if it has room for this stack
+/// What a unit carries stock in, if it has room for this stack: the bag on its back, or a cyborg's sheet apparatus
 /proc/amas_salvage_pack(mob/living/worker, obj/item/stack/stack)
+	if(iscyborg(worker))
+		var/mob/living/silicon/robot/borg = worker
+		var/obj/item/borg/apparatus/sheet_manipulator/arm = locate() in borg.model?.modules
+		// The apparatus holds one stack at a time
+		if(isnull(arm) || (stack && arm.stored))
+			return null
+		return arm
 	if(!iscarbon(worker))
 		return null
 	var/obj/item/pack = worker.get_item_by_slot(ITEM_SLOT_BACK)
@@ -485,7 +492,12 @@
 		return
 	var/obj/item/pack = amas_salvage_pack(worker, stack)
 	var/what = "[stack.amount] [stack.singular_name]\s"
-	if(!pack.atom_storage.attempt_insert(stack, worker, messages = FALSE))
+	if(istype(pack, /obj/item/borg/apparatus))
+		var/obj/item/borg/apparatus/arm = pack
+		arm.pre_attack(stack, worker, list(), list())
+		if(arm.stored != stack)
+			return
+	else if(!pack.atom_storage.attempt_insert(stack, worker, messages = FALSE))
 		return
 	SSamas.stock_sheets -= stack
 	if(!QDELETED(stack))
