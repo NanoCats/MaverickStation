@@ -154,6 +154,9 @@
 	var/stuck_units = 0
 	for(var/datum/amas_brain/brain as anything in watches)
 		var/datum/amas_soak_watch/watch = watches[brain]
+		// A brain the garbage collector had to hard delete leaves a null key behind, and its watch with it
+		if(isnull(watch))
+			continue
 		var/alive = !QDELETED(brain) && !QDELETED(brain.body)
 		var/jobs = alive ? brain.jobs_done - watch.start_jobs : -1
 		var/give_ups = alive ? brain.give_ups_total - watch.start_give_ups : -1
