@@ -424,7 +424,56 @@ GLOBAL_LIST_INIT(amas_kept_gas_miners, list(
 				spots += get_turf(miner)
 		if(length(spots))
 			SSamas.gas_miner_spots[miner_type] = spots
+	// Delta and Meta map no miners at all. The air loop then wants one in the oxygen chamber, which feeds the air
+	// mixer: it runs once the chamber's own gas drops below the miner's limit. (Aeri's notes, Dec 30.)
+	if(!SSamas.gas_miner_spots[/obj/machinery/atmospherics/miner/oxygen])
+		var/list/chamber = amas_oxygen_chamber()
+		if(length(chamber))
+			SSamas.gas_miner_spots[/obj/machinery/atmospherics/miner/oxygen] = chamber
+			SSamas.gas_miner_chamber = TRUE
 	return SSamas.gas_miner_spots
+
+/datum/controller/subsystem/amas
+	/// Whether the oxygen miner AMAS wants goes into the oxygen chamber, because the station mapped none
+	var/gas_miner_chamber = FALSE
+
+/// The oxygen chamber's floor in atmospherics, middle tile first
+/proc/amas_oxygen_chamber()
+	var/list/chamber = list()
+	for(var/turf/open/floor/engine/o2/spot in world)
+		if(is_station_level(spot.z) && istype(spot.loc, /area/station/engineering/atmos))
+			chamber += spot
+	if(!length(chamber))
+		return chamber
+	// The tile with the most chamber tiles around it is the middle
+	var/turf/middle
+	var/most = -1
+	for(var/turf/spot as anything in chamber)
+		var/around = 0
+		for(var/turf/near in RANGE_TURFS(1, spot))
+			if(near in chamber)
+				around++
+		if(around > most)
+			most = around
+			middle = spot
+	chamber -= middle
+	chamber.Insert(1, middle)
+	return chamber
+
+/// A floor tile outside a sealed chamber, reachable and with a clear view of the spot, where a tech stands to call a miner down into it
+/proc/amas_chamber_view_spot(turf/spot, datum/amas_brain/brain)
+	var/turf/best
+	var/best_distance = INFINITY
+	for(var/turf/open/floor/near in RANGE_TURFS(7, spot))
+		if(istype(near, /turf/open/floor/engine) || near.is_blocked_turf(exclude_mobs = TRUE) || !istype(near.loc, /area/station))
+			continue
+		if(!can_see(near, spot, 8) || !brain.is_reachable(near))
+			continue
+		var/distance = get_dist(brain.body, near)
+		if(distance < best_distance)
+			best_distance = distance
+			best = near
+	return best
 
 /// The kind of gas miner the station has lost, with where it stood, or null if every kind is still there
 /proc/amas_lost_gas_miner()
@@ -462,9 +511,12 @@ GLOBAL_LIST_INIT(amas_kept_gas_miners, list(
 	work_time = 3 SECONDS
 	/// The beacon, while the target is the spot or the crate it came in
 	var/obj/item/summon_beacon/gas_miner/beacon
+	/// Where the miner lands, when that is a sealed chamber and the target is a tile outside it with a view in
+	var/turf/pod_spot
 
 /datum/amas_task/plant_gas_miner/Destroy()
 	beacon = null
+	pod_spot = null
 	return ..()
 
 /// A free tile where a lost miner of this kind stood, or next to it in the same room
@@ -474,6 +526,9 @@ GLOBAL_LIST_INIT(amas_kept_gas_miners, list(
 		if(!spot.is_blocked_turf(exclude_mobs = TRUE))
 			return spot
 		for(var/turf/open/near in orange(1, spot))
+			// In a chamber, only more of the chamber's floor
+			if(istype(spot, /turf/open/floor/engine) && near.type != spot.type)
+				continue
 			if(near.loc == spot.loc && !near.is_blocked_turf(exclude_mobs = TRUE))
 				return near
 	return null
@@ -481,6 +536,7 @@ GLOBAL_LIST_INIT(amas_kept_gas_miners, list(
 /datum/amas_task/plant_gas_miner/pick_target()
 	target = null
 	beacon = null
+	pod_spot = null
 	var/miner_type = amas_lost_gas_miner()
 	if(isnull(miner_type))
 		return FALSE
@@ -488,6 +544,17 @@ GLOBAL_LIST_INIT(amas_kept_gas_miners, list(
 	beacon = locate(/obj/item/summon_beacon/gas_miner) in body.get_all_contents()
 	if(beacon)
 		target = amas_gas_miner_spot(miner_type)
+		if(target && (istype(target, /turf/open/floor/engine) || !brain.is_reachable(target)))
+			// A sealed chamber: call it in through the window, onto a chamber tile the tech can see from outside
+			target = null
+			for(var/turf/open/landing as anything in amas_gas_miner_spots()[miner_type])
+				if(landing.is_blocked_turf(exclude_mobs = TRUE))
+					continue
+				var/turf/stand = amas_chamber_view_spot(landing, brain)
+				if(stand)
+					pod_spot = landing
+					target = stand
+					break
 		return !isnull(target)
 	var/list/claimed = SSamas.claimed_targets(type, brain)
 	var/best = INFINITY
@@ -530,7 +597,7 @@ GLOBAL_LIST_INIT(amas_kept_gas_miners, list(
 		brain.take_supply(beacon)
 		return
 	var/miner_type = amas_lost_gas_miner()
-	var/turf/spot = target
+	var/turf/spot = pod_spot || target
 	if(isnull(miner_type) || !(locate(beacon) in worker.get_all_contents()))
 		return
 	beacon.selected_atom = miner_type
@@ -543,7 +610,10 @@ GLOBAL_LIST_INIT(amas_kept_gas_miners, list(
 	))
 	var/obj/machinery/atmospherics/miner/fake = miner_type
 	worker.visible_message(span_notice("[worker] calls a new [initial(fake.name)] down with [beacon]."))
-	brain.log_activity("Called down a new [initial(fake.name)] in [get_area_name(spot, TRUE)] to replace the one the station lost.")
+	if(SSamas.gas_miner_chamber && miner_type == /obj/machinery/atmospherics/miner/oxygen)
+		brain.log_activity("Called down [initial(fake.name)] into the oxygen chamber in [get_area_name(spot, TRUE)], to keep the air mixer fed.")
+	else
+		brain.log_activity("Called down a new [initial(fake.name)] in [get_area_name(spot, TRUE)] to replace the one the station lost.")
 	log_game("AMAS: [worker.real_name] called a [initial(fake.name)] down at [AREACOORD(spot)].")
 	if(beacon.uses <= 0)
 		qdel(beacon)

@@ -567,9 +567,12 @@
 	TEST_ASSERT(!amas_pump_feeds_vents(pump), "The test pump has vents.")
 	var/wanted = amas_air_supply_target(pump)
 	TEST_ASSERT(wanted != MAX_OUTPUT_PRESSURE, "A supply pump with its vents cut off was set to full.")
-	// Its outlet severed at the pump: turned down
+	// Its outlet severed at the pump: turned down. The outlet pipe net still lists the pump, so put it back after,
+	// or the pump can't leave that pipe net when it is deleted.
+	var/datum/pipeline/outlet = pump.parents[2]
 	pump.parents[2] = null
 	TEST_ASSERT_EQUAL(amas_air_supply_target(pump), ONE_ATMOSPHERE, "A supply pump with its outlet cut was not turned down.")
+	pump.parents[2] = outlet
 	SSair.add_to_rebuild_queue(pump)
 	while(length(SSair.rebuild_queue) || length(SSair.expansion_queue))
 		SSair.process_rebuilds()
