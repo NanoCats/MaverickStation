@@ -10858,6 +10858,7 @@
 #include "modular_~maverick\code\modules\amas\brains\engineering_engine_plan.dm"
 #include "modular_~maverick\code\modules\amas\brains\engineering_flatpacks.dm"
 #include "modular_~maverick\code\modules\amas\brains\engineering_floors.dm"
+#include "modular_~maverick\code\modules\amas\brains\engineering_generation.dm"
 #include "modular_~maverick\code\modules\amas\brains\engineering_hull.dm"
 #include "modular_~maverick\code\modules\amas\brains\engineering_power.dm"
 #include "modular_~maverick\code\modules\amas\brains\engineering_rcf.dm"

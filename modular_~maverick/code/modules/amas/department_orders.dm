@@ -196,11 +196,15 @@
 
 /// A remote Engineering order uses the same pack filter, destination, cooldown and override as a crew order.
 /datum/computer_file/program/department_order/proc/amas_order_shields()
+	return amas_core_order(/datum/supply_pack/engineering/shield_sat)
+
+/// The AMAS core orders a pack through this Engineering console, the way an AI places a department order remotely
+/datum/computer_file/program/department_order/proc/amas_core_order(pack_type)
 	if(!SSshuttle.supply || !SSamas.core_online() || !SSamas.ai_core.is_operational || amas_department_name() != DEPARTMENT_ENGINEERING || !amas_can_order())
 		return FALSE
 	if(SSamas.order_proposals[DEPARTMENT_ENGINEERING] || SSamas.awaiting_delivery(DEPARTMENT_ENGINEERING))
 		return FALSE
-	var/datum/supply_pack/pack = SSshuttle.supply_packs[/datum/supply_pack/engineering/shield_sat]
+	var/datum/supply_pack/pack = SSshuttle.supply_packs[pack_type]
 	if(!pack || !can_see_pack(pack))
 		return FALSE
 	submit_identified_order("[pack.type]", SSamas.ai_core.name, "AMAS Core", null, require_destination = TRUE)

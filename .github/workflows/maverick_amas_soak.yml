@@ -1,0 +1,92 @@
+# Runs the AMAS soak round on GitHub, for sessions that cannot run BYOND themselves.
+# Push a branch to project/soak/<anything> and this builds it with -DAMAS_SOAK, runs each map named in
+# tools/maverick/ci_soak.txt, and uploads the report (amas_soak.txt, amas_soak.json, the interaction log).
+# The report is also printed in the job summary. A failed soak does not fail anything else.
+name: AMAS Soak
+
+on:
+  push:
+    branches:
+      - 'project/soak/**'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  settings:
+    name: Read soak settings
+    runs-on: ubuntu-24.04
+    outputs:
+      maps: ${{ steps.read.outputs.maps }}
+      minutes: ${{ steps.read.outputs.minutes }}
+      extra: ${{ steps.read.outputs.extra }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Read tools/maverick/ci_soak.txt
+        id: read
+        run: |
+          source tools/maverick/ci_soak.txt
+          echo "maps=$(printf '%s\n' $MAPS | jq -R . | jq -cs .)" >> $GITHUB_OUTPUT
+          echo "minutes=$MINUTES" >> $GITHUB_OUTPUT
+          echo "extra=$EXTRA" >> $GITHUB_OUTPUT
+
+  soak:
+    name: Soak (${{ matrix.map }})
+    needs: settings
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        map: ${{ fromJSON(needs.settings.outputs.maps) }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Setup Bun
+        uses: ./.github/actions/setup_bun
+      - name: Restore BYOND from Cache
+        uses: ./.github/actions/restore_or_install_byond
+      - name: Setup database
+        env:
+          MYSQL_CONFIG_FILE: tools/ci/mysql_config.cnf
+        run: |
+          sudo systemctl start mysql
+          mysql --defaults-extra-file=${{ env.MYSQL_CONFIG_FILE }} -e 'CREATE DATABASE tg_ci;'
+          mysql --defaults-extra-file=${{ env.MYSQL_CONFIG_FILE }} tg_ci < SQL/tgstation_schema.sql
+          mysql --defaults-extra-file=${{ env.MYSQL_CONFIG_FILE }} -e 'CREATE DATABASE tg_ci_prefixed;'
+          mysql --defaults-extra-file=${{ env.MYSQL_CONFIG_FILE }} tg_ci_prefixed < SQL/tgstation_schema_prefixed.sql
+      - name: Install rust-g and dreamluau
+        run: |
+          bash tools/ci/install_rust_g.sh
+          bash tools/ci/install_dreamluau.sh
+      - name: Compile
+        run: |
+          source $HOME/BYOND/byond/bin/byondsetup
+          tools/build/build.sh --ci dm -DCBT -DUNIT_TESTS -DAMAS_SOAK -DAMAS_SOAK_MINUTES=${{ needs.settings.outputs.minutes }} ${{ needs.settings.outputs.extra }}
+      - name: Run the soak
+        id: soak
+        run: |
+          source $HOME/BYOND/byond/bin/byondsetup
+          bash tools/ci/run_server.sh "${{ matrix.map }}" || true
+          test -f ci_test/data/amas_soak.txt
+      - name: Write the report to the summary
+        if: always()
+        run: |
+          echo "## AMAS soak on ${{ matrix.map }}" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          cat ci_test/data/amas_soak.txt >> $GITHUB_STEP_SUMMARY 2>/dev/null || echo "No report was written." >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          jq -r 'to_entries | map(.value | select(.status == 1)) | .[] | "FAILED " + .name + ": " + .message' ci_test/data/unit_tests.json >> $GITHUB_STEP_SUMMARY 2>/dev/null || true
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: amas_soak_${{ matrix.map }}
+          path: |
+            ci_test/data/amas_soak.txt
+            ci_test/data/amas_soak.json
+            ci_test/data/unit_tests.json
+            ci_test/data/logs/ci/amas_interactions.log
+            ci_test/data/logs/ci/runtime.log
+          retention-days: 14
+          if-no-files-found: ignore
