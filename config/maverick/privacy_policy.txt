@@ -10,6 +10,7 @@ WHAT WE COLLECT, AND WHY
 4. Your characters and preferences. If we didn't save these, you wouldn't be able to play the game.
 5. Your age check result. We only keep "passed". If you fail, you are banned on the spot. We never store your date of birth. Your game client works out your age and sends only that number. Seriously, no kids.
 6. Your recent connections. Your game window keeps your last 5 connections (key, IP address, computer ID) on your computer. It sends them to any SS13 server you join. We use them only to find alt accounts and ban evasion.
+7. Anonymous gameplay telemetry, such as statistics concerning combat performance against NPCs, may be collected solely for the purpose of evaluating and improving gameplay systems. This data is collected in aggregate, contains no personally identifiable information, and is discarded once it is no longer necessary for that purpose. By playing on this server, you acknowledge and consent to this practice.
 
 WHAT WE DO NOT DO
 - We do not ask for ID, photos or your real name. (Against my ethical principles, and also really hard.)
