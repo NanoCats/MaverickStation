@@ -667,3 +667,10 @@ Not checked: Theater and cold room in a live round.
 Decisions: dropped a "can I get back out" check before asking the core to open a door; it stranded janitors who rely on the core to get into a room and back out.
 Waiting on: leadership playtest.
 Next: retest on Delta per Codex's plan. Seven tests (cargo lifecycle, geofence, strike shuttle x4, roboticist fetches) fail locally with and without this work; playtest CI passes them.
+## 2026-12-30 amas-snapshot128-notes Leadership's notes on the crew fixes (PR 203)
+Done: officers never tell the head of security or captain to leave (`amas_security_command`). The trespass exit door says "Opening for <officer>". Officers shoot biting creatures from range and back away once they are close (`back_away_from`). A creature biting an officer calls backup. `pull_back` also flees creatures. `amas_soak.sh` adds `SSDECAY_DISABLE_NESTS` to match the live config, since the soak spiders were Skyrat decay nests.
+Checked: `amas_snapshot128_notes.dm` (12 tests). Delta soak with nests off: no spiders, 1 of 26 stuck (a miner at the necropolis).
+Not checked: officers against an event's spiders in a live round.
+Decisions: only security's own commanders are exempt from trespass checks; other heads of staff are not.
+Waiting on: leadership playtest (PR 203, Needs Playtest; the playtest task stacks it).
+Next: leadership's other notes (voidwalker hunting, bomb cleanup, atmos refill) belong to other tasks.
