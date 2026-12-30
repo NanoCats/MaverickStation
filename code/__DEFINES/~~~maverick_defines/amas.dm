@@ -627,6 +627,10 @@
 #define AMAS_CANISTER_MIN_PRESSURE (ONE_ATMOSPHERE * 5)
 /// A port needs air at this pressure to be worth filling a portable pump at
 #define AMAS_PUMP_FILL_PRESSURE (ONE_ATMOSPHERE * 10)
+/// The oxygen, in kPa, an atmos tech mixes into a room before filling the rest with nitrogen, as in station air
+#define AMAS_ROOM_OXYGEN_KPA 21
+/// How long an atmos unit waits between canister requests to cargo
+#define AMAS_CANISTER_REQUEST_COOLDOWN (10 MINUTES)
 /// Hull fault: a directional window the blueprints have on a tile, missing
 #define AMAS_HULL_DIR_WINDOW "dir_window"
 /// Engineer tools: hand tools, sheets and floor tiles

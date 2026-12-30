@@ -518,3 +518,24 @@
 	amas_close_air_source(pump, atmos.body)
 	TEST_ASSERT(!pump.on, "The pump was not stopped.")
 	qdel(fill)
+
+/// With no air canisters left, oxygen and nitrogen canisters mix air in a room, and cargo sells both for a request
+/datum/unit_test/amas_gas_canisters
+
+/datum/unit_test/amas_gas_canisters/Run()
+	var/datum/supply_pack/oxygen_pack = amas_canister_pack(/datum/gas/oxygen)
+	var/datum/supply_pack/nitrogen_pack = amas_canister_pack(/datum/gas/nitrogen)
+	TEST_ASSERT_NOTNULL(oxygen_pack, "Cargo has no oxygen canister to request.")
+	TEST_ASSERT_NOTNULL(nitrogen_pack, "Cargo has no nitrogen canister to request.")
+	var/turf/open/floor/middle = amas_test_hallway_patch()
+	if(isnull(middle))
+		TEST_NOTICE(src, "No clear station hallway on this map.")
+		return
+	var/obj/machinery/portable_atmospherics/canister/oxygen/oxygen = allocate(/obj/machinery/portable_atmospherics/canister/oxygen, middle)
+	TEST_ASSERT(amas_spare_gas_canister(oxygen, /datum/gas/oxygen), "A full oxygen canister was not counted as spare oxygen.")
+	TEST_ASSERT(!amas_spare_gas_canister(oxygen, /datum/gas/nitrogen), "An oxygen canister was counted as nitrogen.")
+	TEST_ASSERT(!amas_spare_air_canister(oxygen), "An oxygen canister was counted as air.")
+	amas_open_air_source(oxygen, null, 30)
+	TEST_ASSERT(oxygen.valve_open && oxygen.release_pressure == 30, "The oxygen canister did not open to the pressure asked for.")
+	amas_close_air_source(oxygen, null)
+	TEST_ASSERT(!oxygen.valve_open, "The oxygen canister was not closed.")
