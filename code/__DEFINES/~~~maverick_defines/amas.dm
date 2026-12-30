@@ -613,6 +613,14 @@
 #define AMAS_HULL_TILE "tile"
 /// How long a janitor leaves a room alone after it could not reach a mess there
 #define AMAS_JANITOR_ROOM_BREAK (5 MINUTES)
+/// Below this many sheets of a material in the ore silo, engineers bring the station's spare stacks of it to the silo
+#define AMAS_SILO_LOW_SHEETS 20
+/// How far an engineer looks for more stock to carry before it takes its load to the silo
+#define AMAS_STOCK_NEAR 7
+/// How many vents a pipe net needs to count as the station's air supply
+#define AMAS_DISTRO_MIN_VENTS 20
+/// Pressure in kPa that marks a pipe as coming straight from a full tank
+#define AMAS_DISTRO_TANK_PRESSURE 1000
 /// Hull fault: a directional window the blueprints have on a tile, missing
 #define AMAS_HULL_DIR_WINDOW "dir_window"
 /// Engineer tools: hand tools, sheets and floor tiles

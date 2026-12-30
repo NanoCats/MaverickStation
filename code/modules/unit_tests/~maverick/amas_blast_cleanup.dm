@@ -266,3 +266,97 @@
 	TEST_ASSERT(vent.on, "The vent did not go back on.")
 	qdel(minding)
 	SSamas.vents_shut.Cut()
+
+/// With repairs waiting and the silo short, an engineer carries the station's spare iron to the silo
+/datum/unit_test/amas_stock_silo
+	priority = TEST_LONGER
+
+/datum/unit_test/amas_stock_silo/Run()
+	var/turf/open/floor/middle = amas_test_hallway_patch()
+	var/obj/machinery/ore_silo/silo = GLOB.ore_silo_default
+	if(isnull(middle) || isnull(silo))
+		TEST_NOTICE(src, "No clear station hallway or ore silo on this map.")
+		return
+	var/datum/material/iron_mat = SSmaterials.get_material(/datum/material/iron)
+	var/iron_before = silo.materials.get_material_amount(iron_mat)
+	if(iron_before >= AMAS_SILO_LOW_SHEETS * SHEET_MATERIAL_AMOUNT)
+		silo.materials.use_amount_mat(iron_before, iron_mat)
+		iron_before = 0
+	var/obj/item/stack/sheet/iron/stock = allocate(/obj/item/stack/sheet/iron/twenty, middle)
+	// Repairs waiting somewhere else on the station
+	var/turf/far_spot = get_step(get_step(middle, NORTH), NORTH)
+	SSamas.blast_zones[far_spot] = 1
+	SSamas.cleanup_scan = null
+	SSamas.stock_sheets_at = -INFINITY
+	var/datum/amas_brain/engineering/automaton/engineer = amas_test_responder(get_step(middle, WEST), /datum/job/station_engineer, /datum/amas_brain/engineering/automaton)
+	allocated += engineer.body
+	var/datum/amas_task/stock_silo/fetch = new(engineer)
+	TEST_ASSERT(stock in fetch.get_candidates(), "The engineer did not see the spare iron.")
+	fetch.target = stock
+	TEST_ASSERT(fetch.needs_job(stock), "The engineer would not fetch spare iron for a short silo.")
+	fetch.do_job(engineer.body)
+	qdel(fetch)
+	TEST_ASSERT(stock in engineer.carried_salvage(), "The engineer is not carrying the iron for the silo.")
+	var/datum/amas_task/deposit_salvage/feed = new(engineer)
+	TEST_ASSERT(silo in feed.get_candidates(), "The ore silo was not a place to feed sheets into.")
+	feed.target = silo
+	TEST_ASSERT(feed.needs_job(silo), "The engineer would not feed the iron into the silo.")
+	feed.do_job(engineer.body)
+	qdel(feed)
+	TEST_ASSERT(QDELETED(stock), "The iron was not fed into the silo.")
+	TEST_ASSERT(silo.materials.get_material_amount(iron_mat) >= iron_before + SHEET_MATERIAL_AMOUNT * 20, "The silo did not get the iron.")
+	SSamas.blast_zones -= far_spot
+	SSamas.cleanup_scan = null
+
+/// Atmos puts back the air and disposal pipes a blast broke
+/datum/unit_test/amas_blast_pipes
+	priority = TEST_LONGER
+
+/datum/unit_test/amas_blast_pipes/Run()
+	var/turf/open/floor/spot
+	for(var/area/station/hallway/room in GLOB.areas)
+		for(var/turf/open/floor/near in room.get_turfs_from_all_zlevels())
+			if((locate(/obj/structure/disposalpipe/segment) in near) && (locate(/obj/machinery/atmospherics/pipe/smart) in near))
+				spot = near
+				break
+		if(spot)
+			break
+	if(isnull(spot))
+		TEST_NOTICE(src, "No hallway tile with both an air pipe and a disposal pipe on this map.")
+		return
+	SSamas.blast_pipes -= spot
+	SSamas.note_blast_pipes(spot)
+	var/list/noted = SSamas.blast_pipes[spot]
+	TEST_ASSERT(length(noted) >= 2, "The pipes on the tile were not written down.")
+	for(var/obj/machinery/atmospherics/pipe/smart/pipe in spot)
+		qdel(pipe)
+	for(var/obj/structure/disposalpipe/segment/pipe in spot)
+		qdel(pipe)
+	TEST_ASSERT(length(amas_missing_pipes(spot)) >= 2, "The broken pipes were not missed.")
+	// The neighbouring pipes settle into new pipe nets, as they would over the next moments of a round
+	while(length(SSair.rebuild_queue) || length(SSair.expansion_queue))
+		SSair.process_rebuilds()
+	SSamas.cleanup_zones[spot] = 0
+	SSamas.cleanup_scan = null
+	TEST_ASSERT_EQUAL(amas_air_supply_target(), ONE_ATMOSPHERE, "The air supply would go to full with air pipes still broken.")
+	var/datum/amas_brain/atmospherics/atmos = amas_test_responder(get_step(spot, SOUTH), /datum/job/atmospheric_technician, /datum/amas_brain/atmospherics)
+	allocated += atmos.body
+	var/datum/amas_task/fix_blast_pipes/fix = new(atmos)
+	fix.target = spot
+	TEST_ASSERT(fix.needs_job(spot), "Atmos would not lay the broken pipes.")
+	fix.do_job(atmos.body)
+	qdel(fix)
+	for(var/list/entry as anything in amas_missing_pipes(spot))
+		var/list/there = list()
+		for(var/obj/machinery/atmospherics/machine in spot)
+			there += "[machine.type] layer [machine.piping_layer] dir [machine.dir]"
+		for(var/obj/structure/disposalpipe/pipe in spot)
+			there += "[pipe.type] dir [pipe.dir]"
+		TEST_FAIL("Atmos left [entry[1]] (dir [entry[2]], layer [length(entry) > 2 ? entry[4] : "-"]) missing at [AREACOORD(spot)]; there now: [english_list(there)]")
+	TEST_ASSERT(locate(/obj/structure/disposalpipe/segment) in spot, "The disposal pipe did not go back.")
+	TEST_ASSERT(locate(/obj/machinery/atmospherics/pipe/smart) in spot, "The air pipe did not go back.")
+	SSamas.cleanup_scan = null
+	TEST_ASSERT_EQUAL(amas_air_supply_target(), MAX_OUTPUT_PRESSURE, "The air supply stayed down with the air pipes laid again.")
+	SSamas.cleanup_zones -= spot
+	SSamas.cleanup_scan = null
+	SSamas.blast_pipes -= spot
