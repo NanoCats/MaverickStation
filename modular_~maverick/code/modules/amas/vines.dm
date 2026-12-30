@@ -223,6 +223,15 @@
 			return TRUE
 	return FALSE
 
+/// Whether an explosive vine is close enough to this tile that its blast, or the chain it sets off, would reach it
+/proc/amas_near_explosive_vine(turf/spot)
+	if(!spot)
+		return FALSE
+	for(var/obj/structure/spacevine/vine in range(AMAS_VINE_BLAST_CLEARANCE - 1, spot))
+		if(amas_growth_has(vine, /datum/spacevine_mutation/explosive))
+			return TRUE
+	return FALSE
+
 /// Whether a growth has a mutation of this type
 /proc/amas_growth_has(atom/growth, mutation_type)
 	return !isnull(locate(mutation_type) in amas_growth_mutations(growth))
@@ -677,6 +686,9 @@
 	. = ..()
 	if(istype(candidate, /obj/structure/alien/resin/flower_bud))
 		. -= 8
+	// One shot at an explosive vine sets off the rest of the explosive growth around it, so they are worth going for first
+	else if(keep_clear_of(candidate))
+		. -= 6
 	// Work the patch alongside a player cutting it: near them, but leave them their own bit of the edge
 	if(SSamas.player_on_vines() && candidate.z == SSamas.player_vine_front.z)
 		var/from_player = get_dist(candidate, SSamas.player_vine_front)
@@ -709,6 +721,9 @@
 	for(var/turf/open/spot in range(reach, thing))
 		var/distance = get_dist(spot, thing)
 		if(distance < AMAS_VINE_BLAST_CLEARANCE || is_space_or_openspace(spot) || spot.is_blocked_turf(exclude_mobs = TRUE) || (locate(/obj/structure/spacevine) in spot))
+			continue
+		// One explosive vine going off sets off every explosive vine touching it, so stand clear of all of them
+		if(amas_near_explosive_vine(spot))
 			continue
 		if(!clear_line(spot, thing))
 			continue
@@ -791,7 +806,7 @@
 	var/obj/item/reagent_containers/spray/sprayer = tool
 	var/reach = istype(sprayer) ? sprayer.spray_range : AMAS_VINE_SHOT_RANGE
 	var/distance = get_dist(worker, target)
-	if(distance > reach || (keep_clear_of(target) && distance < AMAS_VINE_BLAST_CLEARANCE) || !(target in view(reach, worker)))
+	if(distance > reach || (keep_clear_of(target) && (distance < AMAS_VINE_BLAST_CLEARANCE || amas_near_explosive_vine(get_turf(worker)))) || !(target in view(reach, worker)))
 		return FALSE
 	var/turf/here = get_turf(worker)
 	if(!clear_line(here, target, worker))

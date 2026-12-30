@@ -354,3 +354,26 @@
 	qdel(vend)
 	SSamas.vine_reports = old_reports
 	amas_test_defuse_vines(list(fireproof))
+
+/// An officer shooting an explosive vine stands clear of every explosive vine, since one going off sets off the rest
+/datum/unit_test/amas_vine_blast_spot
+
+/datum/unit_test/amas_vine_blast_spot/Run()
+	var/turf/start = run_loc_floor_bottom_left
+	var/datum/amas_brain/security/officer = amas_test_responder(start, /datum/job/security_officer, /datum/amas_brain/security)
+	allocated += officer.body
+	for(var/obj/item/gun/carried in officer.body.get_all_contents())
+		qdel(carried)
+	var/obj/item/gun/energy/laser/laser = allocate(/obj/item/gun/energy/laser)
+	officer.body.drop_all_held_items()
+	officer.body.put_in_hands(laser)
+	var/obj/structure/spacevine/target = amas_test_mutated_vine(src, locate(start.x + 4, start.y + 4, start.z), /datum/spacevine_mutation/explosive)
+	var/obj/structure/spacevine/other = amas_test_mutated_vine(src, locate(start.x + 2, start.y + 4, start.z), /datum/spacevine_mutation/explosive)
+	var/datum/amas_task/cut_vines/cut = new(officer)
+	cut.kit = officer.vine_kit()
+	var/turf/spot = cut.interaction_spot(target)
+	TEST_ASSERT_NOTNULL(spot, "An officer finds nowhere to shoot an explosive vine from.")
+	TEST_ASSERT(!amas_near_explosive_vine(spot), "An officer picked a spot to shoot from right beside another explosive vine.")
+	TEST_ASSERT(cut.candidate_cost(target) < get_dist(officer.body, target), "Explosive vines are not put first for a unit that can shoot them.")
+	qdel(cut)
+	amas_test_defuse_vines(list(target, other))
