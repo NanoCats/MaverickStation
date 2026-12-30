@@ -804,9 +804,11 @@
 
 /datum/amas_brain/proc/finish_task()
 	if(current_task)
-		log_activity("Done: [current_task.describe()].")
+		// A task that ended some other way than the way it was meant to says how, so the log does not call it done
+		var/outcome = current_task.outcome()
+		log_activity(outcome ? "[outcome]." : "Done: [current_task.describe()].")
 		if(current_task.watches_progress())
-			note_progress("Done: [current_task.describe()]")
+			note_progress(outcome || "Done: [current_task.describe()]")
 		give_ups_in_a_row = 0
 		times_stranded = 0
 		note_finished(current_task)
@@ -1227,6 +1229,10 @@
 /// Whether this candidate needs the job done
 /datum/amas_task/proc/needs_job(atom/candidate)
 	return FALSE
+
+/// How the task ended, when it ended some other way than finishing, like a prisoner dying on the way to a cell. Null if it finished.
+/datum/amas_task/proc/outcome()
+	return null
 
 /datum/amas_task/proc/still_needed()
 	return !QDELETED(target) && needs_job(target)

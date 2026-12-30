@@ -635,3 +635,10 @@ Not checked: the Ystervark sheen layer has not been seen in game.
 Decisions: the Lanca stays under Imports on the cargo budget, in a crate that opens with a weapon permit (leadership decision).
 Waiting on: #80 merge when CI is green (approved by leadership).
 Next: ammo bands, then the ammo colour survey (`tasks/ammo-colour-survey.md`).
+## 2026-12-30 amas-snapshot128-crew Crew bugs from the second snapshot 128 round
+Done: a death in custody logs "Custody ended: X died in Y before reaching Z", not "Done" (new `outcome()` task hook). Paramedics prefer medbay's morgue, recheck they still have the body, step off the tray and never close it on anyone else. Units check the far side lets them out before asking the core to open a door, and shut-in notes name each door and why. Trespass exit picks a hallway over maintenance, holds the door, and says "Exit opened for X. Please leave Y." Patching up stops cuts with no wound behind them and logs the bleed rate. Officers bring their built-in suit back up after an EMP.
+Checked: `amas_snapshot128_notes.dm` (6 tests). Delta probe: Kitchen and Cold Room let cooks, janitors and botanists out at roundstart, so the round's reports came from a mid-round change.
+Not checked: what shut crew in the Kitchen in the round; the new TRAPPED note will say next time. Seven tests (cargo lifecycle, geofence, strike shuttle x4, roboticist fetches) fail locally with and without this work; playtest CI passes them.
+Decisions: none needing leadership.
+Waiting on: leadership playtest.
+Next: retest on Delta per Codex's plan.

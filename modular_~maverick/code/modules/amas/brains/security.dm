@@ -1073,6 +1073,23 @@
 		return
 	officer.finish_task()
 
+/// An arrest that ends with the suspect dead or gone is not a delivery. Snapshot 128: a nightmare died in the Law Office on
+/// its way to the permanent brig, and the escort was logged as done.
+/datum/amas_task/arrest/outcome()
+	if(stage == ARREST_LEAVE)
+		return null
+	var/mob/living/suspect = get_suspect()
+	var/destination = cell_timer_ref ? "a brig cell" : "the permanent brig"
+	if(QDELETED(suspect))
+		return stage == ARREST_SUBDUE ? "Arrest over: the suspect is gone" : "Custody ended: the prisoner is gone, never reached [destination]"
+	if(suspect.stat != DEAD)
+		return null
+	var/where = get_area_name(suspect, TRUE)
+	log_game("AMAS: [key_name(suspect)] died at [AREACOORD(suspect)] while [key_name(brain.body)] was [describe()].")
+	if(stage == ARREST_SUBDUE)
+		return "Arrest over: [suspect] died in [where]"
+	return "Custody ended: [suspect] died in [where] before reaching [destination]"
+
 /datum/amas_task/arrest/describe()
 	var/mob/living/suspect = get_suspect()
 	switch(stage)

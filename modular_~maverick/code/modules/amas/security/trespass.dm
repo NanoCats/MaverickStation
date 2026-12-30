@@ -438,6 +438,7 @@
 	var/obj/item/card/id/card = person.get_idcard(hand_first = TRUE)
 	var/list/access = card?.GetAccess()
 	var/obj/machinery/door/best
+	var/best_score = INFINITY
 	for(var/datum/weakref/door_ref as anything in entries)
 		var/obj/machinery/door/door = door_ref.resolve()
 		if(QDELETED(door) || door.z != person.z || get_dist(door, person) > AMAS_WITNESS_RANGE || door.welded || !door.hasPower())
@@ -450,12 +451,18 @@
 		var/obj/machinery/door/airlock/airlock = door
 		if(istype(airlock) && (airlock.locked || airlock.seal || airlock.isElectrified()))
 			continue
-		if(!amas_door_leads_to_public(amas_far_side_of(door, person)))
+		var/turf/far_side = amas_far_side_of(door, person)
+		if(!amas_door_leads_to_public(far_side))
 			continue
-		if(isnull(best) || get_dist(door, person) < get_dist(best, person))
+		// A door out to a hallway beats one into maintenance, where nobody wants to be sent
+		var/score = get_dist(door, person) + (istype(get_area(far_side), /area/station/maintenance) ? AMAS_TRESPASS_MAINT_EXIT : 0)
+		if(isnull(best) || score < best_score)
 			best = door
+			best_score = score
 	if(isnull(best) || !SSamas.core_online() || SSamas.player_ai_on_duty())
 		return
 	INVOKE_ASYNC(best, TYPE_PROC_REF(/obj/machinery/door, open))
-	best.say("Opening for [person.name]. Please leave the area.", forced = "AMAS trespass")
-	brain.log_activity("Had the core open [best] for [person] to leave by.")
+	// Held open until they are through, so the way out does not shut in their face
+	new /datum/amas_door_hold(best, person)
+	best.say("Exit opened for [person.name]. Please leave [restricted_area.name].", forced = "AMAS trespass")
+	brain.log_activity("Had the core open [best] so [person] could leave [restricted_area.name].")

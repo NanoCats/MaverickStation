@@ -86,3 +86,31 @@
 /// Whether a tile is out in space: open space, or the lattices and catwalks around the hull
 /proc/amas_out_in_space(turf/spot)
 	return !isnull(spot) && (isspaceturf(spot) || istype(get_area(spot), /area/space))
+
+/**
+ * Keeps the officer's suit in a safe state: running, every part out, jetpack on. An EMP or anything else that shuts the
+ * suit down or pulls a part in would otherwise leave the officer going out into space with no helmet or no thrust.
+ */
+/datum/amas_brain/security/think()
+	check_officer_suit()
+	return ..()
+
+/// Brings our built-in suit back up if something shut it down or pulled a part in. Returns TRUE if it had to.
+/datum/amas_brain/security/proc/check_officer_suit()
+	var/mob/living/carbon/human/officer = body
+	if(!istype(officer) || officer.stat >= SOFT_CRIT)
+		return FALSE
+	var/obj/item/mod/control/suit = officer.back
+	if(!amas_is_built_in_suit(suit) || suit.wearer != officer || suit.activating)
+		return FALSE
+	var/restored = !suit.active
+	for(var/obj/item/part as anything in suit.get_parts())
+		if(part.loc == suit)
+			restored = TRUE
+			break
+	if(restored)
+		INVOKE_ASYNC(suit, TYPE_PROC_REF(/obj/item/mod/control, quick_activation))
+		log_activity("Brought my suit back up.")
+		return TRUE
+	start_jetpack()
+	return FALSE

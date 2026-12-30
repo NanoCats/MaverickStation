@@ -449,6 +449,8 @@
 #define AMAS_TRESPASS_FINE 50
 /// How far off an officer tells a trespasser to leave, rather than walking right up to them (or into a room it cannot open)
 #define AMAS_TRESPASS_ASK_RANGE 4
+/// How many tiles further an exit into maintenance counts as, next to one into a hallway
+#define AMAS_TRESPASS_MAINT_EXIT 6
 
 // Combat skill. Each unit rolls how good a fighter it is, from a sluggish newbie up to a very robust human player.
 /// A target we have not gone for in this long is noticed afresh, and we have to react to it again
@@ -1224,3 +1226,6 @@
 #define AMAS_DOOR_HOLD_CHECK (1 SECONDS)
 /// How long a unit that lost its clothes waits before looking for a vendor again when it found none
 #define AMAS_REDRESS_RETRY (2 MINUTES)
+
+/// How many tiles further a morgue outside medbay counts as, so the paramedic uses medbay's morgue unless it is far away
+#define AMAS_MORGUE_NOT_MEDICAL 60

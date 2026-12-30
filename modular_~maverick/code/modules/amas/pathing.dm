@@ -712,7 +712,7 @@
 	door_retry_at = world.time + 10 SECONDS
 	if(best.allowed(body) || best.unrestricted_side(body))
 		INVOKE_ASYNC(best, TYPE_PROC_REF(/atom, Bumped), body)
-	else if(!best.amas_route_assistance(body) || !SSamas.let_out(src, list(best), route_request = TRUE))
+	else if(!best.amas_route_assistance(body) || amas_door_shuts_in(best, body, current_task) || !SSamas.let_out(src, list(best), route_request = TRUE))
 		if(routine_route() || istype(current_task, /datum/amas_task/draw_armory_gun))
 			give_up(goal, hopeless = TRUE)
 			return TRUE
@@ -786,3 +786,17 @@
 /// A windoor occupies an edge. The caller knows whether we are leaving or entering its tile.
 /obj/machinery/door/window/proc/amas_free_exit(datum/can_pass_info/info, from_side)
 	return (unres_sides & from_side) && !delayed_unres_open && hasPower() && !welded && amas_route_worker(info)
+
+/**
+ * Whether going through a door the core opens for us would shut us in: from the far side, our own ID walks us out to no
+ * hallway. Crew check they can get back out before they ask to be let into a room. Snapshot 128: crew kept asking their
+ * way into the Kitchen and its cold room and calling to be let out again. A paramedic fetching a body goes in anyway,
+ * since the core lets it back out.
+ */
+/proc/amas_door_shuts_in(obj/machinery/door/door, mob/living/walker, datum/amas_task/task)
+	if(istype(task, /datum/amas_task/recover_body))
+		return FALSE
+	var/turf/far_side = amas_far_side_of(door, walker)
+	if(isnull(far_side))
+		return FALSE
+	return !isnull(amas_trapped_exits(walker, far_side))
