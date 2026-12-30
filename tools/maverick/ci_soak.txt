@@ -1,0 +1,8 @@
+# Settings for the AMAS soak that GitHub runs when a branch is pushed to project/soak/<anything>.
+# See .github/workflows/maverick_amas_soak.yml. Change these on the soak branch, not on master.
+# MAPS: map names from _maps/ without .json, one soak each, side by side.
+# MINUTES: how long each soak round runs.
+# EXTRA: defines that pick the soak, like -DAMAS_SOAK_POWER or -DAMAS_SOAK_BOMBS. Empty runs the plain soak.
+MAPS="deltastation metastation"
+MINUTES=45
+EXTRA="-DAMAS_SOAK_POWER"
