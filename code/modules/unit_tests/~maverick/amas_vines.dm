@@ -158,3 +158,37 @@
 	SSamas.vine_reports = old_reports
 	qdel(cleaner)
 	qdel(assistant)
+
+/// A player cutting vines changes how the crew work: the growth around them goes on the reports, responders come to help,
+/// and the crew pick work near the player instead of on the far side of the patch
+/datum/unit_test/amas_vine_player_backup
+
+/datum/unit_test/amas_vine_player_backup/Run()
+	var/turf/start = run_loc_floor_bottom_left
+	var/list/old_reports = SSamas.vine_reports.Copy()
+	SSamas.vine_reports.Cut()
+	SSamas.vines_last_seen_at = 0
+	SSamas.player_vine_front = null
+	var/datum/amas_brain/engineering/engineer = amas_test_responder(start, /datum/job/station_engineer, /datum/amas_brain/engineering)
+	allocated += engineer.body
+	var/obj/structure/spacevine/hit = allocate(/obj/structure/spacevine, locate(start.x + 4, start.y + 4, start.z))
+	var/obj/structure/spacevine/beside = allocate(/obj/structure/spacevine, locate(start.x + 4, start.y + 2, start.z))
+	TEST_ASSERT(!engineer.vines_come_first(), "An engineer drops routine work for vines nobody has reported.")
+
+	SSamas.player_cut_vines(null, hit)
+	TEST_ASSERT(SSamas.player_on_vines(), "A player cutting vines did not count as being on the vines.")
+	TEST_ASSERT(beside in SSamas.vine_reports, "The vines around a player cutting them did not get reported.")
+	TEST_ASSERT(engineer.vines_come_first(), "An engineer does not come to back up a player cutting vines.")
+
+	var/datum/amas_task/cut_vines/cut = new(engineer)
+	var/far_cost = get_dist(engineer.body, beside)
+	TEST_ASSERT(cut.candidate_cost(beside) < far_cost, "Vines near a player cutting them are not preferred.")
+	TEST_ASSERT(cut.candidate_cost(hit) > cut.candidate_cost(beside), "The crew crowd onto the player's own tile instead of the rest of the edge.")
+	qdel(cut)
+
+	SSamas.player_vine_front_at = world.time - 5 MINUTES
+	TEST_ASSERT(!SSamas.player_on_vines(), "The crew still think a player is on the vines minutes after they stopped.")
+	SSamas.player_vine_front = null
+	SSamas.vines_last_seen_at = 0
+	SSamas.vine_reports = old_reports
+	qdel(engineer)

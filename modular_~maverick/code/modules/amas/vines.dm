@@ -26,6 +26,10 @@
 #define AMAS_VINE_SWEEP_TIME (5 MINUTES)
 /// How many places of recent sightings the crew remember to look around
 #define AMAS_VINE_SPOTS_KEPT 40
+/// How long after a player last hit a vine the crew keep working alongside them
+#define AMAS_VINE_PLAYER_FRONT_TIME (45 SECONDS)
+/// How far from a player cutting vines the crew pick up the growth and look for work
+#define AMAS_VINE_PLAYER_REACH 7
 /// Known growths at which the vines count as spreading
 #define AMAS_VINE_SPREADING 12
 /// A smaller growth that has been around this long also counts as spreading
@@ -53,6 +57,11 @@
 	var/vines_last_seen_at = 0
 	/// Where growths were seen lately, for the crew to come back and look around once the patch is cleared
 	var/list/vine_spots = list()
+	/// Where a player was last seen cutting vines, and when. The crew work the patch alongside them.
+	var/turf/player_vine_front
+	var/player_vine_front_at = 0
+	/// world.time a unit may next say on the radio that it is coming to help the player
+	var/next_player_vine_callout = 0
 
 /obj/structure/spacevine/Initialize(mapload)
 	. = ..()
@@ -125,6 +134,45 @@
 /// Whether the crew saw vines recently enough to keep looking for the rest of them
 /datum/controller/subsystem/amas/proc/vine_outbreak_live()
 	return vines_last_seen_at && world.time < vines_last_seen_at + AMAS_VINE_SWEEP_TIME
+
+/// Whether a player is cutting vines right now
+/datum/controller/subsystem/amas/proc/player_on_vines()
+	return player_vine_front && world.time < player_vine_front_at + AMAS_VINE_PLAYER_FRONT_TIME
+
+/**
+ * A player is cutting vines here. Anyone working beside them can see what they are working on, so the growth around them
+ * goes on the reports, and the crew pick their work near the player: the rest of the edge, not the player's own tile.
+ */
+/datum/controller/subsystem/amas/proc/player_cut_vines(mob/living/player, atom/growth)
+	var/turf/front = get_turf(growth)
+	if(!front)
+		return
+	player_vine_front = front
+	player_vine_front_at = world.time
+	for(var/obj/structure/spacevine/vine in range(AMAS_VINE_PLAYER_REACH, front))
+		if(length(vine_reports) >= AMAS_VINE_REPORT_CAP)
+			break
+		if(!(vine in vine_reports))
+			vine_reports += vine
+			vines_last_seen_at = world.time
+			vine_spots |= get_turf(vine)
+	if(!vines_first_seen)
+		vines_first_seen = world.time
+
+/// Whether someone hitting a vine is a player and not one of our units
+/proc/amas_is_vine_player(mob/living/user)
+	return isliving(user) && user.client && !SSamas.brain_of(user)
+
+/obj/structure/spacevine/attacked_by(obj/item/item, mob/living/user, list/modifiers, list/attack_modifiers)
+	. = ..()
+	if(amas_is_vine_player(user))
+		SSamas.player_cut_vines(user, src)
+
+/obj/structure/spacevine/bullet_act(obj/projectile/hitting_projectile, def_zone, piercing_hit = FALSE, blocked = 0)
+	. = ..()
+	var/mob/living/shooter = hitting_projectile.firer
+	if(amas_is_vine_player(shooter))
+		SSamas.player_cut_vines(shooter, src)
 
 /// The mutations of a vine or a flower bud
 /proc/amas_growth_mutations(atom/growth)
@@ -255,8 +303,9 @@
 		return TRUE
 	var/level = SSamas.vine_alert_level()
 	// The soak with the edge rule: engineers only joined after the alert hit overrun, by which time it was too late
+	// A player out there cutting vines gets backup straight away, whatever the alert says
 	if(role == AMAS_VINE_ROLE_RESPONDER)
-		return level >= AMAS_VINES_SPREADING
+		return level >= AMAS_VINES_SPREADING || SSamas.player_on_vines()
 	return level >= AMAS_VINES_OVERRUN && length(vine_kit())
 
 /// Picks vine work for us, or null when we leave the vines to others for now
@@ -488,6 +537,13 @@
 	. = ..()
 	if(istype(candidate, /obj/structure/alien/resin/flower_bud))
 		. -= 8
+	// Work the patch alongside a player cutting it: near them, but leave them their own bit of the edge
+	if(SSamas.player_on_vines() && candidate.z == SSamas.player_vine_front.z)
+		var/from_player = get_dist(candidate, SSamas.player_vine_front)
+		if(from_player <= 1)
+			. += 4
+		else if(from_player <= AMAS_VINE_PLAYER_REACH)
+			. -= 6
 
 /datum/amas_task/cut_vines/describe()
 	// Once the growth is gone it has no area left to name
@@ -499,10 +555,10 @@
 	return amas_growth_has(growth, /datum/spacevine_mutation/explosive)
 
 /datum/amas_task/cut_vines/interaction_spot(atom/thing)
-	if(!keep_clear_of(thing))
-		return null
-	if(safe_spot_for == thing && !QDELETED(safe_spot))
+	if(safe_spot_for == thing && !QDELETED(safe_spot) && !(locate(/obj/structure/spacevine) in safe_spot))
 		return safe_spot
+	if(!keep_clear_of(thing))
+		return edge_spot(thing)
 	var/obj/item/tool = brain.vine_tool_for(thing, kit || brain.vine_kit())
 	if(!amas_vine_tool_is_ranged(tool))
 		return null
@@ -519,6 +575,25 @@
 		var/walk = get_dist(brain.body, spot)
 		if(walk < best_distance)
 			best_distance = walk
+			safe_spot = spot
+	return safe_spot
+
+/**
+ * The free tile beside a growth to stand on and cut it from, nearest to us, straight beside it before diagonal.
+ * Walking at the vine itself left the route planner aiming at a tile it will not path onto, and many trips to the edge
+ * of a patch ended in a failed route (soak 6: 79 of them).
+ */
+/datum/amas_task/cut_vines/proc/edge_spot(atom/growth)
+	safe_spot = null
+	safe_spot_for = growth
+	var/best = INFINITY
+	for(var/turf/open/spot in orange(1, growth))
+		if(is_space_or_openspace(spot) || spot.is_blocked_turf(exclude_mobs = TRUE) || (locate(/obj/structure/spacevine) in spot) || !spot.Adjacent(growth))
+			continue
+		var/diagonal = (get_dir(spot, growth) in GLOB.diagonals)
+		var/score = get_dist(brain.body, spot) + (diagonal ? 2 : 0)
+		if(score < best)
+			best = score
 			safe_spot = spot
 	return safe_spot
 
@@ -676,6 +751,8 @@
 #undef AMAS_VINE_KEEP_CUTTING_RANGE
 #undef AMAS_VINE_SWEEP_TIME
 #undef AMAS_VINE_SPOTS_KEPT
+#undef AMAS_VINE_PLAYER_FRONT_TIME
+#undef AMAS_VINE_PLAYER_REACH
 #undef AMAS_VINE_SPREADING
 #undef AMAS_VINE_SPREADING_TIME
 #undef AMAS_VINE_OVERRUN
