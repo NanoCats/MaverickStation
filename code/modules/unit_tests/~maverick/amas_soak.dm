@@ -50,6 +50,10 @@
 	var/start_give_ups = 0
 
 /datum/unit_test/amas_soak/Run()
+#ifdef AMAS_SOAK_QUIET
+	// No storyteller events, so a comparison between two soaks is about the mess the soak makes and nothing else
+	SSgamemode.storyteller_halted = TRUE
+#endif
 	SSamas.note_blueprints()
 	SSamas.roundstart_staffing()
 	// The same per-unit log Aeri sends from her rounds, for reading what went wrong
@@ -143,6 +147,9 @@
 	var/list/report = list()
 	var/list/lines = list("AMAS soak on [SSmapping.current_map.map_name], [AMAS_SOAK_MINUTES] minutes")
 	lines += "Runtimes during the soak: [GLOB.total_runtimes - runtimes_at_start]"
+#ifdef AMAS_SOAK_QUIET
+	lines += "Storyteller halted for the soak, so no random events ran after it started"
+#endif
 	lines += "Messes: [jointext(mess_log, "; ")]"
 	if(killer_at)
 		var/datum/amas_wanted/killer_entry = soak_killer_entry
