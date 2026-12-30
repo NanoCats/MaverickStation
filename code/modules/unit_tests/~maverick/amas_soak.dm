@@ -77,6 +77,7 @@
 	var/most_vines = 0
 	var/vines_gone_at = 0
 	var/list/vine_counts = list()
+	var/list/vine_notes = list()
 	while(world.time < ends)
 		sleep(AMAS_SOAK_SAMPLE)
 		var/elapsed = world.time - started
@@ -96,6 +97,7 @@
 			most_vines = max(most_vines, vine_count)
 			if(!(round(elapsed / AMAS_SOAK_SAMPLE) % 4))
 				vine_counts += "[DisplayTimeText(elapsed)] [vine_count]"
+				vine_notes += "[DisplayTimeText(elapsed)]: [amas_soak_vine_note()]"
 			if(!vine_count && world.time > vines_at + AMAS_SOAK_SAMPLE)
 				vines_gone_at = world.time
 		var/mob/living/carbon/human/killer = soak_killer?.resolve()
@@ -153,6 +155,9 @@
 	lines += "Stand-in player cut [stand_in_cuts] vines, and the crew were told the way a real player's cuts tell them"
 #endif
 #endif
+	if(length(vine_notes))
+		lines += "Vine work each minute (reported vines, on the edge, then per unit with a tool: what it is doing, and of the reported vines how many it could take, are skipped, claimed, near danger, or not its job):"
+		lines += vine_notes
 	if(vines_at)
 		lines += "Vines: most at once [most_vines], [vines_gone_at ? "all cleared after [DisplayTimeText(vines_gone_at - vines_at)]" : "[amas_soak_station_vines()] left at the end"]. Count over time: [jointext(vine_counts, ", ")]"
 	var/stuck_units = 0
@@ -241,6 +246,40 @@
 				best = floor
 	qdel(probe)
 	return best
+
+/// One line on why units are or are not cutting the vines they know about
+/proc/amas_soak_vine_note()
+	var/edge = 0
+	for(var/atom/growth as anything in SSamas.vine_reports)
+		if(!QDELETED(growth) && amas_growth_on_edge(growth))
+			edge++
+	var/list/units = list()
+	for(var/datum/amas_brain/brain as anything in SSamas.all_brains())
+		if(QDELETED(brain.body) || !length(brain.vine_kit()))
+			continue
+		var/datum/amas_task/cut_vines/probe = new(brain)
+		var/list/claimed = SSamas.claimed_targets(probe.type, brain)
+		var/ok = 0
+		var/skipped = 0
+		var/taken = 0
+		var/danger = 0
+		var/not_needed = 0
+		for(var/atom/growth as anything in probe.get_candidates())
+			if(QDELETED(growth) || growth.z != brain.body.z)
+				continue
+			if(claimed[growth])
+				taken++
+			else if(!brain.is_reachable(growth))
+				skipped++
+			else if(brain.in_danger_zone(growth))
+				danger++
+			else if(!probe.needs_job(growth))
+				not_needed++
+			else
+				ok++
+		qdel(probe)
+		units += "[brain.body.real_name] ([brain.current_task ? brain.current_task.name : "idle"]) [ok]/[skipped]/[taken]/[danger]/[not_needed]"
+	return "[length(SSamas.vine_reports)] reported, [edge] on the edge. [jointext(units, "; ")]"
 
 /// How many vines there are on the station
 /proc/amas_soak_station_vines()
