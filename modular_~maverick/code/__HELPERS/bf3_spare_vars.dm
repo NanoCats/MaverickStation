@@ -4,3 +4,4 @@
 /datum/bf3_spare
 	var/spare_a
 	var/spare_b
+	var/spare_c

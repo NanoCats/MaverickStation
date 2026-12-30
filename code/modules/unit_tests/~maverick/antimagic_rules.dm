@@ -93,3 +93,15 @@
 	REMOVE_TRAIT(victim, TRAIT_ANTIMAGIC, "unit_test")
 	ADD_TRAIT(wielder, TRAIT_MANSUS_INHIBITION, "unit_test")
 	TEST_ASSERT(blade.magic_fails_against(wielder, victim), "An inhibited heretic's blade still used magic")
+
+/// An inhibited heretic cannot summon.
+/datum/unit_test/antimagic_heretic_summons
+
+/datum/unit_test/antimagic_heretic_summons/Run()
+	var/mob/living/carbon/human/consistent/heretic = allocate(/mob/living/carbon/human/consistent, run_loc_floor_bottom_left)
+	ADD_TRAIT(heretic, TRAIT_MANSUS_INHIBITION, "unit_test")
+	var/datum/heretic_knowledge/knowledge = new /datum/heretic_knowledge/summon/fire_shark()
+	var/mobs_before = length(GLOB.mob_living_list)
+	TEST_ASSERT(!knowledge.summon_ritual_mob(heretic, run_loc_floor_bottom_left, /mob/living/basic/heretic_summon/fire_shark), "An inhibited heretic summoned a monster")
+	TEST_ASSERT_EQUAL(length(GLOB.mob_living_list), mobs_before, "A summon was spawned for an inhibited heretic")
+	qdel(knowledge)

@@ -52,3 +52,18 @@
 	if(source?.magic_inhibited())
 		return NONE
 	return ..()
+
+/// An inhibited heretic cannot perform any ritual on the transmutation rune, summons included. Some rituals skip
+/// the parent snowflake check, so this sits on the rune itself and does not depend on each ritual.
+/obj/effect/heretic_rune/do_ritual(mob/living/user, datum/heretic_knowledge/ritual)
+	if(user?.magic_inhibited())
+		loc.balloon_alert(user, "inhibited! can't perform ritual!")
+		return FALSE
+	return ..()
+
+/// Nothing gets summoned for an inhibited heretic, whatever route asks for it. Summons already out stay.
+/datum/heretic_knowledge/summon_ritual_mob(mob/living/user, turf/loc, mob/living/mob_to_summon)
+	if(user?.magic_inhibited())
+		loc?.balloon_alert(user, "inhibited! can't summon!")
+		return FALSE
+	return ..()
