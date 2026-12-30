@@ -623,6 +623,12 @@
 #define AMAS_DISTRO_TANK_PRESSURE 1000
 /// What an atmos tech sets the station's air supply pump to: enough to fill the vents, not so much that the pipes hold the whole air tank
 #define AMAS_DISTRO_PRESSURE (ONE_ATMOSPHERE * 3)
+/// Below this pressure a sealed room with no working vent gets an air canister wheeled in
+#define AMAS_ROOM_THIN_AIR (ONE_ATMOSPHERE * 0.7)
+/// An air canister needs this much pressure to be worth wheeling to a room
+#define AMAS_CANISTER_MIN_PRESSURE (ONE_ATMOSPHERE * 5)
+/// A port needs air at this pressure to be worth filling a portable pump at
+#define AMAS_PUMP_FILL_PRESSURE (ONE_ATMOSPHERE * 10)
 /// Hull fault: a directional window the blueprints have on a tile, missing
 #define AMAS_HULL_DIR_WINDOW "dir_window"
 /// Engineer tools: hand tools, sheets and floor tiles

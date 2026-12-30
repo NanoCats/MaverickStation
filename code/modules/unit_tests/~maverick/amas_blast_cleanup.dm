@@ -385,3 +385,136 @@
 	SSamas.cleanup_zones -= spot
 	SSamas.cleanup_scan = null
 	SSamas.blast_pipes -= spot
+
+/// Atmos wheels a station air canister into a room, opens it, then closes it and takes it back once the room is full
+/datum/unit_test/amas_room_canister
+	priority = TEST_LONGER
+
+/datum/unit_test/amas_room_canister/Run()
+	var/turf/open/floor/middle = amas_test_hallway_patch()
+	if(isnull(middle))
+		TEST_NOTICE(src, "No clear station hallway on this map.")
+		return
+	var/area/room = get_area(middle)
+	TEST_ASSERT(!amas_room_needs_canister(room), "A room with normal air asked for a canister.")
+	var/turf/home = get_step(middle, WEST)
+	var/obj/machinery/portable_atmospherics/canister/air/canister = allocate(/obj/machinery/portable_atmospherics/canister/air, home)
+	TEST_ASSERT(amas_spare_air_canister(canister), "A full station air canister was not counted as spare.")
+	var/datum/amas_brain/atmospherics/atmos = amas_test_responder(get_step(home, SOUTH), /datum/job/atmospheric_technician, /datum/amas_brain/atmospherics)
+	allocated += atmos.body
+	var/datum/amas_task/refill_room/refill = new(atmos)
+	// Fetch
+	refill.step = "fetch"
+	refill.canister = canister
+	refill.room = room
+	refill.target = canister
+	SSamas.room_canisters[canister] = list(room, home, FALSE)
+	refill.step = "open"
+	atmos.body.start_pulling(canister)
+	TEST_ASSERT(refill.pick_target(), "Atmos did not take its canister on to the room.")
+	TEST_ASSERT_EQUAL(refill.step, "open", "Atmos did not plan to open the canister it pulls.")
+	var/turf/open/floor/spot = get_step(middle, EAST)
+	refill.target = spot
+	refill.do_job(atmos.body)
+	TEST_ASSERT_EQUAL(get_turf(canister), spot, "The canister was not set down in the room.")
+	TEST_ASSERT(canister.valve_open, "The canister was not opened.")
+	// The hallway has normal air, so the canister has done its job at once
+	TEST_ASSERT(refill.pick_target(), "Atmos did not come back for the canister in a full room.")
+	TEST_ASSERT_EQUAL(refill.step, "close", "Atmos did not plan to close the canister.")
+	refill.do_job(atmos.body)
+	TEST_ASSERT(!canister.valve_open, "The canister was left open.")
+	TEST_ASSERT_EQUAL(atmos.body.pulling, canister, "Atmos is not taking the canister back.")
+	TEST_ASSERT(refill.pick_target(), "Atmos did not plan the way back.")
+	TEST_ASSERT_EQUAL(refill.step, "return", "Atmos did not plan to put the canister back.")
+	refill.do_job(atmos.body)
+	TEST_ASSERT_EQUAL(get_turf(canister), home, "The canister did not go back where it came from.")
+	TEST_ASSERT(!SSamas.room_canisters[canister], "The canister is still marked as out.")
+	qdel(refill)
+
+/// When the station loses a gas miner, atmos takes the gas miner beacon out of its crate and heads for where the miner stood
+/datum/unit_test/amas_gas_miner_beacon
+	priority = TEST_LONGER
+
+/datum/unit_test/amas_gas_miner_beacon/Run()
+	var/turf/open/floor/middle = amas_test_hallway_patch()
+	if(isnull(middle))
+		TEST_NOTICE(src, "No clear station hallway on this map.")
+		return
+	var/list/old_spots = SSamas.gas_miner_spots
+	// A kind of miner the station does not have, standing for a lost one
+	var/turf/open/floor/spot = get_step(get_step(middle, EAST), EAST)
+	SSamas.gas_miner_spots = list(/obj/machinery/atmospherics/miner/n2o = list(spot))
+	for(var/obj/machinery/atmospherics/miner/n2o/miner as anything in SSmachines.get_machines_by_type(/obj/machinery/atmospherics/miner/n2o))
+		if(is_station_level(miner.z))
+			SSamas.gas_miner_spots = old_spots
+			TEST_NOTICE(src, "This map has a nitrous oxide miner on the station.")
+			return
+	TEST_ASSERT_EQUAL(amas_lost_gas_miner(), /obj/machinery/atmospherics/miner/n2o, "The lost miner was not noticed.")
+	var/obj/structure/closet/crate/secure/engineering/crate = allocate(/obj/structure/closet/crate/secure/engineering, get_step(middle, WEST))
+	crate.locked = FALSE
+	var/obj/item/summon_beacon/gas_miner/beacon = allocate(/obj/item/summon_beacon/gas_miner, crate)
+	var/datum/amas_brain/atmospherics/atmos = amas_test_responder(get_step(middle, SOUTH), /datum/job/atmospheric_technician, /datum/amas_brain/atmospherics)
+	allocated += atmos.body
+	var/datum/amas_task/plant_gas_miner/plant = new(atmos)
+	TEST_ASSERT(plant.pick_target(), "Atmos did not go for the gas miner beacon.")
+	TEST_ASSERT_EQUAL(plant.target, crate, "Atmos did not go to the crate with the beacon.")
+	plant.do_job(atmos.body)
+	TEST_ASSERT(beacon in atmos.body.get_all_contents(), "Atmos did not take the beacon from the crate.")
+	TEST_ASSERT(plant.pick_target(), "Atmos did not plan where the new miner goes.")
+	TEST_ASSERT_EQUAL(plant.target, spot, "Atmos did not head for where the lost miner stood.")
+	qdel(plant)
+	SSamas.gas_miner_spots = old_spots
+
+/// Atmos fills a portable air pump at a port on the air tank line, and a filled pump runs out into a room like a canister
+/datum/unit_test/amas_fill_air_pump
+	priority = TEST_LONGER
+
+/datum/unit_test/amas_fill_air_pump/Run()
+	var/turf/open/floor/middle = amas_test_hallway_patch()
+	if(isnull(middle))
+		TEST_NOTICE(src, "No clear station hallway on this map.")
+		return
+	// A port of our own, on a line holding air at tank pressure
+	var/turf/port_spot = get_step(middle, EAST)
+	var/obj/machinery/atmospherics/components/unary/portables_connector/visible/port = allocate(/obj/machinery/atmospherics/components/unary/portables_connector/visible, port_spot)
+	SSair.add_to_rebuild_queue(port)
+	while(length(SSair.rebuild_queue) || length(SSair.expansion_queue))
+		SSair.process_rebuilds()
+	var/datum/pipeline/line = port.parents[1]
+	TEST_ASSERT_NOTNULL(line, "The test port has no pipe net.")
+	// A lone port has no pipe volume of its own; stand in for the pipes of a real air line
+	var/datum/gas_mixture/line_air = line.air
+	line_air.volume = 1000
+	line_air.temperature = T20C
+	var/moles = (ONE_ATMOSPHERE * 20 * line_air.volume) / (R_IDEAL_GAS_EQUATION * T20C)
+	line_air.assert_gases(/datum/gas/oxygen, /datum/gas/nitrogen)
+	line_air.moles[/datum/gas/oxygen] = moles * 0.21
+	line_air.moles[/datum/gas/nitrogen] = moles * 0.79
+	TEST_ASSERT(amas_air_fill_port(port), "A port on a line of air at tank pressure was not counted as a filling port.")
+	var/turf/open/start = middle
+	var/obj/machinery/portable_atmospherics/pump/pump = allocate(/obj/machinery/portable_atmospherics/pump, start)
+	pump.air_contents.remove_ratio(1)
+	TEST_ASSERT(amas_pump_to_fill(pump), "An empty portable pump was not counted as one to fill.")
+	var/datum/amas_brain/atmospherics/atmos = amas_test_responder(start, /datum/job/atmospheric_technician, /datum/amas_brain/atmospherics)
+	allocated += atmos.body
+	var/datum/amas_task/fill_air_pump/fill = new(atmos)
+	fill.step = "fetch"
+	fill.pump = pump
+	fill.port = port
+	fill.target = pump
+	fill.do_job(atmos.body)
+	TEST_ASSERT_EQUAL(atmos.body.pulling, pump, "Atmos did not take the pump.")
+	TEST_ASSERT(fill.pick_target(), "Atmos did not take the pump on to the port.")
+	TEST_ASSERT_EQUAL(fill.target, port_spot, "Atmos did not head for the air port.")
+	fill.do_job(atmos.body)
+	TEST_ASSERT_EQUAL(pump.connected_port, port, "The pump was not put on the port.")
+	fill.step = "disconnect"
+	fill.target = pump
+	fill.do_job(atmos.body)
+	TEST_ASSERT(isnull(pump.connected_port), "The pump was not taken off the port.")
+	TEST_ASSERT(!SSamas.pumps_filling[pump], "The pump is still marked as filling.")
+	amas_open_air_source(pump, atmos.body)
+	TEST_ASSERT(pump.on && pump.direction == PUMP_OUT, "A pump opened for a room is not running out into it.")
+	amas_close_air_source(pump, atmos.body)
+	TEST_ASSERT(!pump.on, "The pump was not stopped.")
+	qdel(fill)
