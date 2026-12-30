@@ -396,6 +396,7 @@
 	TEST_ASSERT_EQUAL(wizard.alpha, 255, "The NPC wizard turned see-through when a player left it.")
 	TEST_ASSERT(!wizard.ssd_indicator, "The NPC wizard got the SSD sign when a player left it.")
 	var/mob/living/carbon/human/consistent/onlooker = allocate(/mob/living/carbon/human/consistent, locate(middle.x + 1, middle.y, middle.z))
+	onlooker.mind_initialize() // Bubber's examine reads the onlooker's mind
 	var/seen = jointext(wizard.examine(onlooker), " ")
 	TEST_ASSERT(!findtext(seen, "catatonic") && !findtext(seen, "absent-minded stare"), "Examining the NPC wizard calls it catatonic or logged off while its brain runs it.")
 	var/mob/living/carbon/human/consistent/player_body = allocate(/mob/living/carbon/human/consistent, run_loc_floor_top_right)
