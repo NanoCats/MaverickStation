@@ -7,6 +7,11 @@
  * %PLACE% and %place% (an area name, loud or plain), %AREA% (a restricted area's name).
  */
 /datum/amas_globals/var/list/lines = list(
+	// The AMAS core on the engineering channel after a blast. %place% is where it hit.
+	"core_blast_report" = list(
+		"Explosion in %place%. Engineering, repairs needed. Atmospherics, check the air there.",
+		"Blast detected in %place%. Atmos, check it out. Engineers, structure first.",
+	),
 	// Hit once by someone who is probably not trying
 	"friendly_fire" = list(
 		"Hey, watch it!", "Ow! Watch your fire!", "Careful!", "Easy there!", "Hey! I'm on your side!",

@@ -641,6 +641,20 @@
 #define AMAS_PUMP_FEED "feed"
 /// How long after a blast the air supply waits at one atmosphere for its broken supply pipes, at most
 #define AMAS_DISTRO_HOLD_TIME (10 MINUTES)
+/// Below this many atmospheres a sealed room's air alarm goes to Refill
+#define AMAS_ALARM_REFILL_BELOW 0.9
+/// At this many atmospheres Refill goes back to Filtering
+#define AMAS_ALARM_REFILL_DONE 0.95
+/// How long a tech waits at an alarm it set to Refill before giving up on the room filling
+#define AMAS_ALARM_REFILL_STAY (3 MINUTES)
+/// How long after a blast the core reports it even if the Canary shows nothing there
+#define AMAS_BLAST_REPORT_WAIT (20 SECONDS)
+/// A sealed room whose air is more than this fraction of gas a portable scrubber takes out gets a scrubber
+#define AMAS_ROOM_FOUL_FRACTION 0.01
+/// A portable scrubber holding this much has filled up and goes to a waste port. It stops scrubbing at 100 atmospheres.
+#define AMAS_SCRUBBER_FULL_PRESSURE (ONE_ATMOSPHERE * 50)
+/// A portable scrubber on a waste port is drained below this
+#define AMAS_SCRUBBER_DRAINED_PRESSURE (ONE_ATMOSPHERE * 2)
 /// Hull fault: a directional window the blueprints have on a tile, missing
 #define AMAS_HULL_DIR_WINDOW "dir_window"
 /// Engineer tools: hand tools, sheets and floor tiles
