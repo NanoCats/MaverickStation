@@ -8,7 +8,7 @@ set -euo pipefail
 MAP=${1:-deltastation}
 MINUTES=${2:-20}
 # Clear the last report, so a run that never starts cannot pass off the old one as its own
-rm -f data/amas_soak.txt data/amas_soak.json data/amas_soak_interactions.log
+rm -f data/amas_soak.txt data/amas_soak.json data/amas_soak_interactions.log ci_test/data/amas_soak.txt ci_test/data/amas_soak.json
 if [ ! -f "_maps/$MAP.json" ]; then
 	echo "No map called $MAP. Use the name of a file in _maps/ without .json, like deltastation." >&2
 	exit 1

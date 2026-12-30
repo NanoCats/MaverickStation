@@ -150,6 +150,9 @@
 	var/stuck_units = 0
 	for(var/datum/amas_brain/brain as anything in watches)
 		var/datum/amas_soak_watch/watch = watches[brain]
+		// A unit deleted outright leaves a null key behind
+		if(isnull(watch))
+			continue
 		if(length(watch.finish(brain)))
 			stuck_units++
 		report[watch.name] = watch.as_list(brain)

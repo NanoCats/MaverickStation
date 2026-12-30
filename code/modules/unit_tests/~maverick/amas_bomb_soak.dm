@@ -262,6 +262,8 @@
 	var/silo_at_start = amas_soak_silo_text()
 	var/list/datum/amas_bomb_site/sites = list()
 	var/list/watches = list()
+	// Every watch with its unit, kept apart from the list keyed by brain, whose keys go null when a unit is destroyed
+	var/list/all_watches = list()
 	// Engineers and janitors seen patrolling or standing by while a site still needs work, in samples, by unit name
 	var/list/idle_with_work = list()
 	var/list/lines = list()
@@ -299,6 +301,7 @@
 			if(isnull(watch))
 				watch = new(brain)
 				watches[brain] = watch
+				all_watches[watch] = WEAKREF(brain)
 			watch.look(brain, elapsed)
 			if(work_left && brain.body.stat == STABLE && (istype(brain, /datum/amas_brain/engineering) || istype(brain, /datum/amas_brain/janitor)))
 				if(isnull(brain.current_task) || istype(brain.current_task, /datum/amas_task/patrol))
@@ -333,8 +336,9 @@
 		)
 	var/stuck_units = 0
 	var/list/unit_report = list()
-	for(var/datum/amas_brain/brain as anything in watches)
-		var/datum/amas_soak_watch/watch = watches[brain]
+	for(var/datum/amas_soak_watch/watch as anything in all_watches)
+		var/datum/weakref/brain_ref = all_watches[watch]
+		var/datum/amas_brain/brain = brain_ref?.resolve()
 		var/is_crew = istype(brain, /datum/amas_brain/engineering) || istype(brain, /datum/amas_brain/janitor)
 		var/list/notes = watch.finish(brain)
 		if(length(notes))
@@ -346,7 +350,7 @@
 		report_lines += "[watch.summary(brain)]. Idle or patrolling with damage left: [idle] looks"
 		for(var/note in notes)
 			report_lines += "    STUCK [note]"
-	report_lines += "Sites not restored: [unrestored] of [length(sites)]. Units stuck at least once: [stuck_units] of [length(watches)]"
+	report_lines += "Sites not restored: [unrestored] of [length(sites)]. Units stuck at least once: [stuck_units] of [length(all_watches)]"
 	rustg_file_write(json_encode(list("sites" = site_report, "units" = unit_report)), "data/amas_soak.json")
 	rustg_file_write(jointext(report_lines, "\n"), "data/amas_soak.txt")
 	for(var/line in report_lines)
