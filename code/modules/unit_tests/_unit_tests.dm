@@ -459,6 +459,7 @@
 #include "~maverick\drying_agent_spills.dm"
 #include "~maverick\die_of_fate.dm"
 #include "~maverick\elephant_probes.dm"
+#include "~maverick\emag_own_implants.dm"
 #include "~maverick\fleshmind_config.dm"
 #include "~maverick\fashion_vest.dm"
 #include "~maverick\guncase_lock.dm"
