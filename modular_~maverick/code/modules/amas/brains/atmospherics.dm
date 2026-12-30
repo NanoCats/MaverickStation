@@ -37,6 +37,7 @@
 	hazard_tolerance = AMAS_HAZARD_FIRE | AMAS_HAZARD_HEAT
 	task_types = list(
 		/datum/amas_task/recharge,
+		/datum/amas_task/set_up_distro,
 		/datum/amas_task/refill_extinguisher,
 		/datum/amas_task/fight_fire,
 		/datum/amas_task/reset_fire_alarm,
@@ -52,6 +53,7 @@
 	name = "Atmospheric technician automaton"
 	built_in_suit = /obj/item/mod/control/pre_equipped/atmospheric
 	task_types = list(
+		/datum/amas_task/set_up_distro,
 		/datum/amas_task/refill_extinguisher,
 		/datum/amas_task/fight_fire,
 		/datum/amas_task/reset_fire_alarm,
@@ -893,3 +895,70 @@
 	if(filter_types == previous)
 		remove_filters(/datum/gas/nitrogen)
 
+
+/**
+ * Turning the air supply up at the start of a shift, the first thing an atmos tech does: the pump that feeds the
+ * station's vents, and the pump that feeds it from the air tank, set to full pressure. Left at their mapped setting, a
+ * map like Delta never fills its vent pipes, and a room sealed after a breach never gets its air back.
+ * (Aeri's playtest notes, Dec 30: atmos units restore the air once a room seals again.)
+ *
+ * Each pump is set once a shift. If somebody turns it down again, it stays down.
+ */
+/datum/amas_task/set_up_distro
+	name = "Turning up the air supply"
+	work_time = 2 SECONDS
+
+/datum/controller/subsystem/amas
+	/// Air supply pumps an AMAS unit turned up this shift
+	var/list/obj/machinery/atmospherics/components/binary/pump/distro_pumps_set = list()
+
+/// The station's air supply pumps: those feeding a pipe net with the station's vents on it, and those feeding them from a full tank
+/proc/amas_air_supply_pumps()
+	. = list()
+	var/list/obj/machinery/atmospherics/components/binary/pump/found = list()
+	for(var/obj/machinery/atmospherics/components/binary/pump/pump as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/atmospherics/components/binary/pump))
+		if(!is_station_level(pump.z) || !istype(get_area(pump), /area/station/engineering/atmos))
+			continue
+		found += pump
+		var/datum/pipeline/line = pump.parents[2]
+		if(isnull(line))
+			continue
+		var/vents = 0
+		for(var/obj/machinery/atmospherics/components/unary/vent_pump/vent in line.other_atmos_machines)
+			vents++
+		if(vents >= AMAS_DISTRO_MIN_VENTS)
+			. |= pump
+	// The pumps that fill the supply pumps' intake from a tank
+	for(var/obj/machinery/atmospherics/components/binary/pump/supply as anything in .)
+		for(var/obj/machinery/atmospherics/components/binary/pump/pump as anything in found)
+			var/datum/pipeline/line = pump.parents[1]
+			if(pump.parents[2] == supply.parents[1] && line?.air.return_pressure() > AMAS_DISTRO_TANK_PRESSURE)
+				. |= pump
+
+/datum/amas_task/set_up_distro/get_candidates()
+	return amas_air_supply_pumps()
+
+/datum/amas_task/set_up_distro/needs_job(obj/machinery/atmospherics/components/binary/pump/pump)
+	if(QDELETED(pump) || !pump.is_operational || SSamas.distro_pumps_set[pump])
+		return FALSE
+	return !pump.on || pump.target_pressure < MAX_OUTPUT_PRESSURE
+
+/datum/amas_task/set_up_distro/describe()
+	return "turning up [target] at [get_area_name(target, TRUE)]"
+
+/datum/amas_task/set_up_distro/brief()
+	return "Turning up the air supply ([get_area_name(target, TRUE)])"
+
+/datum/amas_task/set_up_distro/do_job(mob/living/worker)
+	var/obj/machinery/atmospherics/components/binary/pump/pump = target
+	if(!needs_job(pump))
+		return
+	SSamas.distro_pumps_set[pump] = TRUE
+	if(!pump.on)
+		pump.set_on(TRUE)
+	pump.target_pressure = MAX_OUTPUT_PRESSURE
+	pump.update_appearance(UPDATE_ICON)
+	pump.investigate_log("was set to [pump.target_pressure] kPa and on by [key_name(worker)]", INVESTIGATE_ATMOS)
+	worker.visible_message(span_notice("[worker] turns [pump] up to full."))
+	brain.log_activity("Turned [pump] up to full at [get_area_name(pump, TRUE)].")
+	log_game("AMAS: [worker.real_name] turned [pump] up to full at [AREACOORD(pump)].")

@@ -34,6 +34,7 @@
 		/datum/amas_task/deliver_ore,
 		/datum/amas_task/deliver_chest,
 		/datum/amas_task/upgrade_kinetic_gun,
+		/datum/amas_task/start_boulder_line,
 		/datum/amas_task/mining_trip,
 	)
 	/// Creatures that hit us lately, as weakref to the world.time of the last hit
@@ -1510,3 +1511,87 @@
 #undef AMAS_MINING_SHUTTLE
 #undef AMAS_MINING_HOME_DOCK
 #undef AMAS_MINING_AWAY_DOCK
+
+/**
+ * The station's own boulder line: the boulder retrieval matrix in the mining office pulls in boulders from tapped ore
+ * vents, and the belt beside it carries them to the refinery and smelter, which feed the ore silo. It starts the shift
+ * switched off. A miner on the station switches it on before heading out, the way it does at the outpost.
+ * (Aeri's playtest notes, Dec 30: miners should run the boulder machinery, so the silo fills.)
+ *
+ * Each part is switched on once a shift. If somebody switches it off again, it stays off.
+ */
+/datum/amas_task/start_boulder_line
+	name = "Starting the boulder line"
+	work_time = 1 SECONDS
+
+/datum/controller/subsystem/amas
+	/// Station boulder line parts an AMAS miner switched on this shift
+	var/list/obj/machinery/boulder_line_started = list()
+
+/datum/amas_task/start_boulder_line/get_candidates()
+	var/list/parts = list()
+	for(var/obj/machinery/brm/matrix as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/brm))
+		if(!is_station_level(matrix.z) || !istype(get_area(matrix), /area/station) || matrix.panel_open || !matrix.anchored || !matrix.is_operational)
+			continue
+		// The belt first, so the boulders have somewhere to go
+		for(var/obj/machinery/conveyor_switch/lever in range(AMAS_BOULDER_SWITCH_RANGE, matrix))
+			parts |= lever
+		parts |= matrix
+	return parts
+
+/datum/amas_task/start_boulder_line/pick_target()
+	if(!is_station_level(brain.body.z))
+		return FALSE
+	// The belt goes on before the matrix
+	for(var/obj/machinery/machine as anything in get_candidates())
+		if(needs_job(machine) && brain.is_reachable(machine))
+			target = machine
+			return TRUE
+	return FALSE
+
+/datum/amas_task/start_boulder_line/needs_job(obj/machinery/machine)
+	if(QDELETED(machine) || SSamas.boulder_line_started[machine])
+		return FALSE
+	if(istype(machine, /obj/machinery/conveyor_switch))
+		var/obj/machinery/conveyor_switch/lever = machine
+		if(lever.position)
+			return FALSE
+		for(var/obj/machinery/conveyor_switch/other in GLOB.conveyors_by_id[lever.id])
+			if(SSamas.boulder_line_started[other])
+				return FALSE
+		return TRUE
+	var/obj/machinery/brm/matrix = machine
+	return istype(matrix) && !matrix.toggled_on && matrix.is_operational
+
+/datum/amas_task/start_boulder_line/describe()
+	return "switching on [target] at [get_area_name(target, TRUE)]"
+
+/datum/amas_task/start_boulder_line/brief()
+	return "Starting the boulder line ([get_area_name(target, TRUE)])"
+
+/datum/amas_task/start_boulder_line/do_job(mob/living/worker)
+	var/obj/machinery/machine = target
+	if(!needs_job(machine))
+		return
+	// Tried once a shift either way, so a part that will not start is not tried forever
+	SSamas.boulder_line_started[machine] = TRUE
+	if(istype(machine, /obj/machinery/conveyor_switch))
+		var/obj/machinery/conveyor_switch/lever = machine
+		if(iscyborg(worker))
+			lever.attack_robot(worker)
+		else
+			lever.attack_hand(worker)
+		if(!lever.position)
+			return
+		worker.visible_message(span_notice("[worker] pulls [lever]."))
+	else
+		var/obj/machinery/brm/matrix = machine
+		if(iscyborg(worker))
+			matrix.attack_robot_secondary(worker)
+		else
+			matrix.attack_hand_secondary(worker)
+		if(!matrix.toggled_on)
+			return
+		worker.visible_message(span_notice("[worker] switches on [matrix]."))
+	brain.log_activity("Switched on [machine] at [get_area_name(machine, TRUE)].")
+	log_game("AMAS: [worker.real_name] switched on [machine] at [AREACOORD(machine)].")

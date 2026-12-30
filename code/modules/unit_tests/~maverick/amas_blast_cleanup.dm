@@ -185,3 +185,62 @@
 	TEST_ASSERT_NULL(amas_janitor_room(janitor), "The janitor took the same room straight back.")
 	janitor.room_breaks[room] = world.time - 1
 	TEST_ASSERT_EQUAL(amas_janitor_room(janitor), room, "The janitor never came back to the room.")
+
+/// The waste line runs once the recycler has better parts, and not before. A janitor pulls the lever once a shift.
+/datum/unit_test/amas_recycling_line
+	priority = TEST_LONGER
+
+/datum/unit_test/amas_recycling_line/Run()
+	var/obj/machinery/recycler/recycler
+	for(var/obj/machinery/recycler/found as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/recycler))
+		if(is_station_level(found.z) && length(amas_recycler_belt_ids(found)))
+			recycler = found
+			break
+	if(isnull(recycler))
+		TEST_NOTICE(src, "No recycler on a belt on this map.")
+		return
+	var/turf/spot = get_turf(recycler)
+	var/datum/amas_brain/janitor/janitor = amas_test_responder(spot, /datum/job/janitor, /datum/amas_brain/janitor)
+	allocated += janitor.body
+	var/datum/amas_task/start_recycling/start = new(janitor)
+	TEST_ASSERT(!amas_recycler_upgraded(recycler), "The recycler started the shift upgraded.")
+	TEST_ASSERT(!length(start.get_candidates()), "A janitor would start a stock recycler.")
+	for(var/datum/stock_part/part in recycler.component_parts)
+		recycler.component_parts -= part
+		recycler.component_parts += GLOB.stock_part_datums[/datum/stock_part/servo/tier2]
+		break
+	TEST_ASSERT(amas_recycler_upgraded(recycler), "The recycler did not count as upgraded with a better servo.")
+	var/list/levers = start.get_candidates()
+	TEST_ASSERT(length(levers), "A janitor would not start an upgraded recycler.")
+	var/obj/machinery/conveyor_switch/lever = levers[1]
+	start.target = lever
+	TEST_ASSERT(start.needs_job(lever), "The janitor would not pull the recycler lever.")
+	start.do_job(janitor.body)
+	TEST_ASSERT(lever.position, "The recycler belt is still off.")
+	// Somebody stops it again, and it stays stopped
+	lever.attack_hand(janitor.body)
+	TEST_ASSERT(!start.needs_job(lever), "The janitor would start the belt again after somebody stopped it.")
+	qdel(start)
+	SSamas.recycling_started.Cut()
+
+/// Atmos turns the air supply up to full, once
+/datum/unit_test/amas_air_supply_setup
+
+/datum/unit_test/amas_air_supply_setup/Run()
+	var/list/found = amas_air_supply_pumps()
+	if(!length(found))
+		TEST_NOTICE(src, "No air supply pump on this map.")
+		return
+	var/obj/machinery/atmospherics/components/binary/pump/pump = found[1]
+	var/datum/amas_brain/atmospherics/atmos = amas_test_responder(get_turf(pump), /datum/job/atmospheric_technician, /datum/amas_brain/atmospherics)
+	allocated += atmos.body
+	var/datum/amas_task/set_up_distro/setup = new(atmos)
+	setup.target = pump
+	TEST_ASSERT(setup.needs_job(pump), "Atmos would not turn up the air supply pump.")
+	setup.do_job(atmos.body)
+	TEST_ASSERT(pump.on, "The air supply pump is off.")
+	TEST_ASSERT_EQUAL(pump.target_pressure, MAX_OUTPUT_PRESSURE, "The air supply pump is not at full pressure.")
+	pump.target_pressure = ONE_ATMOSPHERE
+	TEST_ASSERT(!setup.needs_job(pump), "Atmos would turn the pump up again after somebody turned it down.")
+	qdel(setup)
+	SSamas.distro_pumps_set.Cut()
