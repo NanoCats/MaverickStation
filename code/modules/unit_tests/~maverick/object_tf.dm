@@ -348,6 +348,7 @@
 /datum/unit_test/liquid_latex_borg/Run()
 	var/mob/living/silicon/robot/borg = allocate(/mob/living/silicon/robot, run_loc_floor_bottom_left)
 	var/obj/item/reagent_containers/cup/beaker/liquid_latex/beaker = allocate(/obj/item/reagent_containers/cup/beaker/liquid_latex)
+	TEST_ASSERT(!(/mob/living/proc/remove_liquid_latex in borg.verbs), "Uncoated borg has the Liquid Latex Safe Word")
 	var/was_debugging = GLOB.debugging_enabled
 	var/was_consent = GLOB.maverick_debug_consent
 	GLOB.debugging_enabled = TRUE
@@ -357,6 +358,7 @@
 	GLOB.debugging_enabled = was_debugging
 	var/datum/component/rubberization/coating = borg.GetComponent(/datum/component/rubberization)
 	TEST_ASSERT(coating && borg.get_filter("liquid_latex"), "One unit failed to coat the borg")
+	TEST_ASSERT(/mob/living/proc/remove_liquid_latex in borg.verbs, "Coated borg has no Liquid Latex Safe Word")
 	coating.process(30)
 	TEST_ASSERT(latex_test_speech(borg) == "test phrase", "One unit finished too early")
 	coating.process(50)
@@ -365,6 +367,7 @@
 	TEST_ASSERT(latex_test_speech(borg) != "test phrase", "One unit never finished")
 	borg.__gvb_remove_liquid_latex(list())
 	TEST_ASSERT(!borg.get_filter("liquid_latex") && latex_test_speech(borg) == "test phrase", "Borg Safe Word failed")
+	TEST_ASSERT(!(/mob/living/proc/remove_liquid_latex in borg.verbs), "Safe Word verb stayed after release")
 	coating = borg.AddComponent(/datum/component/rubberization)
 	coating.expose(1)
 	borg.__gvb_remove_liquid_latex(list())
@@ -432,7 +435,7 @@
 	var/mob/living/carbon/human/consistent/target = allocate(/mob/living/carbon/human/consistent)
 	var/obj/item/organ/genital/breasts/chest = new
 	chest.Insert(target, FALSE, FALSE)
-	chest.set_size(BIMBO_BREAST_FLOOR_MAX - 1)
+	chest.set_size(LIQUID_LATEX_BREAST_MAX - 1)
 	var/obj/item/organ/genital/penis/existing = new
 	existing.Insert(target, FALSE, FALSE)
 	existing.set_size(11)
@@ -443,7 +446,7 @@
 	coating.update_coverage(5)
 	GLOB.maverick_debug_consent = was_consent
 	TEST_ASSERT_EQUAL(existing.genital_size, 11, "Growth bypassed enlargement consent")
-	TEST_ASSERT_EQUAL(chest.genital_size, BIMBO_BREAST_FLOOR_MAX - 1, "Growth bypassed chest consent")
+	TEST_ASSERT_EQUAL(chest.genital_size, LIQUID_LATEX_BREAST_MAX - 1, "Growth bypassed chest consent")
 	SEND_SIGNAL(target, COMSIG_OOC_ESCAPE)
 	coating = target.AddComponent(/datum/component/rubberization)
 	GLOB.debugging_enabled = TRUE
@@ -452,13 +455,13 @@
 	GLOB.maverick_debug_consent = was_consent
 	GLOB.debugging_enabled = was_debugging
 	TEST_ASSERT_EQUAL(existing.genital_size, 12, "Length cap not respected")
-	TEST_ASSERT_EQUAL(chest.genital_size, BIMBO_BREAST_FLOOR_MAX, "Chest cap not respected")
+	TEST_ASSERT_EQUAL(chest.genital_size, LIQUID_LATEX_BREAST_MAX, "Chest cap not respected")
 	TEST_ASSERT_NULL(target.get_organ_slot(ORGAN_SLOT_TESTICLES), "Created a missing organ")
 	coating.update_coverage(7)
 	existing.set_size(14)
 	SEND_SIGNAL(target, COMSIG_OOC_ESCAPE)
 	TEST_ASSERT(!target.is_blind(), "Safe Word failed during blackout")
-	TEST_ASSERT_EQUAL(chest.genital_size, BIMBO_BREAST_FLOOR_MAX - 1, "Original size not restored")
+	TEST_ASSERT_EQUAL(chest.genital_size, LIQUID_LATEX_BREAST_MAX - 1, "Original size not restored")
 	TEST_ASSERT_EQUAL(existing.genital_size, 14, "Overwrote an independent change")
 
 /datum/unit_test/latex_and_cube_smites/Run()
@@ -504,3 +507,16 @@
 	TEST_ASSERT(!upper_sprite.is_hidden(target), "Missing underwear should not cover the chest")
 	qdel(lower_sprite)
 	qdel(upper_sprite)
+
+/// Skyrat's sleeping bag hides worn layers directly. The coated copies must hide with them.
+/datum/unit_test/liquid_latex_sleepbag/Run()
+	var/mob/living/carbon/human/consistent/target = allocate(/mob/living/carbon/human/consistent)
+	target.equip_to_slot_if_possible(allocate(/obj/item/clothing/shoes/sneakers/black), ITEM_SLOT_FEET)
+	var/datum/component/rubberization/coating = target.AddComponent(/datum/component/rubberization)
+	coating.expose(5)
+	TEST_ASSERT(length(coating.coated[SHOES_LAYER]), "Shoes were not coated")
+	var/obj/item/clothing/suit/straight_jacket/kinky_sleepbag/bag = allocate(/obj/item/clothing/suit/straight_jacket/kinky_sleepbag)
+	bag.fold(target)
+	TEST_ASSERT(target.equip_to_slot_if_possible(bag, ITEM_SLOT_OCLOTHING, bypass_equip_delay_self = TRUE), "Could not put on the sleeping bag")
+	TEST_ASSERT_NULL(coating.coated[SHOES_LAYER], "Coated shoes showed through the sleeping bag")
+	SEND_SIGNAL(target, COMSIG_OOC_ESCAPE)

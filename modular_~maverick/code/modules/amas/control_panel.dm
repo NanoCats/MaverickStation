@@ -134,6 +134,9 @@ ADMIN_VERB(amas_control_panel, R_DEBUG, "AMAS Control Panel", "See every AMAS bo
 			tool_entry(/datum/admin_verb/amas_build_unit, "Watchdog cyborgs, or a patrol unit of any station model"),
 			tool_entry(/datum/admin_verb/amas_dispatch_automaton),
 		)),
+		list("name" = "NPC antagonists", "tools" = list(
+			tool_entry(/datum/admin_verb/boss_rush, GLOB.boss_rush ? GLOB.boss_rush.status_text() : "Off"),
+		)),
 		list("name" = "Readouts", "tools" = list(
 			tool_entry(/datum/admin_verb/amas_status, "Prints to chat"),
 		)),
@@ -417,6 +420,7 @@ ADMIN_VERB(amas_control_panel, R_DEBUG, "AMAS Control Panel", "See every AMAS bo
 		/datum/admin_verb/amas_build_unit,
 		/datum/admin_verb/amas_dispatch_automaton,
 		/datum/admin_verb/amas_status,
+		/datum/admin_verb/boss_rush,
 	)
 	return verbs
 
