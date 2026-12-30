@@ -674,3 +674,10 @@ Not checked: officers against an event's spiders in a live round.
 Decisions: only security's own commanders are exempt from trespass checks; other heads of staff are not.
 Waiting on: leadership playtest (PR 203, Needs Playtest; the playtest task stacks it).
 Next: leadership's other notes (voidwalker hunting, bomb cleanup, atmos refill) belong to other tasks.
+
+## amas-nests (Dec 30, PR 210, base project/playtest-ci)
+- Leadership turned maintenance creature nests on: `SSDECAY_DISABLE_NESTS` commented out in `config/skyrat/skyrat_config.txt`.
+- `amas/security/nests.dm`: crew report nests near their work and keep clear; officers shoot nests from range (`clear_nest`).
+- Heads of staff pass in their own department (tested in `heads_own_department`).
+- Delta soak 21, nests on: 5 nests cleared, 3 spiders all round, no officer lost, 1 of 28 stuck (an escort jam at the Labor Shuttle Dock, freed itself).
+- CI on the playtest base: every map fails one runtime, the `items/_item` map icon in `icons/map_icons/` is out of date. It is not from this branch.
