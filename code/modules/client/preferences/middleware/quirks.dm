@@ -35,6 +35,12 @@
 		return TRUE
 
 /datum/preference_middleware/quirks/post_set_preference(mob/user, preference, value)
+	// MAVERICK EDIT BEGIN - revoke the point credit when either consent switch changes
+	if(preference == "bimbofication_pref" || preference == "master_erp_pref")
+		tainted = TRUE
+		preferences.check_bimbo_selection()
+		return
+	// MAVERICK EDIT END
 	if(preference != "species" || value == previous_species_value)
 		return
 

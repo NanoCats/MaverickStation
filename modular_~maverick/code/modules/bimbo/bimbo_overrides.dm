@@ -13,22 +13,20 @@
 		return prob(chance / 2)
 	return chance >= BIMBO_BIMBO_INTENSITY || prob(chance)
 
-/// Long papers stop after a word limit.
+/// Let the player finish the paper. Never rewrite shared paper inputs or obscure form fields.
 /obj/item/paper/ui_static_data(mob/user)
 	. = ..()
 	var/datum/component/bimbo/bimbo = user?.GetComponent(/datum/component/bimbo)
 	var/word_limit = bimbo?.get_reading_limit()
-	if(!word_limit)
+	if(!word_limit || !COOLDOWN_FINISHED(bimbo, reading_cooldown))
 		return
 	var/list/static_data = .
-	var/list/kept_inputs = list()
-	var/words_left = word_limit
 	for(var/list/text_input as anything in static_data[LIST_PAPER_RAW_TEXT_INPUT])
-		var/list/words = splittext(text_input[LIST_PAPER_RAW_TEXT], " ")
-		if(length(words) > words_left)
-			text_input[LIST_PAPER_RAW_TEXT] = "[jointext(words.Copy(1, words_left + 1), " ")]... ugh, too many words."
-			kept_inputs += list(text_input)
+		word_limit -= length(splittext(text_input[LIST_PAPER_RAW_TEXT], " "))
+		if(word_limit < 0)
+			COOLDOWN_START(bimbo, reading_cooldown, 1 MINUTES)
+			to_chat(user, span_userlove(pick("You read the same line three times. Okay, finger on the page this time.", "You recognize every single word. It's putting them together that's taking a minute.", "You've been tracing the little loops in the signature. Back to the top.")))
 			break
-		words_left -= length(words)
-		kept_inputs += list(text_input)
-	static_data[LIST_PAPER_RAW_TEXT_INPUT] = kept_inputs
+
+/datum/component/bimbo
+	COOLDOWN_DECLARE(reading_cooldown)
