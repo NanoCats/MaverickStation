@@ -305,6 +305,25 @@
 	qdel(feed)
 	TEST_ASSERT(QDELETED(stock), "The iron was not fed into the silo.")
 	TEST_ASSERT(silo.materials.get_material_amount(iron_mat) >= iron_before + SHEET_MATERIAL_AMOUNT * 20, "The silo did not get the iron.")
+	// An engineering cyborg carries a stack in its sheet apparatus
+	silo.materials.use_amount_mat(silo.materials.get_material_amount(iron_mat), iron_mat)
+	var/obj/item/stack/sheet/iron/more = allocate(/obj/item/stack/sheet/iron/twenty, middle)
+	SSamas.stock_sheets_at = -INFINITY
+	var/mob/living/silicon/robot/borg = allocate(/mob/living/silicon/robot/model/engineering, get_step(middle, EAST))
+	var/datum/amas_brain/engineering/borg_brain = new(borg, borg.loc, null)
+	borg_brain.paused = TRUE
+	fetch = new(borg_brain)
+	fetch.target = more
+	TEST_ASSERT(fetch.needs_job(more), "The engineering cyborg would not fetch spare iron.")
+	fetch.do_job(borg_brain.body)
+	qdel(fetch)
+	TEST_ASSERT(more in borg_brain.carried_salvage(), "The engineering cyborg is not carrying the iron.")
+	feed = new(borg_brain)
+	feed.target = silo
+	feed.do_job(borg_brain.body)
+	qdel(feed)
+	TEST_ASSERT(QDELETED(more), "The cyborg did not feed its iron into the silo.")
+	qdel(borg_brain)
 	SSamas.blast_zones -= far_spot
 	SSamas.cleanup_scan = null
 
