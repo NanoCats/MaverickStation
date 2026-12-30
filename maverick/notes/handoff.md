@@ -2,6 +2,15 @@
 
 Newest entry first. Add one at the end of every task, even a small one.
 
+## 2026-12-30 bimbo-unified | One Bimbo implementation
+Done: Started from bimbo-finale, which already holds bimbo-quirk (#89), fashion-armor-vest (#138), bimbo-extras (#129) and bimbo-shift-onset. Merged master. Ported what only lived on playtest: the restless mood after ten unmet minutes, the three MOD LustWish accessory modules, the worn ID HUD refresh after an overwrite, role-mapped LustWish Makeover looks (snapshot 74 fix) and capitalization kept through the accent (snapshot 104). Ported one like per line from the last #129 commit. Test file statics dropped, as on playtest.
+Removed as duplicates: the playtest welcome box (finale's LustWish gift box checks the toy prefs), a second Cat Gloves entry, and playtest's copy of the onset sounds (same clips and credits as finale).
+Checked: include order, grep lint and filedirs pass. No local BYOND, so CI is the compile and test check.
+Not checked: in game.
+Decisions: finale's tuning wins wherever it differs from playtest (quirk minimum 10, two minute console grace, no butterfingers, cosmetic title with the real job kept). The restless mood and the MOD modules stay; both only act with the ERP prefs on.
+Waiting on: playtest. On playtest, take this branch's side for every Bimbo file when it is stacked.
+Next: close the old Bimbo branches once merged (needs leadership's yes to delete).
+
 ## 2026-12-21 bimbo-finale | Pink Reality Overwrite prompt
 Done: Applied the pink chat style to the full wake-up prompt, including job, access, pay and both ending variants.
 Checked: BYOND 516.1689 with CBT and UNIT_TESTS under QEMU. Zero errors, four warnings. All 31 focused Bimbo tests passed on runtimestation_minimal. Map icons unchanged.
