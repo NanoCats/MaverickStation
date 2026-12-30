@@ -11,8 +11,8 @@
 	work_time = 2 SECONDS
 	/// What this visit does, as one of the steps below
 	var/step
-	/// The canister this visit is about
-	var/obj/machinery/portable_atmospherics/canister/canister
+	/// The canister or portable air pump this visit is about
+	var/obj/machinery/portable_atmospherics/canister
 	/// The room this visit is about
 	var/area/room
 
@@ -28,8 +28,8 @@
 	return ..()
 
 /datum/controller/subsystem/amas
-	/// Air canisters an atmos unit took to a room: canister to list(room, the tile it came from, whether it is on its way back)
-	var/list/obj/machinery/portable_atmospherics/canister/room_canisters = list()
+	/// Air canisters and portable air pumps an atmos unit took to a room: the machine to list(room, the tile it came from, whether it is on its way back)
+	var/list/obj/machinery/portable_atmospherics/room_canisters = list()
 
 /// The air in a room, read where its air alarm hangs
 /proc/amas_room_air(area/room)
@@ -60,7 +60,7 @@
 	return TRUE
 
 /// Whether a canister holds breathable air: about a fifth oxygen, no plasma
-/proc/amas_canister_holds_air(obj/machinery/portable_atmospherics/canister/checked)
+/proc/amas_canister_holds_air(obj/machinery/portable_atmospherics/checked)
 	var/datum/gas_mixture/air = checked.return_air()
 	if(isnull(air))
 		return FALSE
@@ -70,15 +70,57 @@
 	var/oxygen = (air.moles[/datum/gas/oxygen] || 0) / total
 	return oxygen >= 0.16 && oxygen <= 0.3 && !(air.moles[/datum/gas/plasma])
 
-/// Whether a canister is free to take to a room: loose on the station, full of air, and nobody else's
-/proc/amas_spare_air_canister(obj/machinery/portable_atmospherics/canister/checked)
-	if(QDELETED(checked) || checked.anchored || checked.connected_port || checked.holding || checked.valve_open || checked.pulledby)
+/// Whether a canister's valve is open, or a portable pump is running
+/proc/amas_air_source_open(obj/machinery/portable_atmospherics/source)
+	if(istype(source, /obj/machinery/portable_atmospherics/canister))
+		var/obj/machinery/portable_atmospherics/canister/canister = source
+		return canister.valve_open
+	if(istype(source, /obj/machinery/portable_atmospherics/pump))
+		var/obj/machinery/portable_atmospherics/pump/pump = source
+		return pump.on
+	return FALSE
+
+/// Opens a canister, or runs a portable pump out into the room, up to one atmosphere
+/proc/amas_open_air_source(obj/machinery/portable_atmospherics/source, mob/living/worker)
+	if(istype(source, /obj/machinery/portable_atmospherics/canister))
+		var/obj/machinery/portable_atmospherics/canister/canister = source
+		canister.release_pressure = ONE_ATMOSPHERE
+		if(!canister.valve_open)
+			canister.toggle_valve(worker)
+	else if(istype(source, /obj/machinery/portable_atmospherics/pump))
+		var/obj/machinery/portable_atmospherics/pump/pump = source
+		pump.direction = PUMP_OUT
+		pump.target_pressure = ONE_ATMOSPHERE
+		pump.on = TRUE
+		SSair.start_processing_machine(pump)
+		pump.investigate_log("was turned on to fill the room by [key_name(worker)]", INVESTIGATE_ATMOS)
+	source.update_appearance()
+
+/// Closes a canister, or stops a portable pump
+/proc/amas_close_air_source(obj/machinery/portable_atmospherics/source, mob/living/worker)
+	if(istype(source, /obj/machinery/portable_atmospherics/canister))
+		var/obj/machinery/portable_atmospherics/canister/canister = source
+		if(canister.valve_open)
+			canister.toggle_valve(worker)
+	else if(istype(source, /obj/machinery/portable_atmospherics/pump))
+		var/obj/machinery/portable_atmospherics/pump/pump = source
+		pump.on = FALSE
+		pump.investigate_log("was turned off by [key_name(worker)]", INVESTIGATE_ATMOS)
+	source.update_appearance()
+
+/// Whether a canister or portable pump is free to take to a room: loose on the station, full of air, and nobody else's
+/proc/amas_spare_air_canister(obj/machinery/portable_atmospherics/checked)
+	if(QDELETED(checked) || checked.anchored || checked.connected_port || checked.holding || checked.pulledby || amas_air_source_open(checked))
 		return FALSE
 	if(!isturf(checked.loc) || !is_station_level(checked.z) || !istype(get_area(checked), /area/station))
 		return FALSE
-	if(SSamas.room_canisters[checked] || !amas_canister_holds_air(checked))
+	if(SSamas.room_canisters[checked] || SSamas.pumps_filling[checked] || !amas_canister_holds_air(checked))
 		return FALSE
 	return checked.return_air().return_pressure() >= AMAS_CANISTER_MIN_PRESSURE
+
+/// The station's canisters and portable air pumps
+/proc/amas_air_sources()
+	return SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/portable_atmospherics/canister) + SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/portable_atmospherics/pump)
 
 /// Where a canister goes down in a room: by the air alarm, or the nearest open floor
 /proc/amas_canister_spot(area/room)
@@ -93,7 +135,7 @@
 	return null
 
 /// Whether a canister in a room has done its job: the room is full, open to space again, or the canister is spent
-/proc/amas_canister_done(obj/machinery/portable_atmospherics/canister/checked, area/room)
+/proc/amas_canister_done(obj/machinery/portable_atmospherics/checked, area/room)
 	var/turf/open/spot = get_turf(checked)
 	if(!istype(spot) || !amas_room_sealed(spot))
 		return TRUE
@@ -109,7 +151,7 @@
 	target = null
 	var/mob/living/body = brain.body
 	// Already pulling one of ours: take it where it is going
-	var/obj/machinery/portable_atmospherics/canister/pulled = body.pulling
+	var/obj/machinery/portable_atmospherics/pulled = body.pulling
 	if(istype(pulled) && SSamas.room_canisters[pulled])
 		var/list/entry = SSamas.room_canisters[pulled]
 		canister = pulled
@@ -126,9 +168,9 @@
 	var/list/claimed = SSamas.claimed_targets(type, brain)
 	// An open canister whose room is full or which is spent: close it and take it back
 	var/best = INFINITY
-	for(var/obj/machinery/portable_atmospherics/canister/out as anything in SSamas.room_canisters)
+	for(var/obj/machinery/portable_atmospherics/out as anything in SSamas.room_canisters)
 		var/list/entry = SSamas.room_canisters[out]
-		if(QDELETED(out) || claimed[out] || out.pulledby || entry[3] || out.z != body.z || !out.valve_open)
+		if(QDELETED(out) || claimed[out] || out.pulledby || entry[3] || out.z != body.z || !amas_air_source_open(out))
 			continue
 		if(!amas_canister_done(out, entry[1]) || !brain.is_reachable(out))
 			continue
@@ -143,12 +185,12 @@
 		return TRUE
 	// One of ours left standing on the way, closed: pick it up and carry on where it was going
 	best = INFINITY
-	for(var/obj/machinery/portable_atmospherics/canister/out as anything in SSamas.room_canisters)
+	for(var/obj/machinery/portable_atmospherics/out as anything in SSamas.room_canisters)
 		var/list/entry = SSamas.room_canisters[out]
 		if(QDELETED(out))
 			SSamas.room_canisters -= out
 			continue
-		if(claimed[out] || out.pulledby || out.valve_open || out.z != body.z || !brain.is_reachable(out))
+		if(claimed[out] || out.pulledby || amas_air_source_open(out) || out.z != body.z || !brain.is_reachable(out))
 			continue
 		// Already back home
 		if(entry[3] && get_turf(out) == entry[2])
@@ -165,7 +207,7 @@
 		return TRUE
 	// A room that needs air and has no canister on its way: fetch the nearest spare one
 	var/list/rooms_served = list()
-	for(var/obj/machinery/portable_atmospherics/canister/out as anything in SSamas.room_canisters)
+	for(var/obj/machinery/portable_atmospherics/out as anything in SSamas.room_canisters)
 		var/list/entry = SSamas.room_canisters[out]
 		if(!entry[3])
 			rooms_served[entry[1]] = TRUE
@@ -183,7 +225,7 @@
 	if(isnull(wanted))
 		return FALSE
 	best = INFINITY
-	for(var/obj/machinery/portable_atmospherics/canister/spare as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/portable_atmospherics/canister))
+	for(var/obj/machinery/portable_atmospherics/spare as anything in amas_air_sources())
 		if(spare.z != body.z || !amas_spare_air_canister(spare))
 			continue
 		var/distance = get_dist(here, spare)
@@ -206,9 +248,9 @@
 		if(REFILL_STEP_OPEN, REFILL_STEP_RETURN)
 			return brain.body.pulling == canister
 		if(REFILL_STEP_CLOSE)
-			return canister.valve_open && !canister.pulledby
+			return amas_air_source_open(canister) && !canister.pulledby
 		if(REFILL_STEP_PICKUP)
-			return !canister.valve_open && !canister.pulledby && SSamas.room_canisters[canister]
+			return !amas_air_source_open(canister) && !canister.pulledby && SSamas.room_canisters[canister]
 	return FALSE
 
 /datum/amas_task/refill_room/claim_key()
@@ -220,13 +262,13 @@
 /datum/amas_task/refill_room/describe()
 	switch(step)
 		if(REFILL_STEP_FETCH)
-			return "fetching an air canister for [room]"
+			return "fetching [canister] for [room]"
 		if(REFILL_STEP_OPEN)
-			return "wheeling an air canister to [room]"
+			return "wheeling [canister] to [room]"
 		if(REFILL_STEP_CLOSE)
-			return "closing the air canister in [room]"
+			return "closing [canister] in [room]"
 		if(REFILL_STEP_RETURN, REFILL_STEP_PICKUP)
-			return "moving an air canister"
+			return "moving [canister]"
 	return "refilling a room's air"
 
 /datum/amas_task/refill_room/brief()
@@ -239,25 +281,21 @@
 		if(REFILL_STEP_FETCH)
 			SSamas.room_canisters[canister] = list(room, get_turf(canister), FALSE)
 			worker.start_pulling(canister)
-			brain.log_activity("Took an air canister from [get_area_name(canister, TRUE)] for [room], which has no air.")
+			brain.log_activity("Took [canister] from [get_area_name(canister, TRUE)] for [room], which has no air.")
 		if(REFILL_STEP_OPEN)
 			var/turf/spot = target
 			worker.stop_pulling()
 			canister.forceMove(spot)
-			canister.release_pressure = ONE_ATMOSPHERE
-			if(!canister.valve_open)
-				canister.toggle_valve(worker)
-			canister.update_appearance()
+			amas_open_air_source(canister, worker)
 			worker.visible_message(span_notice("[worker] opens [canister] in [room]."))
-			brain.log_activity("Opened an air canister in [room] to give it air back.")
-			log_game("AMAS: [worker.real_name] opened an air canister at [AREACOORD(spot)].")
+			brain.log_activity("Opened [canister] in [room] to give it air back.")
+			log_game("AMAS: [worker.real_name] opened [canister] at [AREACOORD(spot)].")
 		if(REFILL_STEP_CLOSE)
-			canister.toggle_valve(worker)
-			canister.update_appearance()
+			amas_close_air_source(canister, worker)
 			var/list/entry = SSamas.room_canisters[canister]
 			entry[3] = TRUE
 			worker.start_pulling(canister)
-			brain.log_activity("Closed the air canister in [room] and took it back.")
+			brain.log_activity("Closed [canister] in [room] and took it back.")
 		if(REFILL_STEP_PICKUP)
 			worker.start_pulling(canister)
 		if(REFILL_STEP_RETURN)
@@ -266,7 +304,7 @@
 			if(!home.is_blocked_turf(exclude_mobs = TRUE))
 				canister.forceMove(home)
 			SSamas.room_canisters -= canister
-			brain.log_activity("Put the air canister back in [get_area_name(canister, TRUE)].")
+			brain.log_activity("Put [canister] back in [get_area_name(canister, TRUE)].")
 
 #undef REFILL_STEP_FETCH
 #undef REFILL_STEP_OPEN
@@ -424,3 +462,231 @@ GLOBAL_LIST_INIT(amas_kept_gas_miners, list(
 	log_game("AMAS: [worker.real_name] called a [initial(fake.name)] down at [AREACOORD(spot)].")
 	if(beacon.uses <= 0)
 		qdel(beacon)
+
+/**
+ * Portable air pumps. Once the station's air canisters are used up, an atmos tech fills a portable air pump at a port on
+ * a pipe holding air at tank pressure, then it goes to the room like a canister. With no portable pump left on the
+ * station, the tech prints one at the colony fabricator, paid for by the silo.
+ */
+/datum/amas_task/fill_air_pump
+	name = "Filling a portable air pump"
+	work_time = 2 SECONDS
+	/// What this visit does, as one of the steps below
+	var/step
+	/// The pump this visit is about
+	var/obj/machinery/portable_atmospherics/pump/pump
+	/// The port it fills at
+	var/obj/machinery/atmospherics/components/unary/portables_connector/port
+
+#define PUMP_STEP_FETCH "fetch"
+#define PUMP_STEP_CONNECT "connect"
+#define PUMP_STEP_DISCONNECT "disconnect"
+#define PUMP_STEP_PRINT "print"
+
+/datum/amas_task/fill_air_pump/Destroy()
+	pump = null
+	port = null
+	return ..()
+
+/datum/controller/subsystem/amas
+	/// Portable air pumps an atmos unit is filling: pump to the port it fills at
+	var/list/obj/machinery/portable_atmospherics/pump/pumps_filling = list()
+
+/// What a portable air pump costs the silo at the colony fabricator
+/proc/amas_air_pump_cost()
+	return list(
+		/datum/material/iron = SHEET_MATERIAL_AMOUNT * 7.5,
+		/datum/material/glass = SHEET_MATERIAL_AMOUNT * 3,
+	)
+
+/// Whether a room needs air and the station has no spare canister or filled pump to take to it
+/proc/amas_air_sources_short()
+	var/needed = FALSE
+	var/list/served = list()
+	for(var/obj/machinery/portable_atmospherics/out as anything in SSamas.room_canisters)
+		var/list/entry = SSamas.room_canisters[out]
+		if(!entry[3])
+			served[entry[1]] = TRUE
+	for(var/obj/machinery/airalarm/alarm as anything in GLOB.air_alarms)
+		var/area/room = get_area(alarm)
+		if(is_station_level(alarm.z) && !served[room] && amas_room_needs_canister(room))
+			needed = TRUE
+			break
+	if(!needed)
+		return FALSE
+	for(var/obj/machinery/portable_atmospherics/source as anything in amas_air_sources())
+		if(amas_spare_air_canister(source))
+			return FALSE
+	return TRUE
+
+/// Whether a port sits on a pipe holding air at tank pressure, free for a pump
+/proc/amas_air_fill_port(obj/machinery/atmospherics/components/unary/portables_connector/checked)
+	if(QDELETED(checked) || checked.connected_device || !is_station_level(checked.z) || !istype(get_area(checked), /area/station))
+		return FALSE
+	var/datum/pipeline/line = checked.parents[1]
+	return amas_gas_is_air(line?.air) && line.air.return_pressure() >= AMAS_PUMP_FILL_PRESSURE
+
+/// Whether a gas mixture is breathable air: about a fifth oxygen, no plasma
+/proc/amas_gas_is_air(datum/gas_mixture/air)
+	var/total = air?.total_moles()
+	if(!total)
+		return FALSE
+	var/oxygen = (air.moles[/datum/gas/oxygen] || 0) / total
+	return oxygen >= 0.16 && oxygen <= 0.3 && !(air.moles[/datum/gas/plasma])
+
+/// Whether a portable pump is loose, empty enough to fill, and nobody else's
+/proc/amas_pump_to_fill(obj/machinery/portable_atmospherics/pump/checked)
+	if(QDELETED(checked) || checked.anchored || checked.connected_port || checked.holding || checked.pulledby || checked.on)
+		return FALSE
+	if(!isturf(checked.loc) || !is_station_level(checked.z) || !istype(get_area(checked), /area/station))
+		return FALSE
+	if(SSamas.room_canisters[checked] || SSamas.pumps_filling[checked])
+		return FALSE
+	return checked.return_air().return_pressure() < AMAS_CANISTER_MIN_PRESSURE
+
+/datum/amas_task/fill_air_pump/pick_target()
+	step = null
+	pump = null
+	port = null
+	target = null
+	var/mob/living/body = brain.body
+	// A pump we are pulling goes to its port
+	var/obj/machinery/portable_atmospherics/pump/pulled = body.pulling
+	if(istype(pulled) && SSamas.pumps_filling[pulled])
+		pump = pulled
+		port = SSamas.pumps_filling[pulled]
+		if(!amas_air_fill_port(port))
+			return FALSE
+		step = PUMP_STEP_CONNECT
+		target = get_turf(port)
+		return TRUE
+	var/list/claimed = SSamas.claimed_targets(type, brain)
+	// A pump on a port that is full: take it off
+	for(var/obj/machinery/portable_atmospherics/pump/filling as anything in SSamas.pumps_filling)
+		if(QDELETED(filling))
+			SSamas.pumps_filling -= filling
+			continue
+		if(claimed[filling] || filling.z != body.z || !filling.connected_port)
+			continue
+		var/datum/pipeline/line = filling.connected_port.parents[1]
+		var/pressure = filling.return_air().return_pressure()
+		if(pressure >= AMAS_CANISTER_MIN_PRESSURE * 2 || pressure >= (line?.air.return_pressure() || 0) * 0.9)
+			pump = filling
+			step = PUMP_STEP_DISCONNECT
+			target = filling
+			return TRUE
+	if(!amas_air_sources_short())
+		return FALSE
+	// Only one pump filling at a time is enough for one room
+	for(var/obj/machinery/portable_atmospherics/pump/filling as anything in SSamas.pumps_filling)
+		return FALSE
+	var/obj/machinery/atmospherics/components/unary/portables_connector/best_port
+	var/best = INFINITY
+	for(var/obj/machinery/atmospherics/components/unary/portables_connector/checked as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/atmospherics/components/unary/portables_connector))
+		var/turf/port_spot = get_turf(checked)
+		if(checked.z != body.z || !amas_air_fill_port(checked) || port_spot.is_blocked_turf(exclude_mobs = TRUE))
+			continue
+		var/distance = get_dist(body, checked)
+		if(distance < best && brain.is_reachable(checked))
+			best = distance
+			best_port = checked
+	if(isnull(best_port))
+		return FALSE
+	best = INFINITY
+	var/any_pump = FALSE
+	for(var/obj/machinery/portable_atmospherics/pump/checked as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/portable_atmospherics/pump))
+		if(!is_station_level(checked.z))
+			continue
+		any_pump = TRUE
+		if(claimed[checked] || checked.z != body.z || !amas_pump_to_fill(checked))
+			continue
+		var/distance = get_dist(body, checked)
+		if(distance < best && brain.is_reachable(checked))
+			best = distance
+			pump = checked
+	if(pump)
+		port = best_port
+		step = PUMP_STEP_FETCH
+		target = pump
+		return TRUE
+	// None on the station at all: print one at the colony fabricator
+	if(any_pump || !amas_silo_has(amas_air_pump_cost()))
+		return FALSE
+	best = INFINITY
+	for(var/obj/machinery/rnd/production/colony_lathe/lathe as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/rnd/production/colony_lathe))
+		if(lathe.z != body.z || (lathe.machine_stat & (BROKEN|NOPOWER)) || lathe.panel_open || !istype(get_area(lathe), /area/station))
+			continue
+		var/distance = get_dist(body, lathe)
+		if(distance < best && brain.is_reachable(lathe))
+			best = distance
+			target = lathe
+	if(isnull(target))
+		return FALSE
+	step = PUMP_STEP_PRINT
+	return TRUE
+
+/datum/amas_task/fill_air_pump/still_needed()
+	if(QDELETED(target) || isnull(step))
+		return FALSE
+	switch(step)
+		if(PUMP_STEP_FETCH)
+			return amas_pump_to_fill(pump) && amas_air_fill_port(port)
+		if(PUMP_STEP_CONNECT)
+			return brain.body.pulling == pump && amas_air_fill_port(port)
+		if(PUMP_STEP_DISCONNECT)
+			return !QDELETED(pump) && pump.connected_port
+		if(PUMP_STEP_PRINT)
+			return amas_silo_has(amas_air_pump_cost())
+	return FALSE
+
+/datum/amas_task/fill_air_pump/claim_key()
+	return step == PUMP_STEP_PRINT ? target : pump
+
+/datum/amas_task/fill_air_pump/action_key()
+	return "[step]|[REF(target)]"
+
+/datum/amas_task/fill_air_pump/describe()
+	switch(step)
+		if(PUMP_STEP_FETCH, PUMP_STEP_CONNECT)
+			return "taking [pump] to fill it with air"
+		if(PUMP_STEP_DISCONNECT)
+			return "taking the filled [pump] off its port"
+		if(PUMP_STEP_PRINT)
+			return "printing a portable air pump at [get_area_name(target, TRUE)]"
+	return "filling a portable air pump"
+
+/datum/amas_task/fill_air_pump/do_job(mob/living/worker)
+	if(!still_needed())
+		return
+	switch(step)
+		if(PUMP_STEP_FETCH)
+			SSamas.pumps_filling[pump] = port
+			worker.start_pulling(pump)
+		if(PUMP_STEP_CONNECT)
+			worker.stop_pulling()
+			pump.forceMove(get_turf(port))
+			if(!pump.connect(port))
+				SSamas.pumps_filling -= pump
+				return
+			pump.update_appearance()
+			worker.visible_message(span_notice("[worker] wrenches [pump] onto [port]."))
+			brain.log_activity("Put [pump] on a port in [get_area_name(port, TRUE)] to fill it with air.")
+		if(PUMP_STEP_DISCONNECT)
+			pump.disconnect()
+			pump.update_appearance()
+			SSamas.pumps_filling -= pump
+			worker.visible_message(span_notice("[worker] takes [pump] off its port."))
+			brain.log_activity("Filled [pump] with air in [get_area_name(pump, TRUE)].")
+		if(PUMP_STEP_PRINT)
+			if(!amas_silo_pay(amas_air_pump_cost(), "a portable air pump (Atmospherics)", worker))
+				return
+			var/obj/machinery/portable_atmospherics/pump/printed = new(get_turf(worker))
+			playsound(target, 'sound/machines/terminal/terminal_button07.ogg', 45, TRUE)
+			worker.visible_message(span_notice("[worker] prints [printed] at [target]."))
+			brain.log_activity("Printed a portable air pump at [get_area_name(target, TRUE)].")
+			log_game("AMAS: [worker.real_name] printed a portable air pump at [AREACOORD(target)].")
+
+#undef PUMP_STEP_FETCH
+#undef PUMP_STEP_CONNECT
+#undef PUMP_STEP_DISCONNECT
+#undef PUMP_STEP_PRINT

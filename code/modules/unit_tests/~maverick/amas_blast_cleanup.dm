@@ -464,3 +464,57 @@
 	TEST_ASSERT_EQUAL(plant.target, spot, "Atmos did not head for where the lost miner stood.")
 	qdel(plant)
 	SSamas.gas_miner_spots = old_spots
+
+/// Atmos fills a portable air pump at a port on the air tank line, and a filled pump runs out into a room like a canister
+/datum/unit_test/amas_fill_air_pump
+	priority = TEST_LONGER
+
+/datum/unit_test/amas_fill_air_pump/Run()
+	var/turf/open/floor/middle = amas_test_hallway_patch()
+	if(isnull(middle))
+		TEST_NOTICE(src, "No clear station hallway on this map.")
+		return
+	// A port of our own, on a line holding air at tank pressure
+	var/turf/port_spot = get_step(middle, EAST)
+	var/obj/machinery/atmospherics/components/unary/portables_connector/visible/port = allocate(/obj/machinery/atmospherics/components/unary/portables_connector/visible, port_spot)
+	SSair.add_to_rebuild_queue(port)
+	while(length(SSair.rebuild_queue) || length(SSair.expansion_queue))
+		SSair.process_rebuilds()
+	var/datum/pipeline/line = port.parents[1]
+	TEST_ASSERT_NOTNULL(line, "The test port has no pipe net.")
+	// A lone port has no pipe volume of its own; stand in for the pipes of a real air line
+	var/datum/gas_mixture/line_air = line.air
+	line_air.volume = 1000
+	line_air.temperature = T20C
+	var/moles = (ONE_ATMOSPHERE * 20 * line_air.volume) / (R_IDEAL_GAS_EQUATION * T20C)
+	line_air.assert_gases(/datum/gas/oxygen, /datum/gas/nitrogen)
+	line_air.moles[/datum/gas/oxygen] = moles * 0.21
+	line_air.moles[/datum/gas/nitrogen] = moles * 0.79
+	TEST_ASSERT(amas_air_fill_port(port), "A port on a line of air at tank pressure was not counted as a filling port.")
+	var/turf/open/start = middle
+	var/obj/machinery/portable_atmospherics/pump/pump = allocate(/obj/machinery/portable_atmospherics/pump, start)
+	pump.air_contents.remove_ratio(1)
+	TEST_ASSERT(amas_pump_to_fill(pump), "An empty portable pump was not counted as one to fill.")
+	var/datum/amas_brain/atmospherics/atmos = amas_test_responder(start, /datum/job/atmospheric_technician, /datum/amas_brain/atmospherics)
+	allocated += atmos.body
+	var/datum/amas_task/fill_air_pump/fill = new(atmos)
+	fill.step = "fetch"
+	fill.pump = pump
+	fill.port = port
+	fill.target = pump
+	fill.do_job(atmos.body)
+	TEST_ASSERT_EQUAL(atmos.body.pulling, pump, "Atmos did not take the pump.")
+	TEST_ASSERT(fill.pick_target(), "Atmos did not take the pump on to the port.")
+	TEST_ASSERT_EQUAL(fill.target, port_spot, "Atmos did not head for the air port.")
+	fill.do_job(atmos.body)
+	TEST_ASSERT_EQUAL(pump.connected_port, port, "The pump was not put on the port.")
+	fill.step = "disconnect"
+	fill.target = pump
+	fill.do_job(atmos.body)
+	TEST_ASSERT(isnull(pump.connected_port), "The pump was not taken off the port.")
+	TEST_ASSERT(!SSamas.pumps_filling[pump], "The pump is still marked as filling.")
+	amas_open_air_source(pump, atmos.body)
+	TEST_ASSERT(pump.on && pump.direction == PUMP_OUT, "A pump opened for a room is not running out into it.")
+	amas_close_air_source(pump, atmos.body)
+	TEST_ASSERT(!pump.on, "The pump was not stopped.")
+	qdel(fill)

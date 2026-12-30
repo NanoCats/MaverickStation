@@ -625,6 +625,8 @@
 #define AMAS_ROOM_THIN_AIR (ONE_ATMOSPHERE * 0.7)
 /// An air canister needs this much pressure to be worth wheeling to a room
 #define AMAS_CANISTER_MIN_PRESSURE (ONE_ATMOSPHERE * 5)
+/// A port needs air at this pressure to be worth filling a portable pump at
+#define AMAS_PUMP_FILL_PRESSURE (ONE_ATMOSPHERE * 10)
 /// Hull fault: a directional window the blueprints have on a tile, missing
 #define AMAS_HULL_DIR_WINDOW "dir_window"
 /// Engineer tools: hand tools, sheets and floor tiles
