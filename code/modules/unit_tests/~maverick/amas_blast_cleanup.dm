@@ -357,13 +357,19 @@
 		SSair.process_rebuilds()
 	SSamas.cleanup_zones[spot] = 0
 	SSamas.cleanup_scan = null
-	TEST_ASSERT_EQUAL(amas_air_supply_target(), ONE_ATMOSPHERE, "The air supply would go to full with air pipes still broken.")
+	TEST_ASSERT_EQUAL(amas_air_supply_target(), ONE_ATMOSPHERE, "The air supply would go up with air pipes still broken.")
 	var/datum/amas_brain/atmospherics/atmos = amas_test_responder(get_step(spot, SOUTH), /datum/job/atmospheric_technician, /datum/amas_brain/atmospherics)
 	allocated += atmos.body
 	var/datum/amas_task/fix_blast_pipes/fix = new(atmos)
 	fix.target = spot
 	TEST_ASSERT(fix.needs_job(spot), "Atmos would not lay the broken pipes.")
-	fix.do_job(atmos.body)
+	// One air pipe a visit, the pipe nets settling in between
+	for(var/visit in 1 to 4)
+		if(!fix.needs_job(spot))
+			break
+		fix.do_job(atmos.body)
+		while(length(SSair.rebuild_queue) || length(SSair.expansion_queue))
+			SSair.process_rebuilds()
 	qdel(fix)
 	for(var/list/entry as anything in amas_missing_pipes(spot))
 		var/list/there = list()
@@ -375,7 +381,7 @@
 	TEST_ASSERT(locate(/obj/structure/disposalpipe/segment) in spot, "The disposal pipe did not go back.")
 	TEST_ASSERT(locate(/obj/machinery/atmospherics/pipe/smart) in spot, "The air pipe did not go back.")
 	SSamas.cleanup_scan = null
-	TEST_ASSERT_EQUAL(amas_air_supply_target(), MAX_OUTPUT_PRESSURE, "The air supply stayed down with the air pipes laid again.")
+	TEST_ASSERT_EQUAL(amas_air_supply_target(), AMAS_DISTRO_PRESSURE, "The air supply stayed down with the air pipes laid again.")
 	SSamas.cleanup_zones -= spot
 	SSamas.cleanup_scan = null
 	SSamas.blast_pipes -= spot

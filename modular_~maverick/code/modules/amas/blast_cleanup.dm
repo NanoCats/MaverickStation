@@ -647,9 +647,15 @@
 /datum/amas_task/fix_blast_pipes/do_job(mob/living/worker)
 	var/turf/spot = target
 	var/laid = 0
+	var/air_laid = FALSE
 	for(var/list/entry as anything in amas_missing_pipes(spot))
+		var/air_pipe = !ispath(entry[1], /obj/structure/disposalpipe)
+		// One air pipe at a time: each joins the pipe nets around it before the next goes in
+		if(air_pipe && air_laid)
+			continue
 		if(amas_lay_pipe(spot, entry, worker))
 			laid++
+			air_laid ||= air_pipe
 	if(!laid)
 		return
 	playsound(spot, 'sound/items/tools/ratchet.ogg', 40, TRUE)
@@ -668,14 +674,10 @@
 		segment.set_anchored(TRUE)
 		new pipe_type(spot, segment)
 		return TRUE
-	// Wait for the pipes next to this one to finish settling into their new pipe nets after the blast
-	if(length(SSair.expansion_queue))
+	// Wait for the station's pipe nets to finish settling after the blast and the last pipe laid, so no machine on a
+	// line this pipe joins is left between pipe nets
+	if(length(SSair.rebuild_queue) || length(SSair.expansion_queue))
 		return FALSE
-	if(length(SSair.rebuild_queue))
-		for(var/turf/near as anything in RANGE_TURFS(1, spot))
-			for(var/obj/machinery/atmospherics/machine in near)
-				if(machine.piping_layer == entry[4] && (machine in SSair.rebuild_queue))
-					return FALSE
 	var/obj/machinery/atmospherics/fake = pipe_type
 	var/part_type = initial(fake.construction_type)
 	var/obj/item/pipe/part = new part_type(spot, pipe_type, entry[2], null, entry[5], entry[3])
