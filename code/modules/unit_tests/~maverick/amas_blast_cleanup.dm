@@ -583,6 +583,8 @@
 
 /datum/unit_test/amas_pipenet_both_sides/Run()
 	var/obj/machinery/atmospherics/components/binary/pump/pump = allocate(/obj/machinery/atmospherics/components/binary/pump, run_loc_floor_bottom_left)
+	// The pump may have joined a real pipe net under the test floor. Keep those to put back, or it can't leave them on delete.
+	var/list/real_parents = pump.parents.Copy()
 	var/datum/pipeline/old_net = new
 	var/datum/pipeline/new_net = new
 	pump.parents[1] = old_net
@@ -590,7 +592,6 @@
 	pump.replace_pipenet(old_net, new_net)
 	TEST_ASSERT_EQUAL(pump.parents[1], new_net, "The pump's intake did not move to the new pipe net.")
 	TEST_ASSERT_EQUAL(pump.parents[2], new_net, "The pump's outlet kept the old pipe net.")
-	pump.parents[1] = null
-	pump.parents[2] = null
+	pump.parents = real_parents
 	qdel(old_net)
 	qdel(new_net)
