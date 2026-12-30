@@ -67,3 +67,13 @@
 		loc?.balloon_alert(user, "inhibited! can't summon!")
 		return FALSE
 	return ..()
+
+/// The ghost poll for a summon takes ten seconds. A heretic collared in that time loses the summon, cleaned up the same
+/// way as a poll nobody answered. Called from summon_ritual_mob right after the poll.
+/datum/heretic_knowledge/proc/cancel_summon_if_inhibited(mob/living/user, mob/living/summoned, turf/loc)
+	if(!user?.magic_inhibited())
+		return FALSE
+	loc?.balloon_alert(user, "inhibited! ritual failed!")
+	animate(summoned, 0.5 SECONDS, alpha = 0)
+	QDEL_IN(summoned, 0.6 SECONDS)
+	return TRUE
