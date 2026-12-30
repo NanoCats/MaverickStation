@@ -8,12 +8,13 @@
 # -DAMAS_SOAK_VINE_MUTATION=/datum/spacevine_mutation/thorns,/datum/spacevine_mutation/hardened starts the vines with those
 # mutations, and -DAMAS_SOAK_VINE_FROZEN stops new ones as they spread, so paired soaks face the same vines.
 # Builds with -DAMAS_SOAK (which also needs -DUNIT_TESTS), runs the map, and leaves the report in data/amas_soak.txt.
+# Extra defines go in AMAS_SOAK_EXTRA, like AMAS_SOAK_EXTRA="-DAMAS_SOAK_BOMBS" for the bomb soak.
 # The soak test is the only one that runs in that build. See code/modules/unit_tests/~maverick/amas_soak.dm.
 set -euo pipefail
 MAP=${1:-deltastation}
 MINUTES=${2:-20}
 # Clear the last report, so a run that never starts cannot pass off the old one as its own
-rm -f data/amas_soak.txt data/amas_soak.json data/amas_soak_interactions.log
+rm -f data/amas_soak.txt data/amas_soak.json data/amas_soak_interactions.log ci_test/data/amas_soak.txt ci_test/data/amas_soak.json
 if [ ! -f "_maps/$MAP.json" ]; then
 	echo "No map called $MAP. Use the name of a file in _maps/ without .json, like deltastation." >&2
 	exit 1

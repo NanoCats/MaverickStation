@@ -111,4 +111,6 @@
 			return tier == AMAS_TOOLS_SILO_RCD ? 3 SECONDS : 4 SECONDS
 		if(AMAS_HULL_TILE)
 			return tier == AMAS_TOOLS_HAND ? 2 SECONDS : 1 SECONDS
+		if(AMAS_HULL_DIR_WINDOW)
+			return tier == AMAS_TOOLS_HAND ? 4 SECONDS : 2 SECONDS
 	return 2 SECONDS

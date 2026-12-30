@@ -626,7 +626,8 @@
 	if(job && !SSamas.department_has_players(job.departments_bitflags))
 		assignment_healthy_since = null
 		return FALSE
-	if(assignment.health < assignment.shortfall_threshold)
+	// Nobody leaves halfway through cleaning up after a bomb (Aeri's engineering standard)
+	if(assignment.health < assignment.shortfall_threshold || needed_for_cleanup())
 		assignment_healthy_since = null
 		return FALSE
 	if(isnull(assignment_healthy_since))

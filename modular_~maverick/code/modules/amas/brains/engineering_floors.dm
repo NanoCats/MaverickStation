@@ -41,7 +41,7 @@
 		. += spot
 
 /datum/amas_task/fix_floor/needs_job(turf/open/spot)
-	if(!amas_floor_damaged(spot) || !amas_spot_holds_air(spot) || (locate(/obj/effect/hotspot) in spot))
+	if(!amas_floor_damaged(spot) || !amas_room_sealed(spot) || (locate(/obj/effect/hotspot) in spot))
 		return FALSE
 	return amas_silo_has(amas_hull_cost(AMAS_HULL_TILE, spot))
 
