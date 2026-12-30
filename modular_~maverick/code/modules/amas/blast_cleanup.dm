@@ -465,7 +465,8 @@
 	work_time = 1 SECONDS
 
 /datum/amas_task/stock_silo/get_candidates()
-	if(!SSamas.cleanup_work_left())
+	// Also while engineering rebuilds the station's power, which runs on silo sheets
+	if(!SSamas.cleanup_work_left() && !SSamas.power_recovery)
 		return list()
 	if(world.time >= SSamas.stock_sheets_at + 1 MINUTES)
 		SSamas.stock_sheets_at = world.time

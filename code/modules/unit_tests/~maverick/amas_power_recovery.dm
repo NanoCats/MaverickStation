@@ -1,40 +1,45 @@
-/// Engineers start building generation when the supermatter is gone and the grid SMES drain, and stand down once they charge again
+/// Engineers start building generation when the supermatter is gone and generation falls short of demand, and stand down once it covers demand
 /datum/unit_test/amas_power_recovery_trigger
 
 /datum/unit_test/amas_power_recovery_trigger/Run()
-	var/old_engine = GLOB.main_supermatter_engine
 	var/old_recovery = SSamas.power_recovery
 	var/old_saw = SSamas.saw_supermatter
 	var/old_handled = SSamas.engine_loss_handled
-	var/list/old_samples = SSamas.grid_charge_samples
-	GLOB.main_supermatter_engine = null
+	var/old_check = SSamas.next_power_order_check
 	SSamas.power_recovery = FALSE
-	SSamas.saw_supermatter = TRUE
+	SSamas.saw_supermatter = FALSE
 	SSamas.engine_loss_handled = FALSE
-	SSamas.grid_draining_since = 0
-	SSamas.grid_charging_since = 0
-	// Two minutes ago the grid SMES held a great deal more than they hold now
-	SSamas.grid_charge_samples = list(list(world.time - 2 MINUTES, 1e12))
-	SSamas.update_power_recovery()
-	TEST_ASSERT(SSamas.power_recovery, "Engineers did not start building generation with the supermatter gone and the SMES draining.")
-	TEST_ASSERT(SSamas.grid_charge_flow < 0, "The grid SMES did not read as draining.")
+	SSamas.power_short_since = 0
+	SSamas.power_met_since = 0
+	// No orders from the test: there is no cargo to answer them
+	SSamas.next_power_order_check = INFINITY
 
-	// Charging for long enough: stand down
-	SSamas.grid_charge_samples = list(list(world.time - 2 MINUTES, -1e12))
-	SSamas.grid_charging_since = world.time - 6 MINUTES
-	SSamas.update_power_recovery()
-	TEST_ASSERT(!SSamas.power_recovery, "Engineers kept building generation with the SMES charging for six minutes.")
+	// The engine runs while the solars alone fall short: that is no shortfall
+	SSamas.judge_power(100 KILO WATTS, 200 KILO WATTS, TRUE)
+	TEST_ASSERT(!SSamas.power_recovery, "Engineers started building generation with the supermatter running.")
+
+	// The engine is gone and the station draws more than it makes
+	SSamas.judge_power(100 KILO WATTS, 200 KILO WATTS, FALSE)
+	TEST_ASSERT(SSamas.power_recovery, "Engineers did not start building generation with the supermatter gone and demand above generation.")
+
+	// Generation covers demand, but not for long enough yet
+	SSamas.judge_power(250 KILO WATTS, 200 KILO WATTS, FALSE)
+	TEST_ASSERT(SSamas.power_recovery, "Engineers stood down the moment generation covered demand.")
+	// Covering it with headroom for six minutes: stand down
+	SSamas.power_met_since = world.time - 6 MINUTES
+	SSamas.judge_power(250 KILO WATTS, 200 KILO WATTS, FALSE)
+	TEST_ASSERT(!SSamas.power_recovery, "Engineers kept building generation after it covered demand for six minutes.")
 
 	// The same lost engine does not start a second recovery on its own
-	SSamas.grid_charge_samples = list(list(world.time - 2 MINUTES, 1e12))
-	SSamas.update_power_recovery()
+	SSamas.judge_power(100 KILO WATTS, 200 KILO WATTS, FALSE)
 	TEST_ASSERT(!SSamas.power_recovery, "One lost supermatter started a second recovery straight after the first.")
 
-	GLOB.main_supermatter_engine = old_engine
 	SSamas.power_recovery = old_recovery
 	SSamas.saw_supermatter = old_saw
 	SSamas.engine_loss_handled = old_handled
-	SSamas.grid_charge_samples = old_samples
+	SSamas.next_power_order_check = old_check
+	SSamas.power_short_since = 0
+	SSamas.power_met_since = 0
 	SSamas.power_recovery_ended_at = -INFINITY
 
 /**

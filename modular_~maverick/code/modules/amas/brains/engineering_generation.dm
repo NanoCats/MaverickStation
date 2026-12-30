@@ -1,36 +1,37 @@
 /**
  * Power recovery: what engineers do when the station draws more power than it makes, as after the supermatter blows.
  *
- * They read it the way a person in engineering would: the grid SMES losing charge, rooms dropping off mains, and the
- * engine gone. Then they build generation, cheapest first:
+ * They read it the way a person at the power monitor would: what the station's generators put out against what its
+ * rooms draw, and whether the engine is gone. The SMES are only a buffer: the main ones running flat after a blast is
+ * fine, as long as generation covers what the rooms draw. Then they build generation, cheapest first:
  * 1. Better glass on the solar panels the station has. Two sheets of titanium, plasma or plastitanium glass more than
  *    double what a panel makes, for a little titanium or plasma from the ore silo.
- * 2. Wind turbines from the RCF, where the solar arrays stand outdoors on a planet with air, like Icebox.
+ * 2. Wind turbines from the RCF, where the station stands outdoors on a planet with air, like Icebox and Moonstation.
  * 3. New panels on the solar arrays: flanking the walkways the arrays already have, and lengthening those walkways
  *    once their flanks are full.
  * Everything comes out of the ore silo at the price a lathe or the RCF charges, with a line in the silo log, and the
- * silo keeps a reserve back for hull repairs. Engineers stand down once the SMES have been charging for a while.
+ * silo keeps a reserve back for hull repairs. While they work, engineering orders iron and glass from cargo when the
+ * silo runs low, and loose sheets lying around the station go into the silo. Engineers stand down once generation has
+ * covered demand, with some to spare, for a while.
  */
 
-/// The grid SMES count as charging or draining once their charge moves faster than this, in watts
-#define AMAS_POWER_FLOW_MARGIN (1 KILO WATTS)
-/// How far back the charge trend looks
-#define AMAS_POWER_TREND_SPAN (3 MINUTES)
-/// Without a lost engine, how long the SMES must drain before engineers act, and how far into the round
-#define AMAS_POWER_DRAIN_WAIT (10 MINUTES)
-#define AMAS_POWER_DRAIN_ROUND_TIME (45 MINUTES)
-/// How long the SMES must charge before engineers stand down
+/// Generation counts as covering demand once it is this much more than demand, so the sun dipping does not end it
+#define AMAS_POWER_HEADROOM 1.1
+/// Without a lost engine, how long the station must run short before engineers act, and how far into the round
+#define AMAS_POWER_SHORT_WAIT (10 MINUTES)
+#define AMAS_POWER_SHORT_ROUND_TIME (45 MINUTES)
+/// How long generation must cover demand before engineers stand down
 #define AMAS_POWER_RECOVERED_WAIT (5 MINUTES)
 /// After standing down, no new recovery for this long unless the engine is lost again, so the sun cannot set it flapping
 #define AMAS_POWER_RESTART_WAIT (10 MINUTES)
 /// The most new panels and the most new walkway tiles engineers add to one array in a round
 #define AMAS_SOLAR_EXPAND_MAX 24
 #define AMAS_SOLAR_SPINE_MAX 10
-/// The most wind turbines engineers put up at one array
+/// The most wind turbines engineers put up at one site
 #define AMAS_WIND_TURBINES_MAX 8
 /// How far a new walkway may run before its flanks have room for a panel
 #define AMAS_SOLAR_LOOKAHEAD 3
-/// How long an array that had nowhere to build is left before it is searched again
+/// How long a site that had nowhere to build is left before it is searched again
 #define AMAS_SOLAR_SEARCH_WAIT (1 MINUTES)
 /// How far from its console a new panel or turbine can go
 #define AMAS_SOLAR_BUILD_RANGE 50
@@ -38,6 +39,8 @@
 #define AMAS_SOLAR_MAP_EDGE 10
 /// The most units out building generation at once, so the rest of engineering keeps up with repairs
 #define AMAS_POWER_CREW_MAX 2
+/// Engineering orders a crate of a sheet from cargo during a recovery once the silo holds less than this many
+#define AMAS_POWER_ORDER_BELOW 60
 
 /datum/controller/subsystem/amas
 	/// Whether engineers are building generation because the station draws more power than it makes
@@ -46,26 +49,27 @@
 	var/power_recovery_reason
 	/// When the last recovery ended
 	var/power_recovery_ended_at = -INFINITY
-	/// Grid SMES charge over the last few minutes, as list(time, charge) pairs, oldest first
-	var/list/grid_charge_samples = list()
-	/// How fast the grid SMES gained (positive) or lost (negative) charge lately, in watts
-	var/grid_charge_flow = 0
-	/// What share of their capacity the grid SMES hold, from 0 to 1
+	/// What the station's generators put out at the last look, in watts
+	var/station_generation = 0
+	/// What the station's rooms drew at the last look, in watts, whether they got it or not
+	var/station_demand = 0
+	/// What share of the grid SMES capacity is charged, from 0 to 1, for the control panel
 	var/grid_charge_share = 0
 	/// What share of the station's APCs run off the grid, from 0 to 1
 	var/grid_apc_share = 1
-	var/grid_draining_since = 0
-	var/grid_charging_since = 0
+	/// When generation fell short of demand, and when it last started covering demand with headroom
+	var/power_short_since = 0
+	var/power_met_since = 0
 	/// Whether the station had a supermatter this round, so its loss can be told from a map without one
 	var/saw_supermatter = FALSE
 	/// Whether the engine was already gone at the last recovery, so one loss starts one recovery
 	var/engine_loss_handled = FALSE
-	/// What engineers added to each array this round, by REF of its console: list(panels, walkway tiles, turbines)
+	/// What engineers added to each site this round, by REF of its anchor: list(panels, walkway tiles, turbines)
 	var/list/solar_additions = list()
-	/// When each array may be searched again for somewhere to build, by task type and REF of its console
+	/// When each site may be searched again for somewhere to build, by task type and REF of its anchor
 	var/list/solar_search_at = list()
 
-/// What a grid SMES holds and can hold, from its cells, as list(charge, capacity)
+/// What a SMES holds and can hold, from its cells, as list(charge, capacity)
 /proc/amas_smes_charge(obj/machinery/power/smes/smes)
 	var/charge = 0
 	var/capacity = 0
@@ -74,9 +78,46 @@
 		capacity += power_cell.max_charge()
 	return list(charge, capacity)
 
+/// Whether a wind turbine turns: outdoors, in enough air
+/proc/amas_wind_turbine_turning(obj/machinery/power/colony_wind_turbine/turbine)
+	var/area/turbine_area = get_area(turbine)
+	return turbine_area?.outdoors && !turbine.pressure_too_low && !isnull(turbine.powernet)
+
 /**
- * Reads the station's power the way an engineer would, from the SMES charge and the APCs, and starts or ends a recovery.
- * Called with the power watchdog's look, every AMAS tick.
+ * What the station's generators put out, in watts: solar arrays, wind turbines, generators burning fuel, RTGs, the
+ * supermatter's tesla coils and the like. SMES are left out, since they only pass on what was made before.
+ */
+/proc/amas_station_generation()
+	. = 0
+	for(var/obj/machinery/power/solar_control/console as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/solar_control))
+		if(is_station_level(console.z))
+			. += console.lastgen
+	for(var/obj/machinery/power/colony_wind_turbine/turbine as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/colony_wind_turbine))
+		if(is_station_level(turbine.z) && amas_wind_turbine_turning(turbine))
+			. += (turbine.icon_state == "turbine_storm") ? turbine.storm_power_production : turbine.regular_power_production
+	for(var/obj/machinery/power/port_gen/generator as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/port_gen))
+		if(is_station_level(generator.z) && generator.active && generator.powernet)
+			. += generator.power_gen * generator.power_output
+	for(var/obj/machinery/power/rtg/rtg as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/rtg))
+		if(is_station_level(rtg.z) && rtg.powernet)
+			. += rtg.power_gen
+	for(var/obj/machinery/power/energy_accumulator/accumulator as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/energy_accumulator))
+		if(is_station_level(accumulator.z) && accumulator.wants_powernet && accumulator.powernet)
+			. += energy_to_power(accumulator.processed_energy)
+	for(var/obj/machinery/power/stirling_generator/stirling as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/stirling_generator))
+		if(is_station_level(stirling.z) && stirling.powernet)
+			. += stirling.current_power_generation
+
+/// What the station's rooms draw, in watts, from their APCs, whether the grid gives it to them or not
+/proc/amas_station_demand()
+	. = 0
+	for(var/obj/machinery/power/apc/apc as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/apc))
+		if(is_station_level(apc.z) && !(apc.machine_stat & BROKEN))
+			. += apc.lastused_total
+
+/**
+ * Reads the station's power the way an engineer at the power monitor would, generation against demand, and starts or
+ * ends a recovery. Called with the power watchdog's look, every AMAS tick.
  */
 /datum/controller/subsystem/amas/proc/update_power_recovery()
 	var/charge = 0
@@ -87,6 +128,7 @@
 		var/list/held = amas_smes_charge(smes)
 		charge += held[1]
 		capacity += held[2]
+	grid_charge_share = capacity ? charge / capacity : 0
 	var/apcs_total = 0
 	var/apcs_powered = 0
 	for(var/obj/machinery/power/apc/apc as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/apc))
@@ -96,57 +138,83 @@
 		if(apc.main_status == APC_HAS_POWER)
 			apcs_powered++
 	grid_apc_share = apcs_total ? apcs_powered / apcs_total : 1
-	grid_charge_share = capacity ? charge / capacity : 0
 	var/obj/machinery/power/supermatter_crystal/engine = GLOB.main_supermatter_engine
-	if(!QDELETED(engine) && is_station_level(engine.z))
+	judge_power(amas_station_generation(), amas_station_demand(), !QDELETED(engine) && is_station_level(engine.z))
+
+/// Weighs generation against demand, in watts, and starts or ends a recovery
+/datum/controller/subsystem/amas/proc/judge_power(generation, demand, engine_running)
+	station_generation = generation
+	station_demand = demand
+	if(engine_running)
 		saw_supermatter = TRUE
 		engine_loss_handled = FALSE
-	var/engine_lost = saw_supermatter && QDELETED(engine)
-	grid_charge_samples += list(list(world.time, charge))
-	while(length(grid_charge_samples) > 2 && world.time - grid_charge_samples[1][1] > AMAS_POWER_TREND_SPAN)
-		grid_charge_samples.Cut(1, 2)
-	var/list/oldest = grid_charge_samples[1]
-	var/span = (world.time - oldest[1]) / (1 SECONDS)
-	if(span < 60)
-		return
-	grid_charge_flow = (charge - oldest[2]) / span
-	if(grid_charge_flow < -AMAS_POWER_FLOW_MARGIN)
-		grid_charging_since = 0
-		if(!grid_draining_since)
-			grid_draining_since = world.time
-	else if(grid_charge_flow > AMAS_POWER_FLOW_MARGIN)
-		grid_draining_since = 0
-		if(!grid_charging_since)
-			grid_charging_since = world.time
-	else
-		grid_draining_since = 0
-		grid_charging_since = 0
+	var/engine_lost = saw_supermatter && !engine_running
+	if(station_generation < station_demand)
+		power_met_since = 0
+		if(!power_short_since)
+			power_short_since = world.time
+	else if(station_generation >= station_demand * AMAS_POWER_HEADROOM)
+		power_short_since = 0
+		if(!power_met_since)
+			power_met_since = world.time
 	if(power_recovery)
-		if(grid_charging_since && world.time - grid_charging_since >= AMAS_POWER_RECOVERED_WAIT)
+		if(power_met_since && world.time - power_met_since >= AMAS_POWER_RECOVERED_WAIT)
 			end_power_recovery()
+		else
+			check_power_orders()
 		return
 	// Short of power with the engine gone: everyone on engineering knows the supermatter blew
-	if(engine_lost && !engine_loss_handled && (grid_charge_flow < -AMAS_POWER_FLOW_MARGIN || grid_apc_share < 0.95))
+	if(engine_lost && !engine_loss_handled && power_short_since)
 		engine_loss_handled = TRUE
 		start_power_recovery("the supermatter is gone")
 		return
-	if(world.time < power_recovery_ended_at + AMAS_POWER_RESTART_WAIT || STATION_TIME_PASSED() < AMAS_POWER_DRAIN_ROUND_TIME)
+	// No engine running and short for a good while: whatever the station meant to run on, it is not enough
+	if(engine_running || world.time < power_recovery_ended_at + AMAS_POWER_RESTART_WAIT || STATION_TIME_PASSED() < AMAS_POWER_SHORT_ROUND_TIME)
 		return
-	if(grid_draining_since && world.time - grid_draining_since >= AMAS_POWER_DRAIN_WAIT && grid_charge_share < 0.5)
-		start_power_recovery("the grid SMES have drained for [DisplayTimeText(world.time - grid_draining_since)]")
-	else if(capacity && grid_charge_share < 0.1 && grid_apc_share < 0.8)
-		start_power_recovery("the SMES are flat and rooms are off mains")
+	if(power_short_since && world.time - power_short_since >= AMAS_POWER_SHORT_WAIT)
+		start_power_recovery("generation has been short of demand for [DisplayTimeText(world.time - power_short_since)]")
+
+/datum/controller/subsystem/amas
+	/// When the AMAS core next looks at whether engineering needs sheets from cargo for its power work
+	var/next_power_order_check = 0
+
+/**
+ * While engineers rebuild the station's power, the AMAS core orders a crate of glass or iron through Engineering's
+ * order console whenever the silo runs low on it, as a department order at no cost to cargo. The crate comes to
+ * engineering like any other, and the loose sheets go into the silo.
+ */
+/datum/controller/subsystem/amas/proc/check_power_orders()
+	if(!power_recovery || world.time < next_power_order_check)
+		return FALSE
+	next_power_order_check = world.time + 1 MINUTES
+	var/obj/machinery/ore_silo/silo = GLOB.ore_silo_default
+	if(QDELETED(silo))
+		return FALSE
+	var/pack_type
+	if(silo.materials.get_material_amount(SSmaterials.get_material(/datum/material/glass)) < AMAS_POWER_ORDER_BELOW * SHEET_MATERIAL_AMOUNT)
+		pack_type = /datum/supply_pack/materials/glass50
+	else if(silo.materials.get_material_amount(SSmaterials.get_material(/datum/material/iron)) < AMAS_POWER_ORDER_BELOW * SHEET_MATERIAL_AMOUNT)
+		pack_type = /datum/supply_pack/materials/iron50
+	if(isnull(pack_type))
+		return FALSE
+	for(var/obj/machinery/modular_computer/console as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/modular_computer))
+		if(!is_station_level(console.z) || !istype(get_area(console), /area/station))
+			continue
+		var/datum/computer_file/program/department_order/program = amas_order_program(console)
+		if(program?.amas_core_order(pack_type))
+			return TRUE
+	return FALSE
 
 /datum/controller/subsystem/amas/proc/start_power_recovery(reason)
 	power_recovery = TRUE
 	power_recovery_reason = reason
-	log_game("AMAS: power recovery started, [reason]. Grid SMES at [round(grid_charge_share * 100)]%, changing by [display_power(grid_charge_flow)].")
+	log_game("AMAS: power recovery started, [reason]. Generation [display_power(station_generation)] against demand [display_power(station_demand)].")
 	engineering_power_radio("power_short")
 
 /datum/controller/subsystem/amas/proc/end_power_recovery()
 	power_recovery = FALSE
 	power_recovery_ended_at = world.time
-	log_game("AMAS: power recovery over, grid SMES charging by [display_power(grid_charge_flow)] at [round(grid_charge_share * 100)]%.")
+	log_game("AMAS: power recovery over, generation [display_power(station_generation)] against demand [display_power(station_demand)].")
 	power_recovery_reason = null
 	engineering_power_radio("power_restored")
 
@@ -948,10 +1016,10 @@
 #undef AMAS_CABLE_PIECE_COST
 #undef AMAS_ROD_COST
 #undef AMAS_FLOOR_TILE_COST
-#undef AMAS_POWER_FLOW_MARGIN
-#undef AMAS_POWER_TREND_SPAN
-#undef AMAS_POWER_DRAIN_WAIT
-#undef AMAS_POWER_DRAIN_ROUND_TIME
+#undef AMAS_POWER_HEADROOM
+#undef AMAS_POWER_SHORT_WAIT
+#undef AMAS_POWER_SHORT_ROUND_TIME
+#undef AMAS_POWER_ORDER_BELOW
 #undef AMAS_POWER_RECOVERED_WAIT
 #undef AMAS_POWER_RESTART_WAIT
 #undef AMAS_SOLAR_EXPAND_MAX

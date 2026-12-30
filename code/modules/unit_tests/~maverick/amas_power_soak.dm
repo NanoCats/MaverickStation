@@ -7,8 +7,8 @@
  * AMAS_SOAK_EXTRA="-DAMAS_SOAK_POWER" tools/maverick/amas_soak.sh <map> <minutes>, or push to a project/soak/ branch
  * (see .github/workflows/maverick_amas_soak.yml). It writes what it saw to data/amas_soak.txt and data/amas_soak.json.
  *
- * It measures results, not intentions: what the station's solar panels and turbines can make, and whether the grid
- * SMES are still draining at the end. It never asks the engineers what they meant to do.
+ * It measures results, not intentions: what the station's generators make against what its rooms draw, and how many
+ * rooms keep mains power. The main SMES running flat is fine; the station has recovered once generation covers demand.
  */
 #if defined(AMAS_SOAK) && defined(AMAS_SOAK_POWER)
 
@@ -42,8 +42,13 @@
 	var/smes_share = 0
 	var/apcs_on_mains = 0
 	var/apcs_total = 0
+	/// What the station's generators made and its rooms drew, in watts
+	var/generation = 0
+	var/demand = 0
 
 /datum/amas_power_sample/New()
+	generation = amas_station_generation()
+	demand = amas_station_demand()
 	for(var/obj/machinery/power/solar_control/console as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/solar_control))
 		if(!is_station_level(console.z) || (console.machine_stat & BROKEN))
 			continue
@@ -82,7 +87,11 @@
 	var/list/tier_parts = list()
 	for(var/tier in tiers)
 		tier_parts += "[tiers[tier]]x tier [tier]"
-	return "capacity [display_power(capacity)], solars making [display_power(solar_output)], [panels] panels ([jointext(tier_parts, ", ")]), [turbines] turbines, grid SMES [round(smes_share * 100)]%, [apcs_on_mains] of [apcs_total] APCs on mains"
+	return "making [display_power(generation)] against [display_power(demand)] drawn, [apcs_on_mains] of [apcs_total] rooms on mains, grid SMES [round(smes_share * 100)]%. Capacity [display_power(capacity)], [panels] panels ([jointext(tier_parts, ", ")]), [turbines] turbines"
+
+/// Whether the station's generators cover what its rooms draw
+/datum/amas_power_sample/proc/covered()
+	return generation >= demand
 
 /datum/unit_test/amas_power_soak/Run()
 	SSamas.note_blueprints()
@@ -102,6 +111,12 @@
 	var/delamed_at = 0
 	var/first_gain_at = 0
 	var/peak_capacity = 0
+	// After the blast: looks where generation covered demand, and the share of rooms on mains, summed over looks
+	var/looks_after = 0
+	var/looks_covered = 0
+	var/rooms_share_sum = 0
+	/// When generation last started covering demand for good, or 0 while it does not
+	var/covered_since = 0
 	var/next_line = started
 	var/next_look = started
 	while(world.time < ends)
@@ -139,6 +154,14 @@
 					engineer_work[task_name] += 1
 			if(delamed_at)
 				var/datum/amas_power_sample/now = new
+				looks_after++
+				rooms_share_sum += now.apcs_total ? now.apcs_on_mains / now.apcs_total : 1
+				if(now.covered())
+					looks_covered++
+					if(!covered_since)
+						covered_since = elapsed
+				else
+					covered_since = 0
 				if(now.capacity > peak_capacity)
 					peak_capacity = now.capacity
 					if(!first_gain_at && now.capacity > at_delam.capacity)
@@ -176,8 +199,14 @@
 		for(var/note in notes)
 			report_lines += "    STUCK [note]"
 	var/gained = at_delam ? at_end.capacity - at_delam.capacity : 0
-	report_lines += "Generation added after the blast: [display_power(gained)][first_gain_at ? ", first [DisplayTimeText(first_gain_at - delamed_at)] after it" : ""]. Units stuck at least once: [stuck_units] of [length(all_watches)]"
+	report_lines += "Generation added after the blast: [display_power(gained)] of capacity[first_gain_at ? ", first [DisplayTimeText(first_gain_at - delamed_at)] after it" : ""]. Units stuck at least once: [stuck_units] of [length(all_watches)]"
+	var/recovered = covered_since && at_end.covered()
+	report_lines += "RECOVERED: [recovered ? "yes, generation has covered demand since [DisplayTimeText(covered_since - delamed_at)] after the blast" : "no, generation is short of demand at the end"]. After the blast, generation covered demand in [looks_after ? round(looks_covered * 100 / looks_after) : 0]% of looks, and on average [looks_after ? round(rooms_share_sum * 100 / looks_after) : 0]% of rooms were on mains"
 	rustg_file_write(json_encode(list(
+		"recovered" = recovered,
+		"recovered_after_seconds" = recovered ? (covered_since - delamed_at) / 10 : -1,
+		"generation_at_end" = at_end.generation,
+		"demand_at_end" = at_end.demand,
 		"capacity_at_delam" = at_delam?.capacity,
 		"capacity_at_end" = at_end.capacity,
 		"first_gain_seconds" = first_gain_at ? (first_gain_at - delamed_at) / 10 : -1,

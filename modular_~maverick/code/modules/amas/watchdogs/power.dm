@@ -46,7 +46,7 @@
 			apcs_powered++
 	status_text = "[arrays_working] of [arrays_total] solar arrays making power ([display_power(solar_output)]), [smes_fed] of [smes_total] SMES getting power in, [apcs_powered] of [apcs_total] APCs on mains"
 	if(SSamas.power_recovery)
-		status_text += ". Building generation: [SSamas.power_recovery_reason]"
+		status_text += ". Building generation ([display_power(SSamas.station_generation)] made, [display_power(SSamas.station_demand)] drawn): [SSamas.power_recovery_reason]"
 	// A station with every grid SMES fed and its APCs on mains has power, whatever runs it. Unwired solars alone are
 	// no shortfall: engineers on duty still wire them, but AMAS does not announce a power failure that is not there.
 	if(apcs_total && apcs_powered >= apcs_total * AMAS_POWER_APCS_FINE && smes_fed >= smes_total)
