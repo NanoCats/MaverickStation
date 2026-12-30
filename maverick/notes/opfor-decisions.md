@@ -28,6 +28,8 @@ Shared body skills, unchanged for both sides:
 - Threat scan and cyborg recharge (`check_urgent`), task runner, stall watch, patrols, pathing, aim, combat skill, speech lines.
 - Holding on to its kit when someone grabs at it (`on_body_stripped`).
 - Talking on a radio it carries (`amas_own_radio`). Boarding a shuttle (`board_evac`, `gather_for_evac`).
+- Keeping up with someone on the move (`chase.dm`): a route that goes stale is planned again after the unit's reaction time.
+- Reflexes and aim, rolled apart on one bell curve (`skill.dm`). NPC antagonists roll a little higher (`AMAS_SKILL_NPC_ANTAG_BIAS`), the same curve with another center.
 
 Crew-only decisions, guarded:
 - `check_recall`, `check_centcom_arrival`, `check_head_orders` and head reservations.
