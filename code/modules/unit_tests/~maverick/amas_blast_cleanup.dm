@@ -385,3 +385,48 @@
 	SSamas.cleanup_zones -= spot
 	SSamas.cleanup_scan = null
 	SSamas.blast_pipes -= spot
+
+/// Atmos wheels a station air canister into a room, opens it, then closes it and takes it back once the room is full
+/datum/unit_test/amas_room_canister
+	priority = TEST_LONGER
+
+/datum/unit_test/amas_room_canister/Run()
+	var/turf/open/floor/middle = amas_test_hallway_patch()
+	if(isnull(middle))
+		TEST_NOTICE(src, "No clear station hallway on this map.")
+		return
+	var/area/room = get_area(middle)
+	TEST_ASSERT(!amas_room_needs_canister(room), "A room with normal air asked for a canister.")
+	var/turf/home = get_step(middle, WEST)
+	var/obj/machinery/portable_atmospherics/canister/air/canister = allocate(/obj/machinery/portable_atmospherics/canister/air, home)
+	TEST_ASSERT(amas_spare_air_canister(canister), "A full station air canister was not counted as spare.")
+	var/datum/amas_brain/atmospherics/atmos = amas_test_responder(get_step(home, SOUTH), /datum/job/atmospheric_technician, /datum/amas_brain/atmospherics)
+	allocated += atmos.body
+	var/datum/amas_task/refill_room/refill = new(atmos)
+	// Fetch
+	refill.step = "fetch"
+	refill.canister = canister
+	refill.room = room
+	refill.target = canister
+	SSamas.room_canisters[canister] = list(room, home, FALSE)
+	refill.step = "open"
+	atmos.body.start_pulling(canister)
+	TEST_ASSERT(refill.pick_target(), "Atmos did not take its canister on to the room.")
+	TEST_ASSERT_EQUAL(refill.step, "open", "Atmos did not plan to open the canister it pulls.")
+	var/turf/open/floor/spot = get_step(middle, EAST)
+	refill.target = spot
+	refill.do_job(atmos.body)
+	TEST_ASSERT_EQUAL(get_turf(canister), spot, "The canister was not set down in the room.")
+	TEST_ASSERT(canister.valve_open, "The canister was not opened.")
+	// The hallway has normal air, so the canister has done its job at once
+	TEST_ASSERT(refill.pick_target(), "Atmos did not come back for the canister in a full room.")
+	TEST_ASSERT_EQUAL(refill.step, "close", "Atmos did not plan to close the canister.")
+	refill.do_job(atmos.body)
+	TEST_ASSERT(!canister.valve_open, "The canister was left open.")
+	TEST_ASSERT_EQUAL(atmos.body.pulling, canister, "Atmos is not taking the canister back.")
+	TEST_ASSERT(refill.pick_target(), "Atmos did not plan the way back.")
+	TEST_ASSERT_EQUAL(refill.step, "return", "Atmos did not plan to put the canister back.")
+	refill.do_job(atmos.body)
+	TEST_ASSERT_EQUAL(get_turf(canister), home, "The canister did not go back where it came from.")
+	TEST_ASSERT(!SSamas.room_canisters[canister], "The canister is still marked as out.")
+	qdel(refill)
