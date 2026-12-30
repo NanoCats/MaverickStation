@@ -326,3 +326,31 @@
 		TEST_ASSERT(engineer.vine_kit_gap(kit), "A unit with only a welder does not notice it needs another tool for a fireproof vine.")
 	SSamas.vine_reports = old_reports
 	amas_test_defuse_vines(list(fireproof))
+
+/// Crew facing fireproof vines with only a welder get a kitchen knife out of a dinnerware vendor, and cut with it
+/datum/unit_test/amas_vine_knife
+
+/datum/unit_test/amas_vine_knife/Run()
+	var/turf/start = run_loc_floor_bottom_left
+	var/list/old_reports = SSamas.vine_reports.Copy()
+	var/datum/amas_brain/engineering/engineer = amas_test_responder(start, /datum/job/station_engineer, /datum/amas_brain/engineering)
+	allocated += engineer.body
+	for(var/obj/item/knife/carried in engineer.body.get_all_contents())
+		qdel(carried)
+	var/obj/structure/spacevine/fireproof = amas_test_mutated_vine(src, locate(start.x + 3, start.y + 3, start.z), /datum/spacevine_mutation/fire_proof)
+	var/obj/machinery/vending/dinnerware/vendor = allocate(/obj/machinery/vending/dinnerware, locate(start.x + 1, start.y, start.z))
+	SSamas.vine_reports = list(fireproof)
+	var/datum/amas_task/vend_vine_tool/vend = new(engineer)
+	vend.product = /obj/item/knife/kitchen
+	TEST_ASSERT(vend.needs_job(vendor), "A dinnerware vendor with knives in stock is no use against vines.")
+	var/datum/data/vending_product/record = amas_vendor_stock(vendor, /obj/item/knife/kitchen)
+	var/stock = record.amount
+	vend.target = vendor
+	vend.do_job(engineer.body)
+	TEST_ASSERT_EQUAL(record.amount, stock - 1, "Taking a knife did not come off the vendor's stock.")
+	var/obj/item/knife/kitchen/knife = locate() in engineer.body.get_all_contents()
+	TEST_ASSERT_NOTNULL(knife, "The engineer did not end up with the knife.")
+	TEST_ASSERT_EQUAL(engineer.vine_tool_for(fireproof, engineer.vine_kit()), knife, "The engineer does not cut a fireproof vine with the knife.")
+	qdel(vend)
+	SSamas.vine_reports = old_reports
+	amas_test_defuse_vines(list(fireproof))

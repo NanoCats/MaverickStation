@@ -379,6 +379,12 @@
 		if(fetch.pick_target())
 			return fetch
 		qdel(fetch)
+		// Nothing lying about: a kitchen knife from a dinnerware vendor cuts what a welder cannot burn
+		var/datum/amas_task/vend_vine_tool/knife = new(src)
+		knife.product = /obj/item/knife/kitchen
+		if(knife.pick_target())
+			return knife
+		qdel(knife)
 	if(!wants_vine_sweep(role))
 		return null
 	var/datum/amas_task/sweep_vines/sweep = new(src)
@@ -447,7 +453,8 @@
 		// Skyrat's scythe has no sharp edge set, so scythes and hatchets count whatever their sharpness says
 		else if(istype(tool, /obj/item/scythe) || istype(tool, /obj/item/hatchet))
 			kit += tool
-		else if(tool.get_sharpness() && tool.force >= 8 && (tool in body.held_items))
+		// A knife works carried anywhere, the way a player pulls one from a pocket
+		else if(tool.get_sharpness() && tool.force >= 8 && (istype(tool, /obj/item/knife) || (tool in body.held_items)))
 			kit += tool
 	return kit
 
@@ -547,30 +554,37 @@
 /// Gets a welder out of a tool vendor for the vines. It takes one from the vendor's stock, which runs out.
 /datum/amas_task/vend_vine_tool
 	name = "Getting a welder for the vines"
+	/// What we take: a welder from a tool vendor, or a kitchen knife from a dinnerware vendor
+	var/product = /obj/item/weldingtool
+
+/datum/amas_task/vend_vine_tool/describe()
+	return "getting [ispath(product, /obj/item/knife) ? "a knife" : "a welder"] for the vines at [target ? get_area_name(target, TRUE) : "nowhere"]"
 
 /datum/amas_task/vend_vine_tool/get_candidates()
 	var/list/vendors = list()
-	for(var/obj/machinery/vending/vendor as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/vending/tool))
-		if(vendor.z == brain.body.z)
-			vendors += vendor
+	var/list/kinds = ispath(product, /obj/item/knife) ? list(/obj/machinery/vending/dinnerware, /obj/machinery/vending/cytopro) : list(/obj/machinery/vending/tool)
+	for(var/kind in kinds)
+		for(var/obj/machinery/vending/vendor as anything in SSmachines.get_machines_by_type_and_subtypes(kind))
+			if(vendor.z == brain.body.z)
+				vendors += vendor
 	return vendors
 
 /datum/amas_task/vend_vine_tool/needs_job(obj/machinery/vending/vendor)
-	return length(SSamas.vine_reports) && vendor.is_operational && !isnull(amas_vendor_stock(vendor, /obj/item/weldingtool))
+	return length(SSamas.vine_reports) && vendor.is_operational && !isnull(amas_vendor_stock(vendor, product))
 
 /datum/amas_task/vend_vine_tool/do_job(mob/living/worker)
 	var/obj/machinery/vending/vendor = target
-	var/datum/data/vending_product/record = amas_vendor_stock(vendor, /obj/item/weldingtool)
+	var/datum/data/vending_product/record = amas_vendor_stock(vendor, product)
 	if(isnull(record))
 		return
 	record.amount--
-	var/obj/item/weldingtool/welder = new record.product_path(get_turf(vendor))
+	var/obj/item/tool = new record.product_path(get_turf(vendor))
 	playsound(vendor, 'sound/machines/machine_vend.ogg', 50, TRUE)
-	if(!brain.take_supply(welder))
-		worker.put_in_hands(welder)
-	worker.visible_message(span_notice("[worker] gets [welder] out of [vendor]."))
-	brain.log_activity("Got [welder] from [vendor] for the vines.")
-	log_game("AMAS: [worker.real_name] took [welder] from [vendor] at [AREACOORD(vendor)] for vine control.")
+	if(!brain.take_supply(tool))
+		worker.put_in_hands(tool)
+	worker.visible_message(span_notice("[worker] gets [tool] out of [vendor]."))
+	brain.log_activity("Got [tool] from [vendor] for the vines.")
+	log_game("AMAS: [worker.real_name] took [tool] from [vendor] at [AREACOORD(vendor)] for vine control.")
 
 /// A welder we carry that is low on fuel: under a quarter full, or too low to light for a vine
 /proc/amas_thirsty_welder(mob/living/carrier)
