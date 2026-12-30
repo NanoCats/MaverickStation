@@ -668,7 +668,8 @@
 	// Someone out cutting vines with a blade or a welder plans through vines it can cut, and cuts them as it reaches them.
 	// Soak with a fixed outbreak: the vines closed the hallway, every route to the far edge went round through the
 	// kitchen, and units were shut in there over and over while the patch grew from 21 vines to 165.
-	var/datum/amas_task/cut_vines/cutting = SSamas.brain_of(worker)?.current_task
+	var/datum/amas_brain/brain = SSamas.brain_of(worker)
+	var/datum/amas_task/cut_vines/cutting = brain?.current_task
 	return istype(cutting) && cutting.can_cut_through(src) && ..()
 
 /// Guard against a new vine growing across a path between planning and movement. A unit out cutting vines cuts that one.
