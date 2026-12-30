@@ -243,6 +243,9 @@
 	cleaner.current_task = cut
 	TEST_ASSERT(in_the_way.CanAStarPass(EAST, pass), "A unit cutting vines with a scythe cannot plan through a vine it can cut.")
 	TEST_ASSERT(!boom.CanAStarPass(NORTH, pass), "A unit cutting vines plans its route through an explosive vine.")
+	// A planned route over vines it can cut is a good route, not one through danger
+	TEST_ASSERT(cleaner.cuts_through(get_turf(in_the_way)), "A unit cutting vines throws away a route through a vine it can cut.")
+	TEST_ASSERT(!cleaner.cuts_through(get_turf(boom)), "A unit cutting vines keeps a route through an explosive vine.")
 
 	TEST_ASSERT(cleaner.avoid_live_vines(cleaner.body, get_turf(in_the_way)) & COMPONENT_MOVABLE_BLOCK_PRE_MOVE, "A unit walked onto a vine.")
 	TEST_ASSERT_EQUAL(cut.target, in_the_way, "A unit cutting vines does not cut the vine in its way.")

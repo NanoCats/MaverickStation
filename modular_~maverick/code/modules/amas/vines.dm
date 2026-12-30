@@ -719,6 +719,14 @@
 	var/obj/item/tool = brain.vine_tool_for(vine, kit || brain.vine_kit())
 	return tool && !amas_vine_tool_is_ranged(tool)
 
+/// Whether a vine on this step of our route is one we cut on the way, so the route through it is still good
+/datum/amas_brain/proc/cuts_through(turf/step)
+	var/datum/amas_task/cut_vines/cutting = current_task
+	if(!istype(cutting))
+		return FALSE
+	var/obj/structure/spacevine/vine = locate() in step
+	return vine && cutting.can_cut_through(vine)
+
 /// A vine stands in our way: cut it from where we stand, then carry on
 /datum/amas_task/cut_vines/proc/cut_into(obj/structure/spacevine/vine)
 	target = vine

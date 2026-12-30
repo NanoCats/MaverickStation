@@ -917,7 +917,7 @@
 		return
 	// The pathfinder walks straight over lava and chasms, so a path through one is no path at all
 	for(var/turf/step as anything in path)
-		if(!amas_turf_is_safe(step, body))
+		if(!amas_turf_is_safe(step, body) && !cuts_through(step))
 			INVOKE_ASYNC(src, PROC_REF(give_up), target, TRUE)
 			return
 
