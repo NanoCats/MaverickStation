@@ -1,0 +1,889 @@
+/**
+ * Power recovery: what engineers do when the station draws more power than it makes, as after the supermatter blows.
+ *
+ * They read it the way a person in engineering would: the grid SMES losing charge, rooms dropping off mains, and the
+ * engine gone. Then they build generation, cheapest first:
+ * 1. Better glass on the solar panels the station has. Two sheets of titanium, plasma or plastitanium glass more than
+ *    double what a panel makes, for a little titanium or plasma from the ore silo.
+ * 2. Wind turbines from the RCF, where the solar arrays stand outdoors on a planet with air, like Icebox.
+ * 3. New panels on the solar arrays: flanking the walkways the arrays already have, and lengthening those walkways
+ *    once their flanks are full.
+ * Everything comes out of the ore silo at the price a lathe or the RCF charges, with a line in the silo log, and the
+ * silo keeps a reserve back for hull repairs. Engineers stand down once the SMES have been charging for a while.
+ */
+
+/// The grid SMES count as charging or draining once their charge moves faster than this, in watts
+#define AMAS_POWER_FLOW_MARGIN (1 KILO WATTS)
+/// How far back the charge trend looks
+#define AMAS_POWER_TREND_SPAN (3 MINUTES)
+/// Without a lost engine, how long the SMES must drain before engineers act, and how far into the round
+#define AMAS_POWER_DRAIN_WAIT (10 MINUTES)
+#define AMAS_POWER_DRAIN_ROUND_TIME (45 MINUTES)
+/// How long the SMES must charge before engineers stand down
+#define AMAS_POWER_RECOVERED_WAIT (5 MINUTES)
+/// After standing down, no new recovery for this long unless the engine is lost again, so the sun cannot set it flapping
+#define AMAS_POWER_RESTART_WAIT (10 MINUTES)
+/// The most new panels and the most new walkway tiles engineers add to one array in a round
+#define AMAS_SOLAR_EXPAND_MAX 24
+#define AMAS_SOLAR_SPINE_MAX 10
+/// The most wind turbines engineers put up at one array
+#define AMAS_WIND_TURBINES_MAX 8
+/// How far a new walkway may run before its flanks have room for a panel
+#define AMAS_SOLAR_LOOKAHEAD 3
+/// How long an array that had nowhere to build is left before it is searched again
+#define AMAS_SOLAR_SEARCH_WAIT (1 MINUTES)
+/// How far from its console a new panel or turbine can go
+#define AMAS_SOLAR_BUILD_RANGE 50
+/// How far from the edge of the map engineers keep their building, clear of the transition into the next level
+#define AMAS_SOLAR_MAP_EDGE 10
+
+/datum/controller/subsystem/amas
+	/// Whether engineers are building generation because the station draws more power than it makes
+	var/power_recovery = FALSE
+	/// Why, in a few words, for the control panel and the logs
+	var/power_recovery_reason
+	/// When the last recovery ended
+	var/power_recovery_ended_at = -INFINITY
+	/// Grid SMES charge over the last few minutes, as list(time, charge) pairs, oldest first
+	var/list/grid_charge_samples = list()
+	/// How fast the grid SMES gained (positive) or lost (negative) charge lately, in watts
+	var/grid_charge_flow = 0
+	/// What share of their capacity the grid SMES hold, from 0 to 1
+	var/grid_charge_share = 0
+	/// What share of the station's APCs run off the grid, from 0 to 1
+	var/grid_apc_share = 1
+	var/grid_draining_since = 0
+	var/grid_charging_since = 0
+	/// Whether the station had a supermatter this round, so its loss can be told from a map without one
+	var/saw_supermatter = FALSE
+	/// Whether the engine was already gone at the last recovery, so one loss starts one recovery
+	var/engine_loss_handled = FALSE
+	/// What engineers added to each array this round, by REF of its console: list(panels, walkway tiles, turbines)
+	var/list/solar_additions = list()
+	/// When each array may be searched again for somewhere to build, by task type and REF of its console
+	var/list/solar_search_at = list()
+
+/// What a grid SMES holds and can hold, from its cells, as list(charge, capacity)
+/proc/amas_smes_charge(obj/machinery/power/smes/smes)
+	var/charge = 0
+	var/capacity = 0
+	for(var/obj/item/stock_parts/power_store/power_cell in smes.component_parts)
+		charge += power_cell.charge()
+		capacity += power_cell.max_charge()
+	return list(charge, capacity)
+
+/**
+ * Reads the station's power the way an engineer would, from the SMES charge and the APCs, and starts or ends a recovery.
+ * Called with the power watchdog's look, every AMAS tick.
+ */
+/datum/controller/subsystem/amas/proc/update_power_recovery()
+	var/charge = 0
+	var/capacity = 0
+	for(var/obj/machinery/power/smes/smes as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/smes))
+		if(!is_station_level(smes.z) || (smes.machine_stat & BROKEN) || !amas_smes_feeds_grid(smes))
+			continue
+		var/list/held = amas_smes_charge(smes)
+		charge += held[1]
+		capacity += held[2]
+	var/apcs_total = 0
+	var/apcs_powered = 0
+	for(var/obj/machinery/power/apc/apc as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/apc))
+		if(!is_station_level(apc.z) || (apc.machine_stat & BROKEN))
+			continue
+		apcs_total++
+		if(apc.main_status == APC_HAS_POWER)
+			apcs_powered++
+	grid_apc_share = apcs_total ? apcs_powered / apcs_total : 1
+	grid_charge_share = capacity ? charge / capacity : 0
+	var/obj/machinery/power/supermatter_crystal/engine = GLOB.main_supermatter_engine
+	if(!QDELETED(engine) && is_station_level(engine.z))
+		saw_supermatter = TRUE
+		engine_loss_handled = FALSE
+	var/engine_lost = saw_supermatter && QDELETED(engine)
+	grid_charge_samples += list(list(world.time, charge))
+	while(length(grid_charge_samples) > 2 && world.time - grid_charge_samples[1][1] > AMAS_POWER_TREND_SPAN)
+		grid_charge_samples.Cut(1, 2)
+	var/list/oldest = grid_charge_samples[1]
+	var/span = (world.time - oldest[1]) / (1 SECONDS)
+	if(span < 60)
+		return
+	grid_charge_flow = (charge - oldest[2]) / span
+	if(grid_charge_flow < -AMAS_POWER_FLOW_MARGIN)
+		grid_charging_since = 0
+		if(!grid_draining_since)
+			grid_draining_since = world.time
+	else if(grid_charge_flow > AMAS_POWER_FLOW_MARGIN)
+		grid_draining_since = 0
+		if(!grid_charging_since)
+			grid_charging_since = world.time
+	else
+		grid_draining_since = 0
+		grid_charging_since = 0
+	if(power_recovery)
+		if(grid_charging_since && world.time - grid_charging_since >= AMAS_POWER_RECOVERED_WAIT)
+			end_power_recovery()
+		return
+	// Short of power with the engine gone: everyone on engineering knows the supermatter blew
+	if(engine_lost && !engine_loss_handled && (grid_charge_flow < -AMAS_POWER_FLOW_MARGIN || grid_apc_share < 0.95))
+		engine_loss_handled = TRUE
+		start_power_recovery("the supermatter is gone")
+		return
+	if(world.time < power_recovery_ended_at + AMAS_POWER_RESTART_WAIT || STATION_TIME_PASSED() < AMAS_POWER_DRAIN_ROUND_TIME)
+		return
+	if(grid_draining_since && world.time - grid_draining_since >= AMAS_POWER_DRAIN_WAIT && grid_charge_share < 0.5)
+		start_power_recovery("the grid SMES have drained for [DisplayTimeText(world.time - grid_draining_since)]")
+	else if(capacity && grid_charge_share < 0.1 && grid_apc_share < 0.8)
+		start_power_recovery("the SMES are flat and rooms are off mains")
+
+/datum/controller/subsystem/amas/proc/start_power_recovery(reason)
+	power_recovery = TRUE
+	power_recovery_reason = reason
+	log_game("AMAS: power recovery started, [reason]. Grid SMES at [round(grid_charge_share * 100)]%, changing by [display_power(grid_charge_flow)].")
+	engineering_power_radio("power_short")
+
+/datum/controller/subsystem/amas/proc/end_power_recovery()
+	power_recovery = FALSE
+	power_recovery_ended_at = world.time
+	log_game("AMAS: power recovery over, grid SMES charging by [display_power(grid_charge_flow)] at [round(grid_charge_share * 100)]%.")
+	power_recovery_reason = null
+	engineering_power_radio("power_restored")
+
+/// Has one engineering unit on duty say a line about the station's power on the engineering channel
+/datum/controller/subsystem/amas/proc/engineering_power_radio(line_key)
+	for(var/datum/amas_brain/engineering/brain in all_brains())
+		if(QDELETED(brain.body) || brain.body.stat != STABLE || brain.body.client || !brain.is_crew())
+			continue
+		dispatch_radio(brain.body, brain.amas_line(line_key), RADIO_CHANNEL_ENGINEERING)
+		return
+
+/// The glass a solar panel of this tier takes, as a material type
+/proc/amas_solar_glass_material(tier)
+	switch(tier)
+		if(2)
+			return /datum/material/alloy/titaniumglass
+		if(3)
+			return /datum/material/alloy/plasmaglass
+		if(4)
+			return /datum/material/alloy/plastitaniumglass
+	return /datum/material/glass
+
+/// What two sheets of a tier's glass cost the silo, at the price the smelter and protolathe charge
+/proc/amas_solar_glass_cost(tier)
+	switch(tier)
+		if(2)
+			return list(/datum/material/titanium = SHEET_MATERIAL_AMOUNT, /datum/material/glass = SHEET_MATERIAL_AMOUNT * 2)
+		if(3)
+			return list(/datum/material/plasma = SHEET_MATERIAL_AMOUNT, /datum/material/glass = SHEET_MATERIAL_AMOUNT * 2)
+		if(4)
+			return list(/datum/material/plasma = SHEET_MATERIAL_AMOUNT, /datum/material/titanium = SHEET_MATERIAL_AMOUNT, /datum/material/glass = SHEET_MATERIAL_AMOUNT * 2)
+	return list(/datum/material/glass = SHEET_MATERIAL_AMOUNT * 2)
+
+/// What the silo keeps back from power work, in sheets, so the hull, the lathes and science are never starved for it
+/proc/amas_power_silo_reserve(mat_type)
+	switch(mat_type)
+		if(/datum/material/iron)
+			return 40
+		if(/datum/material/glass)
+			return 30
+		if(/datum/material/plasma, /datum/material/titanium)
+			return 10
+		if(/datum/material/gold)
+			return 5
+	return 0
+
+/// Whether the silo holds these materials with its reserve for other work still left over
+/proc/amas_power_silo_affords(list/mats)
+	var/obj/machinery/ore_silo/silo = GLOB.ore_silo_default
+	if(QDELETED(silo) || !length(mats))
+		return FALSE
+	for(var/mat_type in mats)
+		var/datum/material/mat = SSmaterials.get_material(mat_type)
+		if(silo.materials.get_material_amount(mat) - amas_power_silo_reserve(mat_type) * SHEET_MATERIAL_AMOUNT < mats[mat_type])
+			return FALSE
+	return TRUE
+
+/// Adds two material lists together
+/proc/amas_add_materials(list/first, list/second)
+	var/list/total = first.Copy()
+	for(var/mat_type in second)
+		total[mat_type] += second[mat_type]
+	return total
+
+/// The best glass the silo can spare for one panel, on top of what else the job costs, or 0 if not even plain glass
+/proc/amas_solar_glass_tier(list/other_costs)
+	for(var/tier in list(4, 3, 2, 1))
+		var/list/cost = amas_solar_glass_cost(tier)
+		if(length(other_costs))
+			cost = amas_add_materials(cost, other_costs)
+		if(amas_power_silo_affords(cost))
+			return tier
+	return 0
+
+/// Puts the base materials of a panel's old glass back in the silo, as the unit carries the sheets back to be recycled
+/proc/amas_solar_refund_glass(tier, mob/living/worker)
+	var/obj/machinery/ore_silo/silo = GLOB.ore_silo_default
+	if(QDELETED(silo))
+		return
+	var/list/mats = amas_solar_glass_cost(tier)
+	var/list/returned = list()
+	for(var/mat_type in mats)
+		var/datum/material/mat = SSmaterials.get_material(mat_type)
+		returned[mat] = silo.materials.insert_amount_mat(mats[mat_type], mat)
+	var/alist/user_data = worker ? ID_DATA(worker) : alist("name" = "AMAS")
+	silo.silo_log(silo, "deposited", 1, "old solar panel glass (Engineering)", returned, user_data)
+
+/// Whether a tile is the bare space or bare ground a new panel or turbine can go on, out of everyone's way
+/proc/amas_solar_free_spot(turf/spot, datum/powernet/net, obj/machinery/power/solar_control/console)
+	if(isnull(spot) || !isopenturf(spot))
+		return FALSE
+	if(spot.x < AMAS_SOLAR_MAP_EDGE || spot.y < AMAS_SOLAR_MAP_EDGE || spot.x > world.maxx - AMAS_SOLAR_MAP_EDGE || spot.y > world.maxy - AMAS_SOLAR_MAP_EDGE)
+		return FALSE
+	// Lattice and catwalks are the ways out to the arrays and round them, so nothing is built over them
+	if(locate(/obj/structure/lattice) in spot)
+		return FALSE
+	if(!isspaceturf(spot) && !amas_outdoor_cable_spot(spot))
+		return FALSE
+	var/area/spot_area = get_area(spot)
+	if(istype(spot_area, /area/station) && !istype(spot_area, /area/station/solars))
+		return FALSE
+	if(HAS_TRAIT(spot, TRAIT_TURF_SUN_BLOCKED) || spot.is_blocked_turf(exclude_mobs = TRUE))
+		return FALSE
+	if(locate(/obj/structure/cable) in spot)
+		return FALSE
+	for(var/obj/thing in spot)
+		if(thing.anchored && !istype(thing, /obj/effect))
+			return FALSE
+	if(console && get_dist(spot, console) > AMAS_SOLAR_BUILD_RANGE)
+		return FALSE
+	if(net && amas_touches_other_net(spot, net, list()))
+		return FALSE
+	// Never up against the station's own rooms, so nothing new blocks a door or a way in
+	for(var/turf/near as anything in RANGE_TURFS(1, spot))
+		if(near == spot)
+			continue
+		if(locate(/obj/machinery/door) in near)
+			return FALSE
+		var/area/near_area = get_area(near)
+		if(istype(near_area, /area/station) && !istype(near_area, /area/station/solars) && !isclosedturf(near))
+			return FALSE
+	return TRUE
+
+/// Whether a tile is a walkway out at an array: something a person walks along, a catwalk over space or open ground
+/proc/amas_solar_walkway(turf/spot)
+	if(!amas_eva_walkable(spot))
+		return FALSE
+	if(isspaceturf(spot))
+		return !isnull(locate(/obj/structure/lattice/catwalk) in spot)
+	return TRUE
+
+/// The walkway tiles of a console's array on one level: walkways with the array's cable on them, where a unit stands to build beside
+/proc/amas_solar_spine(obj/machinery/power/solar_control/console, z_level)
+	. = list()
+	var/datum/powernet/net = console.powernet
+	if(isnull(net))
+		return
+	for(var/obj/structure/cable/cable as anything in net.cables)
+		if(!(cable.cable_layer & CABLE_LAYER_2) || cable.z != z_level)
+			continue
+		var/turf/spot = get_turf(cable)
+		var/area/spot_area = get_area(spot)
+		// The array's own walkways, not the station's corridors its cable runs back through
+		if(istype(spot_area, /area/station) && !istype(spot_area, /area/station/solars))
+			continue
+		if(amas_solar_walkway(spot))
+			. += spot
+
+/**
+ * The nearest place to add to a console's array, from a tile: list(spot, stand, kind). A "panel" goes on a free tile
+ * beside one of the array's walkways, with the unit standing on that walkway. A "walkway" lengthens one of the array's
+ * walkways where it ends, straight on, when a panel could go beside it within a few tiles. Null if there is nowhere.
+ * With want_turbine, only spots outdoors in enough air for a wind turbine count, and walkways are never lengthened.
+ */
+/proc/amas_solar_build_site(obj/machinery/power/solar_control/console, z_level, turf/origin, allow_walkway = TRUE, want_turbine = FALSE)
+	var/datum/powernet/net = console.powernet
+	var/list/spine = amas_solar_spine(console, z_level)
+	var/list/best
+	var/best_distance = INFINITY
+	for(var/turf/walkway as anything in spine)
+		for(var/direction in GLOB.cardinals)
+			var/turf/spot = get_step(walkway, direction)
+			if(!amas_solar_free_spot(spot, net, console))
+				continue
+			if(want_turbine && !amas_wind_spot(spot))
+				continue
+			var/distance = get_dist(origin, spot)
+			if(distance < best_distance)
+				best_distance = distance
+				best = list(spot, walkway, "panel")
+	if(best || !allow_walkway || want_turbine)
+		return best
+	for(var/turf/walkway as anything in spine)
+		for(var/direction in GLOB.cardinals)
+			// Only straight on from a walkway that runs this way, never out sideways from its middle
+			var/turf/behind = get_step(walkway, REVERSE_DIR(direction))
+			if(!(behind in spine) && !amas_solar_walkway(behind))
+				continue
+			var/turf/spot = get_step(walkway, direction)
+			if(!amas_solar_walkway_spot(spot, net, console) || !amas_solar_room_ahead(spot, direction, net, console))
+				continue
+			var/distance = get_dist(origin, spot)
+			if(distance < best_distance)
+				best_distance = distance
+				best = list(spot, walkway, "walkway")
+	return best
+
+/// Whether a walkway can be lengthened onto this tile: open space, bare lattice or open ground with nothing on it
+/proc/amas_solar_walkway_spot(turf/spot, datum/powernet/net, obj/machinery/power/solar_control/console)
+	if(isnull(spot) || !isopenturf(spot) || (locate(/obj/structure/lattice/catwalk) in spot) || (locate(/obj/structure/cable) in spot))
+		return FALSE
+	if(spot.x < AMAS_SOLAR_MAP_EDGE || spot.y < AMAS_SOLAR_MAP_EDGE || spot.x > world.maxx - AMAS_SOLAR_MAP_EDGE || spot.y > world.maxy - AMAS_SOLAR_MAP_EDGE)
+		return FALSE
+	if(!isspaceturf(spot) && !amas_outdoor_cable_spot(spot))
+		return FALSE
+	var/area/spot_area = get_area(spot)
+	if(istype(spot_area, /area/station) && !istype(spot_area, /area/station/solars))
+		return FALSE
+	if(spot.is_blocked_turf(exclude_mobs = TRUE) || get_dist(spot, console) > AMAS_SOLAR_BUILD_RANGE)
+		return FALSE
+	return !amas_touches_other_net(spot, net, list())
+
+/// Whether a walkway lengthened onto this tile would have room for a panel beside it within a few tiles straight on
+/proc/amas_solar_room_ahead(turf/spot, direction, datum/powernet/net, obj/machinery/power/solar_control/console)
+	var/turf/ahead = spot
+	for(var/step in 1 to AMAS_SOLAR_LOOKAHEAD)
+		if(step > 1)
+			ahead = get_step(ahead, direction)
+			if(!amas_solar_walkway_spot(ahead, net, console))
+				return FALSE
+		for(var/side in list(turn(direction, 90), turn(direction, -90)))
+			if(amas_solar_free_spot(get_step(ahead, side), null, console))
+				return TRUE
+	return FALSE
+
+/// Whether a tile is outdoors on a planet, in enough air to turn a wind turbine
+/proc/amas_wind_spot(turf/spot)
+	if(isspaceturf(spot))
+		return FALSE
+	var/area/spot_area = get_area(spot)
+	if(!spot_area?.outdoors)
+		return FALSE
+	var/datum/gas_mixture/air = spot.return_air()
+	if(air?.return_pressure() < /obj/machinery/power/colony_wind_turbine::minimum_pressure)
+		return FALSE
+	// One turbine to a spot, with room to walk between them
+	return isnull(locate(/obj/machinery/power/colony_wind_turbine) in range(1, spot))
+
+/// What engineers added to an array this round: list(panels, walkway tiles, turbines)
+/datum/controller/subsystem/amas/proc/solar_added(obj/machinery/power/solar_control/console)
+	var/key = REF(console)
+	if(!solar_additions[key])
+		solar_additions[key] = list(0, 0, 0)
+	return solar_additions[key]
+
+/// What one piece of cable, one rod and one floor tile cost the silo
+#define AMAS_CABLE_PIECE_COST list(/datum/material/iron = SMALL_MATERIAL_AMOUNT * 0.1, /datum/material/glass = SMALL_MATERIAL_AMOUNT * 0.1)
+#define AMAS_ROD_COST list(/datum/material/iron = HALF_SHEET_MATERIAL_AMOUNT)
+#define AMAS_FLOOR_TILE_COST list(/datum/material/iron = SHEET_MATERIAL_AMOUNT / 4)
+
+/// A solar panel frame as the autolathe prints it
+/proc/amas_solar_assembly_cost()
+	return list(/datum/material/iron = SHEET_MATERIAL_AMOUNT * 1.75, /datum/material/glass = HALF_SHEET_MATERIAL_AMOUNT)
+
+/// A flat-packed wind turbine as the RCF prints it
+/proc/amas_wind_turbine_cost()
+	return list(/datum/material/iron = SHEET_MATERIAL_AMOUNT * 5, /datum/material/glass = SHEET_MATERIAL_AMOUNT * 2, /datum/material/gold = HALF_SHEET_MATERIAL_AMOUNT)
+
+/// Whether the station has a working RCF to print flat-packed machines from
+/proc/amas_station_has_rcf()
+	for(var/obj/machinery/rnd/production/colony_lathe/lathe as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/rnd/production/colony_lathe))
+		if(is_station_level(lathe.z) && !(lathe.machine_stat & BROKEN))
+			return TRUE
+	return FALSE
+
+/// Sets a console tracking once it has panels, the way the tracking job does
+/proc/amas_solar_track(obj/machinery/power/solar_control/console)
+	console.search_for_connected()
+	if(!length(console.connected_panels) || console.track != SOLAR_TRACK_OFF)
+		return
+	if(console.connected_tracker)
+		console.track = SOLAR_TRACK_AUTO
+		console.connected_tracker.sun_update(SSsun, SSsun.azimuth)
+	else
+		console.track = SOLAR_TRACK_TIMED
+	console.update_appearance()
+
+/**
+ * A trip out to a solar array and back: walk out along the array's walkways to a tile beside the work, do it, hop
+ * along the walkways to the next piece, and walk back inside when there is nothing left or nothing to pay with.
+ * Subtypes say what the work is with next_work(), work_needed() and do_job().
+ */
+/datum/amas_task/array_trip
+	continuous = TRUE
+	steps_count_as_progress = TRUE
+	/// The console whose array we work on, which no other unit takes for the same job
+	var/datum/weakref/console_ref
+	/// What we work on once we stand at the end of the route: a panel, or a tile to build on
+	var/atom/work
+	/// Tiles still to walk, in order, ending on the tile we work from
+	var/list/turf/route = list()
+	/// The way back inside, walked from the end of the list
+	var/list/turf/walk_back = list()
+	/// Whether we are done with the array and only walking back
+	var/done = FALSE
+	/// What this trip got done, for the log
+	var/finished_pieces = 0
+
+/datum/amas_task/array_trip/Destroy()
+	work = null
+	route = null
+	walk_back = null
+	return ..()
+
+/datum/amas_task/array_trip/claim_key()
+	return console_ref?.resolve()
+
+/datum/amas_task/array_trip/action_key()
+	return "[REF(target)]|[length(route)]|[length(walk_back)]|[work ? REF(work) : ""]|[work_stage()]"
+
+/// The step the work is at, for jobs in several steps
+/datum/amas_task/array_trip/proc/work_stage()
+	return null
+
+/// The next piece of work on this array from a tile: list(work, stand) or null
+/datum/amas_task/array_trip/proc/next_work(obj/machinery/power/solar_control/console, turf/from)
+	return null
+
+/// Whether a piece of work still needs doing
+/datum/amas_task/array_trip/proc/work_needed(atom/piece)
+	return FALSE
+
+/// The consoles of the station's arrays on our level, nearest first
+/datum/amas_task/array_trip/proc/consoles_near()
+	var/list/by_distance = list()
+	for(var/obj/machinery/power/solar_control/console as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/solar_control))
+		if(!is_station_level(console.z) || console.z != brain.body.z || (console.machine_stat & BROKEN) || isnull(console.powernet))
+			continue
+		by_distance[console] = get_dist(brain.body, console)
+	return sortTim(by_distance, GLOBAL_PROC_REF(cmp_numeric_asc), associative = TRUE)
+
+/datum/amas_task/array_trip/pick_target()
+	if(!SSamas.power_recovery)
+		return FALSE
+	var/list/claimed = SSamas.claimed_targets(type, brain)
+	for(var/obj/machinery/power/solar_control/console as anything in consoles_near())
+		if(claimed[console])
+			continue
+		var/search_key = "[type]|[REF(console)]"
+		if(world.time < SSamas.solar_search_at[search_key])
+			continue
+		var/list/found = next_work(console, get_turf(brain.body))
+		if(isnull(found) || !plan_trip(found[1], found[2]))
+			SSamas.solar_search_at[search_key] = world.time + AMAS_SOLAR_SEARCH_WAIT
+			continue
+		console_ref = WEAKREF(console)
+		return TRUE
+	return FALSE
+
+/// Plans the walk from inside the station out to the tile beside the first piece of work
+/datum/amas_task/array_trip/proc/plan_trip(atom/piece, turf/stand)
+	var/list/turf/new_route = list(stand)
+	if(isspaceturf(stand))
+		var/list/turf/approach = amas_catwalk_approach(stand, unbolt = issilicon(brain.body))
+		if(isnull(approach))
+			return FALSE
+		new_route = approach + stand
+	if(!brain.is_reachable(new_route[1]))
+		return FALSE
+	route = new_route
+	work = piece
+	target = route[1]
+	done = FALSE
+	return TRUE
+
+/// Plans the hop along the walkways from where the body stands to the tile beside the next piece of work
+/datum/amas_task/array_trip/proc/plan_hop(atom/piece, turf/stand)
+	var/turf/here = get_turf(brain.body)
+	if(here == stand)
+		route = list()
+		work = piece
+		target = piece
+		return TRUE
+	var/list/turf/path = amas_eva_path(here, stand, unbolt = issilicon(brain.body))
+	if(isnull(path))
+		return FALSE
+	route = path + stand
+	work = piece
+	target = route[1]
+	return TRUE
+
+/// Finds the next piece on this array from where the body stands, or heads back inside
+/datum/amas_task/array_trip/proc/move_on()
+	var/obj/machinery/power/solar_control/console = console_ref?.resolve()
+	if(!done && SSamas.power_recovery && !QDELETED(console))
+		var/list/found = next_work(console, get_turf(brain.body))
+		if(found && plan_hop(found[1], found[2]))
+			return
+	head_back()
+
+/// Done with the array: walks back inside the way a person would, over the walkways to the nearest door
+/datum/amas_task/array_trip/proc/head_back(reason)
+	if(reason)
+		brain.log_activity("Stopped work at the solar array: [reason].")
+	if(!done)
+		report_trip()
+	done = TRUE
+	route = list()
+	work = null
+	walk_back = amas_catwalk_approach(get_turf(brain.body), unbolt = issilicon(brain.body)) || list()
+	target = length(walk_back) ? walk_back[length(walk_back)] : get_turf(brain.body)
+
+/// Writes what the trip got done to the unit's log
+/datum/amas_task/array_trip/proc/report_trip()
+	return
+
+/datum/amas_task/array_trip/still_needed()
+	if(done)
+		return length(walk_back) > 0
+	if(length(route))
+		return TRUE
+	if(!QDELETED(work) && work_needed(work))
+		return TRUE
+	move_on()
+	return !done || length(walk_back) > 0
+
+/datum/amas_task/array_trip/describe()
+	var/obj/machinery/power/solar_control/console = console_ref?.resolve()
+	return "[LOWER_TEXT(name)] at [console ? get_area_name(console, TRUE) : "a solar array"]"
+
+/**
+ * Steps the body onto a tile next to it, opening a door first, and lifting its bolts for a cyborg.
+ * Returns TRUE once the body stands there.
+ */
+/datum/amas_task/array_trip/proc/step_onto(mob/living/worker, turf/spot)
+	if(get_turf(worker) == spot)
+		return TRUE
+	for(var/obj/machinery/door/door in spot)
+		if(!door.density)
+			continue
+		var/obj/machinery/door/airlock/airlock = door
+		if(istype(airlock) && airlock.locked && issilicon(worker) && amas_can_unbolt(airlock))
+			airlock.unbolt()
+			return FALSE
+		if(!door.allowed(worker) || door.welded || door.locked)
+			head_back("no way through [door] at [AREACOORD(door)]")
+			return FALSE
+		if(!door.operating)
+			door.bumpopen(worker)
+		return FALSE
+	if(!worker.Move(spot, get_dir(worker, spot)) && get_turf(worker) != spot)
+		worker.forceMove(spot)
+	amas_hold_on(worker)
+	return TRUE
+
+/datum/amas_task/array_trip/act_from_range(mob/living/worker)
+	if(done)
+		if(!length(walk_back))
+			return FALSE
+		if(step_onto(worker, walk_back[length(walk_back)]))
+			walk_back.len--
+			if(length(walk_back))
+				target = walk_back[length(walk_back)]
+		return TRUE
+	if(!length(route))
+		target = work
+		return FALSE
+	if(!worker.Adjacent(target) && get_turf(worker) != target)
+		return FALSE
+	if(!step_onto(worker, target))
+		return TRUE
+	route.Cut(1, 2)
+	target = length(route) ? route[1] : work
+	return TRUE
+
+/// One piece done: counts it, and plans the next
+/datum/amas_task/array_trip/proc/piece_done()
+	finished_pieces++
+	brain.note_progress(capitalize(describe()))
+	move_on()
+
+/**
+ * Fits better glass to the solar panels the station has: two sheets of titanium, plasma or plastitanium glass make a
+ * panel give two, three or four times what plain glass does. The old glass goes back to the silo.
+ */
+/datum/amas_task/array_trip/upgrade_solars
+	name = "Fitting better glass to solar panels"
+	work_time = 3 SECONDS
+	tool_type = /obj/item/crowbar
+	/// The best glass tier fitted this trip, for the log
+	var/fitted_tier = 0
+
+/datum/amas_task/array_trip/upgrade_solars/next_work(obj/machinery/power/solar_control/console, turf/from)
+	var/tier = amas_solar_glass_tier()
+	if(tier < 2)
+		return null
+	var/list/by_distance = list()
+	for(var/obj/machinery/power/solar/panel as anything in console.connected_panels)
+		if(panel.z == from.z && panel.power_tier < tier && !(panel.machine_stat & BROKEN))
+			by_distance[panel] = get_dist(from, panel)
+	by_distance = sortTim(by_distance, GLOBAL_PROC_REF(cmp_numeric_asc), associative = TRUE)
+	var/tries = 0
+	for(var/obj/machinery/power/solar/panel as anything in by_distance)
+		if(tries++ >= 6)
+			break
+		for(var/direction in GLOB.cardinals)
+			var/turf/stand = get_step(panel, direction)
+			if(amas_solar_walkway(stand) && !amas_edge_blocked(stand, get_turf(panel)))
+				return list(panel, stand)
+	return null
+
+/datum/amas_task/array_trip/upgrade_solars/work_needed(obj/machinery/power/solar/panel)
+	return istype(panel) && !(panel.machine_stat & BROKEN) && panel.control && panel.power_tier < amas_solar_glass_tier()
+
+/datum/amas_task/array_trip/upgrade_solars/callout_line()
+	var/obj/machinery/power/solar_control/console = console_ref?.resolve()
+	return console ? "Fitting better glass to the [get_area_name(console, TRUE)] array." : null
+
+/datum/amas_task/array_trip/upgrade_solars/start_job(mob/living/worker)
+	worker.visible_message(span_notice("[worker] pries the glass off [target]."))
+
+/datum/amas_task/array_trip/upgrade_solars/do_job(mob/living/worker)
+	var/obj/machinery/power/solar/panel = target
+	if(!istype(panel) || !work_needed(panel))
+		return
+	var/tier = amas_solar_glass_tier()
+	var/datum/material/glass = SSmaterials.get_material(amas_solar_glass_material(tier))
+	if(!amas_silo_pay(amas_solar_glass_cost(tier), "[LOWER_TEXT(glass.name)] for solar panels (Engineering)", worker))
+		head_back("the silo could not spare the glass")
+		return
+	amas_solar_refund_glass(panel.power_tier, worker)
+	var/obj/machinery/power/solar_control/control = panel.control
+	panel.unset_control()
+	panel.power_tier = tier
+	panel.material_type = glass.type
+	if(control)
+		panel.set_control(control)
+	panel.update_appearance(UPDATE_OVERLAYS)
+	playsound(panel, 'sound/machines/click.ogg', 50, TRUE)
+	worker.visible_message(span_notice("[worker] fits [LOWER_TEXT(glass.name)] to [panel]."))
+	fitted_tier = max(fitted_tier, tier)
+	piece_done()
+
+/datum/amas_task/array_trip/upgrade_solars/report_trip()
+	var/obj/machinery/power/solar_control/console = console_ref?.resolve()
+	if(!finished_pieces || isnull(console))
+		return
+	var/datum/material/glass = SSmaterials.get_material(amas_solar_glass_material(fitted_tier))
+	brain.log_activity("Fitted [LOWER_TEXT(glass.name)] to [finished_pieces] solar panel\s at [get_area_name(console, TRUE)].")
+	log_game("AMAS: [brain.body.real_name] fitted better glass to [finished_pieces] solar panels at [AREACOORD(console)].")
+
+/**
+ * Builds new solar panels onto an array: lattice and plating out in space, a piece of cable joined to the array, then a
+ * panel frame from the autolathe and the best glass the silo can spare. Once every walkway has panels on both sides,
+ * it lengthens a walkway straight on, with a catwalk and cable, and builds beside that.
+ */
+/datum/amas_task/array_trip/expand_solars
+	name = "Adding panels to a solar array"
+	work_time = 2 SECONDS
+	/// What we build on the work tile: "panel" or "walkway"
+	var/kind
+
+/datum/amas_task/array_trip/expand_solars/next_work(obj/machinery/power/solar_control/console, turf/from)
+	if(!length(console.connected_panels) || !amas_solar_glass_tier(amas_add_materials(amas_solar_assembly_cost(), AMAS_FLOOR_TILE_COST)))
+		return null
+	var/list/added = SSamas.solar_added(console)
+	if(added[1] >= AMAS_SOLAR_EXPAND_MAX)
+		return null
+	var/list/site = amas_solar_build_site(console, from.z, from, allow_walkway = added[2] < AMAS_SOLAR_SPINE_MAX)
+	if(isnull(site))
+		return null
+	kind = site[3]
+	return list(site[1], site[2])
+
+/datum/amas_task/array_trip/expand_solars/work_needed(turf/spot)
+	var/obj/machinery/power/solar_control/console = console_ref?.resolve()
+	if(!isturf(spot) || QDELETED(console))
+		return FALSE
+	if(kind == "walkway")
+		return !amas_solar_walkway(spot) || isnull(amas_cable_net(spot))
+	return isnull(locate(/obj/machinery/power/solar) in spot) && !spot.is_blocked_turf(exclude_mobs = TRUE)
+
+/datum/amas_task/array_trip/expand_solars/work_stage()
+	var/turf/spot = work
+	if(!isturf(spot))
+		return null
+	if(amas_needs_lattice(spot))
+		return "lattice"
+	if(isspaceturf(spot))
+		return kind == "walkway" ? "catwalk" : "plating"
+	if(isnull(amas_cable_net(spot)))
+		return "cable"
+	return kind
+
+/datum/amas_task/array_trip/expand_solars/callout_line()
+	var/obj/machinery/power/solar_control/console = console_ref?.resolve()
+	return console ? "Adding panels to the [get_area_name(console, TRUE)] array." : null
+
+/datum/amas_task/array_trip/expand_solars/start_job(mob/living/worker)
+	switch(work_stage())
+		if("lattice")
+			worker.visible_message(span_notice("[worker] starts laying a lattice out into space."))
+		if("plating", "catwalk")
+			worker.visible_message(span_notice("[worker] starts laying rods across the lattice."))
+		if("cable")
+			worker.visible_message(span_notice("[worker] starts laying cable."))
+		if("panel")
+			worker.visible_message(span_notice("[worker] starts bolting down a solar panel frame."))
+
+/datum/amas_task/array_trip/expand_solars/do_job(mob/living/worker)
+	var/turf/spot = target
+	var/obj/machinery/power/solar_control/console = console_ref?.resolve()
+	if(!isturf(spot) || QDELETED(console) || !work_needed(spot))
+		return
+	switch(work_stage())
+		if("lattice")
+			if(!amas_silo_pay(AMAS_ROD_COST, "rods for a solar array (Engineering)", worker))
+				head_back("the silo could not spare iron for rods")
+				return
+			new /obj/structure/lattice(spot)
+			playsound(spot, 'sound/items/weapons/genhit.ogg', 50, TRUE)
+		if("catwalk")
+			var/obj/structure/lattice/lattice = locate() in spot
+			if(!lattice || !amas_silo_pay(AMAS_ROD_COST, "rods for a solar array (Engineering)", worker))
+				head_back("the silo could not spare iron for rods")
+				return
+			lattice.replace_with_catwalk()
+			playsound(spot, 'sound/items/weapons/genhit.ogg', 50, TRUE)
+		if("plating")
+			if(!amas_silo_pay(AMAS_FLOOR_TILE_COST, "plating for a solar array (Engineering)", worker))
+				head_back("the silo could not spare iron for plating")
+				return
+			for(var/obj/structure/lattice/lattice in spot)
+				qdel(lattice)
+			spot.place_on_top(/turf/open/floor/plating/airless)
+			playsound(spot, 'sound/items/deconstruct.ogg', 50, TRUE)
+		if("cable")
+			if(!amas_silo_pay(AMAS_CABLE_PIECE_COST, "cable for a solar array (Engineering)", worker))
+				head_back("the silo could not spare cable")
+				return
+			amas_lay_cable(spot, CABLE_LAYER_2)
+			playsound(spot, 'sound/items/deconstruct.ogg', 25, TRUE)
+			if(kind == "walkway")
+				var/list/added = SSamas.solar_added(console)
+				added[2]++
+				piece_done()
+		if("panel")
+			build_panel(worker, spot, console)
+
+/// Bolts a printed frame onto the cable and puts the best glass the silo can spare in it
+/datum/amas_task/array_trip/expand_solars/proc/build_panel(mob/living/worker, turf/spot, obj/machinery/power/solar_control/console)
+	var/tier = amas_solar_glass_tier(amas_solar_assembly_cost())
+	if(!tier)
+		head_back("the silo could not spare a panel frame and glass")
+		return
+	var/datum/material/glass = SSmaterials.get_material(amas_solar_glass_material(tier))
+	if(!amas_silo_pay(amas_add_materials(amas_solar_assembly_cost(), amas_solar_glass_cost(tier)), "a solar panel with [LOWER_TEXT(glass.name)] (Engineering)", worker))
+		head_back("the silo could not spare a panel frame and glass")
+		return
+	var/obj/item/solar_assembly/assembly = new(spot)
+	assembly.glass_type = glass.sheet_type
+	assembly.set_anchored(TRUE)
+	var/obj/machinery/power/solar/panel = new(spot, assembly)
+	panel.power_tier = tier
+	panel.material_type = glass.type
+	panel.update_appearance(UPDATE_OVERLAYS)
+	playsound(spot, 'sound/machines/click.ogg', 50, TRUE)
+	worker.visible_message(span_notice("[worker] fits [LOWER_TEXT(glass.name)] to a new solar panel."))
+	amas_solar_track(console)
+	var/list/added = SSamas.solar_added(console)
+	added[1]++
+	piece_done()
+
+/datum/amas_task/array_trip/expand_solars/report_trip()
+	var/obj/machinery/power/solar_control/console = console_ref?.resolve()
+	if(!finished_pieces || isnull(console))
+		return
+	var/list/added = SSamas.solar_added(console)
+	brain.log_activity("Built onto the solar array at [get_area_name(console, TRUE)]: [added[1]] new panels and [added[2]] tiles of walkway so far this shift.")
+	log_game("AMAS: [brain.body.real_name] added [finished_pieces] pieces to the solar array at [AREACOORD(console)].")
+
+/**
+ * Puts up wind turbines from the RCF beside a solar array that stands outdoors on a planet with air, like Icebox's.
+ * Each one sits on a piece of cable joined to the array and turns on its own, and many times faster in a storm.
+ */
+/datum/amas_task/array_trip/build_wind_turbines
+	name = "Putting up wind turbines"
+	work_time = 3 SECONDS
+	tool_type = /obj/item/multitool
+
+/datum/amas_task/array_trip/build_wind_turbines/next_work(obj/machinery/power/solar_control/console, turf/from)
+	if(!amas_power_silo_affords(amas_add_materials(amas_wind_turbine_cost(), AMAS_CABLE_PIECE_COST)) || !amas_station_has_rcf())
+		return null
+	var/list/added = SSamas.solar_added(console)
+	if(added[3] >= AMAS_WIND_TURBINES_MAX)
+		return null
+	var/list/site = amas_solar_build_site(console, from.z, from, want_turbine = TRUE)
+	return site ? list(site[1], site[2]) : null
+
+/datum/amas_task/array_trip/build_wind_turbines/work_needed(turf/spot)
+	return isturf(spot) && isnull(locate(/obj/machinery/power/colony_wind_turbine) in spot) && !spot.is_blocked_turf(exclude_mobs = TRUE)
+
+/datum/amas_task/array_trip/build_wind_turbines/work_stage()
+	var/turf/spot = work
+	return (isturf(spot) && isnull(amas_cable_net(spot))) ? "cable" : "turbine"
+
+/datum/amas_task/array_trip/build_wind_turbines/callout_line()
+	var/obj/machinery/power/solar_control/console = console_ref?.resolve()
+	return console ? "Putting wind turbines up by the [get_area_name(console, TRUE)] array." : null
+
+/datum/amas_task/array_trip/build_wind_turbines/start_job(mob/living/worker)
+	if(work_stage() == "cable")
+		worker.visible_message(span_notice("[worker] starts laying cable."))
+	else
+		worker.visible_message(span_notice("[worker] starts setting up a flat-packed wind turbine."))
+
+/datum/amas_task/array_trip/build_wind_turbines/do_job(mob/living/worker)
+	var/turf/spot = target
+	var/obj/machinery/power/solar_control/console = console_ref?.resolve()
+	if(!isturf(spot) || QDELETED(console) || !work_needed(spot))
+		return
+	if(work_stage() == "cable")
+		if(!amas_silo_pay(AMAS_CABLE_PIECE_COST, "cable for a wind turbine (Engineering)", worker))
+			head_back("the silo could not spare cable")
+			return
+		amas_lay_cable(spot, CABLE_LAYER_2)
+		playsound(spot, 'sound/items/deconstruct.ogg', 25, TRUE)
+		return
+	if(!amas_silo_pay(amas_wind_turbine_cost(), "a flat-packed wind turbine from the RCF (Engineering)", worker))
+		head_back("the silo could not spare a wind turbine")
+		return
+	var/obj/machinery/power/colony_wind_turbine/turbine = new(spot)
+	new /obj/effect/temp_visual/mook_dust(spot)
+	playsound(spot, 'sound/machines/terminal/terminal_eject.ogg', 70, TRUE)
+	worker.visible_message(span_notice("[worker] sets up [turbine]."))
+	var/list/added = SSamas.solar_added(console)
+	added[3]++
+	piece_done()
+
+/datum/amas_task/array_trip/build_wind_turbines/report_trip()
+	var/obj/machinery/power/solar_control/console = console_ref?.resolve()
+	if(!finished_pieces || isnull(console))
+		return
+	brain.log_activity("Put up [finished_pieces] wind turbine\s by the solar array at [get_area_name(console, TRUE)].")
+	log_game("AMAS: [brain.body.real_name] put up [finished_pieces] wind turbines at [AREACOORD(console)].")
+
+#undef AMAS_CABLE_PIECE_COST
+#undef AMAS_ROD_COST
+#undef AMAS_FLOOR_TILE_COST
+#undef AMAS_POWER_FLOW_MARGIN
+#undef AMAS_POWER_TREND_SPAN
+#undef AMAS_POWER_DRAIN_WAIT
+#undef AMAS_POWER_DRAIN_ROUND_TIME
+#undef AMAS_POWER_RECOVERED_WAIT
+#undef AMAS_POWER_RESTART_WAIT
+#undef AMAS_SOLAR_EXPAND_MAX
+#undef AMAS_SOLAR_SPINE_MAX
+#undef AMAS_WIND_TURBINES_MAX
+#undef AMAS_SOLAR_LOOKAHEAD
+#undef AMAS_SOLAR_SEARCH_WAIT
+#undef AMAS_SOLAR_BUILD_RANGE
+#undef AMAS_SOLAR_MAP_EDGE

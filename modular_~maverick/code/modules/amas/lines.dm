@@ -573,6 +573,20 @@
 	"hazard_unresolved_borg" = list(
 		"No contact with %what% in %place%. Report remains open.",
 	),
+	// Engineering, when the station draws more power than it makes, as after the supermatter blows
+	"power_short" = list(
+		"We're using more power than we make. Building up the solars.", "SMES are draining. I'm on the solar arrays.",
+		"Power's going out faster than it comes in. Fixing that.",
+	),
+	"power_short_borg" = list(
+		"Power deficit detected. Expanding station generation.", "SMES charge falling. Upgrading solar arrays.",
+	),
+	"power_restored" = list(
+		"SMES are charging again. Power's back under control.", "We're making more than we use now. Standing down.",
+	),
+	"power_restored_borg" = list(
+		"Generation exceeds demand. Power recovery complete.",
+	),
 )
 
 /// Out of a hundred, how many human-shaped bodies swear when things get hairy

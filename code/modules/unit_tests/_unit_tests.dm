@@ -416,6 +416,7 @@
 #include "~maverick\amas_playtest27.dm"
 #include "~maverick\amas_playtest28.dm"
 #include "~maverick\amas_playtest63.dm"
+#include "~maverick\amas_power_recovery.dm"
 #include "~maverick\amas_power_soak.dm"
 #include "~maverick\amas_pve.dm"
 #include "~maverick\amas_pve_wizard.dm"

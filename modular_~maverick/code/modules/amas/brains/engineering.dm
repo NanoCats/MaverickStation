@@ -18,6 +18,10 @@
 		/datum/amas_task/wire_solars,
 		/datum/amas_task/solar_tracking,
 		/datum/amas_task/smes_setup,
+		// Only while the station draws more power than it makes, as after the supermatter blows
+		/datum/amas_task/array_trip/upgrade_solars,
+		/datum/amas_task/array_trip/build_wind_turbines,
+		/datum/amas_task/array_trip/expand_solars,
 		/datum/amas_task/choose_engine,
 		/datum/amas_task/start_engine,
 		/datum/amas_task/deploy_rcf,
@@ -49,6 +53,10 @@
 		/datum/amas_task/wire_solars,
 		/datum/amas_task/solar_tracking,
 		/datum/amas_task/smes_setup,
+		// Only while the station draws more power than it makes, as after the supermatter blows
+		/datum/amas_task/array_trip/upgrade_solars,
+		/datum/amas_task/array_trip/build_wind_turbines,
+		/datum/amas_task/array_trip/expand_solars,
 		/datum/amas_task/choose_engine,
 		/datum/amas_task/start_engine,
 		/datum/amas_task/deploy_rcf,
