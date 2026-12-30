@@ -5,7 +5,8 @@
  *
  * - The cables the blast cut are spliced back in, once the floor under them is back.
  * - Girders and wrecked machine frames the blast left standing are taken apart by an engineer.
- * - The scrap is picked up by a janitor and taken to a disposal bin, which feeds the recycler.
+ * - The scrap is picked up by a janitor and taken to a disposal bin, which feeds the recycler. Its metal and glass go
+ *   into the ore silo instead, to pay for the walls (see salvage below).
  *
  * A bombed place stays a cleanup zone until all of that is done, which is longer than it stays a blast zone (the hull
  * part). Units that know of cleanup work left do not leave the station or step back for a colleague until it is done.
@@ -348,12 +349,16 @@
 	for(var/obj/item/more in spot)
 		if(!amas_is_blast_debris(more) || !amas_bag_has_room(bag))
 			continue
+		var/salvage = amas_is_salvage(more)
 		if(bag.atom_storage.can_insert(more, worker, messages = FALSE))
 			bag.atom_storage.attempt_insert(more, worker, messages = FALSE)
 		else
 			// Too big for the bag by the rules: see the note above
 			more.forceMove(bag.atom_storage.real_location)
 			more.do_pickup_animation(bag, worker)
+		// Metal and glass go into the silo before the rest of the bag goes down a bin
+		if(salvage && !QDELETED(more) && more.loc == bag.atom_storage.real_location)
+			brain.note_salvage(more)
 		picked++
 	if(!picked)
 		return
@@ -363,3 +368,182 @@
 	if(istype(janitor) && amas_is_kept_area(spot.loc))
 		janitor.work_room = spot.loc
 	brain.log_activity("Picked up [picked] piece\s of blast debris in [get_area_name(spot, TRUE)].")
+
+/**
+ * The metal and glass a blast leaves goes back into the station's ore silo, so the walls it knocked down can be paid
+ * for (bomb soak: the silo started empty and the last walls waited on iron that lay in heaps beside them). Sheets, rods,
+ * tiles and cable picked up off a bombed floor are fed into the silo, or any machine linked to it, the way a player
+ * drops a stack into a lathe. Engineers pick them up when the silo is short; janitors who bag them feed them in too,
+ * before the rest of the bag goes down a disposal bin.
+ */
+/datum/amas_brain
+	/// Stacks this unit picked up off a bombed floor to feed into the silo. Weakrefs.
+	var/list/datum/weakref/salvage_carried
+
+/// Whether a loose item is blast scrap the ore silo can take: a stack with silo materials in it
+/proc/amas_is_salvage(obj/item/thing)
+	var/obj/item/stack/stack = thing
+	if(!istype(stack) || stack.is_cyborg || !length(stack.custom_materials) || !amas_is_blast_debris(stack))
+		return FALSE
+	var/obj/machinery/ore_silo/silo = GLOB.ore_silo_default
+	if(QDELETED(silo))
+		return FALSE
+	for(var/datum/material/mat as anything in stack.custom_materials)
+		if(silo.materials.can_hold_material(mat))
+			return TRUE
+	return FALSE
+
+/// Marks a stack as salvage this unit carries for the silo
+/datum/amas_brain/proc/note_salvage(obj/item/stack/stack)
+	LAZYADD(salvage_carried, WEAKREF(stack))
+
+/// The salvage this unit still carries, dropping what it no longer has
+/datum/amas_brain/proc/carried_salvage()
+	var/list/obj/item/stack/carried = list()
+	for(var/datum/weakref/ref as anything in salvage_carried)
+		var/obj/item/stack/stack = ref.resolve()
+		if(QDELETED(stack) || !body || !(stack in body.get_all_contents()))
+			LAZYREMOVE(salvage_carried, ref)
+			continue
+		carried += stack
+	return carried
+
+/// Where an engineer carries salvage: the bag on its back, if it has room for one more thing
+/proc/amas_salvage_pack(mob/living/worker, obj/item/stack/stack)
+	if(!iscarbon(worker))
+		return null
+	var/obj/item/pack = worker.get_item_by_slot(ITEM_SLOT_BACK)
+	if(isnull(pack?.atom_storage))
+		return null
+	if(stack && !pack.atom_storage.can_insert(stack, worker, messages = FALSE))
+		return null
+	return pack
+
+/**
+ * An engineer short of materials picks up the metal and glass a blast left, into its bag, to feed into the silo.
+ * Ranked after the rest of the cleanup, so a unit with the silo to pay for its work builds first.
+ */
+/datum/amas_task/salvage_scrap
+	name = "Salvaging blast scrap"
+	work_time = 1 SECONDS
+
+/datum/amas_task/salvage_scrap/get_candidates()
+	if(!length(SSamas.cleanup_zones))
+		return list()
+	var/list/found = list()
+	for(var/obj/item/thing as anything in SSamas.scan_cleanup().debris)
+		if(amas_is_salvage(thing))
+			found += thing
+	return found
+
+/datum/amas_task/salvage_scrap/needs_job(obj/item/stack/stack)
+	if(!amas_is_salvage(stack) || !amas_room_sealed(get_turf(stack)))
+		return FALSE
+	return !isnull(amas_salvage_pack(brain.body, stack))
+
+/datum/amas_task/salvage_scrap/describe()
+	return "salvaging blast scrap in [get_area_name(target, TRUE)]"
+
+/datum/amas_task/salvage_scrap/brief()
+	return "Salvaging blast scrap ([get_area_name(target, TRUE)])"
+
+/datum/amas_task/salvage_scrap/do_job(mob/living/worker)
+	if(!needs_job(target))
+		return
+	var/turf/spot = get_turf(target)
+	var/picked = 0
+	for(var/obj/item/stack/stack in spot)
+		if(!amas_is_salvage(stack))
+			continue
+		var/obj/item/pack = amas_salvage_pack(worker, stack)
+		if(isnull(pack) || !pack.atom_storage.attempt_insert(stack, worker, messages = FALSE))
+			break
+		if(QDELETED(stack) || !(stack in pack.contents))
+			continue
+		brain.note_salvage(stack)
+		picked++
+	if(!picked)
+		return
+	worker.visible_message(span_notice("[worker] gathers up the scrap metal on [spot]."))
+	brain.log_activity("Picked up [picked] stack\s of blast scrap in [get_area_name(spot, TRUE)] for the ore silo.")
+
+/// The ore silo and the machines linked to it that take stacks, where salvage goes in
+/proc/amas_salvage_receivers()
+	var/obj/machinery/ore_silo/silo = GLOB.ore_silo_default
+	if(QDELETED(silo))
+		return list()
+	var/list/receivers = list(silo)
+	for(var/datum/remote_materials/receptacle as anything in silo.ore_connected_machines)
+		if(receptacle.mat_container_flags & MATCONTAINER_NO_INSERT)
+			continue
+		var/obj/machinery/machine = receptacle.parent
+		if(istype(machine) && machine.anchored && istype(get_area(machine), /area/station))
+			receivers += machine
+	return receivers
+
+/**
+ * Feeds the salvage a unit carries into the silo, at the silo or a lathe linked to it, whichever is nearer. A unit goes
+ * once its bag is full, once it carries a good load, or once no salvage is left to pick up.
+ */
+/datum/amas_task/deposit_salvage
+	name = "Feeding scrap into the silo"
+	work_time = 2 SECONDS
+	shared_target = TRUE
+
+/datum/amas_task/deposit_salvage/pick_target()
+	var/list/carried = brain.carried_salvage()
+	if(!length(carried))
+		return FALSE
+	if(length(carried) < AMAS_SALVAGE_LOAD && !salvage_bag_full(carried))
+		var/datum/amas_cleanup_scan/scan = length(SSamas.cleanup_zones) ? SSamas.scan_cleanup() : null
+		for(var/obj/item/thing as anything in scan?.debris)
+			if(amas_is_salvage(thing) && amas_room_sealed(get_turf(thing)))
+				return FALSE
+	return ..()
+
+/// Whether the bag the salvage is in can take no more
+/datum/amas_task/deposit_salvage/proc/salvage_bag_full(list/carried)
+	var/obj/item/stack/stack = carried[1]
+	var/atom/holder = stack.loc
+	if(isnull(holder?.atom_storage))
+		return TRUE
+	return length(holder.contents) >= holder.atom_storage.max_slots - 2
+
+/datum/amas_task/deposit_salvage/get_candidates()
+	return amas_salvage_receivers()
+
+/datum/amas_task/deposit_salvage/needs_job(obj/machinery/machine)
+	if(QDELETED(machine) || machine.machine_stat || machine.panel_open || !length(brain.carried_salvage()))
+		return FALSE
+	if(istype(machine, /obj/machinery/ore_silo))
+		return TRUE
+	var/obj/machinery/ore_silo/silo = GLOB.ore_silo_default
+	for(var/datum/remote_materials/receptacle as anything in silo?.ore_connected_machines)
+		if(receptacle.parent == machine)
+			return receptacle.can_use_resource(FALSE, ID_DATA(brain.body))
+	return FALSE
+
+/datum/amas_task/deposit_salvage/describe()
+	return "feeding scrap into [target] at [get_area_name(target, TRUE)]"
+
+/datum/amas_task/deposit_salvage/brief()
+	return "Feeding scrap into the silo ([get_area_name(target, TRUE)])"
+
+/datum/amas_task/deposit_salvage/do_job(mob/living/worker)
+	var/obj/machinery/machine = target
+	if(!needs_job(machine))
+		return
+	var/obj/machinery/ore_silo/silo = GLOB.ore_silo_default
+	var/alist/user_data = ID_DATA(worker)
+	var/sheets = 0
+	for(var/obj/item/stack/stack as anything in brain.carried_salvage())
+		var/amount = silo.materials.insert_item(stack, 1, machine, TRUE, user_data)
+		if(amount > 0)
+			sheets += amount / SHEET_MATERIAL_AMOUNT
+	brain.carried_salvage()
+	if(!sheets)
+		return
+	worker.visible_message(span_notice("[worker] feeds scrap metal into [machine]."))
+	playsound(machine, 'sound/items/deconstruct.ogg', 30, TRUE)
+	brain.log_activity("Fed [round(sheets, 0.1)] sheet\s' worth of blast scrap into the ore silo at [get_area_name(machine, TRUE)].")
+	log_game("AMAS: [worker.real_name] fed [round(sheets, 0.1)] sheets of blast scrap into the ore silo at [AREACOORD(machine)].")
