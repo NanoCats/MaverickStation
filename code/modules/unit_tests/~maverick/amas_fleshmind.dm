@@ -44,3 +44,7 @@
 
 	var/list/engineering_tasks = amas_add_wireweed_task(list(/datum/amas_task/recharge, /datum/amas_task/seal_hull, /datum/amas_task/patrol))
 	TEST_ASSERT_EQUAL(engineering_tasks.Find(/datum/amas_task/cut_wireweed), 3, "Engineers do not cut wireweed right after sealing hull breaches.")
+
+	// The Spawn Wire Priest event falls back to the NPC Wirepriest when no ghost takes the role
+	var/datum/round_event/ghost_role/wire_priest/summon = /datum/round_event/ghost_role/wire_priest
+	TEST_ASSERT_EQUAL(initial(summon.wild_type), /mob/living/carbon/human/pve_wirepriest, "The Spawn Wire Priest event has no NPC fallback.")

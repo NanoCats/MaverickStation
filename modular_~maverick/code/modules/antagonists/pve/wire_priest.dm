@@ -242,3 +242,20 @@
 		if(!spot.is_blocked_turf(exclude_mobs = TRUE) && !isgroundlessturf(spot))
 			return spot
 	return null
+
+/datum/round_event/ghost_role/wire_priest
+	wild_type = /mob/living/carbon/human/pve_wirepriest
+
+/**
+ * The Spawn Wire Priest event asks ghosts first, as before. With no taker, the game runs an NPC Wirepriest next to the
+ * newest core and says so to admins, the same way the other ghost role events fall back.
+ */
+/datum/round_event/ghost_role/wire_priest/spawn_role()
+	// A Wirepriest serves a core. With none on the station, do not ask ghosts for a role that cannot spawn.
+	if(!length(GLOB.fleshmind_cores))
+		return MAP_ERROR
+	. = ..()
+	if(. != NOT_ENOUGH_PLAYERS)
+		return .
+	var/obj/structure/fleshmind/structure/core/core = GLOB.fleshmind_cores[length(GLOB.fleshmind_cores)]
+	return spawn_wild_instead(wirepriest_spawn_spot(core))
