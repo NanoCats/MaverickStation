@@ -88,24 +88,6 @@
 	TEST_ASSERT_EQUAL(wrench.loc, east, "The janitor took the wrench.")
 	TEST_ASSERT_EQUAL(old_iron.loc, west, "The janitor took iron that was there before the bomb.")
 
-	// The metal in the bag goes into the ore silo, not down the bin
-	var/list/carried = janitor.carried_salvage()
-	TEST_ASSERT(rods in carried, "The janitor did not keep the rods aside for the ore silo.")
-	TEST_ASSERT(!(shard in carried), "The janitor kept a shard aside for the ore silo.")
-	var/obj/machinery/ore_silo/silo = GLOB.ore_silo_default
-	if(silo)
-		var/datum/material/iron_mat = SSmaterials.get_material(/datum/material/iron)
-		var/iron_before = silo.materials.get_material_amount(iron_mat)
-		var/datum/amas_task/deposit_salvage/deposit = new(janitor)
-		deposit.target = silo
-		TEST_ASSERT(deposit.needs_job(silo), "The janitor would not feed the scrap into the ore silo.")
-		deposit.do_job(janitor.body)
-		qdel(deposit)
-		TEST_ASSERT(QDELETED(rods), "The rods were not fed into the ore silo.")
-		TEST_ASSERT(silo.materials.get_material_amount(iron_mat) > iron_before, "The ore silo got no iron from the scrap.")
-		TEST_ASSERT_EQUAL(shard.loc, bag, "The shard left the trash bag with the scrap metal.")
-		TEST_ASSERT(!length(janitor.carried_salvage()), "The janitor still thinks it carries scrap for the silo.")
-
 	// With the cable back, the zone has nothing left and goes once the grace is over
 	var/obj/structure/cable/new_cable = allocate(/obj/structure/cable, north)
 	SSamas.cable_breaks -= north
@@ -203,55 +185,3 @@
 	TEST_ASSERT_NULL(amas_janitor_room(janitor), "The janitor took the same room straight back.")
 	janitor.room_breaks[room] = world.time - 1
 	TEST_ASSERT_EQUAL(amas_janitor_room(janitor), room, "The janitor never came back to the room.")
-
-/// An engineer picks up the metal a blast left, into its bag, and feeds it into the ore silo to pay for the walls
-/datum/unit_test/amas_blast_salvage
-	priority = TEST_LONGER
-
-/datum/unit_test/amas_blast_salvage/Run()
-	var/turf/open/floor/middle = amas_test_hallway_patch()
-	var/obj/machinery/ore_silo/silo = GLOB.ore_silo_default
-	if(isnull(middle) || isnull(silo))
-		TEST_NOTICE(src, "No clear station hallway or ore silo on this map.")
-		return
-	var/list/old_zones = SSamas.cleanup_zones.Copy()
-	SSamas.cleanup_zones.Cut()
-	var/turf/west = get_step(middle, WEST)
-	var/obj/item/stack/sheet/iron/old_iron = allocate(/obj/item/stack/sheet/iron, west)
-	SSamas.note_cleanup_zone(middle, 2)
-	var/obj/item/stack/sheet/iron/blast_iron = allocate(/obj/item/stack/sheet/iron/five, middle)
-	var/obj/item/stack/rods/rods = allocate(/obj/item/stack/rods, middle)
-	var/obj/item/shard/shard = allocate(/obj/item/shard, middle)
-	TEST_ASSERT(amas_is_salvage(blast_iron), "Iron the blast left was not salvage.")
-	TEST_ASSERT(!amas_is_salvage(old_iron), "Iron that lay there before the bomb was salvage.")
-	TEST_ASSERT(!amas_is_salvage(shard), "A shard was salvage for the silo.")
-
-	var/datum/amas_brain/engineering/automaton/engineer = amas_test_responder(west, /datum/job/station_engineer, /datum/amas_brain/engineering/automaton)
-	allocated += engineer.body
-	var/obj/item/pack = amas_salvage_pack(engineer.body)
-	TEST_ASSERT_NOTNULL(pack, "The engineer has no bag to carry salvage in.")
-	var/datum/amas_task/salvage_scrap/salvage = new(engineer)
-	salvage.target = blast_iron
-	TEST_ASSERT(salvage.needs_job(blast_iron), "The engineer would not pick up the blast iron.")
-	salvage.do_job(engineer.body)
-	qdel(salvage)
-	TEST_ASSERT_EQUAL(blast_iron.loc, pack, "The blast iron did not go in the engineer's bag.")
-	// Rods can join the engineer's own rods in its bag, which is just as good
-	TEST_ASSERT(QDELETED(rods) || rods.loc == pack, "The rods on the same tile did not go in the engineer's bag.")
-	TEST_ASSERT_EQUAL(shard.loc, middle, "The engineer took the shard.")
-	TEST_ASSERT_EQUAL(old_iron.loc, west, "The engineer took iron that was there before the bomb.")
-
-	// Nothing left to pick up, so the engineer takes the load to the silo
-	var/datum/material/iron_mat = SSmaterials.get_material(/datum/material/iron)
-	var/iron_before = silo.materials.get_material_amount(iron_mat)
-	var/datum/amas_task/deposit_salvage/deposit = new(engineer)
-	TEST_ASSERT(silo in deposit.get_candidates(), "The ore silo was not a place to feed salvage into.")
-	deposit.target = silo
-	TEST_ASSERT(deposit.needs_job(silo), "The engineer would not feed its salvage into the silo.")
-	deposit.do_job(engineer.body)
-	qdel(deposit)
-	TEST_ASSERT(QDELETED(blast_iron), "The blast iron was not fed into the silo.")
-	TEST_ASSERT(silo.materials.get_material_amount(iron_mat) >= iron_before + SHEET_MATERIAL_AMOUNT * 5, "The silo did not get the blast iron.")
-	SSamas.drop_cleanup_zone(middle)
-	SSamas.cleanup_zones = old_zones
-	SSamas.cleanup_scan = null

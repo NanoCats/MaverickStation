@@ -611,8 +611,6 @@
 #define AMAS_HULL_TILE "tile"
 /// How long a janitor leaves a room alone after it could not reach a mess there
 #define AMAS_JANITOR_ROOM_BREAK (5 MINUTES)
-/// How many stacks of blast salvage a unit carries before it takes them to the ore silo, when there is more to pick up
-#define AMAS_SALVAGE_LOAD 10
 /// Hull fault: a directional window the blueprints have on a tile, missing
 #define AMAS_HULL_DIR_WINDOW "dir_window"
 /// Engineer tools: hand tools, sheets and floor tiles
