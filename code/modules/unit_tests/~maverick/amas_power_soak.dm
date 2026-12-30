@@ -67,8 +67,9 @@
 	for(var/obj/machinery/power/smes/smes as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/smes))
 		if(!is_station_level(smes.z) || (smes.machine_stat & BROKEN) || !amas_smes_feeds_grid(smes))
 			continue
-		charge += smes.charge
-		most += smes.capacity
+		for(var/obj/item/stock_parts/power_store/power_cell in smes.component_parts)
+			charge += power_cell.charge()
+			most += power_cell.max_charge()
 	smes_share = most ? charge / most : 0
 	for(var/obj/machinery/power/apc/apc as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/apc))
 		if(!is_station_level(apc.z) || (apc.machine_stat & BROKEN))
