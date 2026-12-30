@@ -10952,6 +10952,7 @@
 #include "modular_~maverick\code\modules\antimagic\magic_inhibition.dm"
 #include "modular_~maverick\code\modules\antimagic\vampire_antimagic.dm"
 #include "modular_~maverick\code\modules\arousal_overlay\arousal_overlay.dm"
+#include "modular_~maverick\code\modules\atmospherics\machinery\components\components_base.dm"
 #include "modular_~maverick\code\modules\automapper\automapper_disable.dm"
 #include "modular_~maverick\code\modules\bimbo\bimbo_attack.dm"
 #include "modular_~maverick\code\modules\bimbo\bimbo_body.dm"

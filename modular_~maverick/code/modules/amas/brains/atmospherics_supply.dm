@@ -15,6 +15,10 @@
 	var/obj/machinery/portable_atmospherics/canister
 	/// The room this visit is about
 	var/area/room
+	/// The gas we fetch when no air is left: null for air, or oxygen or nitrogen to mix it in the room
+	var/fetch_gas
+	/// The room pressure the canister fills to
+	var/release_target = ONE_ATMOSPHERE
 
 #define REFILL_STEP_FETCH "fetch"
 #define REFILL_STEP_OPEN "open"
@@ -28,7 +32,7 @@
 	return ..()
 
 /datum/controller/subsystem/amas
-	/// Air canisters and portable air pumps an atmos unit took to a room: the machine to list(room, the tile it came from, whether it is on its way back)
+	/// Air canisters and portable air pumps an atmos unit took to a room: the machine to list(room, the tile it came from, whether it is on its way back, the room pressure it fills to)
 	var/list/obj/machinery/portable_atmospherics/room_canisters = list()
 
 /// The air in a room, read where its air alarm hangs
@@ -59,16 +63,9 @@
 			return FALSE
 	return TRUE
 
-/// Whether a canister holds breathable air: about a fifth oxygen, no plasma
+/// Whether a canister or portable pump holds clean, breathable air
 /proc/amas_canister_holds_air(obj/machinery/portable_atmospherics/checked)
-	var/datum/gas_mixture/air = checked.return_air()
-	if(isnull(air))
-		return FALSE
-	var/total = air.total_moles()
-	if(!total)
-		return FALSE
-	var/oxygen = (air.moles[/datum/gas/oxygen] || 0) / total
-	return oxygen >= 0.16 && oxygen <= 0.3 && !(air.moles[/datum/gas/plasma])
+	return amas_gas_breathable(checked.return_air())
 
 /// Whether a canister's valve is open, or a portable pump is running
 /proc/amas_air_source_open(obj/machinery/portable_atmospherics/source)
@@ -81,16 +78,16 @@
 	return FALSE
 
 /// Opens a canister, or runs a portable pump out into the room, up to one atmosphere
-/proc/amas_open_air_source(obj/machinery/portable_atmospherics/source, mob/living/worker)
+/proc/amas_open_air_source(obj/machinery/portable_atmospherics/source, mob/living/worker, fill_to = ONE_ATMOSPHERE)
 	if(istype(source, /obj/machinery/portable_atmospherics/canister))
 		var/obj/machinery/portable_atmospherics/canister/canister = source
-		canister.release_pressure = ONE_ATMOSPHERE
+		canister.release_pressure = fill_to
 		if(!canister.valve_open)
 			canister.toggle_valve(worker)
 	else if(istype(source, /obj/machinery/portable_atmospherics/pump))
 		var/obj/machinery/portable_atmospherics/pump/pump = source
 		pump.direction = PUMP_OUT
-		pump.target_pressure = ONE_ATMOSPHERE
+		pump.target_pressure = fill_to
 		pump.on = TRUE
 		SSair.start_processing_machine(pump)
 		pump.investigate_log("was turned on to fill the room by [key_name(worker)]", INVESTIGATE_ATMOS)
@@ -118,6 +115,18 @@
 		return FALSE
 	return checked.return_air().return_pressure() >= AMAS_CANISTER_MIN_PRESSURE
 
+/// Whether a canister holds one gas, nearly pure, and is free to take to a room to mix air there
+/proc/amas_spare_gas_canister(obj/machinery/portable_atmospherics/canister/checked, gas_type)
+	if(!istype(checked) || QDELETED(checked) || checked.anchored || checked.connected_port || checked.holding || checked.pulledby || checked.valve_open)
+		return FALSE
+	if(!isturf(checked.loc) || !is_station_level(checked.z) || !istype(get_area(checked), /area/station) || SSamas.room_canisters[checked])
+		return FALSE
+	var/datum/gas_mixture/air = checked.return_air()
+	var/total = air?.total_moles()
+	if(!total || (air.moles[gas_type] || 0) < total * AMAS_PURE_GAS_FRACTION)
+		return FALSE
+	return air.return_pressure() >= AMAS_CANISTER_MIN_PRESSURE
+
 /// The station's canisters and portable air pumps
 /proc/amas_air_sources()
 	return SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/portable_atmospherics/canister) + SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/portable_atmospherics/pump)
@@ -134,13 +143,37 @@
 					return near
 	return null
 
+/**
+ * Whether a canister or pump on its way to a room should still be opened there: it still holds what it was fetched
+ * for, clean air or one pure gas, and the room is still sealed and short of what it fills to.
+ */
+/proc/amas_refill_still_wanted(obj/machinery/portable_atmospherics/source)
+	var/list/entry = SSamas.room_canisters[source]
+	if(isnull(entry) || entry[3])
+		return FALSE
+	var/gas_type = length(entry) >= 5 ? entry[5] : null
+	var/datum/gas_mixture/held = source.return_air()
+	if(gas_type)
+		var/total = held?.total_moles()
+		if(!total || (held.moles[gas_type] || 0) < total * AMAS_PURE_GAS_FRACTION)
+			return FALSE
+	else if(!amas_gas_breathable(held))
+		return FALSE
+	var/area/room = entry[1]
+	var/turf/open/spot = amas_canister_spot(room)
+	if(!istype(spot) || !amas_room_sealed(spot))
+		return FALSE
+	var/datum/gas_mixture/air = spot.return_air()
+	var/fill_to = length(entry) >= 4 ? entry[4] : ONE_ATMOSPHERE
+	return isnull(air) || air.return_pressure() < fill_to * 0.95
+
 /// Whether a canister in a room has done its job: the room is full, open to space again, or the canister is spent
-/proc/amas_canister_done(obj/machinery/portable_atmospherics/checked, area/room)
+/proc/amas_canister_done(obj/machinery/portable_atmospherics/checked, area/room, fill_to = ONE_ATMOSPHERE)
 	var/turf/open/spot = get_turf(checked)
 	if(!istype(spot) || !amas_room_sealed(spot))
 		return TRUE
 	var/datum/gas_mixture/air = spot.return_air()
-	if(air?.return_pressure() >= ONE_ATMOSPHERE * 0.95)
+	if(air?.return_pressure() >= fill_to * 0.95)
 		return TRUE
 	return checked.return_air().return_pressure() <= ONE_ATMOSPHERE * 1.1
 
@@ -148,6 +181,8 @@
 	step = null
 	canister = null
 	room = null
+	fetch_gas = null
+	release_target = ONE_ATMOSPHERE
 	target = null
 	var/mob/living/body = brain.body
 	// Already pulling one of ours: take it where it is going
@@ -156,6 +191,9 @@
 		var/list/entry = SSamas.room_canisters[pulled]
 		canister = pulled
 		room = entry[1]
+		// The room no longer needs it, or it no longer holds what it should: take it back unopened
+		if(!entry[3] && !amas_refill_still_wanted(pulled))
+			entry[3] = TRUE
 		if(entry[3])
 			step = REFILL_STEP_RETURN
 			target = entry[2]
@@ -172,7 +210,7 @@
 		var/list/entry = SSamas.room_canisters[out]
 		if(QDELETED(out) || claimed[out] || out.pulledby || entry[3] || out.z != body.z || !amas_air_source_open(out))
 			continue
-		if(!amas_canister_done(out, entry[1]) || !brain.is_reachable(out))
+		if(!amas_canister_done(out, entry[1], length(entry) >= 4 ? entry[4] : ONE_ATMOSPHERE) || !brain.is_reachable(out))
 			continue
 		var/distance = get_dist(body, out)
 		if(distance < best)
@@ -232,6 +270,25 @@
 		if(distance < best && brain.is_reachable(spare))
 			best = distance
 			canister = spare
+	// No air left on the station: mix it in the room from oxygen, then nitrogen
+	if(isnull(canister))
+		var/datum/gas_mixture/room_air = amas_room_air(wanted)
+		var/pressure = room_air?.return_pressure() || 0
+		var/total = room_air?.total_moles()
+		var/oxygen_kpa = total ? pressure * (room_air.moles[/datum/gas/oxygen] || 0) / total : 0
+		if(oxygen_kpa < AMAS_ROOM_OXYGEN_KPA - 2)
+			fetch_gas = /datum/gas/oxygen
+			release_target = pressure + AMAS_ROOM_OXYGEN_KPA - oxygen_kpa
+		else
+			fetch_gas = /datum/gas/nitrogen
+			release_target = ONE_ATMOSPHERE
+		for(var/obj/machinery/portable_atmospherics/canister/spare as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/portable_atmospherics/canister))
+			if(spare.z != body.z || !amas_spare_gas_canister(spare, fetch_gas))
+				continue
+			var/distance = get_dist(here, spare)
+			if(distance < best && brain.is_reachable(spare))
+				best = distance
+				canister = spare
 	if(isnull(canister))
 		return FALSE
 	room = wanted
@@ -244,7 +301,7 @@
 		return FALSE
 	switch(step)
 		if(REFILL_STEP_FETCH)
-			return amas_spare_air_canister(canister) && amas_room_needs_canister(room)
+			return (fetch_gas ? amas_spare_gas_canister(canister, fetch_gas) : amas_spare_air_canister(canister)) && amas_room_needs_canister(room)
 		if(REFILL_STEP_OPEN, REFILL_STEP_RETURN)
 			return brain.body.pulling == canister
 		if(REFILL_STEP_CLOSE)
@@ -279,14 +336,21 @@
 		return
 	switch(step)
 		if(REFILL_STEP_FETCH)
-			SSamas.room_canisters[canister] = list(room, get_turf(canister), FALSE)
+			SSamas.room_canisters[canister] = list(room, get_turf(canister), FALSE, release_target, fetch_gas)
 			worker.start_pulling(canister)
 			brain.log_activity("Took [canister] from [get_area_name(canister, TRUE)] for [room], which has no air.")
 		if(REFILL_STEP_OPEN)
 			var/turf/spot = target
+			// Checked again at the last moment: the room may have opened to space or filled while we walked
+			if(!amas_refill_still_wanted(canister))
+				var/list/stale = SSamas.room_canisters[canister]
+				stale[3] = TRUE
+				brain.log_activity("Took [canister] back unopened: [room] no longer needs it.")
+				return
 			worker.stop_pulling()
 			canister.forceMove(spot)
-			amas_open_air_source(canister, worker)
+			var/list/entry = SSamas.room_canisters[canister]
+			amas_open_air_source(canister, worker, length(entry) >= 4 ? entry[4] : ONE_ATMOSPHERE)
 			worker.visible_message(span_notice("[worker] opens [canister] in [room]."))
 			brain.log_activity("Opened [canister] in [room] to give it air back.")
 			log_game("AMAS: [worker.real_name] opened [canister] at [AREACOORD(spot)].")
@@ -526,13 +590,9 @@ GLOBAL_LIST_INIT(amas_kept_gas_miners, list(
 	var/datum/pipeline/line = checked.parents[1]
 	return amas_gas_is_air(line?.air) && line.air.return_pressure() >= AMAS_PUMP_FILL_PRESSURE
 
-/// Whether a gas mixture is breathable air: about a fifth oxygen, no plasma
+/// Whether a gas mixture is clean, breathable air
 /proc/amas_gas_is_air(datum/gas_mixture/air)
-	var/total = air?.total_moles()
-	if(!total)
-		return FALSE
-	var/oxygen = (air.moles[/datum/gas/oxygen] || 0) / total
-	return oxygen >= 0.16 && oxygen <= 0.3 && !(air.moles[/datum/gas/plasma])
+	return amas_gas_breathable(air)
 
 /// Whether a portable pump is loose, empty enough to fill, and nobody else's
 /proc/amas_pump_to_fill(obj/machinery/portable_atmospherics/pump/checked)
@@ -690,3 +750,97 @@ GLOBAL_LIST_INIT(amas_kept_gas_miners, list(
 #undef PUMP_STEP_CONNECT
 #undef PUMP_STEP_DISCONNECT
 #undef PUMP_STEP_PRINT
+
+/**
+ * Ordering canisters, last. When a room needs air and the station has no air canister, no filled pump and no oxygen or
+ * nitrogen canister to mix it from, an atmos tech files a request at a cargo request console for the gas the room
+ * needs. Cargo approves and pays for it the usual way. One request at a time, and not more than once in ten minutes.
+ */
+/datum/amas_task/request_canister
+	name = "Requesting a gas canister"
+	work_time = 3 SECONDS
+
+/datum/controller/subsystem/amas
+	/// When an atmos unit last asked cargo for a canister
+	var/canister_request_at = -INFINITY
+
+/// The cargo pack that sells a canister of a gas
+/proc/amas_canister_pack(gas_type)
+	var/datum/gas/fake = gas_type
+	var/canister_type = GLOB.gas_id_to_canister[initial(fake.id)]
+	if(isnull(canister_type))
+		return null
+	for(var/pack_id in SSshuttle.supply_packs)
+		var/datum/supply_pack/pack = SSshuttle.supply_packs[pack_id]
+		if(length(pack.contains) == 1 && pack.contains[1] == canister_type)
+			return pack
+	return null
+
+/// The gas a room needs and the station cannot give it, with the room: list(gas type, room), or null
+/proc/amas_canister_request_wanted()
+	if(world.time < SSamas.canister_request_at + AMAS_CANISTER_REQUEST_COOLDOWN)
+		return null
+	// Something already on the station or on its way
+	for(var/obj/machinery/portable_atmospherics/source as anything in amas_air_sources())
+		if(amas_spare_air_canister(source))
+			return null
+	for(var/obj/machinery/portable_atmospherics/pump/pump as anything in SSamas.pumps_filling)
+		return null
+	var/list/served = list()
+	for(var/obj/machinery/portable_atmospherics/out as anything in SSamas.room_canisters)
+		var/list/entry = SSamas.room_canisters[out]
+		if(!entry[3])
+			served[entry[1]] = TRUE
+	for(var/obj/machinery/airalarm/alarm as anything in GLOB.air_alarms)
+		var/area/room = get_area(alarm)
+		if(!is_station_level(alarm.z) || served[room] || !amas_room_needs_canister(room))
+			continue
+		var/datum/gas_mixture/room_air = alarm.loc?.return_air()
+		var/pressure = room_air?.return_pressure() || 0
+		var/total = room_air?.total_moles()
+		var/oxygen_kpa = total ? pressure * (room_air.moles[/datum/gas/oxygen] || 0) / total : 0
+		var/gas_type = oxygen_kpa < AMAS_ROOM_OXYGEN_KPA - 2 ? /datum/gas/oxygen : /datum/gas/nitrogen
+		for(var/obj/machinery/portable_atmospherics/canister/spare as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/portable_atmospherics/canister))
+			if(amas_spare_gas_canister(spare, gas_type))
+				return null
+		var/datum/supply_pack/pack = amas_canister_pack(gas_type)
+		if(isnull(pack))
+			return null
+		for(var/datum/supply_order/order as anything in SSshuttle.request_list + SSshuttle.shopping_list)
+			if(order.pack == pack)
+				return null
+		return list(gas_type, room)
+	return null
+
+/datum/amas_task/request_canister/get_candidates()
+	if(isnull(amas_canister_request_wanted()))
+		return list()
+	return SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/computer/cargo/request)
+
+/datum/amas_task/request_canister/needs_job(obj/machinery/computer/cargo/request/console)
+	return istype(console) && console.is_operational && istype(get_area(console), /area/station) && !isnull(amas_canister_request_wanted())
+
+/datum/amas_task/request_canister/describe()
+	return "asking cargo for a gas canister at [get_area_name(target, TRUE)]"
+
+/datum/amas_task/request_canister/do_job(mob/living/worker)
+	var/list/wanted = amas_canister_request_wanted()
+	if(isnull(wanted))
+		return
+	var/datum/supply_pack/pack = amas_canister_pack(wanted[1])
+	var/area/room = wanted[2]
+	var/datum/supply_order/order = new(
+		pack = pack,
+		orderer = worker.real_name,
+		orderer_rank = brain.job?.title || "Atmospheric Technician",
+		orderer_ckey = null,
+		reason = "Air for [room]. The station's air canisters are used up.",
+		paying_account = null,
+		charge_on_purchase = TRUE,
+	)
+	SSshuttle.request_list += order
+	SSamas.canister_request_at = world.time
+	playsound(target, 'sound/machines/terminal/terminal_button07.ogg', 45, TRUE)
+	worker.visible_message(span_notice("[worker] files a request at [target]."))
+	brain.log_activity("Asked cargo for [pack.name] for [room], with no air canisters left on the station.")
+	log_game("AMAS: [worker.real_name] requested [pack.name] for [room].")

@@ -629,6 +629,18 @@
 #define AMAS_CANISTER_MIN_PRESSURE (ONE_ATMOSPHERE * 5)
 /// A port needs air at this pressure to be worth filling a portable pump at
 #define AMAS_PUMP_FILL_PRESSURE (ONE_ATMOSPHERE * 10)
+/// The oxygen, in kPa, an atmos tech mixes into a room before filling the rest with nitrogen, as in station air
+#define AMAS_ROOM_OXYGEN_KPA 21
+/// How long an atmos unit waits between canister requests to cargo
+#define AMAS_CANISTER_REQUEST_COOLDOWN (10 MINUTES)
+/// The most of anything but oxygen and nitrogen, as a fraction, that clean air may hold
+#define AMAS_AIR_MAX_OTHER_GAS 0.005
+/// A canister holds one gas when it is at least this pure
+#define AMAS_PURE_GAS_FRACTION 0.99
+/// An air supply pump that feeds the station's vents
+#define AMAS_PUMP_SUPPLY "supply"
+/// An air supply pump that fills the supply pump's intake from a full tank
+#define AMAS_PUMP_FEED "feed"
 /// Hull fault: a directional window the blueprints have on a tile, missing
 #define AMAS_HULL_DIR_WINDOW "dir_window"
 /// Engineer tools: hand tools, sheets and floor tiles
