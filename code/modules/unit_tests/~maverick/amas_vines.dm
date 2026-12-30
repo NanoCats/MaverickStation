@@ -192,3 +192,31 @@
 	SSamas.vines_last_seen_at = 0
 	SSamas.vine_reports = old_reports
 	qdel(engineer)
+
+/// Crew with nothing to cut vines with get a welder out of the tool vendor, and it comes off the vendor's stock
+/datum/unit_test/amas_vine_vendor
+
+/datum/unit_test/amas_vine_vendor/Run()
+	var/turf/start = run_loc_floor_bottom_left
+	var/list/old_reports = SSamas.vine_reports.Copy()
+	var/datum/amas_brain/generic/assistant = amas_test_responder(start, /datum/job/assistant, /datum/amas_brain/generic)
+	allocated += assistant.body
+	for(var/obj/item/weldingtool/carried in assistant.body.get_all_contents())
+		qdel(carried)
+	var/obj/machinery/vending/tool/vendor = allocate(/obj/machinery/vending/tool, locate(start.x + 1, start.y, start.z))
+	var/obj/structure/spacevine/vine = allocate(/obj/structure/spacevine, locate(start.x + 4, start.y + 4, start.z))
+	SSamas.vine_reports = list(vine)
+	var/datum/data/vending_product/stock = amas_vendor_stock(vendor, /obj/item/weldingtool)
+	TEST_ASSERT_NOTNULL(stock, "The tool vendor has no welders to test with.")
+	var/before = stock.amount
+	var/datum/amas_task/vend_vine_tool/vend = new(assistant)
+	TEST_ASSERT(vend.needs_job(vendor), "A stocked tool vendor is not a place to get a welder for the vines.")
+	vend.target = vendor
+	vend.do_job(assistant.body)
+	qdel(vend)
+	TEST_ASSERT_EQUAL(stock.amount, before - 1, "Getting a welder did not take one off the vendor's stock.")
+	var/obj/item/weldingtool/welder = locate() in assistant.body.get_all_contents()
+	TEST_ASSERT_NOTNULL(welder, "The assistant did not end up carrying the welder.")
+	TEST_ASSERT(welder in assistant.vine_kit(), "A fresh welder does not count as something to cut vines with.")
+	SSamas.vine_reports = old_reports
+	qdel(assistant)

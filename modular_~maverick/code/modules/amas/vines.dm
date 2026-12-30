@@ -323,6 +323,11 @@
 		if(fetch.pick_target())
 			return fetch
 		qdel(fetch)
+		// Nothing lying about: a welder from the tool vendor does the job, the way a player would grab one
+		var/datum/amas_task/vend_vine_tool/vend = new(src)
+		if(vend.pick_target())
+			return vend
+		qdel(vend)
 		if(istype(src, /datum/amas_brain/janitor) && world.time >= next_order_check)
 			var/datum/amas_task/order = supply_work()
 			if(order)
@@ -354,7 +359,7 @@
 /datum/amas_brain/proc/wants_vine_tool(role, level, list/kit)
 	if(role == AMAS_VINE_ROLE_SPECIALIST)
 		for(var/obj/item/tool as anything in kit)
-			if(istype(tool, /obj/item/scythe) || istype(tool, /obj/item/hatchet) || istype(tool, /obj/item/reagent_containers/spray))
+			if(istype(tool, /obj/item/scythe) || istype(tool, /obj/item/hatchet) || istype(tool, /obj/item/reagent_containers/spray) || istype(tool, /obj/item/weldingtool))
 				return FALSE
 		return TRUE
 	return !length(kit) && level >= AMAS_VINES_OVERRUN
@@ -481,6 +486,34 @@
 /datum/amas_task/fetch_vine_tool/do_job(mob/living/worker)
 	if(!brain.take_supply(target))
 		brain.skip_until[REF(target)] = world.time + 30 SECONDS
+
+/// Gets a welder out of a tool vendor for the vines. It takes one from the vendor's stock, which runs out.
+/datum/amas_task/vend_vine_tool
+	name = "Getting a welder for the vines"
+
+/datum/amas_task/vend_vine_tool/get_candidates()
+	var/list/vendors = list()
+	for(var/obj/machinery/vending/vendor as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/vending/tool))
+		if(vendor.z == brain.body.z)
+			vendors += vendor
+	return vendors
+
+/datum/amas_task/vend_vine_tool/needs_job(obj/machinery/vending/vendor)
+	return length(SSamas.vine_reports) && vendor.is_operational && !isnull(amas_vendor_stock(vendor, /obj/item/weldingtool))
+
+/datum/amas_task/vend_vine_tool/do_job(mob/living/worker)
+	var/obj/machinery/vending/vendor = target
+	var/datum/data/vending_product/record = amas_vendor_stock(vendor, /obj/item/weldingtool)
+	if(isnull(record))
+		return
+	record.amount--
+	var/obj/item/weldingtool/welder = new record.product_path(get_turf(vendor))
+	playsound(vendor, 'sound/machines/machine_vend.ogg', 50, TRUE)
+	if(!brain.take_supply(welder))
+		worker.put_in_hands(welder)
+	worker.visible_message(span_notice("[worker] gets [welder] out of [vendor]."))
+	brain.log_activity("Got [welder] from [vendor] for the vines.")
+	log_game("AMAS: [worker.real_name] took [welder] from [vendor] at [AREACOORD(vendor)] for vine control.")
 
 /datum/amas_task/cut_vines
 	name = "Clearing space vines"
