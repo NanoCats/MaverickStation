@@ -27,6 +27,8 @@
 	/// The killer the soak lets loose, and their wanted entry
 	var/datum/weakref/soak_killer
 	var/datum/amas_wanted/soak_killer_entry
+	/// How many vines the stand-in player cut, with AMAS_SOAK_VINE_PLAYER
+	var/stand_in_cuts = 0
 
 /// What the soak remembers about one unit between looks
 /datum/amas_soak_watch
@@ -80,6 +82,9 @@
 				killer_at = world.time
 			if(mess_kinds[1] == "vines")
 				vines_at = world.time
+#ifdef AMAS_SOAK_VINE_PLAYER
+				INVOKE_ASYNC(src, PROC_REF(stand_in_player), ends)
+#endif
 			mess_times.Cut(1, 2)
 			mess_kinds.Cut(1, 2)
 		if(vines_at && !vines_gone_at)
@@ -137,6 +142,13 @@
 		var/datum/amas_wanted/killer_entry = soak_killer_entry
 		var/mob/living/carbon/human/caught = soak_killer?.resolve()
 		lines += "Killer on the loose: first officer there [first_officer_at ? "after [DisplayTimeText(first_officer_at - killer_at)]" : "never"], most officers at once [most_officers], backup called [killer_entry?.reinforcements_sent ? "yes" : "no"], [killer_entry?.jailed ? "jailed" : (caught ? (caught.handcuffed ? "cuffed" : (caught.stat == DEAD ? "dead" : "still loose")) : "gone")]"
+#ifdef AMAS_SOAK_VINE_PLAYER
+#ifdef AMAS_SOAK_VINE_PLAYER_ALONE
+	lines += "Stand-in player cut [stand_in_cuts] vines, and the crew were not told about it"
+#else
+	lines += "Stand-in player cut [stand_in_cuts] vines, and the crew were told the way a real player's cuts tell them"
+#endif
+#endif
 	if(vines_at)
 		lines += "Vines: most at once [most_vines], [vines_gone_at ? "all cleared after [DisplayTimeText(vines_gone_at - vines_at)]" : "[amas_soak_station_vines()] left at the end"]. Count over time: [jointext(vine_counts, ", ")]"
 	var/stuck_units = 0
@@ -168,6 +180,59 @@
 		log_world(line)
 	if(stuck_units)
 		TEST_FAIL("[stuck_units] AMAS units got stuck during the soak. See data/amas_soak.txt.")
+
+/// A stand-in for a player who joins the vine fight a minute after it starts. It is no mob: it walks a point toward the
+/// nearest vine at about four tiles a second, ignoring walls, and cuts one vine every two seconds once it gets there.
+/// Unless AMAS_SOAK_VINE_PLAYER_ALONE is set, each cut tells the crew the same way a real player's cut does.
+/datum/unit_test/amas_soak/proc/stand_in_player(ends)
+	sleep(1 MINUTES)
+	var/turf/at
+	while(world.time < ends)
+		sleep(2 SECONDS)
+		var/obj/structure/spacevine/target
+		var/best = INFINITY
+		for(var/obj/structure/spacevine/vine as anything in SSamas.all_vines)
+			if(QDELETED(vine) || !is_station_level(vine.z))
+				continue
+			var/far = at ? get_dist(at, vine) : 0
+			if(at && vine.z != at.z)
+				far += 50
+			if(far < best)
+				best = far
+				target = vine
+		if(!target)
+			continue
+		var/turf/goal = get_turf(target)
+		if(!at || at.z != goal.z)
+			at = goal
+		for(var/i in 1 to 8)
+			if(get_dist(at, goal) <= 1)
+				break
+			at = get_step_towards(at, goal)
+		if(get_dist(at, goal) > 1)
+			continue
+#ifndef AMAS_SOAK_VINE_PLAYER_ALONE
+		SSamas.player_cut_vines(null, target)
+#endif
+		qdel(target)
+		stand_in_cuts++
+
+/// The fixed outbreak spot: the hallway floor nearest the middle of the station that a vine can grow on
+/proc/amas_soak_fixed_vine_turf()
+	var/obj/structure/spacevine/probe = new
+	var/turf/best
+	var/best_dist = INFINITY
+	var/turf/middle = locate(world.maxx / 2, world.maxy / 2, SSmapping.levels_by_trait(ZTRAIT_STATION)[1])
+	for(var/area/station/hallway/area in GLOB.areas)
+		for(var/turf/open/floor in area.get_turfs_from_all_zlevels())
+			if(isopenspaceturf(floor) || floor.z != middle.z)
+				continue
+			var/dist = get_dist(floor, middle)
+			if(dist < best_dist && floor.Enter(probe))
+				best_dist = dist
+				best = floor
+	qdel(probe)
+	return best
 
 /// How many vines there are on the station
 /proc/amas_soak_station_vines()
@@ -246,6 +311,13 @@
 			// The real event's start, so the vines begin where and how they would in a round
 			var/datum/round_event_control/spacevine/control = locate() in SSevents.control
 			var/datum/round_event/spacevine/outbreak = new(FALSE, control)
+#ifdef AMAS_SOAK_VINE_FIXED
+			// The same start every run, so two soaks can be compared: plain vines with middling stats in one hallway spot
+			outbreak.override_turf = amas_soak_fixed_vine_turf()
+			outbreak.mutations_overridden = TRUE
+			outbreak.potency = 75
+			outbreak.production = 3
+#endif
 #ifdef AMAS_SOAK_VINE_MUTATION
 			outbreak.mutations_overridden = TRUE
 			outbreak.override_mutations = list(AMAS_SOAK_VINE_MUTATION)
