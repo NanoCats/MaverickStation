@@ -283,3 +283,26 @@
 	TEST_ASSERT(!welder.isOn(), "The welder was lit while being filled.")
 	TEST_ASSERT_NULL(amas_thirsty_welder(engineer.body), "A full welder still counts as running dry.")
 	qdel(refuel)
+
+/// A full list of known vines makes room for one at the edge by dropping one from deep inside the patch
+/datum/unit_test/amas_vine_report_room
+
+/datum/unit_test/amas_vine_report_room/Run()
+	var/turf/start = run_loc_floor_bottom_left
+	var/list/old_reports = SSamas.vine_reports.Copy()
+	var/turf/middle = locate(start.x + 2, start.y + 2, start.z)
+	var/obj/structure/spacevine/inside = allocate(/obj/structure/spacevine, middle)
+	for(var/turf/around as anything in RANGE_TURFS(1, middle))
+		if(around != middle)
+			allocate(/obj/structure/spacevine, around)
+	var/obj/structure/spacevine/edge = allocate(/obj/structure/spacevine, locate(start.x + 4, start.y + 4, start.z))
+	TEST_ASSERT(!amas_growth_on_edge(inside), "A vine with vines all round it counts as on the edge.")
+	TEST_ASSERT(amas_growth_on_edge(edge), "A vine with free floor beside it does not count as on the edge.")
+	SSamas.vine_reports.Cut()
+	for(var/i in 1 to 160)
+		SSamas.vine_reports += inside
+	var/full = length(SSamas.vine_reports)
+	TEST_ASSERT(!SSamas.room_for_vine_report(inside), "A full list takes another vine from deep inside the patch.")
+	TEST_ASSERT(SSamas.room_for_vine_report(edge), "A full list of vines deep inside the patch has no room for one at the edge.")
+	TEST_ASSERT_EQUAL(length(SSamas.vine_reports), full - 1, "Making room did not drop a vine from deep inside the patch.")
+	SSamas.vine_reports = old_reports

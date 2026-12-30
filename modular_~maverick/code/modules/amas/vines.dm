@@ -143,6 +143,23 @@
 	vine_peak_alert = max(vine_peak_alert, level)
 	return level
 
+/**
+ * Whether a newly seen growth can go on the reports. A full list makes room by dropping a growth deep inside the patch,
+ * which only a gun can reach, for one on the edge. Soak with a fixed outbreak: the list filled with 160 vines from the
+ * middle of the patch, only a handful of them on the edge, so new growth at the edge never got reported and the crew
+ * stood about with welders while the vines passed 400.
+ */
+/datum/controller/subsystem/amas/proc/room_for_vine_report(atom/growth)
+	if(length(vine_reports) < AMAS_VINE_REPORT_CAP)
+		return TRUE
+	if(!amas_growth_on_edge(growth) && !istype(growth, /obj/structure/alien/resin/flower_bud))
+		return FALSE
+	for(var/atom/known as anything in vine_reports)
+		if(QDELETED(known) || (istype(known, /obj/structure/spacevine) && !amas_growth_on_edge(known)))
+			vine_reports -= known
+			return TRUE
+	return FALSE
+
 /// Whether the crew saw vines recently enough to keep looking for the rest of them
 /datum/controller/subsystem/amas/proc/vine_outbreak_live()
 	return vines_last_seen_at && world.time < vines_last_seen_at + AMAS_VINE_SWEEP_TIME
@@ -162,8 +179,8 @@
 	player_vine_front = front
 	player_vine_front_at = world.time
 	for(var/obj/structure/spacevine/vine in range(AMAS_VINE_PLAYER_REACH, front))
-		if(length(vine_reports) >= AMAS_VINE_REPORT_CAP)
-			break
+		if(!(vine in vine_reports) && !room_for_vine_report(vine))
+			continue
 		if(!(vine in vine_reports))
 			vine_reports += vine
 			vines_last_seen_at = world.time
@@ -272,8 +289,8 @@
 				continue
 			if(growth in SSamas.vine_reports)
 				continue
-			if(length(SSamas.vine_reports) >= AMAS_VINE_REPORT_CAP)
-				return first_new
+			if(!SSamas.room_for_vine_report(growth))
+				continue
 			SSamas.vine_reports += growth
 			SSamas.vines_last_seen_at = world.time
 			SSamas.vine_spots |= spot
