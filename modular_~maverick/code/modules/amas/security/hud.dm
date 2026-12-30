@@ -5,10 +5,10 @@
  * security has lost sight of them and is searching, flashing when the search is about to be called off, and red and solid
  * at six stars. When the search ends the stars leave the screen, but the charges stay on the books.
  *
- * Everyone sees a thin banner under the stars during the worst of it, Payday style, with the words scrolling across:
+ * Everyone sees a banner under the stars during the worst of it, Payday style, with the words scrolling across:
  * yellow while security assaults someone at four or five stars, red while the Justice Enforcer Team is locked on, and
- * green ALL CLEAR for a little while after a locked-on target goes down. It sits in the top right, clear of the action
- * buttons that fill the top left.
+ * green ALL CLEAR for a little while after a locked-on target goes down. It is the shared alert banner (see
+ * alert_banner/), under the id "security", so a bigger alert like an armed nuke takes the screen from it.
  */
 /atom/movable/screen/amas_wanted_star
 	name = "wanted level"
@@ -40,43 +40,11 @@
 	else
 		animate(src, alpha = 255, time = 0)
 
-/// The coloured strip under the stars
-/atom/movable/screen/amas_banner
-	name = "security banner"
-	icon = 'modular_~maverick/icons/hud/amas_wanted.dmi'
-	icon_state = "banner_thin_yellow"
-	screen_loc = "EAST-7,NORTH:-2 to EAST,NORTH:-2" // AMAS_BANNER_TILES wide
-	plane = ABOVE_HUD_PLANE
-	alpha = 210
-	mouse_opacity = MOUSE_OPACITY_TRANSPARENT
-
-/// The words on the banner, scrolling right to left
-/atom/movable/screen/amas_banner_text
-	name = "security banner"
-	screen_loc = "EAST-7,NORTH:-2" // The left end of the banner
-	plane = ABOVE_HUD_PLANE
-	layer = ABOVE_ALL_MOB_LAYER
-	maptext_width = AMAS_BANNER_TILES * 32
-	maptext_height = 16
-	maptext_y = 2
-	mouse_opacity = MOUSE_OPACITY_TRANSPARENT
-
 /datum/controller/subsystem/amas
 	/// What the banner shows: one of the AMAS_BANNER_ defines, or null for no banner
 	var/banner_state
 	/// Set by an admin to force a banner, or null to let the wanted system pick
 	var/banner_override
-	/// The banner strip and text, shared by every screen
-	var/atom/movable/screen/amas_banner/banner
-	var/atom/movable/screen/amas_banner_text/banner_text
-	/// The banner's words, repeated, as one loop that scrolls past
-	var/banner_message
-	/// The colour of the banner's words
-	var/banner_text_colour
-	/// How far along the loop the scrolling has got, in characters
-	var/banner_scroll = 1
-	/// The timer that scrolls the words
-	var/banner_scroll_timer
 
 /// Works out which banner should show and puts it up or takes it down
 /datum/controller/subsystem/amas/proc/update_banner()
@@ -103,62 +71,25 @@
 			new_state = AMAS_BANNER_TARGET_LOST
 		if(isnull(new_state) && world.time < all_clear_until)
 			new_state = AMAS_BANNER_ALL_CLEAR
-	if(new_state == banner_state && (new_state != AMAS_BANNER_LOCKED_ON || banner_text?.maptext))
+	// A lock-on goes through again, in case the name on it changed
+	if(new_state == banner_state && new_state != AMAS_BANNER_LOCKED_ON)
 		return
 	set_banner(new_state, locked)
 
+/// Puts security's banner up through the shared alert banner (see alert_banner/), or takes it down
 /datum/controller/subsystem/amas/proc/set_banner(new_state, datum/amas_wanted/locked)
 	banner_state = new_state
-	if(isnull(new_state))
-		deltimer(banner_scroll_timer)
-		banner_scroll_timer = null
-		for(var/client/viewer as anything in GLOB.clients)
-			viewer.screen -= list(banner, banner_text)
-		return
-	if(isnull(banner))
-		banner = new
-		banner_text = new
-	var/text
-	var/colour
 	switch(new_state)
+		if(null)
+			clear_alert_banner("security")
 		if(AMAS_BANNER_LOCKED_ON)
-			var/locked_name = (locked && locked.name != "Unknown") ? uppertext(locked.name) : "TARGET"
-			text = "WARNING /// [locked_name] LOCKED ON /// PLEASE REMAIN CLEAR /// "
-			colour = "#ffd8d8"
-			banner.icon_state = "banner_thin_red"
+			show_alert_preset("locked_on", "security", (locked && locked.name != "Unknown") ? locked.name : null)
 		if(AMAS_BANNER_TARGET_LOST)
-			text = "TARGET LOST /// SEARCHING LAST KNOWN POSITION /// "
-			colour = "#201a00"
-			banner.icon_state = "banner_thin_yellow"
+			show_alert_preset("target_lost", "security")
 		if(AMAS_BANNER_ASSAULT)
-			text = "SECURITY ASSAULT IN PROGRESS /// "
-			colour = "#201a00"
-			banner.icon_state = "banner_thin_yellow"
+			show_alert_preset("security_assault", "security")
 		else
-			text = "ALL CLEAR /// "
-			colour = "#dfffdf"
-			banner.icon_state = "banner_thin_green"
-	// Repeat the words until the loop is longer than the banner, so it never runs out mid scroll
-	banner_message = text
-	while(length(banner_message) < AMAS_BANNER_CHARACTERS * 2)
-		banner_message += text
-	banner_text_colour = colour
-	banner_scroll = 1
-	scroll_banner()
-	if(!banner_scroll_timer)
-		banner_scroll_timer = addtimer(CALLBACK(src, PROC_REF(scroll_banner)), AMAS_BANNER_SCROLL_DELAY, TIMER_STOPPABLE | TIMER_LOOP)
-	for(var/client/viewer as anything in GLOB.clients)
-		viewer.screen |= list(banner, banner_text)
-
-/// Moves the banner's words one character along, like a ticker
-/datum/controller/subsystem/amas/proc/scroll_banner()
-	if(isnull(banner_text) || !banner_message)
-		return
-	var/loop_length = length(banner_message)
-	banner_scroll = banner_scroll % loop_length + 1
-	var/shown = copytext(banner_message, banner_scroll) + copytext(banner_message, 1, banner_scroll)
-	shown = copytext(shown, 1, AMAS_BANNER_CHARACTERS + 1)
-	banner_text.maptext = MAPTEXT_GRAND9K("<span style='color:[banner_text_colour]'><b>[html_encode(shown)]</b></span>")
+			show_alert_preset("all_clear", "security", duration = max(1, all_clear_until - world.time))
 
 /// Someone logged in: put up the banner, and their stars if they are wanted
 /datum/controller/subsystem/amas/proc/on_mob_logged_in(datum/source, mob/new_mob)
@@ -166,8 +97,8 @@
 	var/client/viewer = new_mob.client
 	if(isnull(viewer))
 		return
-	if(banner_state && banner)
-		viewer.screen |= list(banner, banner_text)
+	alert_display?.show_to(viewer)
+	alert_music?.play_to(viewer)
 	// Someone who stopped being a ghost keeps the images ghosts were shown, so take the stars over people's heads away
 	if(!isobserver(new_mob))
 		for(var/datum/amas_wanted/entry as anything in wanted)
