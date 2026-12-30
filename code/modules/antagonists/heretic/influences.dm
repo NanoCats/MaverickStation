@@ -160,6 +160,12 @@
 	if(IS_HERETIC(user) || !ishuman(user))
 		return
 
+	// MAVERICK EDIT BEGIN - this particular revelation goes right over their head
+	var/datum/component/bimbo/bimbo = user.GetComponent(/datum/component/bimbo)
+	if(bimbo?.baffles_rift())
+		. += span_notice("You can tell it's supposed to mean something. You don't get it.")
+		return
+	// MAVERICK EDIT END
 	. += span_userdanger("Your mind burns as you stare at the tear!")
 	user.adjust_organ_loss(ORGAN_SLOT_BRAIN, 10, 190)
 	user.add_mood_event("gates_of_mansus", /datum/mood_event/gates_of_mansus)

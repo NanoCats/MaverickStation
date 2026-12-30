@@ -32,6 +32,9 @@ MAVERICK_LOG_RETENTION_DAYS 90
 ## so runtimes show in the Debug Log chat tab. Only with the localhost admin rank on.
 MAVERICK_LOCAL_DEBUG
 
+## Uncomment to bring back the old hexacrocin overdose bimbo trauma. Off by default, the overdose feeds the new bimbo system instead.
+#MAVERICK_LEGACY_BIMBO_TRAUMA
+
 ## Species roster. These adjust which species can be picked in character setup, on top of the
 ## upstream ROUNDSTART_RACES list. Use species IDs, one per line. Disabled wins over enabled.
 ## Teshari, Vox, Vox Primalis, Cursekin, lycans and Shadekin are cut from the build entirely by
