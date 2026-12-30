@@ -63,16 +63,9 @@
 			return FALSE
 	return TRUE
 
-/// Whether a canister holds breathable air: about a fifth oxygen, no plasma
+/// Whether a canister or portable pump holds clean, breathable air
 /proc/amas_canister_holds_air(obj/machinery/portable_atmospherics/checked)
-	var/datum/gas_mixture/air = checked.return_air()
-	if(isnull(air))
-		return FALSE
-	var/total = air.total_moles()
-	if(!total)
-		return FALSE
-	var/oxygen = (air.moles[/datum/gas/oxygen] || 0) / total
-	return oxygen >= 0.16 && oxygen <= 0.3 && !(air.moles[/datum/gas/plasma])
+	return amas_gas_breathable(checked.return_air())
 
 /// Whether a canister's valve is open, or a portable pump is running
 /proc/amas_air_source_open(obj/machinery/portable_atmospherics/source)
@@ -130,7 +123,7 @@
 		return FALSE
 	var/datum/gas_mixture/air = checked.return_air()
 	var/total = air?.total_moles()
-	if(!total || (air.moles[gas_type] || 0) < total * 0.9)
+	if(!total || (air.moles[gas_type] || 0) < total * AMAS_PURE_GAS_FRACTION)
 		return FALSE
 	return air.return_pressure() >= AMAS_CANISTER_MIN_PRESSURE
 
@@ -149,6 +142,30 @@
 				if(near.loc == room && !near.is_blocked_turf(exclude_mobs = TRUE))
 					return near
 	return null
+
+/**
+ * Whether a canister or pump on its way to a room should still be opened there: it still holds what it was fetched
+ * for, clean air or one pure gas, and the room is still sealed and short of what it fills to.
+ */
+/proc/amas_refill_still_wanted(obj/machinery/portable_atmospherics/source)
+	var/list/entry = SSamas.room_canisters[source]
+	if(isnull(entry) || entry[3])
+		return FALSE
+	var/gas_type = length(entry) >= 5 ? entry[5] : null
+	var/datum/gas_mixture/held = source.return_air()
+	if(gas_type)
+		var/total = held?.total_moles()
+		if(!total || (held.moles[gas_type] || 0) < total * AMAS_PURE_GAS_FRACTION)
+			return FALSE
+	else if(!amas_gas_breathable(held))
+		return FALSE
+	var/area/room = entry[1]
+	var/turf/open/spot = amas_canister_spot(room)
+	if(!istype(spot) || !amas_room_sealed(spot))
+		return FALSE
+	var/datum/gas_mixture/air = spot.return_air()
+	var/fill_to = length(entry) >= 4 ? entry[4] : ONE_ATMOSPHERE
+	return isnull(air) || air.return_pressure() < fill_to * 0.95
 
 /// Whether a canister in a room has done its job: the room is full, open to space again, or the canister is spent
 /proc/amas_canister_done(obj/machinery/portable_atmospherics/checked, area/room, fill_to = ONE_ATMOSPHERE)
@@ -174,6 +191,9 @@
 		var/list/entry = SSamas.room_canisters[pulled]
 		canister = pulled
 		room = entry[1]
+		// The room no longer needs it, or it no longer holds what it should: take it back unopened
+		if(!entry[3] && !amas_refill_still_wanted(pulled))
+			entry[3] = TRUE
 		if(entry[3])
 			step = REFILL_STEP_RETURN
 			target = entry[2]
@@ -316,11 +336,17 @@
 		return
 	switch(step)
 		if(REFILL_STEP_FETCH)
-			SSamas.room_canisters[canister] = list(room, get_turf(canister), FALSE, release_target)
+			SSamas.room_canisters[canister] = list(room, get_turf(canister), FALSE, release_target, fetch_gas)
 			worker.start_pulling(canister)
 			brain.log_activity("Took [canister] from [get_area_name(canister, TRUE)] for [room], which has no air.")
 		if(REFILL_STEP_OPEN)
 			var/turf/spot = target
+			// Checked again at the last moment: the room may have opened to space or filled while we walked
+			if(!amas_refill_still_wanted(canister))
+				var/list/stale = SSamas.room_canisters[canister]
+				stale[3] = TRUE
+				brain.log_activity("Took [canister] back unopened: [room] no longer needs it.")
+				return
 			worker.stop_pulling()
 			canister.forceMove(spot)
 			var/list/entry = SSamas.room_canisters[canister]
@@ -564,13 +590,9 @@ GLOBAL_LIST_INIT(amas_kept_gas_miners, list(
 	var/datum/pipeline/line = checked.parents[1]
 	return amas_gas_is_air(line?.air) && line.air.return_pressure() >= AMAS_PUMP_FILL_PRESSURE
 
-/// Whether a gas mixture is breathable air: about a fifth oxygen, no plasma
+/// Whether a gas mixture is clean, breathable air
 /proc/amas_gas_is_air(datum/gas_mixture/air)
-	var/total = air?.total_moles()
-	if(!total)
-		return FALSE
-	var/oxygen = (air.moles[/datum/gas/oxygen] || 0) / total
-	return oxygen >= 0.16 && oxygen <= 0.3 && !(air.moles[/datum/gas/plasma])
+	return amas_gas_breathable(air)
 
 /// Whether a portable pump is loose, empty enough to fill, and nobody else's
 /proc/amas_pump_to_fill(obj/machinery/portable_atmospherics/pump/checked)
