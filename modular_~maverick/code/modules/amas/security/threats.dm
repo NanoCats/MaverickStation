@@ -29,6 +29,10 @@
 	var/raises_alert
 	/// Whether a station ID on the crew manifest explains the MODsuit away: crew can get these suits too (Aeri)
 	var/crew_badge_clears_suit = FALSE
+	/// Whether the gear alone only reads as contraband: someone in it is called in as this threat only when something else
+	/// backs it up, like a weapon out or a hidden face. Boss Rush 145: Aeri looted a syndicate suit, walked about peacefully
+	/// and got five stars as a NUKIE.
+	var/gear_alone_is_contraband = FALSE
 
 /datum/amas_threat/New()
 	worn = typecacheof(worn)
@@ -96,6 +100,7 @@
 	raises_alert = SEC_LEVEL_RED
 	mod_themes = list(/datum/mod_theme/syndicate, /datum/mod_theme/elite)
 	crew_badge_clears_suit = TRUE
+	gear_alone_is_contraband = TRUE
 
 /datum/amas_threat/wizard
 	name = "Wizard"
@@ -229,11 +234,18 @@
 	if(world.time < threat_callouts[key] || threat_pardons[key])
 		return FALSE
 	var/datum/amas_wanted/entry = find_wanted(person)
-	if(entry && (entry.jailed || (entry.active && entry.stars >= threat.stars)))
+	var/crime = "[threat.name] sighted"
+	var/crime_stars = threat.stars
+	var/callout = threat.callout
+	if(threat.gear_alone_is_contraband && !amas_threat_backed_up(person, entry))
+		crime = "Carrying syndicate gear"
+		crime_stars = AMAS_THREAT_GEAR_ONLY_STARS
+		callout = null
+	if(entry && (entry.jailed || (entry.active && entry.stars >= crime_stars)))
 		return FALSE
 	if(!noticed_long_enough(person, key))
 		return FALSE
-	if(!crime_seen(person, "[threat.name] sighted", threat.stars, null, threat.callout))
+	if(!crime_seen(person, crime, crime_stars, null, callout))
 		return FALSE
 	threat_callouts[key] = world.time + AMAS_THREAT_CALLOUT_COOLDOWN
 	return TRUE
@@ -278,6 +290,17 @@
 		if(isnull(quickest) || needed < quickest)
 			quickest = needed
 	return quickest
+
+/**
+ * Whether this person really is what the gear says, or someone who picked it up. Leadership allows officers a little
+ * hidden knowledge here (Aeri, Dec 31): someone with no antagonist role at all in a syndicate suit most likely found it in
+ * space, so officers pull their punches and book it as contraband. Stars they already earned still count. Whatever they
+ * do in it is charged on its own as usual.
+ */
+/proc/amas_threat_backed_up(mob/living/carbon/human/person, datum/amas_wanted/entry)
+	if(entry?.active && entry.stars > 0)
+		return TRUE
+	return length(person.mind?.antag_datums) > 0
 
 /// Whatever threat someone still shows after booking was dealt with, until they commit a new crime
 /datum/controller/subsystem/amas/proc/pardon_threats(mob/living/carbon/human/person)

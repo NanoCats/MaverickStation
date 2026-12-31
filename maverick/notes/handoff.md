@@ -752,3 +752,23 @@ Next: leadership's other notes (voidwalker hunting, bomb cleanup, atmos refill) 
 - Heads of staff pass in their own department (tested in `heads_own_department`).
 - Delta soak 21, nests on: 5 nests cleared, 3 spiders all round, no officer lost, 1 of 28 stuck (an escort jam at the Labor Shuttle Dock, freed itself).
 - CI on the playtest base: every map fails one runtime, the `items/_item` map icon in `icons/map_icons/` is out of date. It is not from this branch.
+
+## amas-suits-routes (Dec 31, PR 210)
+- Built-in MODsuits fold unless a module or hazard needs them: `manage_built_in_suit` in `amas/built_in_suits.dm`, run from `think()` and on each move. Parts overslot the unit's own clothes now.
+- Own-access routes: `amas_core_doors_planned` in `amas/pathing.dm`. JPS plans are strict. `path_failed` replans once with core doors allowed for that target.
+- MULEbot drop squares ignore border objects not on the beacon's edge (Meta engineering).
+- Meta soak 22: no stuck science unit. One miner was stuck 18 minutes failing to reach the docked mining shuttle (NMC Phoenix) through the Mining Dock cycling airlock. That is not fixed yet.
+
+## amas-bossrush145 (Dec 31, PR 210)
+- Medbay loop: medics skip a loose attacker (`care_withheld_from`); officers stop shooting anyone down, in stasis or cuffed (`amas_out_of_fight`); a cuffed prisoner on a bed stays while in crit (`free_from_bed`).
+- All clear: `end_lock_on` moves a squad to the next live lock-on, keeps it on while `amas_fleshmind_active()`, and sounds ALL CLEAR only when `threats_remain()` is false.
+- Strike shuttle: crowbars for all, one S-4 breaching charge per enforcer (`security/breaching.dm`). The search clock starts when a member steps off (`note_disembarked`). The straggler clock starts at recall, and a unit with no route back leaves another way.
+- Threats: looted syndicate suits book "Carrying syndicate gear" at 2 stars unless `amas_threat_backed_up` (earlier stars, hidden name, weapon out).
+- Death warrants cite `amas_warrant_grounds` from the charge sheet. MaxTac medbeam stays off a crossing (`amas_medbeam_would_cross`). ERT commander: Desert Eagle, 2 magazines, telescopic shield, raised beside one-handed guns.
+- Officers with a working gun back off and shoot instead of swinging; `note_melee_fallback` logs why when they swing.
+- Tests: `amas_bossrush145_notes.dm` (12 tests).
+- Not traced: a response team sent for a single contact. Robotics bunching root cause not confirmed (repaired officers stood "heading back" with no route failures logged).
+- Waiting on leadership: stolen ID weapon permits, mindshield firing pins on higher ERT tiers, MaxTac repair-only implant.
+- Janitors (Dec 31 note): `brains/janitor_vermin.dm`. Rat nests are reported on the service channel and broken up by janitors (`clear_rat_nest`); officers skip reported rat nests. Dead non-pet creatures up to human size go to the nearest disposal bin (`bin_carcass`). Exterminate now follows rats a few tiles into maintenance.
+- Leadership's Dec 31 answers: `amas_threat_backed_up` is now earlier stars or any antag datum (allowed hidden knowledge). Stolen IDs: `SSamas.id_doubts`, started by `note_id_doubt` in weapon_check; a card stops counting as a permit after `AMAS_STOLEN_ID_NOTICE_TIME` with the face showing another name.
+- Merged playtest snapshot 169 (0bbbde91), which fixed the electric welder map icon and the "the Bar" spoken-name test that failed CI on every map.

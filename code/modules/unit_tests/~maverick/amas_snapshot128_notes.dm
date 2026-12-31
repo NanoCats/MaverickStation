@@ -367,7 +367,7 @@
 /datum/unit_test/amas_spotted_lines/Run()
 	var/list/fill = amas_callout_fill("ABDUCTOR", "Bar")
 	TEST_ASSERT_EQUAL(amas_fill_line("Oh no. That's %a_callout%!", fill), "Oh no. That's an abductor!", "A plain callout was not filled in lower case with its article.")
-	TEST_ASSERT_EQUAL(amas_fill_line("%A_callout% in %place%! %CALLOUT%!", fill), "An abductor in Bar! ABDUCTOR!", "Callout case variants were mixed up.")
+	TEST_ASSERT_EQUAL(amas_fill_line("%A_callout% in %place%! %CALLOUT%!", fill), "An abductor in the Bar! ABDUCTOR!", "Callout case variants were mixed up.")
 	TEST_ASSERT_EQUAL(amas_fill_line("Heads up, %a_callout%!", amas_callout_fill("NUKIE")), "Heads up, a nukie!", "A callout starting with a consonant got the wrong article.")
 	for(var/key in GLOB.amas.lines)
 		if(!findtext(key, "threat_"))
@@ -388,3 +388,42 @@
 				found = TRUE
 				break
 		TEST_ASSERT(found, "An officer's radio call came from outside the officer and nukie pools: [radio]")
+
+/// A unit plans its walk through doors its own ID opens, and counts on the core opening a door only when its ID finds no way
+/datum/unit_test/amas_snap128/own_access_routes
+	var/obj/machinery/amas_ai_core/old_core
+
+/datum/unit_test/amas_snap128/own_access_routes/Destroy()
+	SSamas.ai_core = old_core
+	return ..()
+
+/datum/unit_test/amas_snap128/own_access_routes/Run()
+	old_core = SSamas.ai_core
+	SSamas.ai_core = allocate(/obj/machinery/amas_ai_core, run_loc_floor_top_right)
+	// A wall of glass across the room with a kitchen door in it, and a gap at the far end: the long way round is open to all
+	allocate(/obj/structure/window/reinforced/fulltile, tile(2, 0))
+	var/obj/machinery/door/airlock/freezer = allocate(/obj/machinery/door/airlock, tile(2, 1))
+	freezer.req_access = list(ACCESS_KITCHEN)
+	allocate(/obj/structure/window/reinforced/fulltile, tile(2, 2))
+	allocate(/obj/structure/window/reinforced/fulltile, tile(2, 3))
+	var/datum/job/atmos = SSjob.get_job_type(/datum/job/atmospheric_technician)
+	var/mob/living/carbon/human/tech = create_amas_automaton(tile(0, 1), atmos)
+	allocated += tech
+	var/datum/amas_brain/brain = new /datum/amas_brain/atmospherics(tech, tile(0, 1), null, atmos)
+	brain.paused = TRUE
+	var/turf/goal = tile(4, 1)
+	TEST_ASSERT(!(ACCESS_KITCHEN in brain.get_path_access()), "The atmos tech's ID opens the kitchen, so this test proves nothing.")
+	TEST_ASSERT(amas_core_would_open(freezer, tech), "The core would not open the kitchen door for the atmos tech, so this test proves nothing.")
+	brain.path_for = goal
+	var/list/path = get_path_to(tech, goal, access = brain.get_path_access())
+	TEST_ASSERT(length(path), "The atmos tech found no way round the glass on its own access.")
+	TEST_ASSERT(!(get_turf(freezer) in path), "The atmos tech planned a walk through the kitchen door its ID does not open, with a way round open to it.")
+	// With no way round, its ID finds no route, and the walk may count on the core
+	var/obj/structure/window/reinforced/fulltile/plug = allocate(/obj/structure/window/reinforced/fulltile, tile(2, 4))
+	TEST_ASSERT(!length(get_path_to(tech, goal, access = brain.get_path_access())), "The atmos tech found a way round a closed wall.")
+	brain.core_doors_target = REF(goal)
+	path = get_path_to(tech, goal, access = brain.get_path_access())
+	TEST_ASSERT(get_turf(freezer) in path, "With no other way, the atmos tech did not plan on the core opening the kitchen door.")
+	qdel(plug)
+	brain.path_for = null
+	qdel(brain)

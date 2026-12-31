@@ -387,6 +387,7 @@
 #include "~maverick\amas_blast_cleanup.dm"
 #include "~maverick\amas_bomb_soak.dm"
 #include "~maverick\amas_borg_crew.dm"
+#include "~maverick\amas_bossrush145_notes.dm"
 #include "~maverick\amas_botany.dm"
 #include "~maverick\amas_breach.dm"
 #include "~maverick\amas_brig_medical.dm"

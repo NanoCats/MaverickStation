@@ -66,6 +66,8 @@
 	var/datum/amas_brain/brain = amas_test_responder(start, /datum/job/station_engineer, /datum/amas_brain)
 	allocated += brain.body
 	TEST_ASSERT_NULL(brain.plan_tube_trip(goal), "A tube trip was planned to a spot on the same floor.")
+	// The walk already failed with the core's help too: a first failure only plans again with it
+	brain.core_doors_target = REF(goal)
 	brain.path_failed(goal)
 	TEST_ASSERT_NULL(brain.tube_trip, "A failed walk on the same floor turned into a tube trip.")
 	TEST_ASSERT_EQUAL(brain.tube_trips_tried[REF(goal)], AMAS_MAX_TUBE_TRIPS, "The island search would run again on the next failed walk.")

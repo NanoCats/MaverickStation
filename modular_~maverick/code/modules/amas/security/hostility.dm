@@ -845,3 +845,38 @@
 	stop_moving()
 	GLOB.move_manager.move_away(body, creature, AMAS_CULL_KEEP_AWAY + 2, max(body.cached_multiplicative_slowdown, 1), 1 SECONDS)
 	return TRUE
+
+/**
+ * An officer with a gun that can fire keeps using it up close: a step back from whoever is on them, then the shot, or a
+ * shot from where they stand when there is no room. Boss Rush 145: officers swung their flashlights at a target next to
+ * them instead of backing off to shoot. When an officer does swing, the activity log says why.
+ */
+/datum/amas_brain/security/fight_back_at(mob/living/threat)
+	if(iscyborg(body) || amas_is_swarm_pest(threat))
+		return ..()
+	var/lethal = lethal_against(threat)
+	var/obj/item/gun/gun = get_gun(lethal)
+	if(!gun?.can_shoot())
+		note_melee_fallback(threat, isnull(gun) ? "no gun to hand" : "[gun] is empty")
+		return ..()
+	var/gun_hand = body.get_held_index_of_item(gun)
+	if(gun_hand && body.active_hand_index != gun_hand)
+		body.swap_hand(gun_hand)
+	if(get_dist(body, threat) <= 1 && back_away_from(threat))
+		note_melee_fallback(threat, null)
+		return TRUE
+	note_melee_fallback(threat, null)
+	return shoot_at(threat, lethal)
+
+/// Logs why an officer is hitting someone up close instead of shooting, once each time the reason changes
+/datum/amas_brain/security/proc/note_melee_fallback(mob/living/threat, reason)
+	if(reason == last_melee_reason)
+		return
+	last_melee_reason = reason
+	if(reason)
+		var/obj/item/weapon = fight_back_weapon(take = FALSE)
+		log_activity("Fighting [threat] up close with [weapon || "my fists"]: [reason].")
+
+/datum/amas_brain/security
+	/// Why we last fell back to hitting someone instead of shooting, so the log says it once
+	var/last_melee_reason

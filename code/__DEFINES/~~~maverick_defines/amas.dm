@@ -1376,3 +1376,13 @@
 #define AMAS_SUIT_FOLD_DELAY (10 SECONDS)
 /// How long a unit keeps its built-in suit out after a job asked for it, like a flight outside
 #define AMAS_SUIT_WANTED_FOR (30 SECONDS)
+/// How long an officer leaves a cuffed prisoner on a bed or stasis unit to be treated before trying to move them again
+#define AMAS_PRISONER_TREATMENT_WAIT (1 MINUTES)
+/// Stars for walking about in syndicate gear with nothing else to say it is a real operative: booked like contraband
+#define AMAS_THREAT_GEAR_ONLY_STARS 2
+/// Damage a janitor's kick does to a rat nest. Nests have 100 integrity.
+#define AMAS_RAT_NEST_DAMAGE 25
+/// How far into maintenance a janitor goes after a rat it sees, from where it stands
+#define AMAS_JANITOR_MAINT_REACH 4
+/// How long an officer has someone in view, face showing and another name on their ID, before the card stops passing as a permit
+#define AMAS_STOLEN_ID_NOTICE_TIME (45 SECONDS)

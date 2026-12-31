@@ -338,6 +338,10 @@
 
 /// Whether we are past taking this person alive
 /datum/amas_brain/security/proc/kill_on_sight(mob/living/person)
+	// Someone out of the fight gets cuffed and taken in, never shot. Boss Rush 145: a strike team fired on a wizard the
+	// medics had just brought back, still down on the floor.
+	if(amas_out_of_fight(person))
+		return FALSE
 	if(lethal_force)
 		return TRUE
 	var/datum/amas_wanted/entry = wanted_for(person)
@@ -628,6 +632,10 @@
 		return TRUE
 	return HAS_TRAIT(person, TRAIT_INCAPACITATED) || person.IsKnockdown() || person.IsParalyzed()
 
+/// Whether someone is out of the fight: down hard or dead, held in stasis, or cuffed
+/proc/amas_out_of_fight(mob/living/person)
+	return person.stat >= HARD_CRIT || HAS_TRAIT(person, TRAIT_STASIS) || amas_in_cuffs(person)
+
 /// The AMAS officer holding someone to cuff them or take them in, or null
 /proc/amas_custodian(mob/living/person)
 	var/mob/living/holder = person?.pulledby
@@ -902,6 +910,8 @@
 		if(ARREST_ESCORT)
 			if(target == suspect)
 				// Picking them back up after they got pulled away from us
+				if(!free_from_bed(worker, suspect))
+					return
 				worker.start_pulling(suspect)
 				target = cell_turf
 				return
@@ -1012,6 +1022,8 @@
 		return
 	stage = ARREST_ESCORT
 	target = cell_turf
+	if(!free_from_bed(worker, suspect))
+		return
 	if(worker.pulling != suspect)
 		worker.start_pulling(suspect)
 	if(worker.pulling == suspect && worker.grab_state == GRAB_AGGRESSIVE)
@@ -1020,6 +1032,26 @@
 	worker.say(officer.amas_line("arrest"), forced = "AMAS security")
 	officer.set_doing("Taking [suspect] to [timer ? timer.name : "the permanent brig"] ([officer.get_reason()])")
 	officer.status_radio("custody [REF(suspect)]", "[capitalize(amas_status_name(suspect, entry))] in custody in [amas_spoken_place(suspect)]. Bringing them to [timer ? timer.name : "the permanent brig"].", 2 MINUTES)
+
+/**
+ * A prisoner strapped to a bed or a stasis unit cannot be dragged off, and pulling at them pulls at the bed. We take them
+ * off it once they are well enough to move, and until then leave them where they are to be treated. Returns TRUE if they
+ * are free to move. Boss Rush 145: officers asked to take a wizard and a priest off Medbay stasis beds 43 times and
+ * never moved them.
+ */
+/datum/amas_task/arrest/proc/free_from_bed(mob/living/worker, mob/living/suspect)
+	var/atom/movable/bed = suspect.buckled
+	if(isnull(bed))
+		return TRUE
+	var/datum/amas_brain/security/officer = brain
+	if(suspect.stat >= SOFT_CRIT)
+		officer.log_activity("Left [suspect] in [get_area_name(suspect, TRUE)] to be treated. They are cuffed and going nowhere.")
+		officer.skip_until[REF(suspect)] = world.time + AMAS_PRISONER_TREATMENT_WAIT
+		officer.finish_task()
+		return FALSE
+	bed.unbuckle_mob(suspect, force = TRUE)
+	officer.log_activity("Took [suspect] off \the [bed].")
+	return TRUE
 
 /datum/amas_task/arrest/proc/jail(mob/living/worker)
 	var/datum/amas_brain/security/officer = brain
@@ -1215,6 +1247,7 @@
 			continue
 		if(!officer.may_weapon_check(person) || SSamas.stars_on(person) >= 2)
 			continue
+		SSamas.note_id_doubt(person)
 		var/obj/item/weapon = amas_illegal_weapon_on(person)
 		if(isnull(weapon))
 			continue

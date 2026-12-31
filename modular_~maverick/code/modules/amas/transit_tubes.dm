@@ -149,6 +149,12 @@
 
 /// The walk to a target found no path. Tries a tube trip before counting it as a failure.
 /datum/amas_brain/proc/path_failed(atom/target)
+	// No route our own ID opens: plan again, this time counting on the core to open doors for us (see amas_core_doors_planned)
+	if(!isnull(target) && core_doors_target != REF(target))
+		core_doors_target = REF(target)
+		stop_moving()
+		path_to(target)
+		return
 	if(request_route_door(target))
 		return
 	if(tube_trip)
