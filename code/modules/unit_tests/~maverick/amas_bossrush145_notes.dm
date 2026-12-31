@@ -216,3 +216,22 @@
 	TEST_ASSERT(!amas_medbeam_would_cross(tile(0, 3), tile(4, 3), null), "A beam clear of the other medbeam was seen as a crossing.")
 	TEST_ASSERT(!amas_medbeam_would_cross(healer, patient, beam), "A medbeam counted as crossing itself.")
 	beam.LoseTarget()
+
+/// The ERT commander leads with a Desert Eagle and a telescopic riot shield, and reloads from its own magazines
+/datum/unit_test/amas_br145/ert_commander_loadout
+
+/datum/unit_test/amas_br145/ert_commander_loadout/Run()
+	var/mob/living/carbon/human/member = SSamas.make_team_member(tile(0, 0), null, /datum/amas_brain/security/enforcer, AMAS_WAVE_ERT_LEAD)
+	allocated += member
+	var/datum/amas_brain/security/enforcer/commander = SSamas.brain_of(member)
+	commander.paused = TRUE
+	var/obj/item/gun/ballistic/automatic/pistol/deagle/deagle = commander.get_gun(TRUE)
+	TEST_ASSERT(istype(deagle), "The ERT commander drew [deagle || "nothing"] instead of the Desert Eagle.")
+	TEST_ASSERT_EQUAL(member.get_active_held_item(), deagle, "The Desert Eagle was not in the active hand.")
+	var/obj/item/shield/riot/tele/shield = member.get_inactive_held_item()
+	TEST_ASSERT(istype(shield), "The ERT commander did not raise the riot shield beside the pistol.")
+	TEST_ASSERT(HAS_TRAIT(shield, TRAIT_TRANSFORM_ACTIVE), "The riot shield was not opened out.")
+	deagle.magazine.stored_ammo.Cut()
+	QDEL_NULL(deagle.chambered)
+	TEST_ASSERT(commander.reload(deagle), "The ERT commander did not reload the Desert Eagle from its kit.")
+	TEST_ASSERT(deagle.can_shoot(), "The reloaded Desert Eagle could not fire.")

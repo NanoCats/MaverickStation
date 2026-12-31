@@ -103,10 +103,13 @@
 	if(!(gun in body.held_items))
 		if(!free_a_hand() || !body.put_in_hands(gun))
 			return null
-	// Rifles need the other hand free to fire
+	// Rifles need the other hand free to fire. A one-handed gun keeps a riot shield up in the other hand.
+	var/obj/item/shield/shield = gun.weapon_weight < WEAPON_HEAVY ? find_shield() : null
 	for(var/obj/item/held in body.held_items)
-		if(held != gun)
+		if(held != gun && held != shield)
 			stash(held)
+	if(shield)
+		raise_shield(shield)
 	var/gun_hand = body.get_held_index_of_item(gun)
 	if(gun_hand && body.active_hand_index != gun_hand)
 		body.swap_hand(gun_hand)
@@ -137,10 +140,26 @@
 		return gun
 	return fallback
 
+/// A riot shield we carry, or null
+/datum/amas_brain/security/enforcer/proc/find_shield()
+	var/obj/item/shield/shield = locate() in body.held_items
+	return shield || (locate(/obj/item/shield) in body.get_all_contents())
+
+/// Takes the shield in the free hand and opens it out if it folds
+/datum/amas_brain/security/enforcer/proc/raise_shield(obj/item/shield/shield)
+	if(!(shield in body.held_items) && !body.put_in_hands(shield))
+		return FALSE
+	if(istype(shield, /obj/item/shield/riot/tele) && !HAS_TRAIT(shield, TRAIT_TRANSFORM_ACTIVE))
+		shield.attack_self(body)
+	return TRUE
+
 /// Puts something we hold away in our kit, or drops it if there is no room
 /datum/amas_brain/security/enforcer/proc/stash(obj/item/held)
 	if(HAS_TRAIT(held, TRAIT_NODROP))
 		return
+	// A telescopic shield folds up to fit back in the bag
+	if(istype(held, /obj/item/shield/riot/tele) && HAS_TRAIT(held, TRAIT_TRANSFORM_ACTIVE))
+		held.attack_self(body)
 	var/mob/living/carbon/human/operative = body
 	for(var/obj/item/storage_item in list(operative.back, operative.belt))
 		if(storage_item.atom_storage?.attempt_insert(held, body, messages = FALSE))

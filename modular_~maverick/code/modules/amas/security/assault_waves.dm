@@ -192,6 +192,14 @@
 		/obj/item/ammo_box/magazine/c40sol_rifle/standard = 3,
 	)
 
-/// The red-alert commander now carries a modular laser. Retire the old rifle magazines.
+/**
+ * The red-alert commander leads with a Desert Eagle and a telescopic riot shield (Aeri, Boss Rush 145), with the modular
+ * laser kept in suit storage as the backup. The old rifle magazines stay retired.
+ */
 /datum/outfit/centcom/ert/commander/alert
-	backpack_contents = list(/obj/item/melee/baton/security/loaded = 1)
+	l_hand = /obj/item/gun/ballistic/automatic/pistol/deagle
+	backpack_contents = list(
+		/obj/item/melee/baton/security/loaded = 1,
+		/obj/item/ammo_box/magazine/m50 = 2,
+		/obj/item/shield/riot/tele = 1,
+	)
