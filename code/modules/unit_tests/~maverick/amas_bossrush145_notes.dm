@@ -255,3 +255,52 @@
 	officer.fight_back_at(attacker)
 	TEST_ASSERT(isgun(officer.body.get_active_held_item()), "An officer with a loaded gun fought up close with [officer.body.get_active_held_item() || "nothing"].")
 	TEST_ASSERT_NULL(officer.last_melee_reason, "An officer with a loaded gun still noted a reason to swing.")
+
+/// A janitor drags a dead spider to the disposal bin and puts it in (Aeri, Dec 31)
+/datum/unit_test/amas_br145/janitor_bins_dead_spider
+
+/datum/unit_test/amas_br145/janitor_bins_dead_spider/Run()
+	var/datum/amas_brain/janitor/janitor = amas_test_responder(tile(0, 0), /datum/job/janitor, /datum/amas_brain/janitor)
+	allocated += janitor.body
+	janitor.paused = TRUE
+	var/mob/living/basic/spider/giant/spider = allocate(/mob/living/basic/spider/giant, tile(1, 0))
+	spider.death()
+	TEST_ASSERT(amas_is_binnable_carcass(spider), "A dead giant spider was not counted as a carcass to bin.")
+	var/obj/machinery/disposal/bin/bin = allocate(/obj/machinery/disposal/bin, tile(4, 0))
+	bin.set_machine_stat(NONE)
+	var/datum/amas_task/bin_carcass/task = new(janitor)
+	task.target = spider
+	janitor.give_task(task)
+	task.do_job(janitor.body)
+	TEST_ASSERT_EQUAL(janitor.body.pulling, spider, "The janitor did not take hold of the dead spider.")
+	TEST_ASSERT_EQUAL(task.target, bin, "The janitor did not set off for the disposal bin.")
+	janitor.body.forceMove(tile(3, 0))
+	spider.forceMove(tile(2, 0))
+	janitor.body.start_pulling(spider)
+	task.do_job(janitor.body)
+	sleep(3 SECONDS)
+	TEST_ASSERT_EQUAL(spider.loc, bin, "The janitor did not put the dead spider in the disposal bin.")
+	janitor.end_task()
+
+/// A rat nest goes to the janitors, who break it up (Aeri, Dec 31)
+/datum/unit_test/amas_br145/janitor_breaks_rat_nest
+
+/datum/unit_test/amas_br145/janitor_breaks_rat_nest/Run()
+	var/obj/structure/mob_spawner/rats/nest = allocate(/obj/structure/mob_spawner/rats, tile(1, 0))
+	nest.spawned_mobs = nest.max_mobs // Nothing comes out during the test
+	var/datum/amas_brain/janitor/janitor = amas_test_responder(tile(0, 0), /datum/job/janitor, /datum/amas_brain/janitor)
+	allocated += janitor.body
+	janitor.paused = TRUE
+	TEST_ASSERT(SSamas.report_nest(janitor, nest), "A rat nest was not reported.")
+	var/datum/amas_task/clear_rat_nest/task = new(janitor)
+	TEST_ASSERT(nest in task.get_candidates(), "A janitor did not know of the reported rat nest.")
+	task.target = nest
+	janitor.give_task(task)
+	for(var/i in 1 to 6)
+		janitor.body.next_move = 0
+		task.do_job(janitor.body)
+		if(QDELETED(nest))
+			break
+	TEST_ASSERT(QDELETED(nest), "The janitor did not break up the rat nest.")
+	janitor.end_task()
+	SSamas.reported_nests.Cut()

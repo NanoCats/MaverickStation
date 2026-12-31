@@ -10870,6 +10870,7 @@
 #include "modular_~maverick\code\modules\amas\brains\engineering_tools.dm"
 #include "modular_~maverick\code\modules\amas\brains\generic.dm"
 #include "modular_~maverick\code\modules\amas\brains\janitor.dm"
+#include "modular_~maverick\code\modules\amas\brains\janitor_vermin.dm"
 #include "modular_~maverick\code\modules\amas\brains\medical.dm"
 #include "modular_~maverick\code\modules\amas\brains\medical_dispatch.dm"
 #include "modular_~maverick\code\modules\amas\brains\mining.dm"

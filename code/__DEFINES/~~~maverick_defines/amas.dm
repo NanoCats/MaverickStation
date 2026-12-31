@@ -1374,3 +1374,7 @@
 #define AMAS_THREAT_GEAR_ONLY_STARS 2
 /// A held item hitting this hard counts as a weapon out, backing up a threat sighting
 #define AMAS_THREAT_WEAPON_FORCE 15
+/// Damage a janitor's kick does to a rat nest. Nests have 100 integrity.
+#define AMAS_RAT_NEST_DAMAGE 25
+/// How far into maintenance a janitor goes after a rat it sees, from where it stands
+#define AMAS_JANITOR_MAINT_REACH 4

@@ -560,6 +560,13 @@
 	"nest_report_borg" = list(
 		"Security: creature nest in %place%. Work suspended pending removal.",
 	),
+	// A worker who found a rat nest, telling the janitors
+	"rat_nest_report" = list(
+		"Janitor, there's a rat nest in %place%.", "Got rats nesting in %place%. Can someone deal with it?",
+	),
+	"rat_nest_report_borg" = list(
+		"Janitorial: rat nest in %place%.",
+	),
 	"nest_cleared" = list(
 		"Nest in %place% is gone.", "Cleared the nest in %place%.",
 	),
