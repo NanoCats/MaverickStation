@@ -98,6 +98,7 @@
 	if(isnull(viewer))
 		return
 	alert_display?.show_to(viewer)
+	alert_notice_display?.show_to(viewer)
 	alert_music?.play_to(viewer)
 	// Someone who stopped being a ghost keeps the images ghosts were shown, so take the stars over people's heads away
 	if(!isobserver(new_mob))

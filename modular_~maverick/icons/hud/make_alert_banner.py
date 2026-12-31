@@ -11,6 +11,9 @@ States:
     box            the icon box, solid white (tinted to the kind's bright colour)
     icon_<name>    a dark 11x11 glyph that sits inside the box, drawn in its final colour
 
+It also makes alert_notice.dmi, the station notice panel: a 128x40 canvas with the panel (112x34, 3 rows down), its
+2 pixel coloured edge, the thin line under the heading, and the same box and icons at its top right.
+
 To add an icon, add an 11x11 grid to GLYPHS and run this again from anywhere: python3 make_alert_banner.py
 """
 import os
@@ -211,6 +214,52 @@ def glyph(rows):
 				im.putpixel((BOX_X + 1 + c, BOX_TOP + 1 + r), INK)
 	return im
 
+# The station notice panel: its own canvas, taller than the banner's, with the same box and icons at its top right
+NOTICE_H = 40
+NOTICE_TOP = 3
+NOTICE_PANEL_H = 34
+NOTICE_DIVIDER_ROW = 16
+
+def notice_states():
+	def blank_n():
+		return Image.new("RGBA", (W, NOTICE_H), (0, 0, 0, 0))
+	fill_im = blank_n()
+	edge = blank_n()
+	divider = blank_n()
+	for y in range(NOTICE_TOP, NOTICE_TOP + NOTICE_PANEL_H):
+		for x in range(BAR_W):
+			fill_im.putpixel((x, y), WHITE)
+		for x in range(2):
+			edge.putpixel((x, y), WHITE)
+	for x in range(6, BAR_W - 6):
+		divider.putpixel((x, NOTICE_DIVIDER_ROW), WHITE)
+	box_im = blank_n()
+	for x in range(BOX_X, BOX_X + BOX):
+		for y in range(NOTICE_TOP, NOTICE_TOP + BOX):
+			box_im.putpixel((x, y), WHITE)
+	states = [("panel_fill", fill_im), ("panel_edge", edge), ("panel_divider", divider), ("box", box_im)]
+	for name, rows in GLYPHS.items():
+		im = blank_n()
+		size = len(rows)
+		off = (BOX - size) // 2
+		for r, row in enumerate(rows):
+			for c, ch in enumerate(row):
+				if ch == "#":
+					im.putpixel((BOX_X + off + c, NOTICE_TOP + off + r), INK)
+		states.append(("icon_" + name, im))
+	return states
+
+def write_dmi(path, states, height):
+	sheet = Image.new("RGBA", (W * len(states), height), (0, 0, 0, 0))
+	description = ["# BEGIN DMI", "version = 4.0", "\twidth = %d" % W, "\theight = %d" % height]
+	for index, (name, image) in enumerate(states):
+		sheet.paste(image, (index * W, 0))
+		description += ['state = "%s"' % name, "\tdirs = 1", "\tframes = 1"]
+	description.append("# END DMI")
+	info = PngInfo()
+	info.add_text("Description", "\n".join(description) + "\n", zip=True)
+	sheet.save(path, "PNG", pnginfo=info, optimize=True)
+
 def main():
 	states = [("bar_fill", bar_fill()), ("bar_brackets", bar_brackets()), ("box", box())]
 	states += [("icon_" + name, glyph(rows)) for name, rows in GLYPHS.items()]
@@ -224,6 +273,9 @@ def main():
 	info.add_text("Description", "\n".join(description) + "\n", zip=True)
 	sheet.save(os.path.join(HERE, "alert_banner.dmi"), "PNG", pnginfo=info, optimize=True)
 	print("Wrote %d states." % len(states))
+	notice = notice_states()
+	write_dmi(os.path.join(HERE, "alert_notice.dmi"), notice, NOTICE_H)
+	print("Wrote %d notice states." % len(notice))
 
 if __name__ == "__main__":
 	main()
