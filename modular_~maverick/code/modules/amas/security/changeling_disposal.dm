@@ -253,7 +253,7 @@
 	if(worker.pulling == ling)
 		worker.stop_pulling()
 	brain.log_activity("Nothing to dispose of [ling] with: no working crematorium or gibber in reach.")
-	SSamas.security_radio(worker, "Changeling down in [get_area_name(ling, TRUE)]. No working crematorium or gibber in reach, it needs disposing of by hand.")
+	SSamas.security_radio(worker, "Changeling down in [amas_spoken_place(ling)]. No working crematorium or gibber in reach, it needs disposing of by hand.")
 	brain.skip_until[REF(ling)] = world.time + AMAS_CANCEL_SKIP_TIME
 	target = null
 

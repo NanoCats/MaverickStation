@@ -82,7 +82,7 @@
 		var/mob/living/person = incident.person_ref?.resolve()
 		var/place = get_area_name(incident.get_destination(), TRUE)
 		var/what = incident.kind == AMAS_INCIDENT_BODY ? "[person?.real_name]'s body" : person?.real_name
-		SSamas.dispatch_radio(responder.body, "I'll get [what] in [place].", RADIO_CHANNEL_MEDICAL)
+		SSamas.dispatch_radio(responder.body, "I'll get [what] in [amas_spoken_place(place)].", RADIO_CHANNEL_MEDICAL)
 		responder.log_activity("Took [incident.kind] call for [person?.real_name] in [place].")
 		incidents -= incident
 		qdel(incident)
@@ -131,9 +131,9 @@
 	if(medic)
 		medic.give_task(medic_call.make_task(medic))
 		medic.log_activity("Answered [speaker.real_name]'s call for a medic in [place].")
-		SSamas.dispatch_radio(medic.body, "[speaker_name], copy. On my way to [place].", reply_channel)
+		SSamas.dispatch_radio(medic.body, "[speaker_name], copy. On my way to [amas_spoken_place(place)].", reply_channel)
 	else
-		SSamas.dispatch_radio(listener.body, "[speaker_name], copy. Everyone's busy, hold tight in [place].", reply_channel)
+		SSamas.dispatch_radio(listener.body, "[speaker_name], copy. Everyone's busy, hold tight in [amas_spoken_place(place)].", reply_channel)
 		listener.log_activity("[speaker.real_name] called for a medic in [place], nobody free.")
 	qdel(medic_call)
 	return TRUE

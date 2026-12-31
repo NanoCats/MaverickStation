@@ -29,6 +29,8 @@
 	var/icon_name
 	/// The music that plays while it is up, by name (see music.dm), or null for none
 	var/music
+	/// Whether the bar's fill pulses red once a second while it is up. Null takes the kind's: only Endless pulses.
+	var/pulse
 	/// Its own colours, in place of the kind's: a list with "text", "bar" and, if it differs from the text, "trim" for the
 	/// brackets and the icon box. Null takes the kind's.
 	var/list/colours
@@ -41,6 +43,9 @@
 
 /datum/alert_banner/proc/get_icon_name()
 	return icon_name || alert_banner_kind_icon(kind)
+
+/datum/alert_banner/proc/pulses()
+	return isnull(pulse) ? alert_banner_kind_pulses(kind) : pulse
 
 /// The colours it shows in: a list of the text colour, the bar colour and the trim colour, for the brackets and the box
 /datum/alert_banner/proc/get_colours()
@@ -64,6 +69,10 @@
 			return list("#8fe6ff", "#3a4c5a")
 	return list("#ffe81a", "#4a4a10")
 
+/// Whether a kind's bar pulses by default. Only Endless does: the escalation the player has to notice.
+/proc/alert_banner_kind_pulses(kind)
+	return kind == ALERT_BANNER_ENDLESS
+
 /// The icon a kind shows when the banner does not pick its own
 /proc/alert_banner_kind_icon(kind)
 	switch(kind)
@@ -85,9 +94,10 @@
  * * duration - how long until it takes itself down, in deciseconds. A green banner without one stays ALERT_BANNER_SURVIVED_TIME.
  * * colours - its own colours, as list("text" = "#d8b8ff", "bar" = "#1c3a9c"), with "trim" for the brackets and box
  *   if they differ from the text. Null for the kind's.
+ * * pulse - TRUE or FALSE for whether the bar's fill pulses red once a second, or null for the kind's (only Endless)
  */
-/proc/show_alert_banner(id, text, kind = ALERT_BANNER_ASSAULT, icon_name, music, countdown, duration, list/colours)
-	return SSamas.show_alert_banner(id, text, kind, icon_name, music, countdown, duration, colours)
+/proc/show_alert_banner(id, text, kind = ALERT_BANNER_ASSAULT, icon_name, music, countdown, duration, list/colours, pulse)
+	return SSamas.show_alert_banner(id, text, kind, icon_name, music, countdown, duration, colours, pulse)
 
 /// Takes a banner down by its id
 /proc/clear_alert_banner(id)
@@ -99,7 +109,7 @@
 	/// What everyone sees: the screen objects and the banner on them
 	var/datum/alert_banner_display/alert_display
 
-/datum/controller/subsystem/amas/proc/show_alert_banner(id, text, kind = ALERT_BANNER_ASSAULT, icon_name, music, countdown, duration, list/colours)
+/datum/controller/subsystem/amas/proc/show_alert_banner(id, text, kind = ALERT_BANNER_ASSAULT, icon_name, music, countdown, duration, list/colours, pulse)
 	if(!id || !text)
 		CRASH("An alert banner needs an id and some words.")
 	if(!alert_banner_kind_rank(kind))
@@ -114,6 +124,7 @@
 	banner.icon_name = icon_name
 	banner.music = music
 	banner.colours = colours
+	banner.pulse = pulse
 	banner.countdown_end = countdown ? world.time + countdown : 0
 	banner.raised_at = world.time
 	if(!duration && kind == ALERT_BANNER_SURVIVED)
@@ -169,6 +180,10 @@
 	/// "closed", "opening", "open" or "closing"
 	var/state = "closed"
 	var/atom/movable/screen/alert_banner/bar/bar
+	/// The brackets, over the bar and the glow, so a pulse never dims them
+	var/atom/movable/screen/alert_banner/frame/frame
+	/// The brighter fill that fades in and out over the bar for a pulsing banner. Only clients that allow flashing see it.
+	var/atom/movable/screen/alert_banner/glow/glow
 	var/atom/movable/screen/alert_banner/box/box
 	var/atom/movable/screen/alert_banner/words/words
 	var/atom/movable/screen/alert_banner/words/timer
@@ -182,10 +197,14 @@
 	var/countdown_timer
 	/// The words, kind and icon on screen now, to tell a real change from a refresh
 	var/shown_signature
+	/// Whether the glow is pulsing now
+	var/pulsing = FALSE
 
 /datum/alert_banner_display/New()
 	. = ..()
 	bar = new
+	frame = new
+	glow = new
 	box = new
 	words = new
 	timer = new
@@ -195,6 +214,8 @@
 /datum/alert_banner_display/Destroy()
 	hide_from_everyone()
 	QDEL_NULL(bar)
+	QDEL_NULL(frame)
+	QDEL_NULL(glow)
 	QDEL_NULL(box)
 	QDEL_NULL(words)
 	QDEL_NULL(timer)
@@ -202,7 +223,11 @@
 
 /// Every screen object of the banner
 /datum/alert_banner_display/proc/parts()
-	return list(bar, box, words, timer)
+	return list(bar, frame, box, words, timer)
+
+/// Whether a client sees the pulse. Players with the darkened flashes accessibility setting get a steady bar.
+/proc/alert_banner_allows_pulse(client/viewer)
+	return !viewer?.prefs?.read_preference(/datum/preference/toggle/darkened_flash)
 
 /// Whether this client has the banner on screen
 /datum/alert_banner_display/proc/is_shown_to(client/viewer)
@@ -211,18 +236,25 @@
 /datum/alert_banner_display/proc/show_to(client/viewer)
 	if(state != "closed" && viewer)
 		viewer.screen |= parts()
+		if(pulsing && alert_banner_allows_pulse(viewer))
+			viewer.screen |= glow
 
 /datum/alert_banner_display/proc/hide_from_everyone()
-	var/list/all_parts = parts()
+	var/list/all_parts = parts() + glow
 	for(var/client/viewer as anything in GLOB.clients)
 		viewer.screen -= all_parts
 
 /// Puts this banner on screen: opens it, swaps to it, or closes the one up when given nothing
 /datum/alert_banner_display/proc/show(datum/alert_banner/banner)
 	if(banner == current && state != "closing")
-		// Same banner: change the words in place if they changed, without opening it again
+		// Same banner: change the words in place if they changed, without opening it again. A pulse that should go on
+		// carries on without a restart.
 		if(banner && state == "open" && shown_signature != signature_of(banner))
 			fill(banner)
+			if(banner.pulses())
+				start_pulse()
+			else
+				stop_pulse()
 		return
 	waiting = banner
 	switch(state)
@@ -234,13 +266,17 @@
 			close()
 
 /datum/alert_banner_display/proc/signature_of(datum/alert_banner/banner)
-	return "[banner.kind]|[banner.get_icon_name()]|[banner.text]|[banner.countdown_end]|[jointext(banner.get_colours(), ",")]"
+	return "[banner.kind]|[banner.get_icon_name()]|[banner.text]|[banner.countdown_end]|[jointext(banner.get_colours(), ",")]|[banner.pulses()]"
 
 /// Colours the parts, sets the icon and the words for a banner
 /datum/alert_banner_display/proc/fill(datum/alert_banner/banner)
 	shown_signature = signature_of(banner)
 	var/list/colours = banner.get_colours()
-	bar.paint(colours[3], colours[2])
+	// A pulsing bar rests at a darker shade of its fill, and the glow brings it up to a stronger one
+	var/list/fill_rgb = rgb2num(colours[2])
+	bar.paint(banner.pulses() ? rgb(fill_rgb[1] * 0.3, fill_rgb[2] * 0.3, fill_rgb[3] * 0.3) : colours[2])
+	glow.color = rgb(min(255, fill_rgb[1] * 1.3), min(255, fill_rgb[2] * 1.3), min(255, fill_rgb[3] * 1.3))
+	frame.color = colours[3]
 	box.paint(colours[3], banner.get_icon_name())
 	var/timed = banner.countdown_end > 0
 	words.maptext_width = (timed ? ALERT_BANNER_BAR_WIDTH - 40 : ALERT_BANNER_BAR_WIDTH - 8)
@@ -271,6 +307,8 @@
 	box.alpha = 0
 	bar.alpha = 0
 	bar.transform = bar.shut_matrix()
+	frame.alpha = 0
+	frame.transform = bar.shut_matrix()
 	words.alpha = 0
 	timer.alpha = 0
 	var/list/all_parts = parts()
@@ -282,6 +320,7 @@
 
 /datum/alert_banner_display/proc/open_bar()
 	animate(bar, alpha = 255, transform = matrix(), time = ALERT_BANNER_OPEN_TIME, easing = CUBIC_EASING | EASE_OUT)
+	animate(frame, alpha = 255, transform = matrix(), time = ALERT_BANNER_OPEN_TIME, easing = CUBIC_EASING | EASE_OUT)
 	step_timer = addtimer(CALLBACK(src, PROC_REF(open_words)), ALERT_BANNER_OPEN_TIME, TIMER_STOPPABLE)
 
 /datum/alert_banner_display/proc/open_words()
@@ -291,6 +330,8 @@
 	animate(timer, alpha = 255, time = ALERT_BANNER_TEXT_FADE)
 	if(!scroll_timer)
 		scroll_timer = addtimer(CALLBACK(src, PROC_REF(scroll)), ALERT_BANNER_SCROLL_DELAY, TIMER_STOPPABLE | TIMER_LOOP)
+	if(current?.pulses())
+		start_pulse()
 	// Something else may have wanted the screen while we opened
 	if(waiting)
 		close()
@@ -300,6 +341,7 @@
 	if(state == "closed" || state == "closing")
 		return
 	state = "closing"
+	stop_pulse()
 	deltimer(step_timer)
 	animate(words, alpha = 0, time = ALERT_BANNER_TEXT_FADE)
 	animate(timer, alpha = 0, time = ALERT_BANNER_TEXT_FADE)
@@ -307,6 +349,8 @@
 
 /datum/alert_banner_display/proc/close_bar()
 	animate(bar, transform = bar.shut_matrix(), time = ALERT_BANNER_OPEN_TIME, easing = CUBIC_EASING | EASE_IN)
+	animate(alpha = 0, time = 0)
+	animate(frame, transform = bar.shut_matrix(), time = ALERT_BANNER_OPEN_TIME, easing = CUBIC_EASING | EASE_IN)
 	animate(alpha = 0, time = 0)
 	step_timer = addtimer(CALLBACK(src, PROC_REF(close_box)), ALERT_BANNER_OPEN_TIME, TIMER_STOPPABLE)
 
@@ -321,11 +365,37 @@
 	deltimer(countdown_timer)
 	countdown_timer = null
 	state = "closed"
+	stop_pulse()
 	current = null
 	shown_signature = null
 	hide_from_everyone()
 	if(waiting)
 		open_waiting()
+
+/**
+ * Starts the bar pulsing: the glow fades up over half a second and back down over the next, for as long as the banner
+ * stays up. Only the fill pulses. The brackets, box, icon, words and timer keep their brightness. Calling it again while
+ * it pulses changes nothing, so a timer tick or a refresh never restarts it.
+ */
+/datum/alert_banner_display/proc/start_pulse()
+	if(pulsing)
+		return
+	pulsing = TRUE
+	glow.alpha = 0
+	for(var/client/viewer as anything in GLOB.clients)
+		if(alert_banner_allows_pulse(viewer))
+			viewer.screen |= glow
+	animate(glow, alpha = ALERT_BANNER_PULSE_ALPHA, time = ALERT_BANNER_PULSE_TIME / 2, loop = -1, easing = SINE_EASING)
+	animate(alpha = 0, time = ALERT_BANNER_PULSE_TIME / 2, easing = SINE_EASING)
+
+/// Stops the pulse at once and takes the glow off every screen
+/datum/alert_banner_display/proc/stop_pulse()
+	if(!pulsing)
+		return
+	pulsing = FALSE
+	animate(glow, alpha = 0, time = 0)
+	for(var/client/viewer as anything in GLOB.clients)
+		viewer.screen -= glow
 
 /// Moves the words on by one letter, like a ticker
 /datum/alert_banner_display/proc/scroll()
@@ -362,6 +432,7 @@
 /// The dark bar with bright brackets at its corners. It opens from its right edge, out of the icon box.
 /atom/movable/screen/alert_banner/bar
 	icon_state = "bar_fill"
+	layer = 1
 
 /// Squeezed into the bar's right edge, which is where it opens from and shuts to
 /atom/movable/screen/alert_banner/bar/proc/shut_matrix()
@@ -369,17 +440,25 @@
 	var/centre = ALERT_BANNER_ICON_WIDTH / 2
 	return matrix(squeeze, 0, (ALERT_BANNER_BAR_WIDTH - centre) * (1 - squeeze), 0, 1, 0)
 
-/atom/movable/screen/alert_banner/bar/proc/paint(trim, fill)
+/atom/movable/screen/alert_banner/bar/proc/paint(fill)
 	// A little see-through, like Payday's
 	color = "[fill]e6"
-	cut_overlays()
-	var/mutable_appearance/brackets = mutable_appearance(icon, "bar_brackets", appearance_flags = RESET_COLOR)
-	brackets.color = trim
-	add_overlay(brackets)
+
+/// The pulse: the bar's shape in a stronger shade of its fill, fading in and out over it
+/atom/movable/screen/alert_banner/glow
+	icon_state = "bar_fill"
+	alpha = 0
+	layer = 1.1
+
+/// The four corner brackets, over the bar and the glow
+/atom/movable/screen/alert_banner/frame
+	icon_state = "bar_brackets"
+	layer = 1.2
 
 /// The bright square to the right of the bar, with the banner's icon in it
 /atom/movable/screen/alert_banner/box
 	icon_state = "box"
+	layer = 1.2
 
 /atom/movable/screen/alert_banner/box/proc/paint(trim, icon_name)
 	color = trim
@@ -390,8 +469,11 @@
 
 /// Words on the bar: the scrolling text, or the countdown's timer
 /atom/movable/screen/alert_banner/words
+	layer = 1.3
 	maptext_x = 4
-	maptext_y = ALERT_BANNER_BAR_Y + 7
+	// Grand9K's capitals are 7 pixels tall and start 3 pixels below the top of the maptext box, so this puts them in
+	// the middle of the 22 pixel bar: 8 pixels clear above, 7 below.
+	maptext_y = ALERT_BANNER_BAR_Y + 5
 	maptext_width = ALERT_BANNER_BAR_WIDTH - 8
 	maptext_height = 12
 	/// The colour the words are written in

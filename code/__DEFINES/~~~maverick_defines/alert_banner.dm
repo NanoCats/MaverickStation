@@ -24,12 +24,16 @@
 #define ALERT_BANNER_TEXT_FADE (0.15 SECONDS)
 /// The whole closing animation, after which the next banner may open
 #define ALERT_BANNER_CLOSE_TIME (ALERT_BANNER_TEXT_FADE + ALERT_BANNER_OPEN_TIME + ALERT_BANNER_BOX_TIME)
+/// One pulse of an Endless banner's fill: brighter over the first half, darker over the second
+#define ALERT_BANNER_PULSE_TIME (1 SECONDS)
+/// How far the glow fades in at the top of a pulse, out of 255
+#define ALERT_BANNER_PULSE_ALPHA 230
 /// How often the scrolling words move on by one letter
 #define ALERT_BANNER_SCROLL_DELAY (0.12 SECONDS)
 
 /// Where the banner sits: tucked into the top right corner, with the bar's top edge 3 pixels under the wanted stars and
 /// the icon box 1 pixel in from the right edge. The icon is ALERT_BANNER_ICON_WIDTH pixels wide.
-#define ALERT_BANNER_SCREEN_LOC "EAST-3:1,NORTH-1:17"
+#define ALERT_BANNER_SCREEN_LOC "EAST-3,NORTH-1:17"
 /// The width of the banner's icon canvas, in pixels
 #define ALERT_BANNER_ICON_WIDTH 128
 /// The bar's width and height in pixels, and where its bottom edge sits on the canvas
