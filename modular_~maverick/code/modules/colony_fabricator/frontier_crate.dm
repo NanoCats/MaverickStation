@@ -14,9 +14,3 @@
 	icon = 'modular_~maverick/icons/obj/storage/frontier_crate.dmi'
 	icon_state = "frontier_crate"
 	base_icon_state = "frontier_crate"
-
-/datum/supply_pack/engineering/colony_starter
-	crate_type = /obj/structure/closet/crate/frontier
-
-/datum/supply_pack/service/frontier_kitchen
-	crate_type = /obj/structure/closet/crate/frontier
