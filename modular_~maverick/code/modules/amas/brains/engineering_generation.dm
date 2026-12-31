@@ -43,6 +43,10 @@
 #define AMAS_SOLAR_MAP_EDGE 10
 /// The most units out building generation at once, so the rest of engineering keeps up with repairs
 #define AMAS_POWER_CREW_MAX 3
+/// How long a unit on power work may go without getting anywhere before it stops counting toward that limit
+#define AMAS_POWER_IDLE_HOLD (3 MINUTES)
+/// A delivered crate nobody has unpacked for this long no longer holds up engineering's orders for power work
+#define AMAS_POWER_STALE_ORDER (15 MINUTES)
 /// Engineering orders a crate of a sheet from cargo during a recovery once the silo holds less than this many
 #define AMAS_POWER_ORDER_BELOW 60
 
@@ -264,14 +268,14 @@
 	if(!SSamas.core_online() || !SSamas.ai_core?.is_operational)
 		note_power_order_blocker("the AMAS core is offline or unpowered")
 		return FALSE
-	if(SSamas.awaiting_delivery(DEPARTMENT_ENGINEERING) || SSamas.order_proposals[DEPARTMENT_ENGINEERING])
+	if(SSamas.awaiting_delivery(DEPARTMENT_ENGINEERING, AMAS_POWER_STALE_ORDER) || SSamas.order_proposals[DEPARTMENT_ENGINEERING])
 		note_power_order_blocker("engineering is waiting on an earlier order")
 		return FALSE
 	for(var/obj/machinery/modular_computer/console as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/modular_computer))
 		if(!is_station_level(console.z) || !istype(get_area(console), /area/station))
 			continue
 		var/datum/computer_file/program/department_order/program = amas_order_program(console)
-		if(program?.amas_core_order(pack_type))
+		if(program?.amas_core_order(pack_type, AMAS_POWER_STALE_ORDER))
 			var/datum/supply_pack/pack = SSshuttle.supply_packs[pack_type]
 			power_orders[pack.name] += 1
 			power_order_blocker = null
@@ -636,13 +640,21 @@
 /datum/amas_task/array_trip/pick_target()
 	if(!SSamas.power_recovery)
 		return FALSE
+	// A unit that has got nowhere for a few minutes, hurt or lost on its way, does not hold a place or a site
 	var/crew_out = 0
+	var/list/claimed = list()
 	for(var/datum/amas_brain/other as anything in SSamas.all_brains())
-		if(other != brain && istype(other.current_task, /datum/amas_task/array_trip))
-			crew_out++
+		if(other == brain || !istype(other.current_task, /datum/amas_task/array_trip))
+			continue
+		if(world.time - max(other.last_progress_at, other.task_started_at) > AMAS_POWER_IDLE_HOLD)
+			continue
+		crew_out++
+		if(istype(other.current_task, type))
+			var/key = other.current_task.claim_key()
+			if(!isnull(key))
+				claimed[key] = TRUE
 	if(crew_out >= AMAS_POWER_CREW_MAX)
 		return FALSE
-	var/list/claimed = SSamas.claimed_targets(type, brain)
 	var/list/by_distance = list()
 	for(var/obj/machinery/power/site as anything in get_sites(brain.body.z))
 		by_distance[site] = get_dist(brain.body, site)
@@ -655,12 +667,22 @@
 			continue
 		site_ref = WEAKREF(site)
 		var/list/found = next_work(site, get_turf(brain.body))
-		if(isnull(found) || !plan_trip(found[1], found[2]))
+		var/miss
+		if(isnull(found))
+			miss = "nowhere left to build"
+		else if(!plan_trip(found[1], found[2]))
+			miss = "no way out to the work"
+		if(miss)
 			site_ref = null
 			SSamas.solar_search_at[search_key] = world.time + AMAS_SOLAR_SEARCH_WAIT
+			SSamas.power_search_misses["[name]: [miss]"] += 1
 			continue
 		return TRUE
 	return FALSE
+
+/datum/controller/subsystem/amas
+	/// Why power jobs found no work at a site this round, with counts, for the logs and the soak
+	var/list/power_search_misses = list()
 
 /// Plans the walk from inside the station out to the tile beside the first piece of work
 /datum/amas_task/array_trip/proc/plan_trip(atom/piece, turf/stand)
@@ -1118,3 +1140,5 @@
 #undef AMAS_SOLAR_BUILD_RANGE
 #undef AMAS_SOLAR_MAP_EDGE
 #undef AMAS_POWER_CREW_MAX
+#undef AMAS_POWER_IDLE_HOLD
+#undef AMAS_POWER_STALE_ORDER

@@ -186,6 +186,11 @@
 		blocker_parts += "[reason] ([SSamas.power_order_blockers[reason]]x)"
 	if(length(blocker_parts))
 		report_lines += "Orders that could not go out: [jointext(blocker_parts, "; ")]"
+	var/list/miss_parts = list()
+	for(var/miss in SSamas.power_search_misses)
+		miss_parts += "[miss] ([SSamas.power_search_misses[miss]]x)"
+	if(length(miss_parts))
+		report_lines += "Sites where power jobs found no work: [jointext(miss_parts, "; ")]"
 	if(at_delam)
 		report_lines += "At the blast: [at_delam.describe()]"
 	report_lines += "At the end: [at_end.describe()]"
