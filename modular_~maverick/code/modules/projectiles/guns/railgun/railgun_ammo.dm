@@ -16,7 +16,7 @@
 
 /obj/item/ammo_casing/railgun_slug
 	name = "20mm ferro-slug"
-	desc = "A single 20mm tungsten-cored ferro-slug, shaped to ride the rails of a FLUX railgun."
+	desc = "A single 20mm tungsten-cored ferro-slug, proprietary to the FLUX railgun system."
 	icon = RAILGUN_AMMO_ICON
 	icon_state = "railgun_slug"
 	caliber = CALIBER_RAILGUN
@@ -33,7 +33,7 @@
 
 /obj/item/ammo_box/magazine/railgun
 	name = "FLUX Linear cartridge"
-	desc = "The FLUX Linear's power cartridge: a battery and a very expensive casket for one 20mm ferro-slug. Firing spends the slug and the charge together, so every shot is a fresh cartridge. An ammo bench refills it."
+	desc = "A combination power cell and single shot ferro magnetic slug magazine for the FLUX railgun system"
 	icon = RAILGUN_AMMO_ICON
 	icon_state = "railgun_mag"
 	w_class = WEIGHT_CLASS_TINY
@@ -49,6 +49,7 @@
 	desc = "A small box of 20mm tungsten-cored ferro-slugs for FLUX cartridges."
 	icon = RAILGUN_AMMO_ICON
 	icon_state = "railgun_slug_box"
+	multiple_sprites = AMMO_BOX_FULL_EMPTY
 	w_class = WEIGHT_CLASS_SMALL
 	ammo_type = /obj/item/ammo_casing/railgun_slug
 	caliber = CALIBER_RAILGUN
