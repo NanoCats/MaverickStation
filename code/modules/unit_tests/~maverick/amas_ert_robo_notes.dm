@@ -66,7 +66,7 @@
 	allocated += unit.body
 	unit.paused = TRUE
 	unit.body.become_husk(BURN)
-	TEST_ASSERT(!HAS_TRAIT(unit.body, TRAIT_HUSK), "An AMAS unit was husked.")
+	TEST_ASSERT(!HAS_TRAIT(unit.body, TRAIT_HUSK), "An AMAS unit was husked by burns.")
 	var/datum/techweb_node/cybernetics = SSresearch.techweb_nodes[/datum/techweb_node/cybernetics]
 	TEST_ASSERT(cybernetics && (/datum/design/advanced_head in cybernetics.unlocked_designs), "The advanced cyborg head cannot be printed.")
 	TEST_ASSERT(/datum/design/advanced_chest in cybernetics.unlocked_designs, "The advanced cyborg torso cannot be printed.")
