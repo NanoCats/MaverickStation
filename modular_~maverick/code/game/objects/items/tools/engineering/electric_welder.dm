@@ -8,7 +8,7 @@
 	icon_state = "elwelder"
 	post_init_icon_state = "elwelder"
 	greyscale_config = /datum/greyscale_config/elwelder
-	greyscale_colors = "#F2C12E#3A3A3A"
+	greyscale_colors = "#F2C12E#3A3A3A#45B6FE"
 	flags_1 = parent_type::flags_1 | IS_PLAYER_COLORABLE_1 | NO_NEW_GAGS_PREVIEW_1
 	toolspeed = 0.5
 	has_cell_overlays = FALSE
