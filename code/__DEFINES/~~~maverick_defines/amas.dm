@@ -1208,6 +1208,10 @@
 #define AMAS_PVE_WIREPRIEST_PLANT_COOLDOWN (10 SECONDS)
 /// Same cooldown as the Call Flesh Reinforcements power
 #define AMAS_PVE_WIREPRIEST_CALL_COOLDOWN (2 MINUTES)
+/// A live fleshmind creature this close to a wireweed tile keeps engineers off it. Further off, the cutting goes on and security deals with it.
+#define AMAS_WIREWEED_CREATURE_RANGE 3
+/// What a wireweed tile deep in the growth costs over one at the edge, in tiles of walking, when an engineer picks what to cut
+#define AMAS_WIREWEED_DEEP_COST 6
 
 /// How many times a call an officer could not reach is passed to the next officer
 #define AMAS_RESPOND_HANDOFFS 2
