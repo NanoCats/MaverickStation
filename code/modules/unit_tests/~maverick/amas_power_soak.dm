@@ -38,6 +38,8 @@
 	/// How many panels have each glass tier, as "tier" = count
 	var/list/tiers = list()
 	var/turbines = 0
+	/// Emergency generators running
+	var/generators = 0
 	/// Grid SMES charge as a share of their capacity, from 0 to 1
 	var/smes_share = 0
 	var/apcs_on_mains = 0
@@ -67,6 +69,9 @@
 			continue
 		turbines++
 		capacity += turbine.regular_power_production
+	for(var/obj/machinery/power/port_gen/generator as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/port_gen))
+		if(is_station_level(generator.z) && generator.active)
+			generators++
 	var/charge = 0
 	var/most = 0
 	for(var/obj/machinery/power/smes/smes as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/smes))
@@ -87,7 +92,7 @@
 	var/list/tier_parts = list()
 	for(var/tier in tiers)
 		tier_parts += "[tiers[tier]]x tier [tier]"
-	return "making [display_power(generation)] against [display_power(demand)] drawn, [apcs_on_mains] of [apcs_total] rooms on mains, grid SMES [round(smes_share * 100)]%. Capacity [display_power(capacity)], [panels] panels ([jointext(tier_parts, ", ")]), [turbines] turbines. Engineers read [display_power(SSamas.station_generation)] on average[SSamas.power_recovery ? ", building generation: [SSamas.power_recovery_reason]" : ""]"
+	return "making [display_power(generation)] against [display_power(demand)] drawn, [apcs_on_mains] of [apcs_total] rooms on mains, grid SMES [round(smes_share * 100)]%. Capacity [display_power(capacity)], [panels] panels ([jointext(tier_parts, ", ")]), [turbines] turbines, [generators] emergency generators running. Engineers read [display_power(SSamas.station_generation)] on average[SSamas.power_recovery ? ", building generation: [SSamas.power_recovery_reason]" : ""]"
 
 /// Whether the station's generators cover what its rooms draw
 /datum/amas_power_sample/proc/covered()

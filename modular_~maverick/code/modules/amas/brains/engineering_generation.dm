@@ -49,6 +49,10 @@
 #define AMAS_POWER_STALE_ORDER (15 MINUTES)
 /// How long a run of cable engineers lay to tie stray generation into the grid can be
 #define AMAS_GRID_TIE_MAX 60
+/// Engineers fill an emergency generator to this many sheets, top it up below the low mark, and run it at the safe level
+#define AMAS_PACMAN_FUEL_LOAD 20
+#define AMAS_PACMAN_LOW_FUEL 5
+#define AMAS_PACMAN_SAFE_LEVEL 3
 /// Engineering orders a crate of a sheet from cargo during a recovery once the silo holds less than this many
 #define AMAS_POWER_ORDER_BELOW 60
 
@@ -1136,6 +1140,69 @@
 	log_game("AMAS: [brain.body.real_name] built [finished_pieces] pieces of a wind farm at [describe_site()].")
 
 /**
+ * Emergency power while the rest is rebuilt: the station's P.A.C.M.A.N. generators, where they stand wired into the
+ * grid. An engineer fuels one from the ore silo, at a sheet of plasma (or uranium, for the high-output board) a sheet,
+ * sets it to a level it runs at without overheating, and starts it. Once engineering stands down, the generators it
+ * started are switched off again so the fuel is not burned for nothing.
+ */
+/datum/amas_task/run_pacman
+	name = "Starting an emergency generator"
+	work_time = 3 SECONDS
+
+/datum/controller/subsystem/amas
+	/// The generators engineering started for power work this round, by REF, so it switches off only its own
+	var/list/power_generators_started = list()
+
+/// What one sheet of a generator's fuel costs from the silo
+/proc/amas_pacman_sheet_cost(obj/machinery/power/port_gen/pacman/generator)
+	if(ispath(generator.sheet_path, /obj/item/stack/sheet/mineral/uranium))
+		return list(/datum/material/uranium = SHEET_MATERIAL_AMOUNT)
+	return list(/datum/material/plasma = SHEET_MATERIAL_AMOUNT)
+
+/datum/amas_task/run_pacman/get_candidates()
+	return SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/port_gen/pacman)
+
+/datum/amas_task/run_pacman/needs_job(obj/machinery/power/port_gen/pacman/generator)
+	if(!is_station_level(generator.z) || !istype(get_area(generator), /area/station) || (generator.machine_stat & BROKEN) || generator.panel_open)
+		return FALSE
+	// Switch off what engineering started, once it stands down
+	if(!SSamas.power_recovery)
+		return generator.active && SSamas.power_generators_started[REF(generator)]
+	if(!generator.anchored || !amas_net_serves_rooms(generator.powernet, list()))
+		return FALSE
+	var/can_refuel = generator.sheets < AMAS_PACMAN_FUEL_LOAD && amas_power_silo_affords(amas_pacman_sheet_cost(generator))
+	// A running generator is topped up when it runs low; one standing idle is started on what it holds, or on fuel
+	if(generator.active)
+		return generator.sheets < AMAS_PACMAN_LOW_FUEL && can_refuel
+	return generator.sheets >= 1 || can_refuel
+
+/datum/amas_task/run_pacman/do_job(mob/living/worker)
+	var/obj/machinery/power/port_gen/pacman/generator = target
+	var/key = REF(generator)
+	if(!SSamas.power_recovery)
+		if(generator.active)
+			generator.TogglePower()
+		SSamas.power_generators_started -= key
+		worker.visible_message(span_notice("[worker] switches [generator] off."))
+		log_game("AMAS: [worker.real_name] switched off [generator] at [AREACOORD(generator)] after power recovery.")
+		return
+	var/loaded = 0
+	var/list/sheet_cost = amas_pacman_sheet_cost(generator)
+	while(generator.sheets < AMAS_PACMAN_FUEL_LOAD && amas_power_silo_affords(sheet_cost) && amas_silo_pay(sheet_cost, "fuel for [generator.name]", worker))
+		generator.sheets++
+		loaded++
+	// Level three runs without the heat climbing toward a meltdown, as anyone who has watched one would set it
+	generator.power_output = AMAS_PACMAN_SAFE_LEVEL
+	if(!generator.active)
+		generator.TogglePower()
+	if(generator.active)
+		SSamas.power_generators_started[key] = TRUE
+	worker.visible_message(span_notice("[worker] [loaded ? "loads [loaded] sheet\s of fuel into [generator] and " : ""][generator.active ? "starts it up" : "tries to start it"]."))
+	playsound(generator, 'sound/machines/click.ogg', 40, TRUE)
+	brain.log_activity("[generator.active ? "Started" : "Could not start"] the emergency generator at [get_area_name(generator, TRUE)] with [loaded] sheet\s of fuel from the silo.")
+	log_game("AMAS: [worker.real_name] fuelled [generator] with [loaded] sheets and set it to level [generator.power_output] at [AREACOORD(generator)] (active [generator.active]).")
+
+/**
  * Ties generation that feeds no rooms straight into the grid: a solar array or wind farm whose cable reaches no APC and
  * no grid SMES gets a run of cable out to the nearest net that does, as Moonstation's outer turbine farms need. New
  * generation needs no SMES of its own; on the grid, it feeds the rooms directly. Laid the same way as wiring up an
@@ -1247,3 +1314,6 @@
 #undef AMAS_POWER_IDLE_HOLD
 #undef AMAS_POWER_STALE_ORDER
 #undef AMAS_GRID_TIE_MAX
+#undef AMAS_PACMAN_FUEL_LOAD
+#undef AMAS_PACMAN_LOW_FUEL
+#undef AMAS_PACMAN_SAFE_LEVEL
