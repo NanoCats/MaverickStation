@@ -681,3 +681,9 @@ Next: leadership's other notes (voidwalker hunting, bomb cleanup, atmos refill) 
 - Heads of staff pass in their own department (tested in `heads_own_department`).
 - Delta soak 21, nests on: 5 nests cleared, 3 spiders all round, no officer lost, 1 of 28 stuck (an escort jam at the Labor Shuttle Dock, freed itself).
 - CI on the playtest base: every map fails one runtime, the `items/_item` map icon in `icons/map_icons/` is out of date. It is not from this branch.
+
+## amas-suits-routes (Dec 31, PR 210)
+- Built-in MODsuits fold unless a module or hazard needs them: `manage_built_in_suit` in `amas/built_in_suits.dm`, run from `think()` and on each move. Parts overslot the unit's own clothes now.
+- Own-access routes: `amas_core_doors_planned` in `amas/pathing.dm`. JPS plans are strict. `path_failed` replans once with core doors allowed for that target.
+- MULEbot drop squares ignore border objects not on the beacon's edge (Meta engineering).
+- Meta soak 22: no stuck science unit. One miner was stuck 18 minutes failing to reach the docked mining shuttle (NMC Phoenix) through the Mining Dock cycling airlock. That is not fixed yet.
