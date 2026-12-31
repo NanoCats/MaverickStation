@@ -10758,6 +10758,7 @@
 #include "modular_~maverick\code\datums\looping_sounds\weather.dm"
 #include "modular_~maverick\code\datums\quirks\no_hemophages.dm"
 #include "modular_~maverick\code\datums\quirks\seamless_heels_old_shoes.dm"
+#include "modular_~maverick\code\game\area\areas.dm"
 #include "modular_~maverick\code\game\objects\items\cigarette_fueltank.dm"
 #include "modular_~maverick\code\game\objects\items\dice_of_fate.dm"
 #include "modular_~maverick\code\game\objects\items\emags.dm"
