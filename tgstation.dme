@@ -10825,6 +10825,7 @@
 #include "modular_~maverick\code\modules\amas\relief_teams.dm"
 #include "modular_~maverick\code\modules\amas\repairs.dm"
 #include "modular_~maverick\code\modules\amas\skill.dm"
+#include "modular_~maverick\code\modules\amas\spoken_names.dm"
 #include "modular_~maverick\code\modules\amas\standby.dm"
 #include "modular_~maverick\code\modules\amas\standing_units.dm"
 #include "modular_~maverick\code\modules\amas\status.dm"
