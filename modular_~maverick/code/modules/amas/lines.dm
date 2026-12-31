@@ -209,6 +209,33 @@
 		"Assignment complete. Returning to Micron Control Systems.", "Coverage no longer required. Departing.",
 		"Shift handover confirmed. Goodbye.",
 	),
+	// Bridge requests for help (aid_requests.dm). CentCom and TerraGov answers go out as announcements or on the console.
+	// %name% is the suspect, %count% a number, %time% a wait, %team% the team's name.
+	"aid_send_swat" = list("Request granted. Two officers in SWAT gear are inbound for %name%."),
+	"aid_send_ert" = list("Request granted. An Emergency Response Team is inbound for %name%."),
+	"aid_send_downgrade" = list("An Emergency Response Team is not warranted. Two officers in SWAT gear are inbound for %name% instead."),
+	"aid_send_paramedics" = list("Request granted. A paramedic squad is inbound to help with %count% casualties."),
+	"aid_send_paramedics_blob" = list("Request granted. A paramedic squad is inbound to help with the outbreak."),
+	"aid_send_engineers" = list("Request granted. An engineering team is inbound for the damage aboard."),
+	"aid_send_marshals" = list("This is the Terran Government. Marshals and a SWAT team are en route for %name%."),
+	"aid_send_emts" = list("This is the Terran Government. EMTs are en route to help with your casualties."),
+	"aid_send_atmos" = list("This is the Terran Government. Advanced Atmospherics is en route. The station is billed %count% credits."),
+	"aid_deny_no_threat" = list("Request denied. We have no hostile on record aboard."),
+	"aid_deny_handled" = list("Request denied. Station security has %name% in hand."),
+	"aid_deny_already" = list("Request denied. A team is already assigned."),
+	"aid_deny_manhunt" = list("Request denied. We will not send medics into an active manhunt."),
+	"aid_deny_no_casualties" = list("Request denied. Suit sensors show no casualties."),
+	"aid_deny_one_casualty" = list("Request denied. One casualty is a job for your own medbay."),
+	"aid_deny_no_damage" = list("Request denied. We see no breaches or damage alarms."),
+	"aid_deny_small_damage" = list("Request denied. That damage is a job for your own engineers."),
+	"aid_deny_cooldown" = list("Request denied. No %team% is free. Try again in %time%."),
+	"aid_deny_terragov" = list("This is the Terran Government. Your station can handle this one."),
+	"aid_false_call" = list("This is the Terran Government. We found no emergency. The station has been fined %count% credits for a false call."),
+	// A requested team going home, said out loud by its members
+	"aid_leave_solved" = list("Job's done. We're heading out.", "Looks handled. Pulling out.", "That's sorted. We're leaving."),
+	"aid_leave_solved_medical" = list("Patients are stable. We're heading out.", "Nobody left to treat. Pulling out."),
+	"aid_leave_solved_engineering" = list("Repairs are done. Heading home.", "Hull's holding. We're pulling out."),
+	"aid_leave_timeout" = list("That's our time. We're heading out.", "We've been here long enough. Pulling out.", "Sorry, we've got to go."),
 	// Off to robotics for repairs
 	"repairs" = list(
 		"I'm falling apart here. Heading to Robotics.", "Okay, I need a patch job.",
