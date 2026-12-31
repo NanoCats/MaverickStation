@@ -10775,6 +10775,7 @@
 #include "modular_~maverick\code\modules\age_gate\config.dm"
 #include "modular_~maverick\code\modules\alert_banner\admin.dm"
 #include "modular_~maverick\code\modules\alert_banner\alert_banner.dm"
+#include "modular_~maverick\code\modules\alert_banner\hd_lab.dm"
 #include "modular_~maverick\code\modules\alert_banner\music.dm"
 #include "modular_~maverick\code\modules\alert_banner\notices.dm"
 #include "modular_~maverick\code\modules\alert_banner\presets.dm"
@@ -11076,4 +11077,5 @@
 #include "modular_~maverick\code\modules\trappiste_gunsets\trappiste_gunsets.dm"
 #include "modular_~maverick\code\modules\vending\access_vendor_colors.dm"
 #include "modular_~maverick\code\modules\vending\robo_wardrobe_mech_suit.dm"
+#include "modular_~maverick\interface\fonts\banner_fonts.dm"
 // END_INCLUDE
