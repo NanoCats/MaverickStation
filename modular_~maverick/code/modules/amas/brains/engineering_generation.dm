@@ -33,8 +33,8 @@
 #define AMAS_SOLAR_SPINE_MAX 20
 /// The most wind turbines engineers put up at one site
 #define AMAS_WIND_TURBINES_MAX 8
-/// How far a new walkway may run before its flanks have room for a panel
-#define AMAS_SOLAR_LOOKAHEAD 3
+/// How far a new walkway may run before its flanks have room for a panel, far enough to cross an array's lattice frame
+#define AMAS_SOLAR_LOOKAHEAD 6
 /// How long a site that had nowhere to build is left before it is searched again
 #define AMAS_SOLAR_SEARCH_WAIT (1 MINUTES)
 /// How far from its console a new panel or turbine can go
@@ -47,6 +47,12 @@
 #define AMAS_POWER_IDLE_HOLD (3 MINUTES)
 /// A delivered crate nobody has unpacked for this long no longer holds up engineering's orders for power work
 #define AMAS_POWER_STALE_ORDER (15 MINUTES)
+/// How long a run of cable engineers lay to tie stray generation into the grid can be
+#define AMAS_GRID_TIE_MAX 60
+/// Engineers fill an emergency generator to this many sheets, top it up below the low mark, and run it at the safe level
+#define AMAS_PACMAN_FUEL_LOAD 20
+#define AMAS_PACMAN_LOW_FUEL 5
+#define AMAS_PACMAN_SAFE_LEVEL 3
 /// Engineering orders a crate of a sheet from cargo during a recovery once the silo holds less than this many
 #define AMAS_POWER_ORDER_BELOW 60
 
@@ -270,7 +276,7 @@
 		return FALSE
 	if(SSamas.awaiting_delivery(DEPARTMENT_ENGINEERING, AMAS_POWER_STALE_ORDER) || SSamas.order_proposals[DEPARTMENT_ENGINEERING])
 		note_power_order_blocker("engineering is waiting on an earlier order")
-		return FALSE
+		return budget_power_order(pack_type)
 	for(var/obj/machinery/modular_computer/console as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/modular_computer))
 		if(!is_station_level(console.z) || !istype(get_area(console), /area/station))
 			continue
@@ -281,7 +287,61 @@
 			power_order_blocker = null
 			return TRUE
 	note_power_order_blocker("no working Engineering order console could send it, or it is on cooldown")
-	return FALSE
+	return budget_power_order(pack_type)
+
+/datum/controller/subsystem/amas
+	/// The last order the AMAS core paid for from the Engineering budget, so it places one at a time
+	var/datum/weakref/power_budget_order
+
+/**
+ * With no Chief Engineer on duty to decide what engineering buys, the AMAS core pays for sheets from the Engineering
+ * budget when the free department order cannot go out: the console is on cooldown, or an earlier crate has not come.
+ * Department budgets mostly sit unused, and the station still builds from its own silo first: this only runs once
+ * the silo is low. One paid order at a time, delivered to engineering like a department order.
+ */
+/datum/controller/subsystem/amas/proc/budget_power_order(pack_type)
+	if(job_has_players(list(/datum/job/chief_engineer)))
+		note_power_order_blocker("the Chief Engineer is on duty and decides what engineering buys")
+		return FALSE
+	var/datum/supply_order/last = power_budget_order?.resolve()
+	if(last && (last in SSshuttle.shopping_list))
+		return FALSE
+	var/datum/supply_pack/pack = SSshuttle.supply_packs[pack_type]
+	var/datum/bank_account/department/budget = SSeconomy.get_dep_account(ACCOUNT_ENG)
+	if(!pack || !budget)
+		return FALSE
+	if(!budget.has_money(pack.get_cost()))
+		note_power_order_blocker("the Engineering budget cannot cover it")
+		return FALSE
+	if(SSshuttle.supply.get_order_count(pack) == OVER_ORDER_LIMIT)
+		return FALSE
+	var/datum/job_department/engineering = SSjob.get_department_type(/datum/job_department/engineering)
+	var/destination
+	for(var/delivery_area_type in engineering?.department_delivery_areas)
+		if(GLOB.areas_by_type[delivery_area_type])
+			destination = delivery_area_type
+			break
+	if(!destination)
+		return FALSE
+	var/datum/supply_order/order = new(
+		pack = pack,
+		orderer = ai_core?.name || "AMAS Core",
+		orderer_rank = "AMAS Core",
+		orderer_ckey = null,
+		reason = "Power recovery with no Chief Engineer on duty",
+		paying_account = budget,
+		department_destination = destination,
+		coupon = null,
+		manifest_can_fail = FALSE,
+	)
+	order.amas_department = DEPARTMENT_ENGINEERING
+	SSshuttle.shopping_list += order
+	pending_supply[DEPARTMENT_ENGINEERING] = WEAKREF(order)
+	power_budget_order = WEAKREF(order)
+	power_orders["[pack.name] (Engineering budget)"] += 1
+	power_order_blocker = null
+	log_game("AMAS: [ai_core || "The AMAS core"] bought [pack.name] for [pack.get_cost()] credits from the Engineering budget, with no Chief Engineer on duty.")
+	return TRUE
 
 /datum/controller/subsystem/amas
 	/// Why the last order for power work could not go out, or null when nothing stopped it
@@ -463,7 +523,8 @@
 /**
  * The nearest place to add to a site, from a tile: list(spot, stand, kind). A "panel" (or turbine) goes on a free tile
  * beside one of the site's walkways, with the unit standing on that walkway. A "walkway" lengthens one of the site's
- * walkways where it ends, straight on, when something could go beside it within a few tiles. Null if there is nowhere.
+ * walkways where it ends, straight on or round a corner into a new row, when something could go beside it within a
+ * few tiles. Null if there is nowhere.
  * With want_turbine, only spots outdoors in enough air for a wind turbine count.
  */
 /proc/amas_solar_build_site(datum/powernet/net, atom/anchor, z_level, turf/origin, allow_walkway = TRUE, want_turbine = FALSE)
@@ -482,19 +543,44 @@
 	if(best || !allow_walkway)
 		return best
 	for(var/turf/walkway as anything in spine)
+		// The last tile of a walkway may also turn a corner, so a full array grows a new row; never out sideways from
+		// the middle of a walkway
+		var/list/joined = list()
 		for(var/direction in GLOB.cardinals)
-			// Only straight on from a walkway that runs this way, never out sideways from its middle
+			var/turf/next = get_step(walkway, direction)
+			if((next in spine) || amas_solar_walkway(next))
+				joined += direction
+		var/walkway_end = length(joined) == 1
+		for(var/direction in GLOB.cardinals)
+			if(direction in joined)
+				continue
 			var/turf/behind = get_step(walkway, REVERSE_DIR(direction))
-			if(!(behind in spine) && !amas_solar_walkway(behind))
+			if(!walkway_end && !(behind in spine) && !amas_solar_walkway(behind))
 				continue
 			var/turf/spot = get_step(walkway, direction)
-			if(!amas_solar_walkway_spot(spot, net, anchor) || !amas_solar_room_ahead(spot, direction, net, anchor, want_turbine))
+			if(!amas_solar_walkway_spot(spot, net, anchor) || !amas_solar_comb_spacing(spot, direction, spine) || !amas_solar_room_ahead(spot, direction, net, anchor, want_turbine))
 				continue
 			var/distance = get_dist(origin, spot)
 			if(distance < best_distance)
 				best_distance = distance
 				best = list(spot, walkway, "walkway")
 	return best
+
+/**
+ * Whether a new walkway tile keeps the comb: walkway rows every third row, two rows of panels between them. No walkway
+ * may run one or two tiles to either side of it, so each panel beside it touches this walkway and no other one. Each
+ * walkway tile then serves two panels, the most a connected walkway can, and every panel stays reachable to upgrade.
+ */
+/proc/amas_solar_comb_spacing(turf/spot, direction, list/spine)
+	for(var/side in list(turn(direction, 90), turn(direction, -90)))
+		var/turf/near = spot
+		for(var/step in 1 to 2)
+			near = get_step(near, side)
+			if(isnull(near))
+				break
+			if((near in spine) || (isspaceturf(near) && (locate(/obj/structure/lattice/catwalk) in near)))
+				return FALSE
+	return TRUE
 
 /// Whether a walkway can be lengthened onto this tile: open space, bare lattice or open ground with nothing on it
 /proc/amas_solar_walkway_spot(turf/spot, datum/powernet/net, atom/anchor)
@@ -542,6 +628,15 @@
 /// A solar panel frame as the autolathe prints it
 /proc/amas_solar_assembly_cost()
 	return list(/datum/material/iron = SHEET_MATERIAL_AMOUNT * 1.75, /datum/material/glass = HALF_SHEET_MATERIAL_AMOUNT)
+
+/// What a flat-packed colony solar panel costs at the RCF. It comes with its plain glass fitted.
+/proc/amas_colony_panel_cost()
+	return list(/datum/material/iron = SHEET_MATERIAL_AMOUNT * 1.5, /datum/material/glass = SHEET_MATERIAL_AMOUNT)
+
+/// What the frame of a new panel costs: a colony panel from the RCF where the station has one, as engineers prefer, or a
+/// standard assembly from a lathe
+/proc/amas_solar_frame_cost()
+	return amas_station_has_rcf() ? amas_colony_panel_cost() : amas_solar_assembly_cost()
 
 /// A flat-packed wind turbine as the RCF prints it
 /proc/amas_wind_turbine_cost()
@@ -890,6 +985,9 @@
 	return site_ref?.resolve() ? "Fitting better glass to [describe_site()]." : null
 
 /datum/amas_task/array_trip/upgrade_solars/start_job(mob/living/worker)
+	if(istype(target, /obj/machinery/power/solar/deployable))
+		worker.visible_message(span_notice("[worker] lines up new glass on [target]."))
+		return
 	worker.visible_message(span_notice("[worker] pries the glass off [target]."))
 
 /datum/amas_task/array_trip/upgrade_solars/do_job(mob/living/worker)
@@ -901,7 +999,9 @@
 	if(!amas_silo_pay(amas_solar_glass_cost(tier), "[LOWER_TEXT(glass.name)] for solar panels (Engineering)", worker))
 		head_back("the silo could not spare the glass")
 		return
-	amas_solar_refund_glass(panel.power_tier, worker)
+	// A colony panel's plain glass came fitted from the RCF and does not come off whole; better glass does
+	if(!istype(panel, /obj/machinery/power/solar/deployable) || panel.power_tier > 1)
+		amas_solar_refund_glass(panel.power_tier, worker)
 	var/obj/machinery/power/solar_control/control = panel.control
 	panel.unset_control()
 	panel.power_tier = tier
@@ -931,7 +1031,7 @@
 	work_time = 2 SECONDS
 
 /datum/amas_task/array_trip/expand_solars/next_work(obj/machinery/power/solar_control/console, turf/from)
-	if(!istype(console) || !length(console.connected_panels) || !amas_solar_glass_tier(amas_add_materials(amas_solar_assembly_cost(), AMAS_FLOOR_TILE_COST)))
+	if(!istype(console) || !length(console.connected_panels) || !amas_solar_glass_tier(amas_add_materials(amas_solar_frame_cost(), AMAS_FLOOR_TILE_COST)))
 		return null
 	var/list/added = SSamas.solar_added(console)
 	if(added[1] >= AMAS_SOLAR_EXPAND_MAX)
@@ -1007,23 +1107,33 @@
 
 /// Bolts a printed frame onto the cable and puts the best glass the silo can spare in it
 /datum/amas_task/array_trip/expand_solars/proc/build_panel(mob/living/worker, turf/spot, obj/machinery/power/solar_control/console)
-	var/tier = amas_solar_glass_tier(amas_solar_assembly_cost())
+	// Colony gear first: a flat-packed panel from the RCF comes with plain glass and takes better glass on top
+	var/colony = amas_station_has_rcf()
+	var/list/frame_cost = colony ? amas_colony_panel_cost() : amas_solar_assembly_cost()
+	var/tier = amas_solar_glass_tier(frame_cost)
 	if(!tier)
 		head_back("the silo could not spare a panel frame and glass")
 		return
 	var/datum/material/glass = SSmaterials.get_material(amas_solar_glass_material(tier))
-	if(!amas_silo_pay(amas_add_materials(amas_solar_assembly_cost(), amas_solar_glass_cost(tier)), "a solar panel with [LOWER_TEXT(glass.name)] (Engineering)", worker))
+	var/list/cost = (colony && tier <= 1) ? frame_cost : amas_add_materials(frame_cost, amas_solar_glass_cost(tier))
+	var/noun = colony ? "a flat-packed solar panel from the RCF with [LOWER_TEXT(glass.name)] (Engineering)" : "a solar panel with [LOWER_TEXT(glass.name)] (Engineering)"
+	if(!amas_silo_pay(cost, noun, worker))
 		head_back("the silo could not spare a panel frame and glass")
 		return
-	var/obj/item/solar_assembly/assembly = new(spot)
-	assembly.glass_type = glass.sheet_type
-	assembly.set_anchored(TRUE)
-	var/obj/machinery/power/solar/panel = new(spot, assembly)
+	var/obj/machinery/power/solar/panel
+	if(colony)
+		panel = new /obj/machinery/power/solar/deployable(spot)
+	else
+		var/obj/item/solar_assembly/assembly = new(spot)
+		assembly.glass_type = glass.sheet_type
+		assembly.set_anchored(TRUE)
+		panel = new /obj/machinery/power/solar(spot, assembly)
 	panel.power_tier = tier
 	panel.material_type = glass.type
 	panel.update_appearance(UPDATE_OVERLAYS)
 	playsound(spot, 'sound/machines/click.ogg', 50, TRUE)
-	worker.visible_message(span_notice("[worker] fits [LOWER_TEXT(glass.name)] to a new solar panel."))
+	var/message = colony ? "[worker] unfolds a colony solar panel[tier > 1 ? " and fits [LOWER_TEXT(glass.name)] to it" : ""]." : "[worker] fits [LOWER_TEXT(glass.name)] to a new solar panel."
+	worker.visible_message(span_notice(message))
 	amas_solar_track(console)
 	var/list/added = SSamas.solar_added(console)
 	added[1]++
@@ -1123,6 +1233,178 @@
 	brain.log_activity("Put up wind turbines at [describe_site()]: [finished_pieces] piece\s of work this trip.")
 	log_game("AMAS: [brain.body.real_name] built [finished_pieces] pieces of a wind farm at [describe_site()].")
 
+/**
+ * Emergency power while the rest is rebuilt: the station's P.A.C.M.A.N. generators, where they stand on a cable that
+ * feeds the rooms. An engineer wrenches a loose one down onto the cable, fuels it from the ore silo, at a sheet of plasma (or uranium, for the high-output board) a sheet,
+ * sets it to a level it runs at without overheating, and starts it. Once engineering stands down, the generators it
+ * started are switched off again so the fuel is not burned for nothing.
+ */
+/datum/amas_task/run_pacman
+	name = "Starting an emergency generator"
+	work_time = 3 SECONDS
+	tool_type = /obj/item/wrench
+
+/datum/controller/subsystem/amas
+	/// The generators engineering started for power work this round, by REF, so it switches off only its own
+	var/list/power_generators_started = list()
+
+/// What one sheet of a generator's fuel costs from the silo
+/proc/amas_pacman_sheet_cost(obj/machinery/power/port_gen/pacman/generator)
+	if(ispath(generator.sheet_path, /obj/item/stack/sheet/mineral/uranium))
+		return list(/datum/material/uranium = SHEET_MATERIAL_AMOUNT)
+	return list(/datum/material/plasma = SHEET_MATERIAL_AMOUNT)
+
+/datum/amas_task/run_pacman/get_candidates()
+	return SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/port_gen/pacman)
+
+/datum/amas_task/run_pacman/needs_job(obj/machinery/power/port_gen/pacman/generator)
+	if(!is_station_level(generator.z) || !istype(get_area(generator), /area/station) || (generator.machine_stat & BROKEN) || generator.panel_open)
+		return FALSE
+	// Switch off what engineering started, once it stands down
+	if(!SSamas.power_recovery)
+		return generator.active && SSamas.power_generators_started[REF(generator)]
+	// One standing loose on a cable that feeds the rooms is wrenched down onto it first, as mapped ones usually stand
+	if(!generator.anchored)
+		var/datum/powernet/under = amas_cable_net(get_turf(generator))
+		if(!under || !amas_net_serves_rooms(under, list()))
+			return FALSE
+	else if(!amas_net_serves_rooms(generator.powernet, list()))
+		return FALSE
+	var/can_refuel = generator.sheets < AMAS_PACMAN_FUEL_LOAD && amas_power_silo_affords(amas_pacman_sheet_cost(generator))
+	// A running generator is topped up when it runs low; one standing idle is started on what it holds, or on fuel
+	if(generator.active)
+		return generator.sheets < AMAS_PACMAN_LOW_FUEL && can_refuel
+	return generator.sheets >= 1 || can_refuel
+
+/datum/amas_task/run_pacman/do_job(mob/living/worker)
+	var/obj/machinery/power/port_gen/pacman/generator = target
+	var/key = REF(generator)
+	if(!SSamas.power_recovery)
+		if(generator.active)
+			generator.TogglePower()
+		SSamas.power_generators_started -= key
+		worker.visible_message(span_notice("[worker] switches [generator] off."))
+		log_game("AMAS: [worker.real_name] switched off [generator] at [AREACOORD(generator)] after power recovery.")
+		return
+	if(!generator.anchored)
+		generator.set_anchored(TRUE)
+		generator.connect_to_network()
+		playsound(generator, 'sound/items/tools/ratchet.ogg', 40, TRUE)
+	var/loaded = 0
+	var/list/sheet_cost = amas_pacman_sheet_cost(generator)
+	while(generator.sheets < AMAS_PACMAN_FUEL_LOAD && amas_power_silo_affords(sheet_cost) && amas_silo_pay(sheet_cost, "fuel for [generator.name]", worker))
+		generator.sheets++
+		loaded++
+	// Level three runs without the heat climbing toward a meltdown, as anyone who has watched one would set it
+	generator.power_output = AMAS_PACMAN_SAFE_LEVEL
+	if(!generator.active)
+		generator.TogglePower()
+	if(generator.active)
+		SSamas.power_generators_started[key] = TRUE
+	worker.visible_message(span_notice("[worker] [loaded ? "loads [loaded] sheet\s of fuel into [generator] and " : ""][generator.active ? "starts it up" : "tries to start it"]."))
+	playsound(generator, 'sound/machines/click.ogg', 40, TRUE)
+	brain.log_activity("[generator.active ? "Started" : "Could not start"] the emergency generator at [get_area_name(generator, TRUE)] with [loaded] sheet\s of fuel from the silo.")
+	log_game("AMAS: [worker.real_name] fuelled [generator] with [loaded] sheets and set it to level [generator.power_output] at [AREACOORD(generator)] (active [generator.active]).")
+
+/**
+ * Ties generation that feeds no rooms straight into the grid: a solar array or wind farm whose cable reaches no APC and
+ * no grid SMES gets a run of cable out to the nearest net that does, as Moonstation's outer turbine farms need. New
+ * generation needs no SMES of its own; on the grid, it feeds the rooms directly. Laid the same way as wiring up an
+ * array, from the unit's own coil, outside the station's rooms.
+ */
+/datum/amas_task/wire_solars/grid_tie
+	name = "Tying generation into the grid"
+
+/// The station's generation sites on a level whose power reaches no rooms: solar consoles, and one turbine per wind farm
+/proc/amas_unserved_generation(z_level)
+	. = list()
+	var/list/serves = list()
+	var/list/seen_nets = list()
+	var/list/sites = SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/solar_control) + SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/colony_wind_turbine)
+	for(var/obj/machinery/power/site as anything in sites)
+		if(site.z != z_level || (site.machine_stat & BROKEN) || isnull(site.powernet) || seen_nets[site.powernet])
+			continue
+		seen_nets[site.powernet] = TRUE
+		if(istype(site, /obj/machinery/power/colony_wind_turbine) && !amas_wind_turbine_turning(site))
+			continue
+		if(!amas_net_serves_rooms(site.powernet, serves))
+			. += site
+
+/// The nets on a level that feed rooms, to tie into
+/proc/amas_room_nets(z_level)
+	. = list()
+	for(var/obj/machinery/power/terminal/terminal as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/terminal))
+		if(terminal.z != z_level || isnull(terminal.powernet) || (terminal.powernet in .))
+			continue
+		if(istype(terminal.master, /obj/machinery/power/apc) || (istype(terminal.master, /obj/machinery/power/smes) && amas_smes_feeds_grid(terminal.master)))
+			. += terminal.powernet
+
+/datum/amas_task/wire_solars/grid_tie/pick_target()
+	if(!SSamas.power_recovery || isnull(get_coil()))
+		return FALSE
+	var/closest_distance = INFINITY
+	for(var/obj/machinery/power/site as anything in amas_unserved_generation(brain.body.z))
+		if(console_claimed(site))
+			continue
+		var/list/turf/found_gap = find_gap(site)
+		if(!length(found_gap))
+			SSamas.power_search_misses["[name]: no cable route to the grid"] += 1
+			continue
+		// Out over space the unit needs a way across the lattice; on a planet or inside it simply walks there
+		var/list/turf/approach = isspaceturf(found_gap[1]) ? amas_catwalk_approach(found_gap[1], unbolt = issilicon(brain.body)) : list()
+		if(isnull(approach))
+			SSamas.power_search_misses["[name]: no way out to the work"] += 1
+			continue
+		var/list/turf/found_route = approach + found_gap
+		if(!brain.is_reachable(found_route[1]))
+			SSamas.power_search_misses["[name]: no way out to the work"] += 1
+			continue
+		var/distance = get_dist(brain.body, found_route[1])
+		if(distance >= closest_distance)
+			continue
+		closest_distance = distance
+		console_ref = WEAKREF(site)
+		gap = found_gap
+		route = found_route
+		target = found_route[1]
+	return !isnull(target)
+
+/datum/amas_task/wire_solars/grid_tie/find_gap(obj/machinery/power/site)
+	if(isnull(site.powernet) || amas_net_serves_rooms(site.powernet, list()))
+		return null
+	var/list/to_nets = amas_room_nets(site.z)
+	var/list/turf/found_gap = amas_find_cable_gap(site.powernet, to_nets, AMAS_GRID_TIE_MAX, eva = TRUE)
+	if(!length(found_gap) && get_rods())
+		found_gap = amas_find_cable_gap(site.powernet, to_nets, AMAS_GRID_TIE_MAX, eva = TRUE, bridge = TRUE)
+	// The grid's cable often runs just inside the station: then the run may cross bare plating to reach it
+	if(!length(found_gap))
+		found_gap = amas_find_cable_gap(site.powernet, to_nets, AMAS_GRID_TIE_MAX)
+	if(!length(found_gap) || isnull(get_coil()))
+		return null
+	var/turf/first = found_gap[1]
+	if(first.z != brain.body.z)
+		return null
+	if(isnull(get_rods()))
+		for(var/turf/spot as anything in found_gap)
+			if(amas_needs_catwalk(spot))
+				return null
+	return found_gap
+
+/datum/amas_task/wire_solars/grid_tie/finish_wiring(mob/living/worker)
+	var/obj/machinery/power/site = console_ref?.resolve()
+	if(QDELETED(site) || !amas_net_serves_rooms(site.powernet, list()))
+		return
+	brain.log_activity("Tied the generation at [get_area_name(site, TRUE)] into the grid.")
+	log_game("AMAS: [worker.real_name] tied [site] at [AREACOORD(site)] into the grid.")
+
+/datum/amas_task/wire_solars/grid_tie/describe()
+	var/obj/machinery/power/site = console_ref?.resolve()
+	return "tying the generation at [site ? get_area_name(site, TRUE) : "nowhere"] into the grid"
+
+/datum/amas_task/wire_solars/grid_tie/callout_line()
+	var/obj/machinery/power/site = console_ref?.resolve()
+	return site ? "Tying the [get_area_name(site, TRUE)] generation into the grid." : null
+
 #undef AMAS_CABLE_PIECE_COST
 #undef AMAS_ROD_COST
 #undef AMAS_FLOOR_TILE_COST
@@ -1142,3 +1424,7 @@
 #undef AMAS_POWER_CREW_MAX
 #undef AMAS_POWER_IDLE_HOLD
 #undef AMAS_POWER_STALE_ORDER
+#undef AMAS_GRID_TIE_MAX
+#undef AMAS_PACMAN_FUEL_LOAD
+#undef AMAS_PACMAN_LOW_FUEL
+#undef AMAS_PACMAN_SAFE_LEVEL

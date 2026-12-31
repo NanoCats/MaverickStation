@@ -137,7 +137,7 @@
 	TEST_ASSERT_NOTNULL(new_panel, "No panel was built after [rounds] rounds of work.")
 	TEST_ASSERT(new_panel in console.connected_panels, "The new panel was not linked to the console.")
 	TEST_ASSERT(new_panel.power_tier >= 3, "The new panel got tier [new_panel.power_tier] glass with plasma to spare.")
-	TEST_ASSERT(iron_before - silo.materials.get_material_amount(iron) >= SHEET_MATERIAL_AMOUNT * 1.75, "The new panel's frame did not cost the silo its iron.")
+	TEST_ASSERT(iron_before - silo.materials.get_material_amount(iron) >= amas_solar_frame_cost()[/datum/material/iron], "The new panel's frame did not cost the silo its iron.")
 	var/list/added = SSamas.solar_added(console)
 	TEST_ASSERT_EQUAL(added[1], 1, "The new panel was not counted against the array.")
 	qdel(expand)
