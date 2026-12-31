@@ -193,7 +193,7 @@
 		if(isnull(landed) || !is_station_level(landed.z) || !isturf(caller_body.loc))
 			security_radio(team[1], "Reinforcements inbound for [entry.spoken_name()].")
 			return
-		security_radio(team[1], "Backup on station at [get_area_name(landed, TRUE)]. Moving on [entry.spoken_name()][entry.last_seen_turf ? ", last seen in [get_area_name(entry.last_seen_turf, TRUE)]" : ""].")
+		security_radio(team[1], "Backup on station at [amas_spoken_place(landed)]. Moving on [entry.spoken_name()][entry.last_seen_turf ? ", last seen in [amas_spoken_place(entry.last_seen_turf)]" : ""].")
 
 /// Someone with four stars or more sat still off the station for too long. Two enforcers come for them.
 /datum/controller/subsystem/amas/proc/send_kill_squad(datum/amas_wanted/entry, mob/living/person)

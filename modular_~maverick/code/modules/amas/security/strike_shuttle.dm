@@ -457,7 +457,7 @@
 	if(QDELETED(entry))
 		return
 	var/turf/last_seen = entry.last_seen_turf
-	SSamas.security_radio(standing[1], "Response team on station at [get_area_name(standing[1], TRUE)]. Moving on [entry.spoken_name()][last_seen ? ", last seen in [get_area_name(last_seen, TRUE)]" : ""].")
+	SSamas.security_radio(standing[1], "Response team on station at [amas_spoken_place(standing[1])]. Moving on [entry.spoken_name()][last_seen ? ", last seen in [amas_spoken_place(last_seen)]" : ""].")
 
 /// Lets the team off the shuttle and onto the job
 /datum/amas_strike_shuttle/proc/deploy_all()
