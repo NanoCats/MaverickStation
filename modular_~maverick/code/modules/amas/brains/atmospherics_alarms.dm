@@ -19,6 +19,9 @@
 	var/list/turf/blast_reports = list()
 	/// Whether the core's two second watch over rooms it is refilling is running
 	var/refill_watch_running = FALSE
+	/// The rooms the cleanup zones reach, see amas_blasted_rooms()
+	var/list/area/blasted_rooms = list()
+	var/blasted_rooms_at = -1
 
 /// The mode a room's air alarm should be in after a blast, or null to leave it as it is
 /proc/amas_alarm_mode_wanted(obj/machinery/airalarm/alarm)
@@ -29,6 +32,9 @@
 		return null
 	var/current = alarm.selected_mode?.type
 	var/ours = SSamas.alarm_modes_set[alarm]
+	// Only rooms a blast reached. Atmospherics itself runs open to space on some maps, and its alarm is not ours to touch.
+	if(!ours && !amas_blasted_rooms()[room])
+		return null
 	if(current != ours)
 		// Somebody changed it since we did: theirs to run
 		if(ours)
@@ -59,6 +65,17 @@
 	if(pressure < ONE_ATMOSPHERE * AMAS_ALARM_REFILL_BELOW && amas_room_vents_can_fill(room))
 		return /datum/air_alarm_mode/refill
 	return null
+
+/// The rooms the current cleanup zones reach, worked out once a tick, as area to TRUE
+/proc/amas_blasted_rooms()
+	if(SSamas.blasted_rooms_at == world.time)
+		return SSamas.blasted_rooms
+	SSamas.blasted_rooms_at = world.time
+	SSamas.blasted_rooms = list()
+	for(var/turf/epicenter as anything in SSamas.cleanup_zones)
+		for(var/turf/spot as anything in RANGE_TURFS(SSamas.cleanup_zones[epicenter], epicenter))
+			SSamas.blasted_rooms[spot.loc] = TRUE
+	return SSamas.blasted_rooms
 
 /// Whether a room has a vent with air behind it to give, so Refill would do something
 /proc/amas_room_vents_can_fill(area/room)

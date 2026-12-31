@@ -120,6 +120,12 @@
 	var/floor_type = hole.type
 	hole.ChangeTurf(/turf/open/space)
 	SSamas.sealed_room_cache.Cut()
+	// Not a room any blast reached
+	alarm.alarm_manager.send_alarm(ALARM_ATMOS)
+	TEST_ASSERT_NULL(amas_alarm_mode_wanted(alarm), "AMAS would turn off the alarm in a room no blast reached.")
+	alarm.alarm_manager.clear_alarm(ALARM_ATMOS)
+	SSamas.cleanup_zones[hole] = 1
+	SSamas.blasted_rooms_at = -1
 	// Not until the Canary shows it
 	TEST_ASSERT_NULL(amas_alarm_mode_wanted(alarm), "The alarm was changed before the Canary showed the leak.")
 	alarm.alarm_manager.send_alarm(ALARM_ATMOS)
@@ -156,6 +162,8 @@
 	TEST_ASSERT_NULL(amas_alarm_mode_wanted(alarm), "AMAS would override a mode somebody else picked.")
 	alarm.select_mode(atmos.body, /datum/air_alarm_mode/filtering)
 	alarm.alarm_manager.clear_alarm(ALARM_ATMOS)
+	SSamas.cleanup_zones -= hole
+	SSamas.blasted_rooms_at = -1
 	// Normal air again for the tests after this one
 	alarm_spot.air.assert_gases(/datum/gas/oxygen, /datum/gas/nitrogen)
 	alarm_spot.air.moles[/datum/gas/oxygen] = MOLES_O2STANDARD
