@@ -4,7 +4,7 @@
 
 /obj/item/borg_cube
 	name = "\proper The Cube"
-	desc = "A palm-sized LustWish conversion unit. Blue lights trace the outline of a cyborg. A tiny engraving reads, 'One shell. One owner. No returns.'"
+	desc = "A rather heavy little cube bearing the LustWish logo. The blue lights along its surface seem to brighten in the presence of living things."
 	var/selected_skin
 	icon = 'modular_~maverick/icons/obj/object_tf/borg_cube.dmi'
 	icon_state = "borg_cube"
