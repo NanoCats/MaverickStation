@@ -262,8 +262,8 @@ SUBSYSTEM_DEF(gamemode)
 			candidate_candidates += player
 	else
 		for(var/datum/record/locked/manifest_log as anything in GLOB.manifest.locked)
-			var/datum/mind/player_mind = manifest_log.mind_ref.resolve()
-			var/mob/living/player = player_mind.current
+			var/datum/mind/player_mind = manifest_log.mind_ref?.resolve() // MAVERICK EDIT - a deleted mind leaves no weakref
+			var/mob/living/player = player_mind?.current // MAVERICK EDIT - skip expired minds instead of a runtime that aborts event selection
 			if(isnull(player))
 				continue
 			candidate_candidates += player
