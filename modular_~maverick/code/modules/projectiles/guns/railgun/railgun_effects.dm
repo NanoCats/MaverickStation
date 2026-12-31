@@ -17,16 +17,18 @@
 	icon = 'modular_~maverick/icons/obj/weapons/guns/railgun_tracer.dmi'
 	icon_state = "railgun_muzzle"
 
-/// Soft electric hum while a railgun is in someone's hand.
+/// Soft electric hum while a railgun is in someone's hand. Made to sit in the background for a long time without
+/// grating: quiet low rumble (mostly 80 to 250 Hz) with a faint 100 Hz core, nothing in the bright range where hearing
+/// is sharpest, and a slow drift over an eight second seamless loop instead of a fixed tone.
 /datum/looping_sound/railgun_hum
 	mid_sounds = list('modular_~maverick/sound/weapons/railgun_hum.ogg' = 1)
-	mid_length = 2 SECONDS
+	mid_length = 8 SECONDS
 	volume = 12
 	extra_range = -12 // only the wielder and people right next to them hear it
 	falloff_exponent = 10
 	ignore_walls = FALSE
 	// A sound token cuts the hum the moment the loop stops (holstered, put down, stowed), instead of letting the last
-	// two second sample play out.
+	// eight second sample play out.
 	use_sound_tokens = TRUE
 
 /**
