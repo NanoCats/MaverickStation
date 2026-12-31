@@ -259,8 +259,10 @@
 	if(QDELETED(silo))
 		return FALSE
 	// New panels eat iron faster than glass, so the scarcer of the two goes first
-	var/glass = silo.materials.get_material_amount(SSmaterials.get_material(/datum/material/glass))
-	var/iron = silo.materials.get_material_amount(SSmaterials.get_material(/datum/material/iron))
+	// Sheets already bought and on their way count as stock: a crate waiting in cargo is not a reason to buy another
+	// (Aeri's live test, Dec 31: twenty crates of iron piled up in the cargo bay during one blackout)
+	var/glass = silo.materials.get_material_amount(SSmaterials.get_material(/datum/material/glass)) + power_sheets_coming(/datum/material/glass)
+	var/iron = silo.materials.get_material_amount(SSmaterials.get_material(/datum/material/iron)) + power_sheets_coming(/datum/material/iron)
 	var/pack_type
 	if(iron < AMAS_POWER_ORDER_BELOW * SHEET_MATERIAL_AMOUNT && iron <= glass)
 		pack_type = /datum/supply_pack/materials/iron50
@@ -292,6 +294,47 @@
 /datum/controller/subsystem/amas
 	/// The last order the AMAS core paid for from the Engineering budget, so it places one at a time
 	var/datum/weakref/power_budget_order
+	/// The crates those orders came in, until they are emptied
+	var/list/datum/weakref/power_budget_crates = list()
+	/// How many crates the core bought from the Engineering budget in this blackout
+	var/power_budget_bought = 0
+
+/// The most crates of sheets the core buys from the Engineering budget in one blackout
+#define AMAS_POWER_BUDGET_CRATES 3
+
+/// Marks a supply order the AMAS core paid for from the Engineering budget, so its crate is followed until emptied
+/datum/supply_order/var/amas_power_budget = FALSE
+
+/datum/supply_order/generate(atom/destination)
+	. = ..()
+	var/obj/structure/closet/crate/crate = .
+	if(amas_power_budget && istype(crate))
+		SSamas.power_budget_crates += WEAKREF(crate)
+
+/// Sheets of a material that engineering has bought and not yet put in the silo: in shuttle orders and in crates on the station
+/datum/controller/subsystem/amas/proc/power_sheets_coming(mat_type)
+	. = 0
+	var/list/crates = list()
+	for(var/datum/weakref/key as anything in power_budget_crates)
+		var/obj/structure/closet/crate/crate = key.resolve()
+		if(crate)
+			crates |= crate
+	for(var/datum/weakref/key as anything in receiving)
+		var/datum/amas_receipt/receipt = receiving[key]
+		var/obj/structure/closet/crate/crate = key.resolve()
+		if(crate && receipt.department == DEPARTMENT_ENGINEERING)
+			crates |= crate
+	for(var/obj/structure/closet/crate/crate as anything in crates)
+		for(var/obj/item/stack/sheet/sheets in crate)
+			if(sheets.material_type == mat_type)
+				. += sheets.amount * SHEET_MATERIAL_AMOUNT
+	for(var/datum/supply_order/order as anything in SSshuttle.shopping_list)
+		if(!order.amas_department && !order.amas_power_budget)
+			continue
+		for(var/item_type in order.pack.contains)
+			var/obj/item/stack/sheet/fake = item_type
+			if(ispath(item_type, /obj/item/stack/sheet) && initial(fake.material_type) == mat_type)
+				. += initial(fake.amount) * SHEET_MATERIAL_AMOUNT * max(order.pack.contains[item_type], 1)
 
 /**
  * With no Chief Engineer on duty to decide what engineering buys, the AMAS core pays for sheets from the Engineering
@@ -305,6 +348,17 @@
 		return FALSE
 	var/datum/supply_order/last = power_budget_order?.resolve()
 	if(last && (last in SSshuttle.shopping_list))
+		return FALSE
+	// One paid crate at a time, from order to empty: the last one has to be in the silo before the next is bought
+	for(var/datum/weakref/key as anything in power_budget_crates.Copy())
+		var/obj/structure/closet/crate/crate = key.resolve()
+		if(QDELETED(crate) || !(locate(/obj/item/stack/sheet) in crate))
+			power_budget_crates -= key
+			continue
+		note_power_order_blocker("the last crate the core bought has not been emptied into the silo")
+		return FALSE
+	if(power_budget_bought >= AMAS_POWER_BUDGET_CRATES)
+		note_power_order_blocker("the core already bought [AMAS_POWER_BUDGET_CRATES] crates for this blackout")
 		return FALSE
 	var/datum/supply_pack/pack = SSshuttle.supply_packs[pack_type]
 	var/datum/bank_account/department/budget = SSeconomy.get_dep_account(ACCOUNT_ENG)
@@ -335,9 +389,11 @@
 		manifest_can_fail = FALSE,
 	)
 	order.amas_department = DEPARTMENT_ENGINEERING
+	order.amas_power_budget = TRUE
 	SSshuttle.shopping_list += order
 	pending_supply[DEPARTMENT_ENGINEERING] = WEAKREF(order)
 	power_budget_order = WEAKREF(order)
+	power_budget_bought++
 	power_orders["[pack.name] (Engineering budget)"] += 1
 	power_order_blocker = null
 	log_game("AMAS: [ai_core || "The AMAS core"] bought [pack.name] for [pack.get_cost()] credits from the Engineering budget, with no Chief Engineer on duty.")
@@ -359,6 +415,7 @@
 
 /datum/controller/subsystem/amas/proc/start_power_recovery(reason)
 	power_recovery = TRUE
+	power_budget_bought = 0
 	power_recovery_reason = reason
 	log_game("AMAS: power recovery started, [reason]. Generation [display_power(station_generation)] against demand [display_power(station_demand)].")
 	engineering_power_radio("power_short")
@@ -1478,6 +1535,7 @@
 #undef AMAS_POWER_SHORT_WAIT
 #undef AMAS_POWER_AVERAGE_WINDOW
 #undef AMAS_POWER_ORDER_BELOW
+#undef AMAS_POWER_BUDGET_CRATES
 #undef AMAS_POWER_RECOVERED_WAIT
 #undef AMAS_POWER_RESTART_WAIT
 #undef AMAS_SOLAR_CONSOLE_PANELS

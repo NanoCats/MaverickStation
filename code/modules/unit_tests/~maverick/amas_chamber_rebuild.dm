@@ -47,8 +47,8 @@
 
 	// Somewhere to stand and somewhere for the lathe, from the test room's free floor
 	var/list/free = list()
-	for(var/turf/open/floor/near in block(run_loc_floor_bottom_left, run_loc_floor_top_right))
-		if(near != alarm_spot && near != apc_spot && !near.is_blocked_turf())
+	for(var/turf/open/near in RANGE_TURFS(4, alarm_spot))
+		if(near != alarm_spot && near != apc_spot && !isspaceturf(near) && !near.is_blocked_turf(exclude_mobs = TRUE))
 			free += near
 	TEST_ASSERT(length(free) >= 2, "The test room has no free floor to stand on and put a lathe on.")
 	var/turf/open/floor/stand = free[1]
