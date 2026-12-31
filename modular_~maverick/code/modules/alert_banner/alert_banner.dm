@@ -29,6 +29,9 @@
 	var/icon_name
 	/// The music that plays while it is up, by name (see music.dm), or null for none
 	var/music
+	/// Which banner wins the screen: the highest priority, then the newest. Null takes the kind's (see
+	/// alert_banner_kind_priority()). A routine station condition sits below an assault; a nuke countdown above it.
+	var/priority
 	/// Whether the bar's fill pulses red once a second while it is up. Null takes the kind's: only Endless pulses.
 	var/pulse
 	/// Its own colours, in place of the kind's: a list with "text", "bar" and, if it differs from the text, "trim" for the
@@ -43,6 +46,9 @@
 
 /datum/alert_banner/proc/get_icon_name()
 	return icon_name || alert_banner_kind_icon(kind)
+
+/datum/alert_banner/proc/get_priority()
+	return isnull(priority) ? alert_banner_kind_priority(kind) : priority
 
 /datum/alert_banner/proc/pulses()
 	return isnull(pulse) ? alert_banner_kind_pulses(kind) : pulse
@@ -68,6 +74,17 @@
 		if(ALERT_BANNER_COUNTDOWN)
 			return list("#8fe6ff", "#3a4c5a")
 	return list("#ffe81a", "#4a4a10")
+
+/// A kind's priority when the banner gives none
+/proc/alert_banner_kind_priority(kind)
+	switch(kind)
+		if(ALERT_BANNER_SURVIVED)
+			return ALERT_PRIORITY_SURVIVED
+		if(ALERT_BANNER_COUNTDOWN)
+			return ALERT_PRIORITY_COUNTDOWN
+		if(ALERT_BANNER_ENDLESS)
+			return ALERT_PRIORITY_ENDLESS
+	return ALERT_PRIORITY_ASSAULT
 
 /// Whether a kind's bar pulses by default. Only Endless does: the escalation the player has to notice.
 /proc/alert_banner_kind_pulses(kind)
@@ -95,9 +112,10 @@
  * * colours - its own colours, as list("text" = "#d8b8ff", "bar" = "#1c3a9c"), with "trim" for the brackets and box
  *   if they differ from the text. Null for the kind's.
  * * pulse - TRUE or FALSE for whether the bar's fill pulses red once a second, or null for the kind's (only Endless)
+ * * priority - which banner wins the screen, one of the ALERT_PRIORITY_ defines, or null for the kind's
  */
-/proc/show_alert_banner(id, text, kind = ALERT_BANNER_ASSAULT, icon_name, music, countdown, duration, list/colours, pulse)
-	return SSamas.show_alert_banner(id, text, kind, icon_name, music, countdown, duration, colours, pulse)
+/proc/show_alert_banner(id, text, kind = ALERT_BANNER_ASSAULT, icon_name, music, countdown, duration, list/colours, pulse, priority)
+	return SSamas.show_alert_banner(id, text, kind, icon_name, music, countdown, duration, colours, pulse, priority)
 
 /// Takes a banner down by its id
 /proc/clear_alert_banner(id)
@@ -109,7 +127,7 @@
 	/// What everyone sees: the screen objects and the banner on them
 	var/datum/alert_banner_display/alert_display
 
-/datum/controller/subsystem/amas/proc/show_alert_banner(id, text, kind = ALERT_BANNER_ASSAULT, icon_name, music, countdown, duration, list/colours, pulse)
+/datum/controller/subsystem/amas/proc/show_alert_banner(id, text, kind = ALERT_BANNER_ASSAULT, icon_name, music, countdown, duration, list/colours, pulse, priority)
 	if(!id || !text)
 		CRASH("An alert banner needs an id and some words.")
 	if(!alert_banner_kind_rank(kind))
@@ -125,6 +143,7 @@
 	banner.music = music
 	banner.colours = colours
 	banner.pulse = pulse
+	banner.priority = priority
 	banner.countdown_end = countdown ? world.time + countdown : 0
 	banner.raised_at = world.time
 	if(!duration && kind == ALERT_BANNER_SURVIVED)
@@ -147,7 +166,7 @@
 	if(banner?.expires_at && banner.expires_at <= world.time)
 		clear_alert_banner(id)
 
-/// The banner that should be on screen: the highest kind, and the newest of those
+/// The banner that should be on screen: the highest priority, and the newest of those
 /datum/controller/subsystem/amas/proc/pick_alert_banner()
 	RETURN_TYPE(/datum/alert_banner)
 	var/datum/alert_banner/best
@@ -156,8 +175,8 @@
 		if(isnull(best))
 			best = banner
 			continue
-		var/rank = alert_banner_kind_rank(banner.kind)
-		var/best_rank = alert_banner_kind_rank(best.kind)
+		var/rank = banner.get_priority()
+		var/best_rank = best.get_priority()
 		if(rank > best_rank || (rank == best_rank && banner.raised_at > best.raised_at))
 			best = banner
 	return best
@@ -302,6 +321,7 @@
 		hide_from_everyone()
 		return
 	state = "opening"
+	SSamas.alert_notice_display?.reposition()
 	fill(current)
 	// Start shut: the box clear, the bar squeezed into its right edge, the words clear
 	box.alpha = 0
@@ -371,6 +391,8 @@
 	hide_from_everyone()
 	if(waiting)
 		open_waiting()
+	else
+		SSamas.alert_notice_display?.reposition()
 
 /**
  * Starts the bar pulsing: the glow fades up over half a second and back down over the next, for as long as the banner
