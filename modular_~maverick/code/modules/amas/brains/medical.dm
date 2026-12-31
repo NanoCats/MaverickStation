@@ -316,6 +316,10 @@
 	// walking into a locked door and letting go again.
 	if(amas_is_robotic(body) && !can_enter_robotics())
 		return FALSE
+	// A body adrift in space is for someone who can fly out to it. Round 176: six roboticists with no jetpacks tried the
+	// same two bodies out in space about 110 times between them while the station burned.
+	if(amas_out_in_space(get_turf(body)) && !brain.could_fly())
+		return FALSE
 	// Someone else is already dragging this one, or wheeling them on a roller bed
 	if(amas_wheeled_by_other(body, brain.body))
 		return FALSE

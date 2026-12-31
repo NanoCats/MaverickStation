@@ -220,6 +220,9 @@
 /datum/amas_brain/proc/add_grievance(mob/living/offender, attack_flags, damage = take_recent_damage())
 	var/shove = attack_flags & ATTACKER_SHOVING
 	var/points = shove ? shove_points() : hit_points(damage)
+	// A shove from someone in charge reads as getting moved out of the way, not picking a fight (Aeri, Dec 31)
+	if(shove && amas_has_authority(offender))
+		points *= AMAS_AUTHORITY_SHOVE_FACTOR
 	if(amas_is_severe_hit(offender, attack_flags))
 		points = AMAS_GRIEVANCE_HOSTILE
 	else if(!shove)
@@ -744,7 +747,27 @@
 
 /// What a body says when someone shoves it
 /datum/amas_brain/proc/shove_line(mob/living/offender, firm)
+	if(!firm && amas_has_authority(offender))
+		return amas_line("shove_authority")
 	return amas_line(firm ? "shove_firm" : "shove")
+
+/**
+ * Whether someone is in charge, the way crew defer to them when shoved: a head of staff, security, or Central Command
+ * and its response teams. Goes by their job, or the ID they wear for someone with no station job.
+ */
+/proc/amas_has_authority(mob/living/person)
+	if(!isliving(person) || SSamas.brain_of(person))
+		return FALSE
+	if(amas_is_officer(person))
+		return TRUE
+	var/datum/job/job = person.mind?.assigned_role
+	if(job && (job.job_flags & JOB_HEAD_OF_STAFF))
+		return TRUE
+	var/obj/item/card/id/card = person.get_idcard(hand_first = FALSE)
+	if(istype(card?.trim, /datum/id_trim/centcom))
+		return TRUE
+	var/datum/job/card_job = amas_card_job(card)
+	return !!(card_job?.job_flags & JOB_HEAD_OF_STAFF)
 
 /**
  * Anything an AMAS body had knocked out of its hands, it goes back for, the way a player grabs their gun off the floor

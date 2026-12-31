@@ -481,6 +481,14 @@
 	if(check_beam())
 		return
 
+	if(is_crew() && hold_still_for_repairs())
+		return
+
+	// Clothes taken off us on the operating table go back on before any job: Aeri, Dec 31, a rebooted atmos tech
+	// went straight to a fire and left its jumpsuit on the floor of Robotics
+	if(is_crew() && check_regear(urgent = TRUE))
+		return
+
 	if(climb_in())
 		return
 
@@ -686,6 +694,11 @@
 			GLOB.manifest.remove(body.real_name)
 		amas_remove_body(body)
 		return
+	// No way home after giving up on it twice: leave from here once nobody is looking. Round 176: three recalled
+	// security cyborgs spent 80 minutes failing to walk back to a factory they could not reach.
+	if(get_turf(body) != get_turf(home) && give_ups[REF(home)] >= AMAS_LEAVE_GIVE_UPS)
+		home = get_turf(body)
+		log_activity("No way back to leave by. Leaving from here instead.")
 	if(get_turf(body) != get_turf(home))
 		set_doing("Heading [iscyborg(body) ? "back to the AMAS factory" : "back to arrivals"] to leave ([get_reason()])")
 		if(get_dist(body, home) <= 1)

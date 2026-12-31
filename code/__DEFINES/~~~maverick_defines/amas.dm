@@ -1409,3 +1409,9 @@
 #define AMAS_NOTICE_CHANCE_CREW 50
 /// How long before the same person is booked for the same obvious crime again, so a hallway of hacked doors is one charge
 #define AMAS_OBVIOUS_CRIME_COOLDOWN (1 MINUTES)
+/// How many times a recalled unit gives up on the way back home before it leaves from where it stands
+#define AMAS_LEAVE_GIVE_UPS 2
+/// How long a unit holds still after someone last worked on it, so the gap between two welds does not send it off
+#define AMAS_HOLD_STILL_TIME (6 SECONDS)
+/// How much a shove from someone in charge counts toward a grudge, against one from anyone else
+#define AMAS_AUTHORITY_SHOVE_FACTOR 0.25

@@ -76,6 +76,12 @@
 		"Please do not push this unit.", "Contact registered. Mind your step.", "Excuse you.",
 		"Balance restored. Please refrain.", "This unit is not a door.",
 	),
+	"shove_authority" = list(
+		"Oh, sorry, was I in your way?", "My bad.", "Sorry, moving.", "Right, out of your way.", "Didn't see you there.",
+	),
+	"shove_authority_borg" = list(
+		"Apologies. Clearing the way.", "Moving aside.",
+	),
 	"shove_firm" = list(
 		"Do that again, I dare you.", "Quit shoving me!", "Keep your hands to yourself!", "Seriously, stop it.",
 		"One more push and we've got a problem.", "You're really testing me.", "Push me one more time. Go on.",

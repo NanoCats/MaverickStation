@@ -28,7 +28,8 @@
 // They overdose like synths do. The android frame is overdose immune, which kept size chems like succubus milk from ever overdosing.
 /datum/species/android/amas_automaton/New()
 	. = ..()
-	inherent_traits = inherent_traits + list(TRAIT_ADVANCEDTOOLUSER, TRAIT_LITERATE, TRAIT_CAN_STRIP) - list(TRAIT_LIVERLESS_METABOLISM, TRAIT_NOFIRE, TRAIT_RESISTHEAT, TRAIT_NOBLOOD, TRAIT_NO_UNDERWEAR, TRAIT_OVERDOSEIMMUNE)
+	// They cannot be husked, like synths: Aeri, Dec 31, a unit burned after death in an engine fire came back "husked"
+	inherent_traits = inherent_traits + list(TRAIT_ADVANCEDTOOLUSER, TRAIT_LITERATE, TRAIT_CAN_STRIP, TRAIT_NO_HUSK) - list(TRAIT_LIVERLESS_METABOLISM, TRAIT_NOFIRE, TRAIT_RESISTHEAT, TRAIT_NOBLOOD, TRAIT_NO_UNDERWEAR, TRAIT_OVERDOSEIMMUNE)
 
 /// The synth brain sits in the chest, so losing the head leaves it running. Pulling the brain itself still ends the unit,
 /// like it would for anyone else: the synth brain drops the vital flag a normal brain has, and this puts it back.
@@ -108,3 +109,40 @@
 	if(!is_amas_automaton(src) || key)
 		return ..()
 	return span_deadsay("[p_They()] [p_have()] shut down; no lights, no movement. Robotics might be able to get [p_them()] running again.")
+
+// The advanced head and torso print beside the advanced limbs, so a roboticist can rebuild a unit's frame (Aeri, Dec 31)
+/datum/design/advanced_head
+	name = "Advanced Cyborg Head"
+	build_type = MECHFAB
+	build_path = /obj/item/bodypart/head/robot/android/amas_automaton
+	materials = list(
+		/datum/material/iron = SHEET_MATERIAL_AMOUNT * 10,
+		/datum/material/titanium = SHEET_MATERIAL_AMOUNT * 3,
+		/datum/material/gold = SHEET_MATERIAL_AMOUNT * 3,
+		/datum/material/glass = SHEET_MATERIAL_AMOUNT * 2,
+	)
+	construction_time = 20 SECONDS
+	category = list(
+		RND_CATEGORY_CYBERNETICS + RND_SUBCATEGORY_CYBERNETICS_ADVANCED_LIMBS
+	)
+
+/datum/design/advanced_chest
+	name = "Advanced Cyborg Torso"
+	build_type = MECHFAB
+	build_path = /obj/item/bodypart/chest/robot/android/amas_automaton
+	materials = list(
+		/datum/material/iron = SHEET_MATERIAL_AMOUNT * 20,
+		/datum/material/titanium = SHEET_MATERIAL_AMOUNT * 6,
+		/datum/material/gold = SHEET_MATERIAL_AMOUNT * 3,
+	)
+	construction_time = 30 SECONDS
+	category = list(
+		RND_CATEGORY_CYBERNETICS + RND_SUBCATEGORY_CYBERNETICS_ADVANCED_LIMBS
+	)
+
+/datum/techweb_node/cybernetics/New()
+	unlocked_designs += list(
+		/datum/design/advanced_head,
+		/datum/design/advanced_chest,
+	)
+	. = ..()

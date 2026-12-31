@@ -42,10 +42,21 @@
 	return null
 
 /// Once the job on us is done, sends us to pick our things back up, one piece a task. Returns TRUE while we are on it.
-/datum/amas_brain/proc/check_regear()
+/datum/amas_brain/proc/check_regear(urgent = FALSE)
 	if(istype(current_task, /datum/amas_task/regear))
-		return TRUE
-	if(current_task && !istype(current_task, /datum/amas_task/patrol))
+		return !urgent
+	// Ahead of other work only for a stripped uniform or suit, and never in place of a fight or an order
+	if(urgent)
+		if(!length(stripped_gear) || current_task?.ordered || amas_is_combat_task(current_task) || closest_hostile())
+			return FALSE
+		var/missing_clothes = FALSE
+		for(var/datum/weakref/item_ref as anything in stripped_gear)
+			if(stripped_gear[item_ref] & (ITEM_SLOT_ICLOTHING | ITEM_SLOT_OCLOTHING))
+				missing_clothes = TRUE
+				break
+		if(!missing_clothes)
+			return FALSE
+	else if(current_task && !istype(current_task, /datum/amas_task/patrol))
 		return FALSE
 	if(current_task?.ordered || world.time < last_stripped_at + AMAS_REGEAR_DELAY || being_worked_on())
 		return FALSE

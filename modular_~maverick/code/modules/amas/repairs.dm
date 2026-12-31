@@ -42,7 +42,8 @@
 		// A miner too damaged to depart must be able to ask for the repairs that clear the hold.
 		if(istype(src, /datum/amas_brain/mining) && is_station_level(body.z))
 			threshold = max(threshold, AMAS_MINER_RETURN_HEALTH)
-		if(health_left > threshold)
+		// Legs out of action count however healthy the rest is: Aeri, Dec 31, robots were crawling about at their jobs
+		if(health_left > threshold && !amas_legs_out(body))
 			return
 	if(current_task?.ordered || istype(current_task, /datum/amas_task/seek_repair) || istype(current_task, /datum/amas_task/report_for_repairs) || istype(current_task, /datum/amas_task/recharge))
 		return
@@ -148,7 +149,7 @@
 	var/mob/living/body = brain.body
 	if(istype(brain, /datum/amas_brain/robotics) && amas_in_robotics(body))
 		return FALSE
-	if(QDELETED(target) || body.health >= body.maxHealth * AMAS_REPAIRED_HEALTH)
+	if(QDELETED(target) || (body.health >= body.maxHealth * AMAS_REPAIRED_HEALTH && !amas_legs_out(body)))
 		return FALSE
 	if(waiting_since && world.time - waiting_since > AMAS_REPAIR_WAIT_LIMIT)
 		brain.log_activity("Nobody came to repair me. Back to work.")
@@ -211,3 +212,74 @@
 	welder.reagents.remove_reagent(/datum/reagent/fuel, 1)
 	worker.adjust_brute_loss(-30)
 	worker.visible_message(span_notice("[worker] fixes some of the dents on its plating with [welder]."))
+
+/**
+ * Holding still while someone fixes us. Aeri, Dec 31: units in need of repair kept walking off mid-weld, and a damaged
+ * paramedic left the operating table again and again to fetch bodies. Anyone working on us, with a tool out beside us
+ * while we are damaged, partway through a timed action on us, or with our plating open for surgery, keeps us where we
+ * are, and for a few seconds after, so the gap between two welds does not send us off.
+ */
+/datum/amas_brain
+	/// world.time we may move again after someone last worked on us
+	var/held_for_repair_until = 0
+
+/// Stays put while someone works on us. Returns TRUE while holding still.
+/datum/amas_brain/proc/hold_still_for_repairs()
+	AMAS_CREW_ONLY
+	if(fights_to_the_end() || !isturf(body.loc))
+		return FALSE
+	var/mob/living/helper = amas_someone_tending(body)
+	if(helper)
+		if(world.time >= held_for_repair_until)
+			log_activity("[helper] is working on me. Holding still.")
+		held_for_repair_until = world.time + AMAS_HOLD_STILL_TIME
+	if(world.time >= held_for_repair_until)
+		return FALSE
+	stop_moving()
+	set_doing("Holding still for repairs")
+	return TRUE
+
+/// Someone beside this body working on it: partway through a timed action on it, or with a repair tool out while it is damaged
+/proc/amas_someone_tending(mob/living/patient)
+	var/damaged = patient.health < patient.maxHealth * AMAS_REPAIRED_HEALTH || amas_surgery_open(patient)
+	for(var/mob/living/helper in range(1, patient))
+		if(helper == patient || helper.stat != STABLE || helper.combat_mode)
+			continue
+		if(DOING_INTERACTION_WITH_TARGET(helper, patient))
+			return helper
+		if(damaged && amas_holding_repair_tool(helper))
+			return helper
+	return null
+
+/// A player beside this body working on it, not an AMAS unit, or null
+/proc/amas_player_tending(mob/living/patient)
+	for(var/mob/living/helper in range(1, patient))
+		if(helper == patient || !helper.client || helper.stat != STABLE || helper.combat_mode || SSamas.brain_of(helper))
+			continue
+		if(DOING_INTERACTION_WITH_TARGET(helper, patient) || amas_holding_repair_tool(helper) || amas_surgery_open(patient))
+			return helper
+	return null
+
+/// Whether someone has a tool for fixing a body in their active hand
+/proc/amas_holding_repair_tool(mob/living/helper)
+	var/obj/item/held = helper.get_active_held_item()
+	if(isnull(held))
+		return FALSE
+	if(held.tool_behaviour || istype(held, /obj/item/stack/cable_coil) || istype(held, /obj/item/stack/medical) || istype(held, /obj/item/shockpaddles))
+		return TRUE
+	return !isnull(held.reagents?.has_reagent(/datum/reagent/medicine/c2/synthflesh))
+
+/// Whether any of this body's limbs is open for surgery
+/proc/amas_surgery_open(mob/living/patient)
+	var/mob/living/carbon/carbon_patient = patient
+	if(!istype(carbon_patient))
+		return FALSE
+	for(var/obj/item/bodypart/limb as anything in carbon_patient.bodyparts)
+		if(limb.surgery_state & ~SURGERY_PLASTIC_APPLIED)
+			return TRUE
+	return FALSE
+
+/// Whether a humanoid body is down to crawling, with a leg missing or disabled
+/proc/amas_legs_out(mob/living/body)
+	var/mob/living/carbon/walker = body
+	return istype(walker) && walker.usable_legs < 2
