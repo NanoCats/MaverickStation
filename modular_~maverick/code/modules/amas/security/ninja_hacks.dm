@@ -3,7 +3,7 @@
  *
  * Before this, AMAS only booked a ninja for hurting someone or for walking past in its suit. Doorjacking, draining APCs and
  * hacking consoles went unnoticed, so a ninja could work through its whole list in front of the crew (Aeri, Dec 31).
- * - An AMAS body that sees a ninja hack something books it, like any other crime it witnesses.
+ * - An AMAS body that sees a ninja hack something may notice and book it (see obvious_crime_seen()).
  * - A hack that raises the station's network alert, like the security records or the research servers, sends free officers
  *   to that room to look, the way an anomaly alert does. Nobody needs to see it happen.
  */
@@ -19,22 +19,12 @@
 	SSamas.hack_alert(src)
 
 /datum/controller/subsystem/amas
-	/// world.time each hacker may next be booked for hacking, by weakref, so thirty doors make one charge and not thirty
-	var/list/hack_charge_cooldowns = list()
 	/// Machines that raised a network alert, by weakref, with the world.time of the alert
 	var/list/hack_alerts = list()
 
-/// Someone hacked something with a ninja suit. Any AMAS body that saw it books them.
+/// Someone hacked something with a ninja suit. Whoever noticed books them.
 /datum/controller/subsystem/amas/proc/ninja_hack_seen(mob/living/hacker, atom/target)
-	if(QDELETED(hacker))
-		return FALSE
-	var/datum/weakref/hacker_ref = WEAKREF(hacker)
-	if(world.time < hack_charge_cooldowns[hacker_ref])
-		return FALSE
-	if(!crime_seen(hacker, "Hacking station equipment", AMAS_HACK_STARS, target))
-		return FALSE
-	hack_charge_cooldowns[hacker_ref] = world.time + AMAS_HACK_CHARGE_COOLDOWN
-	return TRUE
+	return obvious_crime_seen(hacker, "Hacking station equipment", AMAS_HACK_STARS, target)
 
 /// A machine on the station raised a network alert: free officers will go and look
 /datum/controller/subsystem/amas/proc/hack_alert(obj/machinery/machine)

@@ -27,11 +27,31 @@
 	var/mob/living/carbon/human/consistent/hacker = allocate(/mob/living/carbon/human/consistent, tile(2, 0))
 	hacker.fully_replace_character_name(hacker.real_name, "Door Hacker")
 	var/obj/machinery/door/airlock/door = allocate(/obj/machinery/door/airlock, tile(3, 0))
+	SSamas.notice_chance_security = 100
 	TEST_ASSERT(SSamas.ninja_hack_seen(hacker, door), "An officer watching a door get hacked did nothing.")
 	var/datum/amas_wanted/entry = SSamas.find_wanted(hacker)
 	TEST_ASSERT(entry && entry.stars >= AMAS_HACK_STARS, "Hacking a door in front of an officer did not raise the stars to [AMAS_HACK_STARS].")
 	TEST_ASSERT(!SSamas.ninja_hack_seen(hacker, door), "The next door straight after made a second hacking charge.")
-	SSamas.hack_charge_cooldowns.Cut()
+	SSamas.notice_chance_security = AMAS_NOTICE_CHANCE_SECURITY
+	SSamas.obvious_crime_cooldowns.Cut()
+	amas_test_reset_wanted()
+
+/// Crew who are not security only sometimes notice an obvious crime, and one who misses it calls nothing in (Aeri, Dec 31)
+/datum/unit_test/amas_ninja/crew_notice_chance
+
+/datum/unit_test/amas_ninja/crew_notice_chance/Run()
+	var/datum/amas_brain/generic/assistant = amas_test_responder(tile(0, 0), /datum/job/assistant, /datum/amas_brain/generic)
+	allocated += assistant.body
+	var/mob/living/carbon/human/consistent/spy = allocate(/mob/living/carbon/human/consistent, tile(2, 0))
+	spy.fully_replace_character_name(spy.real_name, "Beam Thief")
+	SSamas.notice_chance_crew = 0
+	TEST_ASSERT(!SSamas.obvious_crime_seen(spy, "Theft", AMAS_THEFT_STARS), "A crewmember who missed a theft still reported it.")
+	TEST_ASSERT(isnull(assistant.calling_in), "A crewmember who missed a theft started a radio call.")
+	SSamas.notice_chance_crew = 100
+	TEST_ASSERT(SSamas.obvious_crime_seen(spy, "Theft", AMAS_THEFT_STARS), "A crewmember who noticed a theft did not report it.")
+	TEST_ASSERT(assistant.calling_in, "A crewmember who noticed a theft did not radio it in.")
+	SSamas.notice_chance_crew = AMAS_NOTICE_CHANCE_CREW
+	SSamas.obvious_crime_cooldowns.Cut()
 	amas_test_reset_wanted()
 
 /// A network alert from a hacked machine sends a free officer to look, with nobody watching

@@ -85,7 +85,7 @@
 	if(SSamas.interaction_log_path && user?.client)
 		amas_note("EXAMINED [amas_note_who(body)] by [user.real_name], doing: [doing_now()]")
 
-/datum/controller/subsystem/amas/crime_seen(mob/living/offender, crime, crime_stars, atom/victim, callout)
+/datum/controller/subsystem/amas/crime_seen(mob/living/offender, crime, crime_stars, atom/victim, callout, list/unnoticed)
 	. = ..()
 	if(interaction_log_path && !QDELETED(offender))
 		amas_note("CRIME [amas_note_who(offender)] at [amas_note_where(offender)]: [crime] ([crime_stars] stars)[victim ? " against [victim]" : ""], [. ? "on record" : "not seen or not charged"]")

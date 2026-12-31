@@ -1395,9 +1395,17 @@
 #define AMAS_STOLEN_ID_NOTICE_TIME (45 SECONDS)
 /// The wanted level for hacking station equipment in front of an AMAS body, like a ninja doorjacking
 #define AMAS_HACK_STARS 3
-/// How long before the same hacker is booked for hacking again, so doorjacking a hallway is one charge
-#define AMAS_HACK_CHARGE_COOLDOWN (1 MINUTES)
 /// How long a network alert from a hacked machine stays open for officers to answer
 #define AMAS_HACK_ALERT_TIME (4 MINUTES)
 /// How many free officers answer one network alert
 #define AMAS_HACK_RESPONDERS 2
+/// The wanted level for emagging a machine or door in front of an AMAS body
+#define AMAS_EMAG_STARS 3
+/// The wanted level for stealing in front of an AMAS body, like a spy beaming loot away
+#define AMAS_THEFT_STARS 2
+/// Percent chance an AMAS officer who could see an obvious crime, like hacking or emagging, notices it (Aeri: very high)
+#define AMAS_NOTICE_CHANCE_SECURITY 95
+/// Percent chance any other AMAS body who could see an obvious crime notices it (Aeri: fair-ish)
+#define AMAS_NOTICE_CHANCE_CREW 50
+/// How long before the same person is booked for the same obvious crime again, so a hallway of hacked doors is one charge
+#define AMAS_OBVIOUS_CRIME_COOLDOWN (1 MINUTES)

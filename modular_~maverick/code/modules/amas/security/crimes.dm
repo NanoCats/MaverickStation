@@ -245,8 +245,9 @@
  * Someone committed a crime. An AMAS officer who saw it lays the charge at once.
  * Otherwise the closest AMAS body that saw it radios it in, unless someone stops the call.
  * A callout, like "NUKIE", goes out on the radio as "NUKIE in the Bar!" in place of the usual report.
+ * Bodies in unnoticed were looking but missed it (see obvious_crime_seen()).
  */
-/datum/controller/subsystem/amas/proc/crime_seen(mob/living/offender, crime, crime_stars, atom/victim, callout)
+/datum/controller/subsystem/amas/proc/crime_seen(mob/living/offender, crime, crime_stars, atom/victim, callout, list/unnoticed)
 	if(wanted_frozen || QDELETED(offender))
 		return FALSE
 	// Animals and monsters are put down, not booked
@@ -254,7 +255,7 @@
 		return FALSE
 	if(!callout)
 		end_threat_pardons(offender)
-	var/list/witnesses = witnesses_of(offender, list(victim))
+	var/list/witnesses = witnesses_of(offender, unnoticed ? list(victim) + unnoticed : list(victim))
 	var/datum/amas_brain/closest
 	var/datum/amas_brain/already_calling
 	for(var/datum/amas_brain/brain as anything in witnesses)
@@ -281,7 +282,7 @@
 		return TRUE
 	// Nobody with a radio closer than the warden's camera
 	var/datum/amas_brain/security/warden/watcher = camera_watcher_of(offender)
-	if(watcher)
+	if(watcher && !(watcher.body in unnoticed))
 		watcher.camera_saw(offender, crime, crime_stars, callout)
 		return TRUE
 	if(isnull(closest))
