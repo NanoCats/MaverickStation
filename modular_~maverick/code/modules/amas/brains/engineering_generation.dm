@@ -276,7 +276,7 @@
 		return FALSE
 	if(SSamas.awaiting_delivery(DEPARTMENT_ENGINEERING, AMAS_POWER_STALE_ORDER) || SSamas.order_proposals[DEPARTMENT_ENGINEERING])
 		note_power_order_blocker("engineering is waiting on an earlier order")
-		return FALSE
+		return budget_power_order(pack_type)
 	for(var/obj/machinery/modular_computer/console as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/modular_computer))
 		if(!is_station_level(console.z) || !istype(get_area(console), /area/station))
 			continue
@@ -287,7 +287,61 @@
 			power_order_blocker = null
 			return TRUE
 	note_power_order_blocker("no working Engineering order console could send it, or it is on cooldown")
-	return FALSE
+	return budget_power_order(pack_type)
+
+/datum/controller/subsystem/amas
+	/// The last order the AMAS core paid for from the Engineering budget, so it places one at a time
+	var/datum/weakref/power_budget_order
+
+/**
+ * With no Chief Engineer on duty to decide what engineering buys, the AMAS core pays for sheets from the Engineering
+ * budget when the free department order cannot go out: the console is on cooldown, or an earlier crate has not come.
+ * Department budgets mostly sit unused, and the station still builds from its own silo first: this only runs once
+ * the silo is low. One paid order at a time, delivered to engineering like a department order.
+ */
+/datum/controller/subsystem/amas/proc/budget_power_order(pack_type)
+	if(job_has_players(list(/datum/job/chief_engineer)))
+		note_power_order_blocker("the Chief Engineer is on duty and decides what engineering buys")
+		return FALSE
+	var/datum/supply_order/last = power_budget_order?.resolve()
+	if(last && (last in SSshuttle.shopping_list))
+		return FALSE
+	var/datum/supply_pack/pack = SSshuttle.supply_packs[pack_type]
+	var/datum/bank_account/department/budget = SSeconomy.get_dep_account(ACCOUNT_ENG)
+	if(!pack || !budget)
+		return FALSE
+	if(!budget.has_money(pack.get_cost()))
+		note_power_order_blocker("the Engineering budget cannot cover it")
+		return FALSE
+	if(SSshuttle.supply.get_order_count(pack) == OVER_ORDER_LIMIT)
+		return FALSE
+	var/datum/job_department/engineering = SSjob.get_department_type(/datum/job_department/engineering)
+	var/destination
+	for(var/delivery_area_type in engineering?.department_delivery_areas)
+		if(GLOB.areas_by_type[delivery_area_type])
+			destination = delivery_area_type
+			break
+	if(!destination)
+		return FALSE
+	var/datum/supply_order/order = new(
+		pack = pack,
+		orderer = ai_core?.name || "AMAS Core",
+		orderer_rank = "AMAS Core",
+		orderer_ckey = null,
+		reason = "Power recovery with no Chief Engineer on duty",
+		paying_account = budget,
+		department_destination = destination,
+		coupon = null,
+		manifest_can_fail = FALSE,
+	)
+	order.amas_department = DEPARTMENT_ENGINEERING
+	SSshuttle.shopping_list += order
+	pending_supply[DEPARTMENT_ENGINEERING] = WEAKREF(order)
+	power_budget_order = WEAKREF(order)
+	power_orders["[pack.name] (Engineering budget)"] += 1
+	power_order_blocker = null
+	log_game("AMAS: [ai_core || "The AMAS core"] bought [pack.name] for [pack.get_cost()] credits from the Engineering budget, with no Chief Engineer on duty.")
+	return TRUE
 
 /datum/controller/subsystem/amas
 	/// Why the last order for power work could not go out, or null when nothing stopped it
@@ -1296,7 +1350,8 @@
 		if(!length(found_gap))
 			SSamas.power_search_misses["[name]: no cable route to the grid"] += 1
 			continue
-		var/list/turf/approach = amas_catwalk_approach(found_gap[1], unbolt = issilicon(brain.body))
+		// Out over space the unit needs a way across the lattice; on a planet or inside it simply walks there
+		var/list/turf/approach = isspaceturf(found_gap[1]) ? amas_catwalk_approach(found_gap[1], unbolt = issilicon(brain.body)) : list()
 		if(isnull(approach))
 			SSamas.power_search_misses["[name]: no way out to the work"] += 1
 			continue
