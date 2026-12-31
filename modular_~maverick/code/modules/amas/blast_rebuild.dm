@@ -438,7 +438,7 @@
 		if(distance < best_distance)
 			best = lathe
 			best_distance = distance
-	if(best || needs_imprinter)
+	if(needs_imprinter)
 		return best
 	for(var/obj/machinery/autolathe/lathe as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/autolathe))
 		if(lathe.z != candidate.spot.z || (lathe.machine_stat & (BROKEN|NOPOWER)) || lathe.panel_open || !brain.is_reachable(lathe))
