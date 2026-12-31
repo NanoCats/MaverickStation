@@ -588,6 +588,12 @@
 		"Security: creature nest in %place%. Work suspended pending removal.",
 	),
 	// A worker who found a rat nest, telling the janitors
+	"hack_alert" = list(
+		"Network alert in %place%. Going to look.", "Someone's hacking in %place%. On my way.",
+	),
+	"hack_alert_rough" = list(
+		"Some asshole's hacking shit in %place%. Moving.",
+	),
 	"rat_nest_report" = list(
 		"Janitor, there's a rat nest in %place%.", "Got rats nesting in %place%. Can someone deal with it?",
 	),

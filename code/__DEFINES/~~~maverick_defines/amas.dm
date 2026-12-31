@@ -1393,3 +1393,11 @@
 #define AMAS_JANITOR_MAINT_REACH 4
 /// How long an officer has someone in view, face showing and another name on their ID, before the card stops passing as a permit
 #define AMAS_STOLEN_ID_NOTICE_TIME (45 SECONDS)
+/// The wanted level for hacking station equipment in front of an AMAS body, like a ninja doorjacking
+#define AMAS_HACK_STARS 3
+/// How long before the same hacker is booked for hacking again, so doorjacking a hallway is one charge
+#define AMAS_HACK_CHARGE_COOLDOWN (1 MINUTES)
+/// How long a network alert from a hacked machine stays open for officers to answer
+#define AMAS_HACK_ALERT_TIME (4 MINUTES)
+/// How many free officers answer one network alert
+#define AMAS_HACK_RESPONDERS 2
