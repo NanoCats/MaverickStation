@@ -37,3 +37,55 @@
 	TEST_ASSERT(icon_exists(/obj/item/storage/toolbox/frontier::righthand_file, "frontier_toolbox"), "The field kit has no right hand sprite.")
 	TEST_ASSERT_EQUAL(/datum/supply_pack/engineering/colony_starter::crate_type, /obj/structure/closet/crate/frontier, "The colonization kit does not ship in a frontier crate.")
 	TEST_ASSERT_EQUAL(/datum/supply_pack/service/frontier_kitchen::crate_type, /obj/structure/closet/crate/frontier, "The frontier kitchen does not ship in a frontier crate.")
+
+/// The first ID swiped claims the field kit, a stranger's ID cannot open it, and an emag fries the lock
+/datum/unit_test/frontier_field_kit_lock
+
+/datum/unit_test/frontier_field_kit_lock/Run()
+	var/mob/living/carbon/human/consistent/owner = allocate(/mob/living/carbon/human/consistent)
+	var/obj/item/storage/toolbox/frontier/kit = allocate(/obj/item/storage/toolbox/frontier)
+	var/obj/item/card/id/advanced/owner_card = allocate(/obj/item/card/id/advanced)
+	owner_card.registered_name = "Kat Blu"
+	var/obj/item/card/id/advanced/stranger_card = allocate(/obj/item/card/id/advanced)
+	stranger_card.registered_name = "Someone Else"
+
+	TEST_ASSERT(!kit.atom_storage.locked, "A fresh field kit starts locked.")
+	owner_card.melee_attack_chain(owner, kit)
+	TEST_ASSERT_EQUAL(kit.owner_name, "Kat Blu", "The first ID swiped did not claim the field kit.")
+	TEST_ASSERT(kit.atom_storage.locked, "Claiming the field kit did not lock it.")
+
+	stranger_card.melee_attack_chain(owner, kit)
+	TEST_ASSERT(kit.atom_storage.locked, "A stranger's ID unlocked a claimed field kit.")
+	TEST_ASSERT_EQUAL(kit.owner_name, "Kat Blu", "A stranger's ID took over a claimed field kit.")
+
+	owner_card.melee_attack_chain(owner, kit)
+	TEST_ASSERT(!kit.atom_storage.locked, "The owner's ID did not unlock the field kit.")
+	owner_card.melee_attack_chain(owner, kit)
+	TEST_ASSERT(kit.atom_storage.locked, "The owner's ID did not lock the field kit again.")
+
+	var/obj/item/card/emag/emag = allocate(/obj/item/card/emag)
+	TEST_ASSERT(kit.emag_act(owner, emag), "Emagging a locked field kit did nothing.")
+	TEST_ASSERT(!kit.atom_storage.locked, "An emagged field kit is still locked.")
+	owner_card.melee_attack_chain(owner, kit)
+	TEST_ASSERT(!kit.atom_storage.locked, "The owner relocked a field kit with a fried lock.")
+
+/// Each frontier disk carries lathe-printable designs for its department and keeps the heat pump off
+/datum/unit_test/frontier_design_disks
+
+/datum/unit_test/frontier_design_disks/Run()
+	var/list/disk_departments = list(
+		/obj/item/disk/design_disk/frontier/construction = DEPARTMENT_BITFLAG_ENGINEERING,
+		/obj/item/disk/design_disk/frontier/kitchen = DEPARTMENT_BITFLAG_SERVICE,
+		/obj/item/disk/design_disk/frontier/power = DEPARTMENT_BITFLAG_ENGINEERING,
+	)
+	for(var/disk_type in disk_departments)
+		var/obj/item/disk/design_disk/frontier/disk = allocate(disk_type)
+		TEST_ASSERT(length(disk.blueprints), "[disk_type] has no designs.")
+		TEST_ASSERT(icon_exists(disk.icon, disk.icon_state), "[disk_type] has no [disk.icon_state] sprite.")
+		TEST_ASSERT(!(/datum/design/heat_pump in disk.blueprints), "[disk_type] carries the heat pump.")
+		for(var/design_path in disk.blueprints)
+			var/datum/design/design = SSresearch.techweb_designs[design_path]
+			TEST_ASSERT(design, "[disk_type] lists [design_path], which is not a design.")
+			TEST_ASSERT(design.build_type & PROTOLATHE, "[design_path] on [disk_type] cannot be printed on a lathe.")
+			TEST_ASSERT(design.build_type & COLONY_FABRICATOR, "[design_path] on [disk_type] fell off the RCF.")
+			TEST_ASSERT(design.departmental_flags & disk_departments[disk_type], "[design_path] on [disk_type] does not show in its department's lathe.")
