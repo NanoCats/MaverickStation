@@ -393,6 +393,7 @@
 #include "~maverick\amas_brig_medical.dm"
 #include "~maverick\amas_captain.dm"
 #include "~maverick\amas_cargo.dm"
+#include "~maverick\amas_chamber_rebuild.dm"
 #include "~maverick\amas_cold_start.dm"
 #include "~maverick\amas_commander.dm"
 #include "~maverick\amas_competence.dm"

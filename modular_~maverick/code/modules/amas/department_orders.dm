@@ -438,9 +438,14 @@
 /// Only orders submitted by AMAS enter the receiving queue. The original order generates the real shipment.
 /datum/supply_order/var/amas_department
 
+/// Access the AMAS core keyed a locked crate to when it bought it with no head on duty to open it
+/datum/supply_order/var/list/amas_crate_access
+
 /datum/supply_order/generate(atom/destination)
 	. = ..()
 	var/obj/structure/closet/crate/crate = .
+	if(istype(crate) && length(amas_crate_access))
+		crate.req_access = amas_crate_access.Copy()
 	if(!amas_department || !istype(crate) || !department_destination)
 		return
 	SSamas.pending_supply -= amas_department

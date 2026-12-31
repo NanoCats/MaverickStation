@@ -502,6 +502,8 @@
 		core = locate(/obj/machinery/engine_choice) in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/engine_choice)
 	if(core)
 		amas_emitter_room(get_area(core))
+		// Where a new shard goes if this crystal is ever lost
+		engine_spot = get_turf(core)
 
 /// What AMAS plans its emitters around: the beam the engine's emitters fire as built
 #define AMAS_EMITTER_BEAM (/obj/machinery/power/emitter::projectile_type)

@@ -13,6 +13,9 @@
 		/datum/amas_task/wire_solars,
 		/datum/amas_task/solar_tracking,
 		/datum/amas_task/smes_setup,
+		// A new shard for a lost crystal, once its chamber is whole again
+		/datum/amas_task/order_shard,
+		/datum/amas_task/set_shard,
 		/datum/amas_task/choose_engine,
 		/datum/amas_task/start_engine,
 		// Only while the station draws more power than it makes, as after the supermatter blows. Three units at most,
@@ -28,6 +31,9 @@
 		/datum/amas_task/fix_floor/blast,
 		/datum/amas_task/fix_cable,
 		/datum/amas_task/clear_wreckage,
+		// The pipe and machines the bomb took, put back as they stood: for a bombed supermatter, the whole chamber
+		/datum/amas_task/fix_blast_pipes,
+		/datum/amas_task/rebuild_machine,
 		/datum/amas_task/stock_silo,
 		/datum/amas_task/deploy_shield_sat,
 		/datum/amas_task/deploy_rcf,
@@ -54,6 +60,9 @@
 		/datum/amas_task/wire_solars,
 		/datum/amas_task/solar_tracking,
 		/datum/amas_task/smes_setup,
+		// A new shard for a lost crystal, once its chamber is whole again
+		/datum/amas_task/order_shard,
+		/datum/amas_task/set_shard,
 		/datum/amas_task/choose_engine,
 		/datum/amas_task/start_engine,
 		// Only while the station draws more power than it makes, as after the supermatter blows. Three units at most,
@@ -69,6 +78,9 @@
 		/datum/amas_task/fix_floor/blast,
 		/datum/amas_task/fix_cable,
 		/datum/amas_task/clear_wreckage,
+		// The pipe and machines the bomb took, put back as they stood: for a bombed supermatter, the whole chamber
+		/datum/amas_task/fix_blast_pipes,
+		/datum/amas_task/rebuild_machine,
 		/datum/amas_task/stock_silo,
 		/datum/amas_task/deploy_shield_sat,
 		/datum/amas_task/deploy_rcf,
