@@ -87,7 +87,7 @@
 	var/list/tier_parts = list()
 	for(var/tier in tiers)
 		tier_parts += "[tiers[tier]]x tier [tier]"
-	return "making [display_power(generation)] against [display_power(demand)] drawn, [apcs_on_mains] of [apcs_total] rooms on mains, grid SMES [round(smes_share * 100)]%. Capacity [display_power(capacity)], [panels] panels ([jointext(tier_parts, ", ")]), [turbines] turbines"
+	return "making [display_power(generation)] against [display_power(demand)] drawn, [apcs_on_mains] of [apcs_total] rooms on mains, grid SMES [round(smes_share * 100)]%. Capacity [display_power(capacity)], [panels] panels ([jointext(tier_parts, ", ")]), [turbines] turbines. Engineers read [display_power(SSamas.station_generation)] on average[SSamas.power_recovery ? ", building generation: [SSamas.power_recovery_reason]" : ""]"
 
 /// Whether the station's generators cover what its rooms draw
 /datum/amas_power_sample/proc/covered()
@@ -181,6 +181,11 @@
 	for(var/order_name in SSamas.power_orders)
 		order_parts += "[SSamas.power_orders[order_name]]x [order_name]"
 	report_lines += "Crates the AMAS core ordered for power work: [length(order_parts) ? jointext(order_parts, ", ") : "none"]"
+	var/list/blocker_parts = list()
+	for(var/reason in SSamas.power_order_blockers)
+		blocker_parts += "[reason] ([SSamas.power_order_blockers[reason]]x)"
+	if(length(blocker_parts))
+		report_lines += "Orders that could not go out: [jointext(blocker_parts, "; ")]"
 	if(at_delam)
 		report_lines += "At the blast: [at_delam.describe()]"
 	report_lines += "At the end: [at_end.describe()]"

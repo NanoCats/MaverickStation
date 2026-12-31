@@ -1,8 +1,11 @@
 /**
- * Power recovery: what engineers do when the station draws more power than it makes, as after the supermatter blows.
+ * Power recovery: what engineers do when the station draws more power than it makes, from roundstart on, as when the
+ * supermatter blows or the rooms start drawing more than the station was built for. Keeping supply above demand is
+ * engineering's first job.
  *
  * They read it the way a person at the power monitor would: what the station's generators put out against what its
- * rooms draw, and whether the engine is gone. The SMES are only a buffer: the main ones running flat after a blast is
+ * rooms draw, and whether the engine is gone. Only generation that reaches the rooms counts, through an APC or a SMES,
+ * and it is averaged over a few minutes so a storm gust or a supermatter pulse does not count as the station's output. The SMES are only a buffer: the main ones running flat after a blast is
  * fine, as long as generation covers what the rooms draw. Then they build generation, cheapest first:
  * 1. Better glass on the solar panels the station has. Two sheets of titanium, plasma or plastitanium glass more than
  *    double what a panel makes, for a little titanium or plasma from the ore silo.
@@ -17,16 +20,17 @@
 
 /// Generation counts as covering demand once it is this much more than demand, so the sun dipping does not end it
 #define AMAS_POWER_HEADROOM 1.1
-/// Without a lost engine, how long the station must run short before engineers act, and how far into the round
-#define AMAS_POWER_SHORT_WAIT (10 MINUTES)
-#define AMAS_POWER_SHORT_ROUND_TIME (45 MINUTES)
+/// Without a lost engine, how long the station must run short before engineers act
+#define AMAS_POWER_SHORT_WAIT (3 MINUTES)
+/// Generation is judged as its average over this long, so storms and supermatter pulses even out
+#define AMAS_POWER_AVERAGE_WINDOW (5 MINUTES)
 /// How long generation must cover demand before engineers stand down
 #define AMAS_POWER_RECOVERED_WAIT (5 MINUTES)
 /// After standing down, no new recovery for this long unless the engine is lost again, so the sun cannot set it flapping
 #define AMAS_POWER_RESTART_WAIT (10 MINUTES)
 /// The most new panels and the most new walkway tiles engineers add to one array in a round
-#define AMAS_SOLAR_EXPAND_MAX 24
-#define AMAS_SOLAR_SPINE_MAX 10
+#define AMAS_SOLAR_EXPAND_MAX 48
+#define AMAS_SOLAR_SPINE_MAX 20
 /// The most wind turbines engineers put up at one site
 #define AMAS_WIND_TURBINES_MAX 8
 /// How far a new walkway may run before its flanks have room for a panel
@@ -38,7 +42,7 @@
 /// How far from the edge of the map engineers keep their building, clear of the transition into the next level
 #define AMAS_SOLAR_MAP_EDGE 10
 /// The most units out building generation at once, so the rest of engineering keeps up with repairs
-#define AMAS_POWER_CREW_MAX 2
+#define AMAS_POWER_CREW_MAX 3
 /// Engineering orders a crate of a sheet from cargo during a recovery once the silo holds less than this many
 #define AMAS_POWER_ORDER_BELOW 60
 
@@ -84,28 +88,51 @@
 	return turbine_area?.outdoors && !turbine.pressure_too_low && !isnull(turbine.powernet)
 
 /**
- * What the station's generators put out, in watts: solar arrays, wind turbines, generators burning fuel, RTGs, the
- * supermatter's tesla coils and the like. SMES are left out, since they only pass on what was made before.
+ * Whether power put into this powernet reaches the station's rooms: the net holds an APC's terminal, or the input
+ * terminal of a SMES that feeds the grid. A wind farm or array wired to nothing makes power nobody gets.
+ * Answers are kept in the cache, by REF of the net, for one look.
+ */
+/proc/amas_net_serves_rooms(datum/powernet/net, list/cache)
+	if(isnull(net))
+		return FALSE
+	var/key = REF(net)
+	if(!isnull(cache[key]))
+		return cache[key]
+	. = FALSE
+	for(var/obj/machinery/power/terminal/terminal in net.nodes)
+		if(istype(terminal.master, /obj/machinery/power/apc))
+			. = TRUE
+			break
+		if(istype(terminal.master, /obj/machinery/power/smes) && amas_smes_feeds_grid(terminal.master))
+			. = TRUE
+			break
+	cache[key] = .
+
+/**
+ * What the station's generators put out into the rooms' grid, in watts: solar arrays, wind turbines, generators
+ * burning fuel, RTGs, the supermatter's tesla coils and the like. SMES are left out, since they only pass on what was
+ * made before, and so is anything wired to no APC or grid SMES.
  */
 /proc/amas_station_generation()
 	. = 0
+	var/list/serves = list()
 	for(var/obj/machinery/power/solar_control/console as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/solar_control))
-		if(is_station_level(console.z))
+		if(is_station_level(console.z) && amas_net_serves_rooms(console.powernet, serves))
 			. += console.lastgen
 	for(var/obj/machinery/power/colony_wind_turbine/turbine as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/colony_wind_turbine))
-		if(is_station_level(turbine.z) && amas_wind_turbine_turning(turbine))
+		if(is_station_level(turbine.z) && amas_wind_turbine_turning(turbine) && amas_net_serves_rooms(turbine.powernet, serves))
 			. += (turbine.icon_state == "turbine_storm") ? turbine.storm_power_production : turbine.regular_power_production
 	for(var/obj/machinery/power/port_gen/generator as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/port_gen))
-		if(is_station_level(generator.z) && generator.active && generator.powernet)
+		if(is_station_level(generator.z) && generator.active && amas_net_serves_rooms(generator.powernet, serves))
 			. += generator.power_gen * generator.power_output
 	for(var/obj/machinery/power/rtg/rtg as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/rtg))
-		if(is_station_level(rtg.z) && rtg.powernet)
+		if(is_station_level(rtg.z) && amas_net_serves_rooms(rtg.powernet, serves))
 			. += rtg.power_gen
 	for(var/obj/machinery/power/energy_accumulator/accumulator as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/energy_accumulator))
-		if(is_station_level(accumulator.z) && accumulator.wants_powernet && accumulator.powernet)
+		if(is_station_level(accumulator.z) && accumulator.wants_powernet && amas_net_serves_rooms(accumulator.powernet, serves))
 			. += energy_to_power(accumulator.processed_energy)
 	for(var/obj/machinery/power/stirling_generator/stirling as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/stirling_generator))
-		if(is_station_level(stirling.z) && stirling.powernet)
+		if(is_station_level(stirling.z) && amas_net_serves_rooms(stirling.powernet, serves))
 			. += stirling.current_power_generation
 
 /datum/controller/subsystem/amas
@@ -152,7 +179,21 @@
 			apcs_powered++
 	grid_apc_share = apcs_total ? apcs_powered / apcs_total : 1
 	var/obj/machinery/power/supermatter_crystal/engine = GLOB.main_supermatter_engine
-	judge_power(amas_station_generation(), amas_station_demand(), !QDELETED(engine) && is_station_level(engine.z))
+	judge_power(average_generation(amas_station_generation()), amas_station_demand(), !QDELETED(engine) && is_station_level(engine.z))
+
+/datum/controller/subsystem/amas
+	/// Recent readings of generation, as list(world.time, watts), for the average engineers judge by
+	var/list/generation_readings = list()
+
+/// Adds a reading of generation and gives the average over the last few minutes
+/datum/controller/subsystem/amas/proc/average_generation(watts)
+	generation_readings += list(list(world.time, watts))
+	while(length(generation_readings) > 1 && world.time - generation_readings[1][1] > AMAS_POWER_AVERAGE_WINDOW)
+		generation_readings.Cut(1, 2)
+	var/total = 0
+	for(var/list/reading as anything in generation_readings)
+		total += reading[2]
+	return total / length(generation_readings)
 
 /// Weighs generation against demand, in watts, and starts or ends a recovery
 /datum/controller/subsystem/amas/proc/judge_power(generation, demand, engine_running)
@@ -182,8 +223,9 @@
 		engine_loss_handled = TRUE
 		start_power_recovery("the supermatter is gone")
 		return
-	// No engine running and short for a good while: whatever the station meant to run on, it is not enough
-	if(engine_running || world.time < power_recovery_ended_at + AMAS_POWER_RESTART_WAIT || STATION_TIME_PASSED() < AMAS_POWER_SHORT_ROUND_TIME)
+	// Short for a few minutes, engine or no engine: whatever the station runs on, it is not enough, and keeping the
+	// power on comes first
+	if(world.time < power_recovery_ended_at + AMAS_POWER_RESTART_WAIT)
 		return
 	if(power_short_since && world.time - power_short_since >= AMAS_POWER_SHORT_WAIT)
 		start_power_recovery("generation has been short of demand for [DisplayTimeText(world.time - power_short_since)]")
@@ -206,12 +248,24 @@
 	var/obj/machinery/ore_silo/silo = GLOB.ore_silo_default
 	if(QDELETED(silo))
 		return FALSE
+	// New panels eat iron faster than glass, so the scarcer of the two goes first
+	var/glass = silo.materials.get_material_amount(SSmaterials.get_material(/datum/material/glass))
+	var/iron = silo.materials.get_material_amount(SSmaterials.get_material(/datum/material/iron))
 	var/pack_type
-	if(silo.materials.get_material_amount(SSmaterials.get_material(/datum/material/glass)) < AMAS_POWER_ORDER_BELOW * SHEET_MATERIAL_AMOUNT)
+	if(iron < AMAS_POWER_ORDER_BELOW * SHEET_MATERIAL_AMOUNT && iron <= glass)
+		pack_type = /datum/supply_pack/materials/iron50
+	else if(glass < AMAS_POWER_ORDER_BELOW * SHEET_MATERIAL_AMOUNT)
 		pack_type = /datum/supply_pack/materials/glass50
-	else if(silo.materials.get_material_amount(SSmaterials.get_material(/datum/material/iron)) < AMAS_POWER_ORDER_BELOW * SHEET_MATERIAL_AMOUNT)
+	else if(iron < AMAS_POWER_ORDER_BELOW * SHEET_MATERIAL_AMOUNT)
 		pack_type = /datum/supply_pack/materials/iron50
 	if(isnull(pack_type))
+		power_order_blocker = null
+		return FALSE
+	if(!SSamas.core_online() || !SSamas.ai_core?.is_operational)
+		note_power_order_blocker("the AMAS core is offline or unpowered")
+		return FALSE
+	if(SSamas.awaiting_delivery(DEPARTMENT_ENGINEERING) || SSamas.order_proposals[DEPARTMENT_ENGINEERING])
+		note_power_order_blocker("engineering is waiting on an earlier order")
 		return FALSE
 	for(var/obj/machinery/modular_computer/console as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/modular_computer))
 		if(!is_station_level(console.z) || !istype(get_area(console), /area/station))
@@ -220,8 +274,24 @@
 		if(program?.amas_core_order(pack_type))
 			var/datum/supply_pack/pack = SSshuttle.supply_packs[pack_type]
 			power_orders[pack.name] += 1
+			power_order_blocker = null
 			return TRUE
+	note_power_order_blocker("no working Engineering order console could send it, or it is on cooldown")
 	return FALSE
+
+/datum/controller/subsystem/amas
+	/// Why the last order for power work could not go out, or null when nothing stopped it
+	var/power_order_blocker
+	/// How often each reason stopped an order this round, for the logs and the soak
+	var/list/power_order_blockers = list()
+
+/// Notes why an order for power work could not go out, and logs it the first time that reason comes up in a row
+/datum/controller/subsystem/amas/proc/note_power_order_blocker(reason)
+	power_order_blockers[reason] += 1
+	if(power_order_blocker == reason)
+		return
+	power_order_blocker = reason
+	log_game("AMAS: engineering could not order sheets for power work: [reason].")
 
 /datum/controller/subsystem/amas/proc/start_power_recovery(reason)
 	power_recovery = TRUE
@@ -1036,7 +1106,7 @@
 #undef AMAS_FLOOR_TILE_COST
 #undef AMAS_POWER_HEADROOM
 #undef AMAS_POWER_SHORT_WAIT
-#undef AMAS_POWER_SHORT_ROUND_TIME
+#undef AMAS_POWER_AVERAGE_WINDOW
 #undef AMAS_POWER_ORDER_BELOW
 #undef AMAS_POWER_RECOVERED_WAIT
 #undef AMAS_POWER_RESTART_WAIT
