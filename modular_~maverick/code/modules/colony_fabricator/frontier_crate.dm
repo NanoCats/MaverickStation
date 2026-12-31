@@ -8,6 +8,13 @@
 	icon_state = "frontier_crate"
 	base_icon_state = "frontier_crate"
 
+/obj/structure/closet/crate/frontier/closet_update_overlays(list/new_overlays)
+	. = ..()
+	// The sprite has a lock panel, but a plain crate is never locked or secure, so the parent leaves it dark.
+	// Light it green while closed, the same as an unlocked secure crate.
+	if(!opened && !broken && !locked && !secure)
+		. += "securecrateg"
+
 /obj/structure/closet/crate/secure/frontier
 	name = "secure frontier crate"
 	desc = "A rugged orange crate for frontier supplies, with a lock."
