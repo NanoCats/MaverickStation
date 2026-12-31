@@ -2,14 +2,14 @@
 /// The CE belt and borg versions keep Skyrat's speed. This one matches the experimental welder, which science keeps.
 /obj/item/weldingtool/electric/engineering
 	desc = "An electrical welding tool in Engineering colours. It welds with an electric arc instead of fuel, so it runs off its power cell. The flame seems almost cold."
-	// Painted at the default colours so spawn menus show the real welder. GAGS previews read
-	// post_init_icon_state, so without it they ask the config for a blank state and fail.
+	// Painted at the default colours so spawn menus show the real welder without a generated map icon.
+	// NO_NEW_GAGS_PREVIEW_1 below keeps it out of icons/map_icons, like the colony arc welder.
 	icon = 'modular_~maverick/icons/obj/tools/elwelder_preview.dmi'
 	icon_state = "elwelder"
 	post_init_icon_state = "elwelder"
 	greyscale_config = /datum/greyscale_config/elwelder
 	greyscale_colors = "#F2C12E#3A3A3A"
-	flags_1 = parent_type::flags_1 | IS_PLAYER_COLORABLE_1
+	flags_1 = parent_type::flags_1 | IS_PLAYER_COLORABLE_1 | NO_NEW_GAGS_PREVIEW_1
 	toolspeed = 0.5
 	has_cell_overlays = FALSE
 	custom_materials = list(
