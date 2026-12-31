@@ -1030,21 +1030,34 @@
 	name = "Adding panels to a solar array"
 	work_time = 2 SECONDS
 
-/datum/amas_task/array_trip/expand_solars/next_work(obj/machinery/power/solar_control/console, turf/from)
-	if(!istype(console) || !length(console.connected_panels) || !amas_solar_glass_tier(amas_add_materials(amas_solar_frame_cost(), AMAS_FLOOR_TILE_COST)))
+/**
+ * Solar arrays, and on a level with no solar array at all, like Moonstation's surface, its wind farms: the sun shines on
+ * the moon too (Aeri, Dec 31), so panels go up along the farm's walkways, and once a few stand a console goes up to turn them.
+ */
+/datum/amas_task/array_trip/expand_solars/get_sites(z_level)
+	. = amas_solar_sites(z_level)
+	if(length(.))
+		return
+	. = amas_wind_farm_sites(z_level)
+
+/datum/amas_task/array_trip/expand_solars/next_work(obj/machinery/power/site, turf/from)
+	if(isnull(site.powernet) || !amas_solar_glass_tier(amas_add_materials(amas_solar_frame_cost(), AMAS_FLOOR_TILE_COST)))
 		return null
-	var/list/added = SSamas.solar_added(console)
+	var/obj/machinery/power/solar_control/console = site
+	if(istype(console) && !length(console.connected_panels))
+		return null
+	var/list/added = SSamas.solar_added(site)
 	if(added[1] >= AMAS_SOLAR_EXPAND_MAX)
 		return null
-	var/list/site = amas_solar_build_site(console.powernet, console, from.z, from, allow_walkway = added[2] < AMAS_SOLAR_SPINE_MAX)
-	if(isnull(site))
+	var/list/found_site = amas_solar_build_site(site.powernet, site, from.z, from, allow_walkway = added[2] < AMAS_SOLAR_SPINE_MAX)
+	if(isnull(found_site))
 		return null
-	kind = site[3]
-	return list(site[1], site[2])
+	kind = found_site[3]
+	return list(found_site[1], found_site[2])
 
 /datum/amas_task/array_trip/expand_solars/work_needed(turf/spot)
-	var/obj/machinery/power/solar_control/console = site_ref?.resolve()
-	if(!isturf(spot) || QDELETED(console))
+	var/obj/machinery/power/site = site_ref?.resolve()
+	if(!isturf(spot) || QDELETED(site))
 		return FALSE
 	if(kind == "walkway")
 		return walkway_needed(spot)
@@ -1075,7 +1088,7 @@
 
 /datum/amas_task/array_trip/expand_solars/do_job(mob/living/worker)
 	var/turf/spot = target
-	var/obj/machinery/power/solar_control/console = site_ref?.resolve()
+	var/obj/machinery/power/console = site_ref?.resolve()
 	if(!isturf(spot) || QDELETED(console) || !work_needed(spot))
 		return
 	if(kind == "walkway")
@@ -1106,7 +1119,7 @@
 			build_panel(worker, spot, console)
 
 /// Bolts a printed frame onto the cable and puts the best glass the silo can spare in it
-/datum/amas_task/array_trip/expand_solars/proc/build_panel(mob/living/worker, turf/spot, obj/machinery/power/solar_control/console)
+/datum/amas_task/array_trip/expand_solars/proc/build_panel(mob/living/worker, turf/spot, obj/machinery/power/site)
 	// Colony gear first: a flat-packed panel from the RCF comes with plain glass and takes better glass on top
 	var/colony = amas_station_has_rcf()
 	var/list/frame_cost = colony ? amas_colony_panel_cost() : amas_solar_assembly_cost()
@@ -1134,13 +1147,17 @@
 	playsound(spot, 'sound/machines/click.ogg', 50, TRUE)
 	var/message = colony ? "[worker] unfolds a colony solar panel[tier > 1 ? " and fits [LOWER_TEXT(glass.name)] to it" : ""]." : "[worker] fits [LOWER_TEXT(glass.name)] to a new solar panel."
 	worker.visible_message(span_notice(message))
-	amas_solar_track(console)
-	var/list/added = SSamas.solar_added(console)
+	var/obj/machinery/power/solar_control/console = site
+	if(istype(console))
+		amas_solar_track(console)
+	else
+		SSamas.plan_solar_console(site)
+	var/list/added = SSamas.solar_added(site)
 	added[1]++
 	piece_done()
 
 /datum/amas_task/array_trip/expand_solars/report_trip()
-	var/obj/machinery/power/solar_control/console = site_ref?.resolve()
+	var/obj/machinery/power/console = site_ref?.resolve()
 	if(!finished_pieces || isnull(console))
 		return
 	var/list/added = SSamas.solar_added(console)
@@ -1160,12 +1177,61 @@
 /// A wind site is a solar array's console, or one turbine of each wind farm, one per powernet
 /datum/amas_task/array_trip/build_wind_turbines/get_sites(z_level)
 	. = amas_solar_sites(z_level)
+	. += amas_wind_farm_sites(z_level)
+
+/// One turbine of each wind farm on a level, one per powernet
+/proc/amas_wind_farm_sites(z_level)
+	. = list()
 	var/list/nets_seen = list()
 	for(var/obj/machinery/power/colony_wind_turbine/turbine as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/colony_wind_turbine))
 		if(turbine.z != z_level || !is_station_level(turbine.z) || isnull(turbine.powernet) || nets_seen[turbine.powernet])
 			continue
 		nets_seen[turbine.powernet] = TRUE
 		. += turbine
+
+/datum/controller/subsystem/amas
+	/// Wind farms that have a solar console planned for their panels, by a weakref to the farm's turbine
+	var/list/datum/weakref/solar_consoles_planned = list()
+
+/// How many loose panels a wind farm gets before a console goes up to turn them toward the sun
+#define AMAS_SOLAR_CONSOLE_PANELS 4
+
+/**
+ * Plans a solar console for the panels on a wind farm, once a few stand: the farm's cable has to reach a powered room,
+ * and the console goes on that cable there, so it finds the panels. An engineer then prints the board and builds it,
+ * the same way a bombed machine goes back (blast_rebuild.dm).
+ */
+/datum/controller/subsystem/amas/proc/plan_solar_console(obj/machinery/power/site)
+	var/datum/powernet/net = site.powernet
+	if(isnull(net))
+		return
+	for(var/datum/weakref/key as anything in solar_consoles_planned)
+		var/obj/machinery/power/planned_site = key.resolve()
+		if(planned_site?.powernet == net)
+			return
+	var/loose = 0
+	for(var/obj/machinery/power/solar/panel in net.nodes)
+		if(!panel.control)
+			loose++
+	if(loose < AMAS_SOLAR_CONSOLE_PANELS)
+		return
+	if(locate(/obj/machinery/power/solar_control) in net.nodes)
+		return
+	var/turf/best
+	for(var/obj/structure/cable/cable as anything in net.cables)
+		var/turf/spot = get_turf(cable)
+		var/area/room = get_area(spot)
+		if(!istype(room, /area/station) || istype(room, /area/station/solars) || amas_in_engine(spot))
+			continue
+		if(QDELETED(room.apc) || (room.apc.machine_stat & BROKEN) || !isfloorturf(spot) || spot.is_blocked_turf(exclude_mobs = TRUE) || (locate(/obj/machinery) in spot))
+			continue
+		if(isnull(best) || get_dist(spot, site) < get_dist(best, site))
+			best = spot
+	if(isnull(best))
+		return
+	solar_consoles_planned[WEAKREF(site)] = TRUE
+	amas_plan_machine(best, /obj/machinery/power/solar_control, "a solar console for [get_area_name(site, TRUE)]")
+	log_game("AMAS: planned a solar console at [AREACOORD(best)] for the panels on the wind farm at [AREACOORD(site)].")
 
 /datum/amas_task/array_trip/build_wind_turbines/next_work(obj/machinery/power/site, turf/from)
 	if(isnull(site.powernet) || !amas_power_silo_affords(amas_add_materials(amas_wind_turbine_cost(), AMAS_CABLE_PIECE_COST)) || !amas_station_has_rcf())
@@ -1414,6 +1480,7 @@
 #undef AMAS_POWER_ORDER_BELOW
 #undef AMAS_POWER_RECOVERED_WAIT
 #undef AMAS_POWER_RESTART_WAIT
+#undef AMAS_SOLAR_CONSOLE_PANELS
 #undef AMAS_SOLAR_EXPAND_MAX
 #undef AMAS_SOLAR_SPINE_MAX
 #undef AMAS_WIND_TURBINES_MAX

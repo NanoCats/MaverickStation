@@ -57,6 +57,9 @@
 	var/held_reason
 
 /datum/amas_lost_machine/New(obj/machinery/machine, new_kind)
+	kind = new_kind
+	if(isnull(machine))
+		return
 	spot = get_turf(machine)
 	machine_type = machine.type
 	kind = new_kind
@@ -313,6 +316,19 @@
 				blast_machines -= key
 			continue
 		. += record
+
+/**
+ * Puts a new machine on the list to build, as if a blast had taken it: an engineer prints its board and builds it on
+ * that tile. For machines AMAS adds, like a solar console for a wind farm's panels.
+ */
+/proc/amas_plan_machine(turf/spot, machine_type, machine_name, machine_dir = SOUTH)
+	var/datum/amas_lost_machine/record = new(null, AMAS_LOST_BOARD)
+	record.spot = spot
+	record.machine_type = machine_type
+	record.dir = machine_dir
+	record.name = machine_name
+	SSamas.blast_machines["planned [machine_type] [REF(spot)]"] = record
+	return record
 
 /// Whether a tile lies in a place still being cleaned up after a bomb
 /proc/amas_in_cleanup_zone(turf/spot)
