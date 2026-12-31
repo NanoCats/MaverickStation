@@ -662,3 +662,5 @@ ADMIN_VERB(boss_rush, R_SPAWN, "Boss Rush", "Debug mode for NPC antagonists: dep
 #undef BOSS_RUSH_PLACE_USUAL
 #undef BOSS_RUSH_PLACE_HERE
 #undef BOSS_RUSH_NAMED_VICTIMS
+#undef BOSS_RUSH_RISE_CHECK
+#undef BOSS_RUSH_RISE_WAIT
