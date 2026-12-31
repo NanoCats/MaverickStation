@@ -2,6 +2,14 @@
 
 Newest entry first. Add one at the end of every task, even a small one.
 
+## 2026-12-31 claude/project-thread-pv1ml4 (PR #196) Snapshot 182, Latexified quirk and latex expansion
+Done: Neutral quirk "Latexified" (leadership's description word for word) starts the holder sealed, gear included, with no spread and no chat or sounds (start_sealed). Latex now grows existing breasts, butt and penis to N cup (14), 3 and 21 (where the large penis sprite starts on both shapes) with the usual size prefs, never shrinking. A covered face reads "Unknown (as Name)" beside a worn ID. Sealed bodies get TRAIT_NOBREATH. Same commit on PR #196.
+Checked: All 11 latex tests pass in CI on project/latex-review-ci, including the new latexified_quirk.
+Not checked: Live round.
+Decisions: Named the quirk "Latexified". Taking it counts as the Object transformation opt-in; size growth still follows the enlargement prefs. Testicles keep their small +1 growth. Safe Word still clears the coating; the quirk stays.
+Waiting on: Playtest.
+Next: None.
+
 ## 2026-12-31 claude/project-thread-pv1ml4 (PR #196) Snapshot 153, Liquid Latex: carried items and the gag
 Done: From the snapshot 145 boss rush notes. Items exposed with the wearer now show the latex tint on their own sprites (hands, inventory) while carried; it comes off when they leave the wearer and returns when they come back. Worn and held copies on the body were already coated. The gag keeps its line over accents that hook treat_message (bimbo speech, stutter and so on): the gag handler moves itself last before treat_message runs. Only lines spoken that tick, so a typed console announcement is left alone. Same commit on PR #196.
 Checked: New asserts in liquid_latex_equipment and a new liquid_latex_accent test. CI on project/latex-review-ci.
