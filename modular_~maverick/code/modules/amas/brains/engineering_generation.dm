@@ -1078,7 +1078,8 @@
 	panel.material_type = glass.type
 	panel.update_appearance(UPDATE_OVERLAYS)
 	playsound(spot, 'sound/machines/click.ogg', 50, TRUE)
-	worker.visible_message(span_notice(colony ? "[worker] unfolds a colony solar panel[tier > 1 ? " and fits [LOWER_TEXT(glass.name)] to it" : ""]." : "[worker] fits [LOWER_TEXT(glass.name)] to a new solar panel."))
+	var/message = colony ? "[worker] unfolds a colony solar panel[tier > 1 ? " and fits [LOWER_TEXT(glass.name)] to it" : ""]." : "[worker] fits [LOWER_TEXT(glass.name)] to a new solar panel."
+	worker.visible_message(span_notice(message))
 	amas_solar_track(console)
 	var/list/added = SSamas.solar_added(console)
 	added[1]++
