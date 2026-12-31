@@ -34,11 +34,11 @@
 /obj/item/storage/toolbox/frontier/examine(mob/user)
 	. = ..()
 	if(lock_broken)
-		. += span_warning("The keypad lock is fried.")
+		. += span_warning("The little digital display on the lid flickers random characters. The lock is fried.")
 	else if(owner_name)
-		. += span_notice("It is claimed by [owner_name]. It is [atom_storage.locked ? "locked" : "unlocked"].")
+		. += span_notice("The little digital display on the lid reads \"PROPERTY OF [uppertext(owner_name)]\". It is [atom_storage.locked ? "locked" : "unlocked"].")
 	else
-		. += span_notice("Nobody has claimed it yet. Swipe an ID to claim it and lock it to that ID.")
+		. += span_notice("The little digital display on the lid reads \"UNCLAIMED\". Swipe an ID to claim it and lock it to that ID.")
 
 /obj/item/storage/toolbox/frontier/tool_act(mob/living/user, obj/item/tool, list/modifiers)
 	var/obj/item/card/id/card = tool.GetID()
