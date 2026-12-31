@@ -36,7 +36,32 @@
 	TEST_ASSERT(icon_exists(/obj/item/storage/toolbox/frontier::lefthand_file, "frontier_toolbox"), "The field kit has no left hand sprite.")
 	TEST_ASSERT(icon_exists(/obj/item/storage/toolbox/frontier::righthand_file, "frontier_toolbox"), "The field kit has no right hand sprite.")
 	TEST_ASSERT_EQUAL(/datum/supply_pack/engineering/colony_starter::crate_type, /obj/structure/closet/crate/frontier, "The colonization kit does not ship in a frontier crate.")
-	TEST_ASSERT_EQUAL(/datum/supply_pack/service/frontier_kitchen::crate_type, /obj/structure/closet/crate/frontier, "The frontier kitchen does not ship in a frontier crate.")
+	for(var/datum/supply_pack/pack_type as anything in list(
+		/datum/supply_pack/service/frontier_kitchen,
+		/datum/supply_pack/engineering/frontier_essentials,
+		/datum/supply_pack/engineering/frontier_field_kit,
+		/datum/supply_pack/engineering/frontier_solar_kit,
+		/datum/supply_pack/engineering/frontier_design_disks,
+	))
+		TEST_ASSERT_EQUAL(pack_type::crate_type, /obj/structure/closet/crate/frontier, "[pack_type] does not ship in a frontier crate.")
+
+/// The Frontier crate packs show on the engineering order console, which only lists crates in engineering's cargo groups
+/datum/unit_test/frontier_department_orders
+
+/datum/unit_test/frontier_department_orders/Run()
+	var/datum/job_department/engineering = SSjob.get_department_type(/datum/job_department/engineering)
+	TEST_ASSERT(engineering, "No engineering department to check against.")
+	for(var/pack_type in list(
+		/datum/supply_pack/engineering/colony_starter,
+		/datum/supply_pack/engineering/frontier_essentials,
+		/datum/supply_pack/engineering/frontier_field_kit,
+		/datum/supply_pack/engineering/frontier_solar_kit,
+		/datum/supply_pack/engineering/frontier_design_disks,
+	))
+		var/datum/supply_pack/pack = SSshuttle.supply_packs[pack_type]
+		TEST_ASSERT(pack, "[pack_type] is not a live supply pack.")
+		TEST_ASSERT(pack.group in engineering.associated_cargo_groups, "[pack_type] is in the [pack.group] group, which the engineering order console does not show.")
+		TEST_ASSERT(!(pack.order_flags & (ORDER_INVISIBLE | ORDER_GOODY | ORDER_NOT_DEPARTMENTAL)), "[pack_type] is hidden from department ordering.")
 
 /// The first ID swiped claims the field kit, a stranger's ID cannot open it, and an emag fries the lock
 /datum/unit_test/frontier_field_kit_lock
