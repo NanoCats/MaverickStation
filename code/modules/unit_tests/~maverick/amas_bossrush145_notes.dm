@@ -180,7 +180,10 @@
 	TEST_ASSERT_NOTNULL(entry, "Someone in looted syndicate gear was not booked at all.")
 	TEST_ASSERT_EQUAL(entry.stars, AMAS_THREAT_GEAR_ONLY_STARS, "Looted gear alone got [entry.stars] stars.")
 	looter.put_in_hands(allocate(/obj/item/gun/ballistic/automatic/pistol))
-	TEST_ASSERT(amas_threat_backed_up(looter, null), "A gun out did not back up a nukie sighting.")
+	TEST_ASSERT(!amas_threat_backed_up(looter, null), "A gun alone made a looter with no antagonist role read as a real operative.")
+	looter.mind_initialize()
+	looter.mind.add_antag_datum(/datum/antagonist/custom)
+	TEST_ASSERT(amas_threat_backed_up(looter, null), "An antagonist in a syndicate suit read as a looter.")
 	amas_test_reset_wanted()
 	SSamas.threat_callouts.Cut()
 	SSamas.threat_noticing.Cut()
@@ -304,3 +307,26 @@
 	TEST_ASSERT(QDELETED(nest), "The janitor did not break up the rat nest.")
 	janitor.end_task()
 	SSamas.reported_nests.Cut()
+
+/// A stolen ID with weapons access passes a glance, but not a while in front of an officer (Aeri, Dec 31)
+/datum/unit_test/amas_br145/stolen_id_permit
+
+/datum/unit_test/amas_br145/stolen_id_permit/Run()
+	var/mob/living/carbon/human/consistent/thief = allocate(/mob/living/carbon/human/consistent, tile(2, 0))
+	thief.fully_replace_character_name(thief.real_name, "Permit Thief")
+	if(thief.wear_id)
+		qdel(thief.wear_id)
+	if(isnull(thief.w_uniform))
+		thief.equip_to_slot_if_possible(allocate(/obj/item/clothing/under/color/grey), ITEM_SLOT_ICLOTHING)
+	var/obj/item/card/id/advanced/card = allocate(/obj/item/card/id/advanced)
+	card.registered_name = "Real Owner"
+	card.access = list(ACCESS_WEAPONS)
+	thief.equip_to_slot_if_possible(card, ITEM_SLOT_ID)
+	TEST_ASSERT_EQUAL(thief.wear_id, card, "The test could not put the card on.")
+	TEST_ASSERT(amas_has_weapons_permit(thief), "A stolen card did not pass a first glance.")
+	SSamas.note_id_doubt(thief)
+	SSamas.id_doubts[REF(thief)] = world.time - AMAS_STOLEN_ID_NOTICE_TIME
+	TEST_ASSERT(!amas_has_weapons_permit(thief), "A stolen card still passed after a while in front of an officer.")
+	card.registered_name = "Permit Thief"
+	TEST_ASSERT(amas_has_weapons_permit(thief), "A card with the wearer's own name stopped counting as a permit.")
+	SSamas.id_doubts.Cut()

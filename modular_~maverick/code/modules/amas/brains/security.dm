@@ -1247,6 +1247,7 @@
 			continue
 		if(!officer.may_weapon_check(person) || SSamas.stars_on(person) >= 2)
 			continue
+		SSamas.note_id_doubt(person)
 		var/obj/item/weapon = amas_illegal_weapon_on(person)
 		if(isnull(weapon))
 			continue

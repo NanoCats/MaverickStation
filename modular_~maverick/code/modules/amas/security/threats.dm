@@ -292,18 +292,15 @@
 	return quickest
 
 /**
- * Whether something besides the gear says this person is the real thing: a weapon out, a face and name kept hidden, or
- * stars already on them. Otherwise someone in looted syndicate gear is booked for carrying it, not called in as a NUKIE.
+ * Whether this person really is what the gear says, or someone who picked it up. Leadership allows officers a little
+ * hidden knowledge here (Aeri, Dec 31): someone with no antagonist role at all in a syndicate suit most likely found it in
+ * space, so officers pull their punches and book it as contraband. Stars they already earned still count. Whatever they
+ * do in it is charged on its own as usual.
  */
 /proc/amas_threat_backed_up(mob/living/carbon/human/person, datum/amas_wanted/entry)
 	if(entry?.active && entry.stars > 0)
 		return TRUE
-	if(amas_seen_name(person) == "Unknown")
-		return TRUE
-	for(var/obj/item/held in person.held_items)
-		if(istype(held, /obj/item/gun) || held.force >= AMAS_THREAT_WEAPON_FORCE)
-			return TRUE
-	return FALSE
+	return length(person.mind?.antag_datums) > 0
 
 /// Whatever threat someone still shows after booking was dealt with, until they commit a new crime
 /datum/controller/subsystem/amas/proc/pardon_threats(mob/living/carbon/human/person)

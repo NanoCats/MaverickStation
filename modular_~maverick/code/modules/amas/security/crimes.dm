@@ -25,10 +25,45 @@
 		return TRUE
 	return !!(person.mind?.assigned_role?.departments_bitflags & DEPARTMENT_BITFLAG_CARGO)
 
-/// Whether someone carries a weapons permit: weapons access on their ID
+/// Whether someone carries a weapons permit: weapons access on their ID, unless an officer has seen through the card
 /proc/amas_has_weapons_permit(mob/living/person)
 	var/obj/item/card/id/card = person.get_idcard(hand_first = FALSE)
-	return (ACCESS_WEAPONS in card?.GetAccess())
+	if(!(ACCESS_WEAPONS in card?.GetAccess()))
+		return FALSE
+	return !amas_id_seen_through(person, card)
+
+/**
+ * A stolen ID passes a glance, but not long around an officer (Aeri, Dec 31). Once an officer has had someone in view
+ * for a while with their face showing and another person's name on their card, the card stops counting as a permit.
+ */
+/datum/controller/subsystem/amas
+	/// world.time an officer first saw someone's face with another name on their ID, keyed by REF() of the person
+	var/list/id_doubts = list()
+
+/// Whether someone's face shows and their ID carries another person's name
+/proc/amas_id_mismatch(mob/living/person, obj/item/card/id/card)
+	if(!ishuman(person) || !length(card?.registered_name))
+		return FALSE
+	var/face = amas_seen_name(person)
+	return face != "Unknown" && face != card.registered_name
+
+/// An officer looking at someone starts the clock on a card that is not theirs, or clears it once the names match
+/datum/controller/subsystem/amas/proc/note_id_doubt(mob/living/person)
+	var/key = REF(person)
+	if(!amas_id_mismatch(person, person.get_idcard(hand_first = FALSE)))
+		id_doubts -= key
+		return
+	if(isnull(id_doubts[key]))
+		id_doubts[key] = world.time
+
+/// Whether officers have seen through someone's ID by now
+/proc/amas_id_seen_through(mob/living/person, obj/item/card/id/card)
+	var/key = REF(person)
+	if(!amas_id_mismatch(person, card))
+		SSamas.id_doubts -= key
+		return FALSE
+	var/since = SSamas.id_doubts[key]
+	return !isnull(since) && world.time - since >= AMAS_STOLEN_ID_NOTICE_TIME
 
 /// Whether security works for a living. AMAS security units and player security on their ID.
 /proc/amas_is_officer(mob/living/person)
