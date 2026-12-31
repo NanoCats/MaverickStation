@@ -1180,14 +1180,15 @@
 	log_game("AMAS: [brain.body.real_name] built [finished_pieces] pieces of a wind farm at [describe_site()].")
 
 /**
- * Emergency power while the rest is rebuilt: the station's P.A.C.M.A.N. generators, where they stand wired into the
- * grid. An engineer fuels one from the ore silo, at a sheet of plasma (or uranium, for the high-output board) a sheet,
+ * Emergency power while the rest is rebuilt: the station's P.A.C.M.A.N. generators, where they stand on a cable that
+ * feeds the rooms. An engineer wrenches a loose one down onto the cable, fuels it from the ore silo, at a sheet of plasma (or uranium, for the high-output board) a sheet,
  * sets it to a level it runs at without overheating, and starts it. Once engineering stands down, the generators it
  * started are switched off again so the fuel is not burned for nothing.
  */
 /datum/amas_task/run_pacman
 	name = "Starting an emergency generator"
 	work_time = 3 SECONDS
+	tool_type = /obj/item/wrench
 
 /datum/controller/subsystem/amas
 	/// The generators engineering started for power work this round, by REF, so it switches off only its own
@@ -1208,7 +1209,12 @@
 	// Switch off what engineering started, once it stands down
 	if(!SSamas.power_recovery)
 		return generator.active && SSamas.power_generators_started[REF(generator)]
-	if(!generator.anchored || !amas_net_serves_rooms(generator.powernet, list()))
+	// One standing loose on a cable that feeds the rooms is wrenched down onto it first, as mapped ones usually stand
+	if(!generator.anchored)
+		var/datum/powernet/under = amas_cable_net(get_turf(generator))
+		if(!under || !amas_net_serves_rooms(under, list()))
+			return FALSE
+	else if(!amas_net_serves_rooms(generator.powernet, list()))
 		return FALSE
 	var/can_refuel = generator.sheets < AMAS_PACMAN_FUEL_LOAD && amas_power_silo_affords(amas_pacman_sheet_cost(generator))
 	// A running generator is topped up when it runs low; one standing idle is started on what it holds, or on fuel
@@ -1226,6 +1232,10 @@
 		worker.visible_message(span_notice("[worker] switches [generator] off."))
 		log_game("AMAS: [worker.real_name] switched off [generator] at [AREACOORD(generator)] after power recovery.")
 		return
+	if(!generator.anchored)
+		generator.set_anchored(TRUE)
+		generator.connect_to_network()
+		playsound(generator, 'sound/items/tools/ratchet.ogg', 40, TRUE)
 	var/loaded = 0
 	var/list/sheet_cost = amas_pacman_sheet_cost(generator)
 	while(generator.sheets < AMAS_PACMAN_FUEL_LOAD && amas_power_silo_affords(sheet_cost) && amas_silo_pay(sheet_cost, "fuel for [generator.name]", worker))
@@ -1284,12 +1294,15 @@
 			continue
 		var/list/turf/found_gap = find_gap(site)
 		if(!length(found_gap))
+			SSamas.power_search_misses["[name]: no cable route to the grid"] += 1
 			continue
 		var/list/turf/approach = amas_catwalk_approach(found_gap[1], unbolt = issilicon(brain.body))
 		if(isnull(approach))
+			SSamas.power_search_misses["[name]: no way out to the work"] += 1
 			continue
 		var/list/turf/found_route = approach + found_gap
 		if(!brain.is_reachable(found_route[1]))
+			SSamas.power_search_misses["[name]: no way out to the work"] += 1
 			continue
 		var/distance = get_dist(brain.body, found_route[1])
 		if(distance >= closest_distance)
@@ -1308,6 +1321,9 @@
 	var/list/turf/found_gap = amas_find_cable_gap(site.powernet, to_nets, AMAS_GRID_TIE_MAX, eva = TRUE)
 	if(!length(found_gap) && get_rods())
 		found_gap = amas_find_cable_gap(site.powernet, to_nets, AMAS_GRID_TIE_MAX, eva = TRUE, bridge = TRUE)
+	// The grid's cable often runs just inside the station: then the run may cross bare plating to reach it
+	if(!length(found_gap))
+		found_gap = amas_find_cable_gap(site.powernet, to_nets, AMAS_GRID_TIE_MAX)
 	if(!length(found_gap) || isnull(get_coil()))
 		return null
 	var/turf/first = found_gap[1]
