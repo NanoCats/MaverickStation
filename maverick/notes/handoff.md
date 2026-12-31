@@ -769,3 +769,4 @@ Next: leadership's other notes (voidwalker hunting, bomb cleanup, atmos refill) 
 - Tests: `amas_bossrush145_notes.dm` (12 tests).
 - Not traced: a response team sent for a single contact. Robotics bunching root cause not confirmed (repaired officers stood "heading back" with no route failures logged).
 - Waiting on leadership: stolen ID weapon permits, mindshield firing pins on higher ERT tiers, MaxTac repair-only implant.
+- Janitors (Dec 31 note): `brains/janitor_vermin.dm`. Rat nests are reported on the service channel and broken up by janitors (`clear_rat_nest`); officers skip reported rat nests. Dead non-pet creatures up to human size go to the nearest disposal bin (`bin_carcass`). Exterminate now follows rats a few tiles into maintenance.
