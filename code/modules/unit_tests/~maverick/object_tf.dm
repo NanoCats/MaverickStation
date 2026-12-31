@@ -430,7 +430,7 @@
 	var/obj/item/card/id/advanced/card = allocate(/obj/item/card/id/advanced)
 	card.registered_name = "Test Badge"
 	target.equip_to_slot_if_possible(card, ITEM_SLOT_ID)
-	TEST_ASSERT_EQUAL(target.get_visible_name(FALSE), "Test Badge", "Worn badge did not identify the wearer")
+	TEST_ASSERT_EQUAL(target.get_visible_name(), "Unknown (as Test Badge)", "A worn badge should read as Unknown (as the badge's name)")
 	target.dropItemToGround(card, TRUE)
 	TEST_ASSERT_EQUAL(target.get_visible_name(), "Unknown", "Removing the badge revealed identity")
 	SEND_SIGNAL(target, COMSIG_OOC_ESCAPE)
@@ -462,7 +462,7 @@
 	coating.update_coverage(5)
 	GLOB.maverick_debug_consent = was_consent
 	GLOB.debugging_enabled = was_debugging
-	TEST_ASSERT_EQUAL(existing.genital_size, 12, "Length cap not respected")
+	TEST_ASSERT_EQUAL(existing.genital_size, LIQUID_LATEX_PENIS_MAX, "Penis did not grow to its latex size")
 	TEST_ASSERT_EQUAL(chest.genital_size, LIQUID_LATEX_BREAST_MAX, "Chest cap not respected")
 	TEST_ASSERT_NULL(target.get_organ_slot(ORGAN_SLOT_TESTICLES), "Created a missing organ")
 	coating.update_coverage(7)
@@ -547,3 +547,20 @@
 /datum/unit_test/liquid_latex_accent/proc/add_accent(mob/living/speaker, list/message_data)
 	SIGNAL_HANDLER
 	message_data[TREAT_MESSAGE_ARG] = "Sooo, [message_data[TREAT_MESSAGE_ARG]]"
+
+/// The Latexified quirk starts the round sealed, gear included, with no spread and no need to breathe.
+/datum/unit_test/latexified_quirk/Run()
+	var/mob/living/carbon/human/consistent/target = allocate(/mob/living/carbon/human/consistent)
+	var/obj/item/clothing/head/beret/hat = allocate(/obj/item/clothing/head/beret)
+	target.equip_to_slot_if_possible(hat, ITEM_SLOT_HEAD)
+	target.add_quirk(/datum/quirk/latexified)
+	var/datum/component/rubberization/coating = target.GetComponent(/datum/component/rubberization)
+	TEST_ASSERT(coating, "The quirk did not coat its holder")
+	TEST_ASSERT_EQUAL(coating.coverage, 8, "The quirk did not start sealed")
+	TEST_ASSERT(length(coating.coated[HEAD_LAYER]), "The quirk missed worn gear")
+	TEST_ASSERT(HAS_TRAIT(target, TRAIT_NOBREATH), "A sealed body still needs to breathe")
+	TEST_ASSERT(!target.is_blind(), "The quirk left its holder blind")
+	TEST_ASSERT_EQUAL(target.get_visible_name(), "Unknown", "A sealed face was recognized")
+	target.remove_quirk(/datum/quirk/latexified)
+	TEST_ASSERT_NULL(target.GetComponent(/datum/component/rubberization), "Removing the quirk left the coating")
+	TEST_ASSERT(!HAS_TRAIT(target, TRAIT_NOBREATH), "Breathing did not come back")

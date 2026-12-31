@@ -108,6 +108,18 @@ GAME_VERB_PROC_DESC(/mob/living, remove_liquid_latex, "OOC Safe Word (Liquid Lat
 			refresh_layer(human, index, human.overlays_standing[index], FALSE)
 		tint_carried_items()
 
+/// Fully coated at once, gear included, with no spread. For the Latexified quirk.
+/datum/component/rubberization/proc/start_sealed()
+	if(coverage)
+		return
+	if(ishuman(parent))
+		var/mob/living/carbon/human/human = parent
+		for(var/obj/item/item in human.get_equipped_items(INCLUDE_HELD))
+			exposed_gear |= WEAKREF(item)
+	progress = 1
+	spread_frame = 32
+	update_coverage(8, quiet = TRUE)
+
 /// The coating continues after metabolism. Later doses speed up only the remaining spread.
 /datum/component/rubberization/process(seconds_per_tick)
 	if(coverage == 8)
@@ -145,9 +157,10 @@ GAME_VERB_PROC_DESC(/mob/living, remove_liquid_latex, "OOC Safe Word (Liquid Lat
 	if(coverage == 8)
 		return PROCESS_KILL
 
-/datum/component/rubberization/proc/update_coverage(stage)
+/// quiet skips the chat lines and sounds, for a body that starts the round already sealed.
+/datum/component/rubberization/proc/update_coverage(stage, quiet = FALSE)
 	var/mob/living/wearer = parent
-	if(!coverage)
+	if(!coverage && !quiet)
 		next_bubble = rand(16, 25) / 100
 		conditional_pref_sound(wearer, 'modular_~maverick/sound/latex/contact.ogg', 22, TRUE, -3)
 		wearer.add_mood_event("liquid_latex", /datum/mood_event/latex_spreading)
@@ -156,12 +169,13 @@ GAME_VERB_PROC_DESC(/mob/living, remove_liquid_latex, "OOC Safe Word (Liquid Lat
 		wearer.add_mood_event("liquid_latex", /datum/mood_event/latex_tightening)
 		to_chat(wearer, span_warning("The latex tightens around you."))
 	if(coverage < 5 && stage >= 5 && ishuman(wearer))
-		enhance_figure(wearer)
+		enhance_figure(wearer, quiet)
 	if(coverage < 6 && stage >= 6)
 		RegisterSignal(wearer, COMSIG_MOB_SAY, PROC_REF(muffle))
 		RegisterSignal(wearer, COMSIG_LIVING_TREAT_MESSAGE, PROC_REF(keep_muffled))
 	if(coverage < 7 && stage >= 7)
-		to_chat(wearer, span_warning("The glossy material creeps over your eyes."))
+		if(!quiet)
+			to_chat(wearer, span_warning("The glossy material creeps over your eyes."))
 		if(ishuman(wearer))
 			var/mob/living/carbon/human/masked = wearer
 			RegisterSignal(masked, COMSIG_HUMAN_GET_VISIBLE_NAME, PROC_REF(hide_face))
@@ -170,9 +184,12 @@ GAME_VERB_PROC_DESC(/mob/living, remove_liquid_latex, "OOC Safe Word (Liquid Lat
 	if(stage == 8 && coverage != 8)
 		spread_sheets.Cut()
 		clear_eyes()
-		conditional_pref_sound(wearer, 'modular_~maverick/sound/latex/seal.ogg', 18, TRUE, -3)
 		wearer.add_mood_event("liquid_latex", /datum/mood_event/latex_set)
-		to_chat(wearer, span_purple("You relax into the tight embrace."))
+		if(!quiet)
+			conditional_pref_sound(wearer, 'modular_~maverick/sound/latex/seal.ogg', 18, TRUE, -3)
+			to_chat(wearer, span_purple("You relax into the tight embrace."))
+		// Sealed in, so there is nothing to breathe through.
+		ADD_TRAIT(wearer, TRAIT_NOBREATH, REF(src))
 		if(ishuman(wearer))
 			ADD_TRAIT(wearer, TRAIT_SILENT_FOOTSTEPS, REF(src))
 			RegisterSignal(wearer, COMSIG_MOVABLE_MOVED, PROC_REF(heel_step))
@@ -219,16 +236,17 @@ GAME_VERB_PROC_DESC(/mob/living, remove_liquid_latex, "OOC Safe Word (Liquid Lat
 	item.remove_filter("liquid_latex")
 
 /// Use the same two enlargement preferences as the station's existing size reagents.
-/datum/component/rubberization/proc/enhance_figure(mob/living/carbon/human/wearer)
+/datum/component/rubberization/proc/enhance_figure(mob/living/carbon/human/wearer, quiet = FALSE)
 	if(wearer.mob_consents(/datum/preference/toggle/erp/breast_enlargement))
-		grow_existing(wearer.get_organ_slot(ORGAN_SLOT_BREASTS), 2, LIQUID_LATEX_BREAST_MAX)
-		grow_existing(wearer.get_organ_slot(ORGAN_SLOT_BUTT), 1, LIQUID_LATEX_BUTT_MAX)
+		grow_existing(wearer.get_organ_slot(ORGAN_SLOT_BREASTS), LIQUID_LATEX_BREAST_MAX, LIQUID_LATEX_BREAST_MAX)
+		grow_existing(wearer.get_organ_slot(ORGAN_SLOT_BUTT), LIQUID_LATEX_BUTT_MAX, LIQUID_LATEX_BUTT_MAX)
 	if(wearer.mob_consents(/datum/preference/toggle/erp/penis_enlargement))
-		grow_existing(wearer.get_organ_slot(ORGAN_SLOT_PENIS), 3, LIQUID_LATEX_PENIS_MAX)
+		grow_existing(wearer.get_organ_slot(ORGAN_SLOT_PENIS), LIQUID_LATEX_PENIS_MAX, LIQUID_LATEX_PENIS_MAX)
 		grow_existing(wearer.get_organ_slot(ORGAN_SLOT_TESTICLES), 1, LIQUID_LATEX_TESTICLES_MAX)
 	if(length(applied_sizes))
 		wearer.update_body()
-		conditional_pref_sound(wearer, 'modular_zubbers/sound/lewd/rubber2.ogg', 24, TRUE, -3)
+		if(!quiet)
+			conditional_pref_sound(wearer, 'modular_zubbers/sound/lewd/rubber2.ogg', 24, TRUE, -3)
 
 /datum/component/rubberization/proc/grow_existing(obj/item/organ/genital/organ, amount, limit)
 	if(QDELETED(organ) || organ.genital_size <= 0 || organ.genital_size >= limit || (organ in applied_sizes))
@@ -260,11 +278,11 @@ GAME_VERB_PROC_DESC(/mob/living, remove_liquid_latex, "OOC Safe Word (Liquid Lat
 	else if(coverage)
 		examine_list += span_notice("Glossy black latex is creeping over [wearer.p_them()].")
 
-/// Leave the worn ID or PDA and administrative identity lookups to get_visible_name().
+/// An unknown face beside a worn ID reads "Unknown (as Name)". Admin lookups still see the real name.
 /datum/component/rubberization/proc/hide_face(mob/living/carbon/human/wearer, list/identity)
 	SIGNAL_HANDLER
 	if(!identity[VISIBLE_NAME_FORCED])
-		identity[VISIBLE_NAME_FACE] = ""
+		identity[VISIBLE_NAME_FACE] = "Unknown"
 
 /// Replace speech through the same signal as a ball gag, including radio speech.
 /datum/component/rubberization/proc/muffle(mob/living/wearer, list/speech_args)
@@ -319,6 +337,7 @@ GAME_VERB_PROC_DESC(/mob/living, remove_liquid_latex, "OOC Safe Word (Liquid Lat
 	STOP_PROCESSING(SSfastprocess, src)
 	UnregisterSignal(wearer, list(COMSIG_MOVABLE_MOVED, COMSIG_ATOM_EXAMINE, COMSIG_HUMAN_GET_VISIBLE_NAME, COMSIG_MOB_SAY, COMSIG_LIVING_TREAT_MESSAGE, COMSIG_OOC_ESCAPE, COMSIG_CARBON_APPLY_OVERLAY, COMSIG_CARBON_REMOVE_OVERLAY, COMSIG_MOB_EQUIPPED_ITEM, COMSIG_MOB_UNEQUIPPED_ITEM))
 	REMOVE_TRAIT(wearer, TRAIT_SILENT_FOOTSTEPS, REF(src))
+	REMOVE_TRAIT(wearer, TRAIT_NOBREATH, REF(src))
 	if(QDELETED(wearer))
 		return
 	clear_eyes()

@@ -11108,6 +11108,7 @@
 #include "modular_~maverick\code\modules\mulebot_custom\mule_custom_swap.dm"
 #include "modular_~maverick\code\modules\mulebot_custom\mule_custom_trip.dm"
 #include "modular_~maverick\code\modules\object_tf\borg_cube.dm"
+#include "modular_~maverick\code\modules\object_tf\latexified_quirk.dm"
 #include "modular_~maverick\code\modules\object_tf\object_tf_component.dm"
 #include "modular_~maverick\code\modules\object_tf\object_tf_pref.dm"
 #include "modular_~maverick\code\modules\object_tf\rubberization.dm"
