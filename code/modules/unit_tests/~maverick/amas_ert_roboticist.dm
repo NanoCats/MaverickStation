@@ -254,3 +254,45 @@
 	var/datum/amas_task/field_repair/self/spent = new(roboticist)
 	TEST_ASSERT(!spent.pick_target(), "A roboticist with its kit spent still tried to fix itself in the field.")
 	qdel(spent)
+
+/// Snapshot 177: roboticists ran from trouble, gun and all. In fighting shape they draw on a dangerous creature.
+/datum/unit_test/amas_ert_robo/sidearm
+
+/datum/unit_test/amas_ert_robo/sidearm/Run()
+	var/datum/amas_brain/robotics/ert/roboticist = make_roboticist(tile(0, 0))
+	var/mob/living/basic/carp/carp = allocate(/mob/living/basic/carp, tile(3, 0))
+	TEST_ASSERT(amas_is_dangerous_wildlife(carp, loose_counts = TRUE), "A loose space carp does not count as dangerous wildlife.")
+	roboticist.check_danger()
+	TEST_ASSERT(istype(roboticist.current_task, /datum/amas_task/sidearm_defense), "A roboticist in fighting shape did [roboticist.current_task || "nothing"] about a space carp instead of drawing its sidearm.")
+	roboticist.end_task()
+	// Nearly broken, it gets out of the way like crew
+	var/mob/living/carbon/human/worker = roboticist.body
+	var/obj/item/bodypart/chest = worker.get_bodypart(BODY_ZONE_CHEST)
+	while(worker.health >= worker.maxHealth * AMAS_RETREAT_HEALTH && worker.stat < SOFT_CRIT)
+		chest.receive_damage(brute = 5)
+		worker.updatehealth()
+	roboticist.check_danger()
+	TEST_ASSERT(!istype(roboticist.current_task, /datum/amas_task/sidearm_defense), "A nearly broken roboticist still drew its sidearm.")
+
+/// Snapshot 177: a dead relief team kept the next one away. A dead member no longer counts, and a lost team is followed up.
+/datum/unit_test/amas_ert_robo/relief_followup
+
+/datum/unit_test/amas_ert_robo/relief_followup/Run()
+	var/datum/amas_brain/robotics/ert/roboticist = make_roboticist(tile(0, 0))
+	var/list/old_team = SSamas.relief_team.Copy()
+	SSamas.relief_team = list(WEAKREF(roboticist.body))
+	TEST_ASSERT(SSamas.relief_team_on_station(), "A living relief team member did not count as on station.")
+	roboticist.body.death()
+	TEST_ASSERT(!SSamas.relief_team_on_station(), "A dead relief team member still counted as on station.")
+	SSamas.relief_team_out = TRUE
+	SSamas.relief_team_lost("a test")
+	TEST_ASSERT(!SSamas.relief_team_out && SSamas.relief_lost_at == world.time, "A lost relief team was not noted.")
+	// Fewer down since: the wait starts over from the new number
+	SSamas.relief_lost_down = 1000
+	SSamas.relief_lost_at = world.time - AMAS_RELIEF_FOLLOWUP - 1
+	var/followups = SSamas.relief_followups
+	SSamas.check_relief_followup("a test")
+	TEST_ASSERT_EQUAL(SSamas.relief_lost_at, world.time, "Fewer crew down did not restart the wait for a follow-up team.")
+	TEST_ASSERT_EQUAL(SSamas.relief_followups, followups, "A follow-up team was sent though things got better.")
+	SSamas.relief_team = old_team
+	SSamas.relief_lost_at = 0

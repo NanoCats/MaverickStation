@@ -117,19 +117,42 @@
 				return TRUE
 	return FALSE
 
-// The sidearm: drawn only on someone who attacked us, put away again after
+/**
+ * The sidearm. Snapshot 177: roboticists ran from trouble like crew, gun and all (Aeri: "If anyone's going to fight hard
+ * it should be specially deployed ERTs"). Now anyone who attacked us, a monster, someone wearing a known threat, or a
+ * * dangerous creature loose on the station gets shot at while we are in fighting shape. Only nearly broken, or with nothing left to shoot, do
+ * we get out of the way like crew do.
+ */
 /datum/amas_brain/robotics/ert/check_danger()
 	AMAS_CREW_ONLY
+	if(emag_master_ref || current_task?.ordered)
+		return ..()
 	if(istype(current_task, /datum/amas_task/sidearm_defense))
 		return
-	var/mob/living/threat = closest_hostile()
-	if(threat && body.health / max(body.maxHealth, 1) >= AMAS_FIGHT_BACK_HEALTH && carried_sidearm() && amas_clear_shot(body, threat))
-		var/datum/amas_task/sidearm_defense/defense = new(src)
-		defense.target = threat
-		log_activity("Drawing my sidearm on [threat].")
-		give_task(defense)
+	if(body.health / max(body.maxHealth, 1) >= AMAS_RETREAT_HEALTH && carried_sidearm())
+		var/mob/living/threat = sidearm_threat()
+		if(isnull(threat))
+			return ..()
+		if(amas_clear_shot(body, threat))
+			var/datum/amas_task/sidearm_defense/defense = new(src)
+			defense.target = threat
+			log_activity("Drawing my sidearm on [threat].")
+			give_task(defense)
+		// No clear shot yet: we hold our ground and keep working rather than run
 		return
 	return ..()
+
+/// The closest thing in sight worth shooting at
+/datum/amas_brain/robotics/ert/proc/sidearm_threat()
+	return closest_hostile() || closest_monster() || closest_visible_threat(AMAS_WITNESS_RANGE) || closest_dangerous_wildlife(AMAS_WITNESS_RANGE, ignore_weak = TRUE, loose_counts = TRUE)
+
+/// Whether something is still worth shooting at
+/datum/amas_brain/robotics/ert/proc/is_sidearm_threat(mob/living/threat)
+	if(hostile_until[WEAKREF(threat)] > world.time || !isnull(amas_monster_on_show(threat)))
+		return TRUE
+	if(ishuman(threat) && !isnull(amas_threat_on(threat)) && isnull(SSamas.brain_of(threat)))
+		return TRUE
+	return amas_is_dangerous_wildlife(threat, loose_counts = TRUE) && !shrugs_off(threat)
 
 /// A gun we carry that can fire, or could after a fresh magazine
 /datum/amas_brain/robotics/ert/proc/carried_sidearm()
@@ -171,8 +194,8 @@
 	return gun.can_shoot()
 
 /**
- * Shooting back at someone who attacked us, while they stay in sight and we are in good enough shape. Then the gun
- * goes back in the bag and we get back to work.
+ * Shooting at a threat while it stays in sight and we are in fighting shape. Then the gun goes back in the bag and we
+ * get back to work.
  */
 /datum/amas_task/sidearm_defense
 	name = "Defending with a sidearm"
@@ -187,14 +210,14 @@
 	var/datum/amas_brain/robotics/ert/roboticist = brain
 	if(QDELETED(threat) || threat.stat != STABLE || threat.z != brain.body.z || !(threat in view(AMAS_WITNESS_RANGE, brain.body)))
 		return FALSE
-	if(brain.hostile_until[WEAKREF(threat)] <= world.time)
+	if(!roboticist.is_sidearm_threat(threat))
 		return FALSE
-	if(brain.body.health / max(brain.body.maxHealth, 1) < AMAS_FIGHT_BACK_HEALTH)
+	if(brain.body.health / max(brain.body.maxHealth, 1) < AMAS_RETREAT_HEALTH)
 		return FALSE
 	return !isnull(roboticist.carried_sidearm())
 
 /datum/amas_task/sidearm_defense/describe()
-	return "returning fire on [target]"
+	return "shooting at [target]"
 
 /datum/amas_task/sidearm_defense/act_from_range(mob/living/worker)
 	var/datum/amas_brain/robotics/ert/roboticist = brain

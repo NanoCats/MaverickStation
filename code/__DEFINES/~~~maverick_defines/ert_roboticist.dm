@@ -42,3 +42,8 @@
 #define AMAS_ERT_SUPPLY_NAG (3 MINUTES)
 /// How long after the five-star ERT sets off its roboticist pods in
 #define AMAS_WAVE_ROBOTICIST_DELAY (45 SECONDS)
+
+/// How long a casualty event must go on with no fewer down after a relief team was lost before another is sent
+#define AMAS_RELIEF_FOLLOWUP (5 MINUTES)
+/// Replacement relief teams per casualty event
+#define AMAS_RELIEF_MAX_FOLLOWUPS 2
