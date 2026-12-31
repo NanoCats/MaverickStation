@@ -47,3 +47,7 @@
 /datum/config_entry/number/maverick_director_ambient_max_minutes
 	default = 20
 	min_val = 1
+
+/// Smart Reactive replaces the storytellers on Maverick. A server whose config leaves DEFAULT_STORYTELLER out still gets it, with no storyteller vote at roundstart.
+/datum/config_entry/string/default_storyteller
+	default = "/datum/storyteller/smart_reactive"
