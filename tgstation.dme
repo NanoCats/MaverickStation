@@ -10896,6 +10896,7 @@
 #include "modular_~maverick\code\modules\mod\gags\mod_gags_hooks.dm"
 #include "modular_~maverick\code\modules\mod\gags\mod_gags_skins.dm"
 #include "modular_~maverick\code\modules\object_tf\borg_cube.dm"
+#include "modular_~maverick\code\modules\object_tf\latexified_quirk.dm"
 #include "modular_~maverick\code\modules\object_tf\object_tf_component.dm"
 #include "modular_~maverick\code\modules\object_tf\object_tf_pref.dm"
 #include "modular_~maverick\code\modules\object_tf\rubberization.dm"
