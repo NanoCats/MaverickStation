@@ -10941,6 +10941,7 @@
 #include "modular_~maverick\code\modules\antagonists\heretic\irreality_collar.dm"
 #include "modular_~maverick\code\modules\antagonists\pve\boss_rush.dm"
 #include "modular_~maverick\code\modules\antagonists\pve\changeling.dm"
+#include "modular_~maverick\code\modules\antagonists\pve\changeling_tactics.dm"
 #include "modular_~maverick\code\modules\antagonists\pve\lone_operative.dm"
 #include "modular_~maverick\code\modules\antagonists\pve\nightmare.dm"
 #include "modular_~maverick\code\modules\antagonists\pve\offscreen_recovery.dm"

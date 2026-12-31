@@ -763,7 +763,14 @@
 	on_item_left(item, newloc)
 	if(world.time - last_hit_at > 1 SECONDS || !isturf(newloc) || iscyborg(body))
 		return
-	knocked_loose[WEAKREF(item)] = world.time + AMAS_KNOCKED_LOOSE_MEMORY
+	// An item deleted as it leaves us (a changeling putting its arm blade away) has no weakref to keep. A null key here
+	// made knocked_loose_item() call resolve() on null and broke the think loop (snapshot 145).
+	if(QDELETED(item))
+		return
+	var/datum/weakref/item_ref = WEAKREF(item)
+	if(isnull(item_ref))
+		return
+	knocked_loose[item_ref] = world.time + AMAS_KNOCKED_LOOSE_MEMORY
 	log_activity("Had [item] knocked out of my hands.")
 
 /// Something left our body, by any means: dropped, knocked loose, stripped or put away
@@ -774,7 +781,7 @@
 /datum/amas_brain/proc/knocked_loose_item()
 	var/obj/item/closest
 	for(var/datum/weakref/item_ref as anything in knocked_loose)
-		var/obj/item/item = item_ref.resolve()
+		var/obj/item/item = item_ref?.resolve()
 		if(QDELETED(item) || world.time > knocked_loose[item_ref] || !isturf(item.loc) || item.z != body.z || get_dist(body, item) > AMAS_KNOCKED_LOOSE_RANGE)
 			knocked_loose -= item_ref
 			continue
