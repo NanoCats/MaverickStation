@@ -230,9 +230,13 @@
 
 /// Plays the right music for this person's stars. A change of tier waits for the next bar line of the loop playing.
 /datum/amas_wanted/proc/update_music(client/viewer)
-	// Going-loud music plays over everything, and the wanted music comes back when it stops
+	// Going-loud music plays over everything, and the wanted music comes back when it stops. It fades out under the
+	// banner's music rather than cutting off, so the swap does not jump.
 	if(isnull(viewer) || SSamas.alert_music_heard_by(viewer))
-		stop_music()
+		if(viewer && viewer == music_client && music_tier)
+			fade_out_music()
+		else
+			stop_music()
 		return
 	var/tier = get_music_tier()
 	if(viewer != music_client || isnull(music_tier))
@@ -284,6 +288,28 @@
 /// One step of a fade on a slot that is no longer the one playing
 /datum/amas_wanted/proc/fade_step(client/listener, slot, volume)
 	if(QDELETED(src) || listener != music_client || slot == music_slot)
+		return
+	if(volume <= 0)
+		SSamas.stop_wanted_music(listener, slot)
+		return
+	SSamas.set_wanted_music_volume(listener, slot, volume)
+
+/// Fades the wanted music out over AMAS_MUSIC_FADE_TIME and forgets it, as stop_music() does at once
+/datum/amas_wanted/proc/fade_out_music()
+	var/client/listener = music_client
+	var/slot = music_slot
+	var/volume = SSamas.wanted_music_volume(listener, music_tier)
+	deltimer(music_change_timer)
+	music_change_timer = null
+	music_client = null
+	music_tier = null
+	music_next_tier = null
+	for(var/step in 1 to AMAS_MUSIC_FADE_STEPS)
+		addtimer(CALLBACK(src, PROC_REF(fade_out_step), listener, slot, round(volume * (1 - step / AMAS_MUSIC_FADE_STEPS))), step * AMAS_MUSIC_FADE_TIME / AMAS_MUSIC_FADE_STEPS)
+
+/// One step of fade_out_music(). Leaves the slot alone if the wanted music started again on it meanwhile.
+/datum/amas_wanted/proc/fade_out_step(client/listener, slot, volume)
+	if(QDELETED(src) || isnull(listener) || (listener == music_client && slot == music_slot))
 		return
 	if(volume <= 0)
 		SSamas.stop_wanted_music(listener, slot)

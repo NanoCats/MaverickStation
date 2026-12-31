@@ -3,7 +3,7 @@ Makes alert_banner.dmi: the pieces of the Payday style alert banner, drawn white
 
 Every state is a 128x32 canvas, and the pieces sit where they belong on it, so every screen object of the banner can
 share one screen_loc. The bar is 112x22 and its bottom edge is 5 pixels up from the bottom of the canvas. The icon box
-is 11x11, to the right of the bar, with its top 5 pixels below the bar's top, level with the top of the words.
+is 11x11, half the bar's height, to the right of the bar with its top level with the bar's top edge.
 
 States:
     bar_fill       the bar, solid white (tinted to the kind's dark colour)
@@ -23,45 +23,46 @@ BAR_W, BAR_H, BAR_BOTTOM = 112, 22, 5
 BAR_TOP = H - BAR_BOTTOM - BAR_H  # row of the bar's top edge, counting down from the top
 BOX = 11
 BOX_X = BAR_W + 3
-BOX_TOP = BAR_TOP + 5
+BOX_TOP = BAR_TOP
 BRACKET = 4
 INK = (12, 14, 18, 255)
 WHITE = (255, 255, 255, 255)
 
-# 9x9 glyphs, # is ink. Keep them centred on the middle column so they sit straight in the box.
+# 9x9 glyphs, # is ink, drawn pixel for pixel at the size they show in game. Keep them centred on the middle column
+# so they sit straight in the box, and leave single pixel gaps between shapes so they read at 1x.
 GLYPHS = {
 	"warning": [
 		"....#....",
 		"...###...",
-		"...#.#...",
+		"...###...",
 		"..##.##..",
 		"..##.##..",
-		".#######.",
 		".###.###.",
+		".#######.",
+		"####.####",
 		"#########",
-		".........",
 	],
 	"padlock": [
 		"...###...",
 		"..#...#..",
 		"..#...#..",
-		"..#...#..",
-		"#########",
-		"####.####",
-		"####.####",
-		"#########",
-		"#########",
+		".#######.",
+		".#######.",
+		".###.###.",
+		".###.###.",
+		".#######.",
+		".#######.",
 	],
 	"runner": [
 		"......##.",
 		"......##.",
-		"...####..",
-		"..#.##.#.",
+		"....###..",
+		"..##.##.#",
 		"....##...",
 		"...#..#..",
 		"..#....#.",
-		".#......#",
-		"#........",
+		".##.....#",
+		".........",
 	],
 	"radiation": [
 		"##.....##",
@@ -72,27 +73,27 @@ GLYPHS = {
 		".........",
 		"...###...",
 		"..#####..",
-		".#######.",
+		"...###...",
 	],
 	"biohazard": [
-		"...###...",
-		"..#...#..",
-		"..#...#..",
 		"...#.#...",
-		".###.###.",
-		"#..#.#..#",
-		"#...#...#",
+		"..#...#..",
+		"..#.#.#..",
+		"...###...",
+		".#.###.#.",
+		"#.#...#.#",
 		"#..#.#..#",
 		".##...##.",
+		".........",
 	],
 	"wizard": [
-		"......##.",
+		"......#..",
 		".....##..",
 		"....###..",
-		"...####..",
-		"...#.##..",
-		"..###.##.",
-		"..######.",
+		"....###..",
+		"...#####.",
+		"...#####.",
+		"..#.....#",
 		"#########",
 		".........",
 	],
@@ -109,23 +110,23 @@ GLYPHS = {
 	],
 	"eye": [
 		".........",
-		"..#####..",
+		"...###...",
 		".##...##.",
-		"#...#...#",
 		"#..###..#",
-		"#...#...#",
+		"#.#####.#",
+		"#..###..#",
 		".##...##.",
-		"..#####..",
+		"...###...",
 		".........",
 	],
 	"void": [
 		"....#....",
 		"....#....",
-		"...###...",
-		"..#####..",
-		"####.####",
-		"..#####..",
-		"...###...",
+		"...#.#...",
+		"..#...#..",
+		"##..#..##",
+		"..#...#..",
+		"...#.#...",
 		"....#....",
 		"....#....",
 	],
