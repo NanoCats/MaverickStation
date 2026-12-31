@@ -17,6 +17,10 @@
 
 /// How many victims a summary line names before it just counts
 #define BOSS_RUSH_NAMED_VICTIMS 5
+/// How often we look at a boss that went down but may still get back up, like a changeling in Reviving Stasis
+#define BOSS_RUSH_RISE_CHECK (5 SECONDS)
+/// How long we wait on a boss that went down but may still get back up before we count it as killed
+#define BOSS_RUSH_RISE_WAIT (3 MINUTES)
 
 /// The Boss Rush, made the first time an admin starts one
 GLOBAL_DATUM(boss_rush, /datum/boss_rush)
@@ -38,6 +42,14 @@ GLOBAL_DATUM(boss_rush, /datum/boss_rush)
 	var/station_announcement = TRUE
 	/// The boss we are waiting on: a mob, or a structure like a Fleshmind core
 	var/atom/movable/current_boss
+	/// The entry the current boss came from
+	var/datum/boss_rush_entry/current_entry
+	/// Timer that looks at a downed boss that may still get back up
+	var/rise_timer
+	/// world.time the current boss went down while it could still get back up, or 0
+	var/down_since = 0
+	/// How the current boss went down, kept while we wait to see whether it gets back up
+	var/down_outcome
 	/// The record for the current boss
 	var/datum/boss_rush_record/current_record
 	/// Timer for the next deployment, or the current boss's time limit
@@ -104,8 +116,12 @@ GLOBAL_DATUM(boss_rush, /datum/boss_rush)
 	if(!running)
 		return null
 	if(current_boss)
-		message_admins("Boss Rush: time is up for [current_record.name], but it is still out there and stays where it is. [ADMIN_FLW(current_boss)]")
-		end_boss("still alive when its time ran out")
+		if(down_since)
+			message_admins("Boss Rush: time is up for [current_record.name]. It is down, but it could still get back up. [ADMIN_FLW(current_boss)]")
+			end_boss("[down_outcome], though it could still get back up when its time ran out")
+		else
+			message_admins("Boss Rush: time is up for [current_record.name], but it is still out there and stays where it is. [ADMIN_FLW(current_boss)]")
+			end_boss("still alive when its time ran out")
 	if(!length(queue))
 		finish()
 		return null
@@ -143,6 +159,7 @@ GLOBAL_DATUM(boss_rush, /datum/boss_rush)
 		qdel(boss)
 		return null
 	current_boss = boss
+	current_entry = entry
 	current_record = new(entry.name, use_usual ? entry.usual_way_text(landed) : get_area_name(landed, TRUE), boss)
 	records += current_record
 	if(isliving(boss))
@@ -169,9 +186,15 @@ GLOBAL_DATUM(boss_rush, /datum/boss_rush)
 /datum/boss_rush/proc/end_boss(outcome)
 	if(isnull(current_boss))
 		return
-	UnregisterSignal(current_boss, list(COMSIG_LIVING_DEATH, COMSIG_QDELETING))
+	UnregisterSignal(current_boss, list(COMSIG_LIVING_DEATH, COMSIG_LIVING_REVIVE, COMSIG_QDELETING))
+	if(rise_timer)
+		deltimer(rise_timer)
+		rise_timer = null
+	down_since = 0
+	down_outcome = null
 	current_record.close(outcome)
 	current_boss = null
+	current_entry = null
 	current_record = null
 
 /// The current boss died or was destroyed: a short breather, then the next one
@@ -184,14 +207,60 @@ GLOBAL_DATUM(boss_rush, /datum/boss_rush)
 		var/mob/living/living_boss = source
 		if(living_boss.stat == DEAD)
 			outcome = living_boss.lastattacker ? "killed by [living_boss.lastattacker]" : "killed"
+			// A changeling that dies can fall into Reviving Stasis and get back up. Dead is not done until we know it stays down.
+			if(!QDELETED(living_boss) && current_entry?.may_get_back_up(living_boss))
+				wait_for_rise(living_boss, outcome)
+				return
 		else
 			outcome = "deleted"
+	boss_is_down(outcome)
+
+/// The current boss is down for good: close its record, then a short breather and the next one
+/datum/boss_rush/proc/boss_is_down(outcome)
 	var/datum/boss_rush_record/record = current_record
 	end_boss(outcome)
 	if(!running)
 		return
 	message_admins("Boss Rush: [record.name] is down after [DisplayTimeText(record.lasted())], [outcome].[length(queue) ? " The next one comes in [DisplayTimeText(breather)]." : " That was the last one."]")
 	schedule_next(length(queue) ? breather : 2 SECONDS)
+
+/// The boss died but may get back up: keep it as the current boss and look again in a moment
+/datum/boss_rush/proc/wait_for_rise(mob/living/boss, outcome)
+	if(!down_since)
+		down_since = world.time
+		message_admins("Boss Rush: [current_record.name] went down, [outcome], but it may still get back up. Waiting to see. [ADMIN_FLW(boss)]")
+	down_outcome = outcome
+	RegisterSignal(boss, COMSIG_LIVING_REVIVE, PROC_REF(on_boss_rose), override = TRUE)
+	if(rise_timer)
+		deltimer(rise_timer)
+	rise_timer = addtimer(CALLBACK(src, PROC_REF(check_rise)), BOSS_RUSH_RISE_CHECK, TIMER_STOPPABLE)
+
+/// Still down: count it as killed once it can no longer get up, or once we have waited long enough
+/datum/boss_rush/proc/check_rise()
+	rise_timer = null
+	var/mob/living/boss = current_boss
+	if(!running || !isliving(boss) || !down_since)
+		return
+	if(boss.stat != DEAD)
+		return
+	if(world.time - down_since < BOSS_RUSH_RISE_WAIT && current_entry?.may_get_back_up(boss))
+		rise_timer = addtimer(CALLBACK(src, PROC_REF(check_rise)), BOSS_RUSH_RISE_CHECK, TIMER_STOPPABLE)
+		return
+	boss_is_down(down_outcome)
+
+/// It got back up: the fight goes on
+/datum/boss_rush/proc/on_boss_rose(mob/living/source)
+	SIGNAL_HANDLER
+	if(source != current_boss || !down_since)
+		return
+	UnregisterSignal(source, COMSIG_LIVING_REVIVE)
+	if(rise_timer)
+		deltimer(rise_timer)
+		rise_timer = null
+	down_since = 0
+	down_outcome = null
+	current_record.times_risen++
+	message_admins("Boss Rush: [current_record.name] got back up. The fight goes on. [ADMIN_FLW(source)]")
 
 /// Counts crew who die while a boss is out, against that boss
 /datum/boss_rush/proc/on_someone_died(datum/source, mob/living/died, gibbed)
@@ -200,7 +269,7 @@ GLOBAL_DATUM(boss_rush, /datum/boss_rush)
 		return
 	if(!ishuman(died) && !iscyborg(died))
 		return
-	current_record.add_victim(died)
+	current_record.add_victim(died, current_boss)
 
 /// Tells admins and ghosts where the boss is, with a link to follow it, and the station if that is on
 /datum/boss_rush/proc/announce(atom/movable/boss, turf/spot)
@@ -235,13 +304,17 @@ GLOBAL_DATUM(boss_rush, /datum/boss_rush)
 	var/list/lines = list("<b>Boss Rush results</b>")
 	var/player_deaths = 0
 	var/unit_deaths = 0
+	var/other_deaths = 0
+	var/boss_kills = 0
 	var/total_time = 0
 	for(var/datum/boss_rush_record/record as anything in records)
 		lines += record.summary_line()
 		player_deaths += record.player_deaths
 		unit_deaths += record.unit_deaths
+		other_deaths += record.other_deaths
+		boss_kills += record.boss_kills
 		total_time += record.lasted()
-	lines += "<b>Total:</b> [length(records)] bosses over [DisplayTimeText(total_time)]. Crew lost: [player_deaths] players, [unit_deaths] AMAS units."
+	lines += "<b>Total:</b> [length(records)] bosses over [DisplayTimeText(total_time)]. Deaths while they were out: [player_deaths] players, [unit_deaths] AMAS units, [other_deaths] pets and NPCs. Killed by the bosses themselves: [boss_kills]."
 	return jointext(lines, "\n")
 
 /// A line for the AMAS control panel
@@ -270,10 +343,18 @@ GLOBAL_DATUM(boss_rush, /datum/boss_rush)
 	var/ended_at
 	/// How it ended
 	var/outcome = "still out"
-	/// Players who died while it was out
+	/// Players who died while it was out: bodies a person plays or played
 	var/player_deaths = 0
 	/// AMAS units who died while it was out
 	var/unit_deaths = 0
+	/// Pets, monkeys and other NPCs who died while it was out
+	var/other_deaths = 0
+	/// Deaths the boss itself dealt the last blow for, of all three kinds
+	var/boss_kills = 0
+	/// Names the boss went by: a changeling changes its face, and a kill is credited by the attacker's name
+	var/list/boss_names = list()
+	/// How many times it went down and got back up
+	var/times_risen = 0
 	/// Names of the first few who died
 	var/list/victims = list()
 	/// The boss itself, to tell whether one that ran out its time is still out there
@@ -287,6 +368,14 @@ GLOBAL_DATUM(boss_rush, /datum/boss_rush)
 	started_at = world.time
 	if(boss)
 		boss_ref = WEAKREF(boss)
+		note_boss_name(boss)
+
+/// Remembers the name the boss goes by right now
+/datum/boss_rush_record/proc/note_boss_name(atom/movable/boss)
+	if(QDELETED(boss))
+		return
+	var/mob/living/living_boss = boss
+	boss_names |= isliving(boss) ? living_boss.real_name : boss.name
 
 /datum/boss_rush_record/proc/close(new_outcome)
 	outcome = new_outcome
@@ -297,13 +386,26 @@ GLOBAL_DATUM(boss_rush, /datum/boss_rush)
 /datum/boss_rush_record/proc/lasted()
 	return (ended_at || world.time) - started_at
 
-/datum/boss_rush_record/proc/add_victim(mob/living/died)
+/**
+ * Counts a death against the boss. Snapshot 145 counted Pun Pun and three monkeys as four player deaths: only a body a
+ * person plays, or played before they left it, counts as a player now.
+ */
+/datum/boss_rush_record/proc/add_victim(mob/living/died, atom/movable/boss)
 	if(SSamas.brain_of(died))
 		unit_deaths++
-	else
+	else if(boss_rush_is_player(died))
 		player_deaths++
+	else
+		other_deaths++
+	note_boss_name(boss)
+	if(died.lastattacker && (died.lastattacker in boss_names))
+		boss_kills++
 	if(length(victims) < BOSS_RUSH_NAMED_VICTIMS)
 		victims += died.real_name
+
+/// Whether a person plays this body or played it: a mind with a key, or a ckey on the body
+/proc/boss_rush_is_player(mob/living/body)
+	return !!(body.ckey || body.mind?.key)
 
 /// Whether the boss is still alive and in the round
 /datum/boss_rush_record/proc/still_out_there()
@@ -321,11 +423,12 @@ GLOBAL_DATUM(boss_rush, /datum/boss_rush)
 	var/afterwards = ""
 	if(left_alive)
 		afterwards = still_out_there() ? " It is still out there now." : " It went down later."
-	var/deaths = player_deaths + unit_deaths
+	var/deaths = player_deaths + unit_deaths + other_deaths
 	var/death_text = "nobody died"
 	if(deaths)
-		death_text = "[deaths] died ([player_deaths] players, [unit_deaths] AMAS units: [jointext(victims, ", ")][deaths > length(victims) ? " and more" : ""])"
-	return "<b>[name]:</b> deployed to [where], lasted [DisplayTimeText(lasted())], [outcome]. While it was out, [death_text].[afterwards]"
+		death_text = "[deaths] died ([player_deaths] players, [unit_deaths] AMAS units, [other_deaths] pets and NPCs: [jointext(victims, ", ")][deaths > length(victims) ? " and more" : ""]), [boss_kills] of them at its own hands"
+	var/risen_text = times_risen ? " It got back up [times_risen] time\s." : ""
+	return "<b>[name]:</b> deployed to [where], lasted [DisplayTimeText(lasted())], [outcome].[risen_text] While it was out, [death_text].[afterwards]"
 
 /**
  * A random open spot in a station hallway, primary hallways first. The boss lands in plain sight, which is the point
@@ -391,6 +494,10 @@ GLOBAL_DATUM(boss_rush, /datum/boss_rush)
 	return get_area_name(spot, TRUE)
 
 /// Spawns the boss at a spot. usual_way is set when the spot came from usual_spawn_turf().
+/// Whether this boss, dead right now, could still get back up by itself, so Boss Rush waits before it counts the kill
+/datum/boss_rush_entry/proc/may_get_back_up(mob/living/boss)
+	return FALSE
+
 /datum/boss_rush_entry/proc/deploy(turf/spot, usual_way)
 	return new mob_type(spot)
 
@@ -413,6 +520,11 @@ GLOBAL_DATUM(boss_rush, /datum/boss_rush)
 	name = "Space Changeling"
 	mob_type = /mob/living/carbon/human/pve_changeling
 	selectable = TRUE
+
+/// Reviving Stasis: a dead changeling with the chemicals for it gets back up
+/datum/boss_rush_entry/changeling/may_get_back_up(mob/living/boss)
+	var/datum/amas_brain/pve/changeling/brain = GLOB.amas_pve_brains[boss]
+	return istype(brain) && brain.can_get_back_up()
 
 /datum/boss_rush_entry/changeling/usual_spawn_turf()
 	return amas_changeling_meteor_start()

@@ -807,6 +807,14 @@
 #define AMAS_VOIDWALKER_HIDE_CLEARANCE 4
 /// How far a hurt wild voidwalker looks for somewhere to heal
 #define AMAS_VOIDWALKER_HIDE_RANGE 30
+/// A retreating voidwalker holds still to heal only this many tiles or more from anything that is not space
+#define AMAS_VOIDWALKER_HEAL_CLEARANCE 3
+/// A voidwalker holding still to heal moves on when its health has not gone up for this long
+#define AMAS_VOIDWALKER_HEAL_STALL (15 SECONDS)
+/// How many of its last tiles a retreating voidwalker remembers
+#define AMAS_VOIDWALKER_TRAIL_LENGTH 16
+/// Standing on one of those tiles this many times means the route goes round in circles
+#define AMAS_VOIDWALKER_LOOP_VISITS 3
 /// How many of the closest people a prowling wild voidwalker checks for a window or hull wall to hunt them through
 #define AMAS_VOIDWALKER_GROUND_TRIES 5
 
@@ -1190,6 +1198,16 @@
 #define AMAS_PVE_CHANGELING_ABSORB_TIME (15 SECONDS)
 /// Husk source for a body with no genes drained by the PVE changeling, which Bubber's zombie hook cannot infect
 #define AMAS_PVE_CHANGELING_DRAIN "pve_changeling_drain"
+/// Chemicals the PVE changeling spends to change into a face it has stored
+#define AMAS_PVE_CHANGELING_TRANSFORM_COST 5
+/// Chemicals a DNA extraction sting costs, the same as a player's
+#define AMAS_PVE_CHANGELING_STING_COST 25
+/// Chemicals Reviving Stasis costs, the same as a player's
+#define AMAS_PVE_CHANGELING_STASIS_COST 15
+/// How often the PVE changeling looks at whether to enter or leave Reviving Stasis
+#define AMAS_PVE_CHANGELING_STASIS_INTERVAL (1 SECONDS)
+/// How long a PVE changeling ready to revive waits for a foe standing over it to leave before it gets up anyway
+#define AMAS_PVE_CHANGELING_REVIVE_PATIENCE (30 SECONDS)
 /// How close someone in the dark has to come before the PVE nightmare goes for them
 #define AMAS_PVE_NIGHTMARE_AMBUSH_RANGE 4
 /// How far the PVE nightmare looks for lights to put out
