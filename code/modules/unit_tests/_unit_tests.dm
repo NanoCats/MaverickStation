@@ -468,6 +468,7 @@
 #include "~maverick\elephant_probes.dm"
 #include "~maverick\emag_own_implants.dm"
 #include "~maverick\emag_vendor_deals.dm"
+#include "~maverick\engineering_elwelder.dm"
 #include "~maverick\fashion_vest.dm"
 #include "~maverick\fleshmind_config.dm"
 #include "~maverick\guncase_lock.dm"

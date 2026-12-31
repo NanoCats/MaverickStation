@@ -392,7 +392,7 @@
 
 /// Who we ask to come and get us out of space. The crew asks Engineering.
 /datum/amas_brain/proc/call_for_pickup(turf/here)
-	SSamas.dispatch_radio(body, "[body.name] adrift in space near [get_area_name(here, TRUE)], requesting a pickup.", RADIO_CHANNEL_ENGINEERING)
+	SSamas.dispatch_radio(body, "[body.name] adrift in space near [amas_spoken_place(here)], requesting a pickup.", RADIO_CHANNEL_ENGINEERING)
 
 /**
  * Path timing, to see where AMAS units stand still. A unit with no route yet waits on the station's shared pathfinder

@@ -130,9 +130,13 @@
 	var/datum/amas_brain/pve/changeling/brain = GLOB.amas_pve_brains[ling]
 	brain.paused = TRUE
 	var/own_name = ling.real_name
-	var/mob/living/carbon/human/consistent/mark = allocate(/mob/living/carbon/human/consistent, locate(run_loc_floor_bottom_left.x + 2, run_loc_floor_bottom_left.y, run_loc_floor_bottom_left.z))
-	mark.real_name = "Disguise Mark"
-	mark.name = mark.real_name
+	// An AMAS android, as on a station run by AMAS. The test human's genes are too bare to change into.
+	var/datum/job/janitor_job = SSjob.get_job_type(/datum/job/janitor)
+	var/mob/living/carbon/human/mark = SSamas.hire_automaton(janitor_job, locate(run_loc_floor_bottom_left.x + 2, run_loc_floor_bottom_left.y, run_loc_floor_bottom_left.z))
+	TEST_ASSERT_NOTNULL(mark, "No AMAS janitor was hired.")
+	var/datum/amas_brain/mark_brain = SSamas.brain_of(mark)
+	mark_brain.paused = TRUE
+	var/mark_name = mark.real_name
 	TEST_ASSERT(brain.sting_for_dna(mark), "The changeling could not sting someone two tiles away for their DNA.")
 	TEST_ASSERT_NOTNULL(brain.borrowed_profile(), "The sting gave the changeling no face to wear.")
 	TEST_ASSERT_EQUAL(mark.stat, STABLE, "The DNA sting hurt its mark.")
@@ -140,10 +144,41 @@
 	// Still in sight of the mark: no change yet
 	brain.check_disguise()
 	TEST_ASSERT_EQUAL(ling.real_name, own_name, "The changeling changed faces in front of a witness.")
-	mark.SetSleeping(1 MINUTES)
+	qdel(mark)
 	brain.check_disguise()
-	TEST_ASSERT_EQUAL(ling.real_name, "Disguise Mark", "The changeling did not change faces once nobody could see it.")
+	TEST_ASSERT_EQUAL(ling.real_name, mark_name, "The changeling did not change faces once nobody could see it.")
 	TEST_ASSERT(brain.disguised, "The changeling does not know it is in disguise.")
+
+/// A loud PVE changeling stays loud, but out of sight between fights it changes into another face it has stored
+/datum/unit_test/amas_pve_changeling_slip_away
+
+/datum/unit_test/amas_pve_changeling_slip_away/Run()
+	var/mob/living/carbon/human/pve_changeling/ling = allocate(/mob/living/carbon/human/pve_changeling, run_loc_floor_bottom_left)
+	var/datum/amas_brain/pve/changeling/brain = GLOB.amas_pve_brains[ling]
+	brain.paused = TRUE
+	var/own_name = ling.real_name
+	var/datum/job/janitor_job = SSjob.get_job_type(/datum/job/janitor)
+	var/mob/living/carbon/human/mark = SSamas.hire_automaton(janitor_job, locate(run_loc_floor_bottom_left.x + 2, run_loc_floor_bottom_left.y, run_loc_floor_bottom_left.z))
+	var/datum/amas_brain/mark_brain = SSamas.brain_of(mark)
+	mark_brain.paused = TRUE
+	var/mark_name = mark.real_name
+	TEST_ASSERT(brain.sting_for_dna(mark), "The changeling could not sting for a DNA sample.")
+
+	var/datum/amas_task/changeling_slip_away/slip = new(brain)
+	TEST_ASSERT(!slip.pick_target(), "A quiet changeling went looking for somewhere to change faces mid hunt.")
+	brain.go_loud("unit test")
+	brain.mark_foe(mark)
+	TEST_ASSERT(!slip.pick_target(), "A loud changeling slipped away with a foe in sight.")
+
+	qdel(mark)
+	slip.target = run_loc_floor_top_right
+	slip.do_job(ling)
+	TEST_ASSERT_EQUAL(ling.real_name, mark_name, "A loud changeling out of sight did not change into a stored face.")
+	TEST_ASSERT(brain.loud, "Changing faces made the changeling quiet again.")
+	TEST_ASSERT(brain.next_slip_away > world.time, "The changeling can change faces again straight away.")
+	var/datum/changeling_profile/next_face = brain.other_face()
+	TEST_ASSERT_EQUAL(next_face?.name, own_name, "The changeling's own face is not left to change back into.")
+	qdel(slip)
 
 /// Knocked down for good, the PVE changeling falls into Reviving Stasis, and gets back up once the stasis is ready
 /datum/unit_test/amas_pve_changeling_stasis

@@ -640,10 +640,22 @@
 
 #undef AMAS_ROUGH_TALKER_CHANCE
 
-/// Fills a line's placeholders, given as placeholder to text
+/**
+ * Fills a line's placeholders, given as placeholder to text. A room in %place% gets "the" where English wants it (see
+ * amas_spoken_place()), and anything filled in at the start of a sentence starts with a capital, so "%place% is clear"
+ * reads "The Bar is clear".
+ */
 /proc/amas_fill_line(line, list/fill)
 	for(var/placeholder in fill)
-		line = replacetextEx(line, placeholder, fill[placeholder])
+		var/value = "[fill[placeholder]]"
+		if(placeholder == "%place%")
+			value = amas_spoken_place(value)
+		var/at = findtextEx(line, placeholder)
+		while(at)
+			var/before = copytext(line, max(1, at - 2), at)
+			var/filled = (at == 1 || (before in list(". ", "! ", "? "))) ? capitalize(value) : value
+			line = copytext(line, 1, at) + filled + copytext(line, at + length(placeholder))
+			at = findtextEx(line, placeholder, at + length(filled))
 	return line
 
 /// The fill list for a threat callout and a place

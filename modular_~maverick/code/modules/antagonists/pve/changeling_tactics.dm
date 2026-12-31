@@ -9,7 +9,9 @@
  * - Reviving Stasis: knocked into critical condition, or killed, it falls into stasis if it has the chemicals. Once the
  *   stasis is ready it gets back up, as soon as nobody is standing over it or after waiting a while regardless.
  *   Revival fatigue (changeling_attrition.dm) makes each later stasis longer.
- * It still commits once it goes loud: it does not go back to hiding behind a new face mid fight.
+ * - Slipping away: once loud it stays loud, but between fights, with nobody in sight, it now and then ducks into
+ *   maintenance and comes out wearing another face it has stored (her call, Dec 31: "it will commit to going loud, but
+ *   may occasionally dip into maint and disguise itself as a crewmate").
  */
 /datum/amas_brain/pve/changeling
 	/// Whether we wear someone else's face right now
@@ -18,6 +20,8 @@
 	var/stasis_ready_at = 0
 	/// world.time we next look at whether to enter or leave stasis
 	var/next_stasis_check = 0
+	/// world.time a loud changeling may next duck into maintenance for a new face
+	var/next_slip_away = 0
 
 /// Changes into a stored profile, the way the Transform power does
 /datum/amas_brain/pve/changeling/proc/wear_profile(datum/changeling_profile/profile)
@@ -32,6 +36,29 @@
 	log_activity("Now passing as [body.real_name].")
 	log_game("PVE changeling [key_name(body)] changed into [profile.name] at [AREACOORD(body)].")
 	return TRUE
+
+/// A stored face we are not wearing right now, borrowed faces first and our own last, or null
+/datum/amas_brain/pve/changeling/proc/other_face()
+	var/datum/antagonist/changeling/changeling = changeling_datum()
+	if(isnull(changeling))
+		return null
+	var/datum/changeling_profile/fallback
+	for(var/i in length(changeling.stored_profiles) to 1 step -1)
+		var/datum/changeling_profile/profile = changeling.stored_profiles[i]
+		if(profile.name == body.real_name)
+			continue
+		if(profile == changeling.first_profile)
+			fallback = profile
+			continue
+		return profile
+	return fallback
+
+/// Whether a foe of ours is in sight
+/datum/amas_brain/pve/changeling/proc/foe_in_sight()
+	for(var/mob/living/person in view(AMAS_WITNESS_RANGE, body))
+		if(is_foe(person) && !IS_UNCONSCIOUS_OR_CRIT(person))
+			return TRUE
+	return FALSE
 
 /// A stored face that is not our own, newest first, or null
 /datum/amas_brain/pve/changeling/proc/borrowed_profile()
@@ -136,6 +163,64 @@
 
 /datum/amas_task/changeling_sample/brief()
 	return "Following [target]"
+
+/**
+ * Loud, between fights: duck into a maintenance tunnel nearby and come out as someone else. It stays loud, so it still
+ * goes for whoever it sees, but security looking for the face it fought in has to find it first.
+ */
+/datum/amas_task/changeling_slip_away
+	name = "Slipping away"
+	work_time = AMAS_PVE_CHANGELING_SLIP_AWAY_WORK
+
+/datum/amas_task/changeling_slip_away/pick_target()
+	var/datum/amas_brain/pve/changeling/changeling = brain
+	if(!changeling.loud || world.time < changeling.next_slip_away || changeling.in_stasis())
+		return FALSE
+	var/datum/antagonist/changeling/ling = changeling.changeling_datum()
+	if(isnull(ling) || ling.chem_charges < AMAS_PVE_CHANGELING_TRANSFORM_COST || isnull(changeling.other_face()) || changeling.foe_in_sight())
+		return FALSE
+	// Looked once: whether or not a tunnel turns up, wait before looking again
+	changeling.next_slip_away = world.time + AMAS_PVE_CHANGELING_SLIP_AWAY_RETRY
+	var/turf/here = get_turf(brain.body)
+	var/list/tunnels = list()
+	for(var/turf/open/spot in RANGE_TURFS(AMAS_PVE_CHANGELING_SLIP_AWAY_RANGE, here))
+		if(!istype(spot.loc, /area/station/maintenance) || spot.is_blocked_turf(exclude_mobs = TRUE))
+			continue
+		tunnels[spot] = get_dist(here, spot)
+	sortTim(tunnels, GLOBAL_PROC_REF(cmp_numeric_asc), associative = TRUE)
+	var/checked = 0
+	for(var/turf/spot as anything in tunnels)
+		if(++checked > 10)
+			break
+		if(brain.is_reachable(spot) && !brain.in_danger_zone(spot))
+			target = spot
+			return TRUE
+	return FALSE
+
+/datum/amas_task/changeling_slip_away/still_needed()
+	var/datum/amas_brain/pve/changeling/changeling = brain
+	return !QDELETED(target) && !isnull(changeling.other_face()) && !changeling.foe_in_sight()
+
+/datum/amas_task/changeling_slip_away/start_job(mob/living/worker)
+	var/datum/amas_brain/pve/changeling/changeling = brain
+	changeling.hide_blade()
+
+/datum/amas_task/changeling_slip_away/can_keep_working()
+	var/datum/amas_brain/pve/changeling/changeling = brain
+	return !changeling.anyone_watching()
+
+/datum/amas_task/changeling_slip_away/do_job(mob/living/worker)
+	var/datum/amas_brain/pve/changeling/changeling = brain
+	if(changeling.anyone_watching())
+		return
+	if(changeling.wear_profile(changeling.other_face()))
+		changeling.next_slip_away = world.time + AMAS_PVE_CHANGELING_SLIP_AWAY_COOLDOWN
+
+/datum/amas_task/changeling_slip_away/describe()
+	return "slipping into [get_area_name(target, TRUE)] for a new face"
+
+/datum/amas_task/changeling_slip_away/brief()
+	return "Slipping away"
 
 /// Our Reviving Stasis power, or null
 /datum/amas_brain/pve/changeling/proc/stasis_power()

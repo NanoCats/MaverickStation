@@ -136,6 +136,8 @@
 /// A stand-in for a boss that can get back up after it dies, like a changeling with Reviving Stasis
 /datum/boss_rush_entry/unit_test/riser
 	name = "Test riser"
+	// A mouse deletes itself when it dies, so it could never get back up
+	mob_type = /mob/living/carbon/human/consistent
 	/// Whether the boss could still get up
 	var/can_rise = TRUE
 
@@ -163,10 +165,10 @@
 	TEST_ASSERT(!rush.down_since, "Boss Rush still thinks the boss is down after it got up")
 	TEST_ASSERT_EQUAL(record.times_risen, 1, "Boss Rush did not count the boss getting back up")
 
-	// Down again, and this time it cannot get up: once we look again, it counts as killed
-	entry.can_rise = FALSE
+	// Down again. While we wait, it loses the means to get up: once we look again, it counts as killed.
 	boss.death()
 	TEST_ASSERT_EQUAL(rush.current_boss, boss, "Boss Rush counted the kill before checking whether the boss could rise")
+	entry.can_rise = FALSE
 	rush.check_rise()
 	TEST_ASSERT_NULL(rush.current_boss, "Boss Rush still waits on a boss that can no longer get up")
 	TEST_ASSERT(findtext(record.outcome, "killed"), "Boss Rush recorded the boss as [record.outcome], not killed")

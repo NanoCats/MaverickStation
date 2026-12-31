@@ -15,7 +15,8 @@
 		name = thing
 	else if(ismob(thing))
 		var/mob/target = thing
-		name = target.real_name || target.name
+		// The name people see, which is the one a pen or a disguise changes
+		name = target.name || target.real_name
 		own_name = amas_has_own_name(target)
 	else if(isatom(thing))
 		var/atom/target = thing
@@ -64,3 +65,45 @@
 		if(rest != LOWER_TEXT(rest))
 			return name
 	return LOWER_TEXT(name)
+
+/**
+ * How AMAS lines name a room, so calls read "spotted in the Science Break Room" and "secure the Bar", but "in Medbay",
+ * "in Engineering" and "adrift in space near Lavaland". A room name ending in a common noun (room, office, bay, lab
+ * and so on), or one that belongs to someone ("Captain's Quarters"), gets "the". A department or place name on its own
+ * stays bare. Takes a room name or anything in a room. Pass capital to start a sentence with it.
+ */
+/proc/amas_spoken_place(where, capital = FALSE)
+	var/place = isatom(where) ? get_area_name(where, TRUE) : where
+	if(!place)
+		return place
+	place = trim(format_text(place))
+	if(amas_starts_with_article(place))
+		place = LOWER_TEXT(copytext(place, 1, 2)) + copytext(place, 2)
+	else if(amas_place_takes_article(place))
+		place = "the [place]"
+	return capital ? capitalize(place) : place
+
+/// Whether a room name wants "the" in front of it in a sentence
+/proc/amas_place_takes_article(place)
+	var/static/list/common_nouns = list(
+		"airlock", "annex", "arcade", "archive", "archives", "area", "armory", "armoury", "auditorium", "base", "bathroom",
+		"bathrooms", "bay", "booth", "bridge", "brig", "bunker", "cabin", "cafe", "cafeteria", "cage", "canteen", "cell",
+		"cells", "center", "centre", "chamber", "chapel", "checkpoint", "clinic", "closet", "cockpit", "core", "corridor",
+		"court", "courtroom", "deck", "depot", "diner", "dock", "docks", "dorm", "dorms", "dormitories", "dormitory",
+		"engine", "entrance", "facility", "factory", "foyer", "gallery", "garage", "garden", "gardens", "generator",
+		"gym", "hall", "hallway", "hangar", "holodeck", "kitchen", "lab", "laboratory", "library", "lobby", "locker",
+		"lockers", "lounge", "mine", "morgue", "museum", "nursery", "observatory", "office", "outpost", "pen", "pharmacy",
+		"pit", "platform", "pod", "pool", "post", "pub", "quarters", "range", "reception", "refinery", "restroom",
+		"restrooms", "ring", "room", "rooms", "ruin", "ruins", "satellite", "sector", "shop", "showers", "shuttle",
+		"stage", "station", "storage", "studio", "surgery", "terminal", "theater", "theatre", "toilets", "tower",
+		"tunnel", "vault", "ward", "warehouse", "wing", "workshop", "yard",
+	)
+	if(findtext(place, "'s "))
+		return TRUE
+	var/list/words = splittext(LOWER_TEXT(place), " ")
+	var/last = words[length(words)]
+	// "Escape Shuttle (Docked)" and "Lab 2" name their noun before the tag
+	while(length(words) > 1 && (copytext(last, 1, 2) == "(" || isnum(text2num(last))))
+		words.len--
+		last = words[length(words)]
+	return (last in common_nouns)
