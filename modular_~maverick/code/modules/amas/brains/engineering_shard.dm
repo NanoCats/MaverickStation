@@ -16,25 +16,36 @@
 	var/datum/weakref/shard_order
 	/// Why the last shard order could not go out, or null
 	var/shard_order_blocker
+	/// When AMAS first saw the crystal gone, so the order waits for the blast's damage to land and be noted
+	var/engine_lost_at = 0
 	/// How many shards the core bought this round, and how many were set in place
 	var/shards_ordered = 0
 	var/shards_placed = 0
 
-/// The replacement shard on the station, loose or still in its crate, that is not the engine yet
-/proc/amas_replacement_shard()
+/// The replacement shard on the station, loose or still in its crate, that is not the engine yet. With z_level, on that level.
+/proc/amas_replacement_shard(z_level)
 	for(var/obj/machinery/power/supermatter_crystal/shard/shard as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/supermatter_crystal/shard))
-		if(!shard.is_main_engine && !QDELETED(shard) && is_station_level(shard.z))
+		// Inside its crate a shard has no level of its own, so go by the tile it is on
+		var/turf/where = get_turf(shard)
+		if(!shard.is_main_engine && !QDELETED(shard) && where && (z_level ? where.z == z_level : is_station_level(where.z)))
 			return shard
 	return null
 
 /// Whether the station has lost its crystal: an engine stood once, nothing stands there now and no beacon waits
 /proc/amas_engine_lost()
 	if(isnull(SSamas.engine_spot) || GLOB.main_supermatter_engine)
+		SSamas.engine_lost_at = 0
 		return FALSE
 	for(var/obj/machinery/engine_choice/beacon as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/engine_choice))
 		if(is_station_level(beacon.z))
 			return FALSE
+	if(!SSamas.engine_lost_at)
+		SSamas.engine_lost_at = world.time
 	return TRUE
+
+/// How long after the crystal is lost the chamber has to stay whole before a shard is ordered: the blast's damage lands
+/// over the next moments, and only then do the engineers know what to put back
+#define AMAS_SHARD_SETTLE (2 MINUTES)
 
 /// Whether a shard is on its way: an order on the shuttle, or a shard already on the station
 /datum/controller/subsystem/amas/proc/shard_coming()
@@ -96,6 +107,8 @@
 /datum/amas_task/order_shard/needs_job(turf/spot)
 	if(!amas_may_run_engine() || !amas_engine_lost() || SSamas.shard_coming())
 		return FALSE
+	if(world.time < SSamas.engine_lost_at + AMAS_SHARD_SETTLE)
+		return FALSE
 	return !length(amas_engine_rebuild_blockers())
 
 /datum/amas_task/order_shard/describe()
@@ -119,7 +132,8 @@
 
 /**
  * Hauls the shard's crate into the chamber, opens it where the old crystal stood and bolts the shard down. The crate,
- * not the shard, gets dragged: a shard bumped on the way would turn its hauler to dust.
+ * not the shard, gets dragged: a shard bumped on the way would turn its hauler to dust. A shard already out of its
+ * crate is left for a player to move.
  */
 /datum/amas_task/set_shard
 	name = "Setting the new shard in place"
@@ -137,46 +151,47 @@
 	crate = null
 	return ..()
 
+/// The shard's crate: a shard in a crate has no level of its own to path to, the crate does
 /datum/amas_task/set_shard/get_candidates()
 	var/obj/machinery/power/supermatter_crystal/shard/found = amas_replacement_shard()
-	return found ? list(found) : list()
+	return (found && istype(found.loc, /obj/structure/closet/crate)) ? list(found.loc) : list()
 
-/datum/amas_task/set_shard/needs_job(obj/machinery/power/supermatter_crystal/shard/candidate)
-	if(!amas_may_run_engine() || !amas_engine_lost() || candidate.anchored)
+/datum/amas_task/set_shard/needs_job(obj/structure/closet/crate/candidate)
+	var/obj/machinery/power/supermatter_crystal/shard/inside = locate() in candidate
+	if(isnull(inside) || inside.is_main_engine || !amas_may_run_engine() || !amas_engine_lost())
 		return FALSE
 	// The crystal's tile has to be clear for it, and the chamber whole
 	if(length(amas_engine_rebuild_blockers()))
 		return FALSE
 	for(var/atom/movable/thing as anything in SSamas.engine_spot)
-		if(thing.density && !ismob(thing) && thing != candidate && thing != candidate.loc)
+		if(thing.density && !ismob(thing) && thing != candidate)
 			return FALSE
-	// Loose on the floor it is too dangerous to drag: it waits in its crate, or for a player
-	return istype(candidate.loc, /obj/structure/closet/crate)
+	return TRUE
 
 /datum/amas_task/set_shard/pick_target()
 	. = ..()
 	if(.)
-		shard = target
+		crate = target
+		shard = locate() in crate
 		return !isnull(plan())
 
 /datum/amas_task/set_shard/claim_key()
-	return shard
+	return crate
 
 /datum/amas_task/set_shard/still_needed()
-	if(QDELETED(shard) || !needs_job(shard))
+	if(QDELETED(shard) || QDELETED(crate) || shard.loc != crate || !needs_job(crate))
 		return FALSE
 	return !isnull(plan())
 
 /datum/amas_task/set_shard/can_keep_working()
-	return !QDELETED(shard)
+	return !QDELETED(shard) && !QDELETED(crate)
 
 /datum/amas_task/set_shard/action_key()
 	return "[step]|[REF(target)]"
 
 /// Points the task at the crate to fetch, or at the crystal's tile once we drag it. Returns the step.
 /datum/amas_task/set_shard/proc/plan()
-	crate = shard.loc
-	if(!istype(crate))
+	if(QDELETED(crate) || QDELETED(shard) || shard.loc != crate)
 		return null
 	if(brain.body.pulling == crate)
 		step = SHARD_STEP_HAUL
@@ -260,5 +275,6 @@
 	SSamas.engine_plan_skipped = FALSE
 	SSamas.note_engine_room()
 
+#undef AMAS_SHARD_SETTLE
 #undef SHARD_STEP_FETCH
 #undef SHARD_STEP_HAUL
