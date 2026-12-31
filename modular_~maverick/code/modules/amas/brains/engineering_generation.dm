@@ -504,13 +504,29 @@
 			if(!walkway_end && !(behind in spine) && !amas_solar_walkway(behind))
 				continue
 			var/turf/spot = get_step(walkway, direction)
-			if(!amas_solar_walkway_spot(spot, net, anchor) || !amas_solar_room_ahead(spot, direction, net, anchor, want_turbine))
+			if(!amas_solar_walkway_spot(spot, net, anchor) || !amas_solar_comb_spacing(spot, direction, spine) || !amas_solar_room_ahead(spot, direction, net, anchor, want_turbine))
 				continue
 			var/distance = get_dist(origin, spot)
 			if(distance < best_distance)
 				best_distance = distance
 				best = list(spot, walkway, "walkway")
 	return best
+
+/**
+ * Whether a new walkway tile keeps the comb: walkway rows every third row, two rows of panels between them. No walkway
+ * may run one or two tiles to either side of it, so each panel beside it touches this walkway and no other one. Each
+ * walkway tile then serves two panels, the most a connected walkway can, and every panel stays reachable to upgrade.
+ */
+/proc/amas_solar_comb_spacing(turf/spot, direction, list/spine)
+	for(var/side in list(turn(direction, 90), turn(direction, -90)))
+		var/turf/near = spot
+		for(var/step in 1 to 2)
+			near = get_step(near, side)
+			if(isnull(near))
+				break
+			if((near in spine) || (isspaceturf(near) && (locate(/obj/structure/lattice/catwalk) in near)))
+				return FALSE
+	return TRUE
 
 /// Whether a walkway can be lengthened onto this tile: open space, bare lattice or open ground with nothing on it
 /proc/amas_solar_walkway_spot(turf/spot, datum/powernet/net, atom/anchor)
