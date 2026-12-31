@@ -391,7 +391,9 @@
 /// Words on the bar: the scrolling text, or the countdown's timer
 /atom/movable/screen/alert_banner/words
 	maptext_x = 4
-	maptext_y = ALERT_BANNER_BAR_Y + 7
+	// Grand9K's capitals are 7 pixels tall and start 3 pixels below the top of the maptext box, so this puts them in
+	// the middle of the 22 pixel bar: 8 pixels clear above, 7 below.
+	maptext_y = ALERT_BANNER_BAR_Y + 5
 	maptext_width = ALERT_BANNER_BAR_WIDTH - 8
 	maptext_height = 12
 	/// The colour the words are written in
