@@ -45,17 +45,14 @@
 	qdel(alarm)
 	TEST_ASSERT_EQUAL(length(SSamas.lost_machines()), apc_spot ? 2 : 1, "The machines the blast took were not missed.")
 
-	var/turf/open/floor/stand
-	for(var/turf/open/floor/near in RANGE_TURFS(2, alarm_spot))
-		if(near != alarm_spot && !near.is_blocked_turf())
-			stand = near
-			break
-	TEST_ASSERT_NOTNULL(stand, "No floor beside the air alarm to stand on.")
-	var/turf/open/floor/lathe_spot
-	for(var/turf/open/floor/near in RANGE_TURFS(3, stand))
-		if(near != stand && near != alarm_spot && near != apc_spot && !near.is_blocked_turf())
-			lathe_spot = near
-			break
+	// Somewhere to stand and somewhere for the lathe, from the test room's free floor
+	var/list/free = list()
+	for(var/turf/open/floor/near in block(run_loc_floor_bottom_left, run_loc_floor_top_right))
+		if(near != alarm_spot && near != apc_spot && !near.is_blocked_turf())
+			free += near
+	TEST_ASSERT(length(free) >= 2, "The test room has no free floor to stand on and put a lathe on.")
+	var/turf/open/floor/stand = free[1]
+	var/turf/open/floor/lathe_spot = free[length(free)]
 	allocate(/obj/machinery/autolathe, lathe_spot)
 	var/datum/amas_brain/engineering/automaton/engineer = amas_test_responder(stand, /datum/job/station_engineer, /datum/amas_brain/engineering/automaton)
 	allocated += engineer.body
