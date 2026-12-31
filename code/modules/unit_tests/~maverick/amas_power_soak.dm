@@ -226,13 +226,18 @@
 	report_lines += "Machines rebuilt after the blast: [length(rebuilt_parts) ? jointext(rebuilt_parts, ", ") : "none"]"
 	var/list/held_parts = list()
 	for(var/datum/amas_lost_machine/record as anything in SSamas.lost_machines())
-		held_parts["[record.name] ([record.held_reason || "not tried"])"] += 1
+		if(isnull(record.held_reason))
+			record.ready()
+		held_parts["[record.name] at ([record.spot.x],[record.spot.y]) ([record.held_reason || "ready, nobody took it"])"] += 1
 	if(length(held_parts))
 		var/list/held_text = list()
 		for(var/held in held_parts)
 			held_text += "[held_parts[held]]x [held]"
 		report_lines += "Machines still lost at the end: [jointext(held_text, "; ")]"
 	report_lines += "Supermatter chamber at the end: [length(amas_engine_rebuild_blockers()) ? "still needs [english_list(amas_engine_rebuild_blockers())]" : "whole"]. Shards ordered [SSamas.shards_ordered], set [SSamas.shards_placed][SSamas.shard_order_blocker ? ", last order stopped: [SSamas.shard_order_blocker]" : ""]"
+	var/list/hull_left = amas_engine_hull_left()
+	if(length(hull_left))
+		report_lines += "Chamber hull still missing: [jointext(hull_left, "; ")]"
 	var/obj/machinery/power/supermatter_crystal/engine_end = GLOB.main_supermatter_engine
 	report_lines += "NEW ENGINE: [new_engine_running_at ? "running, [DisplayTimeText(new_engine_running_at - delamed_at)] after the blast" : (new_engine_at ? "set but not running" : "none")][QDELETED(engine_end) ? "" : " ([engine_end.name], [round(engine_end.internal_energy)] MeV, damage [round(engine_end.damage)])"]"
 	var/list/work_parts = list()

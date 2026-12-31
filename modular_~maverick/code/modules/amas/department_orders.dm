@@ -473,9 +473,21 @@
 			continue
 		if(receipt.department != department)
 			continue
-		if(stale_after && world.time - receipt.arrived_at > stale_after)
+		// A crate left unpacked in the department for a long while stops holding up new orders. One still in cargo or
+		// on its way has not been delivered yet, so it still counts, however long ago it shipped.
+		if(stale_after && world.time - receipt.arrived_at > stale_after && amas_in_department_area(key.resolve(), department))
 			continue
 		return TRUE
+	return FALSE
+
+/// Whether a thing stands in one of a department's own rooms
+/proc/amas_in_department_area(atom/thing, department)
+	var/area/place = get_area(thing)
+	if(isnull(place))
+		return FALSE
+	for(var/root in amas_department_area_roots(department))
+		if(istype(place, root))
+			return TRUE
 	return FALSE
 
 /// Only actual items from the shipment can be put away. Store no strong references to cargo.

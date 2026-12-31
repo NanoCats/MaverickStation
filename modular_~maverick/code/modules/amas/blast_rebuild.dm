@@ -506,6 +506,19 @@
 			log_game("AMAS: [worker.real_name] rebuilt [built] at [AREACOORD(record.spot)] after a blast.")
 	step = null
 
+/// The hull still missing in the bombed supermatter chamber, as "fault (x,y,z)" lines, for the logs and the soak
+/proc/amas_engine_hull_left()
+	. = list()
+	var/turf/heart = SSamas.engine_spot
+	if(isnull(heart))
+		return
+	for(var/turf/spot as anything in RANGE_TURFS(AMAS_ENGINE_RANGE, heart))
+		if(!amas_in_engine(spot))
+			continue
+		var/fault = amas_hull_fault(spot)
+		if(fault)
+			. += "[fault] [spot.type] ([spot.x],[spot.y],[spot.z])"
+
 /// Every reason a bombed supermatter chamber is not whole yet, as a list of short phrases. Empty when it is.
 /proc/amas_engine_rebuild_blockers()
 	. = list()
