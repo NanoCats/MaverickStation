@@ -235,3 +235,23 @@
 	QDEL_NULL(deagle.chambered)
 	TEST_ASSERT(commander.reload(deagle), "The ERT commander did not reload the Desert Eagle from its kit.")
 	TEST_ASSERT(deagle.can_shoot(), "The reloaded Desert Eagle could not fire.")
+
+/// An officer with a gun that can fire uses it on someone up close, not a flashlight; one without says why it swings
+/datum/unit_test/amas_br145/gun_over_flashlight
+
+/datum/unit_test/amas_br145/gun_over_flashlight/Run()
+	var/datum/amas_brain/security/officer = amas_test_responder(tile(0, 0), /datum/job/security_officer, /datum/amas_brain/security)
+	allocated += officer.body
+	officer.paused = TRUE
+	var/mob/living/carbon/human/consistent/attacker = allocate(/mob/living/carbon/human/consistent, tile(1, 0))
+	var/obj/item/flashlight/seclite/light = allocate(/obj/item/flashlight/seclite)
+	officer.body.put_in_hands(light)
+	for(var/obj/item/gun/carried in officer.body.get_all_contents())
+		qdel(carried)
+	officer.fight_back_at(attacker)
+	TEST_ASSERT_EQUAL(officer.last_melee_reason, "no gun to hand", "An officer with no gun did not say why it fought up close.")
+	var/obj/item/gun/energy/disabler/disabler = allocate(/obj/item/gun/energy/disabler)
+	officer.body.equip_to_appropriate_slot(disabler)
+	officer.fight_back_at(attacker)
+	TEST_ASSERT(isgun(officer.body.get_active_held_item()), "An officer with a loaded gun fought up close with [officer.body.get_active_held_item() || "nothing"].")
+	TEST_ASSERT_NULL(officer.last_melee_reason, "An officer with a loaded gun still noted a reason to swing.")
