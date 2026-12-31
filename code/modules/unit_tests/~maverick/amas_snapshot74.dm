@@ -113,7 +113,7 @@
 	allocated += engineer
 	TEST_ASSERT(istype(SSamas.brain_of(medic), /datum/amas_brain/paramedic), "The relief team's medic does not do paramedic work.")
 	TEST_ASSERT(istype(SSamas.brain_of(engineer), /datum/amas_brain/engineering), "The relief team's engineer does not do engineering work.")
-	TEST_ASSERT(findtext(medic.real_name, "ERT Medic") == 1, "The relief team's medic is not named as an ERT medic.")
+	TEST_ASSERT(findtext(medic.real_name, "Medic ") == 1, "The relief team's medic is not named like a real ERT medic, \"Medic\" and a surname.")
 	TEST_ASSERT(istype(medic.back, /obj/item/mod/control), "The relief team's medic did not come in ERT kit.")
 	// A killer loose at five stars is the hunt's job, not the relief team's
 	var/mob/living/carbon/human/killer = allocate(/mob/living/carbon/human/consistent, tile(4, 4))
