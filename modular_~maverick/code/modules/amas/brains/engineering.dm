@@ -7,8 +7,9 @@
 		/datum/amas_task/bomb_squad_response,
 		/datum/amas_task/seal_hull,
 		/datum/amas_task/fix_apc,
-		// Only while the station draws more power than it makes, as after the supermatter blows. Two units at most,
+		// Only while the station draws more power than it makes, as after the supermatter blows. Three units at most,
 		// so the rest still put the blast damage right.
+		/datum/amas_task/wire_solars/grid_tie,
 		/datum/amas_task/array_trip/upgrade_solars,
 		/datum/amas_task/array_trip/build_wind_turbines,
 		/datum/amas_task/array_trip/expand_solars,
@@ -43,8 +44,9 @@
 		/datum/amas_task/bomb_squad_response,
 		/datum/amas_task/seal_hull,
 		/datum/amas_task/fix_apc,
-		// Only while the station draws more power than it makes, as after the supermatter blows. Two units at most,
+		// Only while the station draws more power than it makes, as after the supermatter blows. Three units at most,
 		// so the rest still put the blast damage right.
+		/datum/amas_task/wire_solars/grid_tie,
 		/datum/amas_task/array_trip/upgrade_solars,
 		/datum/amas_task/array_trip/build_wind_turbines,
 		/datum/amas_task/array_trip/expand_solars,

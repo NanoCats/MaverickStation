@@ -47,6 +47,8 @@
 #define AMAS_POWER_IDLE_HOLD (3 MINUTES)
 /// A delivered crate nobody has unpacked for this long no longer holds up engineering's orders for power work
 #define AMAS_POWER_STALE_ORDER (15 MINUTES)
+/// How long a run of cable engineers lay to tie stray generation into the grid can be
+#define AMAS_GRID_TIE_MAX 60
 /// Engineering orders a crate of a sheet from cargo during a recovery once the silo holds less than this many
 #define AMAS_POWER_ORDER_BELOW 60
 
@@ -1133,6 +1135,98 @@
 	brain.log_activity("Put up wind turbines at [describe_site()]: [finished_pieces] piece\s of work this trip.")
 	log_game("AMAS: [brain.body.real_name] built [finished_pieces] pieces of a wind farm at [describe_site()].")
 
+/**
+ * Ties generation that feeds no rooms straight into the grid: a solar array or wind farm whose cable reaches no APC and
+ * no grid SMES gets a run of cable out to the nearest net that does, as Moonstation's outer turbine farms need. New
+ * generation needs no SMES of its own; on the grid, it feeds the rooms directly. Laid the same way as wiring up an
+ * array, from the unit's own coil, outside the station's rooms.
+ */
+/datum/amas_task/wire_solars/grid_tie
+	name = "Tying generation into the grid"
+
+/// The station's generation sites on a level whose power reaches no rooms: solar consoles, and one turbine per wind farm
+/proc/amas_unserved_generation(z_level)
+	. = list()
+	var/list/serves = list()
+	var/list/seen_nets = list()
+	var/list/sites = SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/solar_control) + SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/colony_wind_turbine)
+	for(var/obj/machinery/power/site as anything in sites)
+		if(site.z != z_level || (site.machine_stat & BROKEN) || isnull(site.powernet) || seen_nets[site.powernet])
+			continue
+		seen_nets[site.powernet] = TRUE
+		if(istype(site, /obj/machinery/power/colony_wind_turbine) && !amas_wind_turbine_turning(site))
+			continue
+		if(!amas_net_serves_rooms(site.powernet, serves))
+			. += site
+
+/// The nets on a level that feed rooms, to tie into
+/proc/amas_room_nets(z_level)
+	. = list()
+	for(var/obj/machinery/power/terminal/terminal as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/terminal))
+		if(terminal.z != z_level || isnull(terminal.powernet) || (terminal.powernet in .))
+			continue
+		if(istype(terminal.master, /obj/machinery/power/apc) || (istype(terminal.master, /obj/machinery/power/smes) && amas_smes_feeds_grid(terminal.master)))
+			. += terminal.powernet
+
+/datum/amas_task/wire_solars/grid_tie/pick_target()
+	if(!SSamas.power_recovery || isnull(get_coil()))
+		return FALSE
+	var/closest_distance = INFINITY
+	for(var/obj/machinery/power/site as anything in amas_unserved_generation(brain.body.z))
+		if(console_claimed(site))
+			continue
+		var/list/turf/found_gap = find_gap(site)
+		if(!length(found_gap))
+			continue
+		var/list/turf/approach = amas_catwalk_approach(found_gap[1], unbolt = issilicon(brain.body))
+		if(isnull(approach))
+			continue
+		var/list/turf/found_route = approach + found_gap
+		if(!brain.is_reachable(found_route[1]))
+			continue
+		var/distance = get_dist(brain.body, found_route[1])
+		if(distance >= closest_distance)
+			continue
+		closest_distance = distance
+		console_ref = WEAKREF(site)
+		gap = found_gap
+		route = found_route
+		target = found_route[1]
+	return !isnull(target)
+
+/datum/amas_task/wire_solars/grid_tie/find_gap(obj/machinery/power/site)
+	if(isnull(site.powernet) || amas_net_serves_rooms(site.powernet, list()))
+		return null
+	var/list/to_nets = amas_room_nets(site.z)
+	var/list/turf/found_gap = amas_find_cable_gap(site.powernet, to_nets, AMAS_GRID_TIE_MAX, eva = TRUE)
+	if(!length(found_gap) && get_rods())
+		found_gap = amas_find_cable_gap(site.powernet, to_nets, AMAS_GRID_TIE_MAX, eva = TRUE, bridge = TRUE)
+	if(!length(found_gap) || isnull(get_coil()))
+		return null
+	var/turf/first = found_gap[1]
+	if(first.z != brain.body.z)
+		return null
+	if(isnull(get_rods()))
+		for(var/turf/spot as anything in found_gap)
+			if(amas_needs_catwalk(spot))
+				return null
+	return found_gap
+
+/datum/amas_task/wire_solars/grid_tie/finish_wiring(mob/living/worker)
+	var/obj/machinery/power/site = console_ref?.resolve()
+	if(QDELETED(site) || !amas_net_serves_rooms(site.powernet, list()))
+		return
+	brain.log_activity("Tied the generation at [get_area_name(site, TRUE)] into the grid.")
+	log_game("AMAS: [worker.real_name] tied [site] at [AREACOORD(site)] into the grid.")
+
+/datum/amas_task/wire_solars/grid_tie/describe()
+	var/obj/machinery/power/site = console_ref?.resolve()
+	return "tying the generation at [site ? get_area_name(site, TRUE) : "nowhere"] into the grid"
+
+/datum/amas_task/wire_solars/grid_tie/callout_line()
+	var/obj/machinery/power/site = console_ref?.resolve()
+	return site ? "Tying the [get_area_name(site, TRUE)] generation into the grid." : null
+
 #undef AMAS_CABLE_PIECE_COST
 #undef AMAS_ROD_COST
 #undef AMAS_FLOOR_TILE_COST
@@ -1152,3 +1246,4 @@
 #undef AMAS_POWER_CREW_MAX
 #undef AMAS_POWER_IDLE_HOLD
 #undef AMAS_POWER_STALE_ORDER
+#undef AMAS_GRID_TIE_MAX
