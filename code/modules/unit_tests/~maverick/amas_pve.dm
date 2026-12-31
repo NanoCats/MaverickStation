@@ -176,7 +176,8 @@
 	TEST_ASSERT_EQUAL(ling.real_name, mark_name, "A loud changeling out of sight did not change into a stored face.")
 	TEST_ASSERT(brain.loud, "Changing faces made the changeling quiet again.")
 	TEST_ASSERT(brain.next_slip_away > world.time, "The changeling can change faces again straight away.")
-	TEST_ASSERT_EQUAL(brain.other_face()?.name, own_name, "The changeling's own face is not left to change back into.")
+	var/datum/changeling_profile/next_face = brain.other_face()
+	TEST_ASSERT_EQUAL(next_face?.name, own_name, "The changeling's own face is not left to change back into.")
 	qdel(slip)
 
 /// Knocked down for good, the PVE changeling falls into Reviving Stasis, and gets back up once the stasis is ready
