@@ -7,7 +7,7 @@
 	show_in_roundend = FALSE
 	hud_icon = 'modular_zubbers/icons/mob/huds/bloodsucker.dmi'
 	ui_name = "AntagInfoGhoul"
-	antag_panel_description = "You are a Ghoul, a mortal servant of a Bloodsucker."
+	antag_panel_description = "You are a Ghoul, a mortal servant of a Vampire." // MAVERICK EDIT - Vampire rename
 
 	/// The Master Bloodsucker's antag datum.
 	var/datum/antagonist/bloodsucker/master
@@ -141,9 +141,11 @@
 	if(silent)
 		return
 
-	to_chat(owner, span_userdanger("You are now the mortal servant of [master.owner.current], a Bloodsucker!"))
+	to_chat(owner, span_userdanger("You are now the mortal servant of [master.owner.current], a Vampire!")) // MAVERICK EDIT - Vampire rename
+	// MAVERICK EDIT BEGIN - Vampire rename
 	to_chat(owner, span_boldannounce("The power of [master.owner.current.p_their()] immortal blood compels you to obey [master.owner.current.p_them()] in all things, even offering your own life to prolong theirs.\n\
-		You are not required to obey any other Bloodsucker, for only [master.owner.current] is your master. The laws of Nanotrasen do not apply to you now; only your vampiric master's word must be obeyed."))
+		You are not required to obey any other Vampire, for only [master.owner.current] is your master. The laws of Nanotrasen do not apply to you now; only your vampiric master's word must be obeyed."))
+	// MAVERICK EDIT END
 	owner.current.playsound_local(null, 'sound/effects/magic/mutate.ogg', 100, FALSE, pressure_affected = FALSE)
 	antag_memory += "You, becoming the mortal servant of <b>[master.owner.current]</b>, a bloodsucking vampire!<br>"
 	/// Message told to your Master.

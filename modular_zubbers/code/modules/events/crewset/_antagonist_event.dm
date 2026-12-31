@@ -58,7 +58,7 @@
 	if(!get_antag_amount())
 		return FALSE
 	var/list/candidates = get_candidates()
-	if(candidates.len < get_minimum_candidates())
+	if(length(candidates) < get_minimum_candidates()) // MAVERICK EDIT - no candidate list counts as none
 		return FALSE
 
 /datum/round_event_control/antagonist/proc/get_minimum_candidates()

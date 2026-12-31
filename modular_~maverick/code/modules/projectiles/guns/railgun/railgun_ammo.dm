@@ -16,7 +16,7 @@
 
 /obj/item/ammo_casing/railgun_slug
 	name = "20mm ferro-slug"
-	desc = "A single 20mm tungsten-cored ferro-slug, shaped to ride the rails of a FLUX railgun."
+	desc = "A single 20mm tungsten-cored ferro-slug, proprietary to the FLUX railgun system."
 	icon = RAILGUN_AMMO_ICON
 	icon_state = "railgun_slug"
 	caliber = CALIBER_RAILGUN
@@ -33,7 +33,7 @@
 
 /obj/item/ammo_box/magazine/railgun
 	name = "FLUX Linear cartridge"
-	desc = "The FLUX Linear's power cartridge: a battery and a very expensive casket for one 20mm ferro-slug. Firing spends the slug and the charge together, so every shot is a fresh cartridge. An ammo bench refills it."
+	desc = "A combination power cell and single shot ferro magnetic slug magazine for the FLUX railgun system"
 	icon = RAILGUN_AMMO_ICON
 	icon_state = "railgun_mag"
 	w_class = WEIGHT_CLASS_TINY
@@ -49,6 +49,7 @@
 	desc = "A small box of 20mm tungsten-cored ferro-slugs for FLUX cartridges."
 	icon = RAILGUN_AMMO_ICON
 	icon_state = "railgun_slug_box"
+	multiple_sprites = AMMO_BOX_FULL_EMPTY
 	w_class = WEIGHT_CLASS_SMALL
 	ammo_type = /obj/item/ammo_casing/railgun_slug
 	caliber = CALIBER_RAILGUN
@@ -275,11 +276,16 @@
 	victim.apply_status_effect(/datum/status_effect/iconoclast, ICONOCLAST_LOOSE_DURATION)
 
 /// The iconoclast slug always lodges: its runes bite through armour, and into targets that normally resist embeds.
-/// Everything after that (falling out, being pulled or cut out) works like any other embedded bullet.
+/// Unlike other bullets it is not hidden: the victim gets the embedded object alert and it shows on examine, so they know
+/// why their magic is gone and how to fix it. It jostles like a thrown knife, falls out on its own like any bullet, and
+/// pulling it out by hand takes a few seconds of standing still, so a caster cannot shrug it off mid-fight.
 /datum/embedding/bullet/iconoclast
 	embed_chance = 100
 	pain_mult = 1
+	jostle_chance = 5
 	jostle_pain_mult = 1
+	rip_time = 5 SECONDS
+	stealthy_embed = FALSE
 	immune_traits = list()
 
 /datum/embedding/bullet/iconoclast/roll_embed_chance(mob/living/carbon/victim, hit_zone, datum/thrownthing/throwingdatum)

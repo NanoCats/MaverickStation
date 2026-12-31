@@ -6,7 +6,7 @@
 /// Highest intensity anyone can reach
 #define BIMBO_MAX_INTENSITY 100
 /// Lowest intensity the quirk slider allows, so the quirk is never free points
-#define BIMBO_QUIRK_MIN_INTENSITY 25
+#define BIMBO_QUIRK_MIN_INTENSITY 10
 /// Intensity added by one ray hit or one hexacrocin overdose roll
 #define BIMBO_HIT_INTENSITY 10
 /// Ray intensity removed per life tick while pentacamphor is in the system
@@ -67,12 +67,22 @@
 
 /// Share of negative mood that blissful ignorance cancels at full intensity
 #define BIMBO_BLISS_MAX 0.5
+/// Relief while an overwrite is active, then once it becomes permanent.
+#define BIMBO_BLISS_OVERWRITE 0.8
+#define BIMBO_BLISS_PERMANENT 0.95
 /// Extra mood for a bimbo wearing her Seamless Heels, on top of the cute outfit mood
 #define BIMBO_SEAMLESS_HEELS_MOOD 3
 /// Do-after slowdown at full intensity
 #define BIMBO_MAX_ACTION_SLOWDOWN 0.2
-/// Bubbleheaded only: chance that a word over the length cap gets forgotten
+/// Bubbleheaded only: chance that she stumbles over a word longer than the length cap (she still says it)
 #define BIMBO_FORGET_WORD_CHANCE 20
+
+// Moods a bimbo line can be in, which pick its mannerisms
+#define BIMBO_MOOD_NEUTRAL "neutral"
+#define BIMBO_MOOD_HAPPY "happy"
+#define BIMBO_MOOD_SAD "sad"
+#define BIMBO_MOOD_QUESTION "question"
+#define BIMBO_MOOD_EMERGENCY "emergency"
 
 /// From /datum/interaction/act() on the target of a lewd interaction: (mob/living/carbon/human/user, datum/interaction/interaction)
 #define COMSIG_HUMAN_LEWD_INTERACTION_RECEIVED "human_lewd_interaction_received"
@@ -134,8 +144,6 @@
 #define BIMBO_RAY_BLONDE_COLOR "#f3e3b5"
 
 // Full bimbo cripples (Bubbleheaded tier unless noted)
-/// Butterfingers drops something at most this often
-#define BIMBO_BUTTERFINGERS_COOLDOWN (1 MINUTES)
 /// A compulsion pulls you somewhere at most this often
 #define BIMBO_COMPULSION_COOLDOWN (90 SECONDS)
 /// Steps a compulsion toward someone cute takes you. A mirror pulls you all the way to it.
@@ -144,8 +152,10 @@
 #define BIMBO_MIRROR_ADMIRE_TIME (4 SECONDS)
 /// How far a mirror or a cute person can lure you from
 #define BIMBO_COMPULSION_RANGE 5
+/// Longest walk a mirror can pull you on, so one in view through a window but far around the walls doesn't
+#define BIMBO_MIRROR_PATH_LIMIT (BIMBO_COMPULSION_RANGE * 3)
 /// Bimbo tier and up: after a passed console roll, no new roll for this long
-#define BIMBO_BUTTONS_OK_TIME (10 SECONDS)
+#define BIMBO_BUTTONS_OK_TIME (2 MINUTES)
 /// After a failed console roll, consoles refuse to work for this long
 #define BIMBO_BUTTONS_CONFUSED_TIME (3 SECONDS)
 
@@ -172,8 +182,6 @@
 #define BIMBO_HARDCORE_ONSET_STEP (4.5 SECONDS)
 /// Bimbonium in one LustWish pill. Two pills is an overdose.
 #define BIMBONIUM_PILL_DOSE 25
-/// Hardcore quirk: seconds into the round before the change starts. With the onset, the blackout lands at one minute.
-#define BIMBO_HARDCORE_QUIRK_DELAY (6 SECONDS)
 
 // Pink attacks: hardcore holders get episodes, like an asthma attack but pinker
 /// Average time between attacks

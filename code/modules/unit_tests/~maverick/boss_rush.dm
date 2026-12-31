@@ -32,10 +32,22 @@
 	TEST_ASSERT_EQUAL(rush.current_boss, boss, "Boss Rush is not watching the boss it deployed")
 	TEST_ASSERT_EQUAL(length(rush.records), 1, "Boss Rush kept no record of the boss")
 
+	// A body a person plays counts as a player, and the boss landing the last blow counts as its kill
 	var/mob/living/carbon/human/consistent/victim = allocate(/mob/living/carbon/human/consistent, run_loc_floor_top_right)
+	victim.mind_initialize()
+	victim.mind.key = "boss_rush_test_player"
+	victim.lastattacker = boss.real_name
 	victim.death()
 	var/datum/boss_rush_record/record = rush.records[1]
-	TEST_ASSERT_EQUAL(record.player_deaths, 1, "Boss Rush did not count a crew death while the boss was out")
+	TEST_ASSERT_EQUAL(record.player_deaths, 1, "Boss Rush did not count a player's death while the boss was out")
+	TEST_ASSERT_EQUAL(record.boss_kills, 1, "Boss Rush did not credit the boss with a kill it made")
+
+	// Snapshot 145: Pun Pun and three monkeys counted as four player deaths. Nobody plays this monkey.
+	var/mob/living/carbon/human/species/monkey/monkey = allocate(/mob/living/carbon/human/species/monkey, run_loc_floor_top_right)
+	monkey.death()
+	TEST_ASSERT_EQUAL(record.player_deaths, 1, "Boss Rush counted a monkey nobody plays as a player")
+	TEST_ASSERT_EQUAL(record.other_deaths, 1, "Boss Rush did not count the monkey among pets and NPCs")
+	TEST_ASSERT_EQUAL(record.boss_kills, 1, "Boss Rush credited the boss with a death it had no hand in")
 
 	boss.death()
 	TEST_ASSERT_NULL(rush.current_boss, "Boss Rush still waits on a dead boss")
@@ -120,3 +132,47 @@
 	qdel(rush)
 	qdel(failing)
 	qdel(working)
+
+/// A stand-in for a boss that can get back up after it dies, like a changeling with Reviving Stasis
+/datum/boss_rush_entry/unit_test/riser
+	name = "Test riser"
+	/// Whether the boss could still get up
+	var/can_rise = TRUE
+
+/datum/boss_rush_entry/unit_test/riser/may_get_back_up(mob/living/boss)
+	return can_rise
+
+/// A boss that may get back up is not counted as killed until it stays down, and the fight goes on when it rises
+/datum/unit_test/boss_rush_rise
+
+/datum/unit_test/boss_rush_rise/Run()
+	var/datum/boss_rush/rush = new
+	rush.station_announcement = FALSE
+	var/datum/boss_rush_entry/unit_test/riser/entry = new
+	rush.start(list(entry), "Station hallways", run_loc_floor_bottom_left)
+	var/mob/living/boss = rush.deploy_next(run_loc_floor_bottom_left)
+	var/datum/boss_rush_record/record = rush.records[1]
+
+	boss.death()
+	TEST_ASSERT_EQUAL(rush.current_boss, boss, "Boss Rush stopped waiting on a boss that could still get back up")
+	TEST_ASSERT(rush.down_since, "Boss Rush did not note that the boss went down")
+	TEST_ASSERT_NULL(record.ended_at, "Boss Rush closed the record of a boss that could still get back up")
+
+	boss.revive(HEAL_ALL)
+	TEST_ASSERT_EQUAL(rush.current_boss, boss, "Boss Rush lost the boss when it got back up")
+	TEST_ASSERT(!rush.down_since, "Boss Rush still thinks the boss is down after it got up")
+	TEST_ASSERT_EQUAL(record.times_risen, 1, "Boss Rush did not count the boss getting back up")
+
+	// Down again, and this time it cannot get up: once we look again, it counts as killed
+	entry.can_rise = FALSE
+	boss.death()
+	TEST_ASSERT_EQUAL(rush.current_boss, boss, "Boss Rush counted the kill before checking whether the boss could rise")
+	rush.check_rise()
+	TEST_ASSERT_NULL(rush.current_boss, "Boss Rush still waits on a boss that can no longer get up")
+	TEST_ASSERT(findtext(record.outcome, "killed"), "Boss Rush recorded the boss as [record.outcome], not killed")
+	TEST_ASSERT(findtext(record.summary_line(), "got back up 1 time"), "The summary does not say the boss got back up")
+
+	rush.stop()
+	qdel(boss)
+	qdel(rush)
+	qdel(entry)

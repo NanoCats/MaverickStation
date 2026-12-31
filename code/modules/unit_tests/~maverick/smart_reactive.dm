@@ -429,5 +429,14 @@
 	SSevents.wizardmode = was_wizardmode
 	SSevents.frequency_upper = was_upper
 	SSgamemode.uncategorized = real_uncategorized
+	// Object rain's admin setup points back at its event, and events don't clear that on delete, so it would hard delete
+	wizard_two.admin_setup.Cut()
 	qdel(wizard_one)
 	qdel(wizard_two)
+
+/// Smart Reactive is the storyteller even when the server's config leaves DEFAULT_STORYTELLER out, so no storyteller vote starts
+/datum/unit_test/smart_reactive_skips_storyteller_vote
+
+/datum/unit_test/smart_reactive_skips_storyteller_vote/Run()
+	var/datum/config_entry/string/default_storyteller/entry_type = /datum/config_entry/string/default_storyteller
+	TEST_ASSERT_EQUAL(text2path(initial(entry_type.default)), /datum/storyteller/smart_reactive, "With DEFAULT_STORYTELLER left out of the config, the roundstart storyteller vote would start instead of Smart Reactive.")

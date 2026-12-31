@@ -28,6 +28,8 @@
 	var/datum/record/crew/record = find_record(holder.real_name)
 	if(!record)
 		return
+	if(hardcore && !transforming)
+		update_contract(record)
 	switch(holder.gender)
 		if(FEMALE)
 			record.gender = "Female"
@@ -48,3 +50,9 @@
 
 #undef BIMBO_RECORD_PHOTO_RETRY
 #undef BIMBO_RECORD_PHOTO_TRIES
+
+/// Leave medical and security history alone. Append a single employment line to the existing file.
+/datum/component/bimbo/proc/update_contract(datum/record/crew/record)
+	var/entry = "LustWish talent contract on file. Concurrent departmental employment approved."
+	if(!findtext(record.past_general_records, entry))
+		record.past_general_records = record.past_general_records ? "[record.past_general_records]\n[entry]" : entry

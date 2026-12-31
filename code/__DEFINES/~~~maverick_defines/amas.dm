@@ -373,8 +373,8 @@
 #define AMAS_MUSIC_LOCKON "lockon"
 /// A server's own wanted music goes here, named for its tier (low.ogg, mid_2.ogg, a high/ folder and so on), in place of the shipped loops
 #define AMAS_WANTED_MUSIC_FOLDER "config/maverick/wanted_music/"
-/// How loud the wanted music plays, in percent, before the player's ambience volume setting
-#define AMAS_WANTED_MUSIC_VOLUME 60
+/// How loud the wanted music plays, as a percentage of the player's alert music volume. Matches ALERT_MUSIC_VOLUME.
+#define AMAS_WANTED_MUSIC_VOLUME 35
 /// How long the old tier's music takes to fade out when the tier changes
 #define AMAS_MUSIC_FADE_TIME (0.5 SECONDS)
 /// How many volume steps that fade takes
@@ -613,6 +613,52 @@
 #define AMAS_HULL_TILE "tile"
 /// How long a janitor leaves a room alone after it could not reach a mess there
 #define AMAS_JANITOR_ROOM_BREAK (5 MINUTES)
+/// Below this many sheets of a material in the ore silo, engineers bring the station's spare stacks of it to the silo
+#define AMAS_SILO_LOW_SHEETS 20
+/// How far an engineer looks for more stock to carry before it takes its load to the silo
+#define AMAS_STOCK_NEAR 7
+/// How many vents a pipe net needs to count as the station's air supply
+#define AMAS_DISTRO_MIN_VENTS 20
+/// Pressure in kPa that marks a pipe as coming straight from a full tank
+#define AMAS_DISTRO_TANK_PRESSURE 1000
+/// What an atmos tech sets the station's air supply pump to: enough to fill the vents, not so much that the pipes hold the whole air tank
+#define AMAS_DISTRO_PRESSURE (ONE_ATMOSPHERE * 3)
+/// Below this pressure a sealed room with no working vent gets an air canister wheeled in
+#define AMAS_ROOM_THIN_AIR (ONE_ATMOSPHERE * 0.7)
+/// An air canister needs this much pressure to be worth wheeling to a room
+#define AMAS_CANISTER_MIN_PRESSURE (ONE_ATMOSPHERE * 5)
+/// A port needs air at this pressure to be worth filling a portable pump at
+#define AMAS_PUMP_FILL_PRESSURE (ONE_ATMOSPHERE * 10)
+/// The oxygen, in kPa, an atmos tech mixes into a room before filling the rest with nitrogen, as in station air
+#define AMAS_ROOM_OXYGEN_KPA 21
+/// How long an atmos unit waits between canister requests to cargo
+#define AMAS_CANISTER_REQUEST_COOLDOWN (10 MINUTES)
+/// The most of anything but oxygen and nitrogen, as a fraction, that clean air may hold
+#define AMAS_AIR_MAX_OTHER_GAS 0.005
+/// A canister holds one gas when it is at least this pure
+#define AMAS_PURE_GAS_FRACTION 0.99
+/// An air supply pump that feeds the station's vents
+#define AMAS_PUMP_SUPPLY "supply"
+/// An air supply pump that fills the supply pump's intake from a full tank
+#define AMAS_PUMP_FEED "feed"
+/// How long after a blast the air supply waits at one atmosphere for its broken supply pipes, at most
+#define AMAS_DISTRO_HOLD_TIME (10 MINUTES)
+/// Below this many atmospheres a sealed room's air alarm goes to Refill
+#define AMAS_ALARM_REFILL_BELOW 0.9
+/// At this many atmospheres Refill goes back to Filtering
+#define AMAS_ALARM_REFILL_DONE 0.95
+/// How long a tech waits at an alarm it set to Refill before giving up on the room filling
+#define AMAS_ALARM_REFILL_STAY (3 MINUTES)
+/// How long after a blast the core reports it even if the Canary shows nothing there
+#define AMAS_BLAST_REPORT_WAIT (20 SECONDS)
+/// A sealed room whose air is more than this fraction of gas a portable scrubber takes out gets a scrubber
+#define AMAS_ROOM_FOUL_FRACTION 0.01
+/// How long a room has to read sealed before atmos turns its vents back on or refills it
+#define AMAS_ROOM_SEAL_SETTLE (30 SECONDS)
+/// A portable scrubber holding this much has filled up and goes to a waste port. It stops scrubbing at 100 atmospheres.
+#define AMAS_SCRUBBER_FULL_PRESSURE (ONE_ATMOSPHERE * 50)
+/// A portable scrubber on a waste port is drained below this
+#define AMAS_SCRUBBER_DRAINED_PRESSURE (ONE_ATMOSPHERE * 2)
 /// Hull fault: a directional window the blueprints have on a tile, missing
 #define AMAS_HULL_DIR_WINDOW "dir_window"
 /// Engineer tools: hand tools, sheets and floor tiles
@@ -761,6 +807,14 @@
 #define AMAS_VOIDWALKER_HIDE_CLEARANCE 4
 /// How far a hurt wild voidwalker looks for somewhere to heal
 #define AMAS_VOIDWALKER_HIDE_RANGE 30
+/// A retreating voidwalker holds still to heal only this many tiles or more from anything that is not space
+#define AMAS_VOIDWALKER_HEAL_CLEARANCE 3
+/// A voidwalker holding still to heal moves on when its health has not gone up for this long
+#define AMAS_VOIDWALKER_HEAL_STALL (15 SECONDS)
+/// How many of its last tiles a retreating voidwalker remembers
+#define AMAS_VOIDWALKER_TRAIL_LENGTH 16
+/// Standing on one of those tiles this many times means the route goes round in circles
+#define AMAS_VOIDWALKER_LOOP_VISITS 3
 /// How many of the closest people a prowling wild voidwalker checks for a window or hull wall to hunt them through
 #define AMAS_VOIDWALKER_GROUND_TRIES 5
 
@@ -1144,6 +1198,16 @@
 #define AMAS_PVE_CHANGELING_ABSORB_TIME (15 SECONDS)
 /// Husk source for a body with no genes drained by the PVE changeling, which Bubber's zombie hook cannot infect
 #define AMAS_PVE_CHANGELING_DRAIN "pve_changeling_drain"
+/// Chemicals the PVE changeling spends to change into a face it has stored
+#define AMAS_PVE_CHANGELING_TRANSFORM_COST 5
+/// Chemicals a DNA extraction sting costs, the same as a player's
+#define AMAS_PVE_CHANGELING_STING_COST 25
+/// Chemicals Reviving Stasis costs, the same as a player's
+#define AMAS_PVE_CHANGELING_STASIS_COST 15
+/// How often the PVE changeling looks at whether to enter or leave Reviving Stasis
+#define AMAS_PVE_CHANGELING_STASIS_INTERVAL (1 SECONDS)
+/// How long a PVE changeling ready to revive waits for a foe standing over it to leave before it gets up anyway
+#define AMAS_PVE_CHANGELING_REVIVE_PATIENCE (30 SECONDS)
 /// How close someone in the dark has to come before the PVE nightmare goes for them
 #define AMAS_PVE_NIGHTMARE_AMBUSH_RANGE 4
 /// How far the PVE nightmare looks for lights to put out
@@ -1162,6 +1226,10 @@
 #define AMAS_PVE_WIREPRIEST_PLANT_COOLDOWN (10 SECONDS)
 /// Same cooldown as the Call Flesh Reinforcements power
 #define AMAS_PVE_WIREPRIEST_CALL_COOLDOWN (2 MINUTES)
+/// A live fleshmind creature this close to a wireweed tile keeps engineers off it. Further off, the cutting goes on and security deals with it.
+#define AMAS_WIREWEED_CREATURE_RANGE 3
+/// What a wireweed tile deep in the growth costs over one at the edge, in tiles of walking, when an engineer picks what to cut
+#define AMAS_WIREWEED_DEEP_COST 6
 
 /// How many times a call an officer could not reach is passed to the next officer
 #define AMAS_RESPOND_HANDOFFS 2

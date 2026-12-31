@@ -90,7 +90,8 @@ const BloodsuckerIntro = () => {
         <Section scrollable fill>
           <Stack vertical>
             <Stack.Item textColor="red" fontSize="20px">
-              You are a Bloodsucker, an undead blood-seeking monster living
+              {/* MAVERICK EDIT - Vampire rename */}
+              You are a Vampire, an undead blood-seeking monster living
               aboard Space Station 13
             </Stack.Item>
             <Stack.Item>
@@ -156,7 +157,8 @@ const BloodsuckerIntro = () => {
             </Stack.Item>
             <Stack.Item>
               <Section textAlign="center" textColor="red" fontSize="20px">
-                Other Bloodsuckers are not necessarily your friends, but your
+                {/* MAVERICK EDIT - Vampire rename */}
+                Other Vampires are not necessarily your friends, but your
                 survival may depend on cooperation. Betray them at your own
                 discretion and peril.
               </Section>

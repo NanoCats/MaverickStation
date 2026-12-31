@@ -26,7 +26,7 @@
 /datum/action/cooldown/bloodsucker/masquerade/get_power_explanation_extended()
 	. = list()
 	. += "Masquerade will forge your identity to be practically identical to that of a human."
-	. += "- You lose nearly all Bloodsucker benefits, including healing, sleep, radiation, crit, virus, gutting and cold immunity."
+	. += "- You lose nearly all Vampire benefits, including healing, sleep, radiation, crit, virus, gutting and cold immunity." // MAVERICK EDIT - Vampire rename
 	. += "- Your eyes turn to that of a regular human as your heart begins to beat."
 	. += "- You gain a Genetic sequence, and appear to have 100% blood when scanned by a Health Analyzer."
 	. += "- You will not appear as Pale when examined. Anything further than Pale, however, will not be hidden."

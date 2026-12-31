@@ -8,6 +8,11 @@
  * %AREA% (a restricted area's name).
  */
 /datum/amas_globals/var/list/lines = list(
+	// The AMAS core on the engineering channel after a blast. %place% is where it hit.
+	"core_blast_report" = list(
+		"Explosion in %place%. Engineering, repairs needed. Atmospherics, check the air there.",
+		"Blast detected in %place%. Atmos, check it out. Engineers, structure first.",
+	),
 	// Hit once by someone who is probably not trying
 	"friendly_fire" = list(
 		"Hey, watch it!", "Ow! Watch your fire!", "Careful!", "Easy there!", "Hey! I'm on your side!",
@@ -572,6 +577,20 @@
 	),
 	"hazard_unresolved_borg" = list(
 		"No contact with %what% in %place%. Report remains open.",
+	),
+	// Engineering, when the station draws more power than it makes, as after the supermatter blows
+	"power_short" = list(
+		"We're using more power than we make. Building up the solars.", "SMES are draining. I'm on the solar arrays.",
+		"Power's going out faster than it comes in. Fixing that.",
+	),
+	"power_short_borg" = list(
+		"Power deficit detected. Expanding station generation.", "SMES charge falling. Upgrading solar arrays.",
+	),
+	"power_restored" = list(
+		"SMES are charging again. Power's back under control.", "We're making more than we use now. Standing down.",
+	),
+	"power_restored_borg" = list(
+		"Generation exceeds demand. Power recovery complete.",
 	),
 )
 

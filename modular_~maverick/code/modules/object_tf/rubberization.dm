@@ -66,6 +66,9 @@ GAME_VERB_PROC_DESC(/mob/living, remove_liquid_latex, "OOC Safe Word (Liquid Lat
 	var/list/original_sizes = list()
 	var/list/applied_sizes = list()
 	COOLDOWN_DECLARE(muffled_sound)
+	/// The gagged line picked this tick, kept so accents in treat_message can't add to it.
+	var/muffled_line
+	var/muffled_time
 	var/static/list/body_layers = list(BODYPARTS_LAYER, BODY_LAYER, HAIR_LAYER, EYES_LAYER, NIPPLES_LAYER, PENIS_LAYER, VAGINA_LAYER, ANUS_LAYER)
 	var/static/list/gear_layers = list(UNIFORM_LAYER, SUIT_LAYER, HEAD_LAYER, FACEMASK_LAYER, BACK_LAYER, NECK_LAYER, SUIT_STORE_LAYER, BELT_LAYER, GLASSES_LAYER, EARS_LAYER, SHOES_LAYER, GLOVES_LAYER, ID_LAYER, HANDS_LAYER)
 
@@ -82,6 +85,8 @@ GAME_VERB_PROC_DESC(/mob/living, remove_liquid_latex, "OOC Safe Word (Liquid Lat
 		return
 	RegisterSignal(wearer, COMSIG_CARBON_APPLY_OVERLAY, PROC_REF(on_apply))
 	RegisterSignal(wearer, COMSIG_CARBON_REMOVE_OVERLAY, PROC_REF(on_remove))
+	RegisterSignal(wearer, COMSIG_MOB_EQUIPPED_ITEM, PROC_REF(on_equip))
+	RegisterSignal(wearer, COMSIG_MOB_UNEQUIPPED_ITEM, PROC_REF(on_unequip))
 
 /datum/component/rubberization/proc/expose(dose)
 	var/added_gear = FALSE
@@ -102,6 +107,7 @@ GAME_VERB_PROC_DESC(/mob/living, remove_liquid_latex, "OOC Safe Word (Liquid Lat
 		var/mob/living/carbon/human/human = parent
 		for(var/index in gear_layers)
 			refresh_layer(human, index, human.overlays_standing[index], FALSE)
+		tint_carried_items()
 
 /// The coating continues after metabolism. Later doses speed up only the remaining spread.
 /datum/component/rubberization/process(seconds_per_tick)
@@ -154,6 +160,7 @@ GAME_VERB_PROC_DESC(/mob/living, remove_liquid_latex, "OOC Safe Word (Liquid Lat
 		enhance_figure(wearer)
 	if(coverage < 6 && stage >= 6)
 		RegisterSignal(wearer, COMSIG_MOB_SAY, PROC_REF(muffle))
+		RegisterSignal(wearer, COMSIG_LIVING_TREAT_MESSAGE, PROC_REF(keep_muffled))
 	if(coverage < 7 && stage >= 7)
 		to_chat(wearer, span_warning("The glossy material creeps over your eyes."))
 		if(ishuman(wearer))
@@ -173,22 +180,44 @@ GAME_VERB_PROC_DESC(/mob/living, remove_liquid_latex, "OOC Safe Word (Liquid Lat
 	coverage = stage
 	if(!ishuman(wearer))
 		// Single-sprite bodies have no limb cache. Fade from identity to tinted luminance.
-		var/mix = stage == 8 ? 1 : spread_frame / 33
-		var/keep = 1 - mix
-		var/list/tint = list(
-			keep + 0.054*mix, 0.048*mix, 0.057*mix, 0,
-			0.106*mix, keep + 0.094*mix, 0.112*mix, 0,
-			0.020*mix, 0.018*mix, keep + 0.021*mix, 0,
-			0, 0, 0, 1,
-			0.044*mix, 0.040*mix, 0.053*mix, 0,
-		)
-		wearer.add_filter("liquid_latex", 10, color_matrix_filter(tint))
+		wearer.add_filter("liquid_latex", 10, color_matrix_filter(latex_tint()))
 		return
 	var/mob/living/carbon/human/human = wearer
 	for(var/index in body_layers)
 		refresh_layer(human, index, human.overlays_standing[index], TRUE)
 	for(var/index in gear_layers)
 		refresh_layer(human, index, human.overlays_standing[index], TRUE)
+	tint_carried_items()
+
+/// Fade from identity to tinted luminance as the coating spreads. Used where there is no limb cache to redraw.
+/datum/component/rubberization/proc/latex_tint()
+	var/mix = coverage == 8 ? 1 : spread_frame / 33
+	var/keep = 1 - mix
+	return list(
+		keep + 0.054*mix, 0.048*mix, 0.057*mix, 0,
+		0.106*mix, keep + 0.094*mix, 0.112*mix, 0,
+		0.020*mix, 0.018*mix, keep + 0.021*mix, 0,
+		0, 0, 0, 1,
+		0.044*mix, 0.040*mix, 0.053*mix, 0,
+	)
+
+/// The worn copies are redrawn, but the items' own sprites show in the inventory and hands. Tint those too.
+/datum/component/rubberization/proc/tint_carried_items()
+	var/mob/living/carbon/human/wearer = parent
+	var/list/tint = latex_tint()
+	for(var/obj/item/item as anything in wearer.get_equipped_items(INCLUDE_HELD))
+		if(WEAKREF(item) in exposed_gear)
+			item.add_filter("liquid_latex", 10, color_matrix_filter(tint))
+
+/datum/component/rubberization/proc/on_equip(mob/living/carbon/human/wearer, obj/item/item, slot)
+	SIGNAL_HANDLER
+	if(WEAKREF(item) in exposed_gear)
+		item.add_filter("liquid_latex", 10, color_matrix_filter(latex_tint()))
+
+/// The coating stays on the wearer. An item that leaves them looks like itself again, until it comes back.
+/datum/component/rubberization/proc/on_unequip(mob/living/carbon/human/wearer, obj/item/item)
+	SIGNAL_HANDLER
+	item.remove_filter("liquid_latex")
 
 /// Use the same two enlargement preferences as the station's existing size reagents.
 /datum/component/rubberization/proc/enhance_figure(mob/living/carbon/human/wearer)
@@ -241,7 +270,12 @@ GAME_VERB_PROC_DESC(/mob/living, remove_liquid_latex, "OOC Safe Word (Liquid Lat
 /// Replace speech through the same signal as a ball gag, including radio speech.
 /datum/component/rubberization/proc/muffle(mob/living/wearer, list/speech_args)
 	SIGNAL_HANDLER
-	speech_args[SPEECH_MESSAGE] = prob(5) ? pick("Mhgm...", "Hmmmp!...", "GMmmhp!") : pick("Mmmph...", "Hmmphh", "Mmmfhg", "Gmmmh...")
+	muffled_line = prob(5) ? pick("Mhgm...", "Hmmmp!...", "GMmmhp!") : pick("Mmmph...", "Hmmphh", "Mmmfhg", "Gmmmh...")
+	muffled_time = world.time
+	speech_args[SPEECH_MESSAGE] = muffled_line
+	// treat_message runs next. Re-register so this handler runs after any accent added since the gag set in.
+	UnregisterSignal(wearer, COMSIG_LIVING_TREAT_MESSAGE)
+	RegisterSignal(wearer, COMSIG_LIVING_TREAT_MESSAGE, PROC_REF(keep_muffled))
 	if(COOLDOWN_FINISHED(src, muffled_sound))
 		COOLDOWN_START(src, muffled_sound, 2 SECONDS)
 		conditional_pref_sound(wearer, pick(
@@ -250,6 +284,16 @@ GAME_VERB_PROC_DESC(/mob/living, remove_liquid_latex, "OOC Safe Word (Liquid Lat
 			'modular_skyrat/modules/modular_items/lewd_items/sounds/under_moan_f3.ogg',
 			'modular_skyrat/modules/modular_items/lewd_items/sounds/under_moan_f4.ogg',
 		), 45, TRUE, -1)
+
+/// Accents like bimbo speech hook treat_message, which runs after the gag. Put the gagged line back.
+/// Only lines spoken this tick: a console announcement typed by hand stays as typed.
+/datum/component/rubberization/proc/keep_muffled(mob/living/wearer, list/message_data)
+	SIGNAL_HANDLER
+	if(!muffled_line || muffled_time != world.time)
+		return
+	message_data[TREAT_MESSAGE_ARG] = muffled_line
+	message_data[TREAT_TTS_MESSAGE_ARG] = muffled_line
+	muffled_line = null
 
 /// Replace normal footfalls only during the sealed phase. Keep stealth and movement rules.
 /datum/component/rubberization/proc/heel_step(mob/living/carbon/human/wearer, atom/oldloc, direction, forced, list/old_locs, momentum_change)
@@ -274,7 +318,7 @@ GAME_VERB_PROC_DESC(/mob/living, remove_liquid_latex, "OOC Safe Word (Liquid Lat
 /datum/component/rubberization/UnregisterFromParent()
 	var/mob/living/wearer = parent
 	STOP_PROCESSING(SSfastprocess, src)
-	UnregisterSignal(wearer, list(COMSIG_MOVABLE_MOVED, COMSIG_ATOM_EXAMINE, COMSIG_HUMAN_GET_VISIBLE_NAME, COMSIG_MOB_SAY, COMSIG_OOC_ESCAPE, COMSIG_CARBON_APPLY_OVERLAY, COMSIG_CARBON_REMOVE_OVERLAY))
+	UnregisterSignal(wearer, list(COMSIG_MOVABLE_MOVED, COMSIG_ATOM_EXAMINE, COMSIG_HUMAN_GET_VISIBLE_NAME, COMSIG_MOB_SAY, COMSIG_LIVING_TREAT_MESSAGE, COMSIG_OOC_ESCAPE, COMSIG_CARBON_APPLY_OVERLAY, COMSIG_CARBON_REMOVE_OVERLAY, COMSIG_MOB_EQUIPPED_ITEM, COMSIG_MOB_UNEQUIPPED_ITEM))
 	REMOVE_TRAIT(wearer, TRAIT_SILENT_FOOTSTEPS, REF(src))
 	if(QDELETED(wearer))
 		return
@@ -285,6 +329,9 @@ GAME_VERB_PROC_DESC(/mob/living, remove_liquid_latex, "OOC Safe Word (Liquid Lat
 		UNASSIGN_GAME_VERB(wearer, /mob/living, remove_liquid_latex)
 		return
 	var/mob/living/carbon/human/human = wearer
+	for(var/datum/weakref/ref as anything in exposed_gear)
+		var/obj/item/item = ref.resolve()
+		item?.remove_filter("liquid_latex")
 	if(coverage >= 7)
 		human.update_visible_name()
 	for(var/index in 1 to TOTAL_LAYERS)

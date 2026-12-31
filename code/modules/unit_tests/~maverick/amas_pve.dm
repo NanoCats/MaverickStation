@@ -122,6 +122,50 @@
 	TEST_ASSERT(brain.is_foe(onlooker), "A loud changeling does not fight whoever it sees.")
 	qdel(victim)
 
+/// The PVE changeling stings someone for their DNA, then changes into them once nobody is watching (snapshot 145)
+/datum/unit_test/amas_pve_changeling_disguise
+
+/datum/unit_test/amas_pve_changeling_disguise/Run()
+	var/mob/living/carbon/human/pve_changeling/ling = allocate(/mob/living/carbon/human/pve_changeling, run_loc_floor_bottom_left)
+	var/datum/amas_brain/pve/changeling/brain = GLOB.amas_pve_brains[ling]
+	brain.paused = TRUE
+	var/own_name = ling.real_name
+	var/mob/living/carbon/human/consistent/mark = allocate(/mob/living/carbon/human/consistent, locate(run_loc_floor_bottom_left.x + 2, run_loc_floor_bottom_left.y, run_loc_floor_bottom_left.z))
+	mark.real_name = "Disguise Mark"
+	mark.name = mark.real_name
+	TEST_ASSERT(brain.sting_for_dna(mark), "The changeling could not sting someone two tiles away for their DNA.")
+	TEST_ASSERT_NOTNULL(brain.borrowed_profile(), "The sting gave the changeling no face to wear.")
+	TEST_ASSERT_EQUAL(mark.stat, STABLE, "The DNA sting hurt its mark.")
+
+	// Still in sight of the mark: no change yet
+	brain.check_disguise()
+	TEST_ASSERT_EQUAL(ling.real_name, own_name, "The changeling changed faces in front of a witness.")
+	mark.SetSleeping(1 MINUTES)
+	brain.check_disguise()
+	TEST_ASSERT_EQUAL(ling.real_name, "Disguise Mark", "The changeling did not change faces once nobody could see it.")
+	TEST_ASSERT(brain.disguised, "The changeling does not know it is in disguise.")
+
+/// Knocked down for good, the PVE changeling falls into Reviving Stasis, and gets back up once the stasis is ready
+/datum/unit_test/amas_pve_changeling_stasis
+
+/datum/unit_test/amas_pve_changeling_stasis/Run()
+	var/mob/living/carbon/human/pve_changeling/ling = allocate(/mob/living/carbon/human/pve_changeling, run_loc_floor_bottom_left)
+	var/datum/amas_brain/pve/changeling/brain = GLOB.amas_pve_brains[ling]
+	brain.paused = TRUE
+	TEST_ASSERT_NOTNULL(brain.stasis_power(), "The changeling has no Reviving Stasis.")
+	ling.death()
+	TEST_ASSERT(brain.can_get_back_up(), "A dead changeling with chemicals to spare thinks it cannot get back up.")
+	brain.check_stasis()
+	TEST_ASSERT(brain.in_stasis(), "A dead changeling did not fall into Reviving Stasis.")
+
+	var/datum/action/changeling/fakedeath/stasis = brain.stasis_power()
+	stasis.enable_revive(ling)
+	brain.next_stasis_check = 0
+	brain.check_stasis()
+	// Getting up runs async, as the power's own button does
+	TEST_ASSERT(!brain.in_stasis(), "The changeling stayed in stasis once it was ready to revive.")
+	TEST_ASSERT(ling.stat != DEAD, "The changeling did not come back to life from stasis.")
+
 /// The PVE nightmare wakes with its light eater, puts out lights, and only ambushes people who come into its dark
 /datum/unit_test/amas_pve_nightmare
 

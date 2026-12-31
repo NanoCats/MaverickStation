@@ -1,14 +1,18 @@
 /datum/bloodsucker_clan/nosferatu
 	name = CLAN_NOSFERATU
+	// MAVERICK EDIT BEGIN - Vampire rename
 	description = "The Nosferatu Clan is unable to blend in with the crew, with no abilities such as Masquerade and Veil. \n\
-		Additionally, has a permanent bad back and looks like a Bloodsucker upon a simple examine, and their face is disfigured \n\
+		Additionally, has a permanent bad back and looks like a Vampire upon a simple examine, and their face is disfigured \n\
 		they can fit in the vents. \n\
 		The Favorite Ghoul is also permanently disfigured, and can also ventcrawl, but only while entirely nude. \n\
 		They also have night vision, know what each wire does, and have silent footsteps."
+	// MAVERICK EDIT END
 	clan_objective = /datum/objective/bloodsucker/kindred
 	join_icon_state = "nosferatu"
-	join_description = "You are permanetly disfigured, look like a Bloodsucker to all who examine you, \
+	// MAVERICK EDIT BEGIN - Vampire rename
+	join_description = "You are permanetly disfigured, look like a Vampire to all who examine you, \
 		lose your Masquerade ability, but gain the ability to Ventcrawl even while clothed."
+	// MAVERICK EDIT END
 	blood_drink_type = BLOODSUCKER_DRINK_INHUMANELY
 	var/ventcrawl_time = 10 SECONDS
 
@@ -78,7 +82,7 @@
 		ogler.adjust_disgust(owner_datum.GetRank() * 10)
 	// show that they are dangerous nosferatu, as if you're gazing upon them with fear, without mentioning the clan name/antagonist name, describe their appearance
 	examine_text += span_danger("[ogled.p_They()] look[ogled.p_s()] like a pale, grotesque hunchback, with a mouth full of jagged yellowy teeth, and breath that reeks of fresh blood. You feel both afraid and disgusted as you gaze upon [ogled.p_them()].")
-	examine_text += span_userdanger("[ogled.p_They()] [ogled.p_are()] clearly a BLOODSUCKER!")
+	examine_text += span_userdanger("[ogled.p_They()] [ogled.p_are()] clearly a VAMPIRE!") // MAVERICK EDIT - Vampire rename
 
 /datum/bloodsucker_clan/nosferatu/Destroy(force)
 	var/datum/action/cooldown/bloodsucker/feed/suck = locate() in bloodsuckerdatum.powers

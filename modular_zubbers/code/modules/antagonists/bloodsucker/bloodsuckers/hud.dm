@@ -22,7 +22,7 @@
 	maptext = FORMAT_BLOODSUCKER_HUD_TEXT(hud_text_color(), blood_volume)
 
 /atom/movable/screen/bloodsucker/rank_counter
-	name = "Bloodsucker Rank"
+	name = "Vampire Rank" // MAVERICK EDIT - Vampire rename
 	icon_state = "rank"
 	screen_loc = UI_VAMPRANK_DISPLAY
 

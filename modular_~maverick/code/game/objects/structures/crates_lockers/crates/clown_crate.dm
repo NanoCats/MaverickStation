@@ -28,6 +28,9 @@
 /obj/structure/closet/crate/clown/closet_update_overlays(list/new_overlays)
 	. = ..()
 	. += "[base_icon_state][opened ? "_open" : "_door"]"
+	// The clown lock is a job check, not the locked var, so the parent never lights it. Closed means locked.
+	if(!opened && !broken && !locked && !secure)
+		. += "securecrater"
 	// Our icon file has no manifest sprite, so borrow the regular crate's
 	if(manifest)
 		. -= "manifest"

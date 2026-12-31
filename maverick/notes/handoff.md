@@ -2,6 +2,55 @@
 
 Newest entry first. Add one at the end of every task, even a small one.
 
+## 2026-12-31 claude/project-thread-pv1ml4 (PR #196) Snapshot 153, Liquid Latex: carried items and the gag
+Done: From the snapshot 145 boss rush notes. Items exposed with the wearer now show the latex tint on their own sprites (hands, inventory) while carried; it comes off when they leave the wearer and returns when they come back. Worn and held copies on the body were already coated. The gag keeps its line over accents that hook treat_message (bimbo speech, stutter and so on): the gag handler moves itself last before treat_message runs. Only lines spoken that tick, so a typed console announcement is left alone. Same commit on PR #196.
+Checked: New asserts in liquid_latex_equipment and a new liquid_latex_accent test. CI on project/latex-review-ci.
+Not checked: Live round.
+Decisions: Read "items you are carrying" as the items' own sprites, since the worn copies already coat.
+Waiting on: Playtest.
+Next: None.
+
+## 2026-12-30 bimbo-unified | One Bimbo implementation
+Done: Started from bimbo-finale, which already holds bimbo-quirk (#89), fashion-armor-vest (#138), bimbo-extras (#129) and bimbo-shift-onset. Merged master. Ported what only lived on playtest: the restless mood after ten unmet minutes, the three MOD LustWish accessory modules, the worn ID HUD refresh after an overwrite, role-mapped LustWish Makeover looks (snapshot 74 fix) and capitalization kept through the accent (snapshot 104). Ported one like per line from the last #129 commit. Test file statics dropped, as on playtest.
+Removed as duplicates: the playtest welcome box (finale's LustWish gift box checks the toy prefs), a second Cat Gloves entry, and playtest's copy of the onset sounds (same clips and credits as finale).
+Checked: include order, grep lint and filedirs pass. No local BYOND, so CI is the compile and test check.
+Not checked: in game.
+Decisions: finale's tuning wins wherever it differs from playtest (quirk minimum 10, two minute console grace, no butterfingers, cosmetic title with the real job kept). The restless mood and the MOD modules stay; both only act with the ERP prefs on.
+Waiting on: playtest. On playtest, take this branch's side for every Bimbo file when it is stacked.
+Next: close the old Bimbo branches once merged (needs leadership's yes to delete).
+
+## 2026-12-21 bimbo-finale | Pink Reality Overwrite prompt
+Done: Applied the pink chat style to the full wake-up prompt, including job, access, pay and both ending variants.
+Checked: BYOND 516.1689 with CBT and UNIT_TESTS under QEMU. Zero errors, four warnings. All 31 focused Bimbo tests passed on runtimestation_minimal. Map icons unchanged.
+Not checked: Rendering on a live client, BYOND 1693 on this branch or an integrated playtest build.
+Decisions: Kept the dialogue unchanged for editorial review. The 1693 startup fix remains separate.
+Waiting on: Check both wake-up prompts in chat.
+Next: Review the dialogue export.
+
+## 2026-12-20 bimbo-finale | One Reality Overwrite per Hardcore shift
+Done: Reworked the onset, speech, everyday interactions, permanent identity and mood. Added preference checks at selection and spawn, filtered nearby cues, kept records and protective gear, removed the jingle and stopped recurring attacks. Added tests for speech, records, consoles, preferences, size limits, perks and gear.
+Checked: BYOND 516.1689 under QEMU with CBT and UNIT_TESTS, 0 errors and 4 existing warnings. All 31 focused Bimbo tests passed on runtimestation_minimal. Local DME only for focus. Retried after an intermittent Rust worker startup failure. Include order and whitespace passed. Map icons unchanged.
+Not checked: Live clients, TGUI build, full unrelated suite or integrated playtest build.
+Decisions: Normal starts at 10 by default. Hardcore begins after 10 to 120 seconds, then ramps for 54 seconds. The peak is implied. The title is cosmetic and the actual job stays. Rift protection only applies to examining a spent influence. The four OpenNSFW cues retain their CC BY-NC 4.0 attribution.
+Waiting on: Director playtest with a CE, two observers with opposite preferences and a spare ID.
+Next: Verify one wake-up, sound range, clothing, ID access after replacement, console reopening, long papers, death and revival mid-onset, and a subsequent body swap. Compare ordinary intensity 10 and 100. Keep separate from AMAS.
+
+## 2026-12-19 bimbo-finale | The ID booth jingle
+Done: Joined bimbo-shift-onset and bimbo-extras. The two-note warning returns before blackout. Waking resolves it into a memory of the ID booth. Two alternate samples for each growth stage play only on actual growth. Tightened speech around destinations, refusals, acronyms and repeated fillers.
+Checked: BYOND 516.1689 under QEMU with CBT and UNIT_TESTS, zero errors and four existing warnings. All 27 focused Bimbo tests passed twice on runtimestation_minimal, including the final build with OpenNSFW audio. Focus was in a temporary DME only. Map icons unchanged. Include order passed.
+Not checked: Live client timing, levels, inventory placement with real preferences, full unrelated suite or combined playtest build.
+Decisions: Added cues have four-tile range and respect walls. The four excerpts are CC BY-NC 4.0. Keep modular_~maverick/sound/bimbo/CREDITS.md with them. The original chimes follow the default asset license.
+Waiting on: Play a normal and a Hardcore character with Cat Gloves. Check the gift once with eligible preferences and once without. Compare sound beside the character and behind a wall. Check speech before and after the one-minute change and verify ID access.
+Next: Integrate bimbo-finale as a whole. It includes both WIP tips. Keep the temporary test focus out of the game.
+
+## 2026-12-19 bimbo-shift-onset (#129 follow-up) Two first days
+Done: Based on bimbo-extras at 9f6573ce. Delay the Hardcore quirk until the first shiver. Speech, reading and action speed progress with the twelve stages. Pause random life-tick distractions during onset. Tie the original job, ID photo and new memories together. Keep permanent trauma and component together through chemical recovery.
+Checked: BYOND 516.1689 under QEMU with CBT and UNIT_TESTS, zero errors and four baseline warnings. All 25 Bimbo tests passed on runtimestation_minimal. Test focus was in a local DME only. Include order and diff checks passed. No map icon changes.
+Not checked: live client, full unrelated suite or pacing at normal speed. Local build used ace-builds 1.43.3 for missing TGUI editor dependencies, with no package edits.
+Decisions: ordinary Bliss keeps its curve. An overwrite with bonus intensity offsets 80% of visible negative mood, permanent 95%, excluding fashion. The full smite shares the new prose. Only Hardcore ramps intensity.
+Waiting on: playtest the first minute with a job and custom lipstick. Check first-person text against an observer, then check reading, access, mood and an ordinary quirk spawn.
+Next: review against bimbo-extras before integration.
+
 ## Format
 
 ```
@@ -593,6 +642,28 @@ Checked: unit test copy_status_text covers link labels and same_line joins. CI i
 Not checked: the window in game.
 Decisions: a verb in the OOC tab instead of a button inside the stat panel, which would need statbrowser JS edits to an upstream file.
 Waiting on: leadership playtest.
+Next: none.
+## 2026-12-13 fashion-armor-vest Recolourable armor vest
+Done: `/obj/item/clothing/suit/armor/vest/fashion`, the stock slim vest rebuilt as GAGS: colour 1 plates, colour 2 straps and seams, black outline fixed. Same armor as the stock vest. Not in the loadout: leadership wants it to come only from a bimbo's worn armor vest (bimbofication or Makeover), which the bimbo PR handles. Layers come from `tools/maverick_icons/fashion_vest.py`; the map preview sheet is rendered at the default colours and the type sets NO_NEW_GAGS_PREVIEW_1, so no map icon regeneration is needed.
+Checked: unit test fashion_vest (armor matches, two colours on both configs, can be worn). Rendered the layers in three palettes and looked at them.
+Not checked: in game look, digitigrade and taur bodies.
+Decisions: default colours are LustWish pink on charcoal.
+Waiting on: leadership playtest.
+Next: the gear spawn location options she asked to fill out are a separate backlog item.
+Next: none. The bimbo PR (#129) adds it to the bimbo-coded list and does the swap.
+
+## 2026-12-13 gunset-lock-protean-hud (#128) and bimbo-extras (#129) run-1 playtest fixes outside AMAS
+Done: #128: emags break the lock on every locking gun case, and wear plus a broken lock now show on examine from the shared guncase lock (the signature case copy of those lines is gone). The protean suit core reports a real cell state so the finer charge bar draws. #129, on top of #89: Makeover action (GAGS menu on any recolourable item in reach), pink onset glow, own confusion icon, Bimbo PDA theme with a heart background.
+Checked: unit tests `guncase_lock` and `bimbo_extras` written; tgui built locally and the theme compiles. DM compile and tests left to CI (no BYOND in the container).
+Not checked: nothing seen in game. The protean bar and the glow need eyes.
+Decisions: emag works on signature cases too. The Bimbo theme is open to everyone like Bird and is applied automatically on the reality overwrite. Makeover starts from the item's current colours. Confusion sprite is a placeholder (generator in `tools/maverick_icons/bimbo_confused.py`).
+Waiting on: leadership playtest in the next batch; #129 merges after #89.
+Next: none planned.
+## 2026-12-13 starting-id-in-pda ID card starts inside the PDA
+Done: after a job spawns (roundstart and late join), the ID card moves into the person's PDA and the PDA is worn in the ID slot. It finds the PDA wherever the job put it (belt, pocket, hands or bag) and skips synth brain PDAs. No PDA, or a wallet already in the ID slot, leaves the card alone. If the PDA cannot be worn, the card goes back in the ID slot. Config switch `MAVERICK_ID_IN_PDA`, on by default.
+Checked: unit test `starting_id_in_pda` covers a belt PDA, a PDA in the bag, a prisoner with no PDA, and a second run. Ticked file enforcement passes.
+Not checked: not seen in game. Jobs that spawn odd PDAs (synth internal computers, loadout PDAs) only reasoned about.
+Decisions: the card is put in quietly (no insert sound), so a full arrivals shuttle does not click at once. A PDA still in the bag is taken out and worn.
 ## 2026-12-13 declutter-spawn (#137) Case choices also case held items and weapons
 Done: with "Move job to case" or "Move job and quirk items to case", after the job spawns, whatever the job put in your hands and any gun or melee weapon on your belt slot, suit storage or pockets go in the job gear case. Bag contents stay. Air tanks, stuck items, the case itself and anything holding a pet stay put.
 Checked: unit test job_case_held_and_weapons. Enforcement checks pass.

@@ -3,7 +3,8 @@
  *
  * A banner is a coloured bar with words scrolling across it, and a small icon box to its right. There are four kinds,
  * and the kind sets the colour: yellow when something is going on, red when there is no way back, green when it is
- * over, and blue for a countdown, which shows a timer beside the words. Each banner can pick its own icon.
+ * over, and blue for a countdown, which shows a timer beside the words. Each banner can pick its own icon, and its own
+ * colours in place of the kind's, so each threat can have a look of its own.
  *
  * Anything can put up a banner: an antagonist going loud, AMAS security, a nuke, an admin. Each banner has an id, so
  * whoever put it up can change it or take it down. Only one shows at a time: the one of the highest kind, and the newest
@@ -28,6 +29,9 @@
 	var/icon_name
 	/// The music that plays while it is up, by name (see music.dm), or null for none
 	var/music
+	/// Its own colours, in place of the kind's: a list with "text", "bar" and, if it differs from the text, "trim" for the
+	/// brackets and the icon box. Null takes the kind's.
+	var/list/colours
 	/// The world.time the countdown reaches zero, for a countdown banner, or 0
 	var/countdown_end = 0
 	/// The world.time it takes itself down, or 0 to stay until cleared
@@ -37,6 +41,12 @@
 
 /datum/alert_banner/proc/get_icon_name()
 	return icon_name || alert_banner_kind_icon(kind)
+
+/// The colours it shows in: a list of the text colour, the bar colour and the trim colour, for the brackets and the box
+/datum/alert_banner/proc/get_colours()
+	var/list/kind_colours = alert_banner_kind_colours(kind)
+	var/text_colour = colours?["text"] || kind_colours[1]
+	return list(text_colour, colours?["bar"] || kind_colours[2], colours?["trim"] || text_colour)
 
 /// The kind's place, quietest first. A higher kind takes the screen.
 /proc/alert_banner_kind_rank(kind)
@@ -73,9 +83,11 @@
  * * music - a music name from music.dm to play while it is up, or null
  * * countdown - for a countdown banner, how long until zero, in deciseconds
  * * duration - how long until it takes itself down, in deciseconds. A green banner without one stays ALERT_BANNER_SURVIVED_TIME.
+ * * colours - its own colours, as list("text" = "#d8b8ff", "bar" = "#1c3a9c"), with "trim" for the brackets and box
+ *   if they differ from the text. Null for the kind's.
  */
-/proc/show_alert_banner(id, text, kind = ALERT_BANNER_ASSAULT, icon_name, music, countdown, duration)
-	return SSamas.show_alert_banner(id, text, kind, icon_name, music, countdown, duration)
+/proc/show_alert_banner(id, text, kind = ALERT_BANNER_ASSAULT, icon_name, music, countdown, duration, list/colours)
+	return SSamas.show_alert_banner(id, text, kind, icon_name, music, countdown, duration, colours)
 
 /// Takes a banner down by its id
 /proc/clear_alert_banner(id)
@@ -87,7 +99,7 @@
 	/// What everyone sees: the screen objects and the banner on them
 	var/datum/alert_banner_display/alert_display
 
-/datum/controller/subsystem/amas/proc/show_alert_banner(id, text, kind = ALERT_BANNER_ASSAULT, icon_name, music, countdown, duration)
+/datum/controller/subsystem/amas/proc/show_alert_banner(id, text, kind = ALERT_BANNER_ASSAULT, icon_name, music, countdown, duration, list/colours)
 	if(!id || !text)
 		CRASH("An alert banner needs an id and some words.")
 	if(!alert_banner_kind_rank(kind))
@@ -101,6 +113,7 @@
 	banner.kind = kind
 	banner.icon_name = icon_name
 	banner.music = music
+	banner.colours = colours
 	banner.countdown_end = countdown ? world.time + countdown : 0
 	banner.raised_at = world.time
 	if(!duration && kind == ALERT_BANNER_SURVIVED)
@@ -221,14 +234,14 @@
 			close()
 
 /datum/alert_banner_display/proc/signature_of(datum/alert_banner/banner)
-	return "[banner.kind]|[banner.get_icon_name()]|[banner.text]|[banner.countdown_end]"
+	return "[banner.kind]|[banner.get_icon_name()]|[banner.text]|[banner.countdown_end]|[jointext(banner.get_colours(), ",")]"
 
 /// Colours the parts, sets the icon and the words for a banner
 /datum/alert_banner_display/proc/fill(datum/alert_banner/banner)
 	shown_signature = signature_of(banner)
-	var/list/colours = alert_banner_kind_colours(banner.kind)
-	bar.paint(colours[1], colours[2])
-	box.paint(colours[1], banner.get_icon_name())
+	var/list/colours = banner.get_colours()
+	bar.paint(colours[3], colours[2])
+	box.paint(colours[3], banner.get_icon_name())
 	var/timed = banner.countdown_end > 0
 	words.maptext_width = (timed ? ALERT_BANNER_BAR_WIDTH - 40 : ALERT_BANNER_BAR_WIDTH - 8)
 	words.text_colour = colours[1]
@@ -356,20 +369,20 @@
 	var/centre = ALERT_BANNER_ICON_WIDTH / 2
 	return matrix(squeeze, 0, (ALERT_BANNER_BAR_WIDTH - centre) * (1 - squeeze), 0, 1, 0)
 
-/atom/movable/screen/alert_banner/bar/proc/paint(bright, dark)
+/atom/movable/screen/alert_banner/bar/proc/paint(trim, fill)
 	// A little see-through, like Payday's
-	color = "[dark]e6"
+	color = "[fill]e6"
 	cut_overlays()
 	var/mutable_appearance/brackets = mutable_appearance(icon, "bar_brackets", appearance_flags = RESET_COLOR)
-	brackets.color = bright
+	brackets.color = trim
 	add_overlay(brackets)
 
 /// The bright square to the right of the bar, with the banner's icon in it
 /atom/movable/screen/alert_banner/box
 	icon_state = "box"
 
-/atom/movable/screen/alert_banner/box/proc/paint(bright, icon_name)
-	color = bright
+/atom/movable/screen/alert_banner/box/proc/paint(trim, icon_name)
+	color = trim
 	cut_overlays()
 	if(!icon_exists(icon, "icon_[icon_name]"))
 		icon_name = "warning"

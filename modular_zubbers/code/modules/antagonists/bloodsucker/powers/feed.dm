@@ -12,7 +12,7 @@
 		"Feeding off of someone next to you will not be noticed by the victim, but it will by nearby onlookers",
 		"Feeding off of someone while you have them aggressively grabbed will put them to sleep.",
 		"While feeding, you can't speak, as your mouth is covered.",
-		"Feeding while nearby (2 tiles away from) a mortal who is unaware of Bloodsuckers' existence, will cause a Masquerade Infraction",
+		"Feeding while nearby (2 tiles away from) a mortal who is unaware of Vampires' existence, will cause a Masquerade Infraction", // MAVERICK EDIT - Vampire rename
 		"If you get too many Masquerade Infractions, you will break the Masquerade.",
 		"If you are in desperate need of blood, mice can be fed off of, at a cost.",
 		"You must use the ability again to stop sucking blood.",
@@ -46,7 +46,7 @@
 	. += "The time needed before you start feeding is [DisplayTimeText(get_feed_start_time())]."
 	. += "Feeding off of someone while you have them aggressively grabbed will put them to sleep for [DisplayTimeText(get_sleep_time())]."
 	. += "While feeding, you can't speak, as you are using your mouth to drink blood."
-	. += "Feeding while nearby ([FEED_NOTICE_RANGE] tiles away from) a mortal who is unaware of Bloodsuckers' existence, will cause a Masquerade Infraction"
+	. += "Feeding while nearby ([FEED_NOTICE_RANGE] tiles away from) a mortal who is unaware of Vampires' existence, will cause a Masquerade Infraction" // MAVERICK EDIT - Vampire rename
 	. += "If you get too many Masquerade Infractions, you will break the Masquerade."
 	. += "If you are in desperate need of blood, mice can be fed off of, at a cost to your humanity."
 	. += "If you are handcuffed, you can use feed to feed off whoever is grabbing you, however this is slower, and very obvious."

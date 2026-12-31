@@ -18,7 +18,8 @@ export const KindredBook = (props) => {
   return (
     <Window width={410} height={460} theme="spookyconsole">
       <Window.Content scrollable>
-        <Section title="Bloodsucker Clans">
+        {/* MAVERICK EDIT - Vampire rename */}
+        <Section title="Vampire Clans">
           <Table mb={2}>
             <Table.Row>
               Written by generations of Curators, this holds all information we

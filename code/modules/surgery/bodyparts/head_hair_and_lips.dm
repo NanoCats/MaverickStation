@@ -257,6 +257,12 @@
 	return
 
 /mob/living/carbon/human/update_lips(new_style, new_color, apply_trait, update = TRUE)
+	// MAVERICK EDIT BEGIN - keep the selected gloss through washing and recolouring
+	var/datum/component/bimbo/gloss = GetComponent(/datum/component/bimbo)
+	if(gloss && gloss.get_intensity() && !gloss.transforming)
+		new_style = "lipstick"
+		new_color = gloss.lipstick_color
+	// MAVERICK EDIT END
 	lip_style = new_style
 	lip_color = new_color
 

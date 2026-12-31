@@ -7,8 +7,10 @@
 	name = "\improper Favorite Ghoul"
 	antag_hud_name = "ghoul6"
 	special_type = FAVORITE_GHOUL
+	// MAVERICK EDIT BEGIN - Vampire rename
 	ghoul_description = "The Favorite Ghoul gets unique abilities over other Ghouls depending on the Master's Clan \
-		and becomes completely immune to Mindshields. If part of Ventrue, this is the Ghoul a Bloodsucker will rank up."
+		and becomes completely immune to Mindshields. If part of Ventrue, this is the Ghoul a Vampire will rank up."
+	// MAVERICK EDIT END
 
 	///Bloodsucker levels, but for Ghouls, used by Ventrue. Used for ventrue creating a new bloodsucker.
 	var/ghoul_level

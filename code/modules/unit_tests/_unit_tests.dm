@@ -378,6 +378,7 @@
 #include "wizard_loadout.dm"
 // MAVERICK EDIT BEGIN - Maverick unit tests
 #include "~maverick\alert_banners.dm"
+#include "~maverick\amas_air_loop.dm"
 #include "~maverick\amas_armory.dm"
 #include "~maverick\amas_assassination_targets.dm"
 #include "~maverick\amas_atmospherics.dm"
@@ -416,6 +417,8 @@
 #include "~maverick\amas_playtest27.dm"
 #include "~maverick\amas_playtest28.dm"
 #include "~maverick\amas_playtest63.dm"
+#include "~maverick\amas_power_recovery.dm"
+#include "~maverick\amas_power_soak.dm"
 #include "~maverick\amas_pve.dm"
 #include "~maverick\amas_pve_wizard.dm"
 #include "~maverick\amas_rcf.dm"
@@ -436,6 +439,7 @@
 #include "~maverick\amas_snapshot81_wave.dm"
 #include "~maverick\amas_snapshot93_notes.dm"
 #include "~maverick\amas_soak.dm"
+#include "~maverick\amas_spoken_names.dm"
 #include "~maverick\amas_synth_compat.dm"
 #include "~maverick\amas_threats.dm"
 #include "~maverick\amas_transit.dm"
@@ -444,6 +448,7 @@
 #include "~maverick\amas_wanted_music.dm"
 #include "~maverick\amas_warden.dm"
 #include "~maverick\ampcheck_pda.dm"
+#include "~maverick\antimagic_rules.dm"
 #include "~maverick\bimbo_extras.dm"
 #include "~maverick\bimbo_makeover.dm"
 #include "~maverick\bimbo_speech.dm"
@@ -501,8 +506,10 @@
 #include "~maverick\smart_reactive_counts.dm"
 #include "~maverick\sol_ammo_on_cargo.dm"
 #include "~maverick\starting_id_in_pda.dm"
+#include "~maverick\storyteller_expired_minds.dm"
 #include "~maverick\storyteller_untether.dm"
 #include "~maverick\succubus_burst.dm"
+#include "~maverick\vampire_countermeasures.dm"
 // MAVERICK EDIT END
 // SKYRAT EDIT START
 #include "~skyrat\automapper.dm"
