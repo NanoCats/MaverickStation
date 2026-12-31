@@ -47,3 +47,7 @@
 #define AMAS_RELIEF_FOLLOWUP (5 MINUTES)
 /// Replacement relief teams per casualty event
 #define AMAS_RELIEF_MAX_FOLLOWUPS 2
+
+/// Faction colour schemes for response teams' recolourable guns, keys of GLOB.amas_faction_gun_paint
+#define AMAS_PAINT_MAXTAC "maxtac"
+#define AMAS_PAINT_SOLFED "solfed"

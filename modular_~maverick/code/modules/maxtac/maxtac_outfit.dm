@@ -88,6 +88,8 @@
 			var/obj/item/organ/arm_implant = new arm_type()
 			arm_implant.swap_zone(arm_zone)
 			install_chrome(operative, arm_implant)
+	// MaxTac colours on the Carwo rifle and the Skild (faction_gun_paint.dm)
+	amas_paint_faction_guns(operative, AMAS_PAINT_MAXTAC)
 
 /// Moves the ID card into a police PDA and wears the PDA in the ID slot.
 /datum/outfit/centcom/ert/maxtac/proc/put_id_in_pda(mob/living/carbon/human/operative)
