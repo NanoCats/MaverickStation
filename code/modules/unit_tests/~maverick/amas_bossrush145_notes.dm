@@ -61,3 +61,56 @@
 	TEST_ASSERT(again.free_from_bed(officer.body, prisoner), "An officer did not take a fit prisoner off the bed.")
 	TEST_ASSERT_NULL(prisoner.buckled, "A fit prisoner was left strapped to the bed.")
 	officer.end_task()
+
+/// A squad whose target is done moves on to another locked-on target, and the station hears ALL CLEAR only once nothing is left
+/datum/unit_test/amas_br145/no_early_all_clear
+
+/datum/unit_test/amas_br145/no_early_all_clear/Run()
+	var/mob/living/carbon/human/consistent/first = allocate(/mob/living/carbon/human/consistent, tile(2, 2))
+	var/mob/living/carbon/human/consistent/second = allocate(/mob/living/carbon/human/consistent, tile(3, 2))
+	first.fully_replace_character_name(first.real_name, "Mechiver One")
+	second.fully_replace_character_name(second.real_name, "Mechiver Two")
+	var/datum/amas_wanted/first_entry = SSamas.get_or_make_wanted(first)
+	var/datum/amas_wanted/second_entry = SSamas.get_or_make_wanted(second)
+	TEST_ASSERT(first_entry != second_entry, "The test's two targets shared one wanted entry.")
+	first_entry.locked_on = TRUE
+	second_entry.locked_on = TRUE
+	var/mob/living/carbon/human/member = SSamas.make_team_member(tile(0, 0), first_entry, /datum/amas_brain/security/enforcer, AMAS_MAXTAC_ASSAULT)
+	allocated += member
+	var/datum/amas_brain/security/enforcer/squad = SSamas.brain_of(member)
+	squad.paused = TRUE
+	SSamas.all_clear_until = 0
+	first.death()
+	first_entry.clear("[first_entry.name] is dead")
+	TEST_ASSERT(!squad.leaving, "The squad went home with another target still locked on.")
+	TEST_ASSERT_EQUAL(squad.get_target_entry(), second_entry, "The squad did not move on to the other target.")
+	TEST_ASSERT(SSamas.all_clear_until <= world.time, "The station heard ALL CLEAR with another target still loose.")
+	second.death()
+	second_entry.clear("[second_entry.name] is dead")
+	TEST_ASSERT(squad.leaving, "The squad stayed after every target was done.")
+	TEST_ASSERT(SSamas.all_clear_until > world.time, "The station did not hear ALL CLEAR once every target was done.")
+	SSamas.all_clear_until = 0
+	SSamas.update_banner()
+
+/// A squad stays on while the Fleshmind is still on the station, and goes once it is gone
+/datum/unit_test/amas_br145/stays_for_fleshmind
+
+/datum/unit_test/amas_br145/stays_for_fleshmind/Run()
+	var/mob/living/carbon/human/consistent/target = allocate(/mob/living/carbon/human/consistent, tile(2, 2))
+	var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(target)
+	entry.locked_on = TRUE
+	var/mob/living/carbon/human/member = SSamas.make_team_member(tile(0, 0), entry, /datum/amas_brain/security/enforcer, AMAS_MAXTAC_ASSAULT)
+	allocated += member
+	var/datum/amas_brain/security/enforcer/squad = SSamas.brain_of(member)
+	squad.paused = TRUE
+	SSamas.all_clear_until = 0
+	var/weeds_before = SSamas.active_wireweed
+	SSamas.active_wireweed = weeds_before + 1
+	target.death()
+	entry.clear("[entry.name] is dead")
+	squad.process(1)
+	TEST_ASSERT(!squad.leaving, "The squad went home with the Fleshmind still on the station.")
+	TEST_ASSERT(SSamas.all_clear_until <= world.time, "The station heard ALL CLEAR with the Fleshmind still on the station.")
+	SSamas.active_wireweed = weeds_before
+	squad.process(1)
+	TEST_ASSERT(squad.leaving, "The squad stayed after the Fleshmind was gone.")

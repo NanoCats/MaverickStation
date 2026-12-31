@@ -46,7 +46,8 @@
 		return
 	if(!leaving)
 		var/datum/amas_wanted/entry = target_entry_ref?.resolve()
-		if(QDELETED(entry) || !still_wanted(entry))
+		// With the Fleshmind still on the station the team stays to take creature reports, then goes once it is gone
+		if((QDELETED(entry) || !still_wanted(entry)) && !amas_fleshmind_active())
 			dismiss("the target was cleared")
 	return ..()
 
