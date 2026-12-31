@@ -46,7 +46,8 @@
 		return
 	if(!leaving)
 		var/datum/amas_wanted/entry = target_entry_ref?.resolve()
-		if(QDELETED(entry) || !still_wanted(entry))
+		// With the Fleshmind still on the station the team stays to take creature reports, then goes once it is gone
+		if((QDELETED(entry) || !still_wanted(entry)) && !amas_fleshmind_active())
 			dismiss("the target was cleared")
 	return ..()
 
@@ -102,10 +103,13 @@
 	if(!(gun in body.held_items))
 		if(!free_a_hand() || !body.put_in_hands(gun))
 			return null
-	// Rifles need the other hand free to fire
+	// Rifles need the other hand free to fire. A one-handed gun keeps a riot shield up in the other hand.
+	var/obj/item/shield/shield = gun.weapon_weight < WEAPON_HEAVY ? find_shield() : null
 	for(var/obj/item/held in body.held_items)
-		if(held != gun)
+		if(held != gun && held != shield)
 			stash(held)
+	if(shield)
+		raise_shield(shield)
 	var/gun_hand = body.get_held_index_of_item(gun)
 	if(gun_hand && body.active_hand_index != gun_hand)
 		body.swap_hand(gun_hand)
@@ -136,10 +140,26 @@
 		return gun
 	return fallback
 
+/// A riot shield we carry, or null
+/datum/amas_brain/security/enforcer/proc/find_shield()
+	var/obj/item/shield/shield = locate() in body.held_items
+	return shield || (locate(/obj/item/shield) in body.get_all_contents())
+
+/// Takes the shield in the free hand and opens it out if it folds
+/datum/amas_brain/security/enforcer/proc/raise_shield(obj/item/shield/shield)
+	if(!(shield in body.held_items) && !body.put_in_hands(shield))
+		return FALSE
+	if(istype(shield, /obj/item/shield/riot/tele) && !HAS_TRAIT(shield, TRAIT_TRANSFORM_ACTIVE))
+		shield.attack_self(body)
+	return TRUE
+
 /// Puts something we hold away in our kit, or drops it if there is no room
 /datum/amas_brain/security/enforcer/proc/stash(obj/item/held)
 	if(HAS_TRAIT(held, TRAIT_NODROP))
 		return
+	// A telescopic shield folds up to fit back in the bag
+	if(istype(held, /obj/item/shield/riot/tele) && HAS_TRAIT(held, TRAIT_TRANSFORM_ACTIVE))
+		held.attack_self(body)
 	var/mob/living/carbon/human/operative = body
 	for(var/obj/item/storage_item in list(operative.back, operative.belt))
 		if(storage_item.atom_storage?.attempt_insert(held, body, messages = FALSE))
@@ -339,8 +359,11 @@
 /datum/amas_task/maxtac_patch_up/proc/get_medicine()
 	var/datum/amas_brain/security/enforcer/enforcer = brain
 	var/obj/item/mod/module/medbeam/module = enforcer.get_medbeam_module()
-	if(module)
+	// Two medbeams that cross blow up, so a beam that would cross another one stays off and the medic uses the kit
+	if(module && !amas_medbeam_would_cross(brain.body, target, module.device))
 		return module
+	if(module)
+		enforcer.retract_medbeam()
 	for(var/obj/item/reagent_containers/hypospray/hypo in brain.body.get_all_contents())
 		if(hypo.reagents?.total_volume)
 			return hypo
@@ -372,6 +395,23 @@
 	if(istype(treatment, /obj/item/reagent_containers/hypospray))
 		enforcer.stash(treatment)
 	brain.log_activity("Treated [target].")
+
+/**
+ * Whether a medbeam from someone to a target would cross another medbeam already up, which blows both up. Boss Rush 145:
+ * leadership wants medics using their beams, but never into a crossing.
+ */
+/proc/amas_medbeam_would_cross(atom/from, atom/target, obj/item/gun/medbeam/own)
+	if(isnull(from) || isnull(target))
+		return FALSE
+	var/datum/beam/own_beam = own?.current_beam
+	for(var/turf/spot as anything in get_line(get_turf(from), get_turf(target)))
+		for(var/obj/effect/ebeam/medical/segment in spot)
+			if(QDELETED(segment) || isnull(segment.owner))
+				continue
+			if(own_beam && segment.owner.origin == own_beam.origin)
+				continue
+			return TRUE
+	return FALSE
 
 /// Puts the suit's medbeam out on the wrist and keeps it on the squadmate. Anything else in hand goes back in the kit for now.
 /datum/amas_task/maxtac_patch_up/proc/beam_target(mob/living/worker, obj/item/mod/module/medbeam/module)

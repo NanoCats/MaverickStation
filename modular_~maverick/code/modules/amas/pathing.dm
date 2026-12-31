@@ -39,9 +39,38 @@
 	// A door the core would open for us on request is a way through, the way crew plan on asking the AI. On the walk the
 	// unit asks at the door (check_stuck, request_route_door). Round 70: a janitor asked its way into the cargo office,
 	// planned no way back out, and was shut in.
-	if(density && !locked && !welded && !seal && !pass_info.no_id && !check_access_list(pass_info.access) && amas_core_would_open(src, amas_route_worker(pass_info)))
+	if(density && !locked && !welded && !seal && !pass_info.no_id && !check_access_list(pass_info.access) && amas_core_doors_planned(pass_info) && amas_core_would_open(src, amas_route_worker(pass_info)))
 		return TRUE
 	return ..()
+
+/datum/can_pass_info
+	/// Whether this is a walking route being planned, rather than a check of what lies within reach
+	var/amas_route_plan = FALSE
+
+/datum/pathfind/jps/setup(atom/movable/requester, list/access, max_distance, simulated_only, avoid, list/datum/callback/on_finish, atom/goal, mintargetdist, skip_first, diagonal_handling)
+	. = ..()
+	pass_info?.amas_route_plan = TRUE
+
+/**
+ * Leadership's call after snapshot 132: a unit plans its walk with its own ID first, and counts on the core opening
+ * doors for it only when no route its ID opens gets there, as when the place it is going needs the core. Before, a door
+ * the core would open cost the same as an open one: an atmos tech with no business there cut through the kitchen
+ * freezer, asking the core to let it in and out.
+ */
+/proc/amas_core_doors_planned(datum/can_pass_info/pass_info)
+	if(!pass_info.amas_route_plan)
+		return TRUE
+	var/mob/living/worker = amas_route_worker(pass_info)
+	var/datum/amas_brain/brain = worker && SSamas.brain_of(worker)
+	return brain?.core_doors_ok()
+
+/datum/amas_brain
+	/// The target, by ref, that our own ID found no route to, so the walk there may count on the core opening doors
+	var/core_doors_target
+
+/// Whether the walk we are planning may count on the core opening doors for us
+/datum/amas_brain/proc/core_doors_ok()
+	return !isnull(path_for) && core_doors_target == REF(path_for)
 
 /// Whether the core would open this airlock for a unit on its way somewhere: powered, AI control intact, and an access it opens freely
 /proc/amas_core_would_open(obj/machinery/door/airlock/door, mob/living/worker)
@@ -363,7 +392,7 @@
 
 /// Who we ask to come and get us out of space. The crew asks Engineering.
 /datum/amas_brain/proc/call_for_pickup(turf/here)
-	SSamas.dispatch_radio(body, "[body.name] adrift in space near [get_area_name(here, TRUE)], requesting a pickup.", RADIO_CHANNEL_ENGINEERING)
+	SSamas.dispatch_radio(body, "[body.name] adrift in space near [amas_spoken_place(here)], requesting a pickup.", RADIO_CHANNEL_ENGINEERING)
 
 /**
  * Path timing, to see where AMAS units stand still. A unit with no route yet waits on the station's shared pathfinder

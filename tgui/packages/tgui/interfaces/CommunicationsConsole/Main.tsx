@@ -4,6 +4,7 @@ import { capitalize } from 'tgui-core/string';
 
 import { useBackend } from '../../backend';
 import { AlertButton } from './AlertButton';
+import { MaverickSupportButton } from './MaverickSupport'; // MAVERICK EDIT - CentCom support requests
 import { MessageModal } from './MessageModal';
 import { type CommsConsoleData, ShuttleState } from './types';
 
@@ -209,6 +210,12 @@ export function PageMain(props) {
               Send message to {emagged ? '[UNKNOWN]' : 'CentCom'}
             </Button>
           )}
+
+          {/* MAVERICK EDIT BEGIN - CentCom support requests, answered by AMAS */}
+          {!!canMessageAssociates && !emagged && !syndicate && (
+            <MaverickSupportButton />
+          )}
+          {/* MAVERICK EDIT END */}
 
           {!!canRequestNuke && (
             <Button

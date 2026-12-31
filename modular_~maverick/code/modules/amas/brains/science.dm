@@ -103,9 +103,13 @@
 	return ..()
 
 /// One tier outweighs the longest possible same-level walk. The normal filters still require a viable job.
+/// During a power recovery, the grid SMES come first.
 /datum/amas_task/upgrade_machine/candidate_cost(obj/machinery/candidate)
 	var/tier = 1
-	if(istype(candidate, /obj/machinery/rnd/production) || istype(candidate, /obj/machinery/autolathe) || istype(candidate, /obj/machinery/ammo_workbench) || istype(candidate, /obj/machinery/mecha_part_fabricator) || istype(candidate, /obj/machinery/bouldertech) || istype(candidate, /obj/machinery/mineral/ore_redemption))
+	// While engineering rebuilds the station's power, better parts in the SMES let more of it through to the rooms
+	if(SSamas.power_recovery && istype(candidate, /obj/machinery/power/smes) && amas_smes_feeds_grid(candidate))
+		tier = -1
+	else if(istype(candidate, /obj/machinery/rnd/production) || istype(candidate, /obj/machinery/autolathe) || istype(candidate, /obj/machinery/ammo_workbench) || istype(candidate, /obj/machinery/mecha_part_fabricator) || istype(candidate, /obj/machinery/bouldertech) || istype(candidate, /obj/machinery/mineral/ore_redemption))
 		tier = 0
 	else if(istype(candidate, /obj/machinery/holopad))
 		tier = 2

@@ -92,6 +92,10 @@
 			continue
 		if(z_level && enforcer.body.z != z_level)
 			continue
+		// Still shut in on the strike shuttle is not out searching
+		var/datum/amas_strike_shuttle/ride = enforcer.riding_shuttle
+		if(ride && ride.is_aboard(enforcer.body))
+			continue
 		fighting += enforcer
 	return fighting
 
@@ -116,13 +120,47 @@
 			return seat
 	return null
 
-/// Ends a lock-on: the team goes home, and if the target is dead the station hears ALL CLEAR
+/**
+ * Ends a lock-on. The team moves on to another target still locked on, or goes home if there is none. The station
+ * hears ALL CLEAR only when nothing else is loose. Boss Rush 145: the team declared all clear and left after one
+ * creature died, with the rest of the Fleshmind and a wirepriest still on the station.
+ */
 /datum/controller/subsystem/amas/proc/end_lock_on(datum/amas_wanted/entry, reason)
+	var/datum/amas_wanted/next = next_lock_on(entry)
 	for(var/datum/amas_brain/brain as anything in all_brains())
 		var/datum/amas_brain/security/enforcer/enforcer = brain
-		if(istype(enforcer) && enforcer.target_entry_ref?.resolve() == entry)
-			enforcer.dismiss(reason)
-	sound_all_clear()
+		if(!istype(enforcer) || enforcer.target_entry_ref?.resolve() != entry)
+			continue
+		if(next)
+			enforcer.set_target_entry(next)
+			enforcer.log_activity("[entry.name] is done. Moving on to [next.name].")
+			continue
+		if(amas_fleshmind_active())
+			enforcer.log_activity("[entry.name] is done. Staying on while the Fleshmind is on the station.")
+			continue
+		enforcer.dismiss(reason)
+	if(!threats_remain(entry))
+		sound_all_clear()
+
+/// Another lock-on whose target is still alive, for a team whose target is done, or null
+/datum/controller/subsystem/amas/proc/next_lock_on(datum/amas_wanted/done)
+	for(var/datum/amas_wanted/entry as anything in wanted)
+		if(entry == done || !(entry.locked_on || entry.hunted))
+			continue
+		var/mob/living/person = entry.get_person()
+		if(!isnull(person) && person.stat != DEAD)
+			return entry
+	return null
+
+/// Whether anything that calls for security's guns is still loose: someone else wanted at lethal stars, or the Fleshmind
+/datum/controller/subsystem/amas/proc/threats_remain(datum/amas_wanted/done)
+	for(var/datum/amas_wanted/entry as anything in wanted)
+		if(entry == done || !(entry.locked_on || (entry.active && entry.stars >= AMAS_STARS_LETHAL)))
+			continue
+		var/mob/living/person = entry.get_person()
+		if(!isnull(person) && person.stat != DEAD)
+			return TRUE
+	return amas_fleshmind_active()
 
 /// Shows ALL CLEAR for a little while
 /datum/controller/subsystem/amas/proc/sound_all_clear()
@@ -193,7 +231,7 @@
 		if(isnull(landed) || !is_station_level(landed.z) || !isturf(caller_body.loc))
 			security_radio(team[1], "Reinforcements inbound for [entry.spoken_name()].")
 			return
-		security_radio(team[1], "Backup on station at [get_area_name(landed, TRUE)]. Moving on [entry.spoken_name()][entry.last_seen_turf ? ", last seen in [get_area_name(entry.last_seen_turf, TRUE)]" : ""].")
+		security_radio(team[1], "Backup on station at [amas_spoken_place(landed)]. Moving on [entry.spoken_name()][entry.last_seen_turf ? ", last seen in [amas_spoken_place(entry.last_seen_turf)]" : ""].")
 
 /// Someone with four stars or more sat still off the station for too long. Two enforcers come for them.
 /datum/controller/subsystem/amas/proc/send_kill_squad(datum/amas_wanted/entry, mob/living/person)

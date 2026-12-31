@@ -24,8 +24,8 @@
 
 /// What each wave role wears and what goes before their name
 /datum/amas_globals/var/list/wave_kits = list(
-	AMAS_WAVE_ERT_LEAD = list(/datum/outfit/centcom/ert/commander/alert, "ERT Commander"),
-	AMAS_WAVE_ERT_OFFICER = list(/datum/outfit/centcom/ert/security/alert, "ERT Officer"),
+	AMAS_WAVE_ERT_LEAD = list(/datum/outfit/centcom/ert/commander/alert, "Commander"),
+	AMAS_WAVE_ERT_OFFICER = list(/datum/outfit/centcom/ert/security/alert, "Officer"),
 	AMAS_WAVE_MARSHAL = list(/datum/outfit/request_911/police/amas, "Marshal"),
 	AMAS_WAVE_SWAT = list(/datum/outfit/request_911/condom_destroyer/amas, "SWAT"),
 	AMAS_WAVE_COMMANDO = list(/datum/outfit/centcom/death_commando, "Commando"),
@@ -146,6 +146,9 @@
 
 /// A wave team that finished mustering sets off
 /datum/controller/subsystem/amas/proc/dispatch_wave_team(datum/amas_wanted/entry, count, list/roles)
+	// The responsory ERT brings a roboticist once AMAS units are already down (Aeri, Dec 31). It pods in after the team.
+	if(entry.wave == AMAS_WAVE_RESPONSE && amas_casualty_census()[3] >= AMAS_WAVE_ROBOTICIST_LOSSES)
+		addtimer(CALLBACK(src, PROC_REF(send_wave_roboticist), entry), AMAS_WAVE_ROBOTICIST_DELAY)
 	var/turf/near = entry.last_seen_turf || get_turf(entry.get_person())
 	if((isnull(near) || is_station_level(near.z)) && fly_team_in(entry, count, /datum/amas_brain/security/enforcer/wave, roles))
 		return
@@ -192,6 +195,14 @@
 		/obj/item/ammo_box/magazine/c40sol_rifle/standard = 3,
 	)
 
-/// The red-alert commander now carries a modular laser. Retire the old rifle magazines.
+/**
+ * The red-alert commander leads with a Desert Eagle and a telescopic riot shield (Aeri, Boss Rush 145), with the modular
+ * laser kept in suit storage as the backup. The old rifle magazines stay retired.
+ */
 /datum/outfit/centcom/ert/commander/alert
-	backpack_contents = list(/obj/item/melee/baton/security/loaded = 1)
+	l_hand = /obj/item/gun/ballistic/automatic/pistol/deagle
+	backpack_contents = list(
+		/obj/item/melee/baton/security/loaded = 1,
+		/obj/item/ammo_box/magazine/m50 = 2,
+		/obj/item/shield/riot/tele = 1,
+	)

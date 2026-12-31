@@ -4,7 +4,7 @@
 
 /obj/item/borg_cube
 	name = "\proper The Cube"
-	desc = "A palm-sized LustWish conversion unit. Blue lights trace the outline of a cyborg. A tiny engraving reads, 'One shell. One owner. No returns.'"
+	desc = "A rather heavy little cube bearing the LustWish logo. The blue lights along its surface seem to brighten in the presence of living things."
 	var/selected_skin
 	icon = 'modular_~maverick/icons/obj/object_tf/borg_cube.dmi'
 	icon_state = "borg_cube"
@@ -67,6 +67,20 @@
 	var/list/chassis_icons = previews[model_path]
 	return chassis_icons.Copy()
 
+/// Shared by the handheld Cube and the Borgify smite. Returns the picked skin, "" when the chassis
+/// has no skins to pick from, or null if the user cancels.
+/obj/item/borg_cube/proc/choose_skin(mob/user, model_path)
+	var/list/skins = skin_previews(model_path)
+	if(!length(skins))
+		return ""
+	var/skin
+	// Radials need a mob on the map. An admin in the lobby gets a plain list instead.
+	if(get_turf(user))
+		skin = show_radial_menu(user, user, skins, radius = 38)
+	else
+		skin = tgui_input_list(user, "Select a skin", "The Cube", skins)
+	return skins[skin] ? skin : null
+
 /// Use the same image as the radial without mutating its cached appearance.
 /obj/item/borg_cube/proc/conversion_preview(model_path)
 	if(selected_skin)
@@ -86,12 +100,9 @@
 	var/picked = show_radial_menu(user, user, icons, radius = 42, tooltips = istype(src, /obj/item/borg_cube/admin))
 	if(!picked || QDELETED(src) || QDELETED(user) || busy || user.get_active_held_item() != src || !choices[picked])
 		return
-	var/list/skins = skin_previews(choices[picked])
-	var/skin
-	if(length(skins))
-		skin = show_radial_menu(user, user, skins, radius = 38)
-		if(!skin || !skins[skin] || QDELETED(src) || QDELETED(user) || busy || user.get_active_held_item() != src)
-			return
+	var/skin = choose_skin(user, choices[picked])
+	if(isnull(skin) || QDELETED(src) || QDELETED(user) || busy || user.get_active_held_item() != src)
+		return
 	var/entered = tgui_input_text(user, "Cyborg name", "The Cube", unit_name || "Automatic", MAX_NAME_LEN)
 	if(isnull(entered))
 		return
@@ -411,16 +422,24 @@
 /datum/smite/borgify
 	name = "Borgify"
 	var/selection
+	/// Skin picked with the same menu as the handheld Cube. "" when the chassis has none.
+	var/selected_skin
 
 /datum/smite/borgify/configure(client/user)
 	selection = tgui_input_list(user, "Select a station chassis", name, borg_cube_models())
-	return !!selection
+	if(!selection || !user)
+		return FALSE
+	var/obj/item/borg_cube/picker = new
+	selected_skin = picker.choose_skin(user.mob, borg_cube_models()[selection])
+	qdel(picker)
+	return !isnull(selected_skin)
 
 /datum/smite/borgify/effect(client/user, mob/living/target)
 	if(!ishuman(target) || CONFIG_GET(flag/disable_lewd_items))
 		return
 	var/obj/item/borg_cube/cube = new
 	cube.selection = selection
+	cube.selected_skin = selected_skin
 	var/target_key = target.ckey
 	var/model_path = borg_cube_models()[selection]
 	if(!model_path || (target_key && is_banned_from(target_key, JOB_CYBORG)) || !cube.eligible_target(target, target_key) || target.has_status_effect(/datum/status_effect/incapacitating/stun/borg_cube))

@@ -277,12 +277,10 @@
 			if(goal == /area/station/engineering)
 				rooms = get_area_turfs(/area/station/engineering/main, mule.z) + get_area_turfs(/area/station/engineering/lobby, mule.z)
 			for(var/turf/open/floor/spot in rooms)
-				if(spot.is_blocked_turf(exclude_mobs = TRUE) || (locate(/obj/structure/closet) in spot))
-					continue
-				var/dist = get_dist(mule, spot)
-				if(dist < best_dist)
+				var/score = mule_custom_drop_spot_score(spot, mule)
+				if(!isnull(score) && score < best_dist)
 					best = spot
-					best_dist = dist
+					best_dist = score
 			if(!best)
 				last_reason = MULE_REASON_NO_DROP
 			return best
@@ -347,13 +345,41 @@
 				best_dist = dist
 	return best
 
-/// A directional windoor on the far edge of the square leaves the receiving side open.
+/**
+ * Whether a crate can be pushed onto the drop square from the beacon. Only what stands on the edge facing the beacon is
+ * in the way: a windoor or window on any other edge leaves the square open to the crate. Snapshot 147: Meta's
+ * engineering drop square has a window along its south edge, the square read as blocked, and crates went to the
+ * tech storage door instead.
+ */
+/// How far a dropped crate stays from the station's power storage, in tiles
+#define MULE_POWER_STORAGE_CLEARANCE 3
+
+/**
+ * Scores a floor tile as a place to leave a crate inside a room: lower is better, null if it should not be used.
+ * Tiles marked with a delivery, bot or box decal come first. Tiles near an SMES or its terminal are never used,
+ * because on Meta and Delta the SMES bank shares Engineering's main area and crates ended up blocking it.
+ */
+/proc/mule_custom_drop_spot_score(turf/open/floor/spot, atom/from)
+	if(spot.is_blocked_turf(exclude_mobs = TRUE) || (locate(/obj/structure/closet) in spot))
+		return null
+	for(var/obj/machinery/power/smes/battery in range(MULE_POWER_STORAGE_CLEARANCE, spot))
+		return null
+	for(var/obj/machinery/power/terminal/terminal in range(MULE_POWER_STORAGE_CLEARANCE, spot))
+		if(istype(terminal.master, /obj/machinery/power/smes))
+			return null
+	var/score = get_dist(from, spot)
+	if(turf_is_cargo_bay(spot))
+		score -= 1000
+	return score
+
+#undef MULE_POWER_STORAGE_CLEARANCE
+
 /proc/mule_custom_drop_clear(turf/drop, obj/machinery/navbeacon/beacon)
 	if(!drop || (locate(/obj/structure/closet) in drop))
 		return FALSE
 	var/list/borders = list()
-	for(var/obj/machinery/door/window/border in drop)
-		if(border.dir != get_dir(drop, beacon))
+	for(var/atom/movable/border in drop)
+		if((border.flags_1 & ON_BORDER_1) && border.dir != get_dir(drop, beacon))
 			borders += border
 	return !drop.is_blocked_turf(exclude_mobs = TRUE, ignore_atoms = borders)
 

@@ -148,7 +148,13 @@
 	owner = new_owner
 	fighter_ref = WEAKREF(fighter)
 	var/datum/amas_brain/brain = SSamas.brain_of(fighter)
-	label = brain ? "[fighter.real_name] (AMAS, skill [round(brain.combat_skill * 100)]%)" : "[fighter.real_name] ([fighter.ckey || "no key"])"
+	var/datum/amas_brain/pve/npc = GLOB.amas_pve_brains[fighter]
+	if(brain)
+		label = "[fighter.real_name] (AMAS, skill [round(brain.combat_skill * 100)]%, aim [round(brain.aim_skill * 100)]%)"
+	else if(npc)
+		label = "[fighter.real_name] (NPC antagonist, skill [round(npc.combat_skill * 100)]%, aim [round(npc.aim_skill * 100)]%)"
+	else
+		label = "[fighter.real_name] ([fighter.ckey || "no key"])"
 	RegisterSignal(fighter, COMSIG_MOB_FIRED_GUN, PROC_REF(on_fired_gun))
 	RegisterSignal(fighter, COMSIG_MOB_ITEM_ATTACK, PROC_REF(on_item_attack))
 	RegisterSignal(fighter, COMSIG_LIVING_UNARMED_ATTACK, PROC_REF(on_unarmed_attack))

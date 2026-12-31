@@ -26,6 +26,20 @@
 	// Units only look out for wireweed on the station. Some test maps put the test room on a level of its own.
 	if(is_station_level(run_loc_floor_bottom_left.z))
 		TEST_ASSERT(weed in SSamas.wireweed_reports, "A unit next to wireweed did not report it.")
+	// Held inside a fleshmind mob, the unit does nothing for the crew, and gets back to work once it is out
+	var/mob/living/basic/fleshmind/slicer/holder = allocate(/mob/living/basic/fleshmind/slicer, near)
+	janitor_body.forceMove(holder)
+	TEST_ASSERT(!janitor.can_work(), "A unit inside a fleshmind creature still works for the crew.")
+	janitor.set_doing("Mopping")
+	TEST_ASSERT(janitor.doing_text in GLOB.amas.lines["fleshmind_status"], "A unit the Fleshmind holds shows its normal status.")
+	janitor.refresh_status()
+	TEST_ASSERT_EQUAL(janitor.status_state, AMAS_STATUS_WORKING, "A unit the Fleshmind holds does not read as working.")
+	TEST_ASSERT_NOTNULL(LAZYACCESS(holder.hud_list, AMAS_STATUS_HUD), "The fleshmind creature holding a unit shows no status light.")
+	janitor_body.forceMove(run_loc_floor_bottom_left)
+	qdel(holder)
+	TEST_ASSERT(!janitor.taken_by_fleshmind(), "A unit out of the fleshmind creature still counts as taken.")
+	janitor.refresh_status()
+	TEST_ASSERT_NULL(janitor.fleshmind_status, "A freed unit still shows the Fleshmind's status.")
 	qdel(janitor)
 
 	// An NPC Wirepriest stands next to the same wireweed and reports nothing: it never calls in its own Fleshmind
@@ -48,3 +62,20 @@
 	// The Spawn Wire Priest event falls back to the NPC Wirepriest when no ghost takes the role
 	var/datum/round_event/ghost_role/wire_priest/summon = /datum/round_event/ghost_role/wire_priest
 	TEST_ASSERT_EQUAL(initial(summon.wild_type), /mob/living/carbon/human/pve_wirepriest, "The Spawn Wire Priest event has no NPC fallback.")
+
+	// Engineering cyborgs carry cutting jaws and an omnitool, not plain wirecutters, and can still cut wireweed
+	var/mob/living/silicon/robot/model/engineering/engiborg = allocate(/mob/living/silicon/robot/model/engineering, run_loc_floor_bottom_left)
+	TEST_ASSERT_NOTNULL(amas_wirecutting_tool(engiborg), "An engineering cyborg has nothing to cut wireweed with.")
+
+	// Only a creature right next to wireweed keeps engineers off it, and a lone tile is an edge
+	var/obj/structure/fleshmind/wireweed/edge_weed = allocate(/obj/structure/fleshmind/wireweed, run_loc_floor_bottom_left)
+	TEST_ASSERT(amas_wireweed_edge(edge_weed), "A lone wireweed tile does not count as an edge.")
+	var/mob/living/basic/fleshmind/slicer/far_slicer = allocate(/mob/living/basic/fleshmind/slicer, run_loc_floor_top_right)
+	if(get_dist(edge_weed, far_slicer) > AMAS_WIREWEED_CREATURE_RANGE)
+		TEST_ASSERT_NULL(amas_wireweed_guard(edge_weed), "A creature across the room keeps engineers off wireweed.")
+	far_slicer.forceMove(near)
+	TEST_ASSERT_NOTNULL(amas_wireweed_guard(edge_weed), "A creature right next to wireweed does not keep engineers off it.")
+
+	// Security hunts the Fleshmind right after searching for suspects
+	var/list/security_tasks = amas_add_fleshmind_sweep(list(/datum/amas_task/seize_contraband, /datum/amas_task/search, /datum/amas_task/patrol))
+	TEST_ASSERT_EQUAL(security_tasks.Find(/datum/amas_task/sweep_fleshmind), 3, "Security does not hunt the Fleshmind right after searching for suspects.")

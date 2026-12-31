@@ -38,6 +38,8 @@
 	/// How many panels have each glass tier, as "tier" = count
 	var/list/tiers = list()
 	var/turbines = 0
+	/// Emergency generators running
+	var/generators = 0
 	/// Grid SMES charge as a share of their capacity, from 0 to 1
 	var/smes_share = 0
 	var/apcs_on_mains = 0
@@ -67,6 +69,9 @@
 			continue
 		turbines++
 		capacity += turbine.regular_power_production
+	for(var/obj/machinery/power/port_gen/generator as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/port_gen))
+		if(is_station_level(generator.z) && generator.active)
+			generators++
 	var/charge = 0
 	var/most = 0
 	for(var/obj/machinery/power/smes/smes as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/smes))
@@ -87,7 +92,7 @@
 	var/list/tier_parts = list()
 	for(var/tier in tiers)
 		tier_parts += "[tiers[tier]]x tier [tier]"
-	return "making [display_power(generation)] against [display_power(demand)] drawn, [apcs_on_mains] of [apcs_total] rooms on mains, grid SMES [round(smes_share * 100)]%. Capacity [display_power(capacity)], [panels] panels ([jointext(tier_parts, ", ")]), [turbines] turbines"
+	return "making [display_power(generation)] against [display_power(demand)] drawn, [apcs_on_mains] of [apcs_total] rooms on mains, grid SMES [round(smes_share * 100)]%. Capacity [display_power(capacity)], [panels] panels ([jointext(tier_parts, ", ")]), [turbines] turbines, [generators] emergency generators running. Engineers read [display_power(SSamas.station_generation)] on average[SSamas.power_recovery ? ", building generation: [SSamas.power_recovery_reason]" : ""]"
 
 /// Whether the station's generators cover what its rooms draw
 /datum/amas_power_sample/proc/covered()
@@ -177,6 +182,20 @@
 	report_lines += "Runtimes during the soak: [GLOB.total_runtimes - runtimes_at_start]"
 	report_lines += lines
 	report_lines += "Ore silo: [silo_at_start] at the start, [amas_power_soak_silo_text()] at the end"
+	var/list/order_parts = list()
+	for(var/order_name in SSamas.power_orders)
+		order_parts += "[SSamas.power_orders[order_name]]x [order_name]"
+	report_lines += "Crates the AMAS core ordered for power work: [length(order_parts) ? jointext(order_parts, ", ") : "none"]"
+	var/list/blocker_parts = list()
+	for(var/reason in SSamas.power_order_blockers)
+		blocker_parts += "[reason] ([SSamas.power_order_blockers[reason]]x)"
+	if(length(blocker_parts))
+		report_lines += "Orders that could not go out: [jointext(blocker_parts, "; ")]"
+	var/list/miss_parts = list()
+	for(var/miss in SSamas.power_search_misses)
+		miss_parts += "[miss] ([SSamas.power_search_misses[miss]]x)"
+	if(length(miss_parts))
+		report_lines += "Sites where power jobs found no work: [jointext(miss_parts, "; ")]"
 	if(at_delam)
 		report_lines += "At the blast: [at_delam.describe()]"
 	report_lines += "At the end: [at_end.describe()]"

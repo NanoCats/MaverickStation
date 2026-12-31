@@ -1,4 +1,4 @@
-/// Engineers start building generation when the supermatter is gone and generation falls short of demand, and stand down once it covers demand
+/// Engineers build generation once it falls short of demand for a few minutes, or at once when the supermatter is gone, and stand down once it covers demand
 /datum/unit_test/amas_power_recovery_trigger
 
 /datum/unit_test/amas_power_recovery_trigger/Run()
@@ -6,6 +6,8 @@
 	var/old_saw = SSamas.saw_supermatter
 	var/old_handled = SSamas.engine_loss_handled
 	var/old_check = SSamas.next_power_order_check
+	var/old_share = SSamas.grid_apc_share
+	SSamas.grid_apc_share = 1
 	SSamas.power_recovery = FALSE
 	SSamas.saw_supermatter = FALSE
 	SSamas.engine_loss_handled = FALSE
@@ -14,11 +16,18 @@
 	// No orders from the test: there is no cargo to answer them
 	SSamas.next_power_order_check = INFINITY
 
-	// The engine runs while the solars alone fall short: that is no shortfall
+	// Short for a moment with the engine running: not yet
 	SSamas.judge_power(100 KILO WATTS, 200 KILO WATTS, TRUE)
-	TEST_ASSERT(!SSamas.power_recovery, "Engineers started building generation with the supermatter running.")
+	TEST_ASSERT(!SSamas.power_recovery, "Engineers started building generation the moment generation dipped.")
+	// Short for four minutes, engine or no engine: keeping the power on comes first
+	SSamas.power_short_since = world.time - 4 MINUTES
+	SSamas.judge_power(100 KILO WATTS, 200 KILO WATTS, TRUE)
+	TEST_ASSERT(SSamas.power_recovery, "Engineers did not build generation after four minutes short of demand.")
+	SSamas.power_recovery = FALSE
+	SSamas.power_short_since = 0
+	SSamas.power_recovery_ended_at = -INFINITY
 
-	// The engine is gone and the station draws more than it makes
+	// The engine is gone and the station draws more than it makes: straight away
 	SSamas.judge_power(100 KILO WATTS, 200 KILO WATTS, FALSE)
 	TEST_ASSERT(SSamas.power_recovery, "Engineers did not start building generation with the supermatter gone and demand above generation.")
 
@@ -34,10 +43,18 @@
 	SSamas.judge_power(100 KILO WATTS, 200 KILO WATTS, FALSE)
 	TEST_ASSERT(!SSamas.power_recovery, "One lost supermatter started a second recovery straight after the first.")
 
+	// The average evens out a storm gust
+	var/list/old_readings = SSamas.generation_readings
+	SSamas.generation_readings = list(list(world.time - 1 MINUTES, 100 KILO WATTS), list(world.time - 30 SECONDS, 100 KILO WATTS))
+	var/average = SSamas.average_generation(400 KILO WATTS)
+	TEST_ASSERT_EQUAL(average, 200 KILO WATTS, "Engineers did not average generation over recent readings.")
+	SSamas.generation_readings = old_readings
+
 	SSamas.power_recovery = old_recovery
 	SSamas.saw_supermatter = old_saw
 	SSamas.engine_loss_handled = old_handled
 	SSamas.next_power_order_check = old_check
+	SSamas.grid_apc_share = old_share
 	SSamas.power_short_since = 0
 	SSamas.power_met_since = 0
 	SSamas.power_recovery_ended_at = -INFINITY
@@ -120,7 +137,7 @@
 	TEST_ASSERT_NOTNULL(new_panel, "No panel was built after [rounds] rounds of work.")
 	TEST_ASSERT(new_panel in console.connected_panels, "The new panel was not linked to the console.")
 	TEST_ASSERT(new_panel.power_tier >= 3, "The new panel got tier [new_panel.power_tier] glass with plasma to spare.")
-	TEST_ASSERT(iron_before - silo.materials.get_material_amount(iron) >= SHEET_MATERIAL_AMOUNT * 1.75, "The new panel's frame did not cost the silo its iron.")
+	TEST_ASSERT(iron_before - silo.materials.get_material_amount(iron) >= amas_solar_frame_cost()[/datum/material/iron], "The new panel's frame did not cost the silo its iron.")
 	var/list/added = SSamas.solar_added(console)
 	TEST_ASSERT_EQUAL(added[1], 1, "The new panel was not counted against the array.")
 	qdel(expand)

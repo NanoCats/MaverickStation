@@ -81,7 +81,7 @@
 	if(!alarm_off_cooldown(epicenter, "explosion"))
 		return
 	var/sent = send_officers(epicenter, secure ? 2 : 1)
-	security_radio(ai_core, "Explosion detected in [get_area_name(epicenter, TRUE)].[sent ? " [sent] sent to investigate." : " All units, respond."]")
+	security_radio(ai_core, "Explosion detected in [amas_spoken_place(epicenter)].[sent ? " [sent] sent to investigate." : " All units, respond."]")
 	log_game("AMAS: answered an explosion at [AREACOORD(epicenter)], sent [sent].")
 
 /datum/controller/subsystem/amas/proc/answer_alarm(turf/spot, alarm_type, obj/machinery/camera/camera)

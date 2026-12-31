@@ -50,7 +50,7 @@
 	var/detail_text = length(details) ? ", [english_list(details)]" : ""
 	// Security hears it on its own channel. Everyone else calls for security on the common channel.
 	var/channel = (istype(src, /datum/amas_brain/security) || istype(src, /datum/amas_brain/patrol_unit/peacekeeper)) ? RADIO_CHANNEL_SECURITY : null
-	SSamas.dispatch_radio(body, "[channel ? "" : "Security! "][entry.name] spotted in [area_name][detail_text].", channel)
+	SSamas.dispatch_radio(body, "[channel ? "" : "Security! "][capitalize(entry.spoken_name())] was spotted in [amas_spoken_place(area_name)][detail_text].", channel)
 	entry.seen(fugitive)
 	log_activity("Spotted [entry.name] in [area_name] and called it in.")
 	log_game("AMAS: [body.real_name] called in a sighting of [entry.name] at [AREACOORD(fugitive)].")
@@ -121,7 +121,7 @@
 		entry.seen(person)
 		if(!called_in)
 			called_in = TRUE
-			SSamas.dispatch_radio(brain.body, "Peacekeeper here. [entry.name], wanted on [entry.stars] [entry.stars == 1 ? "star" : "stars"], is in [get_area_name(person, TRUE)]. Keeping an eye on them.", RADIO_CHANNEL_SECURITY)
+			SSamas.dispatch_radio(brain.body, "Peacekeeper here. [capitalize(entry.spoken_name())], wanted on [entry.stars] [entry.stars == 1 ? "star" : "stars"], is in [amas_spoken_place(person)]. Keeping an eye on them.", RADIO_CHANNEL_SECURITY)
 			brain.log_activity("Found [entry.name], wanted, in [get_area_name(person, TRUE)]. Called it in.")
 	else if(world.time - last_seen_at > AMAS_PURSUIT_MEMORY)
 		brain.log_activity("Lost sight of [entry.name].")

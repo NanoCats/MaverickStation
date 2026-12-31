@@ -2,6 +2,14 @@
 
 Newest entry first. Add one at the end of every task, even a small one.
 
+## 2026-12-31 claude/project-thread-pv1ml4 (PR #196) Snapshot 153, Liquid Latex: carried items and the gag
+Done: From the snapshot 145 boss rush notes. Items exposed with the wearer now show the latex tint on their own sprites (hands, inventory) while carried; it comes off when they leave the wearer and returns when they come back. Worn and held copies on the body were already coated. The gag keeps its line over accents that hook treat_message (bimbo speech, stutter and so on): the gag handler moves itself last before treat_message runs. Only lines spoken that tick, so a typed console announcement is left alone. Same commit on PR #196.
+Checked: New asserts in liquid_latex_equipment and a new liquid_latex_accent test. CI on project/latex-review-ci.
+Not checked: Live round.
+Decisions: Read "items you are carrying" as the items' own sprites, since the worn copies already coat.
+Waiting on: Playtest.
+Next: None.
+
 ## 2026-12-30 bimbo-unified | One Bimbo implementation
 Done: Started from bimbo-finale, which already holds bimbo-quirk (#89), fashion-armor-vest (#138), bimbo-extras (#129) and bimbo-shift-onset. Merged master. Ported what only lived on playtest: the restless mood after ten unmet minutes, the three MOD LustWish accessory modules, the worn ID HUD refresh after an overwrite, role-mapped LustWish Makeover looks (snapshot 74 fix) and capitalization kept through the accent (snapshot 104). Ported one like per line from the last #129 commit. Test file statics dropped, as on playtest.
 Removed as duplicates: the playtest welcome box (finale's LustWish gift box checks the toy prefs), a second Cat Gloves entry, and playtest's copy of the onset sounds (same clips and credits as finale).
@@ -744,3 +752,23 @@ Next: leadership's other notes (voidwalker hunting, bomb cleanup, atmos refill) 
 - Heads of staff pass in their own department (tested in `heads_own_department`).
 - Delta soak 21, nests on: 5 nests cleared, 3 spiders all round, no officer lost, 1 of 28 stuck (an escort jam at the Labor Shuttle Dock, freed itself).
 - CI on the playtest base: every map fails one runtime, the `items/_item` map icon in `icons/map_icons/` is out of date. It is not from this branch.
+
+## amas-suits-routes (Dec 31, PR 210)
+- Built-in MODsuits fold unless a module or hazard needs them: `manage_built_in_suit` in `amas/built_in_suits.dm`, run from `think()` and on each move. Parts overslot the unit's own clothes now.
+- Own-access routes: `amas_core_doors_planned` in `amas/pathing.dm`. JPS plans are strict. `path_failed` replans once with core doors allowed for that target.
+- MULEbot drop squares ignore border objects not on the beacon's edge (Meta engineering).
+- Meta soak 22: no stuck science unit. One miner was stuck 18 minutes failing to reach the docked mining shuttle (NMC Phoenix) through the Mining Dock cycling airlock. That is not fixed yet.
+
+## amas-bossrush145 (Dec 31, PR 210)
+- Medbay loop: medics skip a loose attacker (`care_withheld_from`); officers stop shooting anyone down, in stasis or cuffed (`amas_out_of_fight`); a cuffed prisoner on a bed stays while in crit (`free_from_bed`).
+- All clear: `end_lock_on` moves a squad to the next live lock-on, keeps it on while `amas_fleshmind_active()`, and sounds ALL CLEAR only when `threats_remain()` is false.
+- Strike shuttle: crowbars for all, one S-4 breaching charge per enforcer (`security/breaching.dm`). The search clock starts when a member steps off (`note_disembarked`). The straggler clock starts at recall, and a unit with no route back leaves another way.
+- Threats: looted syndicate suits book "Carrying syndicate gear" at 2 stars unless `amas_threat_backed_up` (earlier stars, hidden name, weapon out).
+- Death warrants cite `amas_warrant_grounds` from the charge sheet. MaxTac medbeam stays off a crossing (`amas_medbeam_would_cross`). ERT commander: Desert Eagle, 2 magazines, telescopic shield, raised beside one-handed guns.
+- Officers with a working gun back off and shoot instead of swinging; `note_melee_fallback` logs why when they swing.
+- Tests: `amas_bossrush145_notes.dm` (12 tests).
+- Not traced: a response team sent for a single contact. Robotics bunching root cause not confirmed (repaired officers stood "heading back" with no route failures logged).
+- Waiting on leadership: stolen ID weapon permits, mindshield firing pins on higher ERT tiers, MaxTac repair-only implant.
+- Janitors (Dec 31 note): `brains/janitor_vermin.dm`. Rat nests are reported on the service channel and broken up by janitors (`clear_rat_nest`); officers skip reported rat nests. Dead non-pet creatures up to human size go to the nearest disposal bin (`bin_carcass`). Exterminate now follows rats a few tiles into maintenance.
+- Leadership's Dec 31 answers: `amas_threat_backed_up` is now earlier stars or any antag datum (allowed hidden knowledge). Stolen IDs: `SSamas.id_doubts`, started by `note_id_doubt` in weapon_check; a card stops counting as a permit after `AMAS_STOLEN_ID_NOTICE_TIME` with the face showing another name.
+- Merged playtest snapshot 169 (0bbbde91), which fixed the electric welder map icon and the "the Bar" spoken-name test that failed CI on every map.
