@@ -275,6 +275,10 @@
 		"Thanks. Have a good one.",
 	),
 	// Emagged
+	// A tactical team blowing a door it is shut in behind
+	"breach" = list(
+		"Breaching!", "Fire in the hole!", "Charge set, stand back!", "Blowing the door!", "Door's stuck. Making a new one.",
+	),
 	"emag_accept" = list(
 		"New directive accepted.", "Awaiting your orders.", "Primary user updated.", "Command authority transferred.",
 	),

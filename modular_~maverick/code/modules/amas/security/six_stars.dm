@@ -92,6 +92,10 @@
 			continue
 		if(z_level && enforcer.body.z != z_level)
 			continue
+		// Still shut in on the strike shuttle is not out searching
+		var/datum/amas_strike_shuttle/ride = enforcer.riding_shuttle
+		if(ride && ride.is_aboard(enforcer.body))
+			continue
 		fighting += enforcer
 	return fighting
 

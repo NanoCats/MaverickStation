@@ -114,3 +114,46 @@
 	SSamas.active_wireweed = weeds_before
 	squad.process(1)
 	TEST_ASSERT(squad.leaving, "The squad stayed after the Fleshmind was gone.")
+
+/// Shut in behind an airlock with no power, an officer with a crowbar pries it open
+/datum/unit_test/amas_br145/pries_unpowered_door
+
+/datum/unit_test/amas_br145/pries_unpowered_door/Run()
+	var/mob/living/carbon/human/member = SSamas.make_team_member(tile(0, 0), null, /datum/amas_brain/security/enforcer, AMAS_MAXTAC_ASSAULT)
+	allocated += member
+	var/datum/amas_brain/security/enforcer/squad = SSamas.brain_of(member)
+	squad.paused = TRUE
+	amas_give_breach_kit(member, 0)
+	TEST_ASSERT_NOTNULL(amas_crowbar(member), "The team member got no crowbar.")
+	var/obj/machinery/door/airlock/door = allocate(/obj/machinery/door/airlock, tile(1, 0))
+	door.set_machine_stat(door.machine_stat | NOPOWER)
+	TEST_ASSERT(!door.hasPower(), "The test could not cut the airlock's power.")
+	TEST_ASSERT(squad.get_out_own_way(list(door)), "The officer did nothing about a door with no power.")
+	sleep(2 SECONDS)
+	TEST_ASSERT(!door.density, "The officer did not pry open a door with no power.")
+
+/// A tactical team member shut in behind a bolted door blows it with a breaching charge; a station officer has none to use
+/datum/unit_test/amas_br145/breaches_bolted_door
+
+/datum/unit_test/amas_br145/breaches_bolted_door/Run()
+	var/datum/amas_brain/security/officer = amas_test_responder(tile(0, 2), /datum/job/security_officer, /datum/amas_brain/security)
+	allocated += officer.body
+	officer.paused = TRUE
+	var/obj/machinery/door/airlock/station_door = allocate(/obj/machinery/door/airlock, tile(1, 2))
+	station_door.bolt()
+	TEST_ASSERT(!officer.get_out_own_way(list(station_door)), "A station officer tried to breach a bolted door with no charge.")
+
+	var/mob/living/carbon/human/member = SSamas.make_team_member(tile(0, 0), null, /datum/amas_brain/security/enforcer, AMAS_MAXTAC_ASSAULT)
+	allocated += member
+	var/datum/amas_brain/security/enforcer/squad = SSamas.brain_of(member)
+	squad.paused = TRUE
+	amas_give_breach_kit(member, 1)
+	var/obj/item/grenade/c4/amas_breach/charge = locate() in member.get_all_contents()
+	TEST_ASSERT_NOTNULL(charge, "The team member got no breaching charge.")
+	var/obj/machinery/door/airlock/door = allocate(/obj/machinery/door/airlock, tile(1, 0))
+	door.bolt()
+	TEST_ASSERT(squad.get_out_own_way(list(door)), "The team member did nothing about a bolted door.")
+	sleep(4 SECONDS)
+	TEST_ASSERT(QDELETED(charge) || charge.target == door, "The team member did not set the charge on the door.")
+	sleep(6 SECONDS)
+	TEST_ASSERT(QDELETED(door) || !door.density, "The breaching charge did not open the door.")

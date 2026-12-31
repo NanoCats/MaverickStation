@@ -338,6 +338,8 @@
 			break
 		var/mob/living/carbon/human/member = SSamas.make_team_member(way_in, entry, brain_type, roles[(i - 1) % length(roles) + 1])
 		amas_give_strike_key(member)
+		// A crowbar for doors with no power, and for tactical teams a charge for a door that will not open at all
+		amas_give_breach_kit(member, ispath(brain_type, /datum/amas_brain/security/enforcer) ? 1 : 0)
 		var/list/seats = free_seats(member)
 		if(!length(team) && !assigned_seats && !standing)
 			usable_seats = length(seats)
@@ -442,6 +444,13 @@
 		var/datum/weakref/member_ref = WEAKREF(member)
 		if(!(member_ref in disembarked) && !is_aboard(member) && isturf(member.loc))
 			disembarked += member_ref
+			SSamas.brain_of(member)?.log_activity("Off the strike shuttle.")
+			// The search clock starts once the team sets foot on the station, not when it unstraps. Boss Rush 145: the clock
+			// ran out while a MaxTac team was still shut in on its shuttle.
+			var/datum/amas_brain/security/enforcer/enforcer = SSamas.brain_of(member)
+			var/datum/amas_wanted/entry = istype(enforcer) ? enforcer.get_target_entry() : null
+			if(entry)
+				entry.team_since = world.time
 
 /// A team on the ground tells security it is here and who it is after
 /datum/amas_strike_shuttle/proc/radio_arrival(list/team, datum/amas_wanted/entry, datum/callback/on_arrival)
@@ -475,12 +484,7 @@
 		return
 	member.buckled?.unbuckle_mob(member)
 	brain.wake_up()
-	brain.log_activity("Off the strike shuttle.")
-	// The search clock starts once the team is on the ground
-	var/datum/amas_brain/security/enforcer/enforcer = brain
-	var/datum/amas_wanted/entry = istype(enforcer) ? enforcer.get_target_entry() : null
-	if(entry)
-		entry.team_since = world.time
+	brain.log_activity("Unstrapped. Heading off the strike shuttle.")
 
 /// Whether the shuttle may go: everyone who can walk is aboard, or stragglers had their chance
 /datum/amas_strike_shuttle/proc/ready_to_leave()
