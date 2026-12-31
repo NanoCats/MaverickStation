@@ -10810,6 +10810,7 @@
 #include "modular_~maverick\code\game\objects\items\storage\toolboxes\signature_cases\nanotrasen_consultant.dm"
 #include "modular_~maverick\code\game\objects\items\storage\toolboxes\signature_cases\quartermaster.dm"
 #include "modular_~maverick\code\game\objects\items\storage\toolboxes\signature_cases\security.dm"
+#include "modular_~maverick\code\game\objects\items\tools\engineering\electric_welder.dm"
 #include "modular_~maverick\code\modules\admin\cheat_engine.dm"
 #include "modular_~maverick\code\modules\admin\debug_consent.dm"
 #include "modular_~maverick\code\modules\admin\local_debug.dm"

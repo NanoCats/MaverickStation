@@ -1,0 +1,47 @@
+{
+	"elwelder": [
+		{
+			"type": "icon_state",
+			"icon_state": "elwelder_body",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "elwelder_trim",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "elwelder_light",
+			"blend_mode": "overlay",
+			"color_ids": [
+				3
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "elwelder_static",
+			"blend_mode": "overlay"
+		}
+	],
+	"elwelder-on": [
+		{
+			"type": "icon_state",
+			"icon_state": "elwelder-on_static",
+			"blend_mode": "overlay"
+		}
+	],
+	"elwelder_cell": [
+		{
+			"type": "icon_state",
+			"icon_state": "elwelder_cell_static",
+			"blend_mode": "overlay"
+		}
+	]
+}
