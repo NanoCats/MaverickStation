@@ -504,6 +504,7 @@
 #include "~maverick\railgun_iconoclast.dm"
 #include "~maverick\railgun_worn.dm"
 #include "~maverick\railgun_xr0.dm"
+#include "~maverick\rcd_circuit_fill.dm"
 #include "~maverick\relocate_airs_torn_pipenet.dm"
 #include "~maverick\robo_wardrobe_mech_suit.dm"
 #include "~maverick\robot_model_gc.dm"
