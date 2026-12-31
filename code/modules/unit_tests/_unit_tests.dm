@@ -396,6 +396,7 @@
 #include "~maverick\amas_cold_start.dm"
 #include "~maverick\amas_commander.dm"
 #include "~maverick\amas_competence.dm"
+#include "~maverick\amas_cut_off.dm"
 #include "~maverick\amas_doors.dm"
 #include "~maverick\amas_engine.dm"
 #include "~maverick\amas_engine_layout.dm"

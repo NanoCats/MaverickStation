@@ -178,6 +178,9 @@
 			log_activity("No path on foot to [target]. Taking the transit tube to [get_area_name(exit, TRUE)].")
 			stop_moving()
 			return
+	// No tube either, as when it is broken: fly out through an airlock if we can
+	if(!tube_trip && try_space_route(target))
+		return
 	give_up(target)
 
 /// Walks to the station, gets in a pod, or waits for one. Called in place of the walk while a trip is planned.

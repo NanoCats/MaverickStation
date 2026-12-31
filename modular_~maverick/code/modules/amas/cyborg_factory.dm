@@ -70,6 +70,8 @@ GLOBAL_LIST_EMPTY(cyborg_factory_fallbacks)
 		unit.mmi = new /obj/item/brain_processor/positronic(unit, FALSE)
 		qdel(old_processor)
 	amas_fit_factory_skin(unit)
+	// Ion thrusters come built in, off until a route crosses space (Aeri, Dec 31: units on the AI satellite with the tube gone)
+	unit.ionpulse = TRUE
 	unit.fully_replace_character_name(unit.real_name, "AMAS [amas_unit_tag(unit.model)]-[rand(100, 999)]")
 	unit.custom_name = unit.real_name
 	new brain_type(unit, src, assignment)

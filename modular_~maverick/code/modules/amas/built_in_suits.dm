@@ -203,8 +203,7 @@
 	var/obj/item/mod/control/suit = own_built_in_suit()
 	if(isnull(suit) || !(locate(/obj/item/mod/module/jetpack) in suit.modules))
 		return FALSE
-	var/turf/goal = get_turf(target)
-	if(isnull(goal) || goal.z != body.z || (!amas_out_in_space(goal) && !amas_out_in_space(get_turf(body))))
+	if(!route_through_space(target))
 		return FALSE
 	return !want_suit()
 
