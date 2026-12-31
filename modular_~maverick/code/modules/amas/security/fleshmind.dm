@@ -13,8 +13,9 @@
  *   at the exposed edges and skipping tiles a creature or turret has covered.
  * - With no suspect to chase, security heads for the Fleshmind's source: a called-in core, or else the deepest wireweed.
  * - A Mechiver turns an AMAS automaton into a fleshmind mob, and an AMAS cyborg into a hiborg (Bubber already does
- *   that one). The old body rides inside the new mob. The unit's brain sits idle until that mob dies and Robotics
- *   brings the body back. A human the Fleshmind corrupts is the Fleshmind's now, and loses its brain for good.
+ *   that one). The old body rides inside the new mob. The unit's brain never works for the crew while the Fleshmind
+ *   has it, but the mob holding it speaks the unit's lines, wrong, and its status reads wrong. When that mob dies, or
+ *   a corrupted body is freed, Robotics repairs the body and the same brain goes back to work.
  */
 
 /// Fleshmind creatures, the Tyrant aside
@@ -42,29 +43,117 @@
 	if(contained_mob == target_mob)
 		SSamas?.monster_struck(src, target_mob, "took")
 
-// An AMAS unit comes out of the Mechiver as one of the Fleshmind's own
+// An AMAS unit comes out of the Mechiver as one of the Fleshmind's own. Its brain stays with the body, idle, for when it comes back.
 /mob/living/basic/fleshmind/mechiver/convert_mob(mob/living/mob_to_convert)
 	var/datum/amas_brain/brain = SSamas?.brain_of(mob_to_convert)
 	if(brain)
 		brain.log_activity("Taken by the Fleshmind.")
 		log_game("AMAS: [mob_to_convert.real_name] was converted by the Fleshmind at [AREACOORD(src)].")
-		// An automaton or cyborg rides inside its new fleshmind body and can come back. A corrupted human cannot.
-		if(!is_amas_automaton(mob_to_convert) && !iscyborg(mob_to_convert))
-			qdel(brain)
 	if(!is_amas_automaton(mob_to_convert))
 		return ..()
 	ai_controller.clear_blackboard_key(BB_MECHIVER_CONTAINED_MOB)
 	log_combat(mob_to_convert, src, "converted", "Merchiver Convert", "[mob_to_convert] has been converted to the fleshmind.")
 	create_mob(/mob/living/basic/fleshmind/himan, mob_to_convert)
 
+/datum/amas_brain
+	/// What our status reads while the Fleshmind has us, picked once when it takes us
+	var/fleshmind_status
+	/// When the Fleshmind mob holding us next speaks one of our lines
+	var/next_fleshmind_line = 0
+	/// The status light we put over the fleshmind mob holding us, so the diagnostic HUD still shows us at work
+	var/image/fleshmind_status_image
+	/// The mob that light is on
+	var/datum/weakref/fleshmind_lit_ref
+
+/// The fleshmind mob holding our body, or null
+/datum/amas_brain/proc/fleshmind_holder()
+	return istype(body?.loc, /mob/living/basic/fleshmind) ? body.loc : null
+
+/// Whether the Fleshmind has us: held inside one of its mobs, or corrupted
+/datum/amas_brain/proc/taken_by_fleshmind()
+	return !isnull(fleshmind_holder()) || !isnull(body?.GetComponent(/datum/component/human_corruption))
+
 /**
- * A unit's body held inside a fleshmind mob, or corrupted by the Fleshmind, never works for the crew. Once the mob dies,
- * the body drops out, Robotics repairs it like any destroyed unit, and the same brain picks up where it left off.
+ * A unit the Fleshmind has never works for the crew. It keeps talking and keeps a status, just not the right ones.
+ * Once the mob holding it dies or the corruption ends, the body comes back like any destroyed unit, Robotics repairs
+ * it, and the same brain picks up where it left off.
  */
 /datum/amas_brain/can_work()
-	if(istype(body.loc, /mob/living/basic/fleshmind) || body.GetComponent(/datum/component/human_corruption))
-		return FALSE
+	if(!taken_by_fleshmind())
+		return ..()
+	if(current_task)
+		end_task()
+	var/mob/living/holder = fleshmind_holder()
+	if(holder && holder.stat != DEAD && world.time >= next_fleshmind_line)
+		next_fleshmind_line = world.time + rand(AMAS_FLESHMIND_LINE_GAP_MIN, AMAS_FLESHMIND_LINE_GAP_MAX)
+		INVOKE_ASYNC(src, PROC_REF(fleshmind_speak), holder, amas_line("fleshmind_taken", list("%place%" = get_area_name(holder, TRUE))))
+	return FALSE
+
+/// The mob holding us says one of our lines. Speech can sleep, so this runs on its own.
+/datum/amas_brain/proc/fleshmind_speak(mob/living/holder, line)
+	if(!QDELETED(holder) && holder.stat != DEAD)
+		holder.say(line, forced = "AMAS unit taken by the Fleshmind")
+
+/// The status a taken unit shows, picked the first time it is asked for
+/datum/amas_brain/proc/get_fleshmind_status()
+	fleshmind_status ||= amas_line("fleshmind_status")
+	return fleshmind_status
+
+// Whatever we were doing, the Fleshmind's status shows instead while it has us
+/datum/amas_brain/set_doing(text)
+	if(taken_by_fleshmind())
+		text = get_fleshmind_status()
 	return ..()
+
+/**
+ * While the Fleshmind has us, we read as hard at work: a green light, and a cheerful task that is the Fleshmind's.
+ * The light goes over the mob holding us too, since our own body is inside it where nobody can see.
+ */
+/datum/amas_brain/refresh_status()
+	if(QDELETED(body) || !taken_by_fleshmind())
+		fleshmind_status = null
+		clear_fleshmind_light()
+		return ..()
+	set_status(AMAS_STATUS_WORKING, null, get_fleshmind_status(), null)
+	update_fleshmind_light()
+
+/datum/amas_brain/update_status_hud()
+	. = ..()
+	if(status_image && fleshmind_status)
+		status_image.maptext = MAPTEXT_TINY_UNICODE("<span style='text-align:center;color:[amas_status_color(AMAS_STATUS_WORKING)]'>[fleshmind_status]</span>")
+
+/// Puts our status light over the mob holding us, or moves it there if a new one holds us
+/datum/amas_brain/proc/update_fleshmind_light()
+	var/mob/living/holder = fleshmind_holder()
+	var/mob/living/lit = fleshmind_lit_ref?.resolve()
+	if(lit == holder)
+		return
+	clear_fleshmind_light()
+	if(isnull(holder))
+		return
+	fleshmind_status_image = image(AMAS_STATUS_HUD_DMI, holder, "amas_[AMAS_STATUS_WORKING]")
+	fleshmind_status_image.appearance_flags = RESET_COLOR|PIXEL_SCALE|KEEP_APART
+	fleshmind_status_image.maptext_width = 160
+	fleshmind_status_image.maptext_height = 16
+	fleshmind_status_image.maptext_x = -64
+	fleshmind_status_image.maptext_y = -12
+	fleshmind_status_image.maptext = MAPTEXT_TINY_UNICODE("<span style='text-align:center;color:[amas_status_color(AMAS_STATUS_WORKING)]'>[get_fleshmind_status()]</span>")
+	LAZYINITLIST(holder.hud_list)
+	holder.hud_list[AMAS_STATUS_HUD] = fleshmind_status_image
+	holder.set_hud_image_active(AMAS_STATUS_HUD, update_huds = FALSE)
+	var/datum/atom_hud/diagnostic = GLOB.huds[DATA_HUD_DIAGNOSTIC]
+	diagnostic.add_atom_to_hud(holder)
+	fleshmind_lit_ref = WEAKREF(holder)
+
+/// Takes our status light off the mob that held us
+/datum/amas_brain/proc/clear_fleshmind_light()
+	var/mob/living/lit = fleshmind_lit_ref?.resolve()
+	fleshmind_lit_ref = null
+	fleshmind_status_image = null
+	if(QDELETED(lit))
+		return
+	lit.set_hud_image_inactive(AMAS_STATUS_HUD)
+	LAZYREMOVE(lit.hud_list, AMAS_STATUS_HUD)
 
 // Wireweed tiles counted the same way as space vines, so units only look for them while there are some
 /datum/controller/subsystem/amas

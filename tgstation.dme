@@ -11017,6 +11017,8 @@
 #include "modular_~maverick\code\modules\clothing\accessories\pride_pin.dm"
 #include "modular_~maverick\code\modules\clothing\suits\fashion_vest.dm"
 #include "modular_~maverick\code\modules\colony_fabricator\frontier_crate.dm"
+#include "modular_~maverick\code\modules\colony_fabricator\frontier_disks.dm"
+#include "modular_~maverick\code\modules\colony_fabricator\frontier_packs.dm"
 #include "modular_~maverick\code\modules\colony_fabricator\frontier_toolbox.dm"
 #include "modular_~maverick\code\modules\colony_fabricator\heat_pump_emissive.dm"
 #include "modular_~maverick\code\modules\colortron\colortron.dm"
