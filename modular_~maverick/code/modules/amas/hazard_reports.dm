@@ -33,7 +33,7 @@
 
 /datum/amas_hazard_report/New(mob/living/creature, turf/where, mob/living/witness)
 	creature_ref = WEAKREF(creature)
-	what = "\the [creature]"
+	what = amas_spoken_name(creature)
 	last_seen = where
 	reported_at = world.time
 	seen_at = world.time
