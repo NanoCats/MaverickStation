@@ -423,7 +423,17 @@
 		return FALSE
 	if(stage == EXPORT_DRAG)
 		// Checked all the way: something put in it on the way means it is not ours to sell
-		return crate.pulledby == brain.body && amas_crate_empty(crate)
+		if(!amas_crate_empty(crate))
+			return FALSE
+		if(crate.pulledby == brain.body)
+			return TRUE
+		// The pull broke on the way, at a door or a shove. Go back for the crate rather than leave it in a corridor,
+		// where it sat in maintenance until the next export run picked it up and lost it again.
+		if(!isnull(crate.pulledby))
+			return FALSE
+		stage = EXPORT_FETCH
+		target = crate
+		brain.log_activity("Lost hold of [crate] on the way to the supply shuttle. Going back for it.")
 	return needs_job(crate)
 
 /datum/amas_task/export_empty_crate/describe()
