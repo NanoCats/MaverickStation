@@ -268,7 +268,8 @@
 
 /**
  * One automaton for an outside team. Enforcers get the kit for their role and an ERT style name: "Mantis Ramirez".
- * Assault wave roles, like an ERT officer or a Commando, get their own kit and a mindshield for their pulse guns.
+ * Assault wave roles, like an ERT officer or a Commando, get their own kit. Every enforcer gets a mindshield.
+ * The advanced tiers, MaxTac and the Deathsquad, carry guns with mindshield firing pins, so a stolen gun will not fire for the thief.
  * Reinforcement officers come in SWAT gear. Everyone counts towards the wave sent for this person.
  */
 /datum/controller/subsystem/amas/proc/make_team_member(turf/spot, datum/amas_wanted/entry, brain_type, role = AMAS_MAXTAC_ASSAULT)
@@ -281,9 +282,11 @@
 		member.delete_equipment()
 		member.equipOutfit(kit ? kit[1] : amas_maxtac_outfit(role))
 		amas_name_id(member)
-		if(kit)
+		if(kit || !(locate(/obj/item/implant/mindshield) in member.implants))
 			var/obj/item/implant/mindshield/shield = new
 			shield.implant(member, null, silent = TRUE)
+		if(!kit || role == AMAS_WAVE_COMMANDO)
+			amas_mindshield_pins(member)
 		var/obj/item/mod/control/suit = member.back
 		if(istype(suit))
 			suit.quick_activation()
@@ -297,6 +300,15 @@
 		enforcer_brain.role = role
 	entry?.wave_team += WEAKREF(member)
 	return member
+
+/// Swaps the firing pin of every gun this person carries for a mindshield pin. Guns with no pin stay as they are.
+/proc/amas_mindshield_pins(mob/living/carbon/human/member)
+	for(var/obj/item/gun/gun in member.get_all_contents())
+		if(gun.pinless || isnull(gun.pin) || istype(gun.pin, /obj/item/firing_pin/implant/mindshield))
+			continue
+		qdel(gun.pin)
+		var/obj/item/firing_pin/implant/mindshield/pin = new
+		pin.gun_insert(null, gun, starting = TRUE)
 
 /// The MaxTac outfit for a squad role
 /proc/amas_maxtac_outfit(role)

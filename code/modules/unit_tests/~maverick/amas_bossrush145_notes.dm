@@ -239,6 +239,25 @@
 	TEST_ASSERT(commander.reload(deagle), "The ERT commander did not reload the Desert Eagle from its kit.")
 	TEST_ASSERT(deagle.can_shoot(), "The reloaded Desert Eagle could not fire.")
 
+/// MaxTac guns carry mindshield firing pins and their carrier has a mindshield, so a thief cannot fire them
+/datum/unit_test/amas_br145/advanced_tier_pins
+
+/datum/unit_test/amas_br145/advanced_tier_pins/Run()
+	var/mob/living/carbon/human/enforcer = SSamas.make_team_member(tile(0, 0), null, /datum/amas_brain/security/enforcer, AMAS_MAXTAC_ASSAULT)
+	allocated += enforcer
+	var/datum/amas_brain/security/enforcer/brain = SSamas.brain_of(enforcer)
+	brain.paused = TRUE
+	TEST_ASSERT(HAS_TRAIT(enforcer, TRAIT_MINDSHIELD), "A MaxTac enforcer came without a mindshield.")
+	var/obj/item/gun/stolen
+	for(var/obj/item/gun/gun in enforcer.get_all_contents())
+		if(gun.pinless || isnull(gun.pin))
+			continue
+		stolen = gun
+		TEST_ASSERT(istype(gun.pin, /obj/item/firing_pin/implant/mindshield), "MaxTac's [gun] has [gun.pin] rather than a mindshield pin.")
+	TEST_ASSERT(stolen, "The MaxTac enforcer had no guns to check.")
+	var/mob/living/carbon/human/thief = allocate(/mob/living/carbon/human/consistent, tile(2, 0))
+	TEST_ASSERT(!stolen.pin.pin_auth(thief), "A MaxTac gun let someone without a mindshield fire it.")
+
 /// An officer with a gun that can fire uses it on someone up close, not a flashlight; one without says why it swings
 /datum/unit_test/amas_br145/gun_over_flashlight
 
