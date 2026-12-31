@@ -231,6 +231,9 @@
 
 /// Whether something is in the Robotics workshop. The mech bay only counts on maps with no other Robotics room.
 /proc/amas_in_robotics(atom/thing)
+	// A field repair bench is Robotics wherever it stands, for when the real one is gone (ert_roboticist)
+	if(length(GLOB.amas_field_repair_benches) && amas_on_field_bench(thing))
+		return TRUE
 	var/area/place = get_area(thing)
 	if(!istype(place, /area/station/science/robotics))
 		return FALSE

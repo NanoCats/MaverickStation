@@ -397,6 +397,7 @@
 #include "~maverick\amas_doors.dm"
 #include "~maverick\amas_engine.dm"
 #include "~maverick\amas_engine_layout.dm"
+#include "~maverick\amas_ert_roboticist.dm"
 #include "~maverick\amas_evac.dm"
 #include "~maverick\amas_evac_fallback.dm"
 #include "~maverick\amas_figure.dm"

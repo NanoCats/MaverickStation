@@ -592,6 +592,16 @@
 	"power_restored_borg" = list(
 		"Generation exceeds demand. Power recovery complete.",
 	),
+	// The ERT roboticist, on the science channel, when it runs out of something. %SUPPLY% is what.
+	"ert_robo_out_of" = list(
+		"Out of %SUPPLY%. Bringing the rest in instead.",
+		"No %SUPPLY% left. Carrying the rest to Robotics.",
+	),
+	// The ERT roboticist set up its field repair bench. %place% is where.
+	"ert_robo_bench" = list(
+		"Robotics is down. Field bench is up in %place%.",
+		"Field repair bench set up in %place%. Bring the broken ones here.",
+	),
 )
 
 /// Out of a hundred, how many human-shaped bodies swear when things get hairy
