@@ -259,8 +259,10 @@
 	if(QDELETED(silo))
 		return FALSE
 	// New panels eat iron faster than glass, so the scarcer of the two goes first
-	var/glass = silo.materials.get_material_amount(SSmaterials.get_material(/datum/material/glass))
-	var/iron = silo.materials.get_material_amount(SSmaterials.get_material(/datum/material/iron))
+	// Sheets already bought and on their way count as stock: a crate waiting in cargo is not a reason to buy another
+	// (Aeri's live test, Dec 31: twenty crates of iron piled up in the cargo bay during one blackout)
+	var/glass = silo.materials.get_material_amount(SSmaterials.get_material(/datum/material/glass)) + power_sheets_coming(/datum/material/glass)
+	var/iron = silo.materials.get_material_amount(SSmaterials.get_material(/datum/material/iron)) + power_sheets_coming(/datum/material/iron)
 	var/pack_type
 	if(iron < AMAS_POWER_ORDER_BELOW * SHEET_MATERIAL_AMOUNT && iron <= glass)
 		pack_type = /datum/supply_pack/materials/iron50
@@ -292,6 +294,47 @@
 /datum/controller/subsystem/amas
 	/// The last order the AMAS core paid for from the Engineering budget, so it places one at a time
 	var/datum/weakref/power_budget_order
+	/// The crates those orders came in, until they are emptied
+	var/list/datum/weakref/power_budget_crates = list()
+	/// How many crates the core bought from the Engineering budget in this blackout
+	var/power_budget_bought = 0
+
+/// The most crates of sheets the core buys from the Engineering budget in one blackout
+#define AMAS_POWER_BUDGET_CRATES 3
+
+/// Marks a supply order the AMAS core paid for from the Engineering budget, so its crate is followed until emptied
+/datum/supply_order/var/amas_power_budget = FALSE
+
+/datum/supply_order/generate(atom/destination)
+	. = ..()
+	var/obj/structure/closet/crate/crate = .
+	if(amas_power_budget && istype(crate))
+		SSamas.power_budget_crates += WEAKREF(crate)
+
+/// Sheets of a material that engineering has bought and not yet put in the silo: in shuttle orders and in crates on the station
+/datum/controller/subsystem/amas/proc/power_sheets_coming(mat_type)
+	. = 0
+	var/list/crates = list()
+	for(var/datum/weakref/key as anything in power_budget_crates)
+		var/obj/structure/closet/crate/crate = key.resolve()
+		if(crate)
+			crates |= crate
+	for(var/datum/weakref/key as anything in receiving)
+		var/datum/amas_receipt/receipt = receiving[key]
+		var/obj/structure/closet/crate/crate = key.resolve()
+		if(crate && receipt.department == DEPARTMENT_ENGINEERING)
+			crates |= crate
+	for(var/obj/structure/closet/crate/crate as anything in crates)
+		for(var/obj/item/stack/sheet/sheets in crate)
+			if(sheets.material_type == mat_type)
+				. += sheets.amount * SHEET_MATERIAL_AMOUNT
+	for(var/datum/supply_order/order as anything in SSshuttle.shopping_list)
+		if(!order.amas_department && !order.amas_power_budget)
+			continue
+		for(var/item_type in order.pack.contains)
+			var/obj/item/stack/sheet/fake = item_type
+			if(ispath(item_type, /obj/item/stack/sheet) && initial(fake.material_type) == mat_type)
+				. += initial(fake.amount) * SHEET_MATERIAL_AMOUNT * max(order.pack.contains[item_type], 1)
 
 /**
  * With no Chief Engineer on duty to decide what engineering buys, the AMAS core pays for sheets from the Engineering
@@ -305,6 +348,17 @@
 		return FALSE
 	var/datum/supply_order/last = power_budget_order?.resolve()
 	if(last && (last in SSshuttle.shopping_list))
+		return FALSE
+	// One paid crate at a time, from order to empty: the last one has to be in the silo before the next is bought
+	for(var/datum/weakref/key as anything in power_budget_crates.Copy())
+		var/obj/structure/closet/crate/crate = key.resolve()
+		if(QDELETED(crate) || !(locate(/obj/item/stack/sheet) in crate))
+			power_budget_crates -= key
+			continue
+		note_power_order_blocker("the last crate the core bought has not been emptied into the silo")
+		return FALSE
+	if(power_budget_bought >= AMAS_POWER_BUDGET_CRATES)
+		note_power_order_blocker("the core already bought [AMAS_POWER_BUDGET_CRATES] crates for this blackout")
 		return FALSE
 	var/datum/supply_pack/pack = SSshuttle.supply_packs[pack_type]
 	var/datum/bank_account/department/budget = SSeconomy.get_dep_account(ACCOUNT_ENG)
@@ -335,9 +389,11 @@
 		manifest_can_fail = FALSE,
 	)
 	order.amas_department = DEPARTMENT_ENGINEERING
+	order.amas_power_budget = TRUE
 	SSshuttle.shopping_list += order
 	pending_supply[DEPARTMENT_ENGINEERING] = WEAKREF(order)
 	power_budget_order = WEAKREF(order)
+	power_budget_bought++
 	power_orders["[pack.name] (Engineering budget)"] += 1
 	power_order_blocker = null
 	log_game("AMAS: [ai_core || "The AMAS core"] bought [pack.name] for [pack.get_cost()] credits from the Engineering budget, with no Chief Engineer on duty.")
@@ -359,6 +415,7 @@
 
 /datum/controller/subsystem/amas/proc/start_power_recovery(reason)
 	power_recovery = TRUE
+	power_budget_bought = 0
 	power_recovery_reason = reason
 	log_game("AMAS: power recovery started, [reason]. Generation [display_power(station_generation)] against demand [display_power(station_demand)].")
 	engineering_power_radio("power_short")
@@ -1030,21 +1087,34 @@
 	name = "Adding panels to a solar array"
 	work_time = 2 SECONDS
 
-/datum/amas_task/array_trip/expand_solars/next_work(obj/machinery/power/solar_control/console, turf/from)
-	if(!istype(console) || !length(console.connected_panels) || !amas_solar_glass_tier(amas_add_materials(amas_solar_frame_cost(), AMAS_FLOOR_TILE_COST)))
+/**
+ * Solar arrays, and on a level with no solar array at all, like Moonstation's surface, its wind farms: the sun shines on
+ * the moon too (Aeri, Dec 31), so panels go up along the farm's walkways, and once a few stand a console goes up to turn them.
+ */
+/datum/amas_task/array_trip/expand_solars/get_sites(z_level)
+	. = amas_solar_sites(z_level)
+	if(length(.))
+		return
+	. = amas_wind_farm_sites(z_level)
+
+/datum/amas_task/array_trip/expand_solars/next_work(obj/machinery/power/site, turf/from)
+	if(isnull(site.powernet) || !amas_solar_glass_tier(amas_add_materials(amas_solar_frame_cost(), AMAS_FLOOR_TILE_COST)))
 		return null
-	var/list/added = SSamas.solar_added(console)
+	var/obj/machinery/power/solar_control/console = site
+	if(istype(console) && !length(console.connected_panels))
+		return null
+	var/list/added = SSamas.solar_added(site)
 	if(added[1] >= AMAS_SOLAR_EXPAND_MAX)
 		return null
-	var/list/site = amas_solar_build_site(console.powernet, console, from.z, from, allow_walkway = added[2] < AMAS_SOLAR_SPINE_MAX)
-	if(isnull(site))
+	var/list/found_site = amas_solar_build_site(site.powernet, site, from.z, from, allow_walkway = added[2] < AMAS_SOLAR_SPINE_MAX)
+	if(isnull(found_site))
 		return null
-	kind = site[3]
-	return list(site[1], site[2])
+	kind = found_site[3]
+	return list(found_site[1], found_site[2])
 
 /datum/amas_task/array_trip/expand_solars/work_needed(turf/spot)
-	var/obj/machinery/power/solar_control/console = site_ref?.resolve()
-	if(!isturf(spot) || QDELETED(console))
+	var/obj/machinery/power/site = site_ref?.resolve()
+	if(!isturf(spot) || QDELETED(site))
 		return FALSE
 	if(kind == "walkway")
 		return walkway_needed(spot)
@@ -1075,7 +1145,7 @@
 
 /datum/amas_task/array_trip/expand_solars/do_job(mob/living/worker)
 	var/turf/spot = target
-	var/obj/machinery/power/solar_control/console = site_ref?.resolve()
+	var/obj/machinery/power/console = site_ref?.resolve()
 	if(!isturf(spot) || QDELETED(console) || !work_needed(spot))
 		return
 	if(kind == "walkway")
@@ -1106,7 +1176,7 @@
 			build_panel(worker, spot, console)
 
 /// Bolts a printed frame onto the cable and puts the best glass the silo can spare in it
-/datum/amas_task/array_trip/expand_solars/proc/build_panel(mob/living/worker, turf/spot, obj/machinery/power/solar_control/console)
+/datum/amas_task/array_trip/expand_solars/proc/build_panel(mob/living/worker, turf/spot, obj/machinery/power/site)
 	// Colony gear first: a flat-packed panel from the RCF comes with plain glass and takes better glass on top
 	var/colony = amas_station_has_rcf()
 	var/list/frame_cost = colony ? amas_colony_panel_cost() : amas_solar_assembly_cost()
@@ -1134,13 +1204,17 @@
 	playsound(spot, 'sound/machines/click.ogg', 50, TRUE)
 	var/message = colony ? "[worker] unfolds a colony solar panel[tier > 1 ? " and fits [LOWER_TEXT(glass.name)] to it" : ""]." : "[worker] fits [LOWER_TEXT(glass.name)] to a new solar panel."
 	worker.visible_message(span_notice(message))
-	amas_solar_track(console)
-	var/list/added = SSamas.solar_added(console)
+	var/obj/machinery/power/solar_control/console = site
+	if(istype(console))
+		amas_solar_track(console)
+	else
+		SSamas.plan_solar_console(site)
+	var/list/added = SSamas.solar_added(site)
 	added[1]++
 	piece_done()
 
 /datum/amas_task/array_trip/expand_solars/report_trip()
-	var/obj/machinery/power/solar_control/console = site_ref?.resolve()
+	var/obj/machinery/power/console = site_ref?.resolve()
 	if(!finished_pieces || isnull(console))
 		return
 	var/list/added = SSamas.solar_added(console)
@@ -1160,12 +1234,61 @@
 /// A wind site is a solar array's console, or one turbine of each wind farm, one per powernet
 /datum/amas_task/array_trip/build_wind_turbines/get_sites(z_level)
 	. = amas_solar_sites(z_level)
+	. += amas_wind_farm_sites(z_level)
+
+/// One turbine of each wind farm on a level, one per powernet
+/proc/amas_wind_farm_sites(z_level)
+	. = list()
 	var/list/nets_seen = list()
 	for(var/obj/machinery/power/colony_wind_turbine/turbine as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/colony_wind_turbine))
 		if(turbine.z != z_level || !is_station_level(turbine.z) || isnull(turbine.powernet) || nets_seen[turbine.powernet])
 			continue
 		nets_seen[turbine.powernet] = TRUE
 		. += turbine
+
+/datum/controller/subsystem/amas
+	/// Wind farms that have a solar console planned for their panels, by a weakref to the farm's turbine
+	var/list/datum/weakref/solar_consoles_planned = list()
+
+/// How many loose panels a wind farm gets before a console goes up to turn them toward the sun
+#define AMAS_SOLAR_CONSOLE_PANELS 4
+
+/**
+ * Plans a solar console for the panels on a wind farm, once a few stand: the farm's cable has to reach a powered room,
+ * and the console goes on that cable there, so it finds the panels. An engineer then prints the board and builds it,
+ * the same way a bombed machine goes back (blast_rebuild.dm).
+ */
+/datum/controller/subsystem/amas/proc/plan_solar_console(obj/machinery/power/site)
+	var/datum/powernet/net = site.powernet
+	if(isnull(net))
+		return
+	for(var/datum/weakref/key as anything in solar_consoles_planned)
+		var/obj/machinery/power/planned_site = key.resolve()
+		if(planned_site?.powernet == net)
+			return
+	var/loose = 0
+	for(var/obj/machinery/power/solar/panel in net.nodes)
+		if(!panel.control)
+			loose++
+	if(loose < AMAS_SOLAR_CONSOLE_PANELS)
+		return
+	if(locate(/obj/machinery/power/solar_control) in net.nodes)
+		return
+	var/turf/best
+	for(var/obj/structure/cable/cable as anything in net.cables)
+		var/turf/spot = get_turf(cable)
+		var/area/room = get_area(spot)
+		if(!istype(room, /area/station) || istype(room, /area/station/solars) || amas_in_engine(spot))
+			continue
+		if(QDELETED(room.apc) || (room.apc.machine_stat & BROKEN) || !isfloorturf(spot) || spot.is_blocked_turf(exclude_mobs = TRUE) || (locate(/obj/machinery) in spot))
+			continue
+		if(isnull(best) || get_dist(spot, site) < get_dist(best, site))
+			best = spot
+	if(isnull(best))
+		return
+	solar_consoles_planned[WEAKREF(site)] = TRUE
+	amas_plan_machine(best, /obj/machinery/power/solar_control, "a solar console for [get_area_name(site, TRUE)]")
+	log_game("AMAS: planned a solar console at [AREACOORD(best)] for the panels on the wind farm at [AREACOORD(site)].")
 
 /datum/amas_task/array_trip/build_wind_turbines/next_work(obj/machinery/power/site, turf/from)
 	if(isnull(site.powernet) || !amas_power_silo_affords(amas_add_materials(amas_wind_turbine_cost(), AMAS_CABLE_PIECE_COST)) || !amas_station_has_rcf())
@@ -1412,8 +1535,10 @@
 #undef AMAS_POWER_SHORT_WAIT
 #undef AMAS_POWER_AVERAGE_WINDOW
 #undef AMAS_POWER_ORDER_BELOW
+#undef AMAS_POWER_BUDGET_CRATES
 #undef AMAS_POWER_RECOVERED_WAIT
 #undef AMAS_POWER_RESTART_WAIT
+#undef AMAS_SOLAR_CONSOLE_PANELS
 #undef AMAS_SOLAR_EXPAND_MAX
 #undef AMAS_SOLAR_SPINE_MAX
 #undef AMAS_WIND_TURBINES_MAX

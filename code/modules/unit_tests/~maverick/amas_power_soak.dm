@@ -19,6 +19,8 @@
 /// When the supermatter blows, in minutes into the soak
 #define AMAS_SOAK_DELAM_AT 12
 #endif
+/// The latest minute the soak waits for a running engine before it blows whatever is there
+#define AMAS_SOAK_DELAM_LATEST 30
 /// How often the soak writes a line about the station's power
 #define AMAS_POWER_SOAK_SAMPLE (150 SECONDS)
 /// How long after the blast engineers have to add some generation before the soak fails
@@ -123,17 +125,22 @@
 	/// When generation last started covering demand for good, or 0 while it does not
 	var/covered_since = 0
 	var/next_line = started
+	var/chamber_whole_at = 0
+	var/new_engine_at = 0
+	var/new_engine_running_at = 0
 	var/next_look = started
 	while(world.time < ends)
 		sleep(5 SECONDS)
 		var/elapsed = world.time - started
-		if(!delamed_at && world.time >= delam_at)
-			var/obj/machinery/power/supermatter_crystal/crystal = GLOB.main_supermatter_engine
-			if(QDELETED(crystal))
-				for(var/obj/machinery/power/supermatter_crystal/candidate as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/supermatter_crystal))
-					if(is_station_level(candidate.z))
-						crystal = candidate
-						break
+		// Blow the engine once it is running, from the set minute on, so the soak tests losing a working engine; give up
+		// waiting at the latest minute and blow whatever is there
+		var/obj/machinery/power/supermatter_crystal/crystal = GLOB.main_supermatter_engine
+		if(!delamed_at && world.time >= delam_at && QDELETED(crystal))
+			for(var/obj/machinery/power/supermatter_crystal/candidate as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/supermatter_crystal))
+				if(is_station_level(candidate.z))
+					crystal = candidate
+					break
+		if(!delamed_at && world.time >= delam_at && ((!QDELETED(crystal) && crystal.internal_energy > 0) || world.time >= started + AMAS_SOAK_DELAM_LATEST MINUTES))
 			at_delam = new
 			peak_capacity = at_delam.capacity
 			delamed_at = elapsed
@@ -172,10 +179,24 @@
 					if(!first_gain_at && now.capacity > at_delam.capacity)
 						first_gain_at = elapsed
 						lines += "[DisplayTimeText(elapsed)]: first new generation, [DisplayTimeText(elapsed - delamed_at)] after the blast"
+		// The chamber and the new crystal after the blast
+		if(delamed_at)
+			var/obj/machinery/power/supermatter_crystal/engine_now = GLOB.main_supermatter_engine
+			if(!chamber_whole_at && elapsed - delamed_at >= 2 MINUTES && !length(amas_engine_rebuild_blockers()))
+				chamber_whole_at = elapsed
+				lines += "[DisplayTimeText(elapsed)]: supermatter chamber whole again, [DisplayTimeText(elapsed - delamed_at)] after the blast"
+			if(!new_engine_at && !QDELETED(engine_now))
+				new_engine_at = elapsed
+				lines += "[DisplayTimeText(elapsed)]: new [engine_now.name] set in the chamber, [DisplayTimeText(elapsed - delamed_at)] after the blast"
+			if(new_engine_at && !new_engine_running_at && !QDELETED(engine_now) && engine_now.internal_energy > 0)
+				new_engine_running_at = elapsed
+				lines += "[DisplayTimeText(elapsed)]: new engine running, [DisplayTimeText(elapsed - delamed_at)] after the blast"
 		if(world.time >= next_line)
 			next_line = world.time + AMAS_POWER_SOAK_SAMPLE
 			var/datum/amas_power_sample/line_sample = new
 			lines += "[DisplayTimeText(elapsed)]: [line_sample.describe()]"
+			if(delamed_at && !chamber_whole_at)
+				lines += "    chamber still needs: [english_list(amas_engine_rebuild_blockers(), nothing_text = "nothing")]"
 	var/elapsed = world.time - started
 	var/datum/amas_power_sample/at_end = new
 	var/list/report_lines = list("AMAS power soak on [SSmapping.current_map.map_name], [AMAS_SOAK_MINUTES] minutes, supermatter blows at [AMAS_SOAK_DELAM_AT]")
@@ -199,6 +220,26 @@
 	if(at_delam)
 		report_lines += "At the blast: [at_delam.describe()]"
 	report_lines += "At the end: [at_end.describe()]"
+	var/list/rebuilt_parts = list()
+	for(var/kind in SSamas.machines_rebuilt)
+		rebuilt_parts += "[SSamas.machines_rebuilt[kind]]x [kind]"
+	report_lines += "Machines rebuilt after the blast: [length(rebuilt_parts) ? jointext(rebuilt_parts, ", ") : "none"]"
+	var/list/held_parts = list()
+	for(var/datum/amas_lost_machine/record as anything in SSamas.lost_machines())
+		if(isnull(record.held_reason))
+			record.ready()
+		held_parts["[record.name] at ([record.spot.x],[record.spot.y]) ([record.held_reason || "ready, nobody took it"])"] += 1
+	if(length(held_parts))
+		var/list/held_text = list()
+		for(var/held in held_parts)
+			held_text += "[held_parts[held]]x [held]"
+		report_lines += "Machines still lost at the end: [jointext(held_text, "; ")]"
+	report_lines += "Supermatter chamber at the end: [length(amas_engine_rebuild_blockers()) ? "still needs [english_list(amas_engine_rebuild_blockers())]" : "whole"]. Shards ordered [SSamas.shards_ordered], set [SSamas.shards_placed][SSamas.shard_order_blocker ? ", last order stopped: [SSamas.shard_order_blocker]" : ""]"
+	var/list/hull_left = amas_engine_hull_left()
+	if(length(hull_left))
+		report_lines += "Chamber hull still missing: [jointext(hull_left, "; ")]"
+	var/obj/machinery/power/supermatter_crystal/engine_end = GLOB.main_supermatter_engine
+	report_lines += "NEW ENGINE: [new_engine_running_at ? "running, [DisplayTimeText(new_engine_running_at - delamed_at)] after the blast" : (new_engine_at ? "set but not running" : "none")][QDELETED(engine_end) ? "" : " ([engine_end.name], [round(engine_end.internal_energy)] MeV, damage [round(engine_end.damage)])"]"
 	var/list/work_parts = list()
 	for(var/task_name in engineer_work)
 		work_parts += "[task_name] [engineer_work[task_name]]"
@@ -232,6 +273,9 @@
 		"smes_share_at_end" = at_end.smes_share,
 		"apcs_on_mains_at_end" = at_end.apcs_on_mains,
 		"engineer_work" = engineer_work,
+		"chamber_whole_seconds" = chamber_whole_at ? (chamber_whole_at - delamed_at) / 10 : -1,
+		"new_engine_running_seconds" = new_engine_running_at ? (new_engine_running_at - delamed_at) / 10 : -1,
+		"machines_rebuilt" = SSamas.machines_rebuilt,
 		"units" = unit_report,
 	)), "data/amas_soak.json")
 	rustg_file_write(jointext(report_lines, "\n"), "data/amas_soak.txt")
@@ -259,5 +303,6 @@
 #undef AMAS_POWER_SOAK_SAMPLE
 #undef AMAS_POWER_SOAK_FIRST_GAIN
 #undef AMAS_SOAK_DELAM_AT
+#undef AMAS_SOAK_DELAM_LATEST
 #undef AMAS_SOAK_MINUTES
 #endif
