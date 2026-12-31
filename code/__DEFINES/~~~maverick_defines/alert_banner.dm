@@ -27,8 +27,9 @@
 /// How often the scrolling words move on by one letter
 #define ALERT_BANNER_SCROLL_DELAY (0.12 SECONDS)
 
-/// Where the banner sits: the top right, just under the wanted stars. The icon is ALERT_BANNER_ICON_WIDTH pixels wide.
-#define ALERT_BANNER_SCREEN_LOC "EAST-3,NORTH-1:12"
+/// Where the banner sits: tucked into the top right corner, with the bar's top edge 3 pixels under the wanted stars and
+/// the icon box 1 pixel in from the right edge. The icon is ALERT_BANNER_ICON_WIDTH pixels wide.
+#define ALERT_BANNER_SCREEN_LOC "EAST-3:1,NORTH-1:17"
 /// The width of the banner's icon canvas, in pixels
 #define ALERT_BANNER_ICON_WIDTH 128
 /// The bar's width and height in pixels, and where its bottom edge sits on the canvas
@@ -46,8 +47,10 @@
 
 /// Where a server keeps its own going-loud music. Not committed, so music that cannot be hosted in the repository stays on the server.
 #define ALERT_MUSIC_FOLDER "config/maverick/loud_music/"
-/// How loud going-loud music plays, as a percentage of the player's alert music volume
-#define ALERT_MUSIC_VOLUME 60
+/// How loud going-loud music plays, as a percentage of the player's alert music volume. Matches AMAS_WANTED_MUSIC_VOLUME, so
+/// the swap from wanted music to a banner's music does not jump in level. Both sets of shipped loops are levelled to the
+/// same loudness, and a server's own tracks should be too (see config/maverick/loud_music/README.md).
+#define ALERT_MUSIC_VOLUME 35
 /// How long going-loud music takes to fade out when its banner closes
 #define ALERT_MUSIC_FADE_TIME (2 SECONDS)
 #define ALERT_MUSIC_FADE_STEPS 8

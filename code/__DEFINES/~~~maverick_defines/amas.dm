@@ -373,8 +373,8 @@
 #define AMAS_MUSIC_LOCKON "lockon"
 /// A server's own wanted music goes here, named for its tier (low.ogg, mid_2.ogg, a high/ folder and so on), in place of the shipped loops
 #define AMAS_WANTED_MUSIC_FOLDER "config/maverick/wanted_music/"
-/// How loud the wanted music plays, in percent, before the player's ambience volume setting
-#define AMAS_WANTED_MUSIC_VOLUME 60
+/// How loud the wanted music plays, as a percentage of the player's alert music volume. Matches ALERT_MUSIC_VOLUME.
+#define AMAS_WANTED_MUSIC_VOLUME 35
 /// How long the old tier's music takes to fade out when the tier changes
 #define AMAS_MUSIC_FADE_TIME (0.5 SECONDS)
 /// How many volume steps that fade takes
@@ -807,6 +807,14 @@
 #define AMAS_VOIDWALKER_HIDE_CLEARANCE 4
 /// How far a hurt wild voidwalker looks for somewhere to heal
 #define AMAS_VOIDWALKER_HIDE_RANGE 30
+/// A retreating voidwalker holds still to heal only this many tiles or more from anything that is not space
+#define AMAS_VOIDWALKER_HEAL_CLEARANCE 3
+/// A voidwalker holding still to heal moves on when its health has not gone up for this long
+#define AMAS_VOIDWALKER_HEAL_STALL (15 SECONDS)
+/// How many of its last tiles a retreating voidwalker remembers
+#define AMAS_VOIDWALKER_TRAIL_LENGTH 16
+/// Standing on one of those tiles this many times means the route goes round in circles
+#define AMAS_VOIDWALKER_LOOP_VISITS 3
 /// How many of the closest people a prowling wild voidwalker checks for a window or hull wall to hunt them through
 #define AMAS_VOIDWALKER_GROUND_TRIES 5
 
@@ -1190,6 +1198,16 @@
 #define AMAS_PVE_CHANGELING_ABSORB_TIME (15 SECONDS)
 /// Husk source for a body with no genes drained by the PVE changeling, which Bubber's zombie hook cannot infect
 #define AMAS_PVE_CHANGELING_DRAIN "pve_changeling_drain"
+/// Chemicals the PVE changeling spends to change into a face it has stored
+#define AMAS_PVE_CHANGELING_TRANSFORM_COST 5
+/// Chemicals a DNA extraction sting costs, the same as a player's
+#define AMAS_PVE_CHANGELING_STING_COST 25
+/// Chemicals Reviving Stasis costs, the same as a player's
+#define AMAS_PVE_CHANGELING_STASIS_COST 15
+/// How often the PVE changeling looks at whether to enter or leave Reviving Stasis
+#define AMAS_PVE_CHANGELING_STASIS_INTERVAL (1 SECONDS)
+/// How long a PVE changeling ready to revive waits for a foe standing over it to leave before it gets up anyway
+#define AMAS_PVE_CHANGELING_REVIVE_PATIENCE (30 SECONDS)
 /// How close someone in the dark has to come before the PVE nightmare goes for them
 #define AMAS_PVE_NIGHTMARE_AMBUSH_RANGE 4
 /// How far the PVE nightmare looks for lights to put out
@@ -1208,6 +1226,10 @@
 #define AMAS_PVE_WIREPRIEST_PLANT_COOLDOWN (10 SECONDS)
 /// Same cooldown as the Call Flesh Reinforcements power
 #define AMAS_PVE_WIREPRIEST_CALL_COOLDOWN (2 MINUTES)
+/// A live fleshmind creature this close to a wireweed tile keeps engineers off it. Further off, the cutting goes on and security deals with it.
+#define AMAS_WIREWEED_CREATURE_RANGE 3
+/// What a wireweed tile deep in the growth costs over one at the edge, in tiles of walking, when an engineer picks what to cut
+#define AMAS_WIREWEED_DEEP_COST 6
 
 /// How many times a call an officer could not reach is passed to the next officer
 #define AMAS_RESPOND_HANDOFFS 2

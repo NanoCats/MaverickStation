@@ -2,6 +2,14 @@
 
 Newest entry first. Add one at the end of every task, even a small one.
 
+## 2026-12-31 claude/project-thread-pv1ml4 (PR #196) Snapshot 153, Liquid Latex: carried items and the gag
+Done: From the snapshot 145 boss rush notes. Items exposed with the wearer now show the latex tint on their own sprites (hands, inventory) while carried; it comes off when they leave the wearer and returns when they come back. Worn and held copies on the body were already coated. The gag keeps its line over accents that hook treat_message (bimbo speech, stutter and so on): the gag handler moves itself last before treat_message runs. Only lines spoken that tick, so a typed console announcement is left alone. Same commit on PR #196.
+Checked: New asserts in liquid_latex_equipment and a new liquid_latex_accent test. CI on project/latex-review-ci.
+Not checked: Live round.
+Decisions: Read "items you are carrying" as the items' own sprites, since the worn copies already coat.
+Waiting on: Playtest.
+Next: None.
+
 ## 2026-12-30 bimbo-unified | One Bimbo implementation
 Done: Started from bimbo-finale, which already holds bimbo-quirk (#89), fashion-armor-vest (#138), bimbo-extras (#129) and bimbo-shift-onset. Merged master. Ported what only lived on playtest: the restless mood after ten unmet minutes, the three MOD LustWish accessory modules, the worn ID HUD refresh after an overwrite, role-mapped LustWish Makeover looks (snapshot 74 fix) and capitalization kept through the accent (snapshot 104). Ported one like per line from the last #129 commit. Test file statics dropped, as on playtest.
 Removed as duplicates: the playtest welcome box (finale's LustWish gift box checks the toy prefs), a second Cat Gloves entry, and playtest's copy of the onset sounds (same clips and credits as finale).

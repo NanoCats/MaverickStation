@@ -9,9 +9,12 @@
  * - Units that see wireweed call it in once in a while, and remember the tiles they saw for the engineers.
  * - A unit that sees a processor core calls it in and the AMAS core asks for red alert.
  * - Security shoots fleshmind structures it can see once no creature needs it more: turrets first, then cores.
- * - Engineers cut reported wireweed with wirecutters, as long as no fleshmind creature or turret is close by.
+ * - Engineers cut reported wireweed with any wirecutting tool, a cyborg's cutting jaws or omnitool included, starting
+ *   at the exposed edges and skipping tiles a creature or turret has covered.
+ * - With no suspect to chase, security heads for the Fleshmind's source: a called-in core, or else the deepest wireweed.
  * - A Mechiver turns an AMAS automaton into a fleshmind mob, and an AMAS cyborg into a hiborg (Bubber already does
- *   that one). The unit's AMAS brain lets go of the body, so AMAS counts the unit as lost.
+ *   that one). The old body rides inside the new mob. The unit's brain sits idle until that mob dies and Robotics
+ *   brings the body back. A human the Fleshmind corrupts is the Fleshmind's now, and loses its brain for good.
  */
 
 /// Fleshmind creatures, the Tyrant aside
@@ -39,18 +42,29 @@
 	if(contained_mob == target_mob)
 		SSamas?.monster_struck(src, target_mob, "took")
 
-// An AMAS unit comes out of the Mechiver as one of the Fleshmind's own, and its AMAS brain lets go of it
+// An AMAS unit comes out of the Mechiver as one of the Fleshmind's own
 /mob/living/basic/fleshmind/mechiver/convert_mob(mob/living/mob_to_convert)
 	var/datum/amas_brain/brain = SSamas?.brain_of(mob_to_convert)
 	if(brain)
 		brain.log_activity("Taken by the Fleshmind.")
 		log_game("AMAS: [mob_to_convert.real_name] was converted by the Fleshmind at [AREACOORD(src)].")
-		qdel(brain)
+		// An automaton or cyborg rides inside its new fleshmind body and can come back. A corrupted human cannot.
+		if(!is_amas_automaton(mob_to_convert) && !iscyborg(mob_to_convert))
+			qdel(brain)
 	if(!is_amas_automaton(mob_to_convert))
 		return ..()
 	ai_controller.clear_blackboard_key(BB_MECHIVER_CONTAINED_MOB)
 	log_combat(mob_to_convert, src, "converted", "Merchiver Convert", "[mob_to_convert] has been converted to the fleshmind.")
 	create_mob(/mob/living/basic/fleshmind/himan, mob_to_convert)
+
+/**
+ * A unit's body held inside a fleshmind mob, or corrupted by the Fleshmind, never works for the crew. Once the mob dies,
+ * the body drops out, Robotics repairs it like any destroyed unit, and the same brain picks up where it left off.
+ */
+/datum/amas_brain/can_work()
+	if(istype(body.loc, /mob/living/basic/fleshmind) || body.GetComponent(/datum/component/human_corruption))
+		return FALSE
+	return ..()
 
 // Wireweed tiles counted the same way as space vines, so units only look for them while there are some
 /datum/controller/subsystem/amas
@@ -86,6 +100,26 @@
 	for(var/obj/structure/fleshmind/structure/turret/turret in range(range, spot))
 		return turret
 	return null
+
+/**
+ * What keeps an engineer off a wireweed tile: a live creature right next to it, or a turret that can see it.
+ * Creatures further off are security's job and get called in, so the cutting goes on around them.
+ */
+/proc/amas_wireweed_guard(obj/structure/fleshmind/wireweed/weed)
+	for(var/mob/living/basic/fleshmind/creature in range(AMAS_WIREWEED_CREATURE_RANGE, weed))
+		if(creature.stat != DEAD)
+			return creature
+	for(var/obj/structure/fleshmind/structure/turret/turret in view(DEFAULT_VIEW_RANGE, weed))
+		return turret
+	return null
+
+/// Whether a wireweed tile is at the edge of the growth, next to open floor without wireweed. Cutting from the edge keeps engineers off the deep weed.
+/proc/amas_wireweed_edge(obj/structure/fleshmind/wireweed/weed)
+	var/turf/here = get_turf(weed)
+	for(var/turf/open/next in get_adjacent_open_turfs(here))
+		if(!(locate(/obj/structure/fleshmind/wireweed) in next))
+			return TRUE
+	return FALSE
 
 /datum/amas_brain
 	/// When we next look around for wireweed
@@ -148,25 +182,60 @@
 	types.Insert(after ? after + 1 : 1, /datum/amas_task/cut_wireweed)
 	return types
 
-/// Cuts a tile of wireweed with wirecutters. Takes as long as it takes a player.
+/// Cuts a tile of wireweed with a wirecutting tool. Takes as long as it takes a player.
 /datum/amas_task/cut_wireweed
 	name = "Cutting wireweed"
 	work_time = WIREWEED_WIRECUTTER_KILL_TIME
 
 /datum/amas_task/cut_wireweed/get_candidates()
-	if(!length(SSamas.wireweed_reports) || !brain.has_wirecutters())
+	if(!length(SSamas.wireweed_reports) || isnull(brain.wirecutting_tool()))
 		return list()
 	return SSamas.wireweed_reports
 
 /datum/amas_task/cut_wireweed/needs_job(obj/structure/fleshmind/wireweed/weed)
-	return !QDELETED(weed) && isturf(weed.loc) && isnull(amas_fleshmind_guard_near(weed))
+	return !QDELETED(weed) && isturf(weed.loc) && isnull(amas_wireweed_guard(weed))
+
+/// Edges first: a tile deep in the growth costs as much as one a few steps further at the edge
+/datum/amas_task/cut_wireweed/candidate_cost(atom/candidate)
+	return ..() + (amas_wireweed_edge(candidate) ? 0 : AMAS_WIREWEED_DEEP_COST)
+
+/datum/amas_task/cut_wireweed/pick_target()
+	. = ..()
+	if(. || !length(SSamas.wireweed_reports) || world.time < brain.next_wireweed_skip_log)
+		return
+	brain.next_wireweed_skip_log = world.time + 1 MINUTES
+	brain.log_activity(wireweed_skip_report())
+
+/// Why no reported tile could be cut, by reason, for the unit's log
+/datum/amas_task/cut_wireweed/proc/wireweed_skip_report()
+	if(isnull(brain.wirecutting_tool()))
+		return "Can't cut wireweed: no wirecutting tool. [length(SSamas.wireweed_reports)] tiles reported."
+	var/list/counts = list("guarded" = 0, "danger" = 0, "unreachable" = 0, "elsewhere" = 0, "taken" = 0)
+	var/list/claimed = SSamas.claimed_targets(type, brain)
+	for(var/obj/structure/fleshmind/wireweed/weed as anything in SSamas.wireweed_reports)
+		if(QDELETED(weed) || weed.z != brain.body.z)
+			counts["elsewhere"]++
+		else if(claimed[weed])
+			counts["taken"]++
+		else if(amas_wireweed_guard(weed))
+			counts["guarded"]++
+		else if(brain.in_danger_zone(weed))
+			counts["danger"]++
+		else if(!brain.is_reachable(weed))
+			counts["unreachable"]++
+	var/list/parts = list()
+	for(var/reason in counts)
+		if(counts[reason])
+			parts += "[counts[reason]] [reason]"
+	return "Can't cut any of [length(SSamas.wireweed_reports)] reported wireweed tiles: [english_list(parts, nothing_text = "no reason found")]."
 
 /datum/amas_task/cut_wireweed/start_job(mob/living/worker)
-	if(brain.hold_tool(/obj/item/wirecutters))
+	if(brain.hold_wirecutting_tool())
 		worker.visible_message(span_notice("[worker] starts cutting through [target]."))
 
 /datum/amas_task/cut_wireweed/do_job(mob/living/worker)
-	if(QDELETED(target) || !(locate(/obj/item/wirecutters) in worker.held_items))
+	var/obj/item/tool = brain.wirecutting_tool()
+	if(QDELETED(target) || !(tool in worker.held_items) || tool.tool_behaviour != TOOL_WIRECUTTER)
 		return
 	playsound(target, 'sound/items/tools/wirecutter.ogg', 50, TRUE)
 	brain.log_activity("Cut wireweed in [get_area_name(target, TRUE)].")
@@ -175,12 +244,59 @@
 /datum/amas_task/cut_wireweed/describe()
 	return "cutting wireweed in [target ? get_area_name(target, TRUE) : "nowhere"]"
 
-/// Whether we carry wirecutters
-/datum/amas_brain/proc/has_wirecutters()
-	if(iscyborg(body))
-		var/mob/living/silicon/robot/unit = body
-		return !isnull(locate(/obj/item/wirecutters) in unit.model?.modules)
-	return !isnull(locate(/obj/item/wirecutters) in body.get_all_contents())
+/datum/amas_brain
+	/// When we may next log why no wireweed could be cut
+	var/next_wireweed_skip_log = 0
+
+/**
+ * Something we carry that cuts wire, or can be set to. A cyborg's cutting jaws and engineering omnitool count,
+ * since both switch to cutters. Engineering cyborgs carry no plain wirecutters at all.
+ */
+/datum/amas_brain/proc/wirecutting_tool()
+	return amas_wirecutting_tool(body)
+
+/// A body's wirecutting tool, or null. See wirecutting_tool().
+/proc/amas_wirecutting_tool(mob/living/body)
+	var/list/kit = iscyborg(body) ? body.model_modules() : body.get_all_contents()
+	for(var/obj/item/thing in kit)
+		if(thing.tool_behaviour == TOOL_WIRECUTTER || istype(thing, /obj/item/crowbar/cyborg/power))
+			return thing
+		if(istype(thing, /obj/item/borg/cyborg_omnitool))
+			var/obj/item/borg/cyborg_omnitool/omnitool = thing
+			for(var/option in omnitool.omni_toolkit)
+				if(ispath(option, /obj/item/wirecutters))
+					return thing
+	return null
+
+/// Takes the wirecutting tool in hand and sets it to cut. Returns TRUE if it is in hand and cutting.
+/datum/amas_brain/proc/hold_wirecutting_tool()
+	var/obj/item/tool = wirecutting_tool()
+	if(isnull(tool))
+		return FALSE
+	if(!(tool in body.held_items))
+		if(iscyborg(body))
+			if(!amas_hold_module(body, tool))
+				return FALSE
+		else if(!free_a_hand() || !body.put_in_hands(tool))
+			return FALSE
+	if(tool.tool_behaviour == TOOL_WIRECUTTER)
+		return TRUE
+	if(istype(tool, /obj/item/crowbar/cyborg/power))
+		tool.attack_self(body)
+	else if(istype(tool, /obj/item/borg/cyborg_omnitool))
+		var/obj/item/borg/cyborg_omnitool/omnitool = tool
+		for(var/obj/item/option as anything in omnitool.omni_toolkit)
+			if(ispath(option, /obj/item/wirecutters))
+				omnitool.set_internal_tool(option)
+				break
+	return tool.tool_behaviour == TOOL_WIRECUTTER
+
+/// A cyborg's modules, or nothing for any other body
+/mob/living/proc/model_modules()
+	return list()
+
+/mob/living/silicon/robot/model_modules()
+	return model?.modules || list()
 
 // Security shoots the Fleshmind's machines once no creature needs it more
 /datum/amas_brain/security/check_wildlife(mob/living/close_menace)
@@ -294,6 +410,60 @@ GLOBAL_LIST_INIT(amas_fleshmind_target_order, list(
 
 /datum/amas_task/destroy_fleshmind_structure/describe()
 	return "destroying [target] in [target ? get_area_name(target, TRUE) : "nowhere"]"
+
+// With no suspect left to search for, security goes after the Fleshmind's source
+/datum/amas_brain/security/New(mob/living/new_body, atom/new_home, datum/amas_watchdog/new_assignment, datum/job/new_job)
+	task_types = amas_add_fleshmind_sweep(task_types)
+	return ..()
+
+/// A copy of a task list with the Fleshmind hunt right after searching for suspects. A list with no search is left as it is.
+/proc/amas_add_fleshmind_sweep(list/task_types)
+	var/list/types = task_types.Copy()
+	var/after = types.Find(/datum/amas_task/search)
+	if(after)
+		types.Insert(after + 1, /datum/amas_task/sweep_fleshmind)
+	return types
+
+/**
+ * Walks toward the Fleshmind's source so the machines there come into view: a processor core someone called in, or
+ * failing that the reported wireweed deepest in the growth, which is where it grew from. Once a core, turret or
+ * assembler is in sight, shooting it takes over. Creatures met on the way get culled as usual.
+ */
+/datum/amas_task/sweep_fleshmind
+	name = "Hunting the Fleshmind"
+	shared_target = TRUE
+
+/datum/amas_task/sweep_fleshmind/get_candidates()
+	if(!amas_fleshmind_active())
+		return list()
+	var/list/cores = list()
+	for(var/obj/structure/fleshmind/structure/core/core as anything in GLOB.fleshmind_cores)
+		if(SSamas.fleshmind_cores_called[REF(core)])
+			cores += core
+	return length(cores) ? cores : SSamas.wireweed_reports
+
+/datum/amas_task/sweep_fleshmind/needs_job(atom/candidate)
+	return !QDELETED(candidate) && isturf(candidate.loc) && brain.skip_until[REF(candidate)] <= world.time
+
+/// A called-in core by distance. Wireweed by how close it is to the core it grew from, so we walk into the growth.
+/datum/amas_task/sweep_fleshmind/candidate_cost(atom/candidate)
+	var/obj/structure/fleshmind/wireweed/weed = candidate
+	if(!istype(weed))
+		return ..()
+	var/depth = INFINITY
+	for(var/obj/structure/fleshmind/structure/core/core as anything in weed.our_controller?.cores)
+		if(core.z == weed.z)
+			depth = min(depth, get_dist(weed, core))
+	return depth == INFINITY ? ..() + AMAS_WIREWEED_DEEP_COST : depth
+
+/// Standing at the spot is the job: what we see from here takes over. Wireweed we reached is left alone for a while.
+/datum/amas_task/sweep_fleshmind/do_job(mob/living/worker)
+	if(!istype(target, /obj/structure/fleshmind/structure/core))
+		brain.skip_until[REF(target)] = world.time + 2 MINUTES
+	brain.log_activity("Swept into the Fleshmind in [get_area_name(target, TRUE)].")
+
+/datum/amas_task/sweep_fleshmind/describe()
+	return "hunting the Fleshmind in [target ? get_area_name(target, TRUE) : "nowhere"]"
 
 /// A Wirepriest in its robes: the Fleshmind's own, and a fight on sight
 /datum/amas_threat/wire_priest
