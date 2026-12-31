@@ -29,7 +29,7 @@
 
 /// Where the banner sits: tucked into the top right corner, with the bar's top edge 3 pixels under the wanted stars and
 /// the icon box 1 pixel in from the right edge. The icon is ALERT_BANNER_ICON_WIDTH pixels wide.
-#define ALERT_BANNER_SCREEN_LOC "EAST-3:1,NORTH-1:17"
+#define ALERT_BANNER_SCREEN_LOC "EAST-3,NORTH-1:17"
 /// The width of the banner's icon canvas, in pixels
 #define ALERT_BANNER_ICON_WIDTH 128
 /// The bar's width and height in pixels, and where its bottom edge sits on the canvas

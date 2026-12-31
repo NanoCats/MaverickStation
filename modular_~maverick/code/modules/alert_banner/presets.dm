@@ -16,7 +16,7 @@
 	var/static/list/presets = list(
 		// Antagonists going loud
 		"wizard" = list("text" = "WIZARD FEDERATION ASSAULT IN PROGRESS", "kind" = ALERT_BANNER_ASSAULT, "icon" = "wizard", "music" = "wizard", "colours" = list("text" = "#d8b8ff", "bar" = "#1c3a9c")),
-		"changeling" = list("text" = "CHANGELING ASSAULT IN PROGRESS", "kind" = ALERT_BANNER_ASSAULT, "icon" = "skull", "music" = "changeling", "colours" = list("text" = "#f0d29a", "bar" = "#3a2a14")),
+		"changeling" = list("text" = "CHANGELING ASSAULT IN PROGRESS", "kind" = ALERT_BANNER_ASSAULT, "icon" = "biohazard", "music" = "changeling", "colours" = list("text" = "#f0d29a", "bar" = "#3a2a14")),
 		"lone_op" = list("text" = "SYNDICATE ASSAULT IN PROGRESS", "kind" = ALERT_BANNER_ASSAULT, "icon" = "warning", "music" = "lone_op", "colours" = list("text" = "#ff3d3d", "bar" = "#161616")),
 		"nightmare" = list("text" = "NIGHTMARE ATTACK IN PROGRESS", "kind" = ALERT_BANNER_ASSAULT, "icon" = "eye", "music" = "nightmare", "colours" = list("text" = "#e2e2ea", "bar" = "#0c0c12")),
 		"voidwalker" = list("text" = "VOID BREACH IN PROGRESS", "kind" = ALERT_BANNER_ASSAULT, "icon" = "void", "music" = "voidwalker", "colours" = list("text" = "#bff6ff", "bar" = "#0a1230")),
