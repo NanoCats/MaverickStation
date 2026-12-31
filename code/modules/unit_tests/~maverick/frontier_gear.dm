@@ -82,6 +82,7 @@
 		var/obj/item/disk/design_disk/frontier/disk = allocate(disk_type)
 		TEST_ASSERT(length(disk.blueprints), "[disk_type] has no designs.")
 		TEST_ASSERT(icon_exists(disk.icon, disk.icon_state), "[disk_type] has no [disk.icon_state] sprite.")
+		TEST_ASSERT_NULL(disk.sticker_icon_state, "[disk_type] asks for a floppy sticker its icon does not have.")
 		TEST_ASSERT(!(/datum/design/heat_pump in disk.blueprints), "[disk_type] carries the heat pump.")
 		for(var/design_path in disk.blueprints)
 			var/datum/design/design = SSresearch.techweb_designs[design_path]

@@ -7,6 +7,11 @@
 	desc = "An orange Akh Frontier design disk. Upload it at an R&D console to add its colony designs to the department lathes."
 	icon = 'modular_~maverick/icons/obj/devices/frontier_disk.dmi'
 	icon_state = "frontier_disk"
+	sticker_icon_state = null
+
+// The orange disk has its own label, so the floppy colour skins and stickers do not apply.
+/obj/item/disk/design_disk/frontier/setup_reskins()
+	return
 
 /obj/item/disk/design_disk/frontier/construction
 	name = "frontier construction design disk"
@@ -49,6 +54,10 @@
 /obj/item/disk/design_disk/frontier_tools_disk
 	icon = 'modular_~maverick/icons/obj/devices/frontier_disk.dmi'
 	icon_state = "frontier_disk"
+	sticker_icon_state = null
+
+/obj/item/disk/design_disk/frontier_tools_disk/setup_reskins()
+	return
 
 // These designs were RCF only. A protolathe build type lets a department lathe print them
 // once a disk puts them in the station's research. They stay off the lathes until then.
