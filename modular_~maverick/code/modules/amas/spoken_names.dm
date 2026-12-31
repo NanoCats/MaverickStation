@@ -15,7 +15,8 @@
 		name = thing
 	else if(ismob(thing))
 		var/mob/target = thing
-		name = target.real_name || target.name
+		// The name people see, which is the one a pen or a disguise changes
+		name = target.name || target.real_name
 		own_name = amas_has_own_name(target)
 	else if(isatom(thing))
 		var/atom/target = thing
