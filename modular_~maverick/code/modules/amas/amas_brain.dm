@@ -556,6 +556,9 @@
 		return
 
 	stop_moving()
+	// Someone right next to us can still step away: watch for it. See chase.dm.
+	if(isliving(current_task.target))
+		watch_quarry(current_task.target)
 	if(current_task.target != body.loc)
 		body.face_atom(current_task.target)
 	if(current_task.tool_type)
@@ -886,6 +889,9 @@
 	// Stepped aside to let another unit by
 	if(world.time < hold_until || (waiting_door && waiting_target?.resolve() == target))
 		return
+	// Someone on the move: watch their steps, so our route does not go stale behind them. See chase.dm.
+	if(isliving(target))
+		watch_quarry(target)
 	if(move_loop && (move_loop.target == target || path_for == target))
 		check_stuck(target)
 		return

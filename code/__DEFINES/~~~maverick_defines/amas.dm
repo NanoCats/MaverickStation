@@ -461,6 +461,8 @@
 #define AMAS_SKILL_EASY_TARGET_FACTOR 3
 /// How much better than average the Justice Enforcer Team rolls, as a fraction of the whole range. Still capped at the best.
 #define AMAS_SKILL_ENFORCER_BIAS 0.25
+/// How much better than average an NPC antagonist rolls. People who take antagonist roles tend to be the stronger players.
+#define AMAS_SKILL_NPC_ANTAG_BIAS 0.1
 /// Combat telemetry: a summary of everyone's numbers goes into the log this often
 #define AMAS_TELEMETRY_SUMMARY_TIME (5 MINUTES)
 /// Combat telemetry ignores a "reaction" longer than this. Past it, the person chose to wait.
@@ -1181,6 +1183,8 @@
 #define AMAS_PVE_SCAN_INTERVAL (1 SECONDS)
 /// How long a PVE antagonist keeps hunting a foe it lost sight of
 #define AMAS_PVE_LOSE_TRACK_TIME (20 SECONDS)
+/// Past this many tiles, a PVE antagonist with a ranged attack keeps closing in while it shoots, instead of standing still
+#define AMAS_PVE_STANDOFF_RANGE 4
 /// How long the PVE lone operative takes at the terminal to arm it
 #define AMAS_PVE_NUKE_ARM_TIME (8 SECONDS)
 /// How long an AMAS officer takes at the terminal to disarm it
