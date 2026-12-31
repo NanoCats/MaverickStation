@@ -444,11 +444,11 @@
 		var/datum/weakref/member_ref = WEAKREF(member)
 		if(!(member_ref in disembarked) && !is_aboard(member) && isturf(member.loc))
 			disembarked += member_ref
-			var/datum/amas_brain/member_brain = SSamas.brain_of(member)
-			member_brain?.log_activity("Off the strike shuttle.")
+			var/datum/amas_brain/security/enforcer/enforcer = SSamas.brain_of(member)
+			if(enforcer)
+				enforcer.log_activity("Off the strike shuttle.")
 			// The search clock starts once the team sets foot on the station, not when it unstraps. Boss Rush 145: the clock
 			// ran out while a MaxTac team was still shut in on its shuttle.
-			var/datum/amas_brain/security/enforcer/enforcer = member_brain
 			var/datum/amas_wanted/entry = istype(enforcer) ? enforcer.get_target_entry() : null
 			if(entry)
 				entry.team_since = world.time
