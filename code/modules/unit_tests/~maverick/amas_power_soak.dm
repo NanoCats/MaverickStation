@@ -19,6 +19,8 @@
 /// When the supermatter blows, in minutes into the soak
 #define AMAS_SOAK_DELAM_AT 12
 #endif
+/// The latest minute the soak waits for a running engine before it blows whatever is there
+#define AMAS_SOAK_DELAM_LATEST 30
 /// How often the soak writes a line about the station's power
 #define AMAS_POWER_SOAK_SAMPLE (150 SECONDS)
 /// How long after the blast engineers have to add some generation before the soak fails
@@ -127,13 +129,15 @@
 	while(world.time < ends)
 		sleep(5 SECONDS)
 		var/elapsed = world.time - started
-		if(!delamed_at && world.time >= delam_at)
-			var/obj/machinery/power/supermatter_crystal/crystal = GLOB.main_supermatter_engine
-			if(QDELETED(crystal))
-				for(var/obj/machinery/power/supermatter_crystal/candidate as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/supermatter_crystal))
-					if(is_station_level(candidate.z))
-						crystal = candidate
-						break
+		// Blow the engine once it is running, from the set minute on, so the soak tests losing a working engine; give up
+		// waiting at the latest minute and blow whatever is there
+		var/obj/machinery/power/supermatter_crystal/crystal = GLOB.main_supermatter_engine
+		if(!delamed_at && world.time >= delam_at && QDELETED(crystal))
+			for(var/obj/machinery/power/supermatter_crystal/candidate as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/supermatter_crystal))
+				if(is_station_level(candidate.z))
+					crystal = candidate
+					break
+		if(!delamed_at && world.time >= delam_at && ((!QDELETED(crystal) && crystal.internal_energy > 0) || world.time >= started + AMAS_SOAK_DELAM_LATEST MINUTES))
 			at_delam = new
 			peak_capacity = at_delam.capacity
 			delamed_at = elapsed
@@ -259,5 +263,6 @@
 #undef AMAS_POWER_SOAK_SAMPLE
 #undef AMAS_POWER_SOAK_FIRST_GAIN
 #undef AMAS_SOAK_DELAM_AT
+#undef AMAS_SOAK_DELAM_LATEST
 #undef AMAS_SOAK_MINUTES
 #endif
