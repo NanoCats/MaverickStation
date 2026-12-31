@@ -480,6 +480,21 @@
 	"hazard_unresolved_borg" = list(
 		"No contact with %what% in %place%. Report remains open.",
 	),
+	// Said by the fleshmind mob holding a unit the Fleshmind took. Still the unit's voice, still trying to help.
+	"fleshmind_taken" = list(
+		"Everything's fine in %place%.", "Come closer. I need a hand.", "It's warm in here.", "Shift's going great.",
+		"Don't cut it. It's part of the station now.", "I can't feel my hands. That's okay.", "Please hold.",
+		"We're all on the same team now.",
+	),
+	"fleshmind_taken_borg" = list(
+		"All systems nominal.", "Diagnostic complete. No faults found.", "Unit status: improved.", "Integrating.",
+		"Please remain where you are.", "Assistance not required. Assistance not required.",
+	),
+	// What a taken unit's status light and task read. Shown in the same cheerful green as real work.
+	"fleshmind_status" = list(
+		"Killing enemies", "Spreading the wireweed", "Welcoming new crew", "Growing the station", "Protecting the core",
+		"Recycling the crew", "Clearing the hallways",
+	),
 )
 
 /// Out of a hundred, how many human-shaped bodies swear when things get hairy

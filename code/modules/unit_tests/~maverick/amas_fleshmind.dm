@@ -30,8 +30,16 @@
 	var/mob/living/basic/fleshmind/slicer/holder = allocate(/mob/living/basic/fleshmind/slicer, near)
 	janitor_body.forceMove(holder)
 	TEST_ASSERT(!janitor.can_work(), "A unit inside a fleshmind creature still works for the crew.")
+	janitor.set_doing("Mopping")
+	TEST_ASSERT(janitor.doing_text in GLOB.amas.lines["fleshmind_status"], "A unit the Fleshmind holds shows its normal status.")
+	janitor.refresh_status()
+	TEST_ASSERT_EQUAL(janitor.status_state, AMAS_STATUS_WORKING, "A unit the Fleshmind holds does not read as working.")
+	TEST_ASSERT_NOTNULL(LAZYACCESS(holder.hud_list, AMAS_STATUS_HUD), "The fleshmind creature holding a unit shows no status light.")
 	janitor_body.forceMove(run_loc_floor_bottom_left)
 	qdel(holder)
+	TEST_ASSERT(!janitor.taken_by_fleshmind(), "A unit out of the fleshmind creature still counts as taken.")
+	janitor.refresh_status()
+	TEST_ASSERT_NULL(janitor.fleshmind_status, "A freed unit still shows the Fleshmind's status.")
 	qdel(janitor)
 
 	// An NPC Wirepriest stands next to the same wireweed and reports nothing: it never calls in its own Fleshmind

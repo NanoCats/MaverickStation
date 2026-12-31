@@ -1143,6 +1143,9 @@
 #define AMAS_WIREWEED_CREATURE_RANGE 3
 /// What a wireweed tile deep in the growth costs over one at the edge, in tiles of walking, when an engineer picks what to cut
 #define AMAS_WIREWEED_DEEP_COST 6
+/// How long the fleshmind mob holding an AMAS unit waits between the unit's lines, at least and at most
+#define AMAS_FLESHMIND_LINE_GAP_MIN (40 SECONDS)
+#define AMAS_FLESHMIND_LINE_GAP_MAX (90 SECONDS)
 
 /// How many times a call an officer could not reach is passed to the next officer
 #define AMAS_RESPOND_HANDOFFS 2
