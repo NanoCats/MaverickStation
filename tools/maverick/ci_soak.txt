@@ -4,5 +4,5 @@
 # MINUTES: how long each soak round runs.
 # EXTRA: defines that pick the soak, like -DAMAS_SOAK_POWER or -DAMAS_SOAK_BOMBS. Empty runs the plain soak.
 MAPS="moonstation metastation deltastation icebox"
-MINUTES=60
+MINUTES=90
 EXTRA="-DAMAS_SOAK_POWER"
