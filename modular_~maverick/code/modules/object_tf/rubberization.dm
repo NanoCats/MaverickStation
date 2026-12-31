@@ -66,9 +66,8 @@ GAME_VERB_PROC_DESC(/mob/living, remove_liquid_latex, "OOC Safe Word (Liquid Lat
 	var/list/original_sizes = list()
 	var/list/applied_sizes = list()
 	COOLDOWN_DECLARE(muffled_sound)
-	/// The gagged line picked this tick, kept so accents in treat_message can't add to it.
-	var/muffled_line
-	var/muffled_time
+	/// The gagged line and the tick it was spoken, kept so accents in treat_message can't add to it.
+	var/list/muffled_line
 	var/static/list/body_layers = list(BODYPARTS_LAYER, BODY_LAYER, HAIR_LAYER, EYES_LAYER, NIPPLES_LAYER, PENIS_LAYER, VAGINA_LAYER, ANUS_LAYER)
 	var/static/list/gear_layers = list(UNIFORM_LAYER, SUIT_LAYER, HEAD_LAYER, FACEMASK_LAYER, BACK_LAYER, NECK_LAYER, SUIT_STORE_LAYER, BELT_LAYER, GLASSES_LAYER, EARS_LAYER, SHOES_LAYER, GLOVES_LAYER, ID_LAYER, HANDS_LAYER)
 
@@ -270,9 +269,9 @@ GAME_VERB_PROC_DESC(/mob/living, remove_liquid_latex, "OOC Safe Word (Liquid Lat
 /// Replace speech through the same signal as a ball gag, including radio speech.
 /datum/component/rubberization/proc/muffle(mob/living/wearer, list/speech_args)
 	SIGNAL_HANDLER
-	muffled_line = prob(5) ? pick("Mhgm...", "Hmmmp!...", "GMmmhp!") : pick("Mmmph...", "Hmmphh", "Mmmfhg", "Gmmmh...")
-	muffled_time = world.time
-	speech_args[SPEECH_MESSAGE] = muffled_line
+	var/line = prob(5) ? pick("Mhgm...", "Hmmmp!...", "GMmmhp!") : pick("Mmmph...", "Hmmphh", "Mmmfhg", "Gmmmh...")
+	muffled_line = list(line, world.time)
+	speech_args[SPEECH_MESSAGE] = line
 	// treat_message runs next. Re-register so this handler runs after any accent added since the gag set in.
 	UnregisterSignal(wearer, COMSIG_LIVING_TREAT_MESSAGE)
 	RegisterSignal(wearer, COMSIG_LIVING_TREAT_MESSAGE, PROC_REF(keep_muffled))
@@ -289,10 +288,10 @@ GAME_VERB_PROC_DESC(/mob/living, remove_liquid_latex, "OOC Safe Word (Liquid Lat
 /// Only lines spoken this tick: a console announcement typed by hand stays as typed.
 /datum/component/rubberization/proc/keep_muffled(mob/living/wearer, list/message_data)
 	SIGNAL_HANDLER
-	if(!muffled_line || muffled_time != world.time)
+	if(!muffled_line || muffled_line[2] != world.time)
 		return
-	message_data[TREAT_MESSAGE_ARG] = muffled_line
-	message_data[TREAT_TTS_MESSAGE_ARG] = muffled_line
+	message_data[TREAT_MESSAGE_ARG] = muffled_line[1]
+	message_data[TREAT_TTS_MESSAGE_ARG] = muffled_line[1]
 	muffled_line = null
 
 /// Replace normal footfalls only during the sealed phase. Keep stealth and movement rules.
