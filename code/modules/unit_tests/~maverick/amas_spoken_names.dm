@@ -26,3 +26,17 @@
 	var/datum/amas_hazard_report/report = new(carp, get_turf(carp), person)
 	TEST_ASSERT_EQUAL(report.what, "the [carp.name]", "A hazard report does not name its creature with \"the\".")
 	qdel(report)
+	// Rooms get "the" where English wants it
+	TEST_ASSERT_EQUAL(amas_spoken_place("Science Break Room"), "the Science Break Room", "A room did not get \"the\".")
+	TEST_ASSERT_EQUAL(amas_spoken_place("Bar"), "the Bar", "The bar did not get \"the\".")
+	TEST_ASSERT_EQUAL(amas_spoken_place("Captain's Quarters"), "the Captain's Quarters", "Someone's room did not get \"the\".")
+	TEST_ASSERT_EQUAL(amas_spoken_place("Medbay"), "Medbay", "A department name got \"the\".")
+	TEST_ASSERT_EQUAL(amas_spoken_place("Space"), "Space", "Space got \"the\".")
+	TEST_ASSERT_EQUAL(amas_spoken_place("Lavaland"), "Lavaland", "Lavaland got \"the\".")
+	TEST_ASSERT_EQUAL(amas_spoken_place("Port Maintenance"), "Port Maintenance", "Maintenance got \"the\".")
+	TEST_ASSERT_EQUAL(amas_spoken_place("Escape Shuttle (Docked)"), "the Escape Shuttle (Docked)", "A room with a tag after its noun did not get \"the\".")
+	TEST_ASSERT_EQUAL(amas_spoken_place("The Bar"), "the Bar", "A room that already has \"the\" got a second one.")
+	TEST_ASSERT_EQUAL(amas_spoken_place("Bar", capital = TRUE), "The Bar", "A room at the start of a sentence does not start with a capital.")
+	// Filled in lines capitalize what starts a sentence
+	TEST_ASSERT_EQUAL(amas_fill_line("%place% is clear. %what% is down.", list("%place%" = "Bar", "%what%" = "the carp")), "The Bar is clear. The carp is down.", "A filled line did not capitalize the start of its sentences.")
+	TEST_ASSERT_EQUAL(amas_fill_line("Heading to %place%. I'll take care of %what%.", list("%place%" = "Science Break Room", "%what%" = "the killer tomato")), "Heading to the Science Break Room. I'll take care of the killer tomato.", "A filled line did not read right.")

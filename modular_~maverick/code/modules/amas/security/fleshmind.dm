@@ -114,7 +114,7 @@
 			continue
 		if(!length(SSamas.wireweed_reports) && world.time >= SSamas.next_wireweed_alert)
 			SSamas.next_wireweed_alert = world.time + 1 MINUTES
-			SSamas.dispatch_radio(body, "Wireweed in [get_area_name(thing, TRUE)]. Requesting engineering.", null)
+			SSamas.dispatch_radio(body, "Wireweed in [amas_spoken_place(thing)]. Requesting engineering.", null)
 			log_activity("Called in wireweed.")
 		if(length(SSamas.wireweed_reports) >= 128)
 			break
@@ -130,7 +130,7 @@
 	fleshmind_cores_called[key] = TRUE
 	var/place = get_area_name(core, TRUE)
 	var/channel = istype(witness, /datum/amas_brain/security) ? RADIO_CHANNEL_SECURITY : null
-	dispatch_radio(witness.body, "FLESHMIND CORE in [place]!", channel)
+	dispatch_radio(witness.body, "FLESHMIND CORE in [amas_spoken_place(place)]!", channel)
 	witness.log_activity("Called in a fleshmind core.")
 	log_game("AMAS: [witness.body.real_name] called in a fleshmind core at [AREACOORD(core)].")
 	request_alert(SEC_LEVEL_RED, "fleshmind core sighted at [AREACOORD(core)]")

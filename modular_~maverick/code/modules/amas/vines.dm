@@ -342,7 +342,7 @@
 	SSamas.vine_alert_called = AMAS_VINES_REPORTED
 	SSamas.next_vine_alert = world.time + 1 MINUTES
 	var/dangers = amas_vine_dangers(growth)
-	SSamas.dispatch_radio(body, "Space vines in [place][dangers ? ", [dangers]" : ""]. Requesting vine control.", null)
+	SSamas.dispatch_radio(body, "Space vines in [amas_spoken_place(place)][dangers ? ", [dangers]" : ""]. Requesting vine control.", null)
 	log_activity("Called in space vines at [place][dangers ? " ([dangers])" : ""].")
 
 /// Notes vines and flower buds on these turfs. Returns the first one nobody had reported yet.
