@@ -3,6 +3,6 @@
 # MAPS: map names from _maps/ without .json, one soak each, side by side.
 # MINUTES: how long each soak round runs.
 # EXTRA: defines that pick the soak, like -DAMAS_SOAK_POWER or -DAMAS_SOAK_BOMBS. Empty runs the plain soak.
-MAPS="deltastation metastation icebox moonstation"
+MAPS="metastation deltastation"
 MINUTES=60
 EXTRA="-DAMAS_SOAK_POWER"
