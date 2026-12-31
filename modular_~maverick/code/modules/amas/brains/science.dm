@@ -520,7 +520,10 @@
 /// Optional fieldwork should not call for an escort into restricted rooms.
 /datum/amas_brain/proc/science_field_access(obj/machinery/machine)
 	var/area/room = get_area(machine)
-	return !istype(room, /area/station/maintenance) && (!ishuman(body) || room == get_area(body) || may_enter_area(room))
+	// The recycler sits in the waste disposal room, and it is upgraded before the janitors switch its belt on
+	if(istype(room, /area/station/maintenance) && !istype(machine, /obj/machinery/recycler))
+		return FALSE
+	return !ishuman(body) || room == get_area(body) || may_enter_area(room)
 
 /datum/amas_task/scan_machine/needs_job(obj/machinery/machine)
 	if(QDELETED(machine) || machine.occupant || (machine.machine_stat & BROKEN) || !brain.science_field_access(machine) || QDELETED(handler) || !handler.can_select_experiment(study))

@@ -607,8 +607,58 @@
 #define AMAS_HOLD_RECHECK_TIME (10 SECONDS)
 /// The air pressure a room needs before a unit clears its fire alarm
 #define AMAS_HULL_SAFE_PRESSURE (ONE_ATMOSPHERE * 0.8)
-/// Hull fault: plating where the blueprints had a tiled floor. Refit work, done once the room holds air.
+/// Hull fault: plating where the blueprints had a tiled floor. Refit work, done once the room is sealed.
 #define AMAS_HULL_TILE "tile"
+/// How long a janitor leaves a room alone after it could not reach a mess there
+#define AMAS_JANITOR_ROOM_BREAK (5 MINUTES)
+/// Below this many sheets of a material in the ore silo, engineers bring the station's spare stacks of it to the silo
+#define AMAS_SILO_LOW_SHEETS 20
+/// How far an engineer looks for more stock to carry before it takes its load to the silo
+#define AMAS_STOCK_NEAR 7
+/// How many vents a pipe net needs to count as the station's air supply
+#define AMAS_DISTRO_MIN_VENTS 20
+/// Pressure in kPa that marks a pipe as coming straight from a full tank
+#define AMAS_DISTRO_TANK_PRESSURE 1000
+/// What an atmos tech sets the station's air supply pump to: enough to fill the vents, not so much that the pipes hold the whole air tank
+#define AMAS_DISTRO_PRESSURE (ONE_ATMOSPHERE * 3)
+/// Below this pressure a sealed room with no working vent gets an air canister wheeled in
+#define AMAS_ROOM_THIN_AIR (ONE_ATMOSPHERE * 0.7)
+/// An air canister needs this much pressure to be worth wheeling to a room
+#define AMAS_CANISTER_MIN_PRESSURE (ONE_ATMOSPHERE * 5)
+/// A port needs air at this pressure to be worth filling a portable pump at
+#define AMAS_PUMP_FILL_PRESSURE (ONE_ATMOSPHERE * 10)
+/// The oxygen, in kPa, an atmos tech mixes into a room before filling the rest with nitrogen, as in station air
+#define AMAS_ROOM_OXYGEN_KPA 21
+/// How long an atmos unit waits between canister requests to cargo
+#define AMAS_CANISTER_REQUEST_COOLDOWN (10 MINUTES)
+/// The most of anything but oxygen and nitrogen, as a fraction, that clean air may hold
+#define AMAS_AIR_MAX_OTHER_GAS 0.005
+/// A canister holds one gas when it is at least this pure
+#define AMAS_PURE_GAS_FRACTION 0.99
+/// An air supply pump that feeds the station's vents
+#define AMAS_PUMP_SUPPLY "supply"
+/// An air supply pump that fills the supply pump's intake from a full tank
+#define AMAS_PUMP_FEED "feed"
+/// How long after a blast the air supply waits at one atmosphere for its broken supply pipes, at most
+#define AMAS_DISTRO_HOLD_TIME (10 MINUTES)
+/// Below this many atmospheres a sealed room's air alarm goes to Refill
+#define AMAS_ALARM_REFILL_BELOW 0.9
+/// At this many atmospheres Refill goes back to Filtering
+#define AMAS_ALARM_REFILL_DONE 0.95
+/// How long a tech waits at an alarm it set to Refill before giving up on the room filling
+#define AMAS_ALARM_REFILL_STAY (3 MINUTES)
+/// How long after a blast the core reports it even if the Canary shows nothing there
+#define AMAS_BLAST_REPORT_WAIT (20 SECONDS)
+/// A sealed room whose air is more than this fraction of gas a portable scrubber takes out gets a scrubber
+#define AMAS_ROOM_FOUL_FRACTION 0.01
+/// How long a room has to read sealed before atmos turns its vents back on or refills it
+#define AMAS_ROOM_SEAL_SETTLE (30 SECONDS)
+/// A portable scrubber holding this much has filled up and goes to a waste port. It stops scrubbing at 100 atmospheres.
+#define AMAS_SCRUBBER_FULL_PRESSURE (ONE_ATMOSPHERE * 50)
+/// A portable scrubber on a waste port is drained below this
+#define AMAS_SCRUBBER_DRAINED_PRESSURE (ONE_ATMOSPHERE * 2)
+/// Hull fault: a directional window the blueprints have on a tile, missing
+#define AMAS_HULL_DIR_WINDOW "dir_window"
 /// Engineer tools: hand tools, sheets and floor tiles
 #define AMAS_TOOLS_HAND 0
 /// Engineer tools: an RCD, once science researched it

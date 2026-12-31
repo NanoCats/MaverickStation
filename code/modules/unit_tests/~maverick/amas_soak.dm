@@ -28,7 +28,7 @@
 	var/datum/weakref/soak_killer
 	var/datum/amas_wanted/soak_killer_entry
 
-/// What the soak remembers about one unit between looks
+/// What the soak remembers about one unit between looks. The bomb soak uses it too.
 /datum/amas_soak_watch
 	var/name
 	var/job
@@ -43,6 +43,59 @@
 	var/start_jobs = 0
 	var/start_give_ups = 0
 
+/datum/amas_soak_watch/New(datum/amas_brain/brain)
+	name = brain.body.real_name
+	job = brain.job?.title || brain.name
+	last_turf = get_turf(brain.body)
+	last_jobs = brain.jobs_done
+	start_jobs = brain.jobs_done
+	start_give_ups = brain.give_ups_total
+	still_since = world.time
+
+/// One look at the unit: notes when it stays put with nothing finished for too long
+/datum/amas_soak_watch/proc/look(datum/amas_brain/brain, elapsed)
+	var/trapped = brain.trapped_since != 0
+	if(trapped && !was_trapped)
+		trapped_count++
+	was_trapped = trapped
+	var/turf/here = get_turf(brain.body)
+	var/resting = brain.dozing || brain.standing_by() || brain.body.stat != STABLE || brain.current_task?.is_waiting()
+	if(here != last_turf || brain.jobs_done != last_jobs || resting)
+		last_turf = here
+		last_jobs = brain.jobs_done
+		still_since = world.time
+		flagged = FALSE
+		return
+	var/still_for = world.time - still_since
+	longest_still = max(longest_still, still_for)
+	if(still_for >= AMAS_SOAK_STUCK_TIME && !flagged)
+		flagged = TRUE
+		stuck_notes += "[DisplayTimeText(elapsed)]: still for [DisplayTimeText(still_for)] at [AREACOORD(here)], doing: [brain.doing_text]"
+
+/// The stuck notes at the end of the soak, with one for a unit that gave up on too much
+/datum/amas_soak_watch/proc/finish(datum/amas_brain/brain)
+	var/give_ups = (QDELETED(brain) || QDELETED(brain.body)) ? -1 : brain.give_ups_total - start_give_ups
+	if(give_ups >= AMAS_SOAK_GIVE_UP_LIMIT)
+		stuck_notes += "gave up on [give_ups] targets during the soak"
+	return stuck_notes
+
+/datum/amas_soak_watch/proc/as_list(datum/amas_brain/brain)
+	var/alive = !QDELETED(brain) && !QDELETED(brain.body)
+	return list(
+		"job" = job,
+		"jobs_done" = alive ? brain.jobs_done - start_jobs : -1,
+		"give_ups" = alive ? brain.give_ups_total - start_give_ups : -1,
+		"trapped" = trapped_count,
+		"longest_still_seconds" = longest_still / 10,
+		"stuck" = stuck_notes,
+		"last_doing" = alive ? brain.doing_text : "gone",
+	)
+
+/datum/amas_soak_watch/proc/summary(datum/amas_brain/brain)
+	var/alive = !QDELETED(brain) && !QDELETED(brain.body)
+	return "[name] ([job]): [alive ? brain.jobs_done - start_jobs : -1] jobs, [alive ? brain.give_ups_total - start_give_ups : -1] give-ups, trapped [trapped_count]x, longest still [DisplayTimeText(longest_still)]. Last: [alive ? brain.doing_text : "gone"]"
+
+#ifndef AMAS_SOAK_BOMBS
 /datum/unit_test/amas_soak/Run()
 	SSamas.note_blueprints()
 	SSamas.roundstart_staffing()
@@ -83,32 +136,9 @@
 				continue
 			var/datum/amas_soak_watch/watch = watches[brain]
 			if(isnull(watch))
-				watch = new
-				watch.name = brain.body.real_name
-				watch.job = brain.job?.title || brain.name
-				watch.last_turf = get_turf(brain.body)
-				watch.last_jobs = brain.jobs_done
-				watch.start_jobs = brain.jobs_done
-				watch.start_give_ups = brain.give_ups_total
-				watch.still_since = world.time
+				watch = new(brain)
 				watches[brain] = watch
-			var/trapped = brain.trapped_since != 0
-			if(trapped && !watch.was_trapped)
-				watch.trapped_count++
-			watch.was_trapped = trapped
-			var/turf/here = get_turf(brain.body)
-			var/resting = brain.dozing || brain.standing_by() || brain.body.stat != STABLE || (current_task_waits(brain))
-			if(here != watch.last_turf || brain.jobs_done != watch.last_jobs || resting)
-				watch.last_turf = here
-				watch.last_jobs = brain.jobs_done
-				watch.still_since = world.time
-				watch.flagged = FALSE
-				continue
-			var/still_for = world.time - watch.still_since
-			watch.longest_still = max(watch.longest_still, still_for)
-			if(still_for >= AMAS_SOAK_STUCK_TIME && !watch.flagged)
-				watch.flagged = TRUE
-				watch.stuck_notes += "[DisplayTimeText(elapsed)]: still for [DisplayTimeText(still_for)] at [AREACOORD(here)], doing: [brain.doing_text]"
+			watch.look(brain, elapsed)
 	var/list/report = list()
 	var/list/lines = list("AMAS soak on [SSmapping.current_map.map_name], [AMAS_SOAK_MINUTES] minutes")
 	lines += "Runtimes during the soak: [GLOB.total_runtimes - runtimes_at_start]"
@@ -120,23 +150,13 @@
 	var/stuck_units = 0
 	for(var/datum/amas_brain/brain as anything in watches)
 		var/datum/amas_soak_watch/watch = watches[brain]
-		var/alive = !QDELETED(brain) && !QDELETED(brain.body)
-		var/jobs = alive ? brain.jobs_done - watch.start_jobs : -1
-		var/give_ups = alive ? brain.give_ups_total - watch.start_give_ups : -1
-		if(give_ups >= AMAS_SOAK_GIVE_UP_LIMIT)
-			watch.stuck_notes += "gave up on [give_ups] targets during the soak"
-		if(length(watch.stuck_notes))
+		// A unit deleted outright leaves a null key behind
+		if(isnull(watch))
+			continue
+		if(length(watch.finish(brain)))
 			stuck_units++
-		report[watch.name] = list(
-			"job" = watch.job,
-			"jobs_done" = jobs,
-			"give_ups" = give_ups,
-			"trapped" = watch.trapped_count,
-			"longest_still_seconds" = watch.longest_still / 10,
-			"stuck" = watch.stuck_notes,
-			"last_doing" = alive ? brain.doing_text : "gone",
-		)
-		lines += "[watch.name] ([watch.job]): [jobs] jobs, [give_ups] give-ups, trapped [watch.trapped_count]x, longest still [DisplayTimeText(watch.longest_still)]. Last: [alive ? brain.doing_text : "gone"]"
+		report[watch.name] = watch.as_list(brain)
+		lines += watch.summary(brain)
 		for(var/note in watch.stuck_notes)
 			lines += "    STUCK [note]"
 	lines += "Units stuck at least once: [stuck_units] of [length(watches)]"
@@ -146,10 +166,6 @@
 		log_world(line)
 	if(stuck_units)
 		TEST_FAIL("[stuck_units] AMAS units got stuck during the soak. See data/amas_soak.txt.")
-
-/// Whether a unit's job is one that waits on purpose, like riding a shuttle or sitting out a storm
-/datum/unit_test/amas_soak/proc/current_task_waits(datum/amas_brain/brain)
-	return brain.current_task?.is_waiting()
 
 /// Makes one kind of mess somewhere on the station, and says what it did
 /datum/unit_test/amas_soak/proc/make_mess(kind)
@@ -222,6 +238,8 @@
 				broken++
 			return "broke [broken] lights"
 	return "unknown mess [kind]"
+
+#endif
 
 #undef AMAS_SOAK_MINUTES
 #undef AMAS_SOAK_SAMPLE

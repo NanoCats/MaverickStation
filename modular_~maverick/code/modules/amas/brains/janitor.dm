@@ -5,6 +5,8 @@
 	task_types = list(
 		/datum/amas_task/exterminate,
 		/datum/amas_task/empty_trash,
+		/datum/amas_task/start_recycling,
+		/datum/amas_task/clear_debris,
 		/datum/amas_task/pick_up_trash,
 		/datum/amas_task/clean_mess,
 		/datum/amas_task/clear_cobweb,
@@ -35,6 +37,8 @@
 		/datum/amas_task/recharge,
 		/datum/amas_task/exterminate,
 		/datum/amas_task/empty_trash,
+		/datum/amas_task/start_recycling,
+		/datum/amas_task/clear_debris,
 		/datum/amas_task/pick_up_trash,
 		/datum/amas_task/clean_mess,
 		/datum/amas_task/clear_cobweb,
@@ -123,8 +127,9 @@
 		return in_room
 	// The room is done: only messes in plain sight on the way to the next one
 	var/list/seen = list()
+	var/datum/amas_brain/janitor/janitor = brain
 	for(var/obj/effect/decal/cleanable/mess in view(AMAS_JANITOR_SIGHT, brain.body))
-		if(mess.is_mopped && isturf(mess.loc) && amas_is_kept_area(get_area(mess)))
+		if(mess.is_mopped && isturf(mess.loc) && amas_is_kept_area(get_area(mess)) && !(istype(janitor) && janitor.on_break_from(get_area(mess))))
 			seen |= mess.loc
 	return seen
 
@@ -133,6 +138,26 @@
 		if(mess.is_mopped)
 			return TRUE
 	return FALSE
+
+/// A mess it cannot get to ends the visit to that room, rather than pinning the janitor there trying for it. Bomb soak:
+/// a janitor stood in the Theater for 18 minutes, failing over and over to reach a spot behind the stage.
+/datum/amas_task/clean_mess/on_unreachable(mob/living/worker)
+	var/datum/amas_brain/janitor/janitor = brain
+	if(!istype(janitor))
+		return
+	var/area/room = get_area(target)
+	janitor.room_breaks[room] = world.time + AMAS_JANITOR_ROOM_BREAK
+	SSamas.swept_rooms[room] = world.time
+	if(janitor.work_room == room)
+		janitor.work_room = null
+
+/datum/amas_brain/janitor
+	/// Rooms this janitor leaves alone for a while after it could not reach a mess there, to when
+	var/list/room_breaks = list()
+
+/// Whether a janitor is leaving a room alone for now
+/datum/amas_brain/janitor/proc/on_break_from(area/room)
+	return room_breaks[room] && world.time < room_breaks[room]
 
 /datum/amas_task/clean_mess/start_job(mob/living/worker)
 	worker.visible_message(span_notice("[worker] starts mopping up the mess on [target]."))
@@ -243,7 +268,7 @@
 		return get_area(brain.body)
 	if(isnull(janitor.work_room))
 		var/area/here = get_area(brain.body)
-		if(amas_is_kept_area(here))
+		if(amas_is_kept_area(here) && !janitor.on_break_from(here))
 			janitor.work_room = here
 	return janitor.work_room
 
@@ -572,3 +597,80 @@
 		if(welder.isOn())
 			welder.switched_off()
 	return ..()
+
+/**
+ * The waste line: what goes down a disposal bin lands at the outlet in the waste disposal room, and the belt there
+ * carries it through the recycler. The belt starts the shift switched off. A janitor switches it on once the recycler
+ * has been fitted with better parts than it came with, since a stock recycler wastes most of what it takes in.
+ * (Aeri's playtest notes, Dec 30: blast debris goes through disposals, and the recycler is upgraded before it runs.)
+ *
+ * A janitor switches the belt on once a shift. If somebody switches it off again, it stays off.
+ */
+/datum/amas_task/start_recycling
+	name = "Starting the recycler"
+	work_time = 1 SECONDS
+
+/datum/controller/subsystem/amas
+	/// Waste line levers an AMAS unit switched on this shift, so one somebody turned off again is left alone
+	var/list/obj/machinery/conveyor_switch/recycling_started = list()
+
+/// Whether a recycler runs on better parts than it came with
+/proc/amas_recycler_upgraded(obj/machinery/recycler/recycler)
+	for(var/datum/stock_part/part in recycler.component_parts)
+		if(part.tier > 1)
+			return TRUE
+	for(var/obj/item/stock_parts/item in recycler.component_parts)
+		if(item.rating > 1)
+			return TRUE
+	return FALSE
+
+/// The ids of the belts that run through a recycler
+/proc/amas_recycler_belt_ids(obj/machinery/recycler/recycler)
+	. = list()
+	for(var/turf/spot as anything in RANGE_TURFS(1, recycler))
+		for(var/obj/machinery/conveyor/belt in spot)
+			if(belt.id)
+				. |= belt.id
+
+/datum/amas_task/start_recycling/get_candidates()
+	var/list/levers = list()
+	for(var/obj/machinery/recycler/recycler as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/recycler))
+		if(!is_station_level(recycler.z) || !istype(get_area(recycler), /area/station) || !recycler.anchored)
+			continue
+		if((recycler.machine_stat & (BROKEN|NOPOWER)) || recycler.panel_open || !amas_recycler_upgraded(recycler))
+			continue
+		for(var/id in amas_recycler_belt_ids(recycler))
+			for(var/obj/machinery/conveyor_switch/lever in GLOB.conveyors_by_id[id])
+				levers |= lever
+	return levers
+
+/datum/amas_task/start_recycling/needs_job(obj/machinery/conveyor_switch/lever)
+	// A position of 0 is off
+	if(QDELETED(lever) || lever.position || SSamas.recycling_started[lever])
+		return FALSE
+	// One lever per line: another lever on the same line that we already pulled means somebody stopped it since
+	for(var/obj/machinery/conveyor_switch/other in GLOB.conveyors_by_id[lever.id])
+		if(SSamas.recycling_started[other])
+			return FALSE
+	return TRUE
+
+/datum/amas_task/start_recycling/describe()
+	return "starting the recycler belt at [get_area_name(target, TRUE)]"
+
+/datum/amas_task/start_recycling/brief()
+	return "Starting the recycler ([get_area_name(target, TRUE)])"
+
+/datum/amas_task/start_recycling/do_job(mob/living/worker)
+	var/obj/machinery/conveyor_switch/lever = target
+	if(!needs_job(lever))
+		return
+	if(iscyborg(worker))
+		lever.attack_robot(worker)
+	else
+		lever.attack_hand(worker)
+	if(!lever.position)
+		return
+	SSamas.recycling_started[lever] = TRUE
+	worker.visible_message(span_notice("[worker] pulls [lever]."))
+	brain.log_activity("Switched on the recycler belt at [get_area_name(lever, TRUE)].")
+	log_game("AMAS: [worker.real_name] switched on the recycler belt at [AREACOORD(lever)].")
