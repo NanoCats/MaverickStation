@@ -10,13 +10,14 @@
  * it falls into Reviving Stasis and gets back up later (changeling_tactics.dm).
  *
  * Once it goes loud it commits. Being seen at work, or attacked, turns it loud: the blade stays out, it fights anyone it
- * sees, and it uses its powers to stay alive. It never goes back to hiding.
+ * sees, and it uses its powers to stay alive. Between fights it may duck into maintenance and come out with another face.
  */
 /datum/amas_brain/pve/changeling
 	name = "Changeling"
 	pve_faction = "changeling"
 	task_types = list(
 		/datum/amas_task/changeling_absorb,
+		/datum/amas_task/changeling_slip_away,
 		/datum/amas_task/changeling_sample,
 		/datum/amas_task/changeling_stalk,
 		/datum/amas_task/patrol,

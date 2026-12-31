@@ -1208,6 +1208,14 @@
 #define AMAS_PVE_CHANGELING_STASIS_INTERVAL (1 SECONDS)
 /// How long a PVE changeling ready to revive waits for a foe standing over it to leave before it gets up anyway
 #define AMAS_PVE_CHANGELING_REVIVE_PATIENCE (30 SECONDS)
+/// How long a loud PVE changeling waits after a new face before it slips away for another
+#define AMAS_PVE_CHANGELING_SLIP_AWAY_COOLDOWN (4 MINUTES)
+/// How long a loud PVE changeling waits to look for a maintenance tunnel again when it found none, or was seen
+#define AMAS_PVE_CHANGELING_SLIP_AWAY_RETRY (30 SECONDS)
+/// How far a loud PVE changeling looks for a maintenance tunnel to change faces in
+#define AMAS_PVE_CHANGELING_SLIP_AWAY_RANGE 15
+/// How long a PVE changeling takes to change faces in a maintenance tunnel
+#define AMAS_PVE_CHANGELING_SLIP_AWAY_WORK (3 SECONDS)
 /// How close someone in the dark has to come before the PVE nightmare goes for them
 #define AMAS_PVE_NIGHTMARE_AMBUSH_RANGE 4
 /// How far the PVE nightmare looks for lights to put out
