@@ -13,6 +13,20 @@
 /// Every kind, quietest first. A banner of a later kind takes the screen from one of an earlier kind.
 #define ALERT_BANNER_KINDS list(ALERT_BANNER_SURVIVED, ALERT_BANNER_ASSAULT, ALERT_BANNER_COUNTDOWN, ALERT_BANNER_ENDLESS)
 
+/// Which banner wins the screen. A banner can give its own; these are the defaults and the usual steps between them.
+/// A routine station condition, like a power failure, that anything more pressing covers
+#define ALERT_PRIORITY_CONDITION 15
+/// A green "it's over" banner, shown for a moment over a routine condition
+#define ALERT_PRIORITY_SURVIVED 20
+/// A routine deadline, like the evacuation shuttle's arrival, that an assault covers
+#define ALERT_PRIORITY_ROUTINE_DEADLINE 25
+/// An antagonist going loud, or security on the attack
+#define ALERT_PRIORITY_ASSAULT 30
+/// A critical deadline, like an armed nuke
+#define ALERT_PRIORITY_COUNTDOWN 40
+/// No way back
+#define ALERT_PRIORITY_ENDLESS 50
+
 /// How long a green banner stays up before it closes by itself
 #define ALERT_BANNER_SURVIVED_TIME (8 SECONDS)
 
@@ -58,3 +72,21 @@
 /// How long going-loud music takes to fade out when its banner closes
 #define ALERT_MUSIC_FADE_TIME (2 SECONDS)
 #define ALERT_MUSIC_FADE_STEPS 8
+
+// Station notices: the short panel that says something happened, then closes by itself. See notices.dm.
+/// Where a notice sits with no banner up: its panel's top level with where the banner's bar would be
+#define ALERT_NOTICE_SCREEN_LOC_TOP "EAST-3,NORTH-1:7"
+/// Where a notice sits while a banner is up: under the banner, so an urgent countdown stays in view
+#define ALERT_NOTICE_SCREEN_LOC_BELOW "EAST-3,NORTH-2:13"
+/// The notice canvas, in pixels. The panel is ALERT_BANNER_BAR_WIDTH wide and ALERT_NOTICE_PANEL_HEIGHT tall, with its top
+/// ALERT_NOTICE_PANEL_TOP rows down from the top of the canvas.
+#define ALERT_NOTICE_ICON_HEIGHT 40
+#define ALERT_NOTICE_PANEL_HEIGHT 34
+#define ALERT_NOTICE_PANEL_TOP 3
+/// How long a notice stays up at least, and how much longer for each letter, so it can be read
+#define ALERT_NOTICE_MIN_TIME (5 SECONDS)
+#define ALERT_NOTICE_TIME_PER_LETTER (0.06 SECONDS)
+/// How long a notice may wait its turn before it is no longer news and is dropped
+#define ALERT_NOTICE_HOLD_TIME (1 MINUTES)
+/// How long a notice takes to fade in or out
+#define ALERT_NOTICE_FADE_TIME (0.25 SECONDS)
