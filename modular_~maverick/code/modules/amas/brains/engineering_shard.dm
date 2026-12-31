@@ -20,10 +20,10 @@
 	var/shards_ordered = 0
 	var/shards_placed = 0
 
-/// The replacement shard on the station, loose or still in its crate, that is not the engine yet
-/proc/amas_replacement_shard()
+/// The replacement shard on the station, loose or still in its crate, that is not the engine yet. With z_level, on that level.
+/proc/amas_replacement_shard(z_level)
 	for(var/obj/machinery/power/supermatter_crystal/shard/shard as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/supermatter_crystal/shard))
-		if(!shard.is_main_engine && !QDELETED(shard) && is_station_level(shard.z))
+		if(!shard.is_main_engine && !QDELETED(shard) && (z_level ? shard.z == z_level : is_station_level(shard.z)))
 			return shard
 	return null
 

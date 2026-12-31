@@ -13,10 +13,11 @@
 	priority = TEST_LONGER
 
 /datum/unit_test/amas_rebuild_wall_machines/Run()
-	var/obj/machinery/ore_silo/silo = GLOB.ore_silo_default
+	var/obj/machinery/ore_silo/old_silo = GLOB.ore_silo_default
+	var/obj/machinery/ore_silo/silo = old_silo
 	if(isnull(silo))
-		TEST_NOTICE(src, "This map has no ore silo to pay for the rebuild.")
-		return
+		silo = allocate(/obj/machinery/ore_silo, get_step(run_loc_floor_top_right, WEST))
+		GLOB.ore_silo_default = silo
 	for(var/mat_type in list(/datum/material/iron, /datum/material/glass, /datum/material/gold, /datum/material/silver))
 		silo.materials.insert_amount_mat(SHEET_MATERIAL_AMOUNT * 20, SSmaterials.get_material(mat_type))
 	var/list/by_wall = amas_test_floor_by_wall(run_loc_floor_bottom_left)
@@ -87,6 +88,7 @@
 		TEST_NOTICE(src, "The test room has no APC on a floor, so only the air alarm was rebuilt.")
 	SSamas.machines_rebuilt.Cut()
 	SSamas.blast_machines = old_records
+	GLOB.ore_silo_default = old_silo
 
 /// A gas filter a blast took goes back from the pipe dispenser as it was: mirrored, on the same gas
 /datum/unit_test/amas_rebuild_loop_filter
@@ -170,7 +172,7 @@
 	TEST_ASSERT(length(crate.req_access) == 1 && (ACCESS_ENGINEERING in crate.req_access), "The shard's crate is not keyed to engineering: [english_list(crate.req_access)].")
 	var/obj/machinery/power/supermatter_crystal/shard/shard = locate() in crate
 	TEST_ASSERT_NOTNULL(shard, "The crate holds no shard.")
-	TEST_ASSERT_EQUAL(amas_replacement_shard(), shard, "The delivered shard was not found as the replacement.")
+	TEST_ASSERT_EQUAL(amas_replacement_shard(shard.z), shard, "The delivered shard was not found as the replacement.")
 
 	// Set in place, it is the engine
 	shard.forceMove(heart)
