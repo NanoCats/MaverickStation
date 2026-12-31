@@ -879,7 +879,9 @@
 		var/secondary = isnull(person.mind) && !(person in SSamas.automatons)
 		if(secondary != sensor_only)
 			continue
-		if(person.stat != DEAD && care_withheld_from(person))
+		// The dead too: a medic who revives an attacker still loose puts them straight back in the fight. Boss Rush 145:
+		// medics brought the same wizard back nine times. Once security has them cuffed or in the brig, they are revived.
+		if(care_withheld_from(person))
 			continue
 		if(!secondary)
 			if(can_locate(person))

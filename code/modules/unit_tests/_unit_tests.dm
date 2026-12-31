@@ -383,6 +383,7 @@
 #include "~maverick\amas_assassination_targets.dm"
 #include "~maverick\amas_atmospherics.dm"
 #include "~maverick\amas_behaviour.dm"
+#include "~maverick\amas_bossrush145_notes.dm"
 #include "~maverick\amas_blast_cleanup.dm"
 #include "~maverick\amas_bomb_soak.dm"
 #include "~maverick\amas_borg_crew.dm"

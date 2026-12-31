@@ -1,0 +1,63 @@
+/// Leadership's Boss Rush 145 notes on how security and medical treat someone who is already out of the fight
+/datum/unit_test/amas_br145
+	abstract_type = /datum/unit_test/amas_br145
+
+/datum/unit_test/amas_br145/proc/tile(dx, dy)
+	return locate(run_loc_floor_bottom_left.x + dx, run_loc_floor_bottom_left.y + dy, run_loc_floor_bottom_left.z)
+
+/// A medic leaves a dead attacker who is still loose, and revives them once they are cuffed
+/datum/unit_test/amas_br145/no_revive_loose_attacker
+
+/datum/unit_test/amas_br145/no_revive_loose_attacker/Run()
+	var/datum/amas_brain/paramedic/medic = amas_test_responder(tile(0, 0), /datum/job/paramedic, /datum/amas_brain/paramedic)
+	allocated += medic.body
+	medic.paused = TRUE
+	var/mob/living/carbon/human/attacker = allocate(/mob/living/carbon/human/consistent, tile(2, 0))
+	medic.hostile_until[WEAKREF(attacker)] = world.time + 5 MINUTES
+	attacker.death()
+	TEST_ASSERT(!(attacker in medic.medical_candidates(list(attacker), TRUE)), "A medic would revive a dead attacker who is still loose.")
+	attacker.set_handcuffed(new /obj/item/restraints/handcuffs(attacker))
+	TEST_ASSERT(attacker in medic.medical_candidates(list(attacker), TRUE), "A medic would not revive a dead attacker security has cuffed.")
+
+/// An officer cleared to kill stops shooting someone who is down hard, in stasis or cuffed
+/datum/unit_test/amas_br145/no_shooting_the_downed
+
+/datum/unit_test/amas_br145/no_shooting_the_downed/Run()
+	var/datum/amas_brain/security/officer = amas_test_responder(tile(0, 0), /datum/job/security_officer, /datum/amas_brain/security)
+	allocated += officer.body
+	officer.paused = TRUE
+	officer.lethal_force = TRUE
+	var/mob/living/carbon/human/wizard = allocate(/mob/living/carbon/human/consistent, tile(3, 0))
+	TEST_ASSERT(officer.kill_on_sight(wizard), "An officer cleared to kill would not shoot a target on its feet.")
+	ADD_TRAIT(wizard, TRAIT_STASIS, TRAIT_SOURCE_UNIT_TESTS)
+	TEST_ASSERT(!officer.kill_on_sight(wizard), "An officer would shoot a target held in stasis.")
+	REMOVE_TRAIT(wizard, TRAIT_STASIS, TRAIT_SOURCE_UNIT_TESTS)
+	wizard.death()
+	TEST_ASSERT(!officer.kill_on_sight(wizard), "An officer would keep shooting a dead target.")
+
+/// A cuffed prisoner on a bed is left to be treated while hurt, and taken off it once fit to move
+/datum/unit_test/amas_br145/prisoner_off_the_bed
+
+/datum/unit_test/amas_br145/prisoner_off_the_bed/Run()
+	var/datum/amas_brain/security/officer = amas_test_responder(tile(0, 0), /datum/job/security_officer, /datum/amas_brain/security)
+	allocated += officer.body
+	officer.paused = TRUE
+	var/obj/structure/bed/bed = allocate(/obj/structure/bed, tile(1, 0))
+	var/mob/living/carbon/human/prisoner = allocate(/mob/living/carbon/human/consistent, tile(1, 0))
+	prisoner.set_handcuffed(new /obj/item/restraints/handcuffs(prisoner))
+	bed.buckle_mob(prisoner, force = TRUE)
+	TEST_ASSERT_EQUAL(prisoner.buckled, bed, "The test could not strap the prisoner to the bed.")
+	var/datum/amas_task/arrest/arrest = new(officer)
+	arrest.set_suspect(prisoner)
+	officer.give_task(arrest)
+	prisoner.set_stat(SOFT_CRIT)
+	TEST_ASSERT(!arrest.free_from_bed(officer.body, prisoner), "An officer moved a prisoner off a bed while they were in crit.")
+	TEST_ASSERT_EQUAL(prisoner.buckled, bed, "An officer took a prisoner in crit off their bed.")
+	TEST_ASSERT(officer.skip_until[REF(prisoner)] > world.time, "An officer did not leave a prisoner in crit alone for a while.")
+	prisoner.set_stat(STABLE)
+	var/datum/amas_task/arrest/again = new(officer)
+	again.set_suspect(prisoner)
+	officer.give_task(again)
+	TEST_ASSERT(again.free_from_bed(officer.body, prisoner), "An officer did not take a fit prisoner off the bed.")
+	TEST_ASSERT_NULL(prisoner.buckled, "A fit prisoner was left strapped to the bed.")
+	officer.end_task()

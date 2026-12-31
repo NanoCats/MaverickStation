@@ -1368,3 +1368,5 @@
 #define AMAS_SUIT_FOLD_DELAY (10 SECONDS)
 /// How long a unit keeps its built-in suit out after a job asked for it, like a flight outside
 #define AMAS_SUIT_WANTED_FOR (30 SECONDS)
+/// How long an officer leaves a cuffed prisoner on a bed or stasis unit to be treated before trying to move them again
+#define AMAS_PRISONER_TREATMENT_WAIT (1 MINUTES)
