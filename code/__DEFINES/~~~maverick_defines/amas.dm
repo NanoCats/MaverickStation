@@ -1129,6 +1129,23 @@
 #define AMAS_PVE_NIGHTMARE_RETREAT_HEALTH 0.6
 /// It comes out of the dark again once it is back above this share
 #define AMAS_PVE_NIGHTMARE_HEALED_HEALTH 0.9
+/// How close someone has to come to the core before an NPC Wirepriest treats them as a foe
+#define AMAS_PVE_WIREPRIEST_GUARD_RANGE 4
+/// How far an NPC Wirepriest wanders from its core before it walks back
+#define AMAS_PVE_WIREPRIEST_LEASH 12
+/// Same cooldown as the Create Tech Structure power
+#define AMAS_PVE_WIREPRIEST_BUILD_COOLDOWN (2 MINUTES)
+/// Same cooldown as the Create Wireweed power
+#define AMAS_PVE_WIREPRIEST_PLANT_COOLDOWN (10 SECONDS)
+/// Same cooldown as the Call Flesh Reinforcements power
+#define AMAS_PVE_WIREPRIEST_CALL_COOLDOWN (2 MINUTES)
+/// A live fleshmind creature this close to a wireweed tile keeps engineers off it. Further off, the cutting goes on and security deals with it.
+#define AMAS_WIREWEED_CREATURE_RANGE 3
+/// What a wireweed tile deep in the growth costs over one at the edge, in tiles of walking, when an engineer picks what to cut
+#define AMAS_WIREWEED_DEEP_COST 6
+/// How long the fleshmind mob holding an AMAS unit waits between the unit's lines, at least and at most
+#define AMAS_FLESHMIND_LINE_GAP_MIN (40 SECONDS)
+#define AMAS_FLESHMIND_LINE_GAP_MAX (90 SECONDS)
 
 /// How many times a call an officer could not reach is passed to the next officer
 #define AMAS_RESPOND_HANDOFFS 2
