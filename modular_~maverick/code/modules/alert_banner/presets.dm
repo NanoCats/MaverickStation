@@ -9,6 +9,8 @@
  * * "music" - the music that plays while it is up (see music.dm). Leave it out for none.
  * * "colours" - its own look, in place of the kind's: list("text" = ..., "bar" = ...), with "trim" for the brackets and
  *   the icon box if they should differ from the text. Six digit hex colours, like "#d8b8ff". Leave it out for the kind's.
+ * * "pulse" - TRUE or FALSE for whether the bar's fill pulses red once a second. Leave it out for the kind's: only
+ *   ALERT_BANNER_ENDLESS pulses.
  *
  * This is a proc, not a global list, because the build sits at the engine's limit on global variables.
  */
@@ -16,7 +18,7 @@
 	var/static/list/presets = list(
 		// Antagonists going loud
 		"wizard" = list("text" = "WIZARD FEDERATION ASSAULT IN PROGRESS", "kind" = ALERT_BANNER_ASSAULT, "icon" = "wizard", "music" = "wizard", "colours" = list("text" = "#d8b8ff", "bar" = "#1c3a9c")),
-		"changeling" = list("text" = "CHANGELING ASSAULT IN PROGRESS", "kind" = ALERT_BANNER_ASSAULT, "icon" = "skull", "music" = "changeling", "colours" = list("text" = "#f0d29a", "bar" = "#3a2a14")),
+		"changeling" = list("text" = "CHANGELING ASSAULT IN PROGRESS", "kind" = ALERT_BANNER_ASSAULT, "icon" = "biohazard", "music" = "changeling", "colours" = list("text" = "#f0d29a", "bar" = "#3a2a14")),
 		"lone_op" = list("text" = "SYNDICATE ASSAULT IN PROGRESS", "kind" = ALERT_BANNER_ASSAULT, "icon" = "warning", "music" = "lone_op", "colours" = list("text" = "#ff3d3d", "bar" = "#161616")),
 		"nightmare" = list("text" = "NIGHTMARE ATTACK IN PROGRESS", "kind" = ALERT_BANNER_ASSAULT, "icon" = "eye", "music" = "nightmare", "colours" = list("text" = "#e2e2ea", "bar" = "#0c0c12")),
 		"voidwalker" = list("text" = "VOID BREACH IN PROGRESS", "kind" = ALERT_BANNER_ASSAULT, "icon" = "void", "music" = "voidwalker", "colours" = list("text" = "#bff6ff", "bar" = "#0a1230")),
@@ -48,4 +50,4 @@
 	if(isnull(entry))
 		CRASH("Unknown alert banner preset: [preset]")
 	var/text = replacetext(entry["text"], "$NAME", name || "TARGET")
-	return show_alert_banner(id || preset, text, entry["kind"], entry["icon"], entry["music"], countdown, duration, entry["colours"])
+	return show_alert_banner(id || preset, text, entry["kind"], entry["icon"], entry["music"], countdown, duration, entry["colours"], entry["pulse"])
