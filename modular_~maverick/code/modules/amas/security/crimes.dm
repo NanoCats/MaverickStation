@@ -228,7 +228,7 @@
 			entry.add_charge(crime, crime_stars, brain.body.real_name, offender)
 			entry.seen(offender)
 			if(callout)
-				security_radio(brain.body, "[callout] in [get_area_name(offender, TRUE)]!")
+				security_radio(brain.body, "[callout] in [amas_spoken_place(offender)]!")
 				threat_called_in(callout, offender)
 			brain.on_crime_witnessed(offender, crime)
 			return TRUE

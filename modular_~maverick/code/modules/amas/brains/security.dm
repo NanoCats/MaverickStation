@@ -178,7 +178,7 @@
 	if(amas_in_cuffs(suspect))
 		return
 	body.say(halt_line(suspect), forced = "AMAS security")
-	status_radio("pursuit [REF(suspect)]", "[amas_status_name(suspect, wanted_for(suspect))] spotted in [get_area_name(suspect, TRUE)]. Moving in.")
+	status_radio("pursuit [REF(suspect)]", "[capitalize(amas_status_name(suspect, wanted_for(suspect)))] was spotted in [amas_spoken_place(suspect)]. Moving in.")
 
 /**
  * Tells the rest of security what we are doing, the way an officer keeps dispatch posted: who we are after, who we have
@@ -191,11 +191,12 @@
 	SSamas.security_radio(body, message)
 	return TRUE
 
-/// How a status report names someone: by the name on their charges, else by what we can see
+/// How a status report names someone: by the name on their charges, else by what we can see. A creature gets "the".
+/// Starts in lower case for "the", so capitalize() it at the start of a sentence.
 /proc/amas_status_name(mob/living/person, datum/amas_wanted/entry)
 	if(entry)
 		return entry.spoken_name()
-	return amas_seen_name(person)
+	return amas_spoken_name(ishuman(person) ? amas_seen_name(person) : person)
 
 /// With no suspect in sight, goes after any dangerous creature we can see
 /datum/amas_brain/security/proc/check_wildlife(mob/living/close_menace)
@@ -520,7 +521,7 @@
 	partner.give_task(incident.make_task(partner))
 	partner.log_activity("Backing up [body.real_name] in [get_area_name(here, TRUE)].")
 	log_activity("Under attack by [offender]. Called [partner.body.real_name] for backup.")
-	SSamas.security_radio(body, "Officer under attack in [get_area_name(here, TRUE)]! [partner.body.real_name], need backup.")
+	SSamas.security_radio(body, "Officer under attack in [amas_spoken_place(here)]! [partner.body.real_name], need backup.")
 	qdel(incident)
 	return partner
 
@@ -812,7 +813,7 @@
 			stage = ARREST_SUBDUE
 			target = suspect
 			officer.body.stop_pulling()
-			officer.status_radio("free [REF(suspect)]", "[amas_status_name(suspect, entry)] broke free in [get_area_name(suspect, TRUE)]!")
+			officer.status_radio("free [REF(suspect)]", "[capitalize(amas_status_name(suspect, entry))] broke free in [amas_spoken_place(suspect)]!")
 			return TRUE
 		// We lost hold of them on the way: go back and pick them up
 		if(officer.body.pulling != prisoner && target != prisoner)
@@ -832,7 +833,7 @@
 			target = suspect
 	else if(world.time - last_seen_at > AMAS_PURSUIT_MEMORY)
 		officer.log_activity("Lost sight of [suspect].")
-		officer.status_radio("lost [REF(suspect)]", "Lost sight of [amas_status_name(suspect, entry)] near [get_area_name(entry?.last_seen_turf || suspect, TRUE)]. Searching.")
+		officer.status_radio("lost [REF(suspect)]", "Lost sight of [amas_status_name(suspect, entry)] near [amas_spoken_place(entry?.last_seen_turf || suspect)]. Searching.")
 		return FALSE
 	if(entry?.jailed)
 		return FALSE
@@ -983,7 +984,7 @@
 		officer.log_activity("Cuffed [prisoner].")
 		start_escort(worker)
 	else if(++cuff_failures >= 3)
-		officer.status_radio("cuff [REF(prisoner)]", "Need help restraining [prisoner] in [get_area_name(worker, TRUE)].")
+		officer.status_radio("cuff [REF(prisoner)]", "Need help restraining [prisoner] in [amas_spoken_place(worker)].")
 		officer.cancel_task(30 SECONDS)
 
 /// Finds them a cell and starts dragging them there
@@ -1019,7 +1020,7 @@
 	entry?.update_stars()
 	worker.say(officer.amas_line("arrest"), forced = "AMAS security")
 	officer.set_doing("Taking [suspect] to [timer ? timer.name : "the permanent brig"] ([officer.get_reason()])")
-	officer.status_radio("custody [REF(suspect)]", "[amas_status_name(suspect, entry)] in custody in [get_area_name(suspect, TRUE)]. Bringing them to [timer ? timer.name : "the permanent brig"].", 2 MINUTES)
+	officer.status_radio("custody [REF(suspect)]", "[capitalize(amas_status_name(suspect, entry))] in custody in [amas_spoken_place(suspect)]. Bringing them to [timer ? timer.name : "the permanent brig"].", 2 MINUTES)
 
 /datum/amas_task/arrest/proc/jail(mob/living/worker)
 	var/datum/amas_brain/security/officer = brain
@@ -1446,7 +1447,7 @@
 	var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(taker)
 	entry.add_charge(crime, 3, body.real_name, taker)
 	entry.seen(taker)
-	SSamas.security_radio(body, "[entry.spoken_name()] took an officer's [item.name]!")
+	SSamas.security_radio(body, "[capitalize(entry.spoken_name())] took an officer's [item.name]!")
 
 /datum/amas_brain/security
 	/// A patrol post never replaces the officer's security chain of command.

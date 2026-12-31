@@ -474,7 +474,7 @@
 		return
 	worker.stop_pulling()
 	worker.visible_message(span_notice("[worker] leaves [chest] by [target]."))
-	worker.say("Necropolis chest recovered from lavaland. Left unopened in [get_area_name(target, TRUE)].")
+	worker.say("Necropolis chest recovered from lavaland. Left unopened in [amas_spoken_place(target)].")
 	brain.log_activity("Brought [chest] home to [get_area_name(target, TRUE)].")
 	brain.note_progress("Brought a necropolis chest home")
 	log_game("AMAS: [worker.real_name] brought [chest] from lavaland to [AREACOORD(chest)].")
