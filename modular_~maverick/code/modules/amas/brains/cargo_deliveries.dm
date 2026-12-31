@@ -270,13 +270,16 @@
 	if(isnull(goal_area))
 		return null
 	var/turf/best
-	var/best_dist = AMAS_DELIVERY_LAST_LEG + 1
+	var/best_score = INFINITY
 	for(var/turf/open/floor/spot in goal_area.get_turfs_by_zlevel(crate.z))
-		var/dist = get_dist(crate, spot)
-		if(dist >= best_dist || spot.is_blocked_turf(exclude_mobs = TRUE) || (locate(/obj/structure/closet) in spot) || !brain.is_reachable(spot))
+		if(get_dist(crate, spot) > AMAS_DELIVERY_LAST_LEG)
+			continue
+		// Same choice as a MULE: marked delivery tiles first, never next to the SMES bank
+		var/score = mule_custom_drop_spot_score(spot, crate)
+		if(isnull(score) || score >= best_score || !brain.is_reachable(spot))
 			continue
 		best = spot
-		best_dist = dist
+		best_score = score
 	return best
 
 /datum/amas_task/recover_delivery/on_end(mob/living/worker)
