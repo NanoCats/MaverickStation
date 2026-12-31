@@ -14,8 +14,9 @@
 
 /obj/item/mod/control/pre_equipped/responsory/roboticist
 	insignia_type = /obj/item/mod/module/insignia/roboticist
-	// For hauling a casualty to Robotics, like the medic's suit
-	additional_modules = /obj/item/mod/module/quick_carry
+	// Hauling a casualty to Robotics, like the medic's suit, plus a health analyzer and a surgical processor for the
+	// repair surgeries. These fill the suit to its complexity limit.
+	additional_modules = list(/obj/item/mod/module/quick_carry, /obj/item/mod/module/health_analyzer, /obj/item/mod/module/surgical_processor)
 
 /datum/id_trim/centcom/ert/roboticist
 	assignment = JOB_ERT_ROBOTICIST
@@ -37,11 +38,12 @@
 	tgui_icon = /datum/job/roboticist::tgui_icon
 
 /**
- * The kit Aeri listed: a rapid part exchange device (the bluespace RPED), the arc welding tool, cable, replacement cells,
- * a high-capacity engineering toolset (the power tools belt), synthetic repair supplies (the premium robotic repair kit,
- * which carries thirty lengths of cable), cyborg upgrade modules (the emergency reboot board and a self-repair module),
- * a defensive sidearm (a Wespe, Maverick security's own pistol) and the purple MODsuit. The folded field repair bench
- * is for when Robotics is gone.
+ * The kit Aeri listed, reworked after she played one (Dec 31): a rapid part exchange device (the bluespace RPED,
+ * stocked with glass, plasteel and cable), a black toolbelt with power tools, an electrical welder, an RCD with every
+ * upgrade and a field multitool, cable, replacement cells (the BRPED carries ten), synthetic repair supplies (the premium robotic repair kit),
+ * cyborg upgrade modules (the emergency reboot board and a self-repair module), a defensive sidearm (a Wespe in
+ * Nanotrasen colours, with three spare magazines), a crew monitor, and the purple MODsuit with a health analyzer and a
+ * surgical processor. The folded field repair bench is for when Robotics is gone.
  */
 /datum/outfit/centcom/ert/roboticist
 	name = "ERT Roboticist"
@@ -50,20 +52,65 @@
 	back = /obj/item/mod/control/pre_equipped/responsory/roboticist
 	box = /obj/item/storage/box/survival/centcom
 	backpack_contents = list(
-		/obj/item/storage/part_replacer/bluespace/tier3 = 1,
+		/obj/item/storage/part_replacer/bluespace/tier3/ert_roboticist = 1,
 		/obj/item/storage/medkit/robotic_repair/preemo/stocked = 1,
-		/obj/item/gun/ballistic/automatic/pistol/sol = 1,
-		/obj/item/stock_parts/power_store/cell/hyper = 2,
+		/obj/item/gun/ballistic/automatic/pistol/sol/nanotrasen_ert = 1,
+		/obj/item/ammo_box/magazine/c35sol_pistol = 2,
 		/obj/item/borg_restart_board = 1,
 		/obj/item/borg/upgrade/selfrepair = 1,
 		/obj/item/flatpacked_machine/field_repair_bench = 1,
+		/obj/item/extinguisher/mini = 1,
 	)
-	belt = /obj/item/storage/belt/utility/full/powertools
+	belt = /obj/item/storage/belt/utility/ert_roboticist
 	// Diagnostic HUD sunglasses: machine health and cell charge at a glance, which is the job, plus flash protection
 	glasses = /obj/item/clothing/glasses/hud/diagnostic/sunglasses
-	l_pocket = /obj/item/weldingtool/electric/arc_welder
+	l_pocket = /obj/item/sensor_device
 	r_pocket = /obj/item/ammo_box/magazine/c35sol_pistol
 	additional_radio = /obj/item/encryptionkey/headset_sci
+
+/// Robotics purple on charcoal, for the roboticist's tools. The colours are suggestions: Aeri tweaks freely.
+#define ERT_ROBOTICIST_RCD_COLORS "#5E6273#9C4FD8"
+#define ERT_ROBOTICIST_MULTITOOL_COLORS "#9C4FD8#4A4D5C#C9A6FF"
+
+/// TG's toolbelt in black, with tools for rebuilding as well as repairing
+/obj/item/storage/belt/utility/ert_roboticist
+	name = "response toolbelt"
+	desc = "A black toolbelt for Nanotrasen emergency response staff, loaded for rebuilding what the emergency broke."
+	icon = 'modular_~maverick/icons/obj/clothing/ert_roboticist_belt.dmi'
+	worn_icon = 'modular_~maverick/icons/mob/clothing/ert_roboticist_belt.dmi'
+	lefthand_file = 'modular_~maverick/icons/mob/inhands/ert_roboticist_belt_lefthand.dmi'
+	righthand_file = 'modular_~maverick/icons/mob/inhands/ert_roboticist_belt_righthand.dmi'
+	icon_state = "ert_roboticist_belt"
+	inhand_icon_state = "ert_roboticist_belt"
+	worn_icon_state = "ert_roboticist_belt"
+	preload = FALSE
+
+/obj/item/storage/belt/utility/ert_roboticist/PopulateContents()
+	new /obj/item/screwdriver/power(src)
+	new /obj/item/crowbar/power(src)
+	new /obj/item/weldingtool/electric(src)
+	new /obj/item/multitool/colony/ert_roboticist(src)
+	new /obj/item/construction/rcd/loaded/upgraded/ert_roboticist(src)
+	new /obj/item/stack/cable_coil(src)
+	new /obj/item/stack/cable_coil(src)
+
+/obj/item/construction/rcd/loaded/upgraded/ert_roboticist
+	greyscale_colors = ERT_ROBOTICIST_RCD_COLORS
+
+/obj/item/multitool/colony/ert_roboticist
+	greyscale_colors = ERT_ROBOTICIST_MULTITOOL_COLORS
+
+#undef ERT_ROBOTICIST_RCD_COLORS
+#undef ERT_ROBOTICIST_MULTITOOL_COLORS
+
+/// The bluespace RPED, with the stacks it can carry for machine work: glass, plasteel and cable
+/obj/item/storage/part_replacer/bluespace/tier3/ert_roboticist
+
+/obj/item/storage/part_replacer/bluespace/tier3/ert_roboticist/PopulateContents()
+	. = ..()
+	new /obj/item/stack/sheet/glass(src, 30)
+	new /obj/item/stack/sheet/plasteel(src, 30)
+	new /obj/item/stack/cable_coil(src, 30)
 
 /// The red alert version comes with the SWAT mask the other high alert responders wear
 /datum/outfit/centcom/ert/roboticist/alert

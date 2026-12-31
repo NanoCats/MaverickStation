@@ -46,12 +46,22 @@
 	var/obj/item/card/id/card = wearer.get_idcard(hand_first = FALSE)
 	TEST_ASSERT(istype(card?.trim, /datum/id_trim/centcom/ert/roboticist), "The ERT roboticist's ID has no roboticist trim.")
 	var/list/contents = wearer.get_all_contents()
-	for(var/kit_type in list(/obj/item/storage/part_replacer/bluespace, /obj/item/weldingtool/electric/arc_welder, /obj/item/storage/medkit/robotic_repair, /obj/item/borg_restart_board, /obj/item/borg/upgrade/selfrepair, /obj/item/gun/ballistic/automatic/pistol/sol, /obj/item/flatpacked_machine/field_repair_bench, /obj/item/stack/cable_coil))
+	for(var/kit_type in list(/obj/item/storage/part_replacer/bluespace, /obj/item/weldingtool/electric, /obj/item/construction/rcd, /obj/item/multitool/colony, /obj/item/sensor_device, /obj/item/extinguisher/mini, /obj/item/storage/medkit/robotic_repair, /obj/item/borg_restart_board, /obj/item/borg/upgrade/selfrepair, /obj/item/gun/ballistic/automatic/pistol/sol, /obj/item/flatpacked_machine/field_repair_bench, /obj/item/stack/cable_coil, /obj/item/stack/sheet/glass))
 		TEST_ASSERT_NOTNULL(locate(kit_type) in contents, "The ERT roboticist's kit has no [kit_type]. A backpack item may not have fit.")
 	var/spare_cells = 0
 	for(var/obj/item/stock_parts/power_store/cell/hyper/cell in contents)
 		spare_cells++
 	TEST_ASSERT(spare_cells >= 2, "The ERT roboticist carries [spare_cells] replacement cells, not two.")
+	TEST_ASSERT_NULL(locate(/obj/item/weldingtool/electric/arc_welder) in contents, "The ERT roboticist still carries the colony arc welder on top of its toolbelt's welder.")
+	var/spare_mags = 0
+	for(var/obj/item/ammo_box/magazine/c35sol_pistol/mag in contents)
+		if(!istype(mag.loc, /obj/item/gun))
+			spare_mags++
+	TEST_ASSERT(spare_mags >= 3, "The ERT roboticist carries [spare_mags] spare magazines, not three.")
+	for(var/module_type in list(/obj/item/mod/module/health_analyzer, /obj/item/mod/module/surgical_processor, /obj/item/mod/module/quick_carry))
+		TEST_ASSERT_NOTNULL(locate(module_type) in suit.modules, "The roboticist's MODsuit has no [module_type]. It may be over its complexity limit.")
+	var/obj/item/construction/rcd/rcd = locate() in contents
+	TEST_ASSERT_EQUAL(rcd.construction_upgrades, RCD_ALL_UPGRADES, "The ERT roboticist's RCD is missing upgrades.")
 
 	var/datum/ert/blue/blue = new
 	TEST_ASSERT(/datum/antagonist/ert/roboticist in blue.roles, "The Code Blue ERT template cannot send a roboticist.")
@@ -296,3 +306,27 @@
 	TEST_ASSERT_EQUAL(SSamas.relief_followups, followups, "A follow-up team was sent though things got better.")
 	SSamas.relief_team = old_team
 	SSamas.relief_lost_at = 0
+
+/// A responsory ERT ID opens a crate a department paid for, as no department pays an ERT
+/datum/unit_test/amas_ert_robo/department_crate
+
+/datum/unit_test/amas_ert_robo/department_crate/Run()
+	var/mob/living/carbon/human/consistent/wearer = allocate(/mob/living/carbon/human/consistent, tile(0, 0))
+	wearer.equipOutfit(/datum/outfit/centcom/ert/roboticist)
+	var/obj/structure/closet/crate/secure/engineering/crate = allocate(/obj/structure/closet/crate/secure/engineering, tile(1, 0))
+	crate.AddComponent(/datum/component/locked_to_account, SSeconomy.get_dep_account(ACCOUNT_ENG))
+	TEST_ASSERT(crate.can_unlock(wearer, wearer.get_idcard()), "An ERT roboticist cannot open a crate Engineering paid for.")
+	var/mob/living/carbon/human/consistent/nobody = allocate(/mob/living/carbon/human/consistent, tile(2, 0))
+	TEST_ASSERT(!crate.can_unlock(nobody, nobody.get_idcard()), "Someone with no ID can open a crate Engineering paid for.")
+
+/// MaxTac and the ERT roboticist bring their guns in their own colours
+/datum/unit_test/amas_ert_robo/faction_paint
+
+/datum/unit_test/amas_ert_robo/faction_paint/Run()
+	var/obj/item/gun/ballistic/automatic/sol_rifle/rifle = allocate(/obj/item/gun/ballistic/automatic/sol_rifle, tile(0, 0))
+	var/mob/living/carbon/human/consistent/holder = allocate(/mob/living/carbon/human/consistent, tile(1, 0))
+	holder.put_in_hands(rifle)
+	amas_paint_faction_guns(holder, AMAS_PAINT_MAXTAC)
+	TEST_ASSERT_EQUAL(rifle.greyscale_colors, GLOB.amas_faction_gun_paint[AMAS_PAINT_MAXTAC][/datum/greyscale_config/carwo_defense_systems_48], "MaxTac's Carwo rifle was not painted in MaxTac colours.")
+	var/obj/item/gun/ballistic/automatic/pistol/sol/nanotrasen_ert/wespe = allocate(/obj/item/gun/ballistic/automatic/pistol/sol/nanotrasen_ert, tile(2, 0))
+	TEST_ASSERT(wespe.greyscale_colors != /obj/item/gun/ballistic/automatic/pistol/sol::greyscale_colors, "The ERT roboticist's Wespe is in the default colours.")

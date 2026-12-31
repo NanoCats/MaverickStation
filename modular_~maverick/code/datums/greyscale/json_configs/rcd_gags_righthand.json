@@ -1,0 +1,25 @@
+{
+	"rcd": [
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_casing",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_frame",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		}
+	]
+}
