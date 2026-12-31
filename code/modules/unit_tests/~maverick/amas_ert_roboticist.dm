@@ -87,7 +87,7 @@
 	var/mob/living/carbon/human/member = SSamas.make_relief_member(tile(0, 0), AMAS_RELIEF_ROBOTICIST)
 	allocated += member
 	TEST_ASSERT(istype(SSamas.brain_of(member), /datum/amas_brain/robotics/ert), "The relief team's roboticist does not run the ERT roboticist brain.")
-	TEST_ASSERT(findtext(member.real_name, "ERT Roboticist") == 1, "The relief team's roboticist is not named as one.")
+	TEST_ASSERT(findtext(member.real_name, "Roboticist ") == 1, "The relief team's roboticist is not named as one.")
 
 /// A downed AMAS officer is fixed where it lies, and the repair uses up welder charge for dents and cable for wiring
 /datum/unit_test/amas_ert_robo/field_repair
@@ -223,3 +223,34 @@
 	bench.deconstruct(TRUE)
 	TEST_ASSERT_NULL(locate(/obj/item/stack/sheet/iron) in tile(2, 2), "Folding up the field repair bench left iron behind.")
 	TEST_ASSERT_NULL(locate(/obj/item/stack/rods) in tile(2, 2), "Folding up the field repair bench left rods behind.")
+
+/**
+ * Snapshot 177: a roboticist hurt by a firelock walked back and forth between its job and Robotics. A damaged roboticist
+ * with its kit fixes itself where it stands, and only goes in to Robotics with the kit spent.
+ */
+/datum/unit_test/amas_ert_robo/self_repair
+
+/datum/unit_test/amas_ert_robo/self_repair/Run()
+	var/datum/amas_brain/robotics/ert/roboticist = make_roboticist(tile(0, 0))
+	var/mob/living/carbon/human/worker = roboticist.body
+	var/obj/item/bodypart/chest = worker.get_bodypart(BODY_ZONE_CHEST)
+	chest.receive_damage(brute = 30)
+	worker.updatehealth()
+	TEST_ASSERT(amas_frame_damage(worker) >= AMAS_REPAIR_DAMAGE, "The test roboticist took no frame damage.")
+	roboticist.next_repair_check = 0
+	roboticist.check_repairs()
+	TEST_ASSERT(istype(roboticist.current_task, /datum/amas_task/field_repair/self), "A damaged roboticist with a full kit did [roboticist.current_task || "nothing"] instead of fixing itself.")
+	var/datum/amas_task/field_repair/self/fix = roboticist.current_task
+	work(fix, worker)
+	TEST_ASSERT(amas_frame_damage(worker) < AMAS_REPAIR_DAMAGE, "The roboticist's own repairs left [amas_frame_damage(worker)] frame damage.")
+	roboticist.next_repair_check = 0
+	roboticist.check_repairs()
+	TEST_ASSERT(!istype(roboticist.current_task, /datum/amas_task/seek_repair), "A roboticist that fixed itself still walked to Robotics.")
+
+	// Kit spent: now it goes in
+	chest.receive_damage(brute = 30)
+	worker.updatehealth()
+	roboticist.self_supplies_out_until = world.time + 1 MINUTES
+	var/datum/amas_task/field_repair/self/spent = new(roboticist)
+	TEST_ASSERT(!spent.pick_target(), "A roboticist with its kit spent still tried to fix itself in the field.")
+	qdel(spent)

@@ -15,11 +15,11 @@
  * units bring a dedicated Robotics response even when few crew are down.
  */
 
-/// The roles in a relief team, and what each one wears, does and is called
+/// The roles in a relief team, and what each one wears, does and is called. Names go "Medic Rifler", like a real ERT's "Commander Rifler".
 /datum/amas_globals/var/list/relief_kits = list(
-	AMAS_RELIEF_MEDIC = list(/datum/outfit/centcom/ert/medic/amas_relief, /datum/amas_brain/paramedic, /datum/job/paramedic, "ERT Medic"),
-	AMAS_RELIEF_ENGINEER = list(/datum/outfit/centcom/ert/engineer/amas_relief, /datum/amas_brain/engineering/automaton, /datum/job/station_engineer, "ERT Engineer"),
-	AMAS_RELIEF_ROBOTICIST = list(/datum/outfit/centcom/ert/roboticist, /datum/amas_brain/robotics/ert, /datum/job/roboticist, "ERT Roboticist"),
+	AMAS_RELIEF_MEDIC = list(/datum/outfit/centcom/ert/medic/amas_relief, /datum/amas_brain/paramedic, /datum/job/paramedic, "Medic"),
+	AMAS_RELIEF_ENGINEER = list(/datum/outfit/centcom/ert/engineer/amas_relief, /datum/amas_brain/engineering/automaton, /datum/job/station_engineer, "Engineer"),
+	AMAS_RELIEF_ROBOTICIST = list(/datum/outfit/centcom/ert/roboticist, /datum/amas_brain/robotics/ert, /datum/job/roboticist, "Roboticist"),
 )
 
 /datum/controller/subsystem/amas
