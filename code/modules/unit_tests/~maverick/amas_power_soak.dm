@@ -182,7 +182,7 @@
 		// The chamber and the new crystal after the blast
 		if(delamed_at)
 			var/obj/machinery/power/supermatter_crystal/engine_now = GLOB.main_supermatter_engine
-			if(!chamber_whole_at && !length(amas_engine_rebuild_blockers()))
+			if(!chamber_whole_at && elapsed - delamed_at >= 2 MINUTES && !length(amas_engine_rebuild_blockers()))
 				chamber_whole_at = elapsed
 				lines += "[DisplayTimeText(elapsed)]: supermatter chamber whole again, [DisplayTimeText(elapsed - delamed_at)] after the blast"
 			if(!new_engine_at && !QDELETED(engine_now))

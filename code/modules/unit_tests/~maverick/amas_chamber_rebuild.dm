@@ -1,12 +1,18 @@
-/// A floor tile in the test room beside a wall, and the way to that wall, as list(floor, dir), or null
-/proc/amas_test_floor_by_wall(turf/start)
+/// A floor tile in the test room with something to hang a wall machine on beside it, and the way to it, as list(floor, dir).
+/// Puts a window up to hang it on when no wall stands beside the start.
+/proc/amas_test_floor_by_wall(turf/start, datum/unit_test/test)
 	for(var/turf/open/floor/floor in RANGE_TURFS(3, start))
 		if(floor.is_blocked_turf())
 			continue
 		for(var/direction in GLOB.cardinals)
 			if(isclosedturf(get_step(floor, direction)))
 				return list(floor, direction)
-	return null
+	var/turf/open/floor/floor = start
+	var/turf/beside = get_step(floor, NORTH)
+	if(!isopenturf(beside) || beside.is_blocked_turf())
+		return null
+	test.allocate(/obj/structure/window/fulltile, beside)
+	return list(floor, NORTH)
 
 /// An air alarm and an APC a blast took are printed at a lathe, paid for by the silo, and built back where they hung, working
 /datum/unit_test/amas_rebuild_wall_machines
@@ -20,7 +26,7 @@
 		GLOB.ore_silo_default = silo
 	for(var/mat_type in list(/datum/material/iron, /datum/material/glass, /datum/material/gold, /datum/material/silver))
 		silo.materials.insert_amount_mat(SHEET_MATERIAL_AMOUNT * 20, SSmaterials.get_material(mat_type))
-	var/list/by_wall = amas_test_floor_by_wall(run_loc_floor_bottom_left)
+	var/list/by_wall = amas_test_floor_by_wall(run_loc_floor_bottom_left, src)
 	TEST_ASSERT_NOTNULL(by_wall, "No floor beside a wall in the test room.")
 	var/turf/open/floor/alarm_spot = by_wall[1]
 	var/alarm_path = text2path("/obj/machinery/airalarm/directional/[dir2text(by_wall[2])]")
@@ -172,7 +178,7 @@
 	TEST_ASSERT(length(crate.req_access) == 1 && (ACCESS_ENGINEERING in crate.req_access), "The shard's crate is not keyed to engineering: [english_list(crate.req_access)].")
 	var/obj/machinery/power/supermatter_crystal/shard/shard = locate() in crate
 	TEST_ASSERT_NOTNULL(shard, "The crate holds no shard.")
-	TEST_ASSERT_EQUAL(amas_replacement_shard(shard.z), shard, "The delivered shard was not found as the replacement.")
+	TEST_ASSERT_EQUAL(amas_replacement_shard(heart.z), shard, "The delivered shard was not found as the replacement.")
 
 	// Set in place, it is the engine
 	shard.forceMove(heart)

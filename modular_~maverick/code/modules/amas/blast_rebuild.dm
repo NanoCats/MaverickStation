@@ -108,6 +108,9 @@
 	var/obj/machinery/fake = machine_type
 	if(!wall_mounted() && initial(fake.density))
 		for(var/atom/movable/thing as anything in spot)
+			// A thin window or railing on the tile's edge shared it with the machine before, as on Delta's tesla coils
+			if(thing.flags_1 & ON_BORDER_1)
+				continue
 			if(thing != broken && thing.density && !ismob(thing))
 				held_reason = "[thing] is in the way"
 				return FALSE
@@ -131,8 +134,7 @@
 		if(AMAS_LOST_LIGHT)
 			var/obj/machinery/light/fake_light = machine_type
 			return initial(fake_light.light_type)
-	var/obj/machinery/fake = machine_type
-	return initial(fake.circuit)
+	return amas_machine_board(machine_type)
 
 /// The kit an engineer printed for it, if that engineer still carries it
 /datum/amas_lost_machine/proc/carried_kit(mob/living/body)
@@ -242,6 +244,13 @@
 	original = WEAKREF(machine)
 	return machine
 
+/// The circuit board a machine is built from. The solar console sets its board only when taken apart, so it is named here.
+/proc/amas_machine_board(machine_type)
+	if(ispath(machine_type, /obj/machinery/power/solar_control))
+		return /obj/item/circuitboard/computer/solar_control
+	var/obj/machinery/fake = machine_type
+	return initial(fake.circuit)
+
 /// Adds one list of material costs into another
 /proc/amas_add_cost(list/total, list/more)
 	for(var/mat in more)
@@ -290,7 +299,7 @@
 		return null
 	if(!machine.anchored)
 		return null
-	if(istype(machine.circuit, /obj/item/circuitboard/machine) || istype(machine.circuit, /obj/item/circuitboard/computer))
+	if(istype(machine.circuit, /obj/item/circuitboard/machine) || istype(machine.circuit, /obj/item/circuitboard/computer) || ispath(amas_machine_board(machine.type), /obj/item/circuitboard))
 		return AMAS_LOST_BOARD
 	return null
 
