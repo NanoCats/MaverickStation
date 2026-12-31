@@ -207,7 +207,7 @@
 	dismemberment = 30
 	demolition_mod = 4
 	slug_name = "HEDP"
-	form_time = 4 SECONDS
+	form_time = 5 SECONDS
 	radial_icon_state = "radial_hedp"
 	metal_multiplier = 2
 	slug_color = "#ff8a2b"
@@ -229,7 +229,7 @@
 	exposed_wound_bonus = 0
 	dismemberment = 0
 	slug_name = "ion"
-	form_time = 10 SECONDS
+	form_time = 7.5 SECONDS
 	radial_icon_state = "radial_ion"
 	slug_color = "#36a9ff"
 	slug_info = "An exceedingly complex, sabot-mounted electromagnetic pulse munition that ruins the day of anything with electronic gizmos built into it. The additional complexity drastically increases the time and material required to print this projectile type."
