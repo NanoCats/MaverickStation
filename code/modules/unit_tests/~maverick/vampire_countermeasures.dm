@@ -156,6 +156,7 @@
 		TEST_ASSERT(!fixture.uv_lamp, "An emptied [fixture_type] kept the UV identity")
 
 	var/obj/machinery/light/colour_fixture = allocate(/obj/machinery/light/small, locate(run_loc_floor_bottom_left.x + 1, run_loc_floor_bottom_left.y, run_loc_floor_bottom_left.z))
+	colour_fixture.status = LIGHT_OK // New bulb fixtures have a 5% chance to start broken.
 	colour_fixture.bulb_colour = UV_LAMP_COLOUR
 	colour_fixture.on = TRUE
 	colour_fixture.update(trigger = FALSE, play_sound = FALSE)
@@ -204,6 +205,7 @@
 	var/turf/lamp_turf = run_loc_floor_bottom_left
 	var/turf/lit_turf = locate(lamp_turf.x + 1, lamp_turf.y, lamp_turf.z)
 	var/obj/machinery/light/small/fixture = allocate(/obj/machinery/light/small, lamp_turf)
+	fixture.status = LIGHT_OK // New bulb fixtures have a 5% chance to start broken.
 	fixture.uv_lamp = TRUE
 	fixture.on = TRUE
 	fixture.update(trigger = FALSE, play_sound = FALSE)
