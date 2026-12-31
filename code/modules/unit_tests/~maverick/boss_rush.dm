@@ -136,6 +136,8 @@
 /// A stand-in for a boss that can get back up after it dies, like a changeling with Reviving Stasis
 /datum/boss_rush_entry/unit_test/riser
 	name = "Test riser"
+	// A mouse deletes itself when it dies, so it could never get back up
+	mob_type = /mob/living/carbon/human/consistent
 	/// Whether the boss could still get up
 	var/can_rise = TRUE
 
