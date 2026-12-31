@@ -85,7 +85,6 @@
 	if(type == /datum/amas_brain/security && istype(job, /datum/job/security_officer))
 		assign_patrol_post()
 	fit_suit_holster()
-	start_jetpack()
 	wear_security_belt()
 	give_gear(/obj/item/melee/baton/security/loaded)
 	pack_service_kit()

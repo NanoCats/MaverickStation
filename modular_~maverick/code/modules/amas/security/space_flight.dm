@@ -1,8 +1,7 @@
 /**
  * Security officers in space. Leadership's call after snapshot 93: officer automatons are built with the security MODsuit
  * in their frame, the way the paramedic and the atmospheric technician carry theirs, and its ion jetpack module takes
- * them outside after whatever went out there. The jetpack stays switched on, so an officer never drifts off a step it
- * took into space. Routes only cross open space when the target is out there, in space or on the lattices and catwalks around the hull,
+ * them outside after whatever went out there. The suit stays folded indoors, and comes out before a walk into space. Routes only cross open space when the target is out there, in space or on the lattices and catwalks around the hull,
  * so patrols stay indoors.
  */
 /datum/amas_brain/security
@@ -60,6 +59,10 @@
 /datum/amas_brain/proc/start_jetpack()
 	var/obj/item/mod/module/jetpack/jetpack = amas_suit_jetpack(body)
 	if(isnull(jetpack))
+		// The jetpack only runs with the suit on: a folded built-in suit comes out first
+		var/obj/item/mod/control/suit = own_built_in_suit()
+		if(suit && (locate(/obj/item/mod/module/jetpack) in suit.modules))
+			want_suit()
 		return FALSE
 	if(!jetpack.active)
 		INVOKE_ASYNC(jetpack, TYPE_PROC_REF(/obj/item/mod/module, activate), body)
@@ -88,29 +91,16 @@
 	return !isnull(spot) && (isspaceturf(spot) || istype(get_area(spot), /area/space))
 
 /**
- * Keeps the officer's suit in a safe state: running, every part out, jetpack on. An EMP or anything else that shuts the
- * suit down or pulls a part in would otherwise leave the officer going out into space with no helmet or no thrust.
+ * Brings the officer's suit back out if something shut it down or pulled a part in while the suit is needed, like an
+ * EMP out in space. Returns TRUE if it had to.
  */
-/datum/amas_brain/security/think()
-	check_officer_suit()
-	return ..()
-
-/// Brings our built-in suit back up if something shut it down or pulled a part in. Returns TRUE if it had to.
 /datum/amas_brain/security/proc/check_officer_suit()
 	var/mob/living/carbon/human/officer = body
 	if(!istype(officer) || officer.stat >= SOFT_CRIT)
 		return FALSE
-	var/obj/item/mod/control/suit = officer.back
-	if(!amas_is_built_in_suit(suit) || suit.wearer != officer || suit.activating)
+	var/obj/item/mod/control/suit = own_built_in_suit()
+	if(isnull(suit) || suit.activating || !needs_built_in_suit() || amas_suit_fully_out(suit))
 		return FALSE
-	var/restored = !suit.active
-	for(var/obj/item/part as anything in suit.get_parts())
-		if(part.loc == suit)
-			restored = TRUE
-			break
-	if(restored)
-		INVOKE_ASYNC(suit, TYPE_PROC_REF(/obj/item/mod/control, quick_activation))
-		log_activity("Brought my suit back up.")
-		return TRUE
-	start_jetpack()
-	return FALSE
+	deploy_built_in_suit()
+	log_activity("Brought my suit back up.")
+	return TRUE

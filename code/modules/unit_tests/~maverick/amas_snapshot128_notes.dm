@@ -132,7 +132,8 @@
 		amas_patch_up(medic, patient)
 	TEST_ASSERT(!patient.is_bleeding(), "Three rounds of patching up left the patient bleeding at [amas_bleed_rate(patient)] (from [rate]).")
 
-/// An officer whose suit was shut down or had its helmet pulled in brings it back up
+/// An officer keeps its suit folded indoors, puts it on for a flight outside, brings it back up if something pulls a part
+/// in while it is needed, and folds it again after, with its vest and sidearm still on
 /datum/unit_test/amas_snap128/officer_suit_restore
 
 /datum/unit_test/amas_snap128/officer_suit_restore/Run()
@@ -143,15 +144,68 @@
 	brain.paused = TRUE
 	var/obj/item/mod/control/suit = officer.back
 	TEST_ASSERT(amas_is_built_in_suit(suit), "The officer was not built with its MODsuit.")
-	TEST_ASSERT(!brain.check_officer_suit(), "The officer restored a suit that was already fine.")
+	TEST_ASSERT(!suit.active && !amas_suit_parts_out(suit), "The officer's suit was not folded at the start of its shift.")
+	TEST_ASSERT_NOTNULL(officer.wear_suit, "The officer lost its armor vest to its folded suit.")
+	var/obj/item/hung = officer.s_store
+	if(isnull(hung))
+		hung = new /obj/item/flashlight/seclite(officer)
+		TEST_ASSERT(officer.equip_to_slot_if_possible(hung, ITEM_SLOT_SUITSTORE, disable_warning = TRUE), "The test could not hang a light on the officer's vest.")
+	brain.manage_built_in_suit()
+	TEST_ASSERT(!suit.active, "The officer put its suit on indoors with nothing calling for it.")
+	TEST_ASSERT(!brain.check_officer_suit(), "The officer brought up a suit nothing needs.")
+	TEST_ASSERT(!brain.start_jetpack(), "The officer flew with its suit folded.")
+	sleep(2 SECONDS)
+	TEST_ASSERT(amas_suit_fully_out(suit), "The officer did not put its suit on for its jetpack.")
 	var/obj/item/helmet = suit.get_part_from_slot(ITEM_SLOT_HEAD)
-	TEST_ASSERT_NOTNULL(helmet, "The security suit has no helmet.")
 	suit.retract(null, helmet, instant = TRUE)
 	TEST_ASSERT_EQUAL(helmet.loc, suit, "The helmet did not pull in.")
-	TEST_ASSERT(brain.check_officer_suit(), "The officer did not notice its helmet was in.")
-	sleep(1 SECONDS)
+	TEST_ASSERT(brain.check_officer_suit(), "The officer did not notice its helmet was in while it still needed the suit.")
+	sleep(2 SECONDS)
 	TEST_ASSERT_NOTEQUAL(helmet.loc, suit, "The officer did not put its helmet back out.")
-	TEST_ASSERT(suit.active, "The officer's suit is not running after it was brought back up.")
+	brain.suit_wanted_until = 0
+	brain.manage_built_in_suit()
+	TEST_ASSERT(suit.active, "The officer folded its suit the moment the flight was over.")
+	brain.suit_safe_since = world.time - AMAS_SUIT_FOLD_DELAY - 1
+	brain.manage_built_in_suit()
+	TEST_ASSERT(!suit.active && !amas_suit_parts_out(suit), "The officer did not fold its suit away after the flight.")
+	TEST_ASSERT_NOTNULL(officer.wear_suit, "The officer's vest did not come back after the suit folded.")
+	TEST_ASSERT(hung in officer.get_all_contents(), "What hung on the officer's vest was lost when the suit folded.")
+
+/// A paramedic keeps its suit folded, puts it on out in space, and folds it once back inside
+/datum/unit_test/amas_snap128/suit_for_hazards
+	/// The tile the test made into space, to put back
+	var/turf/spaced
+	var/spaced_type
+
+/datum/unit_test/amas_snap128/suit_for_hazards/Destroy()
+	spaced?.ChangeTurf(spaced_type)
+	return ..()
+
+/datum/unit_test/amas_snap128/suit_for_hazards/Run()
+	var/datum/amas_brain/paramedic/medic = amas_test_responder(tile(0, 0), /datum/job/paramedic, /datum/amas_brain/paramedic)
+	allocated += medic.body
+	medic.paused = TRUE
+	var/mob/living/carbon/human/body = medic.body
+	var/obj/item/mod/control/suit = body.back
+	medic.manage_built_in_suit()
+	TEST_ASSERT(!suit.active, "The paramedic put its suit on in clean air.")
+	spaced = tile(0, 0)
+	spaced_type = spaced.type
+	spaced.ChangeTurf(/turf/open/space)
+	medic.manage_built_in_suit()
+	sleep(2 SECONDS)
+	TEST_ASSERT(amas_suit_fully_out(suit), "The paramedic did not put its suit on out in space.")
+	spaced.ChangeTurf(spaced_type)
+	spaced = null
+	body.forceMove(tile(1, 0))
+	medic.suit_safe_since = null
+	if(medic.suit_hazard())
+		return // the room lost its air to the space tile, which is the test's doing, not the unit's
+	medic.manage_built_in_suit()
+	TEST_ASSERT(suit.active, "The paramedic folded its suit the moment it was back inside.")
+	medic.suit_safe_since = world.time - AMAS_SUIT_FOLD_DELAY - 1
+	medic.manage_built_in_suit()
+	TEST_ASSERT(!suit.active && !amas_suit_parts_out(suit), "The paramedic kept its suit on back inside.")
 
 /// Cold room flaps let people walk through, so they are no wall to a unit looking for a way out; a MULEbot route's are
 /datum/unit_test/amas_snap128/cold_room_flaps
@@ -233,9 +287,10 @@
 
 /datum/unit_test/amas_snap128/pull_back_from_creature/Run()
 	var/datum/job/officer_job = SSjob.get_job_type(/datum/job/security_officer)
-	var/mob/living/carbon/human/officer = create_amas_automaton(tile(0, 2), officer_job)
+	// Room to back off inside the test room: with its suit folded, an officer does not run out into space to hide
+	var/mob/living/carbon/human/officer = create_amas_automaton(tile(1, 2), officer_job)
 	allocated += officer
-	var/datum/amas_brain/security/brain = new /datum/amas_brain/security(officer, tile(0, 2), null, officer_job)
+	var/datum/amas_brain/security/brain = new /datum/amas_brain/security(officer, tile(1, 2), null, officer_job)
 	brain.paused = TRUE
 	var/mob/living/basic/spider/giant/spider = allocate(/mob/living/basic/spider/giant, tile(3, 2))
 	spider.ai_controller?.set_ai_status(AI_STATUS_OFF)

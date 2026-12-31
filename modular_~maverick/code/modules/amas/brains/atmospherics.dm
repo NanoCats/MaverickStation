@@ -79,62 +79,12 @@
 		/datum/amas_task/patrol,
 	)
 
-/// Check before each decision and after moving. Keep the frame sealed for a short
-/// interval after crossing a hazard so it does not cycle at a doorway.
-/datum/amas_brain/atmospherics/automaton
-	var/safe_since
-
-/datum/amas_brain/atmospherics/automaton/setup_body()
-	. = ..()
-	RegisterSignal(body, COMSIG_MOVABLE_MOVED, PROC_REF(check_suit_on_move))
-
-/datum/amas_brain/atmospherics/automaton/proc/check_suit_on_move()
-	SIGNAL_HANDLER
-	if(!body.client && body.stat == STABLE)
-		// Sealing and retracting the suit can wait on timed actions, which a move signal must not do
-		INVOKE_ASYNC(src, PROC_REF(check_atmos_suit))
-
-/datum/amas_brain/atmospherics/automaton/think()
-	check_atmos_suit()
-	return ..()
+/// The atmos tech's suit follows the same rule as every built-in suit, and a fire it is putting out counts as a hazard
+/datum/amas_brain/atmospherics/automaton/suit_hazard()
+	return istype(current_task, /datum/amas_task/fight_fire) || ..()
 
 /datum/amas_brain/atmospherics/automaton/proc/check_atmos_suit()
-	var/mob/living/carbon/human/worker = body
-	if(!istype(worker))
-		return
-	var/obj/item/mod/control/suit = worker.back
-	if(!amas_is_built_in_suit(suit) || suit.wearer != worker || suit.activating)
-		return
-	var/area/room = get_area(worker)
-	// The air around us decides, not the room's alarm. Round 70: atmos techs kept their suits sealed all shift in rooms
-	// whose alarm stayed tripped by something across the room, like the incinerator.
-	var/danger = !room || !isturf(worker.loc) || istype(current_task, /datum/amas_task/fight_fire)
-	if(!danger)
-		for(var/turf/open/spot in RANGE_TURFS(1, worker))
-			if(!amas_spot_holds_air(spot) || (locate(/obj/effect/hotspot) in spot))
-				danger = TRUE
-				break
-			var/datum/gas_mixture/air = spot.return_air()
-			if(air.return_pressure() > HAZARD_HIGH_PRESSURE || air.temperature >= BODYTEMP_HEAT_WARNING_1 || air.moles[/datum/gas/plasma] > MINIMUM_MOLE_COUNT || air.moles[/datum/gas/tritium] > MINIMUM_MOLE_COUNT)
-				danger = TRUE
-				break
-	if(danger)
-		safe_since = null
-		if(!suit.active)
-			suit.quick_activation()
-		return
-	if(isnull(safe_since))
-		safe_since = world.time
-	if(!suit.active || world.time < safe_since + 10 SECONDS)
-		return
-	for(var/obj/item/part as anything in suit.get_parts())
-		if(part.loc == worker)
-			suit.retract(null, part, instant = TRUE)
-	if(suit.check_retracted())
-		suit.control_activation(is_on = FALSE)
-	else
-		suit.quick_activation()
-		safe_since = world.time
+	manage_built_in_suit()
 
 /// Starts the shift with a few heat pumps to mount
 /datum/amas_brain/atmospherics/setup_body()
@@ -204,6 +154,9 @@
 
 /// Sprays the extinguisher at a spot, with the safety off and the nozzle on plain water
 /datum/amas_brain/atmospherics/proc/spray_at(atom/spot)
+	// The suit's mister only works with the suit on, so the suit comes out first
+	if(built_in_mister() && !want_suit())
+		return FALSE
 	if(!hold_tool(/obj/item/extinguisher))
 		return FALSE
 	var/obj/item/extinguisher/tool = locate() in body.held_items
@@ -802,8 +755,7 @@
 		return FALSE
 	var/obj/item/mod/control/suit = worker.back
 	if(istype(src, /datum/amas_brain/atmospherics) && amas_is_built_in_suit(suit) && suit.wearer == worker)
-		if(!suit.active && !suit.activating)
-			suit.quick_activation()
+		want_suit()
 		if(!suit.active || suit.activating)
 			return FALSE
 		for(var/datum/mod_part/part as anything in suit.get_part_datums())

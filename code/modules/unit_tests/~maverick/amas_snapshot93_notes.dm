@@ -83,11 +83,12 @@
 	var/obj/item/boots = suit.get_part_from_slot(ITEM_SLOT_FEET)
 	TEST_ASSERT_NOTNULL(boots, "The atmos suit has no boots.")
 	suit.retract(null, boots, instant = TRUE)
-	TEST_ASSERT_NULL(automaton.shoes, "The suit's boots did not pull in.")
+	TEST_ASSERT_EQUAL(boots.loc, suit, "The suit's boots did not pull in.")
+	qdel(automaton.shoes)
 	var/list/missing = brain.missing_clothes()
 	TEST_ASSERT(!("[ITEM_SLOT_FEET]" in missing), "A unit whose MODsuit boots stand in for its shoes counted its shoes as lost.")
 
-/// Leadership's call after snapshot 93: officers carry the security MODsuit in their frame, jetpack running, holster on the chestplate
+/// Leadership's call after snapshot 93: officers carry the security MODsuit in their frame, with its jetpack and a holster on the chestplate
 /datum/unit_test/amas_snap93/officer_suit
 	/// Turfs the test made into space, to put back
 	var/list/spaced = list()
@@ -107,8 +108,15 @@
 	TEST_ASSERT(amas_is_built_in_suit(suit), "The officer was not built with its MODsuit.")
 	TEST_ASSERT(istype(suit, /obj/item/mod/control/pre_equipped/security), "The officer's built-in suit is not the security MODsuit.")
 	TEST_ASSERT(locate(/obj/item/mod/module/storage/large_capacity) in suit.modules, "The officer's suit did not get the full-size storage module.")
+	TEST_ASSERT_NULL(amas_suit_jetpack(officer), "The officer's suit was running indoors with nothing calling for it.")
+	TEST_ASSERT(istype(officer.s_store, /obj/item/gun), "The officer's sidearm is not holstered.")
+	// Snapshot 132: the suit stays folded until something calls for it, like the jetpack
+	brain.want_suit()
+	sleep(2 SECONDS)
+	brain.start_jetpack()
+	sleep(0.5 SECONDS)
 	var/obj/item/mod/module/jetpack/jetpack = amas_suit_jetpack(officer)
-	TEST_ASSERT_NOTNULL(jetpack, "The officer's suit has no running jetpack module.")
+	TEST_ASSERT_NOTNULL(jetpack, "The officer's suit has no running jetpack module once it is on.")
 	TEST_ASSERT(jetpack.active, "The officer's jetpack is not switched on.")
 	TEST_ASSERT(istype(officer.s_store, /obj/item/gun), "The officer's sidearm is not holstered on the suit.")
 	for(var/obj/item/thing in get_turf(officer))
