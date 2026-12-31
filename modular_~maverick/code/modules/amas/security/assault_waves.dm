@@ -146,6 +146,9 @@
 
 /// A wave team that finished mustering sets off
 /datum/controller/subsystem/amas/proc/dispatch_wave_team(datum/amas_wanted/entry, count, list/roles)
+	// The responsory ERT brings a roboticist once AMAS units are already down (Aeri, Dec 31). It pods in after the team.
+	if(entry.wave == AMAS_WAVE_RESPONSE && amas_casualty_census()[3] >= AMAS_WAVE_ROBOTICIST_LOSSES)
+		addtimer(CALLBACK(src, PROC_REF(send_wave_roboticist), entry), AMAS_WAVE_ROBOTICIST_DELAY)
 	var/turf/near = entry.last_seen_turf || get_turf(entry.get_person())
 	if((isnull(near) || is_station_level(near.z)) && fly_team_in(entry, count, /datum/amas_brain/security/enforcer/wave, roles))
 		return

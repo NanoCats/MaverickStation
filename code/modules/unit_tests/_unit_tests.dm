@@ -378,6 +378,7 @@
 #include "wizard_loadout.dm"
 // MAVERICK EDIT BEGIN - Maverick unit tests
 #include "~maverick\alert_banners.dm"
+#include "~maverick\amas_aid_requests.dm"
 #include "~maverick\amas_air_loop.dm"
 #include "~maverick\amas_armory.dm"
 #include "~maverick\amas_assassination_targets.dm"
@@ -398,6 +399,7 @@
 #include "~maverick\amas_doors.dm"
 #include "~maverick\amas_engine.dm"
 #include "~maverick\amas_engine_layout.dm"
+#include "~maverick\amas_ert_roboticist.dm"
 #include "~maverick\amas_evac.dm"
 #include "~maverick\amas_evac_fallback.dm"
 #include "~maverick\amas_figure.dm"

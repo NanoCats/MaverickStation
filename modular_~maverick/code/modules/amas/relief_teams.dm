@@ -9,12 +9,17 @@
  *
  * The team is only sent while no killer is loose at five stars or more: that one is the hunt's to deal with, and the
  * casualties come from them.
+ *
+ * Who comes depends on who is down (Aeri, Dec 31): mostly organic casualties bring medics, mostly synthetic ones bring
+ * ERT roboticists, a mix brings both, a mass casualty event brings both at full strength, and several destroyed AMAS
+ * units bring a dedicated Robotics response even when few crew are down.
  */
 
 /// The roles in a relief team, and what each one wears, does and is called
 /datum/amas_globals/var/list/relief_kits = list(
 	AMAS_RELIEF_MEDIC = list(/datum/outfit/centcom/ert/medic/amas_relief, /datum/amas_brain/paramedic, /datum/job/paramedic, "ERT Medic"),
 	AMAS_RELIEF_ENGINEER = list(/datum/outfit/centcom/ert/engineer/amas_relief, /datum/amas_brain/engineering/automaton, /datum/job/station_engineer, "ERT Engineer"),
+	AMAS_RELIEF_ROBOTICIST = list(/datum/outfit/centcom/ert/roboticist, /datum/amas_brain/robotics/ert, /datum/job/roboticist, "ERT Roboticist"),
 )
 
 /datum/controller/subsystem/amas
@@ -48,9 +53,12 @@
 			return null
 	if(length(GLOB.overminds))
 		return "a blob outbreak"
-	var/down = amas_station_casualties()
+	var/list/census = amas_casualty_census()
+	var/down = census[1] + census[2]
 	if(down >= AMAS_RELIEF_CASUALTIES)
 		return "[down] crew down"
+	if(census[3] >= AMAS_RELIEF_LOST_UNITS)
+		return "[census[3]] AMAS units destroyed"
 	return null
 
 /// Looked at every few seconds: sends a relief team once a casualty event has lasted a while, and sends it home after
@@ -81,20 +89,21 @@
 		return TRUE
 	return FALSE
 
-/// Calls a relief team: two medics and an engineer, by pod to arrivals after a short wait
+/// Calls a relief team, picked for who is down, by pod to arrivals after a short wait
 /datum/controller/subsystem/amas/proc/send_relief_team(reason)
 	next_relief_team_at = world.time + AMAS_RELIEF_COOLDOWN
-	priority_announce("Central Command is aware of [reason] aboard the station. An Emergency Response Team of medics and engineers is being sent to assist the crew.", "Central Command Emergency Services")
-	log_game("AMAS: relief team called for [reason].")
-	message_admins("AMAS: a relief team of medics and engineers is on its way for [reason].")
-	addtimer(CALLBACK(src, PROC_REF(drop_relief_team), reason), AMAS_RELIEF_MUSTER)
+	var/list/roles = amas_relief_roles(amas_casualty_census())
+	var/team_words = amas_relief_team_words(roles)
+	priority_announce("Central Command is aware of [reason] aboard the station. An Emergency Response Team of [team_words] is being sent to assist the crew.", "Central Command Emergency Services")
+	log_game("AMAS: relief team of [team_words] called for [reason].")
+	message_admins("AMAS: a relief team of [team_words] is on its way for [reason].")
+	addtimer(CALLBACK(src, PROC_REF(drop_relief_team), reason, roles), AMAS_RELIEF_MUSTER)
 
-/datum/controller/subsystem/amas/proc/drop_relief_team(reason)
+/datum/controller/subsystem/amas/proc/drop_relief_team(reason, list/roles = list(AMAS_RELIEF_MEDIC, AMAS_RELIEF_MEDIC, AMAS_RELIEF_ENGINEER))
 	var/turf/arrivals = amas_arrivals_turf()
 	if(isnull(arrivals))
 		log_game("AMAS: the relief team for [reason] had nowhere to land.")
 		return
-	var/list/roles = list(AMAS_RELIEF_MEDIC, AMAS_RELIEF_MEDIC, AMAS_RELIEF_ENGINEER)
 	var/list/spots = amas_landing_spots(arrivals, length(roles))
 	var/list/team = list()
 	for(var/i in 1 to length(spots))
@@ -112,11 +121,79 @@
 		return
 	var/mob/living/lead = team[1]
 	notify_ghosts(
-		"Emergency Response Team of medics and engineers sent to help with [reason]. Take a look?",
+		"Emergency Response Team of [amas_relief_team_words(roles)] sent to help with [reason]. Take a look?",
 		source = lead,
 		header = "Relief team sent",
 		notify_flags = NOTIFY_CATEGORY_NOFLASH,
 	)
+
+/**
+ * Who is down on the station, as a list: organic crew down, synthetic crew down (synths, androids, automatons and
+ * cyborgs), and AMAS units destroyed or left without a controller. Crew already laid out for treatment do not count.
+ */
+/proc/amas_casualty_census()
+	var/organic = 0
+	var/synthetic = 0
+	var/lost = 0
+	for(var/mob/living/carbon/human/person as anything in GLOB.human_list)
+		if(!is_station_level(person.z) || !isturf(person.loc))
+			continue
+		var/automaton = (person in SSamas.automatons)
+		if(isnull(person.mind) && !automaton)
+			continue
+		if(automaton && (person.stat >= SOFT_CRIT || isnull(SSamas.automatons[person])))
+			lost++
+		if(person.stat < SOFT_CRIT)
+			continue
+		if(amas_is_robotic(person))
+			if(!(amas_on_treatment_spot(person) && amas_in_robotics(person)))
+				synthetic++
+		else if(!(amas_on_treatment_spot(person) && amas_in_medbay(person)))
+			organic++
+	for(var/mob/living/silicon/robot/unit in GLOB.silicon_mobs)
+		if(!is_station_level(unit.z) || unit.stat != DEAD)
+			continue
+		if(!isnull(unit.mind) || (unit in SSamas.units))
+			synthetic++
+		if(unit in SSamas.units)
+			lost++
+	return list(organic, synthetic, lost)
+
+/// The relief team's roles for a casualty census, as amas_casualty_census() gives it
+/proc/amas_relief_roles(list/census)
+	var/organic = census[1]
+	var/synthetic = census[2]
+	var/lost = census[3]
+	var/down = organic + synthetic
+	if(down >= AMAS_RELIEF_MASS_CASUALTIES && organic && synthetic)
+		return list(AMAS_RELIEF_MEDIC, AMAS_RELIEF_MEDIC, AMAS_RELIEF_ROBOTICIST, AMAS_RELIEF_ROBOTICIST, AMAS_RELIEF_ENGINEER)
+	if(!down)
+		// Machines lost with hardly anyone down: a dedicated Robotics response. Nobody down at all, as early in a blob: medics.
+		if(lost >= AMAS_RELIEF_LOST_UNITS)
+			return list(AMAS_RELIEF_ROBOTICIST, AMAS_RELIEF_ROBOTICIST, AMAS_RELIEF_ENGINEER)
+		return list(AMAS_RELIEF_MEDIC, AMAS_RELIEF_MEDIC, AMAS_RELIEF_ENGINEER)
+	if(synthetic / down >= AMAS_RELIEF_MAJORITY)
+		return list(AMAS_RELIEF_ROBOTICIST, AMAS_RELIEF_ROBOTICIST, AMAS_RELIEF_ENGINEER)
+	if(organic / down >= AMAS_RELIEF_MAJORITY)
+		var/list/roles = list(AMAS_RELIEF_MEDIC, AMAS_RELIEF_MEDIC, AMAS_RELIEF_ENGINEER)
+		if(lost >= AMAS_RELIEF_LOST_UNITS)
+			roles += AMAS_RELIEF_ROBOTICIST
+		return roles
+	return list(AMAS_RELIEF_MEDIC, AMAS_RELIEF_ROBOTICIST, AMAS_RELIEF_ENGINEER)
+
+/// The team in words for the announcement: "medics, roboticists and an engineer"
+/proc/amas_relief_team_words(list/roles)
+	var/list/counts = list()
+	for(var/role in roles)
+		counts[role] += 1
+	var/list/words = list()
+	for(var/role in list(AMAS_RELIEF_MEDIC, AMAS_RELIEF_ROBOTICIST, AMAS_RELIEF_ENGINEER))
+		var/count = counts[role]
+		if(!count)
+			continue
+		var/noun = role == AMAS_RELIEF_MEDIC ? "medic" : (role == AMAS_RELIEF_ROBOTICIST ? "roboticist" : "engineer")
+		words += count > 1 ? "[noun]s" : "[noun == "engineer" ? "an" : "a"] [noun]"
+	return english_list(words)
 
 /// One relief team member: the ERT kit for the role, and the station brain that does that work
 /datum/controller/subsystem/amas/proc/make_relief_member(turf/spot, role)
