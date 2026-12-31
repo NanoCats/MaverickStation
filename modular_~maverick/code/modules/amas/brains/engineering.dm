@@ -7,6 +7,14 @@
 		/datum/amas_task/bomb_squad_response,
 		/datum/amas_task/seal_hull,
 		/datum/amas_task/fix_apc,
+		// Power before anything else but holes to space: keeping the power going is the engineers' first job from the
+		// start of the shift (Aeri, Dec 31). A bomb soak on Delta left the SMES unset all round while engineers cleaned
+		// up, and atmospherics went dark after 13 minutes.
+		/datum/amas_task/wire_solars,
+		/datum/amas_task/solar_tracking,
+		/datum/amas_task/smes_setup,
+		/datum/amas_task/choose_engine,
+		/datum/amas_task/start_engine,
 		// Only while the station draws more power than it makes, as after the supermatter blows. Two units at most,
 		// so the rest still put the blast damage right.
 		/datum/amas_task/array_trip/upgrade_solars,
@@ -20,11 +28,6 @@
 		/datum/amas_task/clear_wreckage,
 		/datum/amas_task/stock_silo,
 		/datum/amas_task/deploy_shield_sat,
-		/datum/amas_task/wire_solars,
-		/datum/amas_task/solar_tracking,
-		/datum/amas_task/smes_setup,
-		/datum/amas_task/choose_engine,
-		/datum/amas_task/start_engine,
 		/datum/amas_task/deploy_rcf,
 		/datum/amas_task/link_silo,
 		/datum/amas_task/exterminate,
@@ -43,6 +46,14 @@
 		/datum/amas_task/bomb_squad_response,
 		/datum/amas_task/seal_hull,
 		/datum/amas_task/fix_apc,
+		// Power before anything else but holes to space: keeping the power going is the engineers' first job from the
+		// start of the shift (Aeri, Dec 31). A bomb soak on Delta left the SMES unset all round while engineers cleaned
+		// up, and atmospherics went dark after 13 minutes.
+		/datum/amas_task/wire_solars,
+		/datum/amas_task/solar_tracking,
+		/datum/amas_task/smes_setup,
+		/datum/amas_task/choose_engine,
+		/datum/amas_task/start_engine,
 		// Only while the station draws more power than it makes, as after the supermatter blows. Two units at most,
 		// so the rest still put the blast damage right.
 		/datum/amas_task/array_trip/upgrade_solars,
@@ -56,11 +67,6 @@
 		/datum/amas_task/clear_wreckage,
 		/datum/amas_task/stock_silo,
 		/datum/amas_task/deploy_shield_sat,
-		/datum/amas_task/wire_solars,
-		/datum/amas_task/solar_tracking,
-		/datum/amas_task/smes_setup,
-		/datum/amas_task/choose_engine,
-		/datum/amas_task/start_engine,
 		/datum/amas_task/deploy_rcf,
 		/datum/amas_task/link_silo,
 		/datum/amas_task/exterminate,
