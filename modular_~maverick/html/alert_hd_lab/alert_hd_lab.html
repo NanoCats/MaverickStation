@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<!--
+	The Alert Banner HD Lab's browser rows (alert_banner/hd_lab.dm). The game puts this page in a see-through browser
+	over the top right of the map and sizes it to the map's zoom, so one game pixel here is one game pixel there.
+	Everything below is measured in game pixels (--u), then drawn at the screen's own resolution.
+-->
+<style>
+@font-face { font-family: "Lab Grand9K"; src: url("Grand9K_Pixel.ttf"); }
+@font-face { font-family: "Lab Barlow"; src: url("MaverickBannerBarlow.ttf"); }
+@font-face { font-family: "Lab Roboto"; src: url("MaverickBannerRoboto.ttf"); }
+@font-face { font-family: "Lab Oswald"; src: url("MaverickBannerOswald.ttf"); }
+html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; width: 100%; height: 100%; }
+body { --u: 2px; --text: #d8b8ff; --dim: rgba(8, 17, 47, 0.9); --steady: rgba(28, 58, 156, 0.9); --glow: rgba(36, 75, 203, 0.9); font-synthesis: none; -webkit-font-smoothing: antialiased; user-select: none; cursor: default; }
+.row { position: absolute; left: 0; height: calc(var(--u) * 22); width: 100%; }
+.label { position: absolute; left: 0; top: 0; width: calc(var(--u) * 36); height: calc(var(--u) * 22); display: flex; align-items: center; justify-content: flex-end; font-family: "Lab Roboto"; font-size: calc(var(--u) * 7); color: #f2f2f2; text-shadow: 0 0 calc(var(--u) * 1) #000, 0 0 calc(var(--u) * 1) #000; }
+.banner { position: absolute; left: calc(var(--u) * 40); top: 0; width: calc(var(--u) * 143); height: calc(var(--u) * 22); }
+.bar { position: absolute; left: 0; top: 0; width: calc(var(--u) * 120); height: calc(var(--u) * 22); background: var(--steady); overflow: hidden; }
+.pulsing .bar { background: var(--dim); }
+.glow { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: var(--glow); opacity: 0; }
+.pulsing .glow { animation: pulse 1s ease-in-out infinite; }
+@keyframes pulse { 0% { opacity: 0; } 50% { opacity: 1; } 100% { opacity: 0; } }
+.window { position: absolute; left: calc(var(--u) * 4); right: calc(var(--u) * 4); top: 0; bottom: 0; overflow: hidden; }
+.track { position: absolute; left: 0; top: 0; white-space: nowrap; color: var(--text); will-change: transform; }
+.bracket { position: absolute; width: calc(var(--u) * 4); height: calc(var(--u) * 4); border: 0 solid var(--text); box-sizing: border-box; }
+.tl { left: 0; top: 0; border-left-width: var(--u); border-top-width: var(--u); }
+.tr { right: 0; top: 0; border-right-width: var(--u); border-top-width: var(--u); }
+.bl { left: 0; bottom: 0; border-left-width: var(--u); border-bottom-width: var(--u); }
+.br { right: 0; bottom: 0; border-right-width: var(--u); border-bottom-width: var(--u); }
+.box { position: absolute; left: calc(var(--u) * 122); top: 0; width: calc(var(--u) * 21); height: calc(var(--u) * 21); background: var(--text); }
+.box svg { position: absolute; left: calc(var(--u) * 2); top: calc(var(--u) * 2); width: calc(var(--u) * 17); height: calc(var(--u) * 17); }
+</style>
+</head>
+<body>
+<script>
+// Filled in by the game
+var PULSE = %PULSE%;
+var SPEED = %SPEED%; // game pixels a second
+var WORDS = "WIZARD FEDERATION ASSAULT";
+var SEPARATOR = " /// ";
+// [label, font family, font size in game pixels]: the smooth fonts are sized so their capitals are 9 game pixels tall
+var ROWS = [
+	["Grand9K", "Lab Grand9K", 8],
+	["Barlow", "Lab Barlow", 9 / 0.7],
+	["Roboto", "Lab Roboto", 9 / 0.711],
+	["Oswald", "Lab Oswald", 9 / 0.81],
+];
+var LOGICAL_WIDTH = 183;
+var ROW_STEP = 27;
+// Today's 11x11 wizard art, stretched into the 17x17 space until the real art is drawn
+var WIZARD = [
+	"........#..",
+	".......##..",
+	"......###..",
+	".....####..",
+	".....####..",
+	"....######.",
+	"...#......#",
+	"...#######.",
+	".##########",
+	"...........",
+	"...........",
+];
+
+function wizardSvg() {
+	var cells = "";
+	for (var r = 0; r < WIZARD.length; r++) {
+		for (var c = 0; c < WIZARD[r].length; c++) {
+			if (WIZARD[r].charAt(c) === "#") {
+				cells += '<rect x="' + c + '" y="' + r + '" width="1.02" height="1.02"/>';
+			}
+		}
+	}
+	return '<svg viewBox="0 0 11 11" fill="#0c0e12" shape-rendering="crispEdges">' + cells + "</svg>";
+}
+
+var unit = 2;
+var tracks = [];
+
+function build() {
+	for (var i = 0; i < ROWS.length; i++) {
+		var row = document.createElement("div");
+		row.className = "row" + (PULSE ? " pulsing" : "");
+		row.style.top = "calc(var(--u) * " + (i * ROW_STEP) + ")";
+		row.innerHTML =
+			'<div class="label">' + ROWS[i][0] + "</div>" +
+			'<div class="banner"><div class="bar"><div class="glow"></div><div class="window"><div class="track"></div></div>' +
+			'<div class="bracket tl"></div><div class="bracket tr"></div><div class="bracket bl"></div><div class="bracket br"></div></div>' +
+			'<div class="box">' + wizardSvg() + "</div></div>";
+		document.body.appendChild(row);
+		var track = row.querySelector(".track");
+		track.style.fontFamily = '"' + ROWS[i][1] + '"';
+		tracks.push({ element: track, row: ROWS[i], offset: 0, repeat: 0 });
+	}
+}
+
+// Sizes everything to the window, which the game sizes to the map's zoom
+function layout() {
+	unit = window.innerWidth / LOGICAL_WIDTH;
+	document.body.style.setProperty("--u", unit + "px");
+	var canvas = document.createElement("canvas").getContext("2d");
+	for (var i = 0; i < tracks.length; i++) {
+		var t = tracks[i];
+		var size = t.row[2] * unit;
+		canvas.font = size + 'px "' + t.row[1] + '"';
+		var metrics = canvas.measureText("H");
+		var ascent = metrics.fontBoundingBoxAscent || size * 0.8;
+		var descent = metrics.fontBoundingBoxDescent || size * 0.2;
+		var cap = metrics.actualBoundingBoxAscent || size * 0.7;
+		t.element.style.fontSize = size + "px";
+		t.element.style.lineHeight = (ascent + descent) + "px";
+		// the capitals sit in the middle of the bar, between the brackets
+		t.element.style.top = (11 * unit - ascent + cap / 2) + "px";
+		var one = SEPARATOR + WORDS;
+		var html = "";
+		for (var n = 0; n < 6; n++) {
+			html += '<span class="unit">' + one.replace(/ /g, "&nbsp;") + "</span>";
+		}
+		t.element.innerHTML = html;
+		t.repeat = t.element.firstChild.getBoundingClientRect().width;
+		t.offset = 0;
+	}
+}
+
+var last = null;
+function frame(now) {
+	if (last !== null) {
+		var step = SPEED * unit * (now - last) / 1000;
+		for (var i = 0; i < tracks.length; i++) {
+			var t = tracks[i];
+			t.offset -= step;
+			if (t.repeat > 0) {
+				while (t.offset <= -t.repeat) {
+					t.offset += t.repeat;
+				}
+			}
+			t.element.style.transform = "translate3d(" + t.offset + "px, 0, 0)";
+		}
+	}
+	last = now;
+	window.requestAnimationFrame(frame);
+}
+
+build();
+layout();
+window.addEventListener("resize", layout);
+if (document.fonts && document.fonts.ready) {
+	document.fonts.ready.then(layout);
+}
+// fonts can arrive after the page, so measure again once they have had time to load
+setTimeout(layout, 1000);
+setTimeout(layout, 3000);
+window.requestAnimationFrame(frame);
+</script>
+</body>
+</html>
