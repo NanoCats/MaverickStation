@@ -59,7 +59,8 @@
 		/obj/item/flatpacked_machine/field_repair_bench = 1,
 	)
 	belt = /obj/item/storage/belt/utility/full/powertools
-	glasses = /obj/item/clothing/glasses/hud/diagnostic
+	// Diagnostic HUD sunglasses: machine health and cell charge at a glance, which is the job, plus flash protection
+	glasses = /obj/item/clothing/glasses/hud/diagnostic/sunglasses
 	l_pocket = /obj/item/weldingtool/electric/arc_welder
 	r_pocket = /obj/item/ammo_box/magazine/c35sol_pistol
 	additional_radio = /obj/item/encryptionkey/headset_sci
