@@ -24,6 +24,7 @@
 	TEST_ASSERT(brain.may_cross_space(target), "A cyborg with thrusters could not cross space.")
 	TEST_ASSERT(unit.ionpulse_on, "The cyborg's thrusters did not come on for the flight.")
 	brain.stop_moving()
+	unit.toggle_ionpulse()
 	for(var/turf/spot as anything in old_floors)
 		spot.ChangeTurf(old_floors[spot])
 

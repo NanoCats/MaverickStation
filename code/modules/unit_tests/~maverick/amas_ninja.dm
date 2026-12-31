@@ -9,6 +9,9 @@
 /datum/unit_test/amas_ninja/bomb_objective
 
 /datum/unit_test/amas_ninja/bomb_objective/Run()
+	if(isnull(amas_ninja_bomb_area()))
+		TEST_NOTICE(src, "This map has no station room a spider charge could go off in.")
+		return
 	var/datum/antagonist/ninja/ninja = new
 	ninja.addObjectives()
 	var/datum/objective/plant_explosive/bomb = locate() in ninja.objectives

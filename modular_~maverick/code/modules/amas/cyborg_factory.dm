@@ -204,3 +204,8 @@ GLOBAL_LIST_EMPTY(cyborg_factory_fallbacks)
 /obj/item/robot_model/miner/Initialize(mapload)
 	. = ..()
 	borg_skins -= list("Corrupt", "Corrupt Alt")
+
+/// A cyborg deleted with its thrusters on left its running ion trail in the fast process loop, still holding the cyborg
+/mob/living/silicon/robot/Destroy()
+	QDEL_NULL(ion_trail)
+	return ..()
