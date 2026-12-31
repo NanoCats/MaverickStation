@@ -199,10 +199,10 @@
 	return amas_core_order(/datum/supply_pack/engineering/shield_sat)
 
 /// The AMAS core orders a pack through this Engineering console, the way an AI places a department order remotely
-/datum/computer_file/program/department_order/proc/amas_core_order(pack_type)
+/datum/computer_file/program/department_order/proc/amas_core_order(pack_type, stale_after = 0)
 	if(!SSshuttle.supply || !SSamas.core_online() || !SSamas.ai_core.is_operational || amas_department_name() != DEPARTMENT_ENGINEERING || !amas_can_order())
 		return FALSE
-	if(SSamas.order_proposals[DEPARTMENT_ENGINEERING] || SSamas.awaiting_delivery(DEPARTMENT_ENGINEERING))
+	if(SSamas.order_proposals[DEPARTMENT_ENGINEERING] || SSamas.awaiting_delivery(DEPARTMENT_ENGINEERING, stale_after))
 		return FALSE
 	var/datum/supply_pack/pack = SSshuttle.supply_packs[pack_type]
 	if(!pack || !can_see_pack(pack))
@@ -453,7 +453,8 @@
 	/// Weak crate reference to receiving ticket, retained until the empty crate is staged.
 	var/list/receiving = list()
 
-/datum/controller/subsystem/amas/proc/awaiting_delivery(department)
+/// Whether a department still waits on an order. With stale_after, a delivered crate left unpacked longer than that no longer counts.
+/datum/controller/subsystem/amas/proc/awaiting_delivery(department, stale_after = 0)
 	var/datum/weakref/pending = pending_supply[department]
 	if(pending)
 		var/datum/supply_order/order = pending.resolve()
@@ -465,8 +466,11 @@
 		if(!key.resolve())
 			receiving -= key
 			continue
-		if(receipt.department == department)
-			return TRUE
+		if(receipt.department != department)
+			continue
+		if(stale_after && world.time - receipt.arrived_at > stale_after)
+			continue
+		return TRUE
 	return FALSE
 
 /// Only actual items from the shipment can be put away. Store no strong references to cargo.
@@ -477,9 +481,12 @@
 	var/turf/unpacked_at
 	var/staging_since = 0
 	var/next_report = 0
+	/// When the crate came in
+	var/arrived_at = 0
 
 /datum/amas_receipt/New(obj/structure/closet/crate/crate, owner, destination)
 	department = owner
+	arrived_at = world.time
 	goal = destination
 	for(var/obj/item/item in crate)
 		if(!item.anchored && !istype(item, /obj/item/paper/fluff/jobs/cargo/manifest))
