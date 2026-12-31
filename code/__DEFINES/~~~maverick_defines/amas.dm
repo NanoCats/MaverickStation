@@ -1370,3 +1370,7 @@
 #define AMAS_SUIT_WANTED_FOR (30 SECONDS)
 /// How long an officer leaves a cuffed prisoner on a bed or stasis unit to be treated before trying to move them again
 #define AMAS_PRISONER_TREATMENT_WAIT (1 MINUTES)
+/// Stars for walking about in syndicate gear with nothing else to say it is a real operative: booked like contraband
+#define AMAS_THREAT_GEAR_ONLY_STARS 2
+/// A held item hitting this hard counts as a weapon out, backing up a threat sighting
+#define AMAS_THREAT_WEAPON_FORCE 15

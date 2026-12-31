@@ -51,7 +51,7 @@
 	var/list/datum/weakref/crew = list()
 	/// When it set off for the station, to give up on a flight that never lands
 	var/launched_at = 0
-	/// When the first of its crew came back aboard, to stop waiting for stragglers
+	/// When everyone fit was recalled, to stop waiting for stragglers
 	var/first_back_at
 	/// Riders we told to get off, keyed by REF(), with when we may tell them again
 	var/list/warned = list()
@@ -491,7 +491,6 @@
 	// Not with a stowaway aboard: the crew drag them off first, and an empty shuttle waits for them to step off
 	if(length(riders_aboard()))
 		return FALSE
-	var/aboard = 0
 	var/out = 0
 	for(var/mob/living/member in crew_bodies())
 		var/datum/amas_brain/brain = SSamas.brain_of(member)
@@ -500,11 +499,11 @@
 			continue
 		if(!brain.leaving)
 			return FALSE
-		if(is_aboard(member))
-			aboard++
-		else
+		if(!is_aboard(member))
 			out++
-	if(aboard && isnull(first_back_at))
+	// The straggler clock starts once everyone fit is recalled, not when the first one is back aboard. Boss Rush 145: two
+	// officers repaired in Robotics could not get back, nobody else was left, and the shuttle waited for them for good.
+	if(isnull(first_back_at))
 		first_back_at = world.time
 	if(!out)
 		return TRUE
@@ -587,6 +586,12 @@
 	if(isnull(seat))
 		seat = get_closest_atom(/turf, run.free_floors(body), body)
 	if(isnull(seat) || seat.z != body.z)
+		return FALSE
+	// No way back aboard from here, with the access we carry: leave the station the way anyone else does, rather than stand
+	// about heading back forever. Boss Rush 145: two officers stood in Robotics "heading back to the strike shuttle".
+	if(!is_reachable(seat))
+		log_activity("No way back to the strike shuttle from [get_area_name(body, TRUE)]. Leaving the station another way.")
+		riding_shuttle = null
 		return FALSE
 	set_doing("Heading back to the strike shuttle")
 	head_to(seat)

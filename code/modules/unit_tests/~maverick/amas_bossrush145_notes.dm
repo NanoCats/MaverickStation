@@ -157,3 +157,31 @@
 	TEST_ASSERT(QDELETED(charge) || charge.target == door, "The team member did not set the charge on the door.")
 	sleep(6 SECONDS)
 	TEST_ASSERT(QDELETED(door) || !door.density, "The breaching charge did not open the door.")
+
+/// Someone walking about peacefully in a looted syndicate suit is booked for carrying it, not called in as a NUKIE
+/datum/unit_test/amas_br145/looted_syndicate_suit
+
+/datum/unit_test/amas_br145/looted_syndicate_suit/Run()
+	var/mob/living/carbon/human/consistent/looter = allocate(/mob/living/carbon/human/consistent, tile(3, 0))
+	var/obj/item/mod/control/pre_equipped/nuclear/modsuit = allocate(/obj/item/mod/control/pre_equipped/nuclear)
+	looter.equip_to_slot_if_possible(modsuit, ITEM_SLOT_BACK)
+	var/obj/item/chestplate = modsuit.get_part_from_slot(ITEM_SLOT_OCLOTHING)
+	TEST_ASSERT(modsuit.deploy(null, chestplate, instant = TRUE), "The test could not put the MODsuit's chestplate on.")
+	var/datum/amas_threat/nukie = amas_threat_on(looter)
+	TEST_ASSERT(istype(nukie, /datum/amas_threat/nuclear_operative), "The looted suit did not show.")
+	TEST_ASSERT(!amas_threat_backed_up(looter, null), "Nothing but the suit backed up a nukie sighting.")
+
+	var/datum/amas_brain/security/officer = amas_test_responder(tile(0, 0), /datum/job/security_officer, /datum/amas_brain/security)
+	allocated += officer.body
+	STOP_PROCESSING(SSprocessing, officer)
+	SSamas.threat_noticing["[REF(looter)]|[nukie.name]"] = world.time
+	TEST_ASSERT(SSamas.threat_seen(looter, nukie), "An officer ignored someone in a syndicate suit.")
+	var/datum/amas_wanted/entry = SSamas.find_wanted(looter)
+	TEST_ASSERT_NOTNULL(entry, "Someone in looted syndicate gear was not booked at all.")
+	TEST_ASSERT_EQUAL(entry.stars, AMAS_THREAT_GEAR_ONLY_STARS, "Looted gear alone got [entry.stars] stars.")
+	looter.put_in_hands(allocate(/obj/item/gun/ballistic/automatic/pistol))
+	TEST_ASSERT(amas_threat_backed_up(looter, null), "A gun out did not back up a nukie sighting.")
+	amas_test_reset_wanted()
+	SSamas.threat_callouts.Cut()
+	SSamas.threat_noticing.Cut()
+	SSamas.threat_noticing_checked.Cut()

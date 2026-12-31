@@ -62,6 +62,8 @@
 	TEST_ASSERT(istype(amas_threat_on(person), /datum/amas_threat/nuclear_operative), "A Syndicate Operative card explained away a syndicate MODsuit.")
 	qdel(record)
 	qdel(badge)
+	// A gun out backs the suit up, so this reads as the real thing and not looted gear (see amas_threat_backed_up)
+	person.put_in_hands(allocate(/obj/item/gun/ballistic/automatic/pistol))
 
 	// Nobody around to see it: nothing happens
 	var/datum/amas_threat/nukie = amas_threat_on(person)
