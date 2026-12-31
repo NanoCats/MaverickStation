@@ -340,8 +340,11 @@
 /datum/amas_task/maxtac_patch_up/proc/get_medicine()
 	var/datum/amas_brain/security/enforcer/enforcer = brain
 	var/obj/item/mod/module/medbeam/module = enforcer.get_medbeam_module()
-	if(module)
+	// Two medbeams that cross blow up, so a beam that would cross another one stays off and the medic uses the kit
+	if(module && !amas_medbeam_would_cross(brain.body, target, module.device))
 		return module
+	if(module)
+		enforcer.retract_medbeam()
 	for(var/obj/item/reagent_containers/hypospray/hypo in brain.body.get_all_contents())
 		if(hypo.reagents?.total_volume)
 			return hypo
@@ -373,6 +376,23 @@
 	if(istype(treatment, /obj/item/reagent_containers/hypospray))
 		enforcer.stash(treatment)
 	brain.log_activity("Treated [target].")
+
+/**
+ * Whether a medbeam from someone to a target would cross another medbeam already up, which blows both up. Boss Rush 145:
+ * leadership wants medics using their beams, but never into a crossing.
+ */
+/proc/amas_medbeam_would_cross(atom/from, atom/target, obj/item/gun/medbeam/own)
+	if(isnull(from) || isnull(target))
+		return FALSE
+	var/datum/beam/own_beam = own?.current_beam
+	for(var/turf/spot as anything in get_line(get_turf(from), get_turf(target)))
+		for(var/obj/effect/ebeam/medical/segment in spot)
+			if(QDELETED(segment) || isnull(segment.owner))
+				continue
+			if(own_beam && segment.owner.origin == own_beam.origin)
+				continue
+			return TRUE
+	return FALSE
 
 /// Puts the suit's medbeam out on the wrist and keeps it on the squadmate. Anything else in hand goes back in the kit for now.
 /datum/amas_task/maxtac_patch_up/proc/beam_target(mob/living/worker, obj/item/mod/module/medbeam/module)

@@ -185,3 +185,34 @@
 	SSamas.threat_callouts.Cut()
 	SSamas.threat_noticing.Cut()
 	SSamas.threat_noticing_checked.Cut()
+
+/// A death warrant cites what the suspect did, worst charge first
+/datum/unit_test/amas_br145/warrant_grounds
+
+/datum/unit_test/amas_br145/warrant_grounds/Run()
+	var/datum/amas_wanted/entry = new("Warrant Test", null)
+	TEST_ASSERT_EQUAL(amas_charge_crime("00:41:02 Destroying a security unit (Hartley Joghs)"), "Destroying a security unit", "The charge sheet line was not read right.")
+	entry.charges = list(
+		"00:40:01 Assault on an officer (Zane Batten)",
+		"00:41:02 Destroying a security unit (Hartley Joghs)",
+		"00:41:03 Destroying a security unit (Zane Batten)",
+	)
+	TEST_ASSERT_EQUAL(amas_warrant_grounds(entry), "Repeated destruction of security units, plus 1 other charge", "The warrant cited the wrong grounds.")
+	entry.charges = list("00:40:01 Assault (AMAS ENG-289)")
+	TEST_ASSERT_EQUAL(amas_warrant_grounds(entry), "Assault", "A single charge was not cited as it is.")
+	qdel(entry)
+
+/// A medic's beam stays off when it would cross another medbeam, since crossing beams blow up
+/datum/unit_test/amas_br145/medbeam_crossing
+
+/datum/unit_test/amas_br145/medbeam_crossing/Run()
+	var/mob/living/carbon/human/consistent/healer = allocate(/mob/living/carbon/human/consistent, tile(0, 1))
+	var/mob/living/carbon/human/consistent/patient = allocate(/mob/living/carbon/human/consistent, tile(4, 1))
+	var/obj/item/gun/medbeam/beam = allocate(/obj/item/gun/medbeam)
+	healer.put_in_hands(beam)
+	beam.process_fire(patient, healer)
+	TEST_ASSERT_NOTNULL(beam.current_beam, "The test could not put a medbeam up.")
+	TEST_ASSERT(amas_medbeam_would_cross(tile(2, 0), tile(2, 2), null), "A beam across another medbeam was not seen as a crossing.")
+	TEST_ASSERT(!amas_medbeam_would_cross(tile(0, 3), tile(4, 3), null), "A beam clear of the other medbeam was seen as a crossing.")
+	TEST_ASSERT(!amas_medbeam_would_cross(healer, patient, beam), "A medbeam counted as crossing itself.")
+	beam.LoseTarget()
