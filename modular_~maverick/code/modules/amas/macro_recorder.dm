@@ -506,7 +506,7 @@
 		return
 	if(!(src in viewer.screen))
 		viewer.screen += src
-	var/crowded = (locate(/atom/movable/screen/amas_wanted_star) in viewer.screen) || (SSamas.banner && (SSamas.banner in viewer.screen))
+	var/crowded = (locate(/atom/movable/screen/amas_wanted_star) in viewer.screen) || SSamas.alert_display?.is_shown_to(viewer)
 	var/wanted_loc = crowded ? AMAS_REC_SCREEN_LOC_LOW : AMAS_REC_SCREEN_LOC
 	if(screen_loc != wanted_loc)
 		screen_loc = wanted_loc

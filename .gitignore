@@ -262,3 +262,5 @@ rust_g64.dll
 # MAVERICK EDIT - local wanted music overrides stay off git
 /config/maverick/wanted_music/*
 !/config/maverick/wanted_music/README.md
+/config/maverick/loud_music/*
+!/config/maverick/loud_music/README.md

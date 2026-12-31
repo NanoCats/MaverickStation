@@ -373,8 +373,8 @@
 #define AMAS_MUSIC_LOCKON "lockon"
 /// A server's own wanted music goes here, named for its tier (low.ogg, mid_2.ogg, a high/ folder and so on), in place of the shipped loops
 #define AMAS_WANTED_MUSIC_FOLDER "config/maverick/wanted_music/"
-/// How loud the wanted music plays, in percent, before the player's ambience volume setting
-#define AMAS_WANTED_MUSIC_VOLUME 60
+/// How loud the wanted music plays, as a percentage of the player's alert music volume. Matches ALERT_MUSIC_VOLUME.
+#define AMAS_WANTED_MUSIC_VOLUME 35
 /// How long the old tier's music takes to fade out when the tier changes
 #define AMAS_MUSIC_FADE_TIME (0.5 SECONDS)
 /// How many volume steps that fade takes
