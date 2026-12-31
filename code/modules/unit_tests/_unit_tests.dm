@@ -491,6 +491,7 @@
 #include "~maverick\mod_gags.dm"
 #include "~maverick\mod_overslot.dm"
 #include "~maverick\mule_custom.dm"
+#include "~maverick\mule_drop_spots.dm"
 #include "~maverick\multilayer_cable_mapload.dm"
 #include "~maverick\no_hemophages.dm"
 #include "~maverick\object_tf.dm"
