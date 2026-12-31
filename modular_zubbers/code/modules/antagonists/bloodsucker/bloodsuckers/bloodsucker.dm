@@ -1,7 +1,7 @@
 /datum/antagonist/bloodsucker
-	name = "\improper Bloodsucker"
+	name = "\improper Vampire" // MAVERICK EDIT - Vampire rename
 	show_in_antagpanel = TRUE
-	roundend_category = "bloodsuckers"
+	roundend_category = "vampires" // MAVERICK EDIT - Vampire rename
 	antagpanel_category = "Bloodsucker"
 	pref_flag = ROLE_BLOODSUCKER
 	antag_hud_name = "bloodsucker"
@@ -311,7 +311,7 @@
 /datum/antagonist/bloodsucker/greet()
 	. = ..()
 	var/fullname = return_full_name()
-	to_chat(owner, span_userdanger("You are [fullname], a strain of vampire known as a Bloodsucker!"))
+	to_chat(owner, span_userdanger("You are [fullname], a true Vampire!")) // MAVERICK EDIT - Vampire rename
 	owner.announce_objectives()
 	if(bloodsucker_level_unspent >= 2)
 		to_chat(owner, span_announce("As a latejoiner, you have [bloodsucker_level_unspent] bonus Ranks, entering your claimed coffin allows you to spend a Rank."))
@@ -319,7 +319,7 @@
 	antag_memory += "Although you were born a mortal, in undeath you earned the name <b>[fullname]</b>.<br>"
 
 /datum/antagonist/bloodsucker/farewell()
-	to_chat(owner.current, span_userdanger("<FONT size = 3>With a snap, your curse has ended. You are no longer a Bloodsucker. You live once more!</FONT>"))
+	to_chat(owner.current, span_userdanger("<FONT size = 3>With a snap, your curse has ended. You are no longer a Vampire. You live once more!</FONT>")) // MAVERICK EDIT - Vampire rename
 	// Refill with Blood so they don't instantly die.
 	if(!HAS_TRAIT(owner.current, TRAIT_NOBLOOD))
 		owner.current.blood_volume = max(owner.current.blood_volume, BLOOD_VOLUME_NORMAL)

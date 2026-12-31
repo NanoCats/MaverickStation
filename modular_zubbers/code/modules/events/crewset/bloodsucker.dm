@@ -1,5 +1,5 @@
 /datum/round_event_control/antagonist/solo/bloodsucker
-	name = "Bloodsuckers"
+	name = "Vampires" // MAVERICK EDIT - Vampire rename
 	roundstart = TRUE
 
 	antag_flag = ROLE_BLOODSUCKER
@@ -16,7 +16,7 @@
 	roundstart = FALSE
 
 /datum/round_event_control/antagonist/solo/bloodsucker/event
-	name = "Event Generated Bloodsucker"
+	name = "Event Generated Vampire" // MAVERICK EDIT - Vampire rename
 	roundstart = FALSE
 	tags = list(TAG_ANTAG_REROLL)
 	max_occurrences = 0

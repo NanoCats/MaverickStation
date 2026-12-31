@@ -28,7 +28,7 @@
 /// This handles bolting down the structure.
 /obj/structure/bloodsucker/proc/bolt(mob/user)
 	to_chat(user, span_danger("You have secured [src] in place."))
-	to_chat(user, span_announce("* Bloodsucker Tip: Examine [src] to understand how it functions!"))
+	to_chat(user, span_announce("* Vampire Tip: Examine [src] to understand how it functions!")) // MAVERICK EDIT - Vampire rename
 	owner = user
 
 /// This handles unbolting of the structure.
@@ -40,7 +40,7 @@
 	/// If a Bloodsucker tries to wrench it in place, yell at them.
 	if(item.tool_behaviour == TOOL_WRENCH && !anchored && IS_BLOODSUCKER(user))
 		user.playsound_local(null, 'sound/machines/buzz/buzz-sigh.ogg', 40, FALSE, pressure_affected = FALSE)
-		to_chat(user, span_announce("* Bloodsucker Tip: Examine Bloodsucker structures to understand how they function!"))
+		to_chat(user, span_announce("* Vampire Tip: Examine Vampire structures to understand how they function!")) // MAVERICK EDIT - Vampire rename
 		return
 	return ..()
 
@@ -113,7 +113,7 @@
 	density = TRUE
 	can_buckle = TRUE
 	buckle_lying = 180
-	ghost_desc = "This is a Ghoul rack, which allows Bloodsuckers to thrall crewmembers into loyal minions."
+	ghost_desc = "This is a Ghoul rack, which allows Vampires to thrall crewmembers into loyal minions." // MAVERICK EDIT - Vampire rename
 	vamp_desc = "This is the Ghoul rack, which allows you to thrall crewmembers into loyal minions in your service.\n\
 		Simply click and hold on a victim, and then drag their sprite on the ghoul rack. Right-click on the ghoul rack to unbuckle them.\n\
 		To convert into a Ghoul, repeatedly click on the persuasion rack. The time required scales with the tool in your off hand. This costs Blood to do.\n\
@@ -165,7 +165,7 @@
 	if(!anchored && IS_BLOODSUCKER(user))
 		user.balloon_alert(user, "not secured!")
 		to_chat(user, span_danger("Until this rack is secured in place, it cannot serve its purpose."))
-		to_chat(user, span_announce("* Bloodsucker Tip: Examine the Persuasion Rack to understand how it functions!"))
+		to_chat(user, span_announce("* Vampire Tip: Examine the Persuasion Rack to understand how it functions!")) // MAVERICK EDIT - Vampire rename
 		return
 	// Default checks
 	if(!isliving(movable_atom) || !living_target.Adjacent(src) || living_target == user || !isliving(user) || has_buckled_mobs() || user.incapacitated || living_target.buckled)
@@ -448,8 +448,10 @@
 	density = FALSE
 	can_buckle = TRUE
 	anchored = FALSE
-	ghost_desc = "This is a magical candle which drains at the sanity of non Bloodsuckers and Ghouls.\n\
-		Ghouls can turn the candle on manually, while Bloodsuckers can do it from a distance."
+	// MAVERICK EDIT BEGIN - Vampire rename
+	ghost_desc = "This is a magical candle which drains at the sanity of non Vampires and Ghouls.\n\
+		Ghouls can turn the candle on manually, while Vampires can do it from a distance."
+	// MAVERICK EDIT END
 	vamp_desc = "This is a magical candle which drains at the sanity of mortals who are not under your command while it is active.\n\
 		You can right-click on it from any range to turn it on remotely, or simply be next to it and click on it to turn it on and off normally."
 	ghoul_desc = "This is a magical candle which drains at the sanity of the fools who havent yet accepted your master, as long as it is active.\n\
@@ -534,7 +536,7 @@
 	anchored = FALSE
 	density = TRUE
 	can_buckle = TRUE
-	ghost_desc = "This is a Bloodsucker throne, any Bloodsucker sitting on it can remotely speak to their Ghouls by attempting to speak aloud."
+	ghost_desc = "This is a Vampire throne, any Vampire sitting on it can remotely speak to their Ghouls by attempting to speak aloud." // MAVERICK EDIT - Vampire rename
 	vamp_desc = "This is a blood throne, sitting on it will allow you to telepathically speak to your ghouls by simply speaking."
 	ghoul_desc = "This is a blood throne, it allows your Master to telepathically speak to you and others like you."
 	hunter_desc = "This is a chair that hurts those that try to buckle themselves onto it, though the Undead have no problem latching on.\n\

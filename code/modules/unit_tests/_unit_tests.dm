@@ -377,6 +377,7 @@
 #include "weird_food.dm"
 #include "wizard_loadout.dm"
 // MAVERICK EDIT BEGIN - Maverick unit tests
+#include "~maverick\antimagic_rules.dm"
 #include "~maverick\borg_skin_roster.dm"
 #include "~maverick\citation_payments.dm"
 #include "~maverick\copy_status.dm"
@@ -406,6 +407,7 @@
 #include "~maverick\sign_indestructible_walls.dm"
 #include "~maverick\starting_id_in_pda.dm"
 #include "~maverick\succubus_burst.dm"
+#include "~maverick\vampire_countermeasures.dm"
 // MAVERICK EDIT END
 // SKYRAT EDIT START
 #include "~skyrat\automapper.dm"
