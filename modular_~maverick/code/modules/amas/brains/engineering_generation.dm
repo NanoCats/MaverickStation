@@ -575,6 +575,15 @@
 /proc/amas_solar_assembly_cost()
 	return list(/datum/material/iron = SHEET_MATERIAL_AMOUNT * 1.75, /datum/material/glass = HALF_SHEET_MATERIAL_AMOUNT)
 
+/// What a flat-packed colony solar panel costs at the RCF. It comes with its plain glass fitted.
+/proc/amas_colony_panel_cost()
+	return list(/datum/material/iron = SHEET_MATERIAL_AMOUNT * 1.5, /datum/material/glass = SHEET_MATERIAL_AMOUNT)
+
+/// What the frame of a new panel costs: a colony panel from the RCF where the station has one, as engineers prefer, or a
+/// standard assembly from a lathe
+/proc/amas_solar_frame_cost()
+	return amas_station_has_rcf() ? amas_colony_panel_cost() : amas_solar_assembly_cost()
+
 /// A flat-packed wind turbine as the RCF prints it
 /proc/amas_wind_turbine_cost()
 	return list(/datum/material/iron = SHEET_MATERIAL_AMOUNT * 5, /datum/material/glass = SHEET_MATERIAL_AMOUNT * 2, /datum/material/gold = HALF_SHEET_MATERIAL_AMOUNT)
@@ -922,6 +931,9 @@
 	return site_ref?.resolve() ? "Fitting better glass to [describe_site()]." : null
 
 /datum/amas_task/array_trip/upgrade_solars/start_job(mob/living/worker)
+	if(istype(target, /obj/machinery/power/solar/deployable))
+		worker.visible_message(span_notice("[worker] lines up new glass on [target]."))
+		return
 	worker.visible_message(span_notice("[worker] pries the glass off [target]."))
 
 /datum/amas_task/array_trip/upgrade_solars/do_job(mob/living/worker)
@@ -933,7 +945,9 @@
 	if(!amas_silo_pay(amas_solar_glass_cost(tier), "[LOWER_TEXT(glass.name)] for solar panels (Engineering)", worker))
 		head_back("the silo could not spare the glass")
 		return
-	amas_solar_refund_glass(panel.power_tier, worker)
+	// A colony panel's plain glass came fitted from the RCF and does not come off whole; better glass does
+	if(!istype(panel, /obj/machinery/power/solar/deployable) || panel.power_tier > 1)
+		amas_solar_refund_glass(panel.power_tier, worker)
 	var/obj/machinery/power/solar_control/control = panel.control
 	panel.unset_control()
 	panel.power_tier = tier
@@ -963,7 +977,7 @@
 	work_time = 2 SECONDS
 
 /datum/amas_task/array_trip/expand_solars/next_work(obj/machinery/power/solar_control/console, turf/from)
-	if(!istype(console) || !length(console.connected_panels) || !amas_solar_glass_tier(amas_add_materials(amas_solar_assembly_cost(), AMAS_FLOOR_TILE_COST)))
+	if(!istype(console) || !length(console.connected_panels) || !amas_solar_glass_tier(amas_add_materials(amas_solar_frame_cost(), AMAS_FLOOR_TILE_COST)))
 		return null
 	var/list/added = SSamas.solar_added(console)
 	if(added[1] >= AMAS_SOLAR_EXPAND_MAX)
@@ -1039,23 +1053,32 @@
 
 /// Bolts a printed frame onto the cable and puts the best glass the silo can spare in it
 /datum/amas_task/array_trip/expand_solars/proc/build_panel(mob/living/worker, turf/spot, obj/machinery/power/solar_control/console)
-	var/tier = amas_solar_glass_tier(amas_solar_assembly_cost())
+	// Colony gear first: a flat-packed panel from the RCF comes with plain glass and takes better glass on top
+	var/colony = amas_station_has_rcf()
+	var/list/frame_cost = colony ? amas_colony_panel_cost() : amas_solar_assembly_cost()
+	var/tier = amas_solar_glass_tier(frame_cost)
 	if(!tier)
 		head_back("the silo could not spare a panel frame and glass")
 		return
 	var/datum/material/glass = SSmaterials.get_material(amas_solar_glass_material(tier))
-	if(!amas_silo_pay(amas_add_materials(amas_solar_assembly_cost(), amas_solar_glass_cost(tier)), "a solar panel with [LOWER_TEXT(glass.name)] (Engineering)", worker))
+	var/list/cost = (colony && tier <= 1) ? frame_cost : amas_add_materials(frame_cost, amas_solar_glass_cost(tier))
+	var/noun = colony ? "a flat-packed solar panel from the RCF with [LOWER_TEXT(glass.name)] (Engineering)" : "a solar panel with [LOWER_TEXT(glass.name)] (Engineering)"
+	if(!amas_silo_pay(cost, noun, worker))
 		head_back("the silo could not spare a panel frame and glass")
 		return
-	var/obj/item/solar_assembly/assembly = new(spot)
-	assembly.glass_type = glass.sheet_type
-	assembly.set_anchored(TRUE)
-	var/obj/machinery/power/solar/panel = new(spot, assembly)
+	var/obj/machinery/power/solar/panel
+	if(colony)
+		panel = new /obj/machinery/power/solar/deployable(spot)
+	else
+		var/obj/item/solar_assembly/assembly = new(spot)
+		assembly.glass_type = glass.sheet_type
+		assembly.set_anchored(TRUE)
+		panel = new /obj/machinery/power/solar(spot, assembly)
 	panel.power_tier = tier
 	panel.material_type = glass.type
 	panel.update_appearance(UPDATE_OVERLAYS)
 	playsound(spot, 'sound/machines/click.ogg', 50, TRUE)
-	worker.visible_message(span_notice("[worker] fits [LOWER_TEXT(glass.name)] to a new solar panel."))
+	worker.visible_message(span_notice(colony ? "[worker] unfolds a colony solar panel[tier > 1 ? " and fits [LOWER_TEXT(glass.name)] to it" : ""]." : "[worker] fits [LOWER_TEXT(glass.name)] to a new solar panel."))
 	amas_solar_track(console)
 	var/list/added = SSamas.solar_added(console)
 	added[1]++
