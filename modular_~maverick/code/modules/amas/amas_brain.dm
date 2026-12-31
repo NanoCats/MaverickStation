@@ -123,8 +123,8 @@
 	RegisterSignal(body, COMSIG_MOVABLE_PRE_MOVE, PROC_REF(avoid_live_vines))
 	START_PROCESSING(SSprocessing, src)
 	give_body_hud()
-	if(built_in_suit && ishuman(body))
-		amas_give_built_in_suit(body, built_in_suit)
+	if(built_in_suit && ishuman(body) && amas_give_built_in_suit(body, built_in_suit))
+		RegisterSignal(body, COMSIG_MOVABLE_MOVED, PROC_REF(check_suit_on_move))
 	setup_body()
 	log_activity("Online. [assignment ? "Assigned to [LOWER_TEXT(assignment.name)]." : "No assignment."]")
 
@@ -436,6 +436,7 @@
 	// Still riding a drop pod in: nothing to do until it opens. Work picked from inside one ran on z 0 (soak 9).
 	if(istype(body.loc, /obj/structure/closet/supplypod))
 		return
+	manage_built_in_suit()
 	// Growth can catch a stationary worker even if the path was clear when planned.
 	if(SSamas.active_vines && isturf(body.loc) && (locate(/obj/structure/spacevine) in body.loc))
 		if(istype(body.buckled, /obj/structure/spacevine))
@@ -889,6 +890,8 @@
 		check_stuck(target)
 		return
 	stop_moving()
+	if(suit_needed_for_route(target))
+		return
 	// A machine behind a window or a desk: walk to a side we can work it from, not just any tile next to it
 	var/turf/reach_from = current_task?.interaction_spot(target) || amas_reach_spot(target, body)
 	path_for = target

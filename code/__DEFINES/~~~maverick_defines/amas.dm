@@ -1295,3 +1295,8 @@
 #define AMAS_CULL_KEEP_AWAY 2
 /// Shots an officer spends on a creature nest before it leaves the nest for a while
 #define AMAS_NEST_SHOT_BUDGET 30
+
+/// How long a unit keeps its built-in suit out after the last reason to wear it, so it does not fold at every doorway
+#define AMAS_SUIT_FOLD_DELAY (10 SECONDS)
+/// How long a unit keeps its built-in suit out after a job asked for it, like a flight outside
+#define AMAS_SUIT_WANTED_FOR (30 SECONDS)
