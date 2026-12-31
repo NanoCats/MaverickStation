@@ -33,8 +33,8 @@
 #define AMAS_SOLAR_SPINE_MAX 20
 /// The most wind turbines engineers put up at one site
 #define AMAS_WIND_TURBINES_MAX 8
-/// How far a new walkway may run before its flanks have room for a panel
-#define AMAS_SOLAR_LOOKAHEAD 3
+/// How far a new walkway may run before its flanks have room for a panel, far enough to cross an array's lattice frame
+#define AMAS_SOLAR_LOOKAHEAD 6
 /// How long a site that had nowhere to build is left before it is searched again
 #define AMAS_SOLAR_SEARCH_WAIT (1 MINUTES)
 /// How far from its console a new panel or turbine can go
@@ -463,7 +463,8 @@
 /**
  * The nearest place to add to a site, from a tile: list(spot, stand, kind). A "panel" (or turbine) goes on a free tile
  * beside one of the site's walkways, with the unit standing on that walkway. A "walkway" lengthens one of the site's
- * walkways where it ends, straight on, when something could go beside it within a few tiles. Null if there is nowhere.
+ * walkways where it ends, straight on or round a corner into a new row, when something could go beside it within a
+ * few tiles. Null if there is nowhere.
  * With want_turbine, only spots outdoors in enough air for a wind turbine count.
  */
 /proc/amas_solar_build_site(datum/powernet/net, atom/anchor, z_level, turf/origin, allow_walkway = TRUE, want_turbine = FALSE)
@@ -482,10 +483,19 @@
 	if(best || !allow_walkway)
 		return best
 	for(var/turf/walkway as anything in spine)
+		// The last tile of a walkway may also turn a corner, so a full array grows a new row; never out sideways from
+		// the middle of a walkway
+		var/list/joined = list()
 		for(var/direction in GLOB.cardinals)
-			// Only straight on from a walkway that runs this way, never out sideways from its middle
+			var/turf/next = get_step(walkway, direction)
+			if((next in spine) || amas_solar_walkway(next))
+				joined += direction
+		var/walkway_end = length(joined) == 1
+		for(var/direction in GLOB.cardinals)
+			if(direction in joined)
+				continue
 			var/turf/behind = get_step(walkway, REVERSE_DIR(direction))
-			if(!(behind in spine) && !amas_solar_walkway(behind))
+			if(!walkway_end && !(behind in spine) && !amas_solar_walkway(behind))
 				continue
 			var/turf/spot = get_step(walkway, direction)
 			if(!amas_solar_walkway_spot(spot, net, anchor) || !amas_solar_room_ahead(spot, direction, net, anchor, want_turbine))
