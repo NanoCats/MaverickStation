@@ -38,7 +38,7 @@
 				if(genital_location == CHEST) //(Undershirt always covers chest)
 					return TRUE
 
-				else if(genital_location == GROIN && worn_undershirt.hides_groin)
+				else if(genital_location == GROIN && worn_undershirt?.hides_groin) // MAVERICK EDIT - saved undershirt may be missing
 					return TRUE
 
 			//Undershirt didn't cover them, are they wearing Underwear?
@@ -48,7 +48,7 @@
 				if(genital_location == GROIN) //(Underwear always covers groin)
 					return TRUE
 
-				else if(genital_location == CHEST && worn_underwear.hides_breasts)
+				else if(genital_location == CHEST && worn_underwear?.hides_breasts) // MAVERICK EDIT - saved underwear may be missing
 					return TRUE
 
 			//Are they wearing a bra?

@@ -15,3 +15,13 @@
 #define OBJECT_TF_WOBBLE_COOLDOWN (2 SECONDS)
 /// Filter name for the glow while someone turns into an object
 #define TF_TOOLGUN_GLOW_FILTER "tf_toolgun_glow"
+
+// Liquid Latex growth. Existing breasts, butt and penis grow up to these sizes. It never shrinks a bigger size.
+/// Breast size. 14 is an N cup.
+#define LIQUID_LATEX_BREAST_MAX 14
+/// Butt size.
+#define LIQUID_LATEX_BUTT_MAX 3
+/// Penis length. 21 is where the large sprite starts.
+#define LIQUID_LATEX_PENIS_MAX 21
+/// Testicle size cap.
+#define LIQUID_LATEX_TESTICLES_MAX 5

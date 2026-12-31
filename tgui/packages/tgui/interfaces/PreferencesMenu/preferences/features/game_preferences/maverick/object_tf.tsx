@@ -4,8 +4,11 @@ export const object_tf_pref: FeatureToggle = {
   name: 'Object transformation',
   category: 'ERP',
   description: `
-    Lets the LustWish TF toolgun turn you into an object. You can still hear,
-    see and talk. The OOC Safe Word verb always lets you out.
+    Allows LustWish transformations. Liquid Latex coats you and mutes speech.
+    The TF toolgun turns you into an object. OOC Safe Word reverses both.
+    The cyborg cube changes you for the rest of the round. Its operator can
+    name you and select your chassis, and your law requires you to obey them.
+    Safe Word cannot reverse a cyborg conversion.
   `,
   component: CheckboxInput,
 };

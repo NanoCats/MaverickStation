@@ -271,25 +271,35 @@
 	qdel(src)
 	return new_model
 
+// MAVERICK EDIT BEGIN - share the original skin previews with The Cube.
+/obj/item/robot_model/proc/chassis_skin_icons()
+	var/list/reskin_icons = list()
+	for(var/skin in borg_skins)
+		var/list/details = borg_skins[skin]
+		reskin_icons[skin] = image(icon = details[SKIN_ICON] || 'icons/mob/silicon/robots.dmi', icon_state = details[SKIN_ICON_STATE])
+		//SKYRAT EDIT ADDITION BEGIN - ALTBORGS
+		if (!isnull(details[SKIN_FEATURES]))
+			if((TRAIT_R_WIDE in details[SKIN_FEATURES]) || (TRAIT_R_BIG in details[SKIN_FEATURES]))
+				var/image/reskin = reskin_icons[skin]
+				reskin.pixel_x -= 16
+		//SKYRAT EDIT END
+	return reskin_icons
+
+/mob/living/silicon/robot/proc/choose_chassis_skin(obj/item/robot_model/new_model, obj/item/robot_model/old_model)
+	return show_radial_menu(src, src, new_model.chassis_skin_icons(), custom_check = CALLBACK(new_model, TYPE_PROC_REF(/obj/item/robot_model, check_menu), src, old_model), radius = 38, require_near = TRUE)
+// MAVERICK EDIT END
+
 /obj/item/robot_model/proc/be_transformed_to(obj/item/robot_model/old_model, forced = FALSE)
 	if(HAS_TRAIT(robot, TRAIT_NO_TRANSFORM))
 		robot.balloon_alert(robot, "can't transform right now!")
 		return FALSE
 	if(islist(borg_skins) && !forced)
 		var/mob/living/silicon/robot/cyborg = loc
-		var/list/reskin_icons = list()
-		for(var/skin in borg_skins)
-			var/list/details = borg_skins[skin]
-			reskin_icons[skin] = image(icon = details[SKIN_ICON] || 'icons/mob/silicon/robots.dmi', icon_state = details[SKIN_ICON_STATE])
-			//SKYRAT EDIT ADDITION BEGIN - ALTBORGS
-			if (!isnull(details[SKIN_FEATURES]))
-				if((TRAIT_R_WIDE in details[SKIN_FEATURES]) || (TRAIT_R_BIG in details[SKIN_FEATURES]))
-					var/image/reskin = reskin_icons[skin]
-					reskin.pixel_x -= 16
-			//SKYRAT EDIT END
-		var/borg_skin = show_radial_menu(cyborg, cyborg, reskin_icons, custom_check = CALLBACK(src, PROC_REF(check_menu), cyborg, old_model), radius = 38, require_near = TRUE)
-		if(!borg_skin)
+		// MAVERICK EDIT BEGIN - The Cube supplies an operator-selected skin.
+		var/borg_skin = cyborg.choose_chassis_skin(src, old_model)
+		if(!borg_skin || !borg_skins[borg_skin])
 			return FALSE
+		// MAVERICK EDIT END
 		var/list/details = borg_skins[borg_skin]
 		//SKYRAT EDIT START
 		if(cyborg.hasExpanded && (((TRAIT_R_WIDE in details[SKIN_FEATURES]) && (TRAIT_R_WIDE in model_features)) || ((TRAIT_R_TALL in details[SKIN_FEATURES]) && (TRAIT_R_TALL in model_features)) || ((TRAIT_R_BIG in details[SKIN_FEATURES]) && (TRAIT_R_BIG in model_features))))
