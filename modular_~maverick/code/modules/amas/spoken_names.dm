@@ -86,7 +86,7 @@
 /// Whether a room name wants "the" in front of it in a sentence
 /proc/amas_place_takes_article(place)
 	var/static/list/common_nouns = list(
-		"airlock", "annex", "arcade", "archive", "archives", "area", "armory", "armoury", "auditorium", "base", "bathroom",
+		"airlock", "annex", "arcade", "archive", "archives", "area", "armory", "armoury", "auditorium", "bar", "base", "bathroom",
 		"bathrooms", "bay", "booth", "bridge", "brig", "bunker", "cabin", "cafe", "cafeteria", "cage", "canteen", "cell",
 		"cells", "center", "centre", "chamber", "chapel", "checkpoint", "clinic", "closet", "cockpit", "core", "corridor",
 		"court", "courtroom", "deck", "depot", "diner", "dock", "docks", "dorm", "dorms", "dormitories", "dormitory",
