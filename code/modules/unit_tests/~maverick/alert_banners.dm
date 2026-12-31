@@ -67,6 +67,13 @@
 	show_alert_preset("locked_on", "test_locked", "Kat Blu")
 	var/datum/alert_banner/locked = SSamas.alert_banners["test_locked"]
 	TEST_ASSERT_EQUAL(locked.text, "KAT BLU LOCKED ON", "The locked on preset did not fill in the name.")
+	TEST_ASSERT(locked.pulses(), "A Locked On banner does not pulse.")
+	TEST_ASSERT(!yellow.pulses(), "An ordinary assault banner pulses.")
+	TEST_ASSERT(!green.pulses(), "A green banner pulses.")
+	show_alert_banner("test_steady_red", "Steady", ALERT_BANNER_ENDLESS, pulse = FALSE)
+	var/datum/alert_banner/steady = SSamas.alert_banners["test_steady_red"]
+	TEST_ASSERT(!steady.pulses(), "A red banner asked to stay steady still pulses.")
+	clear_alert_banner("test_steady_red")
 	show_alert_preset("nuke_armed", "test_nuke", countdown = 90 SECONDS)
 	var/datum/alert_banner/nuke = SSamas.alert_banners["test_nuke"]
 	TEST_ASSERT(nuke.countdown_end > world.time, "A countdown banner has no end time.")

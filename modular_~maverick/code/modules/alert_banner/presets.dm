@@ -9,6 +9,8 @@
  * * "music" - the music that plays while it is up (see music.dm). Leave it out for none.
  * * "colours" - its own look, in place of the kind's: list("text" = ..., "bar" = ...), with "trim" for the brackets and
  *   the icon box if they should differ from the text. Six digit hex colours, like "#d8b8ff". Leave it out for the kind's.
+ * * "pulse" - TRUE or FALSE for whether the bar's fill pulses red once a second. Leave it out for the kind's: only
+ *   ALERT_BANNER_ENDLESS pulses.
  *
  * This is a proc, not a global list, because the build sits at the engine's limit on global variables.
  */
@@ -48,4 +50,4 @@
 	if(isnull(entry))
 		CRASH("Unknown alert banner preset: [preset]")
 	var/text = replacetext(entry["text"], "$NAME", name || "TARGET")
-	return show_alert_banner(id || preset, text, entry["kind"], entry["icon"], entry["music"], countdown, duration, entry["colours"])
+	return show_alert_banner(id || preset, text, entry["kind"], entry["icon"], entry["music"], countdown, duration, entry["colours"], entry["pulse"])
