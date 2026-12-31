@@ -66,9 +66,8 @@
  * * "colours" - list("edge" = ..., "text" = ...): the coloured edge and box, and the heading. Six digit hex colours.
  */
 /proc/alert_notice_presets()
-	var/static/list/presets = list(
-		"supply_inbound" = list("title" = "SUPPLY SHUTTLE", "detail" = "Called by cargo. Arriving shortly.", "icon" = "runner", "colours" = list("edge" = "#ffcf4a", "text" = "#ffe9a8")),
-	)
+	// The supply shuttle had one here. A routine cargo run looked out of place next to the threat banners, so it is gone.
+	var/static/list/presets = list()
 	return presets
 
 /**

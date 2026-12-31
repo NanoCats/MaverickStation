@@ -144,7 +144,7 @@
 /datum/unit_test/alert_notices/Run()
 	alert_test_reset()
 	show_alert_preset("nuke_armed", "test_nuke", countdown = 90 SECONDS)
-	show_alert_notice_preset("supply_inbound", "test_supply")
+	show_alert_notice("test_supply", "Supply shuttle", "Called by cargo.")
 	TEST_ASSERT_EQUAL(SSamas.pick_alert_banner()?.id, "test_nuke", "A station notice took the banner's place.")
 	var/datum/alert_notice_display/notices = SSamas.alert_notice_display
 	TEST_ASSERT_EQUAL(notices.current?.id, "test_supply", "The supply notice did not show.")
