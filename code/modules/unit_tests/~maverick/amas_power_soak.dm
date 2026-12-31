@@ -177,6 +177,10 @@
 	report_lines += "Runtimes during the soak: [GLOB.total_runtimes - runtimes_at_start]"
 	report_lines += lines
 	report_lines += "Ore silo: [silo_at_start] at the start, [amas_power_soak_silo_text()] at the end"
+	var/list/order_parts = list()
+	for(var/order_name in SSamas.power_orders)
+		order_parts += "[SSamas.power_orders[order_name]]x [order_name]"
+	report_lines += "Crates the AMAS core ordered for power work: [length(order_parts) ? jointext(order_parts, ", ") : "none"]"
 	if(at_delam)
 		report_lines += "At the blast: [at_delam.describe()]"
 	report_lines += "At the end: [at_end.describe()]"

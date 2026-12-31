@@ -108,12 +108,25 @@
 		if(is_station_level(stirling.z) && stirling.powernet)
 			. += stirling.current_power_generation
 
-/// What the station's rooms draw, in watts, from their APCs, whether the grid gives it to them or not
+/datum/controller/subsystem/amas
+	/// What each APC drew the last time it had mains power, by REF, so a dark room still counts what it needs
+	var/list/apc_powered_draw = list()
+
+/**
+ * What the station's rooms draw, in watts, from their APCs. A room that has lost mains power shuts its machines and
+ * lights off and draws next to nothing, so it counts what it drew the last time it had power: that is what it needs back.
+ */
 /proc/amas_station_demand()
 	. = 0
 	for(var/obj/machinery/power/apc/apc as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/apc))
-		if(is_station_level(apc.z) && !(apc.machine_stat & BROKEN))
+		if(!is_station_level(apc.z) || (apc.machine_stat & BROKEN))
+			continue
+		var/key = REF(apc)
+		if(apc.main_status == APC_HAS_POWER)
+			SSamas.apc_powered_draw[key] = apc.lastused_total
 			. += apc.lastused_total
+		else
+			. += max(apc.lastused_total, SSamas.apc_powered_draw[key])
 
 /**
  * Reads the station's power the way an engineer at the power monitor would, generation against demand, and starts or
@@ -158,7 +171,8 @@
 		if(!power_met_since)
 			power_met_since = world.time
 	if(power_recovery)
-		if(power_met_since && world.time - power_met_since >= AMAS_POWER_RECOVERED_WAIT)
+		// Done once generation has covered demand for a while and the rooms have their power back
+		if(power_met_since && world.time - power_met_since >= AMAS_POWER_RECOVERED_WAIT && grid_apc_share >= 0.9)
 			end_power_recovery()
 		else
 			check_power_orders()
@@ -177,6 +191,8 @@
 /datum/controller/subsystem/amas
 	/// When the AMAS core next looks at whether engineering needs sheets from cargo for its power work
 	var/next_power_order_check = 0
+	/// The crates the AMAS core ordered for power work this round, by name, for the logs and the soak
+	var/list/power_orders = list()
 
 /**
  * While engineers rebuild the station's power, the AMAS core orders a crate of glass or iron through Engineering's
@@ -202,6 +218,8 @@
 			continue
 		var/datum/computer_file/program/department_order/program = amas_order_program(console)
 		if(program?.amas_core_order(pack_type))
+			var/datum/supply_pack/pack = SSshuttle.supply_packs[pack_type]
+			power_orders[pack.name] += 1
 			return TRUE
 	return FALSE
 

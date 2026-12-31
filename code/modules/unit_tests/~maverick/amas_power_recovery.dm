@@ -6,6 +6,8 @@
 	var/old_saw = SSamas.saw_supermatter
 	var/old_handled = SSamas.engine_loss_handled
 	var/old_check = SSamas.next_power_order_check
+	var/old_share = SSamas.grid_apc_share
+	SSamas.grid_apc_share = 1
 	SSamas.power_recovery = FALSE
 	SSamas.saw_supermatter = FALSE
 	SSamas.engine_loss_handled = FALSE
@@ -38,6 +40,7 @@
 	SSamas.saw_supermatter = old_saw
 	SSamas.engine_loss_handled = old_handled
 	SSamas.next_power_order_check = old_check
+	SSamas.grid_apc_share = old_share
 	SSamas.power_short_since = 0
 	SSamas.power_met_since = 0
 	SSamas.power_recovery_ended_at = -INFINITY
