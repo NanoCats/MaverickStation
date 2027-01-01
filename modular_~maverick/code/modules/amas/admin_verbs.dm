@@ -153,32 +153,3 @@ ADMIN_VERB(amas_track_down_time, R_ADMIN, "AMAS Track Down Time", "Set how long 
 	SSamas.track_down_time = minutes MINUTES
 	log_admin("[key_name(user)] set the AMAS track down time to [minutes] minutes.")
 	BLACKBOX_LOG_ADMIN_VERB("AMAS Track Down Time")
-
-/**
- * Blows the station's supermatter right now, at a size the admin picks, for testing how the crew and AMAS handle the
- * aftermath (Aeri, Jan 1). "As it stands" uses the crystal's own state, the size a real delamination would have now.
- */
-ADMIN_VERB(amas_delaminate_supermatter, R_FUN, "Delaminate Supermatter", "Blow the station's supermatter now, as it stands or as a bigger blast, to test the aftermath.", ADMIN_CATEGORY_FUN)
-	var/obj/machinery/power/supermatter_crystal/crystal = GLOB.main_supermatter_engine
-	if(QDELETED(crystal))
-		to_chat(user, span_warning("The station has no supermatter engine right now."))
-		return
-	var/static/list/sizes = list(
-		"As it stands" = 0,
-		"Medium (about an 11 tile heavy blast)" = 0.25,
-		"Large (about a 19 tile heavy blast)" = 0.5,
-		"Huge (about a 37 tile heavy blast)" = 1,
-	)
-	var/picked = tgui_input_list(user, "How big a blast?", "Delaminate Supermatter", sizes)
-	if(isnull(picked) || QDELETED(crystal))
-		return
-	if(tgui_alert(user, "Blow [crystal] at [get_area_name(crystal, TRUE)] now?", "Delaminate Supermatter", list("Blow it", "Cancel")) != "Blow it")
-		return
-	if(sizes[picked])
-		crystal.gas_heat_power_generation = max(crystal.gas_heat_power_generation, sizes[picked])
-	log_admin("[key_name(user)] delaminated the supermatter at [AREACOORD(crystal)] ([picked]).")
-	message_admins("[key_name_admin(user)] delaminated the supermatter at [ADMIN_VERBOSEJMP(crystal)] ([picked]).")
-	crystal.investigate_log("was delaminated by [key_name(user)] ([picked]).", INVESTIGATE_ENGINE)
-	var/datum/sm_delam/explosive/delam = new
-	INVOKE_ASYNC(delam, TYPE_PROC_REF(/datum/sm_delam, delaminate), crystal)
-	BLACKBOX_LOG_ADMIN_VERB("Delaminate Supermatter")

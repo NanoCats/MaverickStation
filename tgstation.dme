@@ -11042,6 +11042,7 @@
 #include "modular_~maverick\code\modules\events\event_player_minimums.dm"
 #include "modular_~maverick\code\modules\events\heretic_events.dm"
 #include "modular_~maverick\code\modules\events\random_chimp_event.dm"
+#include "modular_~maverick\code\modules\events\supermatter_surge.dm"
 #include "modular_~maverick\code\modules\events\ghostset\wild_fallback.dm"
 #include "modular_~maverick\code\modules\events\major\fleshmind_event.dm"
 #include "modular_~maverick\code\modules\holodeck\holodeck_power_list.dm"

@@ -1397,3 +1397,6 @@
 #define AMAS_JANITOR_MAINT_REACH 4
 /// How long an officer has someone in view, face showing and another name on their ID, before the card stops passing as a permit
 #define AMAS_STOLEN_ID_NOTICE_TIME (45 SECONDS)
+/// How often engineers look again for players patching the hull, and how close to a hole a player counts as on it
+#define AMAS_HULL_PLAYER_LOOK (10 SECONDS)
+#define AMAS_HULL_PLAYER_RANGE 3
