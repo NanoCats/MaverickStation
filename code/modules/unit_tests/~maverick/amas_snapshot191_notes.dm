@@ -132,3 +132,21 @@
 	brain.finish_obstruction_work(sturdy)
 	TEST_ASSERT(QDELETED(sturdy), "Prying did not take the barricade down.")
 	brain.obstruction = null
+
+/// A unit blocked by planks picks up a crowbar lying close by
+/datum/unit_test/amas_snap191/barricade_fetch
+
+/datum/unit_test/amas_snap191/barricade_fetch/Run()
+	var/datum/amas_brain/medical/brain = make_unit(0, 0, /datum/job/doctor, /datum/amas_brain/medical)
+	for(var/obj/item/tool in brain.body.get_all_contents())
+		if(tool.tool_behaviour == TOOL_CROWBAR)
+			qdel(tool)
+	brain.free_a_hand()
+	var/obj/structure/barricade/wooden/planks = allocate(/obj/structure/barricade/wooden, tile(1, 0))
+	var/obj/item/crowbar/bar = allocate(/obj/item/crowbar, tile(0, 1))
+	brain.obstruction = get_turf(planks)
+	TEST_ASSERT_EQUAL(brain.find_loose_crowbar(), bar, "The unit did not see the crowbar lying beside it.")
+	brain.fetch_barricade_bar(planks)
+	TEST_ASSERT_EQUAL(bar.loc, brain.body, "The unit did not pick up the crowbar beside it.")
+	TEST_ASSERT(brain.clear_barricade(planks) && brain.prying_planks, "The unit did not pry with the crowbar it picked up.")
+	brain.drop_obstruction("test over")

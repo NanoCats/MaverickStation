@@ -1477,3 +1477,5 @@
 #define AMAS_BARRICADE_SWING_TIME (1.5 SECONDS)
 /// The least a swing at a wooden barricade does, bare hands included
 #define AMAS_BARRICADE_FIST_DAMAGE 8
+/// How far a unit blocked by planks looks for a loose crowbar to pick up
+#define AMAS_BARRICADE_TOOL_RANGE 4

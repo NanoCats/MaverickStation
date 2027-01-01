@@ -280,6 +280,8 @@
 		else
 			finish_obstruction_work(blockers[1])
 		return TRUE
+	if(fetch_barricade_bar(blockers[1]))
+		return TRUE
 	if(!at_obstruction(blockers))
 		var/turf/approach = obstruction_from || obstruction
 		if(!is_reachable(approach))
@@ -449,7 +451,55 @@
 		log_activity("Broke through [planks] at [get_area_name(obstruction, TRUE)].")
 	return TRUE
 
+/// A crowbar lying loose within a short walk, for a barricade in our way
+/datum/amas_brain/proc/find_loose_crowbar()
+	var/obj/item/best
+	var/best_distance = INFINITY
+	for(var/obj/item/tool in range(AMAS_BARRICADE_TOOL_RANGE, body))
+		if(tool.tool_behaviour != TOOL_CROWBAR || !isturf(tool.loc) || tool.anchored)
+			continue
+		var/distance = get_dist(body, tool)
+		if(distance < best_distance && is_reachable(get_turf(tool)))
+			best_distance = distance
+			best = tool
+	return best
+
+/**
+ * Walks over to a crowbar lying close by and picks it up, for planks in our way. Returns TRUE while on the way.
+ * Aeri: "even basic units could pick up a crowbar". Only a short walk: nobody crosses the station for one.
+ */
+/datum/amas_brain/proc/fetch_barricade_bar(atom/movable/blocker)
+	if(!istype(blocker, /obj/structure/barricade/wooden) || iscyborg(body) || find_pry_tool())
+		fetching_bar = null
+		return FALSE
+	var/obj/item/bar = fetching_bar?.resolve()
+	if(isnull(bar))
+		if(fetching_bar_tried)
+			return FALSE
+		fetching_bar_tried = TRUE
+		bar = find_loose_crowbar()
+		if(isnull(bar))
+			return FALSE
+		fetching_bar = WEAKREF(bar)
+		log_activity("Going for [bar] to get the planks off [blocker].")
+	if(!isturf(bar.loc) || get_dist(body, bar) > AMAS_BARRICADE_TOOL_RANGE + 2)
+		fetching_bar = null
+		return FALSE
+	if(!body.Adjacent(bar))
+		head_to(get_turf(bar))
+		return TRUE
+	stop_moving()
+	fetching_bar = null
+	if(free_a_hand() && body.put_in_hands(bar))
+		log_activity("Picked up [bar].")
+		pry_tool_checked_at = -INFINITY
+	return FALSE
+
 /datum/amas_brain
+	/// A loose crowbar we are walking over to, for a barricade in our way
+	var/datum/weakref/fetching_bar
+	/// Whether we already looked for a loose crowbar for the obstruction in hand
+	var/fetching_bar_tried = FALSE
 	/// Whether the work under way on a blocker is prying planks off a barricade
 	var/prying_planks = FALSE
 	/// Whether we are between swings at a barricade, which needs no finishing
@@ -549,6 +599,10 @@
 	log_activity("The way through [get_area_name(obstruction, TRUE)] is clear.")
 	SSamas.obstruction_requests -= obstruction
 	obstruction = null
+	fetching_bar = null
+	fetching_bar_tried = FALSE
+	prying_planks = FALSE
+	bashing_planks = FALSE
 	obstruction_for = null
 	obstruction_from = null
 	obstruction_work_until = 0
@@ -564,6 +618,10 @@
 	log_activity("Left the blockage at [get_area_name(obstruction, TRUE)]: [reason].")
 	var/atom/heading_for = obstruction_for?.resolve()
 	obstruction = null
+	fetching_bar = null
+	fetching_bar_tried = FALSE
+	prying_planks = FALSE
+	bashing_planks = FALSE
 	obstruction_for = null
 	obstruction_from = null
 	obstruction_work_until = 0
