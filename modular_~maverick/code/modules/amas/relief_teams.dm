@@ -40,6 +40,10 @@
 	var/relief_lost_down = 0
 	/// Teams sent this casualty event to replace one that was lost
 	var/relief_followups = 0
+	/// Whether the team on station came for a disaster, not only for casualties
+	var/relief_for_disaster = FALSE
+	/// Ghosts who signed up for the next relief team, as weakrefs, until it lands
+	var/list/datum/weakref/relief_volunteers = list()
 
 /// Crew down on the station and left where they fell: dead or in critical condition, not yet in a bed or the morgue
 /proc/amas_station_casualties()
@@ -68,9 +72,49 @@
 		return "[census[3]] AMAS units destroyed"
 	return null
 
+/**
+ * A disaster the station cannot handle on its own, with nobody in engineering to handle it (Aeri, Jan 1): the station
+ * without power, the engine blown, a large part of the station blown away and mass casualties, all at once. A squad of
+ * engineers and medics comes and stays to patch the wounded and start rebuilding. Null when any of the four is missing.
+ */
+/datum/controller/subsystem/amas/proc/disaster_reason()
+	if(!amas_may_run_engine() || !amas_engine_lost())
+		return null
+	var/rooms = 0
+	var/powered = 0
+	for(var/obj/machinery/power/apc/apc as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/apc))
+		if(!is_station_level(apc.z))
+			continue
+		rooms++
+		if(!(apc.machine_stat & BROKEN) && apc.main_status == APC_HAS_POWER)
+			powered++
+	if(!rooms || powered / rooms >= AMAS_DISASTER_POWERED)
+		return null
+	var/hull = length(hull_faults())
+	if(hull < AMAS_DISASTER_HULL)
+		return null
+	var/down = amas_station_casualties()
+	if(down < AMAS_RELIEF_CASUALTIES)
+		return null
+	return "the loss of the engine, with [round(100 - powered * 100 / rooms)]% of the station dark, [hull] tiles of hull open and [down] crew down"
+
+/// Whether a disaster the squad came for still needs it: the engine not back, the power still short, or crew still down
+/datum/controller/subsystem/amas/proc/disaster_lingers()
+	return amas_engine_lost() || power_recovery || amas_station_casualties() >= AMAS_RELIEF_CASUALTIES
+
 /// Looked at every few seconds: sends a relief team once a casualty event has lasted a while, and sends it home after
 /datum/controller/subsystem/amas/proc/check_casualty_event()
-	var/reason = casualty_event_reason()
+	var/disaster = disaster_reason()
+	// A disaster squad on station stays while the disaster lingers
+	if(relief_for_disaster && disaster_lingers())
+		relief_needed_at = world.time
+	// A casualty team already here gets the squad's two extra engineers when it turns out to be a disaster
+	if(disaster && !relief_for_disaster && relief_team_on_station() && !wanted_frozen)
+		relief_for_disaster = TRUE
+		relief_needed_at = world.time
+		send_relief_team(disaster, roles = list(AMAS_RELIEF_ENGINEER, AMAS_RELIEF_ENGINEER))
+		return
+	var/reason = disaster || casualty_event_reason()
 	if(reason)
 		relief_needed_at = world.time
 		if(!casualty_event_since)
@@ -90,7 +134,8 @@
 	if(!reason || wanted_frozen)
 		return
 	if(world.time - casualty_event_since >= AMAS_RELIEF_GRACE && world.time >= next_relief_team_at)
-		send_relief_team(reason)
+		relief_for_disaster = !isnull(disaster)
+		send_relief_team(reason, roles = disaster ? list(AMAS_RELIEF_ENGINEER, AMAS_RELIEF_ENGINEER, AMAS_RELIEF_MEDIC, AMAS_RELIEF_MEDIC) : null)
 		return
 	check_relief_followup(reason)
 
@@ -135,11 +180,15 @@
 		return TRUE
 	return FALSE
 
-/// Calls a relief team, picked for who is down, by pod to arrivals after a short wait
-/datum/controller/subsystem/amas/proc/send_relief_team(reason, followup = FALSE)
+/**
+ * Calls a relief team, by pod to arrivals after a short wait: picked for who is down, or the roles given. Ghosts are
+ * asked to join it while it musters; any place nobody takes goes to an AMAS automaton.
+ */
+/datum/controller/subsystem/amas/proc/send_relief_team(reason, followup = FALSE, list/roles)
 	next_relief_team_at = world.time + AMAS_RELIEF_COOLDOWN
 	relief_team_out = TRUE
-	var/list/roles = amas_relief_roles(amas_casualty_census())
+	if(!length(roles))
+		roles = amas_relief_roles(amas_casualty_census())
 	var/team_words = amas_relief_team_words(roles)
 	if(followup)
 		priority_announce("Central Command has lost contact with its response team. Another team of [team_words] is being sent.", "Central Command Emergency Services")
@@ -147,7 +196,24 @@
 		priority_announce("Central Command is aware of [reason] aboard the station. An Emergency Response Team of [team_words] is being sent to assist the crew.", "Central Command Emergency Services")
 	log_game("AMAS: relief team of [team_words] called for [reason].")
 	message_admins("AMAS: a relief team of [team_words] is on its way for [reason].")
+	relief_volunteers.Cut()
+	INVOKE_ASYNC(src, PROC_REF(ask_relief_volunteers), reason, length(roles))
 	addtimer(CALLBACK(src, PROC_REF(drop_relief_team), reason, roles), AMAS_RELIEF_MUSTER)
+
+/// Asks ghosts to join the relief team while it musters
+/datum/controller/subsystem/amas/proc/ask_relief_volunteers(reason, places)
+	var/list/mob/dead/observer/picked = SSpolling.poll_ghost_candidates(
+		"Do you wish to join the [span_notice("Emergency Response Team")] sent to help with [reason]?",
+		check_jobban = "deathsquad",
+		poll_time = AMAS_RELIEF_MUSTER - 5 SECONDS,
+		alert_pic = /obj/item/card/id/advanced/centcom/ert,
+		role_name_text = "relief emergency response team",
+		amount_to_pick = places,
+	)
+	if(!islist(picked))
+		picked = picked ? list(picked) : list()
+	for(var/mob/dead/observer/ghost as anything in picked)
+		relief_volunteers += WEAKREF(ghost)
 
 /datum/controller/subsystem/amas/proc/drop_relief_team(reason, list/roles = list(AMAS_RELIEF_MEDIC, AMAS_RELIEF_MEDIC, AMAS_RELIEF_ENGINEER))
 	var/turf/arrivals = amas_arrivals_turf()
@@ -156,8 +222,35 @@
 		return
 	var/list/spots = amas_landing_spots(arrivals, length(roles))
 	var/list/team = list()
+	var/datum/team/ert/player_team
 	for(var/i in 1 to length(spots))
-		var/mob/living/carbon/human/member = make_relief_member(spots[i], roles[i])
+		var/mob/living/carbon/human/member
+		// A ghost who signed up takes the place, and an automaton takes any place left
+		while(length(relief_volunteers) && isnull(member))
+			var/datum/weakref/volunteer_ref = relief_volunteers[1]
+			relief_volunteers.Cut(1, 2)
+			var/mob/dead/observer/ghost = volunteer_ref.resolve()
+			if(QDELETED(ghost) || isnull(ghost.client))
+				continue
+			if(isnull(player_team))
+				player_team = new()
+				player_team.name = "Relief Emergency Response Team"
+				var/datum/objective/mission = new()
+				mission.team = player_team
+				mission.explanation_text = "Help the crew with [reason]: patch up the wounded and get the station running again."
+				mission.completed = TRUE
+				player_team.objectives += mission
+				player_team.mission = mission
+			member = make_relief_player(spots[i], roles[i], ghost, player_team)
+		if(member)
+			team += member
+			podspawn(list(
+				"target" = spots[i],
+				"style" = /datum/pod_style/centcom,
+				"spawn" = member,
+			))
+			continue
+		member = make_relief_member(spots[i], roles[i])
 		if(isnull(member))
 			continue
 		team += member
@@ -245,6 +338,28 @@
 		words += count > 1 ? "[noun]s" : "[noun == "engineer" ? "an" : "a"] [noun]"
 	return english_list(words)
 
+/// A relief team place taken by a ghost: a crew body from their character, with the ERT kit and briefing for the role
+/datum/controller/subsystem/amas/proc/make_relief_player(turf/spot, role, mob/dead/observer/ghost, datum/team/ert/player_team)
+	var/mob/living/carbon/human/member = new(spot)
+	ghost.client.prefs.safe_transfer_prefs_to(member, is_antag = TRUE)
+	member.PossessByPlayer(ghost.key)
+	if(isnull(member.mind))
+		qdel(member)
+		return null
+	var/datum/antagonist/ert/role_datum
+	switch(role)
+		if(AMAS_RELIEF_ENGINEER)
+			role_datum = new /datum/antagonist/ert/engineer()
+		if(AMAS_RELIEF_ROBOTICIST)
+			role_datum = new /datum/antagonist/ert/roboticist()
+		else
+			role_datum = new /datum/antagonist/ert/medic()
+	member.mind.add_antag_datum(role_datum, player_team)
+	member.mind.set_assigned_role(SSjob.get_job_type(role_datum.ert_job_path))
+	member.log_message("joined an AMAS relief team as \a [role].", LOG_GAME)
+	log_game("AMAS: [key_name(member)] joined the relief team as [role].")
+	return member
+
 /// One relief team member: the ERT kit for the role, and the station brain that does that work
 /datum/controller/subsystem/amas/proc/make_relief_member(turf/spot, role)
 	var/list/kit = GLOB.amas.relief_kits[role]
@@ -269,6 +384,7 @@
 		brain?.recall("the casualty event is under control")
 	relief_team.Cut()
 	relief_team_out = FALSE
+	relief_for_disaster = FALSE
 	log_game("AMAS: the relief team is standing down.")
 
 /datum/amas_brain

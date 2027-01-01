@@ -1100,6 +1100,10 @@
 #define AMAS_RELIEF_COOLDOWN (20 MINUTES)
 /// How long things stay under control before the relief team goes home
 #define AMAS_RELIEF_STAND_DOWN (5 MINUTES)
+/// A disaster, all at once: less than this share of the station's rooms on mains power
+#define AMAS_DISASTER_POWERED 0.5
+/// ...at least this many tiles of hull blown open
+#define AMAS_DISASTER_HULL 60
 /// How much worse a repair spot is for each side of it that is walled in
 #define AMAS_REPAIR_NOOK_PENALTY 4
 /// Ore vents: how often the miners on a level look at the vents again
