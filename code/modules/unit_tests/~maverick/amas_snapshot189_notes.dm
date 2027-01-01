@@ -137,3 +137,23 @@
 	var/obj/effect/cme/bubble = allocate(/obj/effect/cme, tile(2, 2))
 	TEST_ASSERT_EQUAL(amas_cme_near(tile(0, 0)), bubble, "A spot beside a solar ejection did not count as near it.")
 	bubble.neutralized = TRUE
+
+/// Work walled in on every side is worked from the nearest floor, only while nobody watches
+/datum/unit_test/amas_snap189/boxed_in
+
+/datum/unit_test/amas_snap189/boxed_in/Run()
+	var/turf/work = tile(2, 2)
+	for(var/direction in GLOB.cardinals)
+		var/turf/side = get_step(work, direction)
+		side.ChangeTurf(/turf/closed/wall)
+	var/obj/item/thing = allocate(/obj/item/wrench, work)
+	TEST_ASSERT(amas_boxed_in(work), "A tile walled in on every side did not count as boxed in.")
+	var/datum/amas_brain/generic/unit = amas_test_responder(tile(0, 0), /datum/job/assistant, /datum/amas_brain/generic)
+	allocated += unit.body
+	unit.paused = TRUE
+	TEST_ASSERT(unit.plan_boxed_in(thing), "No plan to reach boxed-in work from nearby floor.")
+	unit.body.forceMove(unit.boxed_stand)
+	TEST_ASSERT(unit.reach_boxed_in(thing), "A unit at its planned floor could not reach the boxed-in work with nobody watching.")
+	for(var/direction in GLOB.cardinals)
+		var/turf/side = get_step(work, direction)
+		side.ChangeTurf(/turf/open/floor/iron)

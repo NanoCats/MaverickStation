@@ -1455,3 +1455,5 @@
 #define AMAS_BAD_AIR_FOUL 0.2
 /// The most doorway holofans atmos keeps up at once
 #define AMAS_DOORWAY_FANS_MAX 6
+/// How far from boxed-in work a unit may stand to reach it, while nobody watches (boxed_in.dm)
+#define AMAS_BOXED_REACH 3

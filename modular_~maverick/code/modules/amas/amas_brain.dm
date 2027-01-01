@@ -564,8 +564,12 @@
 	if(current_task.act_from_range(body))
 		return
 
-	if(!body.Adjacent(current_task.target))
+	if(!body.Adjacent(current_task.target) && !reach_boxed_in(current_task.target))
 		if(get_dist(body, current_task.target) == 1 && request_route_door(current_task.target))
+			return
+		if(boxed_target?.resolve() == current_task.target && boxed_stand)
+			if(get_turf(body) != boxed_stand)
+				head_to(boxed_stand)
 			return
 		head_to(current_task.target)
 		return
@@ -989,6 +993,9 @@
 		return
 	// Something in the way is a problem to solve before it is a reason to give up
 	if(!hopeless && target != obstruction && notice_obstruction(target))
+		return
+	// Work boxed in on every side by machines or walls is done from as close as we can get, once nobody is watching
+	if(!hopeless && plan_boxed_in(target))
 		return
 	if(hopeless)
 		stop_moving()
