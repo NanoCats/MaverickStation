@@ -470,6 +470,7 @@
 #include "~maverick\emag_vendor_deals.dm"
 #include "~maverick\fashion_vest.dm"
 #include "~maverick\fleshmind_config.dm"
+#include "~maverick\greyscale_color_ids.dm"
 #include "~maverick\guncase_lock.dm"
 #include "~maverick\gunset_catalog.dm"
 #include "~maverick\heat_pump_emissive.dm"

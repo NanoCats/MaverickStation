@@ -28,6 +28,14 @@
 			"color_ids": [
 				3
 			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge",
+			"blend_mode": "overlay",
+			"color_ids": [
+				4
+			]
 		}
 	],
 	"rcd_empty": [
@@ -59,6 +67,14 @@
 			"color_ids": [
 				3
 			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_empty_charge",
+			"blend_mode": "overlay",
+			"color_ids": [
+				4
+			]
 		}
 	],
 	"rcd_charge1": [
@@ -66,6 +82,38 @@
 			"type": "icon_state",
 			"icon_state": "rcd_charge1_fixed",
 			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge1_casing",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge1_stripe",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge1_frame",
+			"blend_mode": "overlay",
+			"color_ids": [
+				3
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge1_charge",
+			"blend_mode": "overlay",
+			"color_ids": [
+				4
+			]
 		}
 	],
 	"rcd_charge2": [
@@ -73,6 +121,30 @@
 			"type": "icon_state",
 			"icon_state": "rcd_charge2_fixed",
 			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge2_casing",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge2_stripe",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge2_frame",
+			"blend_mode": "overlay",
+			"color_ids": [
+				3
+			]
 		},
 		{
 			"type": "icon_state",
@@ -91,6 +163,30 @@
 		},
 		{
 			"type": "icon_state",
+			"icon_state": "rcd_charge3_casing",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge3_stripe",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge3_frame",
+			"blend_mode": "overlay",
+			"color_ids": [
+				3
+			]
+		},
+		{
+			"type": "icon_state",
 			"icon_state": "rcd_charge3_charge",
 			"blend_mode": "overlay",
 			"color_ids": [
@@ -103,6 +199,30 @@
 			"type": "icon_state",
 			"icon_state": "rcd_charge4_fixed",
 			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge4_casing",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge4_stripe",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge4_frame",
+			"blend_mode": "overlay",
+			"color_ids": [
+				3
+			]
 		},
 		{
 			"type": "icon_state",
@@ -121,6 +241,30 @@
 		},
 		{
 			"type": "icon_state",
+			"icon_state": "rcd_charge5_casing",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge5_stripe",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge5_frame",
+			"blend_mode": "overlay",
+			"color_ids": [
+				3
+			]
+		},
+		{
+			"type": "icon_state",
 			"icon_state": "rcd_charge5_charge",
 			"blend_mode": "overlay",
 			"color_ids": [
@@ -133,6 +277,30 @@
 			"type": "icon_state",
 			"icon_state": "rcd_charge6_fixed",
 			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge6_casing",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge6_stripe",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge6_frame",
+			"blend_mode": "overlay",
+			"color_ids": [
+				3
+			]
 		},
 		{
 			"type": "icon_state",
@@ -151,6 +319,30 @@
 		},
 		{
 			"type": "icon_state",
+			"icon_state": "rcd_charge7_casing",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge7_stripe",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge7_frame",
+			"blend_mode": "overlay",
+			"color_ids": [
+				3
+			]
+		},
+		{
+			"type": "icon_state",
 			"icon_state": "rcd_charge7_charge",
 			"blend_mode": "overlay",
 			"color_ids": [
@@ -163,6 +355,30 @@
 			"type": "icon_state",
 			"icon_state": "rcd_charge8_fixed",
 			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge8_casing",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge8_stripe",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge8_frame",
+			"blend_mode": "overlay",
+			"color_ids": [
+				3
+			]
 		},
 		{
 			"type": "icon_state",
@@ -181,6 +397,30 @@
 		},
 		{
 			"type": "icon_state",
+			"icon_state": "rcd_charge9_casing",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge9_stripe",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge9_frame",
+			"blend_mode": "overlay",
+			"color_ids": [
+				3
+			]
+		},
+		{
+			"type": "icon_state",
 			"icon_state": "rcd_charge9_charge",
 			"blend_mode": "overlay",
 			"color_ids": [
@@ -193,6 +433,30 @@
 			"type": "icon_state",
 			"icon_state": "rcd_charge10_fixed",
 			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge10_casing",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge10_stripe",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge10_frame",
+			"blend_mode": "overlay",
+			"color_ids": [
+				3
+			]
 		},
 		{
 			"type": "icon_state",
