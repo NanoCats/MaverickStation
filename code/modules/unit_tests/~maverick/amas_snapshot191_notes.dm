@@ -106,3 +106,29 @@
 	gunman.put_in_hands(gun)
 	brain.last_hit_at = world.time
 	TEST_ASSERT(!brain.should_fight_back(gunman), "A doctor chose to punch someone holding a gun.")
+
+/// Any unit clears a wooden barricade: with a crowbar it pries the planks off, without one it beats them down
+/datum/unit_test/amas_snap191/barricade
+
+/datum/unit_test/amas_snap191/barricade/Run()
+	var/datum/amas_brain/medical/brain = make_unit(0, 0, /datum/job/doctor, /datum/amas_brain/medical)
+	for(var/obj/item/tool in brain.body.get_all_contents())
+		if(tool.tool_behaviour == TOOL_CROWBAR)
+			qdel(tool)
+	var/obj/structure/barricade/wooden/crude/planks = allocate(/obj/structure/barricade/wooden/crude, tile(1, 0))
+	brain.obstruction = get_turf(planks)
+	for(var/i in 1 to 20)
+		if(QDELETED(planks))
+			break
+		TEST_ASSERT(brain.clear_barricade(planks), "A unit with no crowbar did nothing about a plank barricade.")
+		brain.finish_obstruction_work(planks)
+	TEST_ASSERT(QDELETED(planks), "A unit with no crowbar could not beat down a plank barricade.")
+	var/obj/structure/barricade/wooden/sturdy = allocate(/obj/structure/barricade/wooden, tile(1, 0))
+	var/obj/item/crowbar/bar = allocate(/obj/item/crowbar)
+	brain.free_a_hand()
+	TEST_ASSERT(brain.body.put_in_hands(bar), "The test doctor could not take the crowbar.")
+	TEST_ASSERT(brain.clear_barricade(sturdy), "A unit with a crowbar did nothing about a barricade.")
+	TEST_ASSERT(brain.prying_planks, "A unit with a crowbar swung at the barricade instead of prying it.")
+	brain.finish_obstruction_work(sturdy)
+	TEST_ASSERT(QDELETED(sturdy), "Prying did not take the barricade down.")
+	brain.obstruction = null
