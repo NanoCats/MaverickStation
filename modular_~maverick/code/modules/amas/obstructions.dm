@@ -302,6 +302,8 @@
 		return TRUE
 	if(!station_part && break_through(blocker))
 		return TRUE
+	if(clear_barricade(blocker))
+		return TRUE
 	ask_for_clearing(blocker)
 	drop_obstruction("asked engineering to clear it")
 	return FALSE
@@ -411,8 +413,62 @@
 	obstruction_work_until = world.time + AMAS_OBSTRUCTION_WORK_TIME
 	return TRUE
 
+/**
+ * Planks nailed over the way, which anyone can clear. Snapshot 197: units were stopped by wooden barricades. Aeri:
+ * "even basic units could pick up a crowbar or smack it with whatever's to hand." With a crowbar the planks come off;
+ * without one the unit beats on them with what it holds, or its fists, until they give.
+ */
+/datum/amas_brain/proc/clear_barricade(atom/movable/blocker)
+	var/obj/structure/barricade/wooden/planks = blocker
+	if(!istype(planks))
+		return FALSE
+	var/obj/item/bar = find_pry_tool()
+	if(bar)
+		var/mob/living/silicon/robot/unit = body
+		if(istype(unit))
+			amas_hold_module(unit, bar)
+		else if(!(bar in body.held_items) && free_a_hand())
+			body.put_in_hands(bar)
+		body.visible_message(span_notice("[body] starts prying the planks off [planks]."))
+		playsound(planks, 'sound/items/tools/crowbar.ogg', 50, TRUE)
+		prying_planks = TRUE
+		obstruction_work_until = world.time + AMAS_BARRICADE_PRY_TIME
+		return TRUE
+	var/obj/item/weapon = iscyborg(body) ? null : best_melee_weapon()
+	if(weapon && !(weapon in body.held_items) && (!free_a_hand() || !body.put_in_hands(weapon)))
+		weapon = null
+	body.face_atom(planks)
+	body.do_attack_animation(planks)
+	playsound(planks, 'sound/effects/bang.ogg', 40, TRUE)
+	var/damage = max(weapon?.force || 0, AMAS_BARRICADE_FIST_DAMAGE)
+	body.visible_message(span_warning("[body] [weapon ? "hits [planks] with [weapon]" : "bashes at [planks]"]."))
+	planks.take_damage(damage, BRUTE, MELEE)
+	bashing_planks = TRUE
+	obstruction_work_until = world.time + AMAS_BARRICADE_SWING_TIME
+	if(QDELETED(planks))
+		log_activity("Broke through [planks] at [get_area_name(obstruction, TRUE)].")
+	return TRUE
+
+/datum/amas_brain
+	/// Whether the work under way on a blocker is prying planks off a barricade
+	var/prying_planks = FALSE
+	/// Whether we are between swings at a barricade, which needs no finishing
+	var/bashing_planks = FALSE
+
 /// Finishes the work started on a blocker
 /datum/amas_brain/proc/finish_obstruction_work(atom/movable/blocker)
+	if(bashing_planks)
+		bashing_planks = FALSE
+		return
+	if(prying_planks)
+		prying_planks = FALSE
+		var/obj/structure/barricade/wooden/planks = blocker
+		if(istype(planks) && !QDELETED(planks) && body.Adjacent(planks))
+			body.visible_message(span_notice("[body] pries the planks off [planks]."))
+			log_activity("Pried the planks off [planks] at [get_area_name(planks, TRUE)].")
+			new /obj/item/stack/sheet/mineral/wood(get_turf(planks), planks.drop_amount)
+			qdel(planks)
+		return
 	// A breaching charge does its own work: nothing to finish by hand
 	if(!(obstruction_skills & AMAS_CLEAR_DECONSTRUCT) || isturf(blocker))
 		return

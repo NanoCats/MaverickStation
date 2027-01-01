@@ -1471,3 +1471,9 @@
 
 /// How long after a grey tide ends the AMAS core shuts and unbolts the doors it left open, like an AI getting to it
 #define AMAS_GREY_TIDE_FIX_DELAY (20 SECONDS)
+/// How long a unit with a crowbar takes to pry the planks off a wooden barricade, the same as a player
+#define AMAS_BARRICADE_PRY_TIME (2 SECONDS)
+/// How long between swings for a unit beating down a wooden barricade without a crowbar
+#define AMAS_BARRICADE_SWING_TIME (1.5 SECONDS)
+/// The least a swing at a wooden barricade does, bare hands included
+#define AMAS_BARRICADE_FIST_DAMAGE 8
