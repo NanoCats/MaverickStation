@@ -594,6 +594,8 @@
 	var/turf/retreat_spot
 	/// Whether we are waiting out a storm indoors
 	var/sheltering = FALSE
+	/// The tendril we went after this trip, so one that sends us home damaged is left alone afterwards
+	var/datum/weakref/tendril_fought
 	/// Set once the outpost's boulder line was looked at this trip, so a line someone switched off stays off
 	var/line_checked = FALSE
 	/// Parts of the boulder line we already tried to switch on this trip, so one without power is not tried forever
@@ -817,6 +819,7 @@
 				return
 			var/mob/living/basic/mining/tendril/tendril = find_tendril()
 			if(tendril)
+				tendril_fought = WEAKREF(tendril)
 				target = get_turf(tendril)
 				work_time = 0
 				brain.set_doing("Going after [tendril] near the lavaland outpost ([brain.get_reason()])")
@@ -842,6 +845,12 @@
 			reason = "no rock left in reach of the outpost"
 		return_reason = reason
 		brain.log_activity("Heading home: [reason].")
+		// A tendril that beat us stays off every miner's list for a good while. Round 176: two miners lost to the same
+		// tendril by the outpost on trip after trip, with a few seconds of digging between the repairs.
+		var/mob/living/basic/mining/tendril/beaten_by = tendril_fought?.resolve()
+		if(reason == "damaged" && beaten_by && beaten_by.stat != DEAD)
+			SSamas.tendrils_too_strong[REF(beaten_by)] = world.time + AMAS_MINER_TENDRIL_LOSS_SKIP
+			brain.log_activity("[beaten_by] is too much for us. Leaving it alone for now.")
 		dig_spot = null
 		var/datum/amas_brain/mining/miner = brain
 		if(istype(miner))
@@ -1156,7 +1165,7 @@
 		return null
 	var/mob/living/basic/mining/tendril/best
 	for(var/mob/living/basic/mining/tendril/tendril in range(AMAS_MINER_TENDRIL_RANGE, get_turf(outpost)))
-		if(tendril.stat == DEAD || brain.skip_until[REF(tendril)] > world.time)
+		if(tendril.stat == DEAD || brain.skip_until[REF(tendril)] > world.time || SSamas.tendrils_too_strong[REF(tendril)] > world.time)
 			continue
 		if(isnull(best) || get_dist(body, tendril) < get_dist(body, best))
 			best = tendril
@@ -1510,3 +1519,7 @@
 #undef AMAS_MINING_SHUTTLE
 #undef AMAS_MINING_HOME_DOCK
 #undef AMAS_MINING_AWAY_DOCK
+
+/datum/controller/subsystem/amas
+	/// Tendrils that sent a miner home damaged, by REF(), with the world.time miners may try them again
+	var/list/tendrils_too_strong = list()

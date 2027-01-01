@@ -1415,3 +1415,5 @@
 #define AMAS_HOLD_STILL_TIME (6 SECONDS)
 /// How much a shove from someone in charge counts toward a grudge, against one from anyone else
 #define AMAS_AUTHORITY_SHOVE_FACTOR 0.25
+/// How long miners leave a tendril alone after it sent one of them home damaged
+#define AMAS_MINER_TENDRIL_LOSS_SKIP (20 MINUTES)
