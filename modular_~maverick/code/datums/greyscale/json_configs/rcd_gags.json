@@ -15,10 +15,18 @@
 		},
 		{
 			"type": "icon_state",
-			"icon_state": "rcd_frame",
+			"icon_state": "rcd_stripe",
 			"blend_mode": "overlay",
 			"color_ids": [
 				2
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_frame",
+			"blend_mode": "overlay",
+			"color_ids": [
+				3
 			]
 		}
 	],
@@ -38,10 +46,18 @@
 		},
 		{
 			"type": "icon_state",
-			"icon_state": "rcd_empty_frame",
+			"icon_state": "rcd_empty_stripe",
 			"blend_mode": "overlay",
 			"color_ids": [
 				2
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_empty_frame",
+			"blend_mode": "overlay",
+			"color_ids": [
+				3
 			]
 		}
 	],
@@ -63,7 +79,7 @@
 			"icon_state": "rcd_charge2_charge",
 			"blend_mode": "overlay",
 			"color_ids": [
-				3
+				4
 			]
 		}
 	],
@@ -78,7 +94,7 @@
 			"icon_state": "rcd_charge3_charge",
 			"blend_mode": "overlay",
 			"color_ids": [
-				3
+				4
 			]
 		}
 	],
@@ -93,7 +109,7 @@
 			"icon_state": "rcd_charge4_charge",
 			"blend_mode": "overlay",
 			"color_ids": [
-				3
+				4
 			]
 		}
 	],
@@ -108,7 +124,7 @@
 			"icon_state": "rcd_charge5_charge",
 			"blend_mode": "overlay",
 			"color_ids": [
-				3
+				4
 			]
 		}
 	],
@@ -123,7 +139,7 @@
 			"icon_state": "rcd_charge6_charge",
 			"blend_mode": "overlay",
 			"color_ids": [
-				3
+				4
 			]
 		}
 	],
@@ -138,7 +154,7 @@
 			"icon_state": "rcd_charge7_charge",
 			"blend_mode": "overlay",
 			"color_ids": [
-				3
+				4
 			]
 		}
 	],
@@ -153,7 +169,7 @@
 			"icon_state": "rcd_charge8_charge",
 			"blend_mode": "overlay",
 			"color_ids": [
-				3
+				4
 			]
 		}
 	],
@@ -168,7 +184,7 @@
 			"icon_state": "rcd_charge9_charge",
 			"blend_mode": "overlay",
 			"color_ids": [
-				3
+				4
 			]
 		}
 	],
@@ -183,7 +199,7 @@
 			"icon_state": "rcd_charge10_charge",
 			"blend_mode": "overlay",
 			"color_ids": [
-				3
+				4
 			]
 		}
 	]

@@ -15,7 +15,7 @@
 		},
 		{
 			"type": "icon_state",
-			"icon_state": "rcd_frame",
+			"icon_state": "rcd_stripe",
 			"blend_mode": "overlay",
 			"color_ids": [
 				2
@@ -26,7 +26,7 @@
 			"icon_state": "rcd_charge",
 			"blend_mode": "overlay",
 			"color_ids": [
-				3
+				4
 			]
 		}
 	]

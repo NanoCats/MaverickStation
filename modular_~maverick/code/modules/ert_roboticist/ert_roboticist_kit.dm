@@ -69,7 +69,7 @@
 	additional_radio = /obj/item/encryptionkey/headset_sci
 
 /// Robotics purple on charcoal, for the roboticist's tools. The colours are suggestions: Aeri tweaks freely.
-#define ERT_ROBOTICIST_RCD_COLORS "#5E6273#9C4FD8#C9A6FF"
+#define ERT_ROBOTICIST_RCD_COLORS "#5E6273#9C4FD8#4A4D5C#C9A6FF"
 #define ERT_ROBOTICIST_MULTITOOL_COLORS "#9C4FD8#4A4D5C#C9A6FF"
 
 /// TG's toolbelt in black (toolbelt_colours.dm), with tools for rebuilding as well as repairing
