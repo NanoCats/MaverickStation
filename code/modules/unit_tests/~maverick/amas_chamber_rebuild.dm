@@ -237,3 +237,21 @@
 	var/obj/machinery/power/terminal/terminal = built.terminal
 	qdel(built)
 	qdel(terminal)
+
+/// A door lost in a blast goes back from airlock electronics, with its old name and access (Aeri, Jan 1)
+/datum/unit_test/amas_rebuild_airlock
+
+/datum/unit_test/amas_rebuild_airlock/Run()
+	var/turf/spot = locate(run_loc_floor_bottom_left.x + 1, run_loc_floor_bottom_left.y + 1, run_loc_floor_bottom_left.z)
+	var/obj/machinery/door/airlock/engineering/old_door = allocate(/obj/machinery/door/airlock/engineering, spot)
+	old_door.name = "Supermatter Chamber"
+	old_door.req_access = list(ACCESS_ENGINEERING)
+	var/datum/amas_lost_machine/record = new(old_door, "airlock") // AMAS_LOST_AIRLOCK, defined after the tests compile
+	qdel(old_door)
+	TEST_ASSERT_EQUAL(record.kit_type(), /obj/item/electronics/airlock, "A lost airlock's kit is not airlock electronics.")
+	TEST_ASSERT(!record.wall_mounted(), "A lost airlock waits for a wall to hang on.")
+	var/obj/machinery/door/airlock/built = record.build(null, null)
+	TEST_ASSERT(istype(built, /obj/machinery/door/airlock/engineering), "The rebuild did not make an engineering airlock: [built ? built.type : "nothing"].")
+	TEST_ASSERT_EQUAL(built.name, "Supermatter Chamber", "The rebuilt airlock lost its name.")
+	TEST_ASSERT(ACCESS_ENGINEERING in built.req_access, "The rebuilt airlock lost its access.")
+	qdel(built)

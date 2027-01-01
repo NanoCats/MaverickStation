@@ -1,11 +1,15 @@
 /// How often AMAS traces dark APCs back to the break in their cable
 #define AMAS_POWER_TRACE_INTERVAL (1 MINUTES)
+/// How long an APC goes without mains before an engineer reading the power monitor goes looking for the break
+#define AMAS_DARK_APC_NOTICE (2 MINUTES)
 
 /datum/controller/subsystem/amas
 	/// Tiles where cable was chewed through or cut off from the grid, with the cable layer that is missing there
 	var/list/turf/cable_breaks = list()
 	/// world.time of the next trace from dark APCs back to the grid
 	var/next_power_trace = 0
+	/// When each APC without mains was first seen that way, by REF, as the power monitor would show it
+	var/list/apc_dark_since = list()
 
 /// Tiles that had cable during the round and lost it, with the layers lost there. Only these get spliced, so a repair
 /// puts cable back where it ran, under the floor, and never runs a new line across a room.
@@ -68,10 +72,15 @@
 	if(!length(powered))
 		return
 	var/list/datum/powernet/traced = list()
+	var/list/still_dark = list()
 	for(var/obj/machinery/power/apc/apc as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/apc))
 		if(!is_station_level(apc.z) || (apc.machine_stat & BROKEN) || apc.main_status != APC_NO_POWER)
 			continue
-		if(!canary_shows(ALARM_POWER, apc.area))
+		var/key = REF(apc)
+		still_dark[key] = apc_dark_since[key] || world.time
+		// The power monitor lists an APC that gets no mains long before its cell runs low enough to raise an alarm,
+		// and an engineer reads it there (Aeri, Jan 1: borgs left broken maintenance cable for too long)
+		if(!canary_shows(ALARM_POWER, apc.area) && world.time - still_dark[key] < AMAS_DARK_APC_NOTICE)
 			continue
 		var/datum/powernet/dark_net = apc.terminal?.powernet
 		if(isnull(dark_net) || traced[dark_net])
@@ -80,6 +89,7 @@
 		var/list/turf/gap = amas_find_cable_gap(dark_net, powered, only_lost = TRUE)
 		for(var/turf/spot as anything in gap)
 			note_cable_break(spot, CABLE_LAYER_2)
+	apc_dark_since = still_dark
 
 /// Living AMAS engineering bodies on station that are not leaving
 /datum/controller/subsystem/amas/proc/engineers_on_duty()
@@ -285,3 +295,4 @@
 	return null
 
 #undef AMAS_POWER_TRACE_INTERVAL
+#undef AMAS_DARK_APC_NOTICE

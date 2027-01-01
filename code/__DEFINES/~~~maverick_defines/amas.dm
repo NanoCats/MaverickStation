@@ -1402,3 +1402,5 @@
 /// How often engineers look again for players patching the hull, and how close to a hole a player counts as on it
 #define AMAS_HULL_PLAYER_LOOK (10 SECONDS)
 #define AMAS_HULL_PLAYER_RANGE 3
+/// How long before a unit drags the same thing out of its way again
+#define AMAS_SHOVE_AGAIN (30 SECONDS)

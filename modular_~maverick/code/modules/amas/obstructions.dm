@@ -304,8 +304,19 @@
 /datum/amas_brain/proc/break_through(atom/movable/blocker)
 	return FALSE
 
-/// Drags something loose onto a free tile beside it, out of the line we are walking
+/datum/amas_brain
+	/// Things we dragged out of the way lately, by REF, with when we may drag them again
+	var/list/recent_shoves = list()
+
+/**
+ * Drags something loose onto a free tile beside it, out of the line we are walking. Something dragged a moment ago and
+ * in the way again is left for another way round: in Aeri's Jan 1 round an engineer dragged a reflector back and forth
+ * in the supermatter room for minutes.
+ */
 /datum/amas_brain/proc/shove_aside(atom/movable/blocker)
+	var/shove_key = REF(blocker)
+	if(recent_shoves[shove_key] > world.time)
+		return FALSE
 	var/turf/here = get_turf(body)
 	var/turf/beyond = get_step(obstruction, get_dir(here, obstruction))
 	for(var/turf/spot as anything in shuffle(RANGE_TURFS(1, obstruction)))
@@ -315,6 +326,7 @@
 			continue
 		body.visible_message(span_notice("[body] drags [blocker] out of the way."))
 		log_activity("Dragged [blocker] out of the way at [get_area_name(spot, TRUE)].")
+		recent_shoves[shove_key] = world.time + AMAS_SHOVE_AGAIN
 		return TRUE
 	return FALSE
 
