@@ -19,6 +19,8 @@
 	var/list/turf/blueprint_dir_windows = list()
 	/// The station as built: turf to floor type, for every tiled floor in a station area (plating is left out)
 	var/list/turf/blueprint_floors = list()
+	/// Every tile with a floor of any kind under it, plating too, so a hole a blast opens to the level below gets floored again
+	var/list/turf/blueprint_ground = list()
 	/// The last hull scan, shared by every unit that asks within the same tick
 	var/list/hull_fault_cache = list()
 	/// world.time of the shared hull scan
@@ -39,6 +41,8 @@
 			if(iswallturf(spot))
 				blueprint_walls[spot] = spot.type
 				continue
+			if(isfloorturf(spot))
+				blueprint_ground[spot] = TRUE
 			if(isfloorturf(spot) && !isplatingturf(spot))
 				blueprint_floors[spot] = spot.type
 			for(var/obj/structure/window/side_window in spot)
@@ -113,6 +117,9 @@
 	if(!istype(spot?.loc, /area/station) && !SSamas.hull_edges[spot])
 		return null
 	if(isspaceturf(spot) || istype(spot, /turf/open/misc/asteroid/airless))
+		return AMAS_HULL_FLOOR
+	// A hole blown through to the level below, on a map with more than one (Icebox's engine, bomb soak)
+	if(isopenspaceturf(spot) && SSamas.blueprint_ground[spot])
 		return AMAS_HULL_FLOOR
 	if(!isopenturf(spot))
 		return null
@@ -328,6 +335,8 @@
 /datum/amas_task/seal_hull/pick_target()
 	if(!length(SSamas.blast_zones) && !length(SSamas.leaking_rooms()))
 		return FALSE
+	if(amas_hull_crew_full(brain))
+		return FALSE
 	var/list/claimed = SSamas.claimed_targets(type, brain)
 	for(var/list/stage as anything in candidate_stages())
 		var/closest_distance = INFINITY
@@ -343,6 +352,70 @@
 			return TRUE
 	return FALSE
 
+/**
+ * While the station builds generation back up, the hull and the power share the engineers. About half of everyone on
+ * engineering work goes to the hull, counting players patching it, and the units left over go to power (Aeri, Jan 1:
+ * "if the system detects that Yamika has shown up as Engineer callsign Hardhat, and is actively patching up floors and
+ * walls, it could divert some resources to the power system construction"). With nobody else on the hull, one unit
+ * always stays on it.
+ */
+/proc/amas_hull_crew_full(datum/amas_brain/asking)
+	if(!SSamas.power_recovery)
+		return FALSE
+	var/engineers = 0
+	var/units_on_hull = 0
+	for(var/datum/amas_brain/other as anything in SSamas.all_brains())
+		if(other.department != asking.department)
+			continue
+		engineers++
+		if(other != asking && istype(other.current_task, /datum/amas_task/seal_hull))
+			units_on_hull++
+	var/players_on_hull = SSamas.players_on_hull()
+	var/hull_crew = max(1, round((engineers + players_on_hull) / 2))
+	return units_on_hull + players_on_hull >= hull_crew
+
+/datum/controller/subsystem/amas
+	/// How many players were patching the hull at the last look, and when that was, shared between engineers
+	var/players_on_hull_count = 0
+	var/players_on_hull_at = -INFINITY
+
+/**
+ * Players patching the hull right now: up and about on the station, beside a hole or a missing wall, with plating,
+ * tiles, rods, sheets or a construction tool in hand.
+ */
+/datum/controller/subsystem/amas/proc/players_on_hull()
+	if(world.time < players_on_hull_at + AMAS_HULL_PLAYER_LOOK)
+		return players_on_hull_count
+	players_on_hull_at = world.time
+	players_on_hull_count = 0
+	var/list/faults = hull_faults()
+	if(!length(faults))
+		return 0
+	var/static/list/hull_tools = typecacheof(list(
+		/obj/item/stack/sheet/iron,
+		/obj/item/stack/sheet/plasteel,
+		/obj/item/stack/sheet/glass,
+		/obj/item/stack/sheet/rglass,
+		/obj/item/stack/rods,
+		/obj/item/stack/tile,
+		/obj/item/construction,
+	))
+	for(var/mob/living/carbon/human/person as anything in GLOB.human_list)
+		if(isnull(person.client) || person.stat >= SOFT_CRIT || !is_station_level(person.z) || automatons[person])
+			continue
+		var/holding = FALSE
+		for(var/obj/item/held as anything in person.held_items)
+			if(is_type_in_typecache(held, hull_tools))
+				holding = TRUE
+				break
+		if(!holding)
+			continue
+		for(var/turf/spot as anything in RANGE_TURFS(AMAS_HULL_PLAYER_RANGE, person))
+			if(faults[spot])
+				players_on_hull_count++
+				break
+	return players_on_hull_count
+
 /datum/amas_task/seal_hull/needs_job(atom/candidate)
 	if(istype(candidate, /obj/machinery/firealarm))
 		var/obj/machinery/firealarm/alarm = candidate
@@ -351,7 +424,23 @@
 	var/what = amas_hull_fault(spot)
 	if(!what || !amas_hull_spot_clear(spot, what))
 		return FALSE
+	if(!amas_hull_workable_from(spot, brain))
+		return FALSE
 	return amas_silo_has(amas_hull_cost(what, spot))
+
+/**
+ * Whether a worker can get at a hull tile: one that can fly gets anywhere, everyone else needs solid ground beside it.
+ * A crater is plated from its edge inward. In Aeri's Dec 31 delam the engineers tried the middle of the supermatter
+ * room over and over, a walk through open space they could not make, and gave up hundreds of times.
+ */
+/proc/amas_hull_workable_from(turf/spot, datum/amas_brain/worker)
+	if(worker && !isnull(amas_suit_jetpack(worker.body)))
+		return TRUE
+	for(var/turf/open/next in get_adjacent_open_turfs(spot))
+		if(isspaceturf(next) || isopenspaceturf(next))
+			continue
+		return TRUE
+	return FALSE
 
 /datum/controller/subsystem/amas
 	/// Multiple engineers repairing one room share a single radio announcement.
@@ -471,6 +560,9 @@
 		return TRUE
 	for(var/obj/thing in spot)
 		if(istype(thing, /obj/structure/girder) || istype(thing, /obj/structure/grille) || istype(thing, /obj/structure/lattice) || istype(thing, /obj/effect))
+			continue
+		// Pipes run under walls on most maps, and the pipe job puts them back before the wall goes up
+		if(istype(thing, /obj/machinery/atmospherics/pipe))
 			continue
 		if(thing.anchored && thing.density)
 			return FALSE

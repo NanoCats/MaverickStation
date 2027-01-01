@@ -196,11 +196,15 @@
 
 /// A remote Engineering order uses the same pack filter, destination, cooldown and override as a crew order.
 /datum/computer_file/program/department_order/proc/amas_order_shields()
+	return amas_core_order(/datum/supply_pack/engineering/shield_sat)
+
+/// The AMAS core orders a pack through this Engineering console, the way an AI places a department order remotely
+/datum/computer_file/program/department_order/proc/amas_core_order(pack_type, stale_after = 0)
 	if(!SSshuttle.supply || !SSamas.core_online() || !SSamas.ai_core.is_operational || amas_department_name() != DEPARTMENT_ENGINEERING || !amas_can_order())
 		return FALSE
-	if(SSamas.order_proposals[DEPARTMENT_ENGINEERING] || SSamas.awaiting_delivery(DEPARTMENT_ENGINEERING))
+	if(SSamas.order_proposals[DEPARTMENT_ENGINEERING] || SSamas.awaiting_delivery(DEPARTMENT_ENGINEERING, stale_after))
 		return FALSE
-	var/datum/supply_pack/pack = SSshuttle.supply_packs[/datum/supply_pack/engineering/shield_sat]
+	var/datum/supply_pack/pack = SSshuttle.supply_packs[pack_type]
 	if(!pack || !can_see_pack(pack))
 		return FALSE
 	submit_identified_order("[pack.type]", SSamas.ai_core.name, "AMAS Core", null, require_destination = TRUE)
@@ -434,9 +438,14 @@
 /// Only orders submitted by AMAS enter the receiving queue. The original order generates the real shipment.
 /datum/supply_order/var/amas_department
 
+/// Access the AMAS core keyed a locked crate to when it bought it with no head on duty to open it
+/datum/supply_order/var/list/amas_crate_access
+
 /datum/supply_order/generate(atom/destination)
 	. = ..()
 	var/obj/structure/closet/crate/crate = .
+	if(istype(crate) && length(amas_crate_access))
+		crate.req_access = amas_crate_access.Copy()
 	if(!amas_department || !istype(crate) || !department_destination)
 		return
 	SSamas.pending_supply -= amas_department
@@ -449,7 +458,8 @@
 	/// Weak crate reference to receiving ticket, retained until the empty crate is staged.
 	var/list/receiving = list()
 
-/datum/controller/subsystem/amas/proc/awaiting_delivery(department)
+/// Whether a department still waits on an order. With stale_after, a delivered crate left unpacked longer than that no longer counts.
+/datum/controller/subsystem/amas/proc/awaiting_delivery(department, stale_after = 0)
 	var/datum/weakref/pending = pending_supply[department]
 	if(pending)
 		var/datum/supply_order/order = pending.resolve()
@@ -461,7 +471,22 @@
 		if(!key.resolve())
 			receiving -= key
 			continue
-		if(receipt.department == department)
+		if(receipt.department != department)
+			continue
+		// A crate left unpacked in the department for a long while stops holding up new orders. One still in cargo or
+		// on its way has not been delivered yet, so it still counts, however long ago it shipped.
+		if(stale_after && world.time - receipt.arrived_at > stale_after && amas_in_department_area(key.resolve(), department))
+			continue
+		return TRUE
+	return FALSE
+
+/// Whether a thing stands in one of a department's own rooms
+/proc/amas_in_department_area(atom/thing, department)
+	var/area/place = get_area(thing)
+	if(isnull(place))
+		return FALSE
+	for(var/root in amas_department_area_roots(department))
+		if(istype(place, root))
 			return TRUE
 	return FALSE
 
@@ -473,9 +498,12 @@
 	var/turf/unpacked_at
 	var/staging_since = 0
 	var/next_report = 0
+	/// When the crate came in
+	var/arrived_at = 0
 
 /datum/amas_receipt/New(obj/structure/closet/crate/crate, owner, destination)
 	department = owner
+	arrived_at = world.time
 	goal = destination
 	for(var/obj/item/item in crate)
 		if(!item.anchored && !istype(item, /obj/item/paper/fluff/jobs/cargo/manifest))

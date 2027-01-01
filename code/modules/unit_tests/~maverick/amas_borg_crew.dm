@@ -21,7 +21,7 @@
 	var/list/keys = GLOB.amas.standing_units
 	TEST_ASSERT(keys[1] == "engineering" && keys[2] == "mining", "The roster does not build engineering first, then mining.")
 	var/list/engineering = GLOB.amas.standing_units["engineering"]
-	TEST_ASSERT_EQUAL(engineering[5], 2, "The baseline is not two engineering borgs.")
+	TEST_ASSERT_EQUAL(engineering[5], 3, "The baseline is not three engineering borgs.")
 	for(var/model_type in list(/mob/living/silicon/robot/model/engineering, /mob/living/silicon/robot/model/janitor, /mob/living/silicon/robot/model/medical, /mob/living/silicon/robot/model/miner, /mob/living/silicon/robot/model/security, /mob/living/silicon/robot/model/sci, /mob/living/silicon/robot/model/service, /mob/living/silicon/robot/model/peacekeeper, /mob/living/silicon/robot/model/clown))
 		TEST_ASSERT(model_type in models, "No standing unit uses the [model_type] model.")
 	var/list/clown = GLOB.amas.standing_units["clown"]
@@ -173,3 +173,12 @@
 	TEST_ASSERT(module.action(unit, unit), "The upgrade does not fit the janitor model.")
 	unit.add_to_upgrades(module)
 	TEST_ASSERT_NULL(amas_borg_design(unit), "Science would pay twice for the same module.")
+
+/// An engineering unit's focus jobs move up to just after the APC job, in the focus's order, and nothing is lost
+/datum/unit_test/amas_engineering_focus_order
+
+/datum/unit_test/amas_engineering_focus_order/Run()
+	var/list/jobs = list(/datum/amas_task/recharge, /datum/amas_task/seal_hull, /datum/amas_task/fix_apc, /datum/amas_task/run_pacman, /datum/amas_task/link_silo, /datum/amas_task/deploy_rcf, /datum/amas_task/patrol)
+	var/list/ordered = amas_focus_order(jobs, list(/datum/amas_task/deploy_rcf, /datum/amas_task/link_silo, /datum/amas_task/storage_autolathe), /datum/amas_task/fix_apc)
+	var/list/expected = list(/datum/amas_task/recharge, /datum/amas_task/seal_hull, /datum/amas_task/fix_apc, /datum/amas_task/deploy_rcf, /datum/amas_task/link_silo, /datum/amas_task/run_pacman, /datum/amas_task/patrol)
+	TEST_ASSERT_EQUAL(jointext(ordered, ","), jointext(expected, ","), "The machines focus did not move the RCF jobs up behind the APC job.")

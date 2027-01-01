@@ -1060,6 +1060,12 @@
 #define AMAS_RELIEF_COOLDOWN (20 MINUTES)
 /// How long things stay under control before the relief team goes home
 #define AMAS_RELIEF_STAND_DOWN (5 MINUTES)
+/// A disaster, all at once: less than this share of the station's rooms on mains power
+#define AMAS_DISASTER_POWERED 0.5
+/// ...at least this many tiles of hull blown open
+#define AMAS_DISASTER_HULL 60
+/// How long a disaster lasts before the relief squad is called: a station that bad needs no long look
+#define AMAS_DISASTER_GRACE (30 SECONDS)
 /// How much worse a repair spot is for each side of it that is walled in
 #define AMAS_REPAIR_NOOK_PENALTY 4
 /// Ore vents: how often the miners on a level look at the vents again
@@ -1311,3 +1317,9 @@
 #define AMAS_CULL_KEEP_AWAY 2
 /// Shots an officer spends on a creature nest before it leaves the nest for a while
 #define AMAS_NEST_SHOT_BUDGET 30
+
+/// How often engineers look again for players patching the hull, and how close to a hole a player counts as on it
+#define AMAS_HULL_PLAYER_LOOK (10 SECONDS)
+#define AMAS_HULL_PLAYER_RANGE 3
+/// How long before a unit drags the same thing out of its way again
+#define AMAS_SHOVE_AGAIN (30 SECONDS)

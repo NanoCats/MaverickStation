@@ -101,7 +101,7 @@
 	var/alive = !QDELETED(brain) && !QDELETED(brain.body)
 	return "[name] ([job]): [alive ? brain.jobs_done - start_jobs : -1] jobs, [alive ? brain.give_ups_total - start_give_ups : -1] give-ups, trapped [trapped_count]x, longest still [DisplayTimeText(longest_still)]. Last: [alive ? brain.doing_text : "gone"]"
 
-#ifndef AMAS_SOAK_BOMBS
+#if !defined(AMAS_SOAK_BOMBS) && !defined(AMAS_SOAK_POWER)
 /datum/unit_test/amas_soak/Run()
 #ifdef AMAS_SOAK_QUIET
 	// No storyteller events, so a comparison between two soaks is about the mess the soak makes and nothing else

@@ -55,6 +55,7 @@
 		if(layers)
 			blast_cable_layers[spot] |= layers
 		note_blast_pipes(spot)
+		note_blast_machines(spot)
 		for(var/atom/movable/thing as anything in spot)
 			if(ismob(thing))
 				continue
@@ -465,7 +466,8 @@
 	work_time = 1 SECONDS
 
 /datum/amas_task/stock_silo/get_candidates()
-	if(!SSamas.cleanup_work_left())
+	// Also while engineering rebuilds the station's power, which runs on silo sheets
+	if(!SSamas.cleanup_work_left() && !SSamas.power_recovery)
 		return list()
 	if(world.time >= SSamas.stock_sheets_at + 1 MINUTES)
 		SSamas.stock_sheets_at = world.time
@@ -590,18 +592,42 @@
 	/// The pipes on each tile of a cleanup zone just before the bomb: a list of entries, see note_blast_pipes()
 	var/list/turf/blast_pipes = list()
 
-/// Writes down the pipes on a tile: air pipes as list(type, dir, init dirs, layer, colour, on), disposal pipes as list(type, dir)
+/**
+ * Writes down the pipes on a tile: air pipes as list(type, dir, init dirs, layer, colour, on, flipped, filter gas),
+ * disposal pipes as list(type, dir). Air pipes are everything a pipe dispenser lays: pipes, vents and scrubbers, and
+ * the pumps, valves, filters, mixers, ports and injectors of a supermatter loop (Aeri, Dec 31: the whole chamber comes back).
+ */
 /datum/controller/subsystem/amas/proc/note_blast_pipes(turf/spot)
 	var/list/found = list()
 	for(var/obj/machinery/atmospherics/machine in spot)
-		if(!istype(machine, /obj/machinery/atmospherics/pipe) && !istype(machine, /obj/machinery/atmospherics/components/unary/vent_pump) && !istype(machine, /obj/machinery/atmospherics/components/unary/vent_scrubber))
+		if(!amas_dispenser_lays(machine))
 			continue
-		found += list(list(machine.type, machine.dir, machine.get_init_directions(), machine.piping_layer, machine.pipe_color, machine.on))
+		var/flipped = FALSE
+		var/filter_gas
+		if(istype(machine, /obj/machinery/atmospherics/components/trinary))
+			var/obj/machinery/atmospherics/components/trinary/three_way = machine
+			flipped = three_way.flipped
+			if(istype(machine, /obj/machinery/atmospherics/components/trinary/filter))
+				var/obj/machinery/atmospherics/components/trinary/filter/gas_filter = machine
+				filter_gas = gas_filter.filter_type?.Copy()
+		found += list(list(machine.type, machine.dir, machine.get_init_directions(), machine.piping_layer, machine.pipe_color, machine.on, flipped, filter_gas))
 	for(var/obj/structure/disposalpipe/pipe in spot)
 		if(!istype(pipe, /obj/structure/disposalpipe/broken))
 			found += list(list(pipe.type, pipe.dir))
 	if(length(found) && isnull(blast_pipes[spot]))
 		blast_pipes[spot] = found
+
+/// Whether a pipe dispenser makes this kind of air pipe or device, so atmos can lay it again from its dispenser
+/proc/amas_dispenser_lays(obj/machinery/atmospherics/machine)
+	var/static/list/dispenser_types
+	if(isnull(dispenser_types))
+		var/list/types = list()
+		for(var/category in GLOB.atmos_pipe_recipes)
+			for(var/datum/pipe_info/pipe/recipe in GLOB.atmos_pipe_recipes[category])
+				if(ispath(recipe.id, /obj/machinery/atmospherics))
+					types += recipe.id
+		dispenser_types = typecacheof(types)
+	return is_type_in_typecache(machine, dispenser_types)
 
 /// The pipes written down for a tile that are no longer there and could go back now: not in a wall, not over space
 /proc/amas_missing_pipes(turf/spot)
@@ -682,6 +708,10 @@
 	var/part_type = initial(fake.construction_type)
 	var/obj/item/pipe/part = new part_type(spot, pipe_type, entry[2], null, entry[5], entry[3])
 	part.set_piping_layer(entry[4])
+	// A filter or mixer that was mapped mirrored goes back mirrored, the way make_from_existing() copies one
+	if(length(entry) >= 7 && entry[7] && istype(part, /obj/item/pipe/trinary/flippable))
+		var/obj/item/pipe/trinary/flippable/three_way = part
+		three_way.do_a_flip()
 	var/obj/item/wrench/wrench = new(null)
 	part.wrench_act(worker, wrench)
 	qdel(wrench)
@@ -689,11 +719,16 @@
 		// Something else sits on that tile in the way
 		qdel(part)
 		return FALSE
-	// Vents and scrubbers go back to running, as they were
-	if(entry[6])
-		for(var/obj/machinery/atmospherics/machine in spot)
-			if(machine.type == pipe_type && machine.piping_layer == entry[4])
-				machine.on = TRUE
-				machine.update_appearance()
-				break
+	// Vents, scrubbers and loop devices go back to running as they were, a filter on the gas it took out
+	for(var/obj/machinery/atmospherics/machine in spot)
+		if(machine.type != pipe_type || machine.piping_layer != entry[4])
+			continue
+		if(length(entry) >= 8 && entry[8] && istype(machine, /obj/machinery/atmospherics/components/trinary/filter))
+			var/obj/machinery/atmospherics/components/trinary/filter/gas_filter = machine
+			var/list/gases = entry[8]
+			gas_filter.filter_type = gases.Copy()
+		if(entry[6])
+			machine.on = TRUE
+		machine.update_appearance()
+		break
 	return TRUE
