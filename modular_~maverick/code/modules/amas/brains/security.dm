@@ -412,6 +412,10 @@
 /datum/amas_brain/security/proc/strike(mob/living/target)
 	var/obj/item/baton = get_baton()
 	if(baton)
+		// A baton only stuns people and machines. An animal takes the baton as a club, or the swing does nothing at all.
+		// Snapshot 191: a security cyborg kept prodding a bee that a stun could never touch.
+		if(!iscarbon(target) && !issilicon(target))
+			return hit_with(baton, target, "(AMAS security, clubbing)", list(RIGHT_CLICK = TRUE))
 		return hit_with(baton, target, "(AMAS security)")
 	// Stripped of the baton: fists, the way anyone keeps fighting. Round 70: an officer stood there while Aeri took his
 	// gear off him and killed him.

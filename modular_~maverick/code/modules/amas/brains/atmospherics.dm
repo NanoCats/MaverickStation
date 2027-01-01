@@ -39,6 +39,7 @@
 		/datum/amas_task/recharge,
 		/datum/amas_task/refill_extinguisher,
 		/datum/amas_task/fight_fire,
+		/datum/amas_task/isolate_bad_air,
 		/datum/amas_task/mind_vents,
 		/datum/amas_task/set_room_alarm,
 		/datum/amas_task/fix_blast_pipes,

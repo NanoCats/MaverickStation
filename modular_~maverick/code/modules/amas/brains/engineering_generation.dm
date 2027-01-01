@@ -1385,6 +1385,14 @@
 	// Switch off what engineering started, once it stands down
 	if(!SSamas.power_recovery)
 		return generator.active && SSamas.power_generators_started[REF(generator)]
+	// A generator left in maintenance is a few minutes of power on a sheet of plasma, not worth an engineer's trip.
+	// Snapshot 189: a cyborg set up a stray one in maintenance. Only engineering's own generators, or ones mapped in
+	// place, are run, and only engineering's are wrenched down.
+	var/area/place = get_area(generator)
+	if(istype(place, /area/station/maintenance))
+		return FALSE
+	if(!generator.anchored && !istype(place, /area/station/engineering))
+		return FALSE
 	// One standing loose on a cable that feeds the rooms is wrenched down onto it first, as mapped ones usually stand
 	if(!generator.anchored)
 		var/datum/powernet/under = amas_cable_net(get_turf(generator))

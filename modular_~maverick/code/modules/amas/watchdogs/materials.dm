@@ -1,4 +1,4 @@
-/// Watches how many materials flow into the station's ore silo
+/// Watches the station's ore silo: whether it holds enough of each kind of material, and how much came in lately
 /datum/amas_watchdog/materials
 	name = "Materials"
 	dispatch_job = /datum/job/shaft_miner
@@ -38,8 +38,26 @@
 		sheets_in_window += deposit[2]
 
 	var/target = base_target_sheets + sheets_per_player * living_player_count()
+	// What the silo holds counts by kind, not by the pile. Snapshot 189: 200 sheets of iron and sand read as fully
+	// stocked while science had no silver and no plasma. A full silo of everything needs nobody digging.
+	var/list/shortfall = amas_silo_shortfall()
+	var/list/wants = amas_vent_material_wants()
+	var/total_weight = 0
+	var/missing = 0
+	var/list/short_names = list()
+	for(var/material_type in wants)
+		var/weight = (material_type == /datum/material/iron || material_type == /datum/material/glass) ? 3 : 1
+		total_weight += weight
+		var/short = shortfall[material_type] || 0
+		missing += weight * short
+		if(short >= 0.5)
+			var/datum/material/mat = material_type
+			short_names += LOWER_TEXT(initial(mat.name))
+	var/stock = total_weight ? 1 - missing / total_weight : 1
 	status_text = "[round(sheets_in_window)] of [target] sheets in the last [DisplayTimeText(window)]"
-	return sheets_in_window / target
+	if(length(short_names))
+		status_text += ", short of [english_list(short_names)]"
+	return min(stock, 1)
 
 /**
  * Miners knocked out of action on lavaland do not dig, so AMAS sends more, up to a couple over the usual crew.

@@ -35,7 +35,17 @@
 
 /// The rack or table on a turf, if any
 /proc/amas_shelf_on(turf/spot)
-	return (locate(/obj/structure/rack) in spot) || (locate(/obj/structure/table) in spot)
+	return (locate(/obj/structure/rack) in spot) || amas_plain_table(spot)
+
+/**
+ * A table on this turf that things may be set down on: not an operating table or a field repair bench.
+ * Snapshot 189: a research cyborg kept stocking Robotics' surgery table with parts.
+ */
+/proc/amas_plain_table(turf/spot)
+	for(var/obj/structure/table/table in spot)
+		if(!istype(table, /obj/structure/table/optable))
+			return table
+	return null
 
 /// Items on a turf that belong in the armory
 /proc/amas_armory_items_on(turf/spot)

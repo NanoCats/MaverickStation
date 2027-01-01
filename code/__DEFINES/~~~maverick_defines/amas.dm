@@ -1404,3 +1404,70 @@
 #define AMAS_HULL_PLAYER_RANGE 3
 /// How long before a unit drags the same thing out of its way again
 #define AMAS_SHOVE_AGAIN (30 SECONDS)
+/// The wanted level for hacking station equipment in front of an AMAS body, like a ninja doorjacking
+#define AMAS_HACK_STARS 3
+/// How long a network alert from a hacked machine stays open for officers to answer
+#define AMAS_HACK_ALERT_TIME (4 MINUTES)
+/// How many free officers answer one network alert
+#define AMAS_HACK_RESPONDERS 2
+/// The wanted level for emagging a machine or door in front of an AMAS body
+#define AMAS_EMAG_STARS 3
+/// The wanted level for stealing in front of an AMAS body, like a spy beaming loot away
+#define AMAS_THEFT_STARS 2
+/// Percent chance an AMAS officer who could see an obvious crime, like hacking or emagging, notices it (Aeri: very high)
+#define AMAS_NOTICE_CHANCE_SECURITY 95
+/// Percent chance any other AMAS body who could see an obvious crime notices it (Aeri: fair-ish)
+#define AMAS_NOTICE_CHANCE_CREW 50
+/// How long before the same person is booked for the same obvious crime again, so a hallway of hacked doors is one charge
+#define AMAS_OBVIOUS_CRIME_COOLDOWN (1 MINUTES)
+/// How many times a recalled unit gives up on the way back home before it leaves from where it stands
+#define AMAS_LEAVE_GIVE_UPS 2
+/// How long a unit holds still after someone last worked on it, so the gap between two welds does not send it off
+#define AMAS_HOLD_STILL_TIME (6 SECONDS)
+/// How much a shove from someone in charge counts toward a grudge, against one from anyone else
+#define AMAS_AUTHORITY_SHOVE_FACTOR 0.25
+/// How long miners leave a tendril alone after it sent one of them home damaged
+#define AMAS_MINER_TENDRIL_LOSS_SKIP (10 MINUTES)
+/// Damage per second one miner's kinetic accelerator puts out against a tendril, for sizing one up
+#define AMAS_MINER_KA_DPS 15
+/// The longest a fight with a tendril should take before miners call it too tough for them
+#define AMAS_MINER_TENDRIL_FIGHT_TIME (60 SECONDS)
+/// How far back a department's setbacks count toward stepping up
+#define AMAS_SETBACK_WINDOW (15 MINUTES)
+/// Setbacks within the window that make a department step up: squad mode and one more standing unit
+#define AMAS_SETBACK_THRESHOLD 3
+/// How long a department works as a squad after it steps up
+#define AMAS_SQUAD_MODE_TIME (20 MINUTES)
+/// The most extra standing units a department may call for, where it sets no cap of its own
+#define AMAS_STANDING_BOOST_CAP 2
+/// How long a department must go without stepping up before one extra unit drops off
+#define AMAS_SETBACK_RELAX_TIME (30 MINUTES)
+/// How far a squadmate's fight can be for a miner to join it
+#define AMAS_SQUAD_RANGE 12
+
+// Interlink shuttle arrivals and departures (interlink.dm)
+/// The station dock of the Interlink arrivals shuttle
+#define AMAS_STATION_ARRIVALS_DOCK "arrivals_stationary"
+/// The Interlink dock of the arrivals shuttle
+#define AMAS_INTERLINK_DOCK "arrivals_shuttle"
+/// Least time between two calls of the Interlink shuttle
+#define AMAS_INTERLINK_CALL_GAP (10 SECONDS)
+/// With the shuttle's own return switched off, how long leavers aboard wait for others before sending it off
+#define AMAS_INTERLINK_BOARD_TIME (20 SECONDS)
+/// How long a leaver waits at arrivals for the shuttle before leaving the old way
+#define AMAS_INTERLINK_WAIT_LIMIT (3 MINUTES)
+/// How often a unit checks whether it still carries a crowbar for prying dark doors (pry_doors.dm)
+#define AMAS_PRY_TOOL_RECHECK (30 SECONDS)
+/// How close to a failing supermatter crystal work counts as too dangerous, for anyone not running the engine
+#define AMAS_FAILING_CRYSTAL_RANGE 8
+/// Below this integrity, in percent, a crystal counts as failing
+#define AMAS_FAILING_CRYSTAL_INTEGRITY 80
+/// Share of a room's air, as gas a scrubber takes out, that makes it bad air for holofans (atmospherics_holofans.dm)
+#define AMAS_BAD_AIR_FOUL 0.2
+/// The most doorway holofans atmos keeps up at once
+#define AMAS_DOORWAY_FANS_MAX 6
+/// How far from boxed-in work a unit may stand to reach it, while nobody watches (boxed_in.dm)
+#define AMAS_BOXED_REACH 3
+
+/// How long after a grey tide ends the AMAS core shuts and unbolts the doors it left open, like an AI getting to it
+#define AMAS_GREY_TIDE_FIX_DELAY (20 SECONDS)

@@ -124,7 +124,7 @@
 /obj/item/experimental_dash/Initialize(mapload)
 	. = ..()
 	jaunt = new(src)
-	spark_system = new(src, 5, FALSE)
+	spark_system = new /datum/effect_system/basic/spark_spread/cosmetic(src, 5, FALSE) // MAVERICK EDIT - sparks from a new research cyborg's dash lit the plasma beside it
 	spark_system.attach(src)
 	spark_system.start()
 

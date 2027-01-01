@@ -9,6 +9,10 @@
  */
 /datum/amas_globals/var/list/lines = list(
 	// The AMAS core on the engineering channel after a blast. %place% is where it hit.
+	"core_grey_tide_fixed" = list(
+		"Grey tide cleared. %count% doors shut and unbolted.",
+		"Door locks are back under control. %count% doors closed.",
+	),
 	"core_blast_report" = list(
 		"Explosion in %place%. Engineering, repairs needed. Atmospherics, check the air there.",
 		"Blast detected in %place%. Atmos, check it out. Engineers, structure first.",
@@ -75,6 +79,12 @@
 	"shove_borg" = list(
 		"Please do not push this unit.", "Contact registered. Mind your step.", "Excuse you.",
 		"Balance restored. Please refrain.", "This unit is not a door.",
+	),
+	"shove_authority" = list(
+		"Oh, sorry, was I in your way?", "My bad.", "Sorry, moving.", "Right, out of your way.", "Didn't see you there.",
+	),
+	"shove_authority_borg" = list(
+		"Apologies. Clearing the way.", "Moving aside.",
 	),
 	"shove_firm" = list(
 		"Do that again, I dare you.", "Quit shoving me!", "Keep your hands to yourself!", "Seriously, stop it.",
@@ -588,6 +598,12 @@
 		"Security: creature nest in %place%. Work suspended pending removal.",
 	),
 	// A worker who found a rat nest, telling the janitors
+	"hack_alert" = list(
+		"Network alert in %place%. Going to look.", "Someone's hacking in %place%. On my way.",
+	),
+	"hack_alert_rough" = list(
+		"Some asshole's hacking shit in %place%. Moving.",
+	),
 	"rat_nest_report" = list(
 		"Janitor, there's a rat nest in %place%.", "Got rats nesting in %place%. Can someone deal with it?",
 	),

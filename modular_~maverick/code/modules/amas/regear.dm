@@ -15,9 +15,10 @@
 	if(!ishuman(body) || isnull(item) || (item.item_flags & ABSTRACT))
 		return
 	var/slot = body.get_slot_by_item(item)
-	if(!slot || (slot & ITEM_SLOT_HANDS))
+	if(!slot)
 		return
-	stripped_gear[WEAKREF(item)] = slot
+	// A held tool is ours too: we pick it up and pack it, with no slot to put it back in
+	stripped_gear[WEAKREF(item)] = (slot & ITEM_SLOT_HANDS) ? 0 : slot
 	last_stripped_at = world.time
 
 /// Whether anyone is still working on us: lying down, strapped to something, or with surgery open
@@ -35,17 +36,28 @@
 /datum/amas_brain/proc/next_stripped_item()
 	for(var/datum/weakref/item_ref as anything in stripped_gear)
 		var/obj/item/item = item_ref.resolve()
-		if(QDELETED(item) || item.loc == body || !isturf(item.loc) || item.z != body.z || get_dist(body, item) > AMAS_REGEAR_RANGE || !is_reachable(get_turf(item)))
+		// Gone, back on us, or taken by someone else: forget it
+		if(QDELETED(item) || item.loc == body || ismob(item.loc) || !isturf(item.loc))
 			stripped_gear -= item_ref
+			continue
+		// Set down on a table still counts. Only out of reach for now: we keep it in mind for later.
+		// Snapshot 191: units stopped caring about their things the moment those were off them.
+		var/turf/spot = get_turf(item)
+		if(spot.z != body.z || get_dist(body, spot) > AMAS_REGEAR_RANGE || !is_reachable(spot))
 			continue
 		return item
 	return null
 
 /// Once the job on us is done, sends us to pick our things back up, one piece a task. Returns TRUE while we are on it.
-/datum/amas_brain/proc/check_regear()
+/datum/amas_brain/proc/check_regear(urgent = FALSE)
 	if(istype(current_task, /datum/amas_task/regear))
-		return TRUE
-	if(current_task && !istype(current_task, /datum/amas_task/patrol))
+		return !urgent
+	// Ahead of other work for anything taken off us that lies close by, never in place of a fight or an order.
+	// Snapshot 189: repaired units got up and went straight back to work, leaving their kit on the floor in Robotics.
+	if(urgent)
+		if(!length(stripped_gear) || current_task?.ordered || amas_is_combat_task(current_task) || closest_hostile())
+			return FALSE
+	else if(current_task && !istype(current_task, /datum/amas_task/patrol))
 		return FALSE
 	if(current_task?.ordered || world.time < last_stripped_at + AMAS_REGEAR_DELAY || being_worked_on())
 		return FALSE

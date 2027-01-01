@@ -141,6 +141,7 @@
  * The patient is treated again until they no longer need it.
  */
 /datum/amas_task/treat_patient
+	care_task = TRUE
 	var/sensor_only = FALSE
 	name = "Treating a patient"
 	work_time = 5 SECONDS
@@ -280,6 +281,7 @@
  * Done in stages: walk to the body, drag it, then work on it.
  */
 /datum/amas_task/recover_body
+	care_task = TRUE
 	var/sensor_only = FALSE
 	name = "Recovering a body"
 	continuous = TRUE
@@ -316,10 +318,30 @@
 	// walking into a locked door and letting go again.
 	if(amas_is_robotic(body) && !can_enter_robotics())
 		return FALSE
+	// A body adrift in space is for someone who can fly out to it. Round 176: six roboticists with no jetpacks tried the
+	// same two bodies out in space about 110 times between them while the station burned.
+	if(amas_out_in_space(get_turf(body)) && !brain.could_fly())
+		return FALSE
 	// Someone else is already dragging this one, or wheeling them on a roller bed
 	if(amas_wheeled_by_other(body, brain.body))
 		return FALSE
 	return isnull(body.pulledby) || body.pulledby == brain.body
+
+/**
+ * Whether someone else is carrying or wheeling our patient. They have them, so we let them go instead of taking them
+ * back. Snapshot 191: a paramedic and a brig physician pulled the warden off each other all the way to Robotics.
+ */
+/datum/amas_task/recover_body/proc/someone_else_has(mob/living/worker)
+	var/mob/living/holder = patient.pulledby
+	if(isnull(holder) && amas_wheeled_by_other(patient, worker))
+		var/obj/structure/bed/medical/emergency/roller = patient.buckled
+		holder = roller.pulledby
+	if(isnull(holder) || holder == worker)
+		return FALSE
+	brain.log_activity("[holder] has [patient] now, leaving [patient.p_them()] to [holder.p_them()].")
+	brain.skip_until[REF(patient)] = world.time + AMAS_CANCEL_SKIP_TIME
+	target = null
+	return TRUE
 
 /// Whether our body can get into Robotics to drop off a machine
 /datum/amas_task/recover_body/proc/can_enter_robotics()
@@ -327,6 +349,9 @@
 		return TRUE
 	var/obj/item/card/id/id_card = brain.body.get_idcard()
 	return !isnull(id_card) && (ACCESS_ROBOTICS in id_card.GetAccess())
+
+/datum/amas_task/recover_body/patient_key()
+	return patient || target
 
 /datum/amas_task/recover_body/pick_target()
 	. = ..()
@@ -393,6 +418,8 @@
 
 /// We are next to the body: start dragging it, or work on it here if it is already on a bed in medbay
 /datum/amas_task/recover_body/proc/pick_up(mob/living/worker)
+	if(someone_else_has(worker))
+		return
 	var/robotic = amas_is_robotic(patient)
 	var/leave_dead = amas_leave_dead(patient)
 	var/revivable = !leave_dead && amas_can_revive(patient)
@@ -427,9 +454,10 @@
 /// We arrived: lay the body down, then revive it or put it in the morgue
 /datum/amas_task/recover_body/proc/put_down(mob/living/worker)
 	if(!carrying(worker))
-		// Someone took the body off us, go and get it back
+		// Dropped on the way: go and get it back. Taken by someone else: they have it now.
 		stage = RECOVERY_FETCH
 		target = patient
+		someone_else_has(worker)
 		return
 	if(istype(destination, /obj/structure/bodycontainer/morgue))
 		stage = RECOVERY_MORGUE
@@ -451,6 +479,11 @@
 		var/atom/movable/bed = destination
 		bed.buckle_mob(patient, force = TRUE)
 	if(amas_is_robotic(patient))
+		if(!amas_in_robotics(patient))
+			brain.log_activity("Could not set [patient] down in Robotics.")
+			brain.skip_until[REF(patient)] = world.time + AMAS_CANCEL_SKIP_TIME
+			target = null
+			return
 		brain.log_activity("Left [patient] in Robotics for repair.")
 		log_game("AMAS: [worker.real_name] brought the body of [key_name(patient)] to Robotics at [AREACOORD(patient)].")
 		target = null
@@ -827,6 +860,8 @@
 		worker.visible_message(span_notice("[worker] [iscyborg(worker) ? "rolls up to" : "kneels by"] [patient] and starts patching [patient.p_them()] up."))
 
 /datum/amas_task/recover_body/rescue/pick_up(mob/living/worker)
+	if(someone_else_has(worker))
+		return
 	var/to_brig = takes_to_brig(patient)
 	if(amas_on_treatment_spot(patient) && (to_brig ? amas_in_brig_infirmary(patient) : amas_in_medbay(patient)))
 		start_revive()

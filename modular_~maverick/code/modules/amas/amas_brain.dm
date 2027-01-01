@@ -436,6 +436,13 @@
 	// Still riding a drop pod in: nothing to do until it opens. Work picked from inside one ran on z 0 (soak 9).
 	if(istype(body.loc, /obj/structure/closet/supplypod))
 		return
+	// Riding the Interlink shuttle in, or out for good
+	if(is_crew() && ride_interlink())
+		return
+	// Lying down with working legs and nothing holding us: get up. Snapshot 189: units crawled about on their stomachs.
+	if(body.resting && body.stat == STABLE && !body.buckled && !amas_legs_out(body) && !HAS_TRAIT(body, TRAIT_FLOORED))
+		body.set_resting(FALSE)
+		log_activity("Got back up off the floor.")
 	manage_built_in_suit()
 	// Growth can catch a stationary worker even if the path was clear when planned.
 	if(SSamas.active_vines && isturf(body.loc) && (locate(/obj/structure/spacevine) in body.loc))
@@ -479,6 +486,14 @@
 		return
 
 	if(check_beam())
+		return
+
+	if(is_crew() && hold_still_for_repairs())
+		return
+
+	// Clothes taken off us on the operating table go back on before any job: Aeri, Dec 31, a rebooted atmos tech
+	// went straight to a fire and left its jumpsuit on the floor of Robotics
+	if(is_crew() && check_regear(urgent = TRUE))
 		return
 
 	if(climb_in())
@@ -549,8 +564,12 @@
 	if(current_task.act_from_range(body))
 		return
 
-	if(!body.Adjacent(current_task.target))
+	if(!body.Adjacent(current_task.target) && !reach_boxed_in(current_task.target))
 		if(get_dist(body, current_task.target) == 1 && request_route_door(current_task.target))
+			return
+		if(boxed_target?.resolve() == current_task.target && boxed_stand)
+			if(get_turf(body) != boxed_stand)
+				head_to(boxed_stand)
 			return
 		head_to(current_task.target)
 		return
@@ -626,6 +645,10 @@
 	// A department kept at a set headcount keeps its people
 	if(SSamas.headcount_targets[assignment.dispatch_job])
 		return FALSE
+	// Nobody goes home in an emergency, or while the department keeps losing
+	if(SSamas.recall_held(amas_setback_key(job)))
+		assignment_healthy_since = null
+		return FALSE
 	// With no player in its department, the body keeps the department going so the station feels crewed
 	if(job && !SSamas.department_has_players(job.departments_bitflags))
 		assignment_healthy_since = null
@@ -648,8 +671,12 @@
 		return
 	leaving = TRUE
 	end_task()
+	// Everyone leaves by the Interlink shuttle where there is one, cyborgs too (Aeri, Dec 31)
+	var/by_shuttle = !isnull(amas_interlink_shuttle())
+	if(by_shuttle)
+		home = SSamas.arrivals_home_turf() || home
 	if(iscyborg(body))
-		body.say("Recall order received. Returning to the AMAS factory.")
+		body.say(by_shuttle ? "Recall order received. Leaving on the arrivals shuttle." : "Recall order received. Returning to the AMAS factory.")
 	else
 		body.say(amas_line("recall_done"))
 	log_activity("Recalled: [reason].")
@@ -660,6 +687,8 @@
 /datum/amas_brain/proc/leave_station()
 	if(QDELETED(home))
 		home = get_turf(body)
+	if(leave_by_interlink())
+		return
 	// A person waits for the shuttle in a seat, not in the doorway
 	if(ishuman(body) && !istype(body.buckled, /obj/structure/chair))
 		var/obj/structure/chair/seat = find_departure_seat()
@@ -686,8 +715,13 @@
 			GLOB.manifest.remove(body.real_name)
 		amas_remove_body(body)
 		return
+	// No way home after giving up on it twice: leave from here once nobody is looking. Round 176: three recalled
+	// security cyborgs spent 80 minutes failing to walk back to a factory they could not reach.
+	if(get_turf(body) != get_turf(home) && give_ups[REF(home)] >= AMAS_LEAVE_GIVE_UPS)
+		home = get_turf(body)
+		log_activity("No way back to leave by. Leaving from here instead.")
 	if(get_turf(body) != get_turf(home))
-		set_doing("Heading [iscyborg(body) ? "back to the AMAS factory" : "back to arrivals"] to leave ([get_reason()])")
+		set_doing("Heading [(iscyborg(body) && !amas_interlink_shuttle()) ? "back to the AMAS factory" : "back to arrivals"] to leave ([get_reason()])")
 		if(get_dist(body, home) <= 1)
 			stop_moving()
 			body.Move(get_turf(home), get_dir(body, home))
@@ -959,6 +993,9 @@
 		return
 	// Something in the way is a problem to solve before it is a reason to give up
 	if(!hopeless && target != obstruction && notice_obstruction(target))
+		return
+	// Work boxed in on every side by machines or walls is done from as close as we can get, once nobody is watching
+	if(!hopeless && plan_boxed_in(target))
 		return
 	if(hopeless)
 		stop_moving()
@@ -1390,13 +1427,31 @@
 /// The jobs other bodies have taken with this kind of task right now, as an assoc list of claim keys
 /datum/controller/subsystem/amas/proc/claimed_targets(task_type, datum/amas_brain/asking)
 	var/list/claimed = list()
+	var/datum/amas_task/asking_type = task_type
+	var/caring = initial(asking_type.care_task)
 	for(var/datum/amas_brain/other as anything in all_brains())
-		if(other == asking || !istype(other.current_task, task_type))
+		if(other == asking || isnull(other.current_task))
+			continue
+		// A patient in one unit's care is nobody else's to take, whatever kind of medic they are. Snapshot 191: a
+		// paramedic and a brig physician took the warden off each other three times on the way to treatment.
+		if(caring && other.current_task.care_task)
+			var/mob/living/patient = other.current_task.patient_key()
+			if(!isnull(patient))
+				claimed[patient] = TRUE
+		if(!istype(other.current_task, task_type))
 			continue
 		var/key = other.current_task.claim_key()
 		if(!isnull(key))
 			claimed[key] = TRUE
 	return claimed
+
+/// The person this task is caring for, for care tasks. Other medics leave them alone while we have them.
+/datum/amas_task/proc/patient_key()
+	return care_task ? target : null
+
+/datum/amas_task
+	/// Whether this task treats or carries a person. Medics of every kind share claims on their patients.
+	var/care_task = FALSE
 
 /// The radio channel each department's units call their jobs out on
 /proc/amas_department_channel(department)

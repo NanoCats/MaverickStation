@@ -329,7 +329,7 @@
 		if(!isopenturf(spot) || (locate(/obj/item/storage/lockbox/order) in spot) || (locate(/obj/machinery/door) in spot))
 			continue
 		var/dist = get_dist(brain.body, spot)
-		if(locate(/obj/structure/table) in spot)
+		if(amas_plain_table(spot))
 			if(dist < table_dist)
 				best_table = spot
 				table_dist = dist
@@ -753,7 +753,7 @@
 		if(!(place.type in list(/area/station/cargo, /area/station/cargo/storage, /area/station/cargo/warehouse, /area/station/cargo/office, /area/station/cargo/lower)))
 			continue
 		for(var/turf/spot as anything in place.get_turfs_by_zlevel(brain.body.z))
-			if(!(locate(/obj/structure/table) in spot) || (locate(/obj/machinery) in spot) || !brain.is_reachable(spot) || brain.in_danger_zone(spot))
+			if(!amas_plain_table(spot) || (locate(/obj/machinery) in spot) || !brain.is_reachable(spot) || brain.in_danger_zone(spot))
 				continue
 			var/count = 0
 			for(var/obj/item/other in spot)
@@ -768,7 +768,7 @@
 	if(QDELETED(target))
 		return FALSE
 	if(freight)
-		return !QDELETED(freight) && freight.loc == brain.body && (locate(/obj/structure/table) in target)
+		return !QDELETED(freight) && freight.loc == brain.body && amas_plain_table(target)
 	return needs_job(target)
 
 /datum/amas_task/clear_supply_floor/do_job(mob/living/worker)

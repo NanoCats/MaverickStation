@@ -172,7 +172,8 @@
 	var/obj/item/borg/upgrade/amop/module = new(get_turf(unit))
 	TEST_ASSERT(module.action(unit, unit), "The upgrade does not fit the janitor model.")
 	unit.add_to_upgrades(module)
-	TEST_ASSERT_NULL(amas_borg_design(unit), "Science would pay twice for the same module.")
+	// Snapshot 189: the janitor's plan goes on to its next upgrade, never the one it has
+	TEST_ASSERT(amas_borg_design(unit) != /datum/design/borg_upgrade_advancedmop, "Science would pay twice for the same module.")
 
 /// An engineering unit's focus jobs move up to just after the APC job, in the focus's order, and nothing is lost
 /datum/unit_test/amas_engineering_focus_order

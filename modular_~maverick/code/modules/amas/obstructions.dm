@@ -190,6 +190,12 @@
 						doors += door
 						if(door.welded || door.locked || !door.allowed(walker))
 							step_cost = 0
+						// A dark airlock opens only for a unit that can pry it, and a shut firelock only for one that
+						// works them. Snapshot 189: a janitor behind dead doors blamed a wardrobe on the far side.
+						else if(door.density && istype(door, /obj/machinery/door/airlock) && !door.hasPower() && !amas_may_pry(door, walker))
+							step_cost = 0
+						else if(door.density && istype(door, /obj/machinery/door/firedoor) && !amas_opens_firelocks(walker))
+							step_cost = 0
 					if(!step_cost)
 						continue
 					if(next.is_blocked_turf(exclude_mobs = TRUE, ignore_atoms = doors))
@@ -327,6 +333,15 @@
 		body.visible_message(span_notice("[body] drags [blocker] out of the way."))
 		log_activity("Dragged [blocker] out of the way at [get_area_name(spot, TRUE)].")
 		recent_shoves[shove_key] = world.time + AMAS_SHOVE_AGAIN
+		return TRUE
+	// Packed in with no free tile to drag it to, like a gas storage room full of canisters: squeeze past it, trading
+	// places, while nobody sees. Snapshot 191: a janitor cyborg sat shut in among canisters for ten minutes asking
+	// engineering to move them.
+	if(isopenturf(here) && !amas_is_observed(body) && !amas_is_observed(blocker))
+		var/turf/blocked = get_turf(blocker)
+		blocker.forceMove(here)
+		body.forceMove(blocked)
+		log_activity("Squeezed past [blocker] at [get_area_name(blocked, TRUE)].")
 		return TRUE
 	return FALSE
 

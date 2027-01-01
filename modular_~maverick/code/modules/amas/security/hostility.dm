@@ -95,10 +95,15 @@
 /datum/amas_brain/proc/on_body_stripped(datum/source, mob/living/stripper, obj/item/item)
 	SIGNAL_HANDLER
 	wake_up()
-	if(!isliving(stripper) || stripper == body || on_our_side(stripper) || emag_master_ref?.resolve() == stripper)
+	if(!isliving(stripper) || stripper == body)
 		return NONE
 	if(isnull(item) || (item.loc != body && !(item in body.get_all_gear())))
 		return NONE // Being dressed or handed something, not robbed
+	// A friend taking our things off, like a roboticist with us on the table, gets them. We still want them back after.
+	// Snapshot 191: repaired units walked off and left their uniforms in Robotics for Aeri to put back on them.
+	if(on_our_side(stripper) || emag_master_ref?.resolve() == stripper)
+		remember_stripped(item)
+		return NONE
 	if(body.stat != STABLE || body.incapacitated || HAS_TRAIT(body, TRAIT_RESTRAINED) || body.IsStun() || body.IsParalyzed() || body.IsKnockdown())
 		remember_stripped(item)
 		return NONE
@@ -161,7 +166,9 @@
 /datum/amas_brain/proc/report_own_death()
 	AMAS_CREW_ONLY
 	var/mob/living/killer = SSamas.last_attacker_of(body)
-	if(isnull(killer) || SSamas.brain_of(killer))
+	// Another crew unit's stray shot is no crime. An NPC antagonist's kill is: snapshot 189's syndicate agents went unreported.
+	var/datum/amas_brain/killer_brain = killer ? SSamas.brain_of(killer) : null
+	if(isnull(killer) || killer_brain?.is_crew())
 		return
 	var/security = istype(src, /datum/amas_brain/security)
 	var/crime = security ? "Destroying a security unit" : "Destroying an AMAS unit"
@@ -173,6 +180,10 @@
 		var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(killer)
 		entry.add_charge(crime, crime_stars, "[body.real_name]'s body camera", killer)
 		entry.seen(killer)
+		return
+	// Nobody saw it at all, but a unit going dark mid-fight shows on the monitors. Snapshot 189: syndicate agents killed
+	// the engineers at the engine one by one and security never heard of it.
+	SSamas.report_unit_down(body)
 
 /// Grievance points against someone, after fading for the time since they last hit us
 /datum/amas_brain/proc/grievance_against(mob/living/offender)
@@ -220,6 +231,9 @@
 /datum/amas_brain/proc/add_grievance(mob/living/offender, attack_flags, damage = take_recent_damage())
 	var/shove = attack_flags & ATTACKER_SHOVING
 	var/points = shove ? shove_points() : hit_points(damage)
+	// A shove from someone in charge reads as getting moved out of the way, not picking a fight (Aeri, Dec 31)
+	if(shove && amas_has_authority(offender))
+		points *= AMAS_AUTHORITY_SHOVE_FACTOR
 	if(amas_is_severe_hit(offender, attack_flags))
 		points = AMAS_GRIEVANCE_HOSTILE
 	else if(!shove)
@@ -351,6 +365,10 @@
 	if(!body.Adjacent(threat) || world.time - last_hit_at > AMAS_FIGHT_BACK_WINDOW)
 		return FALSE
 	var/trained = istype(src, /datum/amas_brain/mining) || istype(src, /datum/amas_brain/security)
+	// Someone with a gun has no reason to stay close. Crew without the training get out of the way instead of trading
+	// punches. Snapshot 191: brig physicians and paramedics brawled with syndicate commandos and died doing it.
+	if(!trained && amas_has_gun_out(threat) && !iscyborg(body))
+		return FALSE
 	if(threat.stat != STABLE || body.health / max(body.maxHealth, 1) < (trained ? AMAS_RETREAT_HEALTH : AMAS_FIGHT_BACK_HEALTH))
 		return FALSE
 	// A cyborg with nothing to swing gets away instead
@@ -744,7 +762,27 @@
 
 /// What a body says when someone shoves it
 /datum/amas_brain/proc/shove_line(mob/living/offender, firm)
+	if(!firm && amas_has_authority(offender))
+		return amas_line("shove_authority")
 	return amas_line(firm ? "shove_firm" : "shove")
+
+/**
+ * Whether someone is in charge, the way crew defer to them when shoved: a head of staff, security, or Central Command
+ * and its response teams. Goes by their job, or the ID they wear for someone with no station job.
+ */
+/proc/amas_has_authority(mob/living/person)
+	if(!isliving(person) || SSamas.brain_of(person))
+		return FALSE
+	if(amas_is_officer(person))
+		return TRUE
+	var/datum/job/job = person.mind?.assigned_role
+	if(job && (job.job_flags & JOB_HEAD_OF_STAFF))
+		return TRUE
+	var/obj/item/card/id/card = person.get_idcard(hand_first = FALSE)
+	if(istype(card?.trim, /datum/id_trim/centcom))
+		return TRUE
+	var/datum/job/card_job = amas_card_job(card)
+	return !!(card_job?.job_flags & JOB_HEAD_OF_STAFF)
 
 /**
  * Anything an AMAS body had knocked out of its hands, it goes back for, the way a player grabs their gun off the floor
@@ -880,3 +918,26 @@
 /datum/amas_brain/security
 	/// Why we last fell back to hitting someone instead of shooting, so the log says it once
 	var/last_melee_reason
+
+/**
+ * A crew unit killed with nobody to see it. Its suit sensors or its cyborg link drop off the monitors, so security
+ * hears of a possible attack where it went down: the warden sends someone, or with no warden on duty, the nearest
+ * free officer goes.
+ */
+/datum/controller/subsystem/amas/proc/report_unit_down(mob/living/unit)
+	var/turf/spot = get_turf(unit)
+	if(isnull(spot) || is_mining_level(spot.z) || is_centcom_level(spot.z))
+		return
+	for(var/datum/amas_brain/security/warden/warden in all_brains())
+		if(warden.body.stat != STABLE)
+			continue
+		security_radio(warden.body, "Lost [unit.real_name] in [amas_spoken_place(spot)]. Possible attack.")
+		warden.add_incident(AMAS_INCIDENT_VIOLENCE, spot, null)
+		return
+	var/datum/amas_incident/incident = new(AMAS_INCIDENT_VIOLENCE, spot, null)
+	var/datum/amas_brain/responder = amas_find_responder(incident)
+	if(responder)
+		responder.give_task(incident.make_task(responder))
+		security_radio(responder.body, "Lost contact with [unit.real_name] in [amas_spoken_place(spot)]. Checking it out.")
+		responder.log_activity("Going to check where [unit.real_name] went dark in [get_area_name(spot, TRUE)].")
+	qdel(incident)

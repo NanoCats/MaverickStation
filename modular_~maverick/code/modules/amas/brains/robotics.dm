@@ -15,6 +15,7 @@
 		/datum/amas_task/repair_machine,
 		/datum/amas_task/recover_body/machine,
 		/datum/amas_task/fit_borg,
+		/datum/amas_task/department_autolathe,
 		/datum/amas_task/patrol,
 	)
 
@@ -162,6 +163,9 @@
 /datum/amas_task/repair_machine/needs_job(mob/living/candidate)
 	if(!amas_needs_repair(candidate) || (candidate == brain.body && !istype(brain, /datum/amas_brain/robotics)))
 		return FALSE
+	// A player already working on this one keeps it (Aeri, Dec 31: a roboticist took over her revival demo)
+	if(candidate != brain.body && amas_player_tending(candidate))
+		return FALSE
 	// A dead cyborg out on the station is only worth the walk if we could walk back out again with our own ID
 	if(candidate != brain.body && !amas_in_robotics(candidate) && !isnull(amas_trapped_exits(brain.body, get_turf(candidate))))
 		return FALSE
@@ -181,6 +185,10 @@
 	if(isnull(machine))
 		machine = target
 	if(QDELETED(machine) || failed_reboots >= AMAS_REPAIR_MAX_REBOOTS || wasted_passes >= AMAS_REPAIR_MAX_WASTED)
+		return FALSE
+	var/mob/living/player = machine != brain.body && amas_player_tending(machine)
+	if(player)
+		brain.log_activity("[player] is working on [machine]. Leaving it to them.")
 		return FALSE
 	if(step == REPAIR_GET_DEFIB && (QDELETED(target) || !amas_defib_available(target)))
 		plan_step()

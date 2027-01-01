@@ -39,6 +39,7 @@
 /obj/item/bodypart/head/robot/android/amas_automaton
 	name = "advanced cyborg head"
 	desc = "A dark plated cyborg head built by Micron Control Systems, made to match its advanced robotic limbs."
+	custom_materials = list(/datum/material/iron = SHEET_MATERIAL_AMOUNT * 10, /datum/material/titanium = SHEET_MATERIAL_AMOUNT * 3, /datum/material/gold = SHEET_MATERIAL_AMOUNT * 3, /datum/material/glass = SHEET_MATERIAL_AMOUNT * 2)
 	icon_static = 'modular_~maverick/icons/mob/augmentation/amas_frame.dmi'
 	icon = 'modular_~maverick/icons/mob/augmentation/amas_frame.dmi'
 	bodytype = BODYTYPE_ROBOTIC | BODYTYPE_SYNTHETIC
@@ -47,6 +48,7 @@
 /obj/item/bodypart/chest/robot/android/amas_automaton
 	name = "advanced cyborg torso"
 	desc = "A dark plated cyborg torso built by Micron Control Systems, made to match its advanced robotic limbs. It has space for a standard power cell."
+	custom_materials = list(/datum/material/iron = SHEET_MATERIAL_AMOUNT * 20, /datum/material/titanium = SHEET_MATERIAL_AMOUNT * 6, /datum/material/gold = SHEET_MATERIAL_AMOUNT * 3)
 	icon_static = 'modular_~maverick/icons/mob/augmentation/amas_frame.dmi'
 	icon = 'modular_~maverick/icons/mob/augmentation/amas_frame.dmi'
 	bodytype = BODYTYPE_ROBOTIC | BODYTYPE_SYNTHETIC
@@ -108,3 +110,49 @@
 	if(!is_amas_automaton(src) || key)
 		return ..()
 	return span_deadsay("[p_They()] [p_have()] shut down; no lights, no movement. Robotics might be able to get [p_them()] running again.")
+
+// The advanced head and torso print beside the advanced limbs, so a roboticist can rebuild a unit's frame (Aeri, Dec 31)
+/datum/design/advanced_head
+	name = "Advanced Cyborg Head"
+	build_type = MECHFAB
+	build_path = /obj/item/bodypart/head/robot/android/amas_automaton
+	materials = list(
+		/datum/material/iron = SHEET_MATERIAL_AMOUNT * 10,
+		/datum/material/titanium = SHEET_MATERIAL_AMOUNT * 3,
+		/datum/material/gold = SHEET_MATERIAL_AMOUNT * 3,
+		/datum/material/glass = SHEET_MATERIAL_AMOUNT * 2,
+	)
+	construction_time = 20 SECONDS
+	category = list(
+		RND_CATEGORY_CYBERNETICS + RND_SUBCATEGORY_CYBERNETICS_ADVANCED_LIMBS
+	)
+
+/datum/design/advanced_chest
+	name = "Advanced Cyborg Torso"
+	build_type = MECHFAB
+	build_path = /obj/item/bodypart/chest/robot/android/amas_automaton
+	materials = list(
+		/datum/material/iron = SHEET_MATERIAL_AMOUNT * 20,
+		/datum/material/titanium = SHEET_MATERIAL_AMOUNT * 6,
+		/datum/material/gold = SHEET_MATERIAL_AMOUNT * 3,
+	)
+	construction_time = 30 SECONDS
+	category = list(
+		RND_CATEGORY_CYBERNETICS + RND_SUBCATEGORY_CYBERNETICS_ADVANCED_LIMBS
+	)
+
+/datum/techweb_node/cybernetics/New()
+	unlocked_designs += list(
+		/datum/design/advanced_head,
+		/datum/design/advanced_chest,
+	)
+	. = ..()
+
+/**
+ * Fire does not husk an AMAS unit, as it does not husk a synth: Aeri, Dec 31, a unit that burned after it died in an
+ * engine fire came back "husked" and nothing would fix it. A changeling draining one still leaves a husk.
+ */
+/mob/living/carbon/human/become_husk(source)
+	if(source == BURN && istype(dna?.species, /datum/species/android/amas_automaton))
+		return
+	return ..()
