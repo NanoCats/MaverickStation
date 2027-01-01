@@ -377,7 +377,23 @@
 	var/what = amas_hull_fault(spot)
 	if(!what || !amas_hull_spot_clear(spot, what))
 		return FALSE
+	if(!amas_hull_workable_from(spot, brain))
+		return FALSE
 	return amas_silo_has(amas_hull_cost(what, spot))
+
+/**
+ * Whether a worker can get at a hull tile: one that can fly gets anywhere, everyone else needs solid ground beside it.
+ * A crater is plated from its edge inward. In Aeri's Dec 31 delam the engineers tried the middle of the supermatter
+ * room over and over, a walk through open space they could not make, and gave up hundreds of times.
+ */
+/proc/amas_hull_workable_from(turf/spot, datum/amas_brain/worker)
+	if(worker && !isnull(amas_suit_jetpack(worker.body)))
+		return TRUE
+	for(var/turf/open/next in get_adjacent_open_turfs(spot))
+		if(isspaceturf(next) || isopenspaceturf(next))
+			continue
+		return TRUE
+	return FALSE
 
 /datum/controller/subsystem/amas
 	/// Multiple engineers repairing one room share a single radio announcement.

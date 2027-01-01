@@ -191,3 +191,20 @@
 	SSamas.shards_ordered = 0
 	GLOB.main_supermatter_engine = old_engine
 	SSamas.engine_spot = old_spot
+
+/// A hole in the middle of a crater waits until the plating reaches it, unless the worker can fly (Aeri's Dec 31 delam)
+/datum/unit_test/amas_hull_frontier
+
+/datum/unit_test/amas_hull_frontier/Run()
+	var/turf/middle = locate(run_loc_floor_bottom_left.x + 1, run_loc_floor_bottom_left.y + 1, run_loc_floor_bottom_left.z)
+	var/list/spots = list(middle) + get_adjacent_open_turfs(middle)
+	var/list/old_types = list()
+	for(var/turf/spot as anything in spots)
+		old_types[spot] = spot.type
+		spot.ChangeTurf(/turf/open/space)
+	TEST_ASSERT(!amas_hull_workable_from(middle, null), "A hole with open space on every side counted as workable on foot.")
+	var/turf/edge = get_step(middle, NORTH)
+	edge.ChangeTurf(/turf/open/floor/plating)
+	TEST_ASSERT(amas_hull_workable_from(middle, null), "A hole beside plating did not count as workable.")
+	for(var/turf/spot as anything in old_types)
+		spot.ChangeTurf(old_types[spot])
