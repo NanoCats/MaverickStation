@@ -2,6 +2,12 @@
 
 /datum/supply_pack/engineering/colony_starter
 	crate_type = /obj/structure/closet/crate/frontier
+	cost = CARGO_CRATE_VALUE * 39 // Skyrat's 35, plus the field kit at its own crate's price less the crate
+
+// A full field kit rides along, so the colonists have the tools to build what the kit unpacks
+/datum/supply_pack/engineering/colony_starter/New()
+	contains += /obj/item/storage/toolbox/frontier/full
+	return ..()
 
 /datum/supply_pack/service/frontier_kitchen
 	crate_type = /obj/structure/closet/crate/frontier

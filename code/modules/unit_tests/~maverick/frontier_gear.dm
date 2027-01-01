@@ -115,3 +115,25 @@
 			TEST_ASSERT(design.build_type & PROTOLATHE, "[design_path] on [disk_type] cannot be printed on a lathe.")
 			TEST_ASSERT(design.build_type & COLONY_FABRICATOR, "[design_path] on [disk_type] fell off the RCF.")
 			TEST_ASSERT(design.departmental_flags & disk_departments[disk_type], "[design_path] on [disk_type] does not show in its department's lathe.")
+
+/// A frontier crate's lock light is red while a department delivery lock holds it shut, and green otherwise
+/datum/unit_test/frontier_crate_lock_light
+
+/datum/unit_test/frontier_crate_lock_light/Run()
+	var/obj/structure/closet/crate/frontier/crate = allocate(/obj/structure/closet/crate/frontier)
+	TEST_ASSERT(("securecrateg" in crate.closet_update_overlays(list())), "A plain frontier crate does not show a green light.")
+	var/area/here = get_area(crate)
+	var/goal = here.type == /area/station/engineering/main ? /area/station/engineering/lobby : /area/station/engineering/main
+	crate.AddElement(/datum/element/deliver_first, goal, 0)
+	var/list/locked_overlays = crate.closet_update_overlays(list())
+	TEST_ASSERT(("securecrater" in locked_overlays), "A delivery locked frontier crate does not show a red light.")
+	TEST_ASSERT(!("securecrateg" in locked_overlays), "A delivery locked frontier crate still shows a green light.")
+	crate.RemoveElement(/datum/element/deliver_first, goal, 0)
+
+/// The colonization kit comes with a full field kit
+/datum/unit_test/frontier_colony_starter_tools
+
+/datum/unit_test/frontier_colony_starter_tools/Run()
+	var/datum/supply_pack/engineering/colony_starter/pack = new
+	TEST_ASSERT((/obj/item/storage/toolbox/frontier/full in pack.contains), "The colonization kit has no field kit.")
+	qdel(pack)
