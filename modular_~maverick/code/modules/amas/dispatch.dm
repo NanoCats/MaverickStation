@@ -27,6 +27,10 @@
  */
 /datum/controller/subsystem/amas/proc/hire_automaton(datum/job/job, turf/spot, datum/amas_watchdog/assignment, brain_type)
 	var/announce = isnull(spot)
+	var/by_shuttle = FALSE
+	if(isnull(spot))
+		spot = interlink_arrival_turf()
+		by_shuttle = !isnull(spot)
 	if(isnull(spot))
 		spot = pick_arrival_turf()
 	if(isnull(spot))
@@ -34,7 +38,10 @@
 		return null
 	var/mob/living/carbon/human/automaton = create_amas_automaton(spot, job)
 	brain_type ||= amas_brain_for_job(job)
-	new brain_type(automaton, spot, assignment, job)
+	var/datum/amas_brain/brain = new brain_type(automaton, spot, assignment, job)
+	// Home is arrivals on the station, not the shuttle seat that may be at the Interlink by the time we look for it
+	if(by_shuttle)
+		brain.home = arrivals_home_turf() || spot
 	if(announce)
 		aas_config_announce(/datum/aas_config_entry/arrival, list("PERSON" = automaton.real_name, "RANK" = job.title))
 	log_game("AMAS: [automaton.real_name] ([job.title]) came aboard at [AREACOORD(spot)].")

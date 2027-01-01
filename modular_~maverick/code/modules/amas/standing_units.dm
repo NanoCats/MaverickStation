@@ -296,6 +296,9 @@
 			// A spare pair of hands stays until the cleanup after a bomb is done (bomb soak: one left mid-repair)
 			if(extra.current_task?.ordered || extra.has_head_order() || extra.needed_for_cleanup())
 				continue
+			// Nobody is sent home in an emergency or while the department keeps losing
+			if(recall_held(key))
+				continue
 			// A revived miner can overlap its replacement. An off-station miner cannot walk to the factory.
 			// Release the roster slot, keep working and let the normal trip bring the unit home.
 			if(key == "mining" && !is_station_level(extra.body.z))

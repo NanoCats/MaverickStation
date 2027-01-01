@@ -68,3 +68,20 @@
 			record.boost -= 1
 			record.changed_at = world.time
 			log_game("AMAS: [key] has been quiet. One fewer extra standing unit.")
+
+/// The setback key a crew job's work counts under. Shaft miners share mining's with the mining cyborgs.
+/proc/amas_setback_key(datum/job/job)
+	if(istype(job, /datum/job/shaft_miner))
+		return "mining"
+	return job ? LOWER_TEXT(job.title) : null
+
+/**
+ * Why units working under this key should not be sent home now, or null when they may go. Nobody leaves in an
+ * emergency or while their department keeps losing (Aeri, Dec 31).
+ */
+/datum/controller/subsystem/amas/proc/recall_held(key)
+	if(SSsecurity_level.get_current_level_as_number() >= SEC_LEVEL_RED)
+		return "the station is on [SSsecurity_level.get_current_level_as_text()] alert"
+	if(key && squad_mode(key))
+		return "[key] is still struggling"
+	return null

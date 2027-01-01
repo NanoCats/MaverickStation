@@ -180,17 +180,37 @@ SUBSYSTEM_DEF(amas)
 		return null
 	return hire_automaton(job, spot, watchdog, watchdog.dispatch_automaton_brain)
 
-/// Where crew in this job start the shift: a free job spawn point, or null if every one is taken
+/// Job title with the station turfs its crew start on. Kept because the start landmarks are deleted once the round starts.
+GLOBAL_LIST_EMPTY(amas_job_spots)
+
+/obj/effect/landmark/start/Initialize(mapload)
+	. = ..()
+	var/turf/spot = get_turf(src)
+	if(spot && is_station_level(spot.z))
+		LAZYADD(GLOB.amas_job_spots[name], spot)
+
+/**
+ * Where crew in this job start the shift: a free job spawn point, or a free floor beside one when every one is taken.
+ * Null if the job has no spawn point on the station.
+ *
+ * Round 71 staffed every automaton at arrivals and built every standing borg at the factory: the start landmarks are
+ * gone by the time AMAS staffs, so this reads the spots noted when they loaded.
+ */
 /proc/amas_roundstart_spot(datum/job/job)
+	var/list/spots = GLOB.amas_job_spots[job.title]
+	if(!length(spots))
+		return null
 	var/list/free = list()
-	for(var/obj/effect/landmark/start/landmark as anything in GLOB.start_landmarks_list)
-		if(landmark.name != job.title || !is_station_level(landmark.z))
-			continue
-		var/turf/spot = get_turf(landmark)
-		if(isnull(spot) || (locate(/mob/living) in spot))
-			continue
-		free += spot
-	return length(free) ? pick(free) : null
+	for(var/turf/spot as anything in spots)
+		if(!(locate(/mob/living) in spot))
+			free += spot
+	if(length(free))
+		return pick(free)
+	for(var/turf/spot as anything in shuffle(spots.Copy()))
+		for(var/turf/open/floor/beside in orange(2, spot))
+			if(!beside.is_blocked_turf(exclude_mobs = FALSE) && get_area(beside) == get_area(spot))
+				return beside
+	return null
 
 /**
  * Players in a function's department get the first stretch of the round to do the work themselves, and AMAS keeps out

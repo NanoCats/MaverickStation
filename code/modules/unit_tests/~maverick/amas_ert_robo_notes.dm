@@ -109,3 +109,59 @@
 		SSamas.note_setback("mining", "test")
 	TEST_ASSERT_EQUAL(SSamas.standing_boost("mining"), 3, "Mining went past its cap of extra units.")
 	SSamas.dept_setbacks -= "mining"
+
+/// Roundstart staffing finds job spots after the start landmarks are deleted (round 71 staffed everyone at arrivals)
+/datum/unit_test/amas_robo_round/job_spots_kept
+
+/datum/unit_test/amas_robo_round/job_spots_kept/Run()
+	TEST_ASSERT(length(GLOB.amas_job_spots), "No job spawn spots were noted as the map loaded.")
+	var/title = pick(GLOB.amas_job_spots)
+	var/datum/job/job = SSjob.get_job(title)
+	if(isnull(job))
+		return
+	var/list/saved = GLOB.start_landmarks_list.Copy()
+	GLOB.start_landmarks_list.Cut()
+	var/turf/spot = amas_roundstart_spot(job)
+	GLOB.start_landmarks_list = saved
+	TEST_ASSERT_NOTNULL(spot, "No roundstart spot for [title] once the start landmarks were gone.")
+
+/// Nobody is recalled on red alert or while their department keeps losing
+/datum/unit_test/amas_robo_round/recall_held
+
+/datum/unit_test/amas_robo_round/recall_held/Run()
+	SSamas.dept_setbacks -= "mining"
+	TEST_ASSERT_NULL(SSamas.recall_held("mining"), "Recall held with nothing wrong.")
+	SSsecurity_level.set_level(SEC_LEVEL_RED, announce = FALSE)
+	TEST_ASSERT_NOTNULL(SSamas.recall_held("mining"), "Recall not held on red alert.")
+	SSsecurity_level.set_level(SEC_LEVEL_GREEN, announce = FALSE)
+	for(var/i in 1 to AMAS_SETBACK_THRESHOLD)
+		SSamas.note_setback("mining", "test")
+	TEST_ASSERT_NOTNULL(SSamas.recall_held(amas_setback_key(SSjob.get_job_type(/datum/job/shaft_miner))), "Shaft miners were not held while mining keeps losing.")
+	SSamas.dept_setbacks -= "mining"
+
+/// A leaver aboard the Interlink shuttle leaves once it pulls away from the station; a new arrival aboard waits
+/datum/unit_test/amas_robo_round/interlink_departure
+
+/datum/unit_test/amas_robo_round/interlink_departure/Run()
+	var/obj/docking_port/mobile/arrivals_skyrat/shuttle = amas_interlink_shuttle()
+	if(isnull(shuttle))
+		return
+	var/list/floor = amas_interlink_floor(shuttle)
+	TEST_ASSERT(length(floor) >= 2, "No free floor aboard the Interlink shuttle.")
+	var/datum/job/janitor = SSjob.get_job_type(/datum/job/janitor)
+	var/mob/living/carbon/human/leaver = create_amas_automaton(floor[1], janitor)
+	var/mob/living/carbon/human/arrival = create_amas_automaton(floor[2], janitor)
+	allocated += list(leaver, arrival)
+	var/datum/amas_brain/janitor/leaving_brain = new(leaver, floor[1], null, janitor)
+	var/datum/amas_brain/janitor/arriving_brain = new(arrival, floor[2], null, janitor)
+	leaving_brain.leaving = TRUE
+	var/was_at_station = amas_interlink_at_station(shuttle)
+	if(was_at_station)
+		TEST_ASSERT(!leaving_brain.ride_interlink(), "A leaver aboard the docked shuttle left before it pulled away.")
+		SSshuttle.moveShuttle(shuttle.shuttle_id, AMAS_INTERLINK_DOCK, FALSE)
+	TEST_ASSERT(arriving_brain.ride_interlink(), "A new arrival aboard the shuttle away from the station went to work.")
+	TEST_ASSERT(!QDELETED(arrival), "A new arrival aboard the shuttle left.")
+	leaving_brain.ride_interlink()
+	TEST_ASSERT(QDELETED(leaver), "A leaver aboard the shuttle away from the station did not leave.")
+	if(was_at_station)
+		SSshuttle.moveShuttle(shuttle.shuttle_id, AMAS_STATION_ARRIVALS_DOCK, FALSE)

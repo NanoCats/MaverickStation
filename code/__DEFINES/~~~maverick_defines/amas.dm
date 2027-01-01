@@ -1433,3 +1433,15 @@
 #define AMAS_SETBACK_RELAX_TIME (30 MINUTES)
 /// How far a squadmate's fight can be for a miner to join it
 #define AMAS_SQUAD_RANGE 12
+
+// Interlink shuttle arrivals and departures (interlink.dm)
+/// The station dock of the Interlink arrivals shuttle
+#define AMAS_STATION_ARRIVALS_DOCK "arrivals_stationary"
+/// The Interlink dock of the arrivals shuttle
+#define AMAS_INTERLINK_DOCK "arrivals_shuttle"
+/// Least time between two calls of the Interlink shuttle
+#define AMAS_INTERLINK_CALL_GAP (10 SECONDS)
+/// With the shuttle's own return switched off, how long leavers aboard wait for others before sending it off
+#define AMAS_INTERLINK_BOARD_TIME (20 SECONDS)
+/// How long a leaver waits at arrivals for the shuttle before leaving the old way
+#define AMAS_INTERLINK_WAIT_LIMIT (3 MINUTES)

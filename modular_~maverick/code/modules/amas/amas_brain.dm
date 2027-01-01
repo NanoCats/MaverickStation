@@ -436,6 +436,9 @@
 	// Still riding a drop pod in: nothing to do until it opens. Work picked from inside one ran on z 0 (soak 9).
 	if(istype(body.loc, /obj/structure/closet/supplypod))
 		return
+	// Riding the Interlink shuttle in, or out for good
+	if(is_crew() && ride_interlink())
+		return
 	manage_built_in_suit()
 	// Growth can catch a stationary worker even if the path was clear when planned.
 	if(SSamas.active_vines && isturf(body.loc) && (locate(/obj/structure/spacevine) in body.loc))
@@ -634,6 +637,10 @@
 	// A department kept at a set headcount keeps its people
 	if(SSamas.headcount_targets[assignment.dispatch_job])
 		return FALSE
+	// Nobody goes home in an emergency, or while the department keeps losing
+	if(SSamas.recall_held(amas_setback_key(job)))
+		assignment_healthy_since = null
+		return FALSE
 	// With no player in its department, the body keeps the department going so the station feels crewed
 	if(job && !SSamas.department_has_players(job.departments_bitflags))
 		assignment_healthy_since = null
@@ -656,8 +663,12 @@
 		return
 	leaving = TRUE
 	end_task()
+	// Everyone leaves by the Interlink shuttle where there is one, cyborgs too (Aeri, Dec 31)
+	var/by_shuttle = !isnull(amas_interlink_shuttle())
+	if(by_shuttle)
+		home = SSamas.arrivals_home_turf() || home
 	if(iscyborg(body))
-		body.say("Recall order received. Returning to the AMAS factory.")
+		body.say(by_shuttle ? "Recall order received. Leaving on the arrivals shuttle." : "Recall order received. Returning to the AMAS factory.")
 	else
 		body.say(amas_line("recall_done"))
 	log_activity("Recalled: [reason].")
@@ -668,6 +679,8 @@
 /datum/amas_brain/proc/leave_station()
 	if(QDELETED(home))
 		home = get_turf(body)
+	if(leave_by_interlink())
+		return
 	// A person waits for the shuttle in a seat, not in the doorway
 	if(ishuman(body) && !istype(body.buckled, /obj/structure/chair))
 		var/obj/structure/chair/seat = find_departure_seat()
@@ -700,7 +713,7 @@
 		home = get_turf(body)
 		log_activity("No way back to leave by. Leaving from here instead.")
 	if(get_turf(body) != get_turf(home))
-		set_doing("Heading [iscyborg(body) ? "back to the AMAS factory" : "back to arrivals"] to leave ([get_reason()])")
+		set_doing("Heading [(iscyborg(body) && !amas_interlink_shuttle()) ? "back to the AMAS factory" : "back to arrivals"] to leave ([get_reason()])")
 		if(get_dist(body, home) <= 1)
 			stop_moving()
 			body.Move(get_turf(home), get_dir(body, home))

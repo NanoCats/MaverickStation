@@ -115,7 +115,14 @@
 	watchdog.max_bodies = old_max
 	TEST_ASSERT(brain in SSamas.get_staff(/datum/job/janitor), "The janitor was not counted as janitorial staff.")
 
+	// Where the Interlink shuttle runs, the automaton walks aboard instead. amas_robo_round/interlink_departure covers that.
+	if(amas_interlink_shuttle())
+		brain.home = run_loc_floor_bottom_left
+		brain.interlink_wait_started = world.time - AMAS_INTERLINK_WAIT_LIMIT - 1
 	brain.recall("unit test")
+	if(!QDELETED(automaton) && amas_interlink_shuttle())
+		brain.home = run_loc_floor_bottom_left
+		brain.leave_station()
 	TEST_ASSERT(QDELETED(automaton), "A recalled automaton standing at home out of sight did not leave.")
 	TEST_ASSERT_EQUAL(watchdog.active_body_count(), already_working, "The watchdog still counted an automaton that left.")
 
