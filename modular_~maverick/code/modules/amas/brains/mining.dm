@@ -1459,6 +1459,11 @@
  */
 /datum/amas_task/mining_trip/proc/boulder_line_to_start()
 	var/z_level = brain.body.z
+	// One miner starts the line. Snapshot 189: both went for the same lever and swapped places in front of it over and over.
+	for(var/datum/amas_brain/other as anything in SSamas.all_brains())
+		var/datum/amas_task/mining_trip/trip = other.current_task
+		if(other != brain && istype(trip) && trip.work_time && (istype(trip.target, /obj/machinery/conveyor_switch) || istype(trip.target, /obj/machinery/brm)))
+			return null
 	for(var/obj/machinery/brm/matrix as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/brm))
 		if(matrix.z != z_level || matrix.panel_open || !matrix.anchored || !matrix.is_operational || (matrix in line_tried))
 			continue

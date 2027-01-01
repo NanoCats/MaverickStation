@@ -53,3 +53,18 @@
 	post.on_end(warden.body)
 	TEST_ASSERT_NULL(warden.body.buckled, "The warden stayed in the chair after leaving the post.")
 	qdel(post)
+
+/// A room that turns a unit away keeps it away, longer each time, and fire keeps it out of the whole room
+/datum/unit_test/amas_snap189/danger_room
+
+/datum/unit_test/amas_snap189/danger_room/Run()
+	var/datum/amas_brain/generic/unit = amas_test_responder(tile(0, 0), /datum/job/assistant, /datum/amas_brain/generic)
+	allocated += unit.body
+	unit.paused = TRUE
+	var/area/room = get_area(tile(0, 0))
+	var/first = unit.note_driven_off(room)
+	var/second = unit.note_driven_off(room)
+	TEST_ASSERT(second > first, "A room that turned a unit away twice did not keep it away longer the second time.")
+	unit.note_danger(AMAS_REASON_FIRE, "test", tile(0, 0), 1 MINUTES)
+	TEST_ASSERT(unit.in_danger_zone(tile(AMAS_HAZARD_RADIUS + 2, 0)) || get_area(tile(AMAS_HAZARD_RADIUS + 2, 0)) != room, "Fire did not keep the unit out of the whole room.")
+	TEST_ASSERT(unit.danger_until >= world.time + 1 MINUTES - 1, "The wait after the room turned the unit away was not kept.")

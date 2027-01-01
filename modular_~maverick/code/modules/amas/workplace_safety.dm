@@ -35,6 +35,8 @@
 	var/danger_until = 0
 	/// The spot it keeps away from
 	var/turf/danger_spot
+	/// The room it keeps away from, for trouble that fills a room like fire
+	var/area/danger_area
 	/// Why, as one of the AMAS_REASON_ reasons
 	var/danger_reason
 	/// Why, in plain words
@@ -295,11 +297,16 @@
 /// Drops the current work as too dangerous and keeps away from the spot for a while
 /datum/amas_brain/proc/leave_unsafe_work(reason, text, turf/trouble, hazard_key, what, mob/living/creature)
 	var/datum/amas_task/task = current_task
-	note_danger(reason, text, trouble)
+	var/wait = set_work_aside(task)
+	// The place counts as well as the job: other work in the same room waits too, longer each time the room turns us
+	// away. Snapshot 189: a cyborg left a dangerous room, picked the next job in it, and walked back in, over and over.
+	var/area/trouble_area = get_area(trouble)
+	if(trouble_area)
+		wait = max(wait, note_driven_off(trouble_area))
+	note_danger(reason, text, trouble, wait)
 	announce_hazard(reason, hazard_key, trouble, what)
 	if(creature)
 		SSamas.report_hazard(src, creature)
-	var/wait = set_work_aside(task)
 	log_activity("Too dangerous: [text]. Leaving [task.describe()] for [DisplayTimeText(wait)].")
 	cancel_task(wait)
 	// Standing in the trouble: get clear of it, home if home is clear of it too
@@ -357,11 +364,13 @@
 	hazard_calls += list(list(where, reason, world.time))
 
 /// Remembers a dangerous spot to keep away from
-/datum/amas_brain/proc/note_danger(reason, text, turf/trouble)
+/datum/amas_brain/proc/note_danger(reason, text, turf/trouble, wait = AMAS_HAZARD_DEFER_TIME)
 	danger_reason = reason
 	danger_text = text
 	danger_spot = trouble
-	danger_until = world.time + AMAS_HAZARD_DEFER_TIME
+	// Fire and heat fill a room, so the whole room is kept away from, not just the spot
+	danger_area = (reason == AMAS_REASON_FIRE || reason == AMAS_REASON_HEAT) ? get_area(trouble) : null
+	danger_until = world.time + wait
 
 /// Whether a spot is near somewhere this unit is keeping away from right now
 /datum/amas_brain/proc/in_danger_zone(atom/spot)
@@ -371,6 +380,8 @@
 	if(world.time >= danger_until || isnull(danger_spot))
 		return FALSE
 	var/turf/there = get_turf(spot)
+	if(danger_area && get_area(there) == danger_area)
+		return TRUE
 	return there?.z == danger_spot.z && get_dist(there, danger_spot) <= AMAS_HAZARD_RADIUS
 
 // Running from trouble leaves the work behind for a while, so the unit does not walk straight back into it

@@ -15,6 +15,10 @@
 /// Every area that makes up a supermatter engine: the chamber, the room around it and its waste line
 /datum/amas_globals/var/list/engine_area_types
 
+/datum/controller/subsystem/amas
+	/// Turfs where engineering fitted a feed volume pump, which stays a pump and is never swapped again for a valve
+	var/list/turf/engine_feed_pump_spots = list()
+
 /// The engine choice option for the crystal, as the beacon spells it
 #define AMAS_ENGINE_CHOICE_SUPERMATTER "Supermatter Crystal"
 
@@ -940,6 +944,10 @@
 		if(istype(pump, /obj/machinery/atmospherics/components/binary/pump) && (pump.parents[1] in feed_lines))
 			swap_to = /obj/machinery/atmospherics/components/binary/volume_pump
 			return set_step(ENGINE_STEP_SWAP, pump)
+		// A feed pump stays a volume pump. Snapshot 189: a feed pump whose line also counted as the loop went pressure
+		// pump to volume pump to digital valve, two swaps for one pump, and the feed lost its pump.
+		if((pump.parents[1] in feed_lines) || SSamas.engine_feed_pump_spots[get_turf(pump)])
+			continue
 		if((pump.parents[1] in loop_lines) && (pump.parents[2] in loop_lines))
 			swap_to = /obj/machinery/atmospherics/components/binary/valve/digital/on
 			return set_step(ENGINE_STEP_SWAP, pump)
@@ -1401,6 +1409,7 @@
 			if(istype(fresh, /obj/machinery/atmospherics/components/binary/volume_pump))
 				amas_set_to_max(fresh)
 				fresh.set_on(TRUE)
+				SSamas.engine_feed_pump_spots[get_turf(fresh)] = TRUE
 			playsound(fresh, 'sound/items/tools/ratchet.ogg', 50, TRUE)
 			worker.visible_message(span_notice("[worker] fastens [fresh] where [old_name] was."))
 			brain.log_activity("Swapped [old_name] for [fresh] in [get_area_name(fresh, TRUE)].")
