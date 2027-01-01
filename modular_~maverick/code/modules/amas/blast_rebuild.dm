@@ -20,6 +20,8 @@
 #define AMAS_LOST_FIRE_ALARM "fire alarm"
 #define AMAS_LOST_LIGHT_SWITCH "light switch"
 #define AMAS_LOST_LIGHT "light"
+#define AMAS_LOST_AIRLOCK "airlock"
+#define AMAS_LOST_FIRELOCK "firelock"
 
 #define REBUILD_STEP_PRINT "print"
 #define REBUILD_STEP_BUILD "build"
@@ -58,6 +60,9 @@
 	/// For an SMES: which way its terminal stood, and on what cable layer, so the rebuild can wire it back in
 	var/terminal_dir
 	var/terminal_layer
+	/// For a door: who it let through, so the rebuilt one keeps the same access
+	var/list/door_access
+	var/list/door_one_access
 
 /datum/amas_lost_machine/New(obj/machinery/machine, new_kind)
 	kind = new_kind
@@ -73,6 +78,9 @@
 		var/obj/machinery/atmospherics/atmos_machine = machine
 		piping_layer = atmos_machine.piping_layer
 		pipe_color = atmos_machine.pipe_color
+	if(istype(machine, /obj/machinery/door))
+		door_access = machine.req_access?.Copy()
+		door_one_access = machine.req_one_access?.Copy()
 	if(istype(machine, /obj/machinery/power/smes))
 		var/obj/machinery/power/smes/storage = machine
 		if(storage.terminal)
@@ -111,7 +119,7 @@
 
 /// Whether it hangs on a wall, so the wall has to be back before it goes up
 /datum/amas_lost_machine/proc/wall_mounted()
-	return kind != AMAS_LOST_BOARD
+	return kind != AMAS_LOST_BOARD && kind != AMAS_LOST_AIRLOCK && kind != AMAS_LOST_FIRELOCK
 
 /**
  * Whether the place around it is ready for it: a floor under it, the walls and windows around it back, nothing in the
@@ -159,6 +167,10 @@
 		if(AMAS_LOST_LIGHT)
 			var/obj/machinery/light/fake_light = machine_type
 			return initial(fake_light.light_type)
+		if(AMAS_LOST_AIRLOCK)
+			return /obj/item/electronics/airlock
+		if(AMAS_LOST_FIRELOCK)
+			return /obj/item/electronics/firelock
 	return amas_machine_board(machine_type)
 
 /// The kit an engineer printed for it, if that engineer still carries it
@@ -210,6 +222,15 @@
 			amas_add_cost(total, amas_item_cost(/obj/item/wallframe/firealarm))
 		if(AMAS_LOST_LIGHT)
 			amas_add_cost(total, amas_item_cost(/obj/item/wallframe/light_fixture))
+		if(AMAS_LOST_AIRLOCK)
+			// The airlock assembly: four sheets, and glass for a glass airlock
+			total[/datum/material/iron] += SHEET_MATERIAL_AMOUNT * 4
+			var/obj/machinery/door/airlock/fake_airlock = machine_type
+			if(initial(fake_airlock.glass))
+				total[/datum/material/glass] += SHEET_MATERIAL_AMOUNT
+		if(AMAS_LOST_FIRELOCK)
+			// The firelock frame
+			total[/datum/material/iron] += SHEET_MATERIAL_AMOUNT * 3
 	if(!length(total))
 		total[/datum/material/iron] = SHEET_MATERIAL_AMOUNT
 	return total
@@ -254,6 +275,10 @@
 			apc.opened = APC_COVER_CLOSED
 			apc.operating = TRUE
 			apc.set_machine_stat(apc.machine_stat & ~MAINT)
+		if(AMAS_LOST_AIRLOCK, AMAS_LOST_FIRELOCK)
+			machine.name = name
+			machine.req_access = door_access?.Copy()
+			machine.req_one_access = door_one_access?.Copy()
 		if(AMAS_LOST_AIR_ALARM)
 			var/obj/machinery/airalarm/alarm = machine
 			alarm.buildstage = AIR_ALARM_BUILD_COMPLETE
@@ -374,7 +399,13 @@
 	if(istype(machine, /obj/machinery/light))
 		var/obj/machinery/light/fixture = machine
 		return ispath(fixture.light_type, /obj/item/light) ? AMAS_LOST_LIGHT : null
-	// The engine plan prints its own emitters, the crystal has its own job, and doors are not built from a board
+	// Airlocks and firelocks go back from their electronics and a frame (Aeri, Jan 1: the rebuilt chamber had no doors).
+	// Shutters and blast doors need their buttons linked again, so they stay a crew job.
+	if(istype(machine, /obj/machinery/door/airlock))
+		return AMAS_LOST_AIRLOCK
+	if(istype(machine, /obj/machinery/door/firedoor))
+		return AMAS_LOST_FIRELOCK
+	// The engine plan prints its own emitters, the crystal has its own job
 	if(istype(machine, /obj/machinery/power/emitter) || istype(machine, /obj/machinery/power/supermatter_crystal) || istype(machine, /obj/machinery/door))
 		return null
 	if(!machine.anchored)
@@ -641,6 +672,8 @@
 
 #undef AMAS_LOST_BOARD
 #undef AMAS_LOST_APC
+#undef AMAS_LOST_AIRLOCK
+#undef AMAS_LOST_FIRELOCK
 #undef AMAS_LOST_AIR_ALARM
 #undef AMAS_LOST_FIRE_ALARM
 #undef AMAS_LOST_LIGHT_SWITCH
