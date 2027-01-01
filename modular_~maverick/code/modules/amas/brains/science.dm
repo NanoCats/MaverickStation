@@ -15,6 +15,7 @@
 	department = DEPARTMENT_SCIENCE
 	task_types = list(
 		/datum/amas_task/recharge,
+		/datum/amas_task/department_autolathe,
 		/datum/amas_task/scan_machine,
 		/datum/amas_task/upgrade_machine,
 		/datum/amas_task/patrol,

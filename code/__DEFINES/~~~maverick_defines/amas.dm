@@ -1451,3 +1451,7 @@
 #define AMAS_FAILING_CRYSTAL_RANGE 8
 /// Below this integrity, in percent, a crystal counts as failing
 #define AMAS_FAILING_CRYSTAL_INTEGRITY 80
+/// Share of a room's air, as gas a scrubber takes out, that makes it bad air for holofans (atmospherics_holofans.dm)
+#define AMAS_BAD_AIR_FOUL 0.2
+/// The most doorway holofans atmos keeps up at once
+#define AMAS_DOORWAY_FANS_MAX 6

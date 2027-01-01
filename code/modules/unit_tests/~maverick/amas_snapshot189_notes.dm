@@ -103,3 +103,16 @@
 		return
 	SSamas.report_unit_down(victim)
 	TEST_ASSERT(istype(officer.current_task, /datum/amas_task/respond), "No officer went to look where a unit went dark with nobody watching.")
+
+/// An atmos tech comes with a holofan and puts one in an open doorway into a room with no air
+/datum/unit_test/amas_snap189/doorway_holofan
+
+/datum/unit_test/amas_snap189/doorway_holofan/Run()
+	var/datum/amas_brain/atmospherics/tech = amas_test_responder(tile(0, 0), /datum/job/atmospheric_technician, /datum/amas_brain/atmospherics)
+	allocated += tech.body
+	tech.paused = TRUE
+	TEST_ASSERT(tech.has_holofan(), "An atmos automaton started without a holofan projector.")
+	var/turf/open/bad_side = tile(3, 0)
+	bad_side.air.remove_ratio(1)
+	TEST_ASSERT(amas_bad_air(bad_side), "A tile with its air taken out did not count as bad air.")
+	TEST_ASSERT(!amas_bad_air(tile(1, 0)), "An ordinary tile counted as bad air.")
