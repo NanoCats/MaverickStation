@@ -1457,3 +1457,6 @@
 #define AMAS_DOORWAY_FANS_MAX 6
 /// How far from boxed-in work a unit may stand to reach it, while nobody watches (boxed_in.dm)
 #define AMAS_BOXED_REACH 3
+
+/// How long after a grey tide ends the AMAS core shuts and unbolts the doors it left open, like an AI getting to it
+#define AMAS_GREY_TIDE_FIX_DELAY (20 SECONDS)

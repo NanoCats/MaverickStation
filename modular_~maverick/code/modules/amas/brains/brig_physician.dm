@@ -182,6 +182,7 @@
  * Patches up prisoners and officers in security. People get bandaged, machines get their frames welded.
  */
 /datum/amas_task/treat_brig_patient
+	care_task = TRUE
 	name = "Treating a patient in the brig"
 	work_time = 5 SECONDS
 

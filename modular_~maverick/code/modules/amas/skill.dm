@@ -169,18 +169,18 @@
 	return TRUE
 
 /// Hits someone next to us with this weapon once our reflexes allow. Returns TRUE if the blow lands now or very soon.
-/datum/amas_brain/proc/hit_with(obj/item/weapon, mob/living/target, reason)
+/datum/amas_brain/proc/hit_with(obj/item/weapon, mob/living/target, reason, list/modifiers)
 	if(isnull(weapon))
 		return FALSE
-	return attack_when_ready(target, CALLBACK(src, PROC_REF(hit_now), WEAKREF(weapon), WEAKREF(target), reason))
+	return attack_when_ready(target, CALLBACK(src, PROC_REF(hit_now), WEAKREF(weapon), WEAKREF(target), reason, modifiers))
 
-/datum/amas_brain/proc/hit_now(datum/weakref/weapon_ref, datum/weakref/target_ref, reason)
+/datum/amas_brain/proc/hit_now(datum/weakref/weapon_ref, datum/weakref/target_ref, reason, list/modifiers)
 	var/obj/item/weapon = weapon_ref.resolve()
 	var/mob/living/target = target_ref.resolve()
 	if(QDELETED(weapon) || QDELETED(target) || get(weapon, /mob/living) != body || !body.Adjacent(target))
 		return FALSE
 	body.face_atom(target)
-	weapon.melee_attack_chain(body, target)
+	weapon.melee_attack_chain(body, target, modifiers)
 	log_combat(body, target, "attacked", weapon, reason)
 	return TRUE
 

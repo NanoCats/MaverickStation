@@ -322,6 +322,15 @@
 		body.visible_message(span_notice("[body] drags [blocker] out of the way."))
 		log_activity("Dragged [blocker] out of the way at [get_area_name(spot, TRUE)].")
 		return TRUE
+	// Packed in with no free tile to drag it to, like a gas storage room full of canisters: squeeze past it, trading
+	// places, while nobody sees. Snapshot 191: a janitor cyborg sat shut in among canisters for ten minutes asking
+	// engineering to move them.
+	if(isopenturf(here) && !amas_is_observed(body) && !amas_is_observed(blocker))
+		var/turf/blocked = get_turf(blocker)
+		blocker.forceMove(here)
+		body.forceMove(blocked)
+		log_activity("Squeezed past [blocker] at [get_area_name(blocked, TRUE)].")
+		return TRUE
 	return FALSE
 
 /// Starts climbing onto a tile whose blockers can all be climbed, like a table or a rack. Not while dragging something, which would stay behind.

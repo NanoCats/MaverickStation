@@ -15,6 +15,7 @@
 	department = DEPARTMENT_SCIENCE
 	task_types = list(
 		/datum/amas_task/recharge,
+		/datum/amas_task/defuse_anomaly,
 		/datum/amas_task/department_autolathe,
 		/datum/amas_task/scan_machine,
 		/datum/amas_task/upgrade_machine,
@@ -331,6 +332,7 @@
 /datum/amas_brain/science/automaton
 	name = "Scientist automaton"
 	task_types = list(
+		/datum/amas_task/defuse_anomaly,
 		/datum/amas_task/get_brped,
 		/datum/amas_task/upgrade_machine,
 		/datum/amas_task/scan_machine,

@@ -1427,13 +1427,31 @@
 /// The jobs other bodies have taken with this kind of task right now, as an assoc list of claim keys
 /datum/controller/subsystem/amas/proc/claimed_targets(task_type, datum/amas_brain/asking)
 	var/list/claimed = list()
+	var/datum/amas_task/asking_type = task_type
+	var/caring = initial(asking_type.care_task)
 	for(var/datum/amas_brain/other as anything in all_brains())
-		if(other == asking || !istype(other.current_task, task_type))
+		if(other == asking || isnull(other.current_task))
+			continue
+		// A patient in one unit's care is nobody else's to take, whatever kind of medic they are. Snapshot 191: a
+		// paramedic and a brig physician took the warden off each other three times on the way to treatment.
+		if(caring && other.current_task.care_task)
+			var/mob/living/patient = other.current_task.patient_key()
+			if(!isnull(patient))
+				claimed[patient] = TRUE
+		if(!istype(other.current_task, task_type))
 			continue
 		var/key = other.current_task.claim_key()
 		if(!isnull(key))
 			claimed[key] = TRUE
 	return claimed
+
+/// The person this task is caring for, for care tasks. Other medics leave them alone while we have them.
+/datum/amas_task/proc/patient_key()
+	return care_task ? target : null
+
+/datum/amas_task
+	/// Whether this task treats or carries a person. Medics of every kind share claims on their patients.
+	var/care_task = FALSE
 
 /// The radio channel each department's units call their jobs out on
 /proc/amas_department_channel(department)

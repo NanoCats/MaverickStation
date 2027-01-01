@@ -9,6 +9,10 @@
  */
 /datum/amas_globals/var/list/lines = list(
 	// The AMAS core on the engineering channel after a blast. %place% is where it hit.
+	"core_grey_tide_fixed" = list(
+		"Grey tide cleared. %count% doors shut and unbolted.",
+		"Door locks are back under control. %count% doors closed.",
+	),
 	"core_blast_report" = list(
 		"Explosion in %place%. Engineering, repairs needed. Atmospherics, check the air there.",
 		"Blast detected in %place%. Atmos, check it out. Engineers, structure first.",

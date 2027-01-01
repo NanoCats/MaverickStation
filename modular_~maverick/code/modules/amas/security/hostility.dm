@@ -95,10 +95,15 @@
 /datum/amas_brain/proc/on_body_stripped(datum/source, mob/living/stripper, obj/item/item)
 	SIGNAL_HANDLER
 	wake_up()
-	if(!isliving(stripper) || stripper == body || on_our_side(stripper) || emag_master_ref?.resolve() == stripper)
+	if(!isliving(stripper) || stripper == body)
 		return NONE
 	if(isnull(item) || (item.loc != body && !(item in body.get_all_gear())))
 		return NONE // Being dressed or handed something, not robbed
+	// A friend taking our things off, like a roboticist with us on the table, gets them. We still want them back after.
+	// Snapshot 191: repaired units walked off and left their uniforms in Robotics for Aeri to put back on them.
+	if(on_our_side(stripper) || emag_master_ref?.resolve() == stripper)
+		remember_stripped(item)
+		return NONE
 	if(body.stat != STABLE || body.incapacitated || HAS_TRAIT(body, TRAIT_RESTRAINED) || body.IsStun() || body.IsParalyzed() || body.IsKnockdown())
 		remember_stripped(item)
 		return NONE
@@ -360,6 +365,10 @@
 	if(!body.Adjacent(threat) || world.time - last_hit_at > AMAS_FIGHT_BACK_WINDOW)
 		return FALSE
 	var/trained = istype(src, /datum/amas_brain/mining) || istype(src, /datum/amas_brain/security)
+	// Someone with a gun has no reason to stay close. Crew without the training get out of the way instead of trading
+	// punches. Snapshot 191: brig physicians and paramedics brawled with syndicate commandos and died doing it.
+	if(!trained && amas_has_gun_out(threat) && !iscyborg(body))
+		return FALSE
 	if(threat.stat != STABLE || body.health / max(body.maxHealth, 1) < (trained ? AMAS_RETREAT_HEALTH : AMAS_FIGHT_BACK_HEALTH))
 		return FALSE
 	// A cyborg with nothing to swing gets away instead
