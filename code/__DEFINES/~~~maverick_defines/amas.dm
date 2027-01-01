@@ -1064,6 +1064,8 @@
 #define AMAS_DISASTER_POWERED 0.5
 /// ...at least this many tiles of hull blown open
 #define AMAS_DISASTER_HULL 60
+/// How long a disaster lasts before the relief squad is called: a station that bad needs no long look
+#define AMAS_DISASTER_GRACE (30 SECONDS)
 /// How much worse a repair spot is for each side of it that is walled in
 #define AMAS_REPAIR_NOOK_PENALTY 4
 /// Ore vents: how often the miners on a level look at the vents again

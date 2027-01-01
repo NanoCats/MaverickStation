@@ -111,7 +111,7 @@
 		if(world.time - relief_needed_at > AMAS_RELIEF_STAND_DOWN)
 			stand_down_relief_team()
 		return
-	if(reason && world.time - casualty_event_since >= AMAS_RELIEF_GRACE && world.time >= next_relief_team_at && !wanted_frozen)
+	if(reason && world.time - casualty_event_since >= (disaster ? AMAS_DISASTER_GRACE : AMAS_RELIEF_GRACE) && (world.time >= next_relief_team_at || (disaster && !relief_for_disaster)) && !wanted_frozen)
 		relief_for_disaster = !isnull(disaster)
 		send_relief_team(reason, disaster ? list(AMAS_RELIEF_ENGINEER, AMAS_RELIEF_ENGINEER, AMAS_RELIEF_MEDIC, AMAS_RELIEF_MEDIC) : null)
 
