@@ -25,11 +25,3 @@ do
 		cp -r "$borg_sprites/." "$1/$borg_sprites/"
 	fi
 done
-
-# Bubber keeps some icon folders under code/ (opposing force, condos, modular weapons). Its own deploy
-# script only copies modular_skyrat module icons, so rustg found nothing on disk when a test read them.
-for icondir in $(find modular_zubbers/code -type d -name "icons" 2>/dev/null)
-do
-	mkdir -p "$1/$icondir"
-	cp -r "$icondir/." "$1/$icondir/"
-done

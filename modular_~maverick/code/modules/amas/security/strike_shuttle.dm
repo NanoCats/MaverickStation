@@ -51,7 +51,7 @@
 	var/list/datum/weakref/crew = list()
 	/// When it set off for the station, to give up on a flight that never lands
 	var/launched_at = 0
-	/// When everyone fit was recalled, to stop waiting for stragglers
+	/// When the first of its crew came back aboard, to stop waiting for stragglers
 	var/first_back_at
 	/// Riders we told to get off, keyed by REF(), with when we may tell them again
 	var/list/warned = list()
@@ -338,8 +338,6 @@
 			break
 		var/mob/living/carbon/human/member = SSamas.make_team_member(way_in, entry, brain_type, roles[(i - 1) % length(roles) + 1])
 		amas_give_strike_key(member)
-		// A crowbar for doors with no power, and for tactical teams a charge for a door that will not open at all
-		amas_give_breach_kit(member, ispath(brain_type, /datum/amas_brain/security/enforcer) ? 1 : 0)
 		var/list/seats = free_seats(member)
 		if(!length(team) && !assigned_seats && !standing)
 			usable_seats = length(seats)
@@ -444,14 +442,6 @@
 		var/datum/weakref/member_ref = WEAKREF(member)
 		if(!(member_ref in disembarked) && !is_aboard(member) && isturf(member.loc))
 			disembarked += member_ref
-			var/datum/amas_brain/security/enforcer/enforcer = SSamas.brain_of(member)
-			if(enforcer)
-				enforcer.log_activity("Off the strike shuttle.")
-			// The search clock starts once the team sets foot on the station, not when it unstraps. Boss Rush 145: the clock
-			// ran out while a MaxTac team was still shut in on its shuttle.
-			var/datum/amas_wanted/entry = istype(enforcer) ? enforcer.get_target_entry() : null
-			if(entry)
-				entry.team_since = world.time
 
 /// A team on the ground tells security it is here and who it is after
 /datum/amas_strike_shuttle/proc/radio_arrival(list/team, datum/amas_wanted/entry, datum/callback/on_arrival)
@@ -467,7 +457,7 @@
 	if(QDELETED(entry))
 		return
 	var/turf/last_seen = entry.last_seen_turf
-	SSamas.security_radio(standing[1], "Response team on station at [amas_spoken_place(standing[1])]. Moving on [entry.spoken_name()][last_seen ? ", last seen in [amas_spoken_place(last_seen)]" : ""].")
+	SSamas.security_radio(standing[1], "Response team on station at [get_area_name(standing[1], TRUE)]. Moving on [entry.spoken_name()][last_seen ? ", last seen in [get_area_name(last_seen, TRUE)]" : ""].")
 
 /// Lets the team off the shuttle and onto the job
 /datum/amas_strike_shuttle/proc/deploy_all()
@@ -485,13 +475,19 @@
 		return
 	member.buckled?.unbuckle_mob(member)
 	brain.wake_up()
-	brain.log_activity("Unstrapped. Heading off the strike shuttle.")
+	brain.log_activity("Off the strike shuttle.")
+	// The search clock starts once the team is on the ground
+	var/datum/amas_brain/security/enforcer/enforcer = brain
+	var/datum/amas_wanted/entry = istype(enforcer) ? enforcer.get_target_entry() : null
+	if(entry)
+		entry.team_since = world.time
 
 /// Whether the shuttle may go: everyone who can walk is aboard, or stragglers had their chance
 /datum/amas_strike_shuttle/proc/ready_to_leave()
 	// Not with a stowaway aboard: the crew drag them off first, and an empty shuttle waits for them to step off
 	if(length(riders_aboard()))
 		return FALSE
+	var/aboard = 0
 	var/out = 0
 	for(var/mob/living/member in crew_bodies())
 		var/datum/amas_brain/brain = SSamas.brain_of(member)
@@ -500,11 +496,11 @@
 			continue
 		if(!brain.leaving)
 			return FALSE
-		if(!is_aboard(member))
+		if(is_aboard(member))
+			aboard++
+		else
 			out++
-	// The straggler clock starts once everyone fit is recalled, not when the first one is back aboard. Boss Rush 145: two
-	// officers repaired in Robotics could not get back, nobody else was left, and the shuttle waited for them for good.
-	if(isnull(first_back_at))
+	if(aboard && isnull(first_back_at))
 		first_back_at = world.time
 	if(!out)
 		return TRUE
@@ -587,12 +583,6 @@
 	if(isnull(seat))
 		seat = get_closest_atom(/turf, run.free_floors(body), body)
 	if(isnull(seat) || seat.z != body.z)
-		return FALSE
-	// No way back aboard from here, with the access we carry: leave the station the way anyone else does, rather than stand
-	// about heading back forever. Boss Rush 145: two officers stood in Robotics "heading back to the strike shuttle".
-	if(!is_reachable(seat))
-		log_activity("No way back to the strike shuttle from [get_area_name(body, TRUE)]. Leaving the station another way.")
-		riding_shuttle = null
 		return FALSE
 	set_doing("Heading back to the strike shuttle")
 	head_to(seat)

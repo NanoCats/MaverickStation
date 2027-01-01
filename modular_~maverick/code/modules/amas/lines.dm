@@ -8,11 +8,6 @@
  * %AREA% (a restricted area's name).
  */
 /datum/amas_globals/var/list/lines = list(
-	// The AMAS core on the engineering channel after a blast. %place% is where it hit.
-	"core_blast_report" = list(
-		"Explosion in %place%. Engineering, repairs needed. Atmospherics, check the air there.",
-		"Blast detected in %place%. Atmos, check it out. Engineers, structure first.",
-	),
 	// Hit once by someone who is probably not trying
 	"friendly_fire" = list(
 		"Hey, watch it!", "Ow! Watch your fire!", "Careful!", "Easy there!", "Hey! I'm on your side!",
@@ -209,33 +204,6 @@
 		"Assignment complete. Returning to Micron Control Systems.", "Coverage no longer required. Departing.",
 		"Shift handover confirmed. Goodbye.",
 	),
-	// Bridge requests for help (aid_requests.dm). CentCom and TerraGov answers go out as announcements or on the console.
-	// %name% is the suspect, %count% a number, %time% a wait, %team% the team's name.
-	"aid_send_swat" = list("Request granted. Two officers in SWAT gear are inbound for %name%."),
-	"aid_send_ert" = list("Request granted. An Emergency Response Team is inbound for %name%."),
-	"aid_send_downgrade" = list("An Emergency Response Team is not warranted. Two officers in SWAT gear are inbound for %name% instead."),
-	"aid_send_paramedics" = list("Request granted. A paramedic squad is inbound to help with %count% casualties."),
-	"aid_send_paramedics_blob" = list("Request granted. A paramedic squad is inbound to help with the outbreak."),
-	"aid_send_engineers" = list("Request granted. An engineering team is inbound for the damage aboard."),
-	"aid_send_marshals" = list("This is the Terran Government. Marshals and a SWAT team are en route for %name%."),
-	"aid_send_emts" = list("This is the Terran Government. EMTs are en route to help with your casualties."),
-	"aid_send_atmos" = list("This is the Terran Government. Advanced Atmospherics is en route. The station is billed %count% credits."),
-	"aid_deny_no_threat" = list("Request denied. We have no hostile on record aboard."),
-	"aid_deny_handled" = list("Request denied. Station security has %name% in hand."),
-	"aid_deny_already" = list("Request denied. A team is already assigned."),
-	"aid_deny_manhunt" = list("Request denied. We will not send medics into an active manhunt."),
-	"aid_deny_no_casualties" = list("Request denied. Suit sensors show no casualties."),
-	"aid_deny_one_casualty" = list("Request denied. One casualty is a job for your own medbay."),
-	"aid_deny_no_damage" = list("Request denied. We see no breaches or damage alarms."),
-	"aid_deny_small_damage" = list("Request denied. That damage is a job for your own engineers."),
-	"aid_deny_cooldown" = list("Request denied. No %team% is free. Try again in %time%."),
-	"aid_deny_terragov" = list("This is the Terran Government. Your station can handle this one."),
-	"aid_false_call" = list("This is the Terran Government. We found no emergency. The station has been fined %count% credits for a false call."),
-	// A requested team going home, said out loud by its members
-	"aid_leave_solved" = list("Job's done. We're heading out.", "Looks handled. Pulling out.", "That's sorted. We're leaving."),
-	"aid_leave_solved_medical" = list("Patients are stable. We're heading out.", "Nobody left to treat. Pulling out."),
-	"aid_leave_solved_engineering" = list("Repairs are done. Heading home.", "Hull's holding. We're pulling out."),
-	"aid_leave_timeout" = list("That's our time. We're heading out.", "We've been here long enough. Pulling out.", "Sorry, we've got to go."),
 	// Off to robotics for repairs
 	"repairs" = list(
 		"I'm falling apart here. Heading to Robotics.", "Okay, I need a patch job.",
@@ -302,10 +270,6 @@
 		"Thanks. Have a good one.",
 	),
 	// Emagged
-	// A tactical team blowing a door it is shut in behind
-	"breach" = list(
-		"Breaching!", "Fire in the hole!", "Charge set, stand back!", "Blowing the door!", "Door's stuck. Making a new one.",
-	),
 	"emag_accept" = list(
 		"New directive accepted.", "Awaiting your orders.", "Primary user updated.", "Command authority transferred.",
 	),
@@ -587,13 +551,6 @@
 	"nest_report_borg" = list(
 		"Security: creature nest in %place%. Work suspended pending removal.",
 	),
-	// A worker who found a rat nest, telling the janitors
-	"rat_nest_report" = list(
-		"Janitor, there's a rat nest in %place%.", "Got rats nesting in %place%. Can someone deal with it?",
-	),
-	"rat_nest_report_borg" = list(
-		"Janitorial: rat nest in %place%.",
-	),
 	"nest_cleared" = list(
 		"Nest in %place% is gone.", "Cleared the nest in %place%.",
 	),
@@ -629,16 +586,6 @@
 	),
 	"power_restored_borg" = list(
 		"Generation exceeds demand. Power recovery complete.",
-	),
-	// The ERT roboticist, on the science channel, when it runs out of something. %SUPPLY% is what.
-	"ert_robo_out_of" = list(
-		"Out of %SUPPLY%. Bringing the rest in instead.",
-		"No %SUPPLY% left. Carrying the rest to Robotics.",
-	),
-	// The ERT roboticist set up its field repair bench. %place% is where.
-	"ert_robo_bench" = list(
-		"Robotics is down. Field bench is up in %place%.",
-		"Field repair bench set up in %place%. Bring the broken ones here.",
 	),
 )
 
@@ -677,22 +624,10 @@
 
 #undef AMAS_ROUGH_TALKER_CHANCE
 
-/**
- * Fills a line's placeholders, given as placeholder to text. A room in %place% gets "the" where English wants it (see
- * amas_spoken_place()), and anything filled in at the start of a sentence starts with a capital, so "%place% is clear"
- * reads "The Bar is clear".
- */
+/// Fills a line's placeholders, given as placeholder to text
 /proc/amas_fill_line(line, list/fill)
 	for(var/placeholder in fill)
-		var/value = "[fill[placeholder]]"
-		if(placeholder == "%place%")
-			value = amas_spoken_place(value)
-		var/at = findtextEx(line, placeholder)
-		while(at)
-			var/before = copytext(line, max(1, at - 2), at)
-			var/filled = (at == 1 || (before in list(". ", "! ", "? "))) ? capitalize(value) : value
-			line = copytext(line, 1, at) + filled + copytext(line, at + length(placeholder))
-			at = findtextEx(line, placeholder, at + length(filled))
+		line = replacetextEx(line, placeholder, fill[placeholder])
 	return line
 
 /// The fill list for a threat callout and a place

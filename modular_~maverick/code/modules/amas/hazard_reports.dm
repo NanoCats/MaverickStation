@@ -33,7 +33,7 @@
 
 /datum/amas_hazard_report/New(mob/living/creature, turf/where, mob/living/witness)
 	creature_ref = WEAKREF(creature)
-	what = amas_spoken_name(creature)
+	what = "\the [creature]"
 	last_seen = where
 	reported_at = world.time
 	seen_at = world.time
@@ -203,7 +203,7 @@
 	// Before, the whole report went quiet and a second officer skipped it (snapshot 80 handoff).
 	if(route_failed)
 		brain.skip_until[report.skip_key()] = world.time + AMAS_HAZARD_REPORT_RELOOK
-		SSamas.security_radio(worker, "Can't get through to [amas_spoken_place(report.last_seen)]. Report of [report.what] is open for anyone closer.")
+		SSamas.security_radio(worker, "Can't get through to [get_area_name(report.last_seen, TRUE)]. Report of [report.what] is open for anyone closer.")
 		return
 	report.next_look_at = world.time + AMAS_HAZARD_REPORT_RELOOK
 

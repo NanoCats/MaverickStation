@@ -163,7 +163,7 @@
 	// The same rule as a death warrant set by hand: amber alert or higher. The core can raise the alert on a mass casualty incident.
 	if(!death_warrants_active(record))
 		return FALSE
-	var/reason = amas_warrant_grounds(entry)
+	var/reason = "Locked on by the Justice Enforcer Team"
 	record.wanted_status = WANTED_EXECUTE
 	record.death_warrant_reason = reason
 	update_matching_security_huds(record.name)
@@ -174,44 +174,5 @@
 #else
 	return FALSE
 #endif
-
-/**
- * What a death warrant cites: the worst of the charges on the sheet, the way an officer writes it up. Boss Rush 145: the
- * warrant read "Locked on by the Justice Enforcer Team", which says what security did, not what the suspect did.
- */
-/proc/amas_warrant_grounds(datum/amas_wanted/entry)
-	var/list/counts = list()
-	for(var/charge in entry.charges)
-		var/crime = amas_charge_crime(charge)
-		if(length(crime))
-			counts[crime] = (counts[crime] || 0) + 1
-	if(!length(counts))
-		return "Lethal threat to the station"
-	// Killings first, then whatever happened most
-	var/worst
-	for(var/crime in counts)
-		if(isnull(worst))
-			worst = crime
-			continue
-		var/killing = amas_is_killing_charge(crime)
-		var/worst_killing = amas_is_killing_charge(worst)
-		if((killing && !worst_killing) || (killing == worst_killing && counts[crime] > counts[worst]))
-			worst = crime
-	var/grounds = amas_warrant_wording(worst, counts[worst])
-	var/others = length(counts) - 1
-	return others ? "[grounds], plus [others] other charge\s" : grounds
-
-/// A crime as a warrant puts it, for one count or several
-/proc/amas_warrant_wording(crime, count)
-	var/static/list/repeated = list(
-		"Destroying a security unit" = "Repeated destruction of security units",
-		"Destroying an AMAS unit" = "Repeated destruction of station units",
-		"Assault on an officer" = "Repeated assault on officers",
-		"Assault" = "Repeated assault",
-		"Murder" = "Multiple murders",
-	)
-	if(count > 1)
-		return repeated[crime] || "[crime], [count] counts"
-	return crime
 
 #undef AMAS_CORE_PAPERWORK_INTERVAL

@@ -4,8 +4,6 @@
 	department = DEPARTMENT_SERVICE
 	task_types = list(
 		/datum/amas_task/exterminate,
-		/datum/amas_task/clear_rat_nest,
-		/datum/amas_task/bin_carcass,
 		/datum/amas_task/empty_trash,
 		/datum/amas_task/start_recycling,
 		/datum/amas_task/clear_debris,
@@ -38,8 +36,6 @@
 	task_types = list(
 		/datum/amas_task/recharge,
 		/datum/amas_task/exterminate,
-		/datum/amas_task/clear_rat_nest,
-		/datum/amas_task/bin_carcass,
 		/datum/amas_task/empty_trash,
 		/datum/amas_task/start_recycling,
 		/datum/amas_task/clear_debris,
@@ -230,11 +226,7 @@
 /datum/amas_task/exterminate/needs_job(mob/living/creature)
 	if(creature.stat == DEAD || !amas_is_vermin(creature) || HAS_TRAIT(creature, TRAIT_TAMED) || creature.has_faction(list(FACTION_NEUTRAL, FACTION_STATION)))
 		return FALSE
-	if(!isturf(creature.loc))
-		return FALSE
-	// Rats come out of a nest in maintenance when a janitor breaks it up, and get stamped on there too
-	var/area/place = get_area(creature)
-	return amas_is_kept_area(place) || (istype(place, /area/station/maintenance) && get_dist(brain.body, creature) <= AMAS_JANITOR_MAINT_REACH)
+	return isturf(creature.loc) && amas_is_kept_area(get_area(creature))
 
 /datum/amas_task/exterminate/still_needed()
 	if(QDELETED(target) || !needs_job(target))

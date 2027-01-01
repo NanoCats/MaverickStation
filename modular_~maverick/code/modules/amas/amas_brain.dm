@@ -123,8 +123,8 @@
 	RegisterSignal(body, COMSIG_MOVABLE_PRE_MOVE, PROC_REF(avoid_live_vines))
 	START_PROCESSING(SSprocessing, src)
 	give_body_hud()
-	if(built_in_suit && ishuman(body) && amas_give_built_in_suit(body, built_in_suit))
-		RegisterSignal(body, COMSIG_MOVABLE_MOVED, PROC_REF(check_suit_on_move))
+	if(built_in_suit && ishuman(body))
+		amas_give_built_in_suit(body, built_in_suit)
 	setup_body()
 	log_activity("Online. [assignment ? "Assigned to [LOWER_TEXT(assignment.name)]." : "No assignment."]")
 
@@ -436,7 +436,6 @@
 	// Still riding a drop pod in: nothing to do until it opens. Work picked from inside one ran on z 0 (soak 9).
 	if(istype(body.loc, /obj/structure/closet/supplypod))
 		return
-	manage_built_in_suit()
 	// Growth can catch a stationary worker even if the path was clear when planned.
 	if(SSamas.active_vines && isturf(body.loc) && (locate(/obj/structure/spacevine) in body.loc))
 		if(istype(body.buckled, /obj/structure/spacevine))
@@ -556,9 +555,6 @@
 		return
 
 	stop_moving()
-	// Someone right next to us can still step away: watch for it. See chase.dm.
-	if(isliving(current_task.target))
-		watch_quarry(current_task.target)
 	if(current_task.target != body.loc)
 		body.face_atom(current_task.target)
 	if(current_task.tool_type)
@@ -889,15 +885,10 @@
 	// Stepped aside to let another unit by
 	if(world.time < hold_until || (waiting_door && waiting_target?.resolve() == target))
 		return
-	// Someone on the move: watch their steps, so our route does not go stale behind them. See chase.dm.
-	if(isliving(target))
-		watch_quarry(target)
 	if(move_loop && (move_loop.target == target || path_for == target))
 		check_stuck(target)
 		return
 	stop_moving()
-	if(suit_needed_for_route(target))
-		return
 	// A machine behind a window or a desk: walk to a side we can work it from, not just any tile next to it
 	var/turf/reach_from = current_task?.interaction_spot(target) || amas_reach_spot(target, body)
 	path_for = target

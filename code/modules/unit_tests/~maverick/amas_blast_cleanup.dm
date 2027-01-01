@@ -94,8 +94,7 @@
 	SSamas.cleanup_zone_times[middle] = world.time - AMAS_BLAST_ZONE_GRACE - 1
 	SSamas.cleanup_scan = null
 	SSamas.scan_cleanup()
-	var/datum/amas_cleanup_scan/left = SSamas.scan_cleanup()
-	TEST_ASSERT(isnull(SSamas.cleanup_zones[middle]), "A cleaned up zone was kept. Debris [english_list(left.debris)], wreckage [english_list(left.wreckage)], floors [length(left.damaged_floors)], pipes [english_list(left.broken_pipes)].")
+	TEST_ASSERT(isnull(SSamas.cleanup_zones[middle]), "A cleaned up zone was kept.")
 	TEST_ASSERT(!engineer.needed_for_cleanup(), "An engineer was held back after the cleanup was done.")
 	qdel(new_cable)
 	SSamas.cleanup_zones = old_zones
@@ -229,8 +228,6 @@
 	priority = TEST_LONGER
 
 /datum/unit_test/amas_vent_minding/Run()
-	// Rooms count as sealed at once here; amas_seal_settle tests the wait
-	SSamas.seal_settle_time = 0
 	var/obj/machinery/atmospherics/components/unary/vent_pump/vent
 	var/turf/open/floor/spot
 	for(var/obj/machinery/atmospherics/components/unary/vent_pump/found as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/atmospherics/components/unary/vent_pump))
@@ -359,14 +356,8 @@
 	while(length(SSair.rebuild_queue) || length(SSair.expansion_queue))
 		SSair.process_rebuilds()
 	SSamas.cleanup_zones[spot] = 0
-	SSamas.cleanup_zone_times[spot] = world.time
 	SSamas.cleanup_scan = null
 	TEST_ASSERT_EQUAL(amas_air_supply_target(), ONE_ATMOSPHERE, "The air supply would go up with air pipes still broken.")
-	// Long after the blast, the supply goes back up even with a pipe missing
-	SSamas.cleanup_zone_times[spot] = world.time - AMAS_DISTRO_HOLD_TIME - 1
-	SSamas.cleanup_scan = null
-	TEST_ASSERT_EQUAL(amas_air_supply_target(), AMAS_DISTRO_PRESSURE, "The air supply was held down long after the blast.")
-	SSamas.cleanup_zone_times[spot] = world.time
 	var/datum/amas_brain/atmospherics/atmos = amas_test_responder(get_step(spot, SOUTH), /datum/job/atmospheric_technician, /datum/amas_brain/atmospherics)
 	allocated += atmos.body
 	var/datum/amas_task/fix_blast_pipes/fix = new(atmos)
@@ -392,7 +383,6 @@
 	SSamas.cleanup_scan = null
 	TEST_ASSERT_EQUAL(amas_air_supply_target(), AMAS_DISTRO_PRESSURE, "The air supply stayed down with the air pipes laid again.")
 	SSamas.cleanup_zones -= spot
-	SSamas.cleanup_zone_times -= spot
 	SSamas.cleanup_scan = null
 	SSamas.blast_pipes -= spot
 
@@ -401,8 +391,6 @@
 	priority = TEST_LONGER
 
 /datum/unit_test/amas_room_canister/Run()
-	// Rooms count as sealed at once here; amas_seal_settle tests the wait
-	SSamas.seal_settle_time = 0
 	var/turf/open/floor/middle = amas_test_hallway_patch()
 	if(isnull(middle))
 		TEST_NOTICE(src, "No clear station hallway on this map.")
@@ -412,40 +400,36 @@
 	var/turf/home = get_step(middle, WEST)
 	var/obj/machinery/portable_atmospherics/canister/air/canister = allocate(/obj/machinery/portable_atmospherics/canister/air, home)
 	TEST_ASSERT(amas_spare_air_canister(canister), "A full station air canister was not counted as spare.")
-	// Air with carbon dioxide in place of nitrogen is not air (Codex's review of snapshot 142)
-	var/obj/machinery/portable_atmospherics/canister/air/bad = allocate(/obj/machinery/portable_atmospherics/canister/air, get_step(home, NORTH))
-	var/datum/gas_mixture/bad_air = bad.return_air()
-	var/bad_moles = bad_air.total_moles()
-	bad_air.assert_gases(/datum/gas/oxygen, /datum/gas/nitrogen, /datum/gas/carbon_dioxide)
-	bad_air.moles[/datum/gas/oxygen] = bad_moles * 0.21
-	bad_air.moles[/datum/gas/nitrogen] = 0
-	bad_air.moles[/datum/gas/carbon_dioxide] = bad_moles * 0.79
-	TEST_ASSERT(!amas_spare_air_canister(bad), "A canister of oxygen and carbon dioxide was taken for air.")
 	var/datum/amas_brain/atmospherics/atmos = amas_test_responder(get_step(home, SOUTH), /datum/job/atmospheric_technician, /datum/amas_brain/atmospherics)
 	allocated += atmos.body
 	var/datum/amas_task/refill_room/refill = new(atmos)
-	SSamas.room_canisters[canister] = list(room, home, FALSE, ONE_ATMOSPHERE, null)
+	// Fetch
+	refill.step = "fetch"
+	refill.canister = canister
+	refill.room = room
+	refill.target = canister
+	SSamas.room_canisters[canister] = list(room, home, FALSE)
+	refill.step = "open"
 	atmos.body.start_pulling(canister)
-	// The hallway has normal air, so the canister is no longer wanted: it goes back unopened
-	TEST_ASSERT(!amas_refill_still_wanted(canister), "A canister was still wanted for a room with normal air.")
-	TEST_ASSERT(refill.pick_target(), "Atmos did not plan what to do with the canister it pulls.")
-	TEST_ASSERT_EQUAL(refill.step, "return", "Atmos did not plan to take the unneeded canister back.")
-	TEST_ASSERT(!canister.valve_open, "The unneeded canister was opened.")
-	refill.do_job(atmos.body)
-	TEST_ASSERT_EQUAL(get_turf(canister), home, "The canister did not go back where it came from.")
-	TEST_ASSERT(!SSamas.room_canisters[canister], "The canister is still marked as out.")
-	// An open canister in a full room gets closed and taken back
-	SSamas.room_canisters[canister] = list(room, home, FALSE, ONE_ATMOSPHERE, null)
+	TEST_ASSERT(refill.pick_target(), "Atmos did not take its canister on to the room.")
+	TEST_ASSERT_EQUAL(refill.step, "open", "Atmos did not plan to open the canister it pulls.")
 	var/turf/open/floor/spot = get_step(middle, EAST)
-	canister.forceMove(spot)
-	amas_open_air_source(canister, atmos.body)
+	refill.target = spot
+	refill.do_job(atmos.body)
+	TEST_ASSERT_EQUAL(get_turf(canister), spot, "The canister was not set down in the room.")
+	TEST_ASSERT(canister.valve_open, "The canister was not opened.")
+	// The hallway has normal air, so the canister has done its job at once
 	TEST_ASSERT(refill.pick_target(), "Atmos did not come back for the canister in a full room.")
 	TEST_ASSERT_EQUAL(refill.step, "close", "Atmos did not plan to close the canister.")
 	refill.do_job(atmos.body)
 	TEST_ASSERT(!canister.valve_open, "The canister was left open.")
 	TEST_ASSERT_EQUAL(atmos.body.pulling, canister, "Atmos is not taking the canister back.")
+	TEST_ASSERT(refill.pick_target(), "Atmos did not plan the way back.")
+	TEST_ASSERT_EQUAL(refill.step, "return", "Atmos did not plan to put the canister back.")
+	refill.do_job(atmos.body)
+	TEST_ASSERT_EQUAL(get_turf(canister), home, "The canister did not go back where it came from.")
+	TEST_ASSERT(!SSamas.room_canisters[canister], "The canister is still marked as out.")
 	qdel(refill)
-	SSamas.room_canisters -= canister
 
 /// When the station loses a gas miner, atmos takes the gas miner beacon out of its crate and heads for where the miner stood
 /datum/unit_test/amas_gas_miner_beacon
@@ -486,8 +470,6 @@
 	priority = TEST_LONGER
 
 /datum/unit_test/amas_fill_air_pump/Run()
-	// Rooms count as sealed at once here; amas_seal_settle tests the wait
-	SSamas.seal_settle_time = 0
 	var/turf/open/floor/middle = amas_test_hallway_patch()
 	if(isnull(middle))
 		TEST_NOTICE(src, "No clear station hallway on this map.")
@@ -536,71 +518,3 @@
 	amas_close_air_source(pump, atmos.body)
 	TEST_ASSERT(!pump.on, "The pump was not stopped.")
 	qdel(fill)
-
-/// With no air canisters left, oxygen and nitrogen canisters mix air in a room, and cargo sells both for a request
-/datum/unit_test/amas_gas_canisters
-
-/datum/unit_test/amas_gas_canisters/Run()
-	var/datum/supply_pack/oxygen_pack = amas_canister_pack(/datum/gas/oxygen)
-	var/datum/supply_pack/nitrogen_pack = amas_canister_pack(/datum/gas/nitrogen)
-	TEST_ASSERT_NOTNULL(oxygen_pack, "Cargo has no oxygen canister to request.")
-	TEST_ASSERT_NOTNULL(nitrogen_pack, "Cargo has no nitrogen canister to request.")
-	var/turf/open/floor/middle = amas_test_hallway_patch()
-	if(isnull(middle))
-		TEST_NOTICE(src, "No clear station hallway on this map.")
-		return
-	var/obj/machinery/portable_atmospherics/canister/oxygen/oxygen = allocate(/obj/machinery/portable_atmospherics/canister/oxygen, middle)
-	TEST_ASSERT(amas_spare_gas_canister(oxygen, /datum/gas/oxygen), "A full oxygen canister was not counted as spare oxygen.")
-	TEST_ASSERT(!amas_spare_gas_canister(oxygen, /datum/gas/nitrogen), "An oxygen canister was counted as nitrogen.")
-	TEST_ASSERT(!amas_spare_air_canister(oxygen), "An oxygen canister was counted as air.")
-	amas_open_air_source(oxygen, null, 30)
-	TEST_ASSERT(oxygen.valve_open && oxygen.release_pressure == 30, "The oxygen canister did not open to the pressure asked for.")
-	amas_close_air_source(oxygen, null)
-	TEST_ASSERT(!oxygen.valve_open, "The oxygen canister was not closed.")
-
-/// A pump is only run at full while it plainly feeds the supply from a full tank; a supply pump cut off by a blast is never taken for one
-/datum/unit_test/amas_air_pump_roles
-
-/datum/unit_test/amas_air_pump_roles/Run()
-	var/obj/machinery/atmospherics/components/binary/pump/pump = allocate(/obj/machinery/atmospherics/components/binary/pump, run_loc_floor_bottom_left)
-	SSair.add_to_rebuild_queue(pump)
-	while(length(SSair.rebuild_queue) || length(SSair.expansion_queue))
-		SSair.process_rebuilds()
-	// Unknown: left alone
-	TEST_ASSERT_NULL(amas_air_supply_target(pump), "A pump of unknown use was given a pressure.")
-	// A supply pump whose vents a blast cut off is still the supply
-	SSamas.air_pump_roles[pump] = AMAS_PUMP_SUPPLY
-	TEST_ASSERT(!amas_pump_feeds_vents(pump), "The test pump has vents.")
-	var/wanted = amas_air_supply_target(pump)
-	TEST_ASSERT(wanted != MAX_OUTPUT_PRESSURE, "A supply pump with its vents cut off was set to full.")
-	// Its outlet severed at the pump: turned down. The outlet pipe net still lists the pump, so put it back after,
-	// or the pump can't leave that pipe net when it is deleted.
-	var/datum/pipeline/outlet = pump.parents[2]
-	pump.parents[2] = null
-	TEST_ASSERT_EQUAL(amas_air_supply_target(pump), ONE_ATMOSPHERE, "A supply pump with its outlet cut was not turned down.")
-	pump.parents[2] = outlet
-	SSair.add_to_rebuild_queue(pump)
-	while(length(SSair.rebuild_queue) || length(SSair.expansion_queue))
-		SSair.process_rebuilds()
-	// A tank feed whose tank is not full any more: left alone
-	SSamas.air_pump_roles[pump] = AMAS_PUMP_FEED
-	TEST_ASSERT_NULL(amas_air_supply_target(pump), "A tank feed with no full tank behind it was given a pressure.")
-	SSamas.air_pump_roles -= pump
-
-/// A machine with both sides on one pipe net moves both sides when that pipe net merges into another
-/datum/unit_test/amas_pipenet_both_sides
-
-/datum/unit_test/amas_pipenet_both_sides/Run()
-	var/obj/machinery/atmospherics/components/binary/pump/pump = allocate(/obj/machinery/atmospherics/components/binary/pump, run_loc_floor_bottom_left)
-	// The pump may have joined a real pipe net under the test floor. Keep those to put back, or it can't leave them on delete.
-	var/list/real_parents = pump.parents.Copy()
-	var/datum/pipeline/old_net = new
-	var/datum/pipeline/new_net = new
-	pump.parents[1] = old_net
-	pump.parents[2] = old_net
-	pump.replace_pipenet(old_net, new_net)
-	TEST_ASSERT_EQUAL(pump.parents[1], new_net, "The pump's intake did not move to the new pipe net.")
-	TEST_ASSERT_EQUAL(pump.parents[2], new_net, "The pump's outlet kept the old pipe net.")
-	pump.parents = real_parents
-	qdel(old_net)
-	qdel(new_net)

@@ -191,3 +191,44 @@
 	SSamas.shards_ordered = 0
 	GLOB.main_supermatter_engine = old_engine
 	SSamas.engine_spot = old_spot
+
+/// A hole in the middle of a crater waits until the plating reaches it, unless the worker can fly (Aeri's Dec 31 delam)
+/datum/unit_test/amas_hull_frontier
+
+/datum/unit_test/amas_hull_frontier/Run()
+	var/turf/middle = locate(run_loc_floor_bottom_left.x + 1, run_loc_floor_bottom_left.y + 1, run_loc_floor_bottom_left.z)
+	var/list/spots = list(middle) + get_adjacent_open_turfs(middle)
+	var/list/old_types = list()
+	for(var/turf/spot as anything in spots)
+		old_types[spot] = spot.type
+		spot.ChangeTurf(/turf/open/space)
+	TEST_ASSERT(!amas_hull_workable_from(middle, null), "A hole with open space on every side counted as workable on foot.")
+	var/turf/edge = get_step(middle, NORTH)
+	edge.ChangeTurf(/turf/open/floor/plating)
+	TEST_ASSERT(amas_hull_workable_from(middle, null), "A hole beside plating did not count as workable.")
+	for(var/turf/spot as anything in old_types)
+		spot.ChangeTurf(old_types[spot])
+
+/// A lost SMES comes back as a colony stationary battery when the station has an RCF, wired to a new terminal (Aeri, Jan 1)
+/datum/unit_test/amas_rebuild_colony_battery
+
+/datum/unit_test/amas_rebuild_colony_battery/Run()
+	var/turf/spot = locate(run_loc_floor_bottom_left.x + 1, run_loc_floor_bottom_left.y + 1, run_loc_floor_bottom_left.z)
+	allocate(/obj/machinery/rnd/production/colony_lathe, get_step(run_loc_floor_top_right, SOUTH))
+	var/datum/amas_lost_machine/record = new(null, "board") // AMAS_LOST_BOARD, defined after the tests compile
+	record.spot = spot
+	record.machine_type = /obj/machinery/power/smes
+	record.dir = SOUTH
+	record.name = "power storage unit"
+	record.terminal_dir = NORTH
+	TEST_ASSERT(record.colony_battery(), "A lost SMES did not go back as colony gear with an RCF on the station.")
+	TEST_ASSERT_EQUAL(record.kit_type(), /obj/item/flatpacked_machine/station_battery, "The SMES's kit is not the flat-packed stationary battery.")
+	TEST_ASSERT(record.printable(), "The flat-packed battery did not count as printable.")
+	var/obj/machinery/power/smes/battery_pack/built = record.build(null, null)
+	TEST_ASSERT(istype(built), "The rebuild did not make a stationary battery: [built ? built.type : "nothing"].")
+	TEST_ASSERT_NOTNULL(built.terminal, "The stationary battery came back without a terminal.")
+	TEST_ASSERT(!(built.machine_stat & BROKEN), "The stationary battery came back broken.")
+	TEST_ASSERT(!record.lost(), "The stationary battery still counts as a lost SMES.")
+	var/obj/machinery/power/terminal/terminal = built.terminal
+	qdel(built)
+	qdel(terminal)

@@ -1,4 +1,4 @@
-/// The automaton paramedic wears a medical MODsuit built into its frame: folded, powered, kit inside, and nobody can take it
+/// The automaton paramedic wears a medical MODsuit built into its frame: sealed, powered, kit inside, and nobody can take it
 /datum/unit_test/amas_built_in_suit_paramedic
 
 /datum/unit_test/amas_built_in_suit_paramedic/Run()
@@ -7,8 +7,7 @@
 	var/obj/item/mod/control/suit = body.back
 	TEST_ASSERT(istype(suit, /obj/item/mod/control/pre_equipped/medical), "The paramedic automaton wears [body.back || "nothing"] on its back, not its medical suit.")
 	TEST_ASSERT(amas_is_built_in_suit(suit), "The paramedic's suit is not marked as built in.")
-	TEST_ASSERT(!suit.active && !amas_suit_parts_out(suit), "The paramedic's built-in suit was not folded at the start of its shift.")
-	TEST_ASSERT_NOTNULL(body.shoes, "The paramedic lost its shoes to its folded suit.")
+	TEST_ASSERT(suit.active, "The paramedic's built-in suit is not running.")
 	TEST_ASSERT(istype(suit.core, /obj/item/mod/core/infinite/amas_frame), "The paramedic's suit runs off [suit.core || "nothing"], not the automaton's own power.")
 	TEST_ASSERT_NOTNULL(locate(/obj/item/defibrillator) in body.get_all_contents(), "The paramedic lost its defibrillator to the suit.")
 	TEST_ASSERT_NOTNULL(locate(/obj/item/sensor_device) in body.get_all_contents(), "The paramedic lost its crew monitor to the suit.")
@@ -42,14 +41,13 @@
 	TEST_ASSERT_EQUAL(length(amas_heat_pump_frames(body)), 3, "The atmos tech does not start with three heat pumps.")
 	var/datum/amas_brain/atmospherics/automaton/worker = tech
 	var/obj/item/mod/control/suit = body.back
-	worker.suit_safe_since = world.time - 11 SECONDS
+	worker.safe_since = world.time - 11 SECONDS
 	worker.check_atmos_suit()
 	if(suit.check_retracted())
 		TEST_ASSERT(!suit.active, "A retracted atmos suit remained active.")
 		var/datum/amas_task/fight_fire/fire = new(worker)
 		worker.current_task = fire
 		worker.check_atmos_suit()
-		sleep(2 SECONDS)
 		TEST_ASSERT(suit.active && !suit.check_retracted(), "The suit failed to seal for a fire.")
 		worker.current_task = null
 		qdel(fire)
@@ -64,11 +62,6 @@
 
 /datum/unit_test/amas_atmos_fights_fire/Run()
 	var/datum/amas_brain/atmospherics/tech = amas_test_responder(run_loc_floor_bottom_left, /datum/job/atmospheric_technician, /datum/amas_brain/atmospherics/automaton)
-	// The mister works only with the suit on, which the first spray asks for
-	TEST_ASSERT(!tech.spray_at(locate(run_loc_floor_bottom_left.x + 2, run_loc_floor_bottom_left.y + 2, run_loc_floor_bottom_left.z)), "The firefighter sprayed its mister with its suit folded.")
-	sleep(2 SECONDS)
-	var/mob/living/carbon/human/firefighter = tech.body
-	TEST_ASSERT(amas_suit_fully_out(firefighter.back), "The firefighter did not put its suit on to use its mister.")
 	var/turf/open/fire_spot = locate(run_loc_floor_bottom_left.x + 2, run_loc_floor_bottom_left.y + 2, run_loc_floor_bottom_left.z)
 	var/obj/effect/hotspot/fire = allocate(/obj/effect/hotspot, fire_spot)
 	var/datum/amas_task/fight_fire/task = new(tech)

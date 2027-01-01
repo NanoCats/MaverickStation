@@ -9,9 +9,7 @@
  * - Its usual blows choke. Someone who doesn't breathe, like a synth, gets its other blow instead.
  * - Once they are down it drags them out through a window into space, where it can take them.
  * - Badly hurt, it drops what it is doing and flies off away from the station, out of sight, until it has healed.
- *   Once it is out in space with nobody in sight it holds still and heals there. A route that keeps bringing it back
- *   to the same tiles, or a spot where it is not healing, gets dropped for another (snapshot 145: it flew in and out
- *   of space on a loop). With no way out to space, it fights whoever is closest instead of waiting to die.
+ *   With no way out to space, it fights whoever is closest instead of waiting to die.
  */
 /mob/living/basic/voidwalker/wild
 	ai_controller = /datum/ai_controller/basic_controller/wild_monster/voidwalker
@@ -35,15 +33,6 @@
 	var/turf/retreat_goal
 	/// Whether this retreat was already written to the log, where it went or that it had nowhere to go
 	var/retreat_logged = FALSE
-	/// The last few tiles we stood on while retreating, oldest first, to catch a route that goes round in circles
-	var/list/turf/retreat_trail = list()
-	/// Hideouts whose route went round in circles this retreat, so we do not pick them again
-	var/list/turf/bad_hideouts = list()
-	/// The quiet spot in space where we hold still to heal, or null
-	var/turf/heal_spot
-	/// Our health when we last saw it go up while holding still, and when that was
-	var/heal_check_health = 0
-	var/heal_check_time = 0
 
 /datum/ai_controller/basic_controller/wild_monster/voidwalker/think()
 	var/mob/living/basic/voidwalker/walker = pawn
@@ -54,7 +43,9 @@
 		retreating = TRUE
 	if(retreating)
 		if(walker.health >= walker.maxHealth * AMAS_VOIDWALKER_HEALED_HEALTH)
-			end_retreat()
+			retreating = FALSE
+			retreat_goal = null
+			retreat_logged = FALSE
 		else
 			drop_prey()
 			step_delay = AMAS_VOIDWALKER_FLEE_STEP
@@ -197,48 +188,14 @@
 	var/turf/exit = space_near(here, AMAS_VOIDWALKER_HUNT_RANGE)
 	return exit && go_to(exit)
 
-/// Healed: forget everything about this retreat
-/datum/ai_controller/basic_controller/wild_monster/voidwalker/proc/end_retreat()
-	retreating = FALSE
-	retreat_goal = null
-	retreat_logged = FALSE
-	retreat_trail.Cut()
-	bad_hideouts.Cut()
-	heal_spot = null
-
 /**
  * Gets away to heal: out into space, then off into the dark well away from the station and from where the fight was,
- * instead of waiting just outside the window it left through. Once nobody can see it, it holds still where it is and
- * heals. Returns FALSE when there is no way out to space from here.
+ * instead of waiting just outside the window it left through.
+ * Returns FALSE when there is no way out to space from here.
  */
 /datum/ai_controller/basic_controller/wild_monster/voidwalker/proc/escape()
-	var/mob/living/basic/voidwalker/walker = pawn
 	var/turf/here = get_turf(pawn)
-	// Holding still to heal: stay put while the healing goes on and nobody turns up
-	if(heal_spot)
-		if(here == heal_spot && safe_to_heal(here) && healing_progress(walker))
-			stop_walking()
-			return TRUE
-		log_game("Wild voidwalker [key_name(pawn)] left its healing spot at [AREACOORD(heal_spot)][here == heal_spot && safe_to_heal(here) ? ", where it was not healing" : ""].")
-		heal_spot = null
-		retreat_goal = null
-	if(safe_to_heal(here) && (here == retreat_goal || clear_of_station(here)))
-		hold_to_heal(here, walker)
-		return TRUE
-	if(note_retreat_step(here))
-		// Round in circles: give up on this hideout. In space we are out of reach already, so hold still here.
-		if(retreat_goal)
-			bad_hideouts |= retreat_goal
-		log_game("Wild voidwalker [key_name(pawn)] gave up a retreat route that went round in circles at [AREACOORD(here)].")
-		retreat_goal = null
-		retreat_trail.Cut()
-		if(is_space(here))
-			hold_to_heal(here, walker)
-			return TRUE
 	if(!is_space(here))
-		// Mid route through a window or over a catwalk: keep going to the hideout instead of starting over from here
-		if(retreat_goal && go_to(retreat_goal, max_dist = AMAS_VOIDWALKER_HIDE_RANGE))
-			return TRUE
 		retreat_goal = null
 		return head_to_space()
 	if(isnull(retreat_goal))
@@ -253,50 +210,6 @@
 	// Out in space we are out of reach already, with a hiding spot or not
 	return TRUE
 
-/// Stops here to heal, and starts watching whether the healing goes anywhere
-/datum/ai_controller/basic_controller/wild_monster/voidwalker/proc/hold_to_heal(turf/here, mob/living/basic/voidwalker/walker)
-	stop_walking()
-	heal_spot = here
-	heal_check_health = walker.health
-	heal_check_time = world.time
-	retreat_trail.Cut()
-	log_game("Wild voidwalker [key_name(pawn)] is holding still to heal at [AREACOORD(here)].")
-
-/// Whether nobody on their feet can see this spot
-/datum/ai_controller/basic_controller/wild_monster/voidwalker/proc/safe_to_heal(turf/spot)
-	return is_space(spot) && isnull(closest_threat())
-
-/// Whether our health went up lately. Being shot through a window stops the healing, and then we should move.
-/datum/ai_controller/basic_controller/wild_monster/voidwalker/proc/healing_progress(mob/living/basic/voidwalker/walker)
-	if(walker.health > heal_check_health)
-		heal_check_health = walker.health
-		heal_check_time = world.time
-		return TRUE
-	heal_check_health = min(heal_check_health, walker.health)
-	return world.time - heal_check_time < AMAS_VOIDWALKER_HEAL_STALL
-
-/// Whether nothing but space lies a few tiles all round, to keep a healing spot off the hull
-/datum/ai_controller/basic_controller/wild_monster/voidwalker/proc/clear_of_station(turf/from)
-	for(var/turf/near as anything in RANGE_TURFS(AMAS_VOIDWALKER_HEAL_CLEARANCE, from))
-		if(!isspaceturf(near))
-			return FALSE
-	return TRUE
-
-/**
- * Notes a tile we stood on while retreating. Returns TRUE when the route keeps bringing us back to the same tiles.
- */
-/datum/ai_controller/basic_controller/wild_monster/voidwalker/proc/note_retreat_step(turf/here)
-	if(length(retreat_trail) && retreat_trail[length(retreat_trail)] == here)
-		return FALSE // Still on the same tile, between steps
-	retreat_trail += here
-	if(length(retreat_trail) > AMAS_VOIDWALKER_TRAIL_LENGTH)
-		retreat_trail.Cut(1, 2)
-	var/visits = 0
-	for(var/turf/seen as anything in retreat_trail)
-		if(seen == here)
-			visits++
-	return visits >= AMAS_VOIDWALKER_LOOP_VISITS
-
 /// The closest person on their feet who can see us, for a cornered voidwalker to fight
 /datum/ai_controller/basic_controller/wild_monster/voidwalker/proc/closest_threat()
 	var/mob/living/carbon/human/closest
@@ -309,7 +222,7 @@
 
 /// Somewhere in space far enough from where we started fleeing, with nothing but space for a few tiles all round
 /datum/ai_controller/basic_controller/wild_monster/voidwalker/proc/is_hideout(turf/fled_from, clearance, turf/spot)
-	if(!is_space(spot) || get_dist(fled_from, spot) < AMAS_VOIDWALKER_HIDE_DIST || (spot in bad_hideouts))
+	if(!is_space(spot) || get_dist(fled_from, spot) < AMAS_VOIDWALKER_HIDE_DIST)
 		return FALSE
 	for(var/turf/near as anything in RANGE_TURFS(clearance, spot))
 		if(!isspaceturf(near))

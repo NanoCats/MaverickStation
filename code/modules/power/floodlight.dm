@@ -290,7 +290,7 @@
 		var/obj/structure/floodlight_frame/floodlight_frame = new(loc)
 		floodlight_frame.state = FLOODLIGHT_NEEDS_LIGHTS
 
-		var/obj/item/light/tube/light_tube = new_floodlight_tube(loc) // MAVERICK EDIT - Hand back an LED tube as an LED tube
+		var/obj/item/light/tube/light_tube = new(loc)
 		user.put_in_active_hand(light_tube)
 
 		qdel(src)
@@ -321,7 +321,7 @@
 
 	var/obj/structure/floodlight_frame/floodlight_frame = new(loc)
 	floodlight_frame.state = FLOODLIGHT_NEEDS_LIGHTS
-	var/obj/item/light/tube/our_light = new_floodlight_tube(loc) // MAVERICK EDIT - A broken LED tube stays an LED tube
+	var/obj/item/light/tube/our_light = new(loc)
 	our_light.shatter()
 
 	qdel(src)

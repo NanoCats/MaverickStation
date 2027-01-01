@@ -300,15 +300,7 @@
 	TEST_ASSERT_EQUAL(first.icon_state, "spread[coating.spread_frame]", "First gun missed spread")
 	TEST_ASSERT_EQUAL(second.icon, clean_source.icon, "Coated a gun picked up later")
 	TEST_ASSERT_EQUAL(second.icon_state, clean_source.icon_state, "Changed clean gun state")
-	TEST_ASSERT(gun.get_filter("liquid_latex"), "The held gun's own sprite was not coated")
-	TEST_ASSERT(control.get_filter("liquid_latex"), "The worn MOD control's own sprite was not coated")
-	TEST_ASSERT_NULL(clean.get_filter("liquid_latex"), "Coated the sprite of a gun picked up later")
-	target.dropItemToGround(gun, TRUE)
-	TEST_ASSERT_NULL(gun.get_filter("liquid_latex"), "A dropped gun kept the coating")
-	target.put_in_hand(gun, 1)
-	TEST_ASSERT(gun.get_filter("liquid_latex"), "The exposed gun lost its coating when picked back up")
 	SEND_SIGNAL(target, COMSIG_OOC_ESCAPE)
-	TEST_ASSERT_NULL(gun.get_filter("liquid_latex"), "Safe Word left the gun coated")
 
 /datum/unit_test/liquid_latex_sprites/Run()
 	var/mob/living/carbon/human/consistent/target = allocate(/mob/living/carbon/human/consistent)
@@ -528,22 +520,3 @@
 	TEST_ASSERT(target.equip_to_slot_if_possible(bag, ITEM_SLOT_OCLOTHING, bypass_equip_delay_self = TRUE), "Could not put on the sleeping bag")
 	TEST_ASSERT_NULL(coating.coated[SHOES_LAYER], "Coated shoes showed through the sleeping bag")
 	SEND_SIGNAL(target, COMSIG_OOC_ESCAPE)
-
-/// An accent that hooks treat_message after the gag set in must not add to the gagged line.
-/datum/unit_test/liquid_latex_accent/Run()
-	var/mob/living/carbon/human/consistent/target = allocate(/mob/living/carbon/human/consistent)
-	var/datum/component/rubberization/coating = target.AddComponent(/datum/component/rubberization)
-	coating.update_coverage(6)
-	RegisterSignal(target, COMSIG_LIVING_TREAT_MESSAGE, PROC_REF(add_accent))
-	var/list/speech = list("test phrase", null, list(), TRUE, null, FALSE, null, FALSE, 7, null, list())
-	SEND_SIGNAL(target, COMSIG_MOB_SAY, speech)
-	var/list/treated = target.treat_message(speech[SPEECH_MESSAGE])
-	TEST_ASSERT_EQUAL(treated["message"], speech[SPEECH_MESSAGE], "An accent added to the gagged line")
-	treated = target.treat_message("typed announcement")
-	TEST_ASSERT_EQUAL(treated["message"], "Sooo, typed announcement", "Text that was not spoken got gagged")
-	UnregisterSignal(target, COMSIG_LIVING_TREAT_MESSAGE)
-	SEND_SIGNAL(target, COMSIG_OOC_ESCAPE)
-
-/datum/unit_test/liquid_latex_accent/proc/add_accent(mob/living/speaker, list/message_data)
-	SIGNAL_HANDLER
-	message_data[TREAT_MESSAGE_ARG] = "Sooo, [message_data[TREAT_MESSAGE_ARG]]"

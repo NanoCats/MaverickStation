@@ -347,18 +347,13 @@
 				best_dist = dist
 	return best
 
-/**
- * Whether a crate can be pushed onto the drop square from the beacon. Only what stands on the edge facing the beacon is
- * in the way: a windoor or window on any other edge leaves the square open to the crate. Snapshot 147: Meta's
- * engineering drop square has a window along its south edge, the square read as blocked, and crates went to the
- * tech storage door instead.
- */
+/// A directional windoor on the far edge of the square leaves the receiving side open.
 /proc/mule_custom_drop_clear(turf/drop, obj/machinery/navbeacon/beacon)
 	if(!drop || (locate(/obj/structure/closet) in drop))
 		return FALSE
 	var/list/borders = list()
-	for(var/atom/movable/border in drop)
-		if((border.flags_1 & ON_BORDER_1) && border.dir != get_dir(drop, beacon))
+	for(var/obj/machinery/door/window/border in drop)
+		if(border.dir != get_dir(drop, beacon))
 			borders += border
 	return !drop.is_blocked_turf(exclude_mobs = TRUE, ignore_atoms = borders)
 

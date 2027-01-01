@@ -132,7 +132,7 @@
 		SSamas.dispatch_radio(body, brain.amas_line("threat_radio", amas_callout_fill(callout, get_area_name(crime_turf, TRUE)), callout), channel)
 		SSamas.threat_called_in(callout, crime_turf)
 	else
-		SSamas.dispatch_radio(body, "[channel ? "" : "Security! "][crime] at [amas_spoken_place(crime_turf)]. Suspect: [suspect].", channel)
+		SSamas.dispatch_radio(body, "[channel ? "" : "Security! "][crime] at [get_area_name(crime_turf, TRUE)]. Suspect: [suspect].", channel)
 	brain.log_activity("Reported [offender_name] for [LOWER_TEXT(crime)].")
 	qdel(src)
 

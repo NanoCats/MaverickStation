@@ -763,14 +763,7 @@
 	on_item_left(item, newloc)
 	if(world.time - last_hit_at > 1 SECONDS || !isturf(newloc) || iscyborg(body))
 		return
-	// An item deleted as it leaves us (a changeling putting its arm blade away) has no weakref to keep. A null key here
-	// made knocked_loose_item() call resolve() on null and broke the think loop (snapshot 145).
-	if(QDELETED(item))
-		return
-	var/datum/weakref/item_ref = WEAKREF(item)
-	if(isnull(item_ref))
-		return
-	knocked_loose[item_ref] = world.time + AMAS_KNOCKED_LOOSE_MEMORY
+	knocked_loose[WEAKREF(item)] = world.time + AMAS_KNOCKED_LOOSE_MEMORY
 	log_activity("Had [item] knocked out of my hands.")
 
 /// Something left our body, by any means: dropped, knocked loose, stripped or put away
@@ -781,7 +774,7 @@
 /datum/amas_brain/proc/knocked_loose_item()
 	var/obj/item/closest
 	for(var/datum/weakref/item_ref as anything in knocked_loose)
-		var/obj/item/item = item_ref?.resolve()
+		var/obj/item/item = item_ref.resolve()
 		if(QDELETED(item) || world.time > knocked_loose[item_ref] || !isturf(item.loc) || item.z != body.z || get_dist(body, item) > AMAS_KNOCKED_LOOSE_RANGE)
 			knocked_loose -= item_ref
 			continue
@@ -845,38 +838,3 @@
 	stop_moving()
 	GLOB.move_manager.move_away(body, creature, AMAS_CULL_KEEP_AWAY + 2, max(body.cached_multiplicative_slowdown, 1), 1 SECONDS)
 	return TRUE
-
-/**
- * An officer with a gun that can fire keeps using it up close: a step back from whoever is on them, then the shot, or a
- * shot from where they stand when there is no room. Boss Rush 145: officers swung their flashlights at a target next to
- * them instead of backing off to shoot. When an officer does swing, the activity log says why.
- */
-/datum/amas_brain/security/fight_back_at(mob/living/threat)
-	if(iscyborg(body) || amas_is_swarm_pest(threat))
-		return ..()
-	var/lethal = lethal_against(threat)
-	var/obj/item/gun/gun = get_gun(lethal)
-	if(!gun?.can_shoot())
-		note_melee_fallback(threat, isnull(gun) ? "no gun to hand" : "[gun] is empty")
-		return ..()
-	var/gun_hand = body.get_held_index_of_item(gun)
-	if(gun_hand && body.active_hand_index != gun_hand)
-		body.swap_hand(gun_hand)
-	if(get_dist(body, threat) <= 1 && back_away_from(threat))
-		note_melee_fallback(threat, null)
-		return TRUE
-	note_melee_fallback(threat, null)
-	return shoot_at(threat, lethal)
-
-/// Logs why an officer is hitting someone up close instead of shooting, once each time the reason changes
-/datum/amas_brain/security/proc/note_melee_fallback(mob/living/threat, reason)
-	if(reason == last_melee_reason)
-		return
-	last_melee_reason = reason
-	if(reason)
-		var/obj/item/weapon = fight_back_weapon(take = FALSE)
-		log_activity("Fighting [threat] up close with [weapon || "my fists"]: [reason].")
-
-/datum/amas_brain/security
-	/// Why we last fell back to hitting someone instead of shooting, so the log says it once
-	var/last_melee_reason

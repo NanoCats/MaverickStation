@@ -56,8 +56,8 @@
 		var/datum/alert_banner/banner = alert_banners[id]
 		if(!banner.music)
 			continue
-		var/rank = banner.get_priority()
-		if(isnull(best) || rank > best.get_priority() || (rank == best.get_priority() && banner.raised_at > best.raised_at))
+		var/rank = alert_banner_kind_rank(banner.kind)
+		if(isnull(best) || rank > alert_banner_kind_rank(best.kind) || (rank == alert_banner_kind_rank(best.kind) && banner.raised_at > best.raised_at))
 			best = banner
 	alert_music.play(best?.music)
 

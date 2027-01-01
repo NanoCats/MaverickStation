@@ -55,7 +55,7 @@
 		var/datum/amas_task/investigate_anomaly/answer = new(src)
 		answer.target = rune
 		give_task(answer)
-		SSamas.dispatch_radio(body, "On my way to the anomaly in [amas_spoken_place(rune)].", RADIO_CHANNEL_SECURITY)
+		SSamas.dispatch_radio(body, "On my way to the anomaly in [get_area_name(rune, TRUE)].", RADIO_CHANNEL_SECURITY)
 		log_activity("Answering the anomaly alert in [get_area_name(rune, TRUE)].")
 		return
 

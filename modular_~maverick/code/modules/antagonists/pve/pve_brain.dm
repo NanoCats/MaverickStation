@@ -362,11 +362,7 @@ GLOBAL_LIST_EMPTY(amas_pve_brains)
 		return TRUE
 	return world.time - last_seen_at < AMAS_PVE_LOSE_TRACK_TIME
 
-/**
- * Shoots when we have a clear shot. Close by, we stand and shoot. Further off we keep closing in as we shoot, so a foe
- * who runs does not get away while we stand still: the lone operative chasing the captain stopped for every shot.
- * Without a shot we walk up to them.
- */
+/// Shoots from where we stand when we have a clear shot. Otherwise we walk up to them.
 /datum/amas_task/pve_fight/act_from_range(mob/living/worker)
 	var/mob/living/foe = target
 	if(get_dist(worker, foe) <= 1)
@@ -374,10 +370,7 @@ GLOBAL_LIST_EMPTY(amas_pve_brains)
 	var/datum/amas_brain/pve/hostile = brain
 	if(!(foe in view(AMAS_WITNESS_RANGE, worker)) || !amas_clear_shot(worker, foe) || !hostile.has_ranged_attack(foe))
 		return FALSE
-	if(get_dist(worker, foe) > AMAS_PVE_STANDOFF_RANGE)
-		hostile.head_to(foe)
-	else
-		hostile.stop_moving()
+	hostile.stop_moving()
 	hostile.attack_foe(foe)
 	return TRUE
 

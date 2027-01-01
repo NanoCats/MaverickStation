@@ -40,14 +40,10 @@
 		/datum/amas_task/refill_extinguisher,
 		/datum/amas_task/fight_fire,
 		/datum/amas_task/mind_vents,
-		/datum/amas_task/set_room_alarm,
 		/datum/amas_task/fix_blast_pipes,
 		/datum/amas_task/refill_room,
-		/datum/amas_task/deploy_scrubber,
 		/datum/amas_task/fill_air_pump,
-		/datum/amas_task/request_canister,
 		/datum/amas_task/plant_gas_miner,
-		/datum/amas_task/keep_air_loop,
 		/datum/amas_task/set_up_distro,
 		/datum/amas_task/reset_fire_alarm,
 		/datum/amas_task/fix_air_alarm,
@@ -65,26 +61,72 @@
 		/datum/amas_task/refill_extinguisher,
 		/datum/amas_task/fight_fire,
 		/datum/amas_task/mind_vents,
-		/datum/amas_task/set_room_alarm,
 		/datum/amas_task/fix_blast_pipes,
 		/datum/amas_task/refill_room,
-		/datum/amas_task/deploy_scrubber,
 		/datum/amas_task/fill_air_pump,
-		/datum/amas_task/request_canister,
 		/datum/amas_task/plant_gas_miner,
-		/datum/amas_task/keep_air_loop,
 		/datum/amas_task/set_up_distro,
 		/datum/amas_task/reset_fire_alarm,
 		/datum/amas_task/fix_air_alarm,
 		/datum/amas_task/patrol,
 	)
 
-/// The atmos tech's suit follows the same rule as every built-in suit, and a fire it is putting out counts as a hazard
-/datum/amas_brain/atmospherics/automaton/suit_hazard()
-	return istype(current_task, /datum/amas_task/fight_fire) || ..()
+/// Check before each decision and after moving. Keep the frame sealed for a short
+/// interval after crossing a hazard so it does not cycle at a doorway.
+/datum/amas_brain/atmospherics/automaton
+	var/safe_since
+
+/datum/amas_brain/atmospherics/automaton/setup_body()
+	. = ..()
+	RegisterSignal(body, COMSIG_MOVABLE_MOVED, PROC_REF(check_suit_on_move))
+
+/datum/amas_brain/atmospherics/automaton/proc/check_suit_on_move()
+	SIGNAL_HANDLER
+	if(!body.client && body.stat == STABLE)
+		// Sealing and retracting the suit can wait on timed actions, which a move signal must not do
+		INVOKE_ASYNC(src, PROC_REF(check_atmos_suit))
+
+/datum/amas_brain/atmospherics/automaton/think()
+	check_atmos_suit()
+	return ..()
 
 /datum/amas_brain/atmospherics/automaton/proc/check_atmos_suit()
-	manage_built_in_suit()
+	var/mob/living/carbon/human/worker = body
+	if(!istype(worker))
+		return
+	var/obj/item/mod/control/suit = worker.back
+	if(!amas_is_built_in_suit(suit) || suit.wearer != worker || suit.activating)
+		return
+	var/area/room = get_area(worker)
+	// The air around us decides, not the room's alarm. Round 70: atmos techs kept their suits sealed all shift in rooms
+	// whose alarm stayed tripped by something across the room, like the incinerator.
+	var/danger = !room || !isturf(worker.loc) || istype(current_task, /datum/amas_task/fight_fire)
+	if(!danger)
+		for(var/turf/open/spot in RANGE_TURFS(1, worker))
+			if(!amas_spot_holds_air(spot) || (locate(/obj/effect/hotspot) in spot))
+				danger = TRUE
+				break
+			var/datum/gas_mixture/air = spot.return_air()
+			if(air.return_pressure() > HAZARD_HIGH_PRESSURE || air.temperature >= BODYTEMP_HEAT_WARNING_1 || air.moles[/datum/gas/plasma] > MINIMUM_MOLE_COUNT || air.moles[/datum/gas/tritium] > MINIMUM_MOLE_COUNT)
+				danger = TRUE
+				break
+	if(danger)
+		safe_since = null
+		if(!suit.active)
+			suit.quick_activation()
+		return
+	if(isnull(safe_since))
+		safe_since = world.time
+	if(!suit.active || world.time < safe_since + 10 SECONDS)
+		return
+	for(var/obj/item/part as anything in suit.get_parts())
+		if(part.loc == worker)
+			suit.retract(null, part, instant = TRUE)
+	if(suit.check_retracted())
+		suit.control_activation(is_on = FALSE)
+	else
+		suit.quick_activation()
+		safe_since = world.time
 
 /// Starts the shift with a few heat pumps to mount
 /datum/amas_brain/atmospherics/setup_body()
@@ -154,9 +196,6 @@
 
 /// Sprays the extinguisher at a spot, with the safety off and the nozzle on plain water
 /datum/amas_brain/atmospherics/proc/spray_at(atom/spot)
-	// The suit's mister only works with the suit on, so the suit comes out first
-	if(built_in_mister() && !want_suit())
-		return FALSE
 	if(!hold_tool(/obj/item/extinguisher))
 		return FALSE
 	var/obj/item/extinguisher/tool = locate() in body.held_items
@@ -755,7 +794,8 @@
 		return FALSE
 	var/obj/item/mod/control/suit = worker.back
 	if(istype(src, /datum/amas_brain/atmospherics) && amas_is_built_in_suit(suit) && suit.wearer == worker)
-		want_suit()
+		if(!suit.active && !suit.activating)
+			suit.quick_activation()
 		if(!suit.active || suit.activating)
 			return FALSE
 		for(var/datum/mod_part/part as anything in suit.get_part_datums())
@@ -913,7 +953,7 @@
 		if(checked.on)
 			SSamas.vents_shut -= checked
 			return FALSE
-		return amas_room_sealed_steady(get_turf(checked))
+		return amas_room_sealed(get_turf(checked))
 	return amas_vent_wasting_air(checked)
 
 /// The room's air alarm, where a vent is switched from, or the vent itself in a room with none
@@ -975,7 +1015,7 @@
 	/// Air supply pumps an AMAS unit set, to the pressure it set them to
 	var/list/obj/machinery/atmospherics/components/binary/pump/distro_pumps_set = list()
 
-/// The station's air supply pumps: those feeding a pipe net with the station's vents on it, and those feeding them from a full tank. A pump keeps the role it was first seen in.
+/// The station's air supply pumps: those feeding a pipe net with the station's vents on it, and those feeding them from a full tank
 /proc/amas_air_supply_pumps()
 	. = list()
 	var/list/obj/machinery/atmospherics/components/binary/pump/found = list()
@@ -983,45 +1023,32 @@
 		if(!is_station_level(pump.z) || !istype(get_area(pump), /area/station/engineering/atmos))
 			continue
 		found += pump
-		if(SSamas.air_pump_roles[pump])
-			continue
+		var/datum/pipeline/line = pump.parents[2]
 		// Only air goes to the vents: a pump fed from the mix or the waste line stays as it is
-		if(!isnull(pump.parents[2]) && amas_line_holds_air(pump.parents[1]) && amas_pump_feeds_vents(pump))
-			SSamas.air_pump_roles[pump] = AMAS_PUMP_SUPPLY
-	for(var/obj/machinery/atmospherics/components/binary/pump/pump as anything in found)
-		if(!SSamas.air_pump_roles[pump] && amas_pump_is_tank_feed(pump))
-			SSamas.air_pump_roles[pump] = AMAS_PUMP_FEED
-	for(var/obj/machinery/atmospherics/components/binary/pump/pump as anything in found)
-		if(SSamas.air_pump_roles[pump])
-			. += pump
+		if(isnull(line) || !amas_line_holds_air(pump.parents[1]))
+			continue
+		var/vents = 0
+		for(var/obj/machinery/atmospherics/components/unary/vent_pump/vent in line.other_atmos_machines)
+			vents++
+		if(vents >= AMAS_DISTRO_MIN_VENTS)
+			. |= pump
+	// The pumps that fill the supply pumps' intake from a tank
+	for(var/obj/machinery/atmospherics/components/binary/pump/supply as anything in .)
+		for(var/obj/machinery/atmospherics/components/binary/pump/pump as anything in found)
+			var/datum/pipeline/line = pump.parents[1]
+			if(pump.parents[2] == supply.parents[1] && line?.air.return_pressure() > AMAS_DISTRO_TANK_PRESSURE && amas_line_holds_air(line))
+				. |= pump
 
-/// Whether a pipe net holds breathable air at a useful pressure
+/// Whether a pipe net holds breathable air: enough pressure, about a fifth oxygen, and no plasma
 /proc/amas_line_holds_air(datum/pipeline/line)
 	var/datum/gas_mixture/air = line?.air
 	if(isnull(air) || air.return_pressure() < ONE_ATMOSPHERE / 2)
 		return FALSE
-	return amas_gas_breathable(air)
+	var/total = air.total_moles()
+	var/oxygen = total ? (air.moles[/datum/gas/oxygen] || 0) / total : 0
+	return oxygen >= 0.16 && oxygen <= 0.3 && !(air.moles[/datum/gas/plasma])
 
-/**
- * Whether a gas mix is clean, breathable air: about a fifth oxygen, the rest nitrogen, and next to nothing else.
- * Carbon dioxide, plasma, nitrous oxide or any other gas past a trace fails it, so AMAS never lets a bad mix into a
- * room or the vents. (Codex's review of snapshot 142.)
- */
-/proc/amas_gas_breathable(datum/gas_mixture/air)
-	var/total = air?.total_moles()
-	if(!total)
-		return FALSE
-	var/oxygen = (air.moles[/datum/gas/oxygen] || 0) / total
-	if(oxygen < 0.16 || oxygen > 0.3)
-		return FALSE
-	var/other = total - (air.moles[/datum/gas/oxygen] || 0) - (air.moles[/datum/gas/nitrogen] || 0)
-	return other <= total * AMAS_AIR_MAX_OTHER_GAS
-
-/datum/controller/subsystem/amas
-	/// What each air supply pump was found to be, the first time it was seen whole: AMAS_PUMP_SUPPLY or AMAS_PUMP_FEED
-	var/list/obj/machinery/atmospherics/components/binary/pump/air_pump_roles = list()
-
-/// Whether a pump feeds the station's vents right now: breathable air in, many vents out
+/// Whether a pump feeds the station's vents, rather than feeding that pump from a tank
 /proc/amas_pump_feeds_vents(obj/machinery/atmospherics/components/binary/pump/pump)
 	var/datum/pipeline/line = pump.parents[2]
 	var/vents = 0
@@ -1029,57 +1056,17 @@
 		vents++
 	return vents >= AMAS_DISTRO_MIN_VENTS
 
-/// Whether a pump still plainly fills an air supply pump's intake from a full tank of clean air
-/proc/amas_pump_is_tank_feed(obj/machinery/atmospherics/components/binary/pump/pump)
-	var/datum/pipeline/intake = pump.parents[1]
-	var/datum/pipeline/outlet = pump.parents[2]
-	if(isnull(intake) || isnull(outlet) || intake.air.return_pressure() <= AMAS_DISTRO_TANK_PRESSURE || !amas_gas_breathable(intake.air))
-		return FALSE
-	for(var/obj/machinery/atmospherics/components/binary/pump/supply as anything in SSamas.air_pump_roles)
-		if(SSamas.air_pump_roles[supply] == AMAS_PUMP_SUPPLY && !QDELETED(supply) && supply.parents[1] == outlet)
-			return TRUE
-	return FALSE
-
-/**
- * The pressure an air supply pump should run at now, or null to leave it alone for now.
- * A tank feed runs at full, but only while it still plainly is one: fed from a full tank of clean air into a supply
- * pump's intake. The supply runs at three atmospheres while the pipes hold, and one while a blast's broken pipes
- * wait or its own outlet is cut. A pump is never taken for a tank feed because a blast left it with few vents.
- */
+/// The pressure an air supply pump should run at now: a tank feed at full; the supply at three atmospheres while the pipes hold, one while a blast's broken pipes wait
 /proc/amas_air_supply_target(obj/machinery/atmospherics/components/binary/pump/pump)
-	var/role = pump ? SSamas.air_pump_roles[pump] : AMAS_PUMP_SUPPLY
-	if(role == AMAS_PUMP_FEED)
-		return amas_pump_is_tank_feed(pump) ? MAX_OUTPUT_PRESSURE : null
-	if(role != AMAS_PUMP_SUPPLY)
-		return null
-	if(pump && isnull(pump.parents[2]))
-		return ONE_ATMOSPHERE
-	if(amas_supply_pipes_broken())
-		return ONE_ATMOSPHERE
-	return AMAS_DISTRO_PRESSURE
-
-/**
- * Whether a recent blast left the air supply's own pipes open: a missing vent, or a missing blue supply pipe.
- * A missing scrubber or disposal pipe leaks nothing from the supply. After AMAS_DISTRO_HOLD_TIME the supply goes back
- * up even if a pipe is still missing, because one pipe nobody can reach should not hold the whole station at one
- * atmosphere; the vents in a room open to space get shut on their own.
- */
-/proc/amas_supply_pipes_broken()
-	if(!length(SSamas.cleanup_zones))
-		return FALSE
-	var/datum/amas_cleanup_scan/scan = SSamas.scan_cleanup()
-	for(var/turf/epicenter as anything in SSamas.cleanup_zones)
-		if(world.time > SSamas.cleanup_zone_times[epicenter] + AMAS_DISTRO_HOLD_TIME)
-			continue
-		var/reach = SSamas.cleanup_zones[epicenter]
+	if(pump && !amas_pump_feeds_vents(pump))
+		return MAX_OUTPUT_PRESSURE
+	if(length(SSamas.cleanup_zones))
+		var/datum/amas_cleanup_scan/scan = SSamas.scan_cleanup()
 		for(var/turf/spot as anything in scan.broken_pipes)
-			if(spot.z != epicenter.z || get_dist(spot, epicenter) > reach)
-				continue
 			for(var/list/entry as anything in amas_missing_pipes(spot))
-				var/pipe_type = entry[1]
-				if(ispath(pipe_type, /obj/machinery/atmospherics/components/unary/vent_pump) || findtext("[pipe_type]", "/supply") || (length(entry) >= 5 && entry[5] == COLOR_BLUE))
-					return TRUE
-	return FALSE
+				if(!ispath(entry[1], /obj/structure/disposalpipe))
+					return ONE_ATMOSPHERE
+	return AMAS_DISTRO_PRESSURE
 
 /datum/amas_task/set_up_distro/get_candidates()
 	return amas_air_supply_pumps()
@@ -1092,9 +1079,6 @@
 	if(!isnull(ours) && (pump.target_pressure != ours || !pump.on))
 		return FALSE
 	var/wanted = amas_air_supply_target(pump)
-	// Not sure what the pump does right now: leave it be
-	if(isnull(wanted))
-		return FALSE
 	// Left as mapped until we turn it up, and never turned down from a higher mapped setting
 	if(isnull(ours) && (wanted == ONE_ATMOSPHERE || (pump.on && pump.target_pressure >= wanted)))
 		return FALSE

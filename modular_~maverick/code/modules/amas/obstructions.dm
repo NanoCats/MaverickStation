@@ -458,7 +458,7 @@
 	if(when && world.time < when + AMAS_OBSTRUCTION_RETRY)
 		return
 	SSamas.obstruction_requests[obstruction] = world.time
-	SSamas.dispatch_radio(body, "[blocker] blocking the way at [amas_spoken_place(obstruction)]. Requesting engineering to clear it.", RADIO_CHANNEL_ENGINEERING)
+	SSamas.dispatch_radio(body, "[blocker] blocking the way at [get_area_name(obstruction, TRUE)]. Requesting engineering to clear it.", RADIO_CHANNEL_ENGINEERING)
 	log_activity("Asked engineering to clear [blocker] at [get_area_name(obstruction, TRUE)].")
 
 /datum/amas_brain/proc/obstruction_cleared()
@@ -746,7 +746,7 @@
 	var/who = card?.registered_name || user.name
 	if(QDELETED(radio))
 		radio = new(src)
-	radio.talk_into(src, "Charge planted on \the [on] by [who] in [amas_spoken_place(on)]. Detonation in [round(fuse / (1 SECONDS))] seconds. Please stand clear.", RADIO_CHANNEL_SECURITY)
+	radio.talk_into(src, "Charge planted on \the [on] by [who] in [get_area_name(on, TRUE)]. Detonation in [round(fuse / (1 SECONDS))] seconds. Please stand clear.", RADIO_CHANNEL_SECURITY)
 
 /**
  * The blast. What it is stuck to takes the heavy hit C-4 gives its target, then a small bang goes off around it.

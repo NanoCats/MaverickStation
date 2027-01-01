@@ -34,6 +34,6 @@
 	if(isnull(spot) || !core_online() || !alarm_off_cooldown(spot, "hijack"))
 		return 0
 	var/sent = send_officers(spot, 2)
-	security_radio(ai_core, "Emergency shuttle navigation tampered with in [amas_spoken_place(spot)].[sent ? " [sent] sent to secure the console." : " All units, secure the shuttle console."]")
+	security_radio(ai_core, "Emergency shuttle navigation tampered with in [get_area_name(spot, TRUE)].[sent ? " [sent] sent to secure the console." : " All units, secure the shuttle console."]")
 	log_game("AMAS: answered a shuttle hijack stage at [AREACOORD(spot)], sent [sent].")
 	return sent

@@ -17,11 +17,6 @@
 		return FALSE
 	reported_nests += nest_ref
 	var/place = get_area_name(nest, TRUE)
-	// A rat nest is the janitors' job (Aeri, Dec 31), so it goes out on the service channel
-	if(amas_is_vermin_nest(nest))
-		dispatch_radio(witness.body, witness.amas_line("rat_nest_report", list("%place%" = place)), RADIO_CHANNEL_SERVICE)
-		witness.log_activity("Reported a rat nest in [place] to the janitors.")
-		return TRUE
 	dispatch_radio(witness.body, witness.amas_line("nest_report", list("%place%" = place)), RADIO_CHANNEL_SECURITY)
 	witness.log_activity("Reported a nest in [place] to security.")
 	log_game("AMAS: [witness.body.real_name] reported [nest] at [AREACOORD(nest)] to security.")
@@ -51,8 +46,7 @@
 			return nest
 	var/obj/structure/mob_spawner/best
 	for(var/obj/structure/mob_spawner/nest as anything in SSamas.open_nests())
-		// Reported rat nests are the janitors'
-		if(amas_is_vermin_nest(nest) || nest.z != body.z || skip_until[REF(nest)] > world.time || !is_reachable(nest))
+		if(nest.z != body.z || skip_until[REF(nest)] > world.time || !is_reachable(nest))
 			continue
 		if(isnull(best) || get_dist(body, nest) < get_dist(body, best))
 			best = nest

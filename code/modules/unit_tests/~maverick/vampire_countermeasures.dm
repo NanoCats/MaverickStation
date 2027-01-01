@@ -6,14 +6,14 @@
 /datum/unit_test/vampire_rack_evidence/Run()
 	var/turf/floor = run_loc_floor_bottom_left
 	var/obj/structure/bloodsucker/ghoulrack/real_rack = allocate(/obj/structure/bloodsucker/ghoulrack, floor)
-	real_rack.vampire_lair = TRUE
+	real_rack.vampire_made = TRUE
 	real_rack.deconstruct(FALSE)
 	TEST_ASSERT_EQUAL(count_scrap(floor), 1, "A smashed vampire rack did not leave exactly one sample")
 	TEST_ASSERT(locate(/obj/item/stack/sheet/iron) in floor, "A smashed vampire rack lost its ordinary salvage")
 	clear_scrap(floor)
 
 	var/obj/structure/bloodsucker/ghoulrack/tidy_rack = allocate(/obj/structure/bloodsucker/ghoulrack, floor)
-	tidy_rack.vampire_lair = TRUE
+	tidy_rack.vampire_made = TRUE
 	tidy_rack.deconstruct(TRUE)
 	TEST_ASSERT_EQUAL(count_scrap(floor), 0, "Taking a vampire rack apart with tools left a sample")
 
@@ -22,36 +22,9 @@
 	TEST_ASSERT_EQUAL(count_scrap(floor), 0, "A rack no vampire made left a sample")
 
 	var/obj/structure/bloodsucker/ghoulrack/deleted_rack = allocate(/obj/structure/bloodsucker/ghoulrack, floor)
-	deleted_rack.vampire_lair = TRUE
+	deleted_rack.vampire_made = TRUE
 	qdel(deleted_rack)
 	TEST_ASSERT_EQUAL(count_scrap(floor), 0, "Deleting a vampire rack left a sample")
-
-	// A lair with only a metal coffin still gives Security something to take to Science.
-	var/mob/living/carbon/human/consistent/vampire = allocate(/mob/living/carbon/human/consistent, floor)
-	vampire.mind_initialize()
-	vampire.mind.add_antag_datum(/datum/antagonist/bloodsucker)
-	var/obj/structure/closet/crate/coffin/metalcoffin/vampire_coffin = allocate(/obj/structure/closet/crate/coffin/metalcoffin, floor)
-	vampire_coffin.on_craft_completion(list(), null, vampire)
-	vampire_coffin.deconstruct(FALSE)
-	TEST_ASSERT_EQUAL(count_scrap(floor), 1, "A smashed vampire coffin did not leave exactly one sample")
-	TEST_ASSERT(locate(/obj/item/vampire_evidence/metal) in floor, "A metal coffin left a sample of the wrong material")
-	TEST_ASSERT(locate(/obj/item/stack/sheet/iron) in floor, "A smashed vampire coffin lost its ordinary salvage")
-	clear_scrap(floor)
-
-	var/obj/structure/closet/crate/coffin/plain_coffin = allocate(/obj/structure/closet/crate/coffin, floor)
-	plain_coffin.on_craft_completion(list(), null, null)
-	plain_coffin.deconstruct(FALSE)
-	TEST_ASSERT_EQUAL(count_scrap(floor), 0, "A coffin no vampire built or claimed left a sample")
-
-	var/obj/structure/closet/crate/coffin/metalcoffin/tidy_coffin = allocate(/obj/structure/closet/crate/coffin/metalcoffin, floor)
-	tidy_coffin.on_craft_completion(list(), null, vampire)
-	tidy_coffin.deconstruct(TRUE)
-	TEST_ASSERT_EQUAL(count_scrap(floor), 0, "Taking a vampire coffin apart with tools left a sample")
-
-	var/obj/structure/bloodsucker/candelabrum/candle = allocate(/obj/structure/bloodsucker/candelabrum, floor)
-	candle.bolt(vampire)
-	TEST_ASSERT(candle.vampire_lair, "A candelabrum a vampire secured was not marked")
-	vampire.mind.remove_antag_datum(/datum/antagonist/bloodsucker)
 
 /datum/unit_test/vampire_rack_evidence/proc/count_scrap(turf/floor)
 	. = 0
@@ -81,7 +54,7 @@
 
 	TEST_ASSERT(!web.research_node(node), "Points alone researched the UV node")
 
-	var/obj/item/vampire_evidence/scrap = allocate(/obj/item/vampire_evidence/metal, run_loc_floor_bottom_left)
+	var/obj/item/vampire_evidence/scrap = allocate(/obj/item/vampire_evidence, run_loc_floor_bottom_left)
 	TEST_ASSERT(experiment.perform_experiment_actions(null, scrap), "Scanning the sample did not count")
 	TEST_ASSERT(QDELETED(scrap), "The destructive scan did not use up the sample")
 	TEST_ASSERT(experiment.is_complete(), "One sample did not complete the scan")
@@ -93,13 +66,12 @@
 	TEST_ASSERT(design.build_type & PROTOLATHE, "Protolathes cannot print the UV lamp")
 	TEST_ASSERT(design.departmental_flags & DEPARTMENT_BITFLAG_SECURITY, "The security lathe cannot print the UV lamp")
 	TEST_ASSERT(design.departmental_flags & DEPARTMENT_BITFLAG_ENGINEERING, "The engineering lathe cannot print the UV lamp")
-	TEST_ASSERT(web.researched_designs[/datum/design/uv_lamp/bulb], "Researching the node did not add the UV bulb design")
 	for(var/datum/material/material as anything in design.materials)
 		var/material_type = ispath(material) ? material : material.type
-		TEST_ASSERT(material_type == /datum/material/plastic, "The UV lamp needs [material_type], not just plastic")
+		TEST_ASSERT(material_type == /datum/material/glass || material_type == /datum/material/iron, "The UV lamp needs [material_type], not just glass and iron")
 	qdel(web)
 
-/// Each socket takes its LED lamp, which keeps its identity through removal and breaking. An ordinary lamp clears it.
+/// One lamp fits both sockets, keeps its identity through removal and breaking, and an ordinary lamp clears it.
 /datum/unit_test/uv_lamp_sockets
 
 /datum/unit_test/uv_lamp_sockets/Run()
@@ -113,15 +85,12 @@
 		TEST_ASSERT(!QDELETED(fixture), "[fixture_type] was deleted as soon as it was placed")
 		TEST_ASSERT_NOTNULL(fixture.loc, "[fixture_type] lost its location as soon as it was placed")
 		var/socket_type = fixture.light_type
-		var/led_type = fixture.led_lamp_type()
-		TEST_ASSERT(led_type != socket_type, "[fixture_type] has no LED lamp")
-		var/obj/item/light/lamp = allocate(led_type)
+		var/obj/item/light/uv/lamp = allocate(/obj/item/light/uv)
 		fitter.put_in_hands(lamp)
 		TEST_ASSERT_EQUAL(fixture.item_interaction(fitter, lamp), ITEM_INTERACT_SUCCESS, "[fixture_type] refused the UV lamp")
 		TEST_ASSERT(fixture.uv_lamp, "[fixture_type] lost the UV lamp's identity on insertion")
 		TEST_ASSERT_EQUAL(fixture.light_type, socket_type, "[fixture_type] changed its socket type")
-		var/obj/item/light/normal_lamp_type = socket_type
-		TEST_ASSERT_EQUAL(fixture.brightness, initial(normal_lamp_type.brightness), "[fixture_type] is not as bright with an LED lamp as with a normal one")
+		TEST_ASSERT_EQUAL(fixture.brightness, initial(fixture.brightness), "[fixture_type] took a UV lamp's brightness from another socket")
 
 		fixture.on = TRUE
 		fixture.update(trigger = FALSE, play_sound = FALSE)
@@ -132,7 +101,7 @@
 
 		TEST_ASSERT(!QDELETED(fixture) && fixture.loc, "[fixture_type] was deleted while lit")
 		var/obj/item/light/removed = fixture.drop_light_tube()
-		TEST_ASSERT(istype(removed, led_type), "Removing a UV lamp from [fixture_type] gave back [removed.type]")
+		TEST_ASSERT(istype(removed, /obj/item/light/uv), "Removing a UV lamp from [fixture_type] gave back [removed.type]")
 		TEST_ASSERT(!fixture.uv_lamp, "An empty [fixture_type] still thinks it holds a UV lamp")
 
 		fitter.put_in_hands(removed)
@@ -143,8 +112,8 @@
 		fitter.put_in_hands(normal)
 		TEST_ASSERT_EQUAL(fixture.item_interaction(fitter, normal), ITEM_INTERACT_SUCCESS, "[fixture_type] refused its own lamp type")
 		TEST_ASSERT(!fixture.uv_lamp, "An ordinary lamp in [fixture_type] kept the UV identity")
-		var/obj/item/light/broken_lamp = locate(led_type) in fitter.held_items
-		broken_lamp ||= locate(led_type) in fixture_spot
+		var/obj/item/light/uv/broken_lamp = locate(/obj/item/light/uv) in fitter.held_items
+		broken_lamp ||= locate(/obj/item/light/uv) in fixture_spot
 		TEST_ASSERT_NOTNULL(broken_lamp, "Swapping out a broken UV lamp in [fixture_type] did not give it back")
 		TEST_ASSERT_EQUAL(broken_lamp.status, LIGHT_BROKEN, "The swapped out UV lamp was not broken")
 		qdel(broken_lamp)
@@ -160,40 +129,6 @@
 	colour_fixture.on = TRUE
 	colour_fixture.update(trigger = FALSE, play_sound = FALSE)
 	TEST_ASSERT(!(colour_fixture in GLOB.uv_lit_lamps), "A purple party light counts as a UV lamp")
-
-/// LED lamps are plastic and pass as health lamps. Floodlights take the LED tube.
-/datum/unit_test/led_lamp_plastic
-
-/datum/unit_test/led_lamp_plastic/Run()
-	var/turf/floor = run_loc_floor_bottom_left
-	var/obj/item/light/tube/uv/tube = allocate(/obj/item/light/tube/uv, floor)
-	TEST_ASSERT_NULL(tube.GetComponent(/datum/component/caltrop), "An LED tube hurts to step on")
-	var/mob/living/carbon/human/consistent/walker = allocate(/mob/living/carbon/human/consistent, locate(floor.x + 1, floor.y, floor.z))
-	walker.forceMove(floor)
-	TEST_ASSERT_EQUAL(tube.status, LIGHT_OK, "Stepping on an LED tube broke it")
-	var/list/examine_lines = tube.examine(walker)
-	TEST_ASSERT(findtext(jointext(examine_lines, " "), "color:[UV_LAMP_COLOUR]'>mimic sunlight"), "The LED tube examine does not show mimic sunlight in purple")
-	tube.shatter(walker)
-	TEST_ASSERT_EQUAL(tube.status, LIGHT_BROKEN, "Breaking an LED tube on purpose did not break it")
-	TEST_ASSERT(!tube.sharpness, "A broken LED tube is sharp")
-	TEST_ASSERT(findtext(tube.desc, "Plastic scraps"), "A broken LED tube is not plastic scraps")
-
-	var/obj/structure/floodlight_frame/frame = allocate(/obj/structure/floodlight_frame, floor)
-	frame.state = FLOODLIGHT_NEEDS_LIGHTS
-	var/obj/item/light/tube/uv/flood_tube = allocate(/obj/item/light/tube/uv)
-	walker.put_in_hands(flood_tube)
-	TEST_ASSERT_EQUAL(frame.item_interaction(walker, flood_tube), ITEM_INTERACT_SUCCESS, "A floodlight frame refused the LED tube")
-	var/obj/machinery/power/floodlight/floodlight = locate() in floor
-	TEST_ASSERT_NOTNULL(floodlight, "The LED tube did not finish the floodlight")
-	TEST_ASSERT(floodlight.uv_lamp, "The floodlight forgot its LED tube")
-	TEST_ASSERT(!floodlight.uv_active(), "An unlit LED floodlight counts as lit")
-	floodlight.setting = length(floodlight.light_setting_list)
-	TEST_ASSERT(floodlight.uv_active(), "A lit LED floodlight is not a UV source")
-	TEST_ASSERT_EQUAL(floodlight.uv_reach(), round(floodlight.light_setting_list[floodlight.setting] * UV_LAMP_REACH_MULT), "The LED floodlight reach is off")
-	var/obj/item/light/handed_back = floodlight.new_floodlight_tube(floor)
-	TEST_ASSERT(istype(handed_back, /obj/item/light/tube/uv), "The floodlight gave back a plain tube")
-	qdel(handed_back)
-	qdel(floodlight)
 
 /// The light hurts a vampire in its reach and line of sight, and stops when the lamp goes dark.
 /datum/unit_test/vampire_uv_exposure

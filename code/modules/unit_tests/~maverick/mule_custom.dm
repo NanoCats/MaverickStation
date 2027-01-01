@@ -127,12 +127,6 @@
 	window.setDir(SOUTH)
 	TEST_ASSERT(!mule_custom_drop_clear(drop, beacon), "A closed window on the near side was ignored.")
 	window.setDir(NORTH)
-	// Snapshot 147: Meta's engineering drop square also has a plain window along one side, which leaves it open to a crate
-	var/obj/structure/window/reinforced/side = allocate(/obj/structure/window/reinforced/spawner/directional/east, drop)
-	TEST_ASSERT(mule_custom_drop_clear(drop, beacon), "A window along the side of the drop square blocked a crate.")
-	side.setDir(SOUTH)
-	TEST_ASSERT(!mule_custom_drop_clear(drop, beacon), "A window on the beacon's edge of the drop square was ignored.")
-	qdel(side)
 	allocate(/obj/structure/closet/crate, drop)
 	TEST_ASSERT(!mule_custom_drop_clear(drop, beacon), "A second shipment would land inside the first.")
 	var/mob/living/basic/bot/mulebot/custom/first = allocate(/mob/living/basic/bot/mulebot/custom, run_loc_floor_bottom_left)

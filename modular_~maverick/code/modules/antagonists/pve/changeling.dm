@@ -6,19 +6,14 @@
  * stalks someone who is on their own, cuts them down where nobody can see and absorbs them, then walks off wearing their
  * face and carrying their ID. AMAS crew count, so the antagonist works on a station run by AMAS.
  *
- * With no quiet kill yet, it stings someone for a DNA sample and changes into them out of sight. Knocked down for good,
- * it falls into Reviving Stasis and gets back up later (changeling_tactics.dm).
- *
  * Once it goes loud it commits. Being seen at work, or attacked, turns it loud: the blade stays out, it fights anyone it
- * sees, and it uses its powers to stay alive. Between fights it may duck into maintenance and come out with another face.
+ * sees, and it uses its powers to stay alive. It never goes back to hiding.
  */
 /datum/amas_brain/pve/changeling
 	name = "Changeling"
 	pve_faction = "changeling"
 	task_types = list(
 		/datum/amas_task/changeling_absorb,
-		/datum/amas_task/changeling_slip_away,
-		/datum/amas_task/changeling_sample,
 		/datum/amas_task/changeling_stalk,
 		/datum/amas_task/patrol,
 	)
@@ -94,7 +89,6 @@
 
 /// The powers a changeling player would reach for, checked every couple of seconds
 /datum/amas_brain/pve/changeling/check_urgent()
-	check_disguise()
 	if(world.time >= next_power_check)
 		next_power_check = world.time + AMAS_PVE_CHANGELING_POWER_INTERVAL
 		use_survival_powers()
@@ -170,9 +164,8 @@
 	hide_blade()
 	var/obj/item/card/id/card = victim.get_idcard(hand_first = FALSE)
 	changeling.transform(body, profile)
-	changeling.adjust_chemicals(-AMAS_PVE_CHANGELING_TRANSFORM_COST)
+	changeling.adjust_chemicals(-5)
 	SEND_SIGNAL(body, COMSIG_CHANGELING_TRANSFORM)
-	disguised = TRUE
 	var/mob/living/carbon/human/ling = body
 	if(card)
 		if(ling.wear_id)

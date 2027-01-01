@@ -85,6 +85,7 @@
 	if(type == /datum/amas_brain/security && istype(job, /datum/job/security_officer))
 		assign_patrol_post()
 	fit_suit_holster()
+	start_jetpack()
 	wear_security_belt()
 	give_gear(/obj/item/melee/baton/security/loaded)
 	pack_service_kit()
@@ -177,7 +178,7 @@
 	if(amas_in_cuffs(suspect))
 		return
 	body.say(halt_line(suspect), forced = "AMAS security")
-	status_radio("pursuit [REF(suspect)]", "[capitalize(amas_status_name(suspect, wanted_for(suspect)))] was spotted in [amas_spoken_place(suspect)]. Moving in.")
+	status_radio("pursuit [REF(suspect)]", "[amas_status_name(suspect, wanted_for(suspect))] spotted in [get_area_name(suspect, TRUE)]. Moving in.")
 
 /**
  * Tells the rest of security what we are doing, the way an officer keeps dispatch posted: who we are after, who we have
@@ -190,12 +191,11 @@
 	SSamas.security_radio(body, message)
 	return TRUE
 
-/// How a status report names someone: by the name on their charges, else by what we can see. A creature gets "the".
-/// Starts in lower case for "the", so capitalize() it at the start of a sentence.
+/// How a status report names someone: by the name on their charges, else by what we can see
 /proc/amas_status_name(mob/living/person, datum/amas_wanted/entry)
 	if(entry)
 		return entry.spoken_name()
-	return amas_spoken_name(ishuman(person) ? amas_seen_name(person) : person)
+	return amas_seen_name(person)
 
 /// With no suspect in sight, goes after any dangerous creature we can see
 /datum/amas_brain/security/proc/check_wildlife(mob/living/close_menace)
@@ -338,10 +338,6 @@
 
 /// Whether we are past taking this person alive
 /datum/amas_brain/security/proc/kill_on_sight(mob/living/person)
-	// Someone out of the fight gets cuffed and taken in, never shot. Boss Rush 145: a strike team fired on a wizard the
-	// medics had just brought back, still down on the floor.
-	if(amas_out_of_fight(person))
-		return FALSE
 	if(lethal_force)
 		return TRUE
 	var/datum/amas_wanted/entry = wanted_for(person)
@@ -524,7 +520,7 @@
 	partner.give_task(incident.make_task(partner))
 	partner.log_activity("Backing up [body.real_name] in [get_area_name(here, TRUE)].")
 	log_activity("Under attack by [offender]. Called [partner.body.real_name] for backup.")
-	SSamas.security_radio(body, "Officer under attack in [amas_spoken_place(here)]! [partner.body.real_name], need backup.")
+	SSamas.security_radio(body, "Officer under attack in [get_area_name(here, TRUE)]! [partner.body.real_name], need backup.")
 	qdel(incident)
 	return partner
 
@@ -631,10 +627,6 @@
 	if(amas_is_complying(person))
 		return TRUE
 	return HAS_TRAIT(person, TRAIT_INCAPACITATED) || person.IsKnockdown() || person.IsParalyzed()
-
-/// Whether someone is out of the fight: down hard or dead, held in stasis, or cuffed
-/proc/amas_out_of_fight(mob/living/person)
-	return person.stat >= HARD_CRIT || HAS_TRAIT(person, TRAIT_STASIS) || amas_in_cuffs(person)
 
 /// The AMAS officer holding someone to cuff them or take them in, or null
 /proc/amas_custodian(mob/living/person)
@@ -820,7 +812,7 @@
 			stage = ARREST_SUBDUE
 			target = suspect
 			officer.body.stop_pulling()
-			officer.status_radio("free [REF(suspect)]", "[capitalize(amas_status_name(suspect, entry))] broke free in [amas_spoken_place(suspect)]!")
+			officer.status_radio("free [REF(suspect)]", "[amas_status_name(suspect, entry)] broke free in [get_area_name(suspect, TRUE)]!")
 			return TRUE
 		// We lost hold of them on the way: go back and pick them up
 		if(officer.body.pulling != prisoner && target != prisoner)
@@ -840,7 +832,7 @@
 			target = suspect
 	else if(world.time - last_seen_at > AMAS_PURSUIT_MEMORY)
 		officer.log_activity("Lost sight of [suspect].")
-		officer.status_radio("lost [REF(suspect)]", "Lost sight of [amas_status_name(suspect, entry)] near [amas_spoken_place(entry?.last_seen_turf || suspect)]. Searching.")
+		officer.status_radio("lost [REF(suspect)]", "Lost sight of [amas_status_name(suspect, entry)] near [get_area_name(entry?.last_seen_turf || suspect, TRUE)]. Searching.")
 		return FALSE
 	if(entry?.jailed)
 		return FALSE
@@ -910,8 +902,6 @@
 		if(ARREST_ESCORT)
 			if(target == suspect)
 				// Picking them back up after they got pulled away from us
-				if(!free_from_bed(worker, suspect))
-					return
 				worker.start_pulling(suspect)
 				target = cell_turf
 				return
@@ -993,7 +983,7 @@
 		officer.log_activity("Cuffed [prisoner].")
 		start_escort(worker)
 	else if(++cuff_failures >= 3)
-		officer.status_radio("cuff [REF(prisoner)]", "Need help restraining [prisoner] in [amas_spoken_place(worker)].")
+		officer.status_radio("cuff [REF(prisoner)]", "Need help restraining [prisoner] in [get_area_name(worker, TRUE)].")
 		officer.cancel_task(30 SECONDS)
 
 /// Finds them a cell and starts dragging them there
@@ -1022,8 +1012,6 @@
 		return
 	stage = ARREST_ESCORT
 	target = cell_turf
-	if(!free_from_bed(worker, suspect))
-		return
 	if(worker.pulling != suspect)
 		worker.start_pulling(suspect)
 	if(worker.pulling == suspect && worker.grab_state == GRAB_AGGRESSIVE)
@@ -1031,27 +1019,7 @@
 	entry?.update_stars()
 	worker.say(officer.amas_line("arrest"), forced = "AMAS security")
 	officer.set_doing("Taking [suspect] to [timer ? timer.name : "the permanent brig"] ([officer.get_reason()])")
-	officer.status_radio("custody [REF(suspect)]", "[capitalize(amas_status_name(suspect, entry))] in custody in [amas_spoken_place(suspect)]. Bringing them to [timer ? timer.name : "the permanent brig"].", 2 MINUTES)
-
-/**
- * A prisoner strapped to a bed or a stasis unit cannot be dragged off, and pulling at them pulls at the bed. We take them
- * off it once they are well enough to move, and until then leave them where they are to be treated. Returns TRUE if they
- * are free to move. Boss Rush 145: officers asked to take a wizard and a priest off Medbay stasis beds 43 times and
- * never moved them.
- */
-/datum/amas_task/arrest/proc/free_from_bed(mob/living/worker, mob/living/suspect)
-	var/atom/movable/bed = suspect.buckled
-	if(isnull(bed))
-		return TRUE
-	var/datum/amas_brain/security/officer = brain
-	if(suspect.stat >= SOFT_CRIT)
-		officer.log_activity("Left [suspect] in [get_area_name(suspect, TRUE)] to be treated. They are cuffed and going nowhere.")
-		officer.skip_until[REF(suspect)] = world.time + AMAS_PRISONER_TREATMENT_WAIT
-		officer.finish_task()
-		return FALSE
-	bed.unbuckle_mob(suspect, force = TRUE)
-	officer.log_activity("Took [suspect] off \the [bed].")
-	return TRUE
+	officer.status_radio("custody [REF(suspect)]", "[amas_status_name(suspect, entry)] in custody in [get_area_name(suspect, TRUE)]. Bringing them to [timer ? timer.name : "the permanent brig"].", 2 MINUTES)
 
 /datum/amas_task/arrest/proc/jail(mob/living/worker)
 	var/datum/amas_brain/security/officer = brain
@@ -1247,7 +1215,6 @@
 			continue
 		if(!officer.may_weapon_check(person) || SSamas.stars_on(person) >= 2)
 			continue
-		SSamas.note_id_doubt(person)
 		var/obj/item/weapon = amas_illegal_weapon_on(person)
 		if(isnull(weapon))
 			continue
@@ -1479,7 +1446,7 @@
 	var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(taker)
 	entry.add_charge(crime, 3, body.real_name, taker)
 	entry.seen(taker)
-	SSamas.security_radio(body, "[capitalize(entry.spoken_name())] took an officer's [item.name]!")
+	SSamas.security_radio(body, "[entry.spoken_name()] took an officer's [item.name]!")
 
 /datum/amas_brain/security
 	/// A patrol post never replaces the officer's security chain of command.

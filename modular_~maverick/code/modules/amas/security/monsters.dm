@@ -91,7 +91,7 @@
 	monster_callouts[key] = world.time + AMAS_MONSTER_CALLOUT_COOLDOWN
 	// Officers call it in on their own channel. Everyone else calls for help on the common channel, as crew do.
 	var/channel = istype(brain, /datum/amas_brain/security) ? RADIO_CHANNEL_SECURITY : null
-	dispatch_radio(brain.body, "[monster.callout] in [amas_spoken_place(creature)]!", channel)
+	dispatch_radio(brain.body, "[monster.callout] in [get_area_name(creature, TRUE)]!", channel)
 	brain.log_activity("Called in a [LOWER_TEXT(monster.name)].")
 	log_game("AMAS: [brain.body.real_name] called in a [LOWER_TEXT(monster.name)] at [AREACOORD(creature)].")
 	if(monster.raises_alert)
