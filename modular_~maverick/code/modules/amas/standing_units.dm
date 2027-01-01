@@ -13,7 +13,7 @@
  * automatons, sent by their watchdog, so there is no atmospherics borg here.
  */
 /datum/amas_globals/var/list/standing_units = list(
-	"engineering" = list(/mob/living/silicon/robot/model/engineering, /datum/amas_brain/engineering, list(/datum/job/station_engineer), 100, 2),
+	"engineering" = list(/mob/living/silicon/robot/model/engineering, /datum/amas_brain/engineering, list(/datum/job/station_engineer), 100, 3),
 	"mining" = list(/mob/living/silicon/robot/model/miner, /datum/amas_brain/mining, list(/datum/job/shaft_miner), 100, 1),
 	"janitor" = list(/mob/living/silicon/robot/model/janitor, /datum/amas_brain/janitor/unit, list(/datum/job/janitor), 100, 1),
 	"medical" = list(/mob/living/silicon/robot/model/medical, /datum/amas_brain/medical/unit, list(/datum/job/doctor), 100, 1),

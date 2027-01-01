@@ -680,7 +680,6 @@
 /// What one piece of cable, one rod and one floor tile cost the silo
 #define AMAS_CABLE_PIECE_COST list(/datum/material/iron = SMALL_MATERIAL_AMOUNT * 0.1, /datum/material/glass = SMALL_MATERIAL_AMOUNT * 0.1)
 #define AMAS_ROD_COST list(/datum/material/iron = HALF_SHEET_MATERIAL_AMOUNT)
-#define AMAS_FLOOR_TILE_COST list(/datum/material/iron = SHEET_MATERIAL_AMOUNT / 4)
 
 /// A solar panel frame as the autolathe prints it
 /proc/amas_solar_assembly_cost()
@@ -1098,7 +1097,7 @@
 	. = amas_wind_farm_sites(z_level)
 
 /datum/amas_task/array_trip/expand_solars/next_work(obj/machinery/power/site, turf/from)
-	if(isnull(site.powernet) || !amas_solar_glass_tier(amas_add_materials(amas_solar_frame_cost(), AMAS_FLOOR_TILE_COST)))
+	if(isnull(site.powernet) || !amas_solar_glass_tier(amas_add_materials(amas_solar_frame_cost(), AMAS_ROD_COST)))
 		return null
 	var/obj/machinery/power/solar_control/console = site
 	if(istype(console) && !length(console.connected_panels))
@@ -1128,8 +1127,9 @@
 		return null
 	if(amas_needs_lattice(spot))
 		return "lattice"
-	if(isspaceturf(spot))
-		return "plating"
+	// A catwalk under each panel, not plating, the way the station's own arrays are laid (Aeri, Jan 1)
+	if(isspaceturf(spot) && isnull(locate(/obj/structure/lattice/catwalk) in spot))
+		return "catwalk"
 	if(isnull(amas_cable_net(spot)))
 		return "cable"
 	return "panel"
@@ -1158,14 +1158,13 @@
 				return
 			new /obj/structure/lattice(spot)
 			playsound(spot, 'sound/items/weapons/genhit.ogg', 50, TRUE)
-		if("plating")
-			if(!amas_silo_pay(AMAS_FLOOR_TILE_COST, "plating for [describe_site()] (Engineering)", worker))
-				head_back("the silo could not spare iron for plating")
+		if("catwalk")
+			var/obj/structure/lattice/lattice = locate() in spot
+			if(!lattice || !amas_silo_pay(AMAS_ROD_COST, "rods for [describe_site()] (Engineering)", worker))
+				head_back("the silo could not spare iron for rods")
 				return
-			for(var/obj/structure/lattice/lattice in spot)
-				qdel(lattice)
-			spot.place_on_top(/turf/open/floor/plating/airless)
-			playsound(spot, 'sound/items/deconstruct.ogg', 50, TRUE)
+			lattice.replace_with_catwalk()
+			playsound(spot, 'sound/items/weapons/genhit.ogg', 50, TRUE)
 		if("cable")
 			if(!amas_silo_pay(AMAS_CABLE_PIECE_COST, "cable for [describe_site()] (Engineering)", worker))
 				head_back("the silo could not spare cable")
@@ -1530,7 +1529,6 @@
 
 #undef AMAS_CABLE_PIECE_COST
 #undef AMAS_ROD_COST
-#undef AMAS_FLOOR_TILE_COST
 #undef AMAS_POWER_HEADROOM
 #undef AMAS_POWER_SHORT_WAIT
 #undef AMAS_POWER_AVERAGE_WINDOW
