@@ -379,13 +379,16 @@
 			work_time = AMAS_ERT_WOUND_TIME
 			return
 		var/broken = machine.stat >= SOFT_CRIT
-		if(machine.get_brute_loss() > 0 && (broken || amas_frame_damage(machine) >= damage_floor))
+		// Only damage on robotic parts takes a weld or cable: burns on anything else would eat cable and fix nothing
+		var/obj/item/bodypart/dented = worst_limb(BRUTE)
+		if(dented && (broken || amas_frame_damage(machine) >= damage_floor))
 			step = FIELD_WELD
-			working_on = worst_limb(BRUTE)
+			working_on = dented
 			return
-		if(machine.get_fire_loss() > 0 && (broken || amas_frame_damage(machine) >= damage_floor))
+		var/obj/item/bodypart/scorched = worst_limb(BURN)
+		if(scorched && (broken || amas_frame_damage(machine) >= damage_floor))
 			step = FIELD_WIRE
-			working_on = worst_limb(BURN)
+			working_on = scorched
 			return
 	if(amas_controller_restorable(machine))
 		step = FIELD_REFLASH
@@ -437,6 +440,7 @@
 
 /datum/amas_task/field_repair/do_job(mob/living/worker)
 	var/datum/amas_brain/robotics/ert/roboticist = brain
+	var/before = amas_frame_damage(machine)
 	switch(step)
 		if(FIELD_DIAGNOSE)
 			diagnosed = TRUE
@@ -482,13 +486,26 @@
 				step = FIELD_DONE
 				return
 			worker.visible_message(span_notice("[machine]'s status lights cycle green. Its AMAS controller is back online."))
-	var/before = amas_frame_damage(machine)
+	var/passed_step = step
 	plan_step()
 	if(step == FIELD_DONE)
 		brain.log_activity("Field repairs on [machine] done.")
 		return
-	if(amas_frame_damage(machine) >= before && (step == FIELD_WELD || step == FIELD_WIRE))
+	// A weld or cable pass that fixed nothing counts against the job, so a frame that won't mend can't drain the kit
+	if((passed_step == FIELD_WELD || passed_step == FIELD_WIRE) && amas_frame_damage(machine) >= before)
 		wasted++
+		if(wasted >= AMAS_ERT_MAX_WASTED)
+			leave_alone()
+
+/// Stops coming back to a machine that passes keep failing on, for a while
+/datum/amas_task/field_repair/proc/leave_alone()
+	brain.log_activity("Field repairs on [machine] are not taking. Leaving it for now.")
+	brain.skip_until[REF(machine)] = world.time + AMAS_ERT_RETRY_TIME
+
+/datum/amas_task/field_repair/self/leave_alone()
+	var/datum/amas_brain/robotics/ert/roboticist = brain
+	brain.log_activity("Patching myself up is not taking. Leaving it for now.")
+	roboticist.self_supplies_out_until = world.time + AMAS_ERT_RETRY_TIME
 
 /// What the diagnostic finds, in a few words. The controller is read apart from the frame.
 /datum/amas_task/field_repair/proc/diagnosis()
