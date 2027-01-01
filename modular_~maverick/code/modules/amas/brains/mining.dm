@@ -1516,7 +1516,7 @@
 		miner.digging_at = null
 	// Plain rock turns up a little ore now and then, so strip mining pays as it goes
 	if(!(rock.mineral_type && rock.mineral_amt > 0) && prob(AMAS_MINER_ORE_CHANCE))
-		var/obj/item/stack/ore/found_type = pick_weight(GLOB.amas.strip_mining_finds)
+		var/obj/item/stack/ore/found_type = pick_weight(amas_needed_ore_weights(GLOB.amas.strip_mining_finds))
 		var/obj/item/stack/ore/found = new found_type(rock, rand(1, 3))
 		brain.log_activity("Turned up [found.amount] [found.name] in plain rock.")
 	var/turf/rock_turf = rock
@@ -1638,3 +1638,34 @@
 				log_activity("Backing up [other.body] against [their_threat].")
 			return their_threat
 	return null
+
+/// The material an ore refines into, for weighing what the silo is short of
+/proc/amas_ore_material(ore_type)
+	var/static/list/materials = list(
+		/obj/item/stack/ore/iron = /datum/material/iron,
+		/obj/item/stack/ore/glass = /datum/material/glass,
+		/obj/item/stack/ore/plasma = /datum/material/plasma,
+		/obj/item/stack/ore/silver = /datum/material/silver,
+		/obj/item/stack/ore/gold = /datum/material/gold,
+		/obj/item/stack/ore/titanium = /datum/material/titanium,
+		/obj/item/stack/ore/uranium = /datum/material/uranium,
+		/obj/item/stack/ore/diamond = /datum/material/diamond,
+		/obj/item/stack/ore/bluespace_crystal = /datum/material/bluespace,
+	)
+	for(var/kind in materials)
+		if(ispath(ore_type, kind))
+			return materials[kind]
+	return null
+
+/**
+ * Ore weights leaning toward what the silo is short of. Snapshot 189: "it doesn't matter if you have 200 sheets if
+ * they're not the sheets you need." An ore the silo wants none of keeps its usual weight. One it has none of counts
+ * three times over.
+ */
+/proc/amas_needed_ore_weights(list/weights)
+	var/list/shortfall = amas_silo_shortfall()
+	var/list/leaning = list()
+	for(var/ore_type in weights)
+		var/short = shortfall[amas_ore_material(ore_type)] || 0
+		leaning[ore_type] = max(1, round(weights[ore_type] * (1 + 2 * short)))
+	return leaning

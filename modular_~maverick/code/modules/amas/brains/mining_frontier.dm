@@ -125,6 +125,7 @@
 	if(world.time > built_at + AMAS_MINER_FRONTIER_REFRESH)
 		rebuild()
 	var/mob/living/body = brain.body
+	var/list/shortfall = amas_silo_shortfall()
 	for(var/attempt in 1 to 5)
 		var/list/turf/gone = list()
 		var/turf/closed/mineral/best
@@ -135,8 +136,9 @@
 				continue
 			var/score = rock_steps[rock] * 2 + get_dist(body, rock)
 			var/turf/closed/mineral/mineral = rock
+			// Ore the silo is short of draws a miner more than ore it has plenty of
 			if(mineral.mineral_type && mineral.mineral_amt > 0)
-				score -= AMAS_MINER_ORE_PREFERENCE
+				score -= AMAS_MINER_ORE_PREFERENCE * (1 + 2 * (shortfall[amas_ore_material(mineral.mineral_type)] || 0))
 			if(score >= best_score)
 				continue
 			// Keep the shared rock intact. Only the miner who withdrew needs to avoid this patch.

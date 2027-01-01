@@ -448,6 +448,47 @@
 			return FALSE
 	return TRUE
 
+/datum/controller/subsystem/amas
+	/// Closed crates of sheets on the station, looked for with the loose sheets
+	var/list/obj/structure/closet/crate/stock_crates = list()
+
+GLOBAL_LIST_EMPTY(amas_station_crates)
+
+/obj/structure/closet/crate/Initialize(mapload)
+	. = ..()
+	GLOB.amas_station_crates += src
+
+/obj/structure/closet/crate/Destroy()
+	GLOB.amas_station_crates -= src
+	return ..()
+
+/**
+ * A closed crate of iron, glass or plasteel an engineer may open for the silo: on the station, unlocked, not a secure
+ * crate someone paid to keep shut, not on a shuttle, and mostly sheets, like the sheet crates cargo orders.
+ */
+/proc/amas_is_stock_crate(obj/structure/closet/crate/crate)
+	if(QDELETED(crate) || crate.opened || crate.locked || crate.welded || !isturf(crate.loc) || !is_station_level(crate.z))
+		return FALSE
+	var/area/place = get_area(crate)
+	if(!istype(place, /area/station) || istype(place, /area/shuttle))
+		return FALSE
+	var/obj/machinery/ore_silo/silo = GLOB.ore_silo_default
+	if(QDELETED(silo))
+		return FALSE
+	var/sheets = 0
+	var/other = 0
+	for(var/obj/item/thing in crate)
+		if(istype(thing, /obj/item/stack/sheet) && is_type_in_typecache(thing, GLOB.amas.stock_sheet_types) && amas_silo_short_of(thing))
+			sheets++
+		else if(!istype(thing, /obj/item/paper))
+			other++
+	return sheets && sheets >= other
+
+/// Whether the silo is short of iron or glass, the sheets nearly every repair needs
+/proc/amas_silo_short_of_basics()
+	var/list/shortfall = amas_silo_shortfall()
+	return (shortfall[/datum/material/iron] || 0) > 0.5 || (shortfall[/datum/material/glass] || 0) > 0.5
+
 /// Whether the silo is too short of the material in a stack to pay for repairs
 /proc/amas_silo_short_of(obj/item/stack/sheet/stack)
 	var/obj/machinery/ore_silo/silo = GLOB.ore_silo_default
@@ -496,8 +537,9 @@
 	work_time = 1 SECONDS
 
 /datum/amas_task/stock_silo/get_candidates()
-	// Also while engineering rebuilds the station's power, which runs on silo sheets
-	if(!SSamas.cleanup_work_left() && !SSamas.power_recovery)
+	// Also while engineering rebuilds the station's power, which runs on silo sheets, and whenever the silo runs short
+	// of iron or glass. Snapshot 189: units ran out of iron with crates of sheets sitting unopened on the station.
+	if(!SSamas.cleanup_work_left() && !SSamas.power_recovery && !amas_silo_short_of_basics())
 		return list()
 	if(world.time >= SSamas.stock_sheets_at + 1 MINUTES)
 		SSamas.stock_sheets_at = world.time
@@ -505,9 +547,17 @@
 		for(var/obj/item/stack/sheet/stack in world)
 			if(amas_is_stock(stack))
 				SSamas.stock_sheets += stack
-	return SSamas.stock_sheets.Copy()
+		SSamas.stock_crates = list()
+		for(var/obj/structure/closet/crate/crate as anything in GLOB.amas_station_crates)
+			if(amas_is_stock_crate(crate))
+				SSamas.stock_crates += crate
+	return SSamas.stock_sheets + SSamas.stock_crates
 
-/datum/amas_task/stock_silo/needs_job(obj/item/stack/sheet/stack)
+/datum/amas_task/stock_silo/needs_job(atom/movable/thing)
+	// A crate of sheets gets opened, and its sheets are stock like any others
+	if(istype(thing, /obj/structure/closet/crate))
+		return amas_is_stock_crate(thing) && brain.is_reachable(thing)
+	var/obj/item/stack/sheet/stack = thing
 	if(QDELETED(stack) || !amas_is_stock(stack) || !amas_silo_short_of(stack))
 		return FALSE
 	return !isnull(amas_salvage_pack(brain.body, stack))
@@ -519,6 +569,15 @@
 	return "Stocking the silo ([get_area_name(target, TRUE)])"
 
 /datum/amas_task/stock_silo/do_job(mob/living/worker)
+	if(istype(target, /obj/structure/closet/crate))
+		var/obj/structure/closet/crate/crate = target
+		SSamas.stock_crates -= crate
+		if(crate.open(worker))
+			worker.visible_message(span_notice("[worker] opens [crate]."))
+			brain.log_activity("Opened [crate] in [get_area_name(crate, TRUE)] for its sheets.")
+			// Its sheets are on the floor now: look again at once rather than in a minute
+			SSamas.stock_sheets_at = -INFINITY
+		return
 	var/obj/item/stack/sheet/stack = target
 	if(!needs_job(stack))
 		return

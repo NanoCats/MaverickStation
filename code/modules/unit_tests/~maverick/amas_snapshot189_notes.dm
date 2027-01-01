@@ -68,3 +68,26 @@
 	unit.note_danger(AMAS_REASON_FIRE, "test", tile(0, 0), 1 MINUTES)
 	TEST_ASSERT(unit.in_danger_zone(tile(AMAS_HAZARD_RADIUS + 2, 0)) || get_area(tile(AMAS_HAZARD_RADIUS + 2, 0)) != room, "Fire did not keep the unit out of the whole room.")
 	TEST_ASSERT(unit.danger_until >= world.time + 1 MINUTES - 1, "The wait after the room turned the unit away was not kept.")
+
+/// A crate of iron counts as silo stock, and ore the silo is short of weighs more
+/datum/unit_test/amas_snap189/needed_sheets
+
+/datum/unit_test/amas_snap189/needed_sheets/Run()
+	if(QDELETED(GLOB.ore_silo_default))
+		return
+	var/obj/machinery/ore_silo/silo = GLOB.ore_silo_default
+	var/iron_had = silo.materials.get_material_amount(/datum/material/iron)
+	silo.materials.use_amount_mat(iron_had, /datum/material/iron)
+	// The test room is not part of the station, and only station crates count
+	var/turf/station_spot = get_safe_random_station_turf()
+	if(isnull(station_spot))
+		silo.materials.insert_amount_mat(iron_had, /datum/material/iron)
+		return
+	var/obj/structure/closet/crate/crate = allocate(/obj/structure/closet/crate, station_spot)
+	new /obj/item/stack/sheet/iron/fifty(crate)
+	crate.close()
+	TEST_ASSERT(amas_is_stock_crate(crate), "A closed crate of iron was not stock for a silo with no iron.")
+	TEST_ASSERT(amas_silo_short_of_basics(), "A silo with no iron did not count as short of the basics.")
+	var/list/weights = amas_needed_ore_weights(list(/obj/item/stack/ore/iron = 10, /obj/item/stack/ore/diamond = 10))
+	TEST_ASSERT(weights[/obj/item/stack/ore/iron] > 10, "Iron ore did not weigh more for a silo with no iron.")
+	silo.materials.insert_amount_mat(iron_had, /datum/material/iron)
