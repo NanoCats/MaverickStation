@@ -721,6 +721,9 @@
 	// An accelerator only charges in hand, so an automaton carries it ready the whole time it is down here
 	miner.get_kinetic_gun()
 	var/mob/living/threat = miner.closest_threat()
+	// In squad mode we back each other up: a squadmate's fight nearby is ours too
+	if(isnull(threat) && leg == TRIP_MINING && SSamas.squad_mode("mining"))
+		threat = miner.squadmate_threat()
 	if(isnull(threat))
 		return
 	if(leg == TRIP_INBOUND && !miner.hit_us_just_now(threat) && threat.ai_controller?.blackboard[BB_CURRENT_TARGET] != miner.body)
@@ -916,6 +919,8 @@
 			reason = "no rock left in reach of the outpost"
 		return_reason = reason
 		brain.log_activity("Heading home: [reason].")
+		if(reason == "damaged")
+			SSamas.note_setback("mining", "[brain.body] sent home damaged")
 		// A tendril that beat us stays off every miner's list for a good while. Round 176: two miners lost to the same
 		// tendril by the outpost on trip after trip, with a few seconds of digging between the repairs.
 		var/mob/living/basic/mining/tendril/beaten_by = tendril_fought?.resolve()
@@ -1614,3 +1619,17 @@
 /// Whether that many miners can shoot a tendril down in the time a fight with one can sensibly last
 /proc/amas_tendril_winnable(mob/living/basic/mining/tendril/tendril, shooters)
 	return amas_tendril_fight_time(tendril, shooters) <= AMAS_MINER_TENDRIL_FIGHT_TIME
+
+/// What a squadmate near us is fighting right now, so we can join in, or null
+/datum/amas_brain/mining/proc/squadmate_threat()
+	for(var/datum/amas_brain/mining/other in SSamas.all_brains())
+		if(other == src || QDELETED(other.body) || other.body.z != body.z || other.body.stat != STABLE)
+			continue
+		if(world.time > other.last_fight_at + 3 SECONDS || get_dist(body, other.body) > AMAS_SQUAD_RANGE)
+			continue
+		var/mob/living/their_threat = other.closest_threat()
+		if(their_threat && is_reachable(get_turf(their_threat)))
+			if(last_logged_prey != WEAKREF(their_threat))
+				log_activity("Backing up [other.body] against [their_threat].")
+			return their_threat
+	return null

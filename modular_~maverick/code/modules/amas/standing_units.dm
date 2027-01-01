@@ -273,6 +273,7 @@
 	if(!roundstart_staffing_done)
 		return
 	var/first_pass = !standing_units_started
+	relax_setbacks()
 	standing_units_started = TRUE
 	var/list/coverage = standing_coverage()
 	for(var/key in GLOB.amas.standing_units)
@@ -281,7 +282,7 @@
 		var/brain_type = entry[2]
 		var/list/jobs = entry[3]
 		var/chance = entry[4]
-		var/baseline = length(entry) >= 5 ? entry[5] : 1
+		var/baseline = (length(entry) >= 5 ? entry[5] : 1) + standing_boost(key)
 		if(isnull(standing_rolls[key]))
 			standing_rolls[key] = prob(chance)
 		var/wanted = standing_rolls[key] ? max(0, baseline - (coverage[key] || 0)) : 0

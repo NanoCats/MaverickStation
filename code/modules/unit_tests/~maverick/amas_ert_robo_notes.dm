@@ -94,3 +94,18 @@
 	tendril.maxHealth = 5000
 	tendril.health = 5000
 	TEST_ASSERT(!amas_tendril_winnable(tendril, 2), "Two miners would take on a tendril with 5000 health.")
+
+/// A department that keeps losing steps up: squad mode and one more standing unit, up to its cap (Aeri, Dec 31)
+/datum/unit_test/amas_robo_round/setbacks_step_up
+
+/datum/unit_test/amas_robo_round/setbacks_step_up/Run()
+	SSamas.dept_setbacks -= "mining"
+	for(var/i in 1 to AMAS_SETBACK_THRESHOLD - 1)
+		TEST_ASSERT(!SSamas.note_setback("mining", "test"), "Mining stepped up before enough setbacks.")
+	TEST_ASSERT(SSamas.note_setback("mining", "test"), "Mining did not step up after [AMAS_SETBACK_THRESHOLD] setbacks.")
+	TEST_ASSERT(SSamas.squad_mode("mining"), "Mining did not go into squad mode.")
+	TEST_ASSERT_EQUAL(SSamas.standing_boost("mining"), 1, "Mining did not call for one more standing unit.")
+	for(var/i in 1 to AMAS_SETBACK_THRESHOLD * 5)
+		SSamas.note_setback("mining", "test")
+	TEST_ASSERT_EQUAL(SSamas.standing_boost("mining"), 3, "Mining went past its cap of extra units.")
+	SSamas.dept_setbacks -= "mining"

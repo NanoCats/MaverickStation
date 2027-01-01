@@ -10838,6 +10838,7 @@
 #include "modular_~maverick\code\modules\amas\regear.dm"
 #include "modular_~maverick\code\modules\amas\relief_teams.dm"
 #include "modular_~maverick\code\modules\amas\repairs.dm"
+#include "modular_~maverick\code\modules\amas\setbacks.dm"
 #include "modular_~maverick\code\modules\amas\skill.dm"
 #include "modular_~maverick\code\modules\amas\spoken_names.dm"
 #include "modular_~maverick\code\modules\amas\standby.dm"

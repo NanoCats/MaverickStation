@@ -1421,3 +1421,15 @@
 #define AMAS_MINER_KA_DPS 15
 /// The longest a fight with a tendril should take before miners call it too tough for them
 #define AMAS_MINER_TENDRIL_FIGHT_TIME (60 SECONDS)
+/// How far back a department's setbacks count toward stepping up
+#define AMAS_SETBACK_WINDOW (15 MINUTES)
+/// Setbacks within the window that make a department step up: squad mode and one more standing unit
+#define AMAS_SETBACK_THRESHOLD 3
+/// How long a department works as a squad after it steps up
+#define AMAS_SQUAD_MODE_TIME (20 MINUTES)
+/// The most extra standing units a department may call for, where it sets no cap of its own
+#define AMAS_STANDING_BOOST_CAP 2
+/// How long a department must go without stepping up before one extra unit drops off
+#define AMAS_SETBACK_RELAX_TIME (30 MINUTES)
+/// How far a squadmate's fight can be for a miner to join it
+#define AMAS_SQUAD_RANGE 12
