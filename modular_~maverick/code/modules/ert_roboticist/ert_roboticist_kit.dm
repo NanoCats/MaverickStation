@@ -72,17 +72,18 @@
 #define ERT_ROBOTICIST_RCD_COLORS "#5E6273#9C4FD8"
 #define ERT_ROBOTICIST_MULTITOOL_COLORS "#9C4FD8#4A4D5C#C9A6FF"
 
-/// TG's toolbelt in black, with tools for rebuilding as well as repairing
+/// TG's toolbelt in black (toolbelt_colours.dm), with tools for rebuilding as well as repairing
 /obj/item/storage/belt/utility/ert_roboticist
 	name = "response toolbelt"
-	desc = "A black toolbelt for Nanotrasen emergency response staff, loaded for rebuilding what the emergency broke."
-	icon = 'modular_~maverick/icons/obj/clothing/ert_roboticist_belt.dmi'
-	worn_icon = 'modular_~maverick/icons/mob/clothing/ert_roboticist_belt.dmi'
-	lefthand_file = 'modular_~maverick/icons/mob/inhands/ert_roboticist_belt_lefthand.dmi'
-	righthand_file = 'modular_~maverick/icons/mob/inhands/ert_roboticist_belt_righthand.dmi'
-	icon_state = "ert_roboticist_belt"
-	inhand_icon_state = "ert_roboticist_belt"
-	worn_icon_state = "ert_roboticist_belt"
+	desc = "A toolbelt for Nanotrasen emergency response staff, loaded for rebuilding what the emergency broke."
+	icon = 'modular_~maverick/icons/obj/clothing/toolbelts.dmi'
+	worn_icon = 'modular_~maverick/icons/mob/clothing/toolbelts.dmi'
+	lefthand_file = 'modular_~maverick/icons/mob/inhands/toolbelts_lefthand.dmi'
+	righthand_file = 'modular_~maverick/icons/mob/inhands/toolbelts_righthand.dmi'
+	icon_state = "utility_black"
+	inhand_icon_state = "utility_black"
+	worn_icon_state = "utility_black"
+	toolbelt_colour = "Black"
 	preload = FALSE
 
 /obj/item/storage/belt/utility/ert_roboticist/PopulateContents()

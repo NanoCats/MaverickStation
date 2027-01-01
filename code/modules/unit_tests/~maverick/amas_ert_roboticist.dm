@@ -330,3 +330,20 @@
 	TEST_ASSERT_EQUAL(rifle.greyscale_colors, GLOB.amas_faction_gun_paint[AMAS_PAINT_MAXTAC][/datum/greyscale_config/carwo_defense_systems_48], "MaxTac's Carwo rifle was not painted in MaxTac colours.")
 	var/obj/item/gun/ballistic/automatic/pistol/sol/nanotrasen_ert/wespe = allocate(/obj/item/gun/ballistic/automatic/pistol/sol/nanotrasen_ert, tile(2, 0))
 	TEST_ASSERT(wespe.greyscale_colors != /obj/item/gun/ballistic/automatic/pistol/sol::greyscale_colors, "The ERT roboticist's Wespe is in the default colours.")
+
+/// Toolbelts come in black, white or leather. The chief engineer's keeps its own look, and the ERT's starts black.
+/datum/unit_test/amas_ert_robo/toolbelt_colours
+
+/datum/unit_test/amas_ert_robo/toolbelt_colours/Run()
+	var/obj/item/storage/belt/utility/belt = allocate(/obj/item/storage/belt/utility, tile(0, 0))
+	var/datum/component/reskinable_item/skins = belt.GetComponent(/datum/component/reskinable_item)
+	TEST_ASSERT_NOTNULL(skins, "A toolbelt cannot be recoloured.")
+	TEST_ASSERT(!belt.atom_storage.click_alt_open || isnull(skins), "A recolourable toolbelt's storage still takes alt-clicks, so the colour menu and the storage would both open.")
+	skins.set_skin_by_name("White")
+	TEST_ASSERT_EQUAL(belt.icon_state, "utility_white", "A toolbelt set to white is not white.")
+	skins.set_skin_by_name("Leather")
+	TEST_ASSERT_EQUAL(belt.icon_state, "utility", "A toolbelt set back to leather is not leather.")
+	var/obj/item/storage/belt/utility/chief/chief = allocate(/obj/item/storage/belt/utility/chief, tile(1, 0))
+	TEST_ASSERT_NULL(chief.GetComponent(/datum/component/reskinable_item), "The chief engineer's toolbelt lost its own look to the colour menu.")
+	var/obj/item/storage/belt/utility/ert_roboticist/ert = allocate(/obj/item/storage/belt/utility/ert_roboticist, tile(2, 0))
+	TEST_ASSERT_EQUAL(ert.icon_state, "utility_black", "The ERT toolbelt does not start black.")
