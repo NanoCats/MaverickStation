@@ -725,6 +725,10 @@
 		return
 	if(leg == TRIP_INBOUND && !miner.hit_us_just_now(threat) && threat.ai_controller?.blackboard[BB_CURRENT_TARGET] != miner.body)
 		return
+	if(leg == TRIP_MINING && istype(threat, /mob/living/basic/mining/tendril))
+		miner.last_fight_at = world.time
+		fight_tendril(threat)
+		return
 	var/distance = get_dist(miner.body, threat)
 	// We are in a fight: the combat indicator goes up
 	miner.last_fight_at = world.time
@@ -772,6 +776,73 @@
 		return
 	target = get_turf(miner.body)
 	miner.set_doing("Holding off [threat] near the lavaland outpost ([miner.get_reason()])")
+
+/**
+ * How miners take down a tendril (Aeri, Dec 31: a pair of mining borgs should beat one lousy tendril).
+ *
+ * Round 176 showed why they lost. A tendril hits for 20, so the usual rule had them back off from it at two tiles, and
+ * they fired from three, dancing in and out along the lines its tentacle lash sweeps. Then they broke off damaged and
+ * the tendril healed back up while they were home for repairs. Now a miner stands three tiles out, off the eight lines
+ * the lash covers, and keeps shooting. It steps to another such spot when spikes are coming up under it or a chaser
+ * is close. Only a pair goes after one: a second healthy miner on lavaland has to be there to join in.
+ */
+/datum/amas_task/mining_trip/proc/fight_tendril(mob/living/basic/mining/tendril/tendril)
+	var/datum/amas_brain/mining/miner = brain
+	var/turf/here = get_turf(miner.body)
+	work_time = 0
+	if(get_dist(here, tendril) <= AMAS_MINER_FIRE_RANGE)
+		miner.shoot_at(tendril)
+	var/turf/spot = amas_tendril_firing_spot(tendril, miner, here)
+	if(spot && spot != here)
+		target = spot
+		miner.set_doing("Moving to shoot [tendril] from a safe angle ([miner.get_reason()])")
+		return
+	target = here
+	var/datum/weakref/prey_ref = WEAKREF(tendril)
+	if(miner.last_logged_prey != prey_ref)
+		miner.last_logged_prey = prey_ref
+		miner.log_activity("Shooting [tendril] from a safe angle.")
+	miner.set_doing("Shooting [tendril] near the lavaland outpost ([miner.get_reason()])")
+
+/// Where to stand against a tendril: three tiles out, off its lash lines, with nothing coming up underfoot. Keeps a good spot we are on.
+/proc/amas_tendril_firing_spot(mob/living/basic/mining/tendril/tendril, datum/amas_brain/mining/miner, turf/here)
+	var/turf/middle = get_turf(tendril)
+	if(amas_tendril_spot_ok(here, middle, miner))
+		return here
+	var/turf/best
+	for(var/turf/open/spot in RANGE_TURFS(AMAS_MINER_FIRE_RANGE, middle))
+		if(!amas_tendril_spot_ok(spot, middle, miner) || !miner.is_reachable(spot))
+			continue
+		if(isnull(best) || get_dist(here, spot) < get_dist(here, best))
+			best = spot
+	return best
+
+/// Whether a tile is a safe place to shoot a tendril from
+/proc/amas_tendril_spot_ok(turf/spot, turf/middle, datum/amas_brain/mining/miner)
+	if(!isopenturf(spot) || spot.z != middle.z)
+		return FALSE
+	var/dx = abs(spot.x - middle.x)
+	var/dy = abs(spot.y - middle.y)
+	if(max(dx, dy) != AMAS_MINER_FIRE_RANGE || dx == 0 || dy == 0 || dx == dy)
+		return FALSE
+	if(spot.is_blocked_turf() || !amas_turf_is_safe(spot, miner.body))
+		return FALSE
+	for(var/obj/effect/temp_visual/danger in range(1, spot))
+		if(istype(danger, /obj/effect/temp_visual/effect_trail/tendril_chaser) || (danger.loc == spot && (istype(danger, /obj/effect/temp_visual/spike_stab) || istype(danger, /obj/effect/temp_visual/telegraphing))))
+			return FALSE
+	return TRUE
+
+/// Whether another mining unit on this lavaland is healthy enough to join us against a tendril
+/datum/amas_task/mining_trip/proc/tendril_partner()
+	for(var/datum/amas_brain/mining/other in SSamas.all_brains())
+		if(other == brain || QDELETED(other.body) || other.body.z != brain.body.z || other.body.stat != STABLE)
+			continue
+		var/datum/amas_task/mining_trip/trip = other.current_task
+		if(!istype(trip) || trip.leg != TRIP_MINING)
+			continue
+		if(other.body.health >= other.body.maxHealth * AMAS_MINER_TENDRIL_HEALTH)
+			return other
+	return null
 
 /datum/amas_task/mining_trip/describe()
 	switch(leg)
@@ -848,7 +919,8 @@
 		// A tendril that beat us stays off every miner's list for a good while. Round 176: two miners lost to the same
 		// tendril by the outpost on trip after trip, with a few seconds of digging between the repairs.
 		var/mob/living/basic/mining/tendril/beaten_by = tendril_fought?.resolve()
-		if(reason == "damaged" && beaten_by && beaten_by.stat != DEAD)
+		// Only one still in good shape counts as too much: a tendril we left on its last legs is for our partner to finish
+		if(reason == "damaged" && beaten_by && beaten_by.stat != DEAD && beaten_by.health > beaten_by.maxHealth * 0.5)
 			SSamas.tendrils_too_strong[REF(beaten_by)] = world.time + AMAS_MINER_TENDRIL_LOSS_SKIP
 			brain.log_activity("[beaten_by] is too much for us. Leaving it alone for now.")
 		dig_spot = null
@@ -1160,6 +1232,10 @@
 	var/mob/living/body = brain.body
 	if(body.health < body.maxHealth * AMAS_MINER_TENDRIL_HEALTH)
 		return null
+	// Never alone: a tendril is a job for a pair
+	var/datum/amas_brain/mining/partner = tendril_partner()
+	if(isnull(partner))
+		return null
 	var/obj/docking_port/stationary/outpost = amas_find_dock(AMAS_MINING_AWAY_DOCK)
 	if(isnull(outpost) || outpost.z != body.z)
 		return null
@@ -1173,6 +1249,10 @@
 		// Walled off by lava or rock: leave it for a while rather than try to walk there over and over
 		brain.skip_until[REF(best)] = world.time + 5 MINUTES
 		return null
+	if(best && !amas_tendril_winnable(best, 2))
+		return null
+	if(best && tendril_fought?.resolve() != best)
+		brain.log_activity("Sized up [best]: about [round(amas_tendril_fight_time(best, 2) / 10)] seconds of shooting for two of us. Going in with [partner.body].")
 	return best
 
 /// A tendril's chest lying unopened near us that nobody else is bringing home
@@ -1523,3 +1603,14 @@
 /datum/controller/subsystem/amas
 	/// Tendrils that sent a miner home damaged, by REF(), with the world.time miners may try them again
 	var/list/tendrils_too_strong = list()
+
+/**
+ * How long a number of miners need to shoot a tendril down, in deciseconds: each kinetic accelerator shot does 40 every
+ * two seconds or so, and a tendril heals only after 30 seconds untouched, so steady fire is what counts.
+ */
+/proc/amas_tendril_fight_time(mob/living/basic/mining/tendril/tendril, shooters)
+	return round(tendril.health / max(1, shooters * AMAS_MINER_KA_DPS)) SECONDS
+
+/// Whether that many miners can shoot a tendril down in the time a fight with one can sensibly last
+/proc/amas_tendril_winnable(mob/living/basic/mining/tendril/tendril, shooters)
+	return amas_tendril_fight_time(tendril, shooters) <= AMAS_MINER_TENDRIL_FIGHT_TIME

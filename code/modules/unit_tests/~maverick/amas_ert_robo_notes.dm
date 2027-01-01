@@ -70,3 +70,27 @@
 	var/datum/techweb_node/cybernetics = SSresearch.techweb_nodes[/datum/techweb_node/cybernetics]
 	TEST_ASSERT(cybernetics && (/datum/design/advanced_head in cybernetics.unlocked_designs), "The advanced cyborg head cannot be printed.")
 	TEST_ASSERT(/datum/design/advanced_chest in cybernetics.unlocked_designs, "The advanced cyborg torso cannot be printed.")
+
+/// A miner shoots a tendril from three tiles out and off the lines its tentacle lash sweeps (Aeri, Dec 31)
+/datum/unit_test/amas_robo_round/tendril_angles
+
+/datum/unit_test/amas_robo_round/tendril_angles/Run()
+	var/mob/living/silicon/robot/unit = allocate(/mob/living/silicon/robot/model/miner, tile(1, 1))
+	var/datum/amas_brain/mining/miner = new(unit, tile(1, 1), null)
+	miner.paused = TRUE
+	var/turf/middle = tile(0, 0)
+	TEST_ASSERT(amas_tendril_spot_ok(tile(3, 1), middle, miner), "Three tiles out and off the lash lines was not a safe spot.")
+	TEST_ASSERT(!amas_tendril_spot_ok(tile(3, 0), middle, miner), "A spot in line with the tendril counted as safe.")
+	TEST_ASSERT(!amas_tendril_spot_ok(tile(3, 3), middle, miner), "A spot on the tendril's diagonal counted as safe.")
+	TEST_ASSERT(!amas_tendril_spot_ok(tile(2, 1), middle, miner), "A spot inside the tendril's reach counted as safe.")
+
+/// A pair of miners sizes a tendril up before going in: a full one is a fair fight for two, not for one shooting slowly
+/datum/unit_test/amas_robo_round/tendril_sizing
+
+/datum/unit_test/amas_robo_round/tendril_sizing/Run()
+	var/mob/living/basic/mining/tendril/tendril = allocate(/mob/living/basic/mining/tendril, tile(0, 0))
+	tendril.ai_controller?.set_ai_status(AI_STATUS_OFF)
+	TEST_ASSERT(amas_tendril_winnable(tendril, 2), "Two miners called a full tendril too tough.")
+	tendril.maxHealth = 5000
+	tendril.health = 5000
+	TEST_ASSERT(!amas_tendril_winnable(tendril, 2), "Two miners would take on a tendril with 5000 health.")

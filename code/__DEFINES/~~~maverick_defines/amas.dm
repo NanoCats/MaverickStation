@@ -1416,4 +1416,8 @@
 /// How much a shove from someone in charge counts toward a grudge, against one from anyone else
 #define AMAS_AUTHORITY_SHOVE_FACTOR 0.25
 /// How long miners leave a tendril alone after it sent one of them home damaged
-#define AMAS_MINER_TENDRIL_LOSS_SKIP (20 MINUTES)
+#define AMAS_MINER_TENDRIL_LOSS_SKIP (10 MINUTES)
+/// Damage per second one miner's kinetic accelerator puts out against a tendril, for sizing one up
+#define AMAS_MINER_KA_DPS 15
+/// The longest a fight with a tendril should take before miners call it too tough for them
+#define AMAS_MINER_TENDRIL_FIGHT_TIME (60 SECONDS)
