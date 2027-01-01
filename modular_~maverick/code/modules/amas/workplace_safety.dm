@@ -250,6 +250,11 @@
 		var/datum/gas_mixture/air = here?.return_air()
 		if(air && air.temperature > AMAS_HAZARD_HEAT_LIMIT)
 			return list(AMAS_REASON_HEAT, "The air at [get_area_name(here, TRUE)] is too hot to work in", here, "[AMAS_REASON_HEAT]:[REF(get_area(here))]", null, null)
+	// A solar ejection about to burst near the work or near us: an EMP and a blast. Snapshot 189: units worked on beside
+	// coronal mass ejections as if they were not there.
+	var/obj/effect/cme/bubble = amas_cme_near(work_spot) || amas_cme_near(here)
+	if(bubble)
+		return list(AMAS_REASON_TOO_DANGEROUS, "A solar ejection near the work at [get_area_name(work_spot, TRUE)]", get_turf(bubble), "[AMAS_REASON_TOO_DANGEROUS]:[REF(bubble)]", "a solar ejection", null)
 	// A supermatter crystal coming apart near the work: nobody but the engineers running it goes near.
 	// Snapshot 189: roboticists went into a failing engine room to fetch downed units.
 	if(!istype(current_task, /datum/amas_task/start_engine))
@@ -421,4 +426,25 @@
 			continue
 		if(crystal.get_integrity_percent() < AMAS_FAILING_CRYSTAL_INTEGRITY)
 			return crystal
+	return null
+
+/datum/controller/subsystem/amas
+	/// Solar ejections waiting to burst on the station
+	var/list/obj/effect/cme/cme_bubbles = list()
+
+/obj/effect/cme/Initialize(mapload)
+	. = ..()
+	SSamas.cme_bubbles += src
+
+/obj/effect/cme/Destroy()
+	SSamas.cme_bubbles -= src
+	return ..()
+
+/// A solar ejection whose heavy burst would reach this spot, or null
+/proc/amas_cme_near(turf/spot)
+	if(isnull(spot))
+		return null
+	for(var/obj/effect/cme/bubble as anything in SSamas.cme_bubbles)
+		if(bubble.z == spot.z && get_dist(bubble, spot) <= bubble.cme_heavy_range_upper + 1)
+			return bubble
 	return null

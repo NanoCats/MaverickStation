@@ -116,3 +116,24 @@
 	bad_side.air.remove_ratio(1)
 	TEST_ASSERT(amas_bad_air(bad_side), "A tile with its air taken out did not count as bad air.")
 	TEST_ASSERT(!amas_bad_air(tile(1, 0)), "An ordinary tile counted as bad air.")
+
+/// An EMP hits an automaton like it hits a synth: it is knocked about, not untouched
+/datum/unit_test/amas_snap189/automaton_emp
+
+/datum/unit_test/amas_snap189/automaton_emp/Run()
+	var/datum/job/janitor = SSjob.get_job_type(/datum/job/janitor)
+	var/mob/living/carbon/human/automaton = create_amas_automaton(tile(0, 0), janitor)
+	allocated += automaton
+	var/health_before = automaton.health
+	automaton.emp_act(EMP_HEAVY)
+	var/affected = automaton.health < health_before || automaton.IsKnockdown() || automaton.IsParalyzed() || automaton.IsStun() || HAS_TRAIT(automaton, TRAIT_INCAPACITATED) || length(automaton.get_disabled_limbs())
+	TEST_ASSERT(affected, "A heavy EMP left an automaton untouched (health [automaton.health] of [health_before]).")
+
+/// A solar ejection about to burst makes nearby work unsafe
+/datum/unit_test/amas_snap189/cme_hazard
+
+/datum/unit_test/amas_snap189/cme_hazard/Run()
+	TEST_ASSERT_NULL(amas_cme_near(tile(0, 0)), "A spot counted as near a solar ejection with none about.")
+	var/obj/effect/cme/bubble = allocate(/obj/effect/cme, tile(2, 2))
+	TEST_ASSERT_EQUAL(amas_cme_near(tile(0, 0)), bubble, "A spot beside a solar ejection did not count as near it.")
+	bubble.neutralized = TRUE
