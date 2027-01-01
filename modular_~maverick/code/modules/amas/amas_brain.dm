@@ -439,6 +439,10 @@
 	// Riding the Interlink shuttle in, or out for good
 	if(is_crew() && ride_interlink())
 		return
+	// Lying down with working legs and nothing holding us: get up. Snapshot 189: units crawled about on their stomachs.
+	if(body.resting && body.stat == STABLE && !body.buckled && !amas_legs_out(body) && !HAS_TRAIT(body, TRAIT_FLOORED))
+		body.set_resting(FALSE)
+		log_activity("Got back up off the floor.")
 	manage_built_in_suit()
 	// Growth can catch a stationary worker even if the path was clear when planned.
 	if(SSamas.active_vines && isturf(body.loc) && (locate(/obj/structure/spacevine) in body.loc))

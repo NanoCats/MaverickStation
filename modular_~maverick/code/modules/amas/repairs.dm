@@ -241,7 +241,9 @@
 
 /// Someone beside this body working on it: partway through a timed action on it, or with a repair tool out while it is damaged
 /proc/amas_someone_tending(mob/living/patient)
-	var/damaged = patient.health < patient.maxHealth * AMAS_REPAIRED_HEALTH || amas_surgery_open(patient)
+	// A wound counts as damage: snapshot 189, an ERT engineer walked off mid-repair with two severe wounds and full health
+	var/mob/living/carbon/wounded = patient
+	var/damaged = patient.health < patient.maxHealth * AMAS_REPAIRED_HEALTH || amas_surgery_open(patient) || (istype(wounded) && length(wounded.all_wounds))
 	for(var/mob/living/helper in range(1, patient))
 		if(helper == patient || helper.stat != STABLE || helper.combat_mode)
 			continue

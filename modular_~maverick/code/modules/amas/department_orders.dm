@@ -552,7 +552,7 @@
 		if(!preferred && (!delivery || !is_type_in_list(place, department_rooms) || amas_abandoned_area(place.type) || istype(place, /area/station/medical/virology) || istype(place, /area/station/security/prison)))
 			continue
 		for(var/turf/spot as anything in place.get_turfs_by_zlevel(z_level))
-			if(!preferred && !(locate(/obj/structure/table) in spot))
+			if(!preferred && !amas_plain_table(spot))
 				continue
 			if(amas_shelf_on(spot) && !(locate(/obj/machinery) in spot) && !(locate(/obj/structure/closet) in spot))
 				shelves[spot] = preferred ? (istype(place, rooms[1]) ? 0 : 1) : 2

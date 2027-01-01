@@ -604,10 +604,12 @@
 	roboticist.carry_in[REF(machine)] = TRUE
 	step = FIELD_DONE
 
-/// Our own team first: they are the reason we came, so we go into danger for them
+/**
+ * Our own team first: they are the reason we came, so we go where they fell, creatures or not. Fire, heat and a
+ * crystal coming apart still turn us back: snapshot 189, roboticists took severe risks to fetch the fallen.
+ */
 /datum/amas_task/field_repair/team
 	name = "Field repairs on the team"
-	hazard_exempt = TRUE
 
 /datum/amas_task/field_repair/team/get_candidates()
 	var/datum/amas_brain/robotics/ert/roboticist = brain

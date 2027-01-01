@@ -329,10 +329,30 @@
 		var/datum/amas_brain/brain = SSamas.brain_of(src)
 		brain.bumped_unit(bumped)
 		return TRUE
+	// Nor do they shove a person busy at something, like surgery. Snapshot 189: "I would STRONGLY prefer it if the bots
+	// were smart enough not to bump me around while I was trying to do surgery." They go round, or ask.
+	if(isliving(bumped) && amas_busy_person(bumped) && SSamas?.brain_of(src))
+		var/datum/amas_brain/brain = SSamas.brain_of(src)
+		if(world.time >= brain.next_bump_react_at && brain.move_loop)
+			brain.next_bump_react_at = world.time + 1 SECONDS
+			INVOKE_ASYNC(brain, TYPE_PROC_REF(/datum/amas_brain, get_past), bumped, get_turf(bumped))
+		return TRUE
 	return ..()
+
+/// Whether someone is in the middle of something a shove would spoil: a timed action, or tending a patient on a table or bed
+/proc/amas_busy_person(mob/living/person)
+	if(LAZYLEN(person.do_afters) || person.pulling)
+		return TRUE
+	for(var/turf/beside as anything in RANGE_TURFS(1, person))
+		var/obj/structure/table/optable/table = locate() in beside
+		if(table && (locate(/mob/living) in beside))
+			return TRUE
+	return FALSE
 
 /mob/living/can_mobswap_with(mob/other)
 	if(SSamas?.brain_of(src) && SSamas.brain_of(other))
+		return FALSE
+	if(isliving(other) && amas_busy_person(other) && SSamas?.brain_of(src))
 		return FALSE
 	return ..()
 

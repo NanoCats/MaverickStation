@@ -45,16 +45,10 @@
 /datum/amas_brain/proc/check_regear(urgent = FALSE)
 	if(istype(current_task, /datum/amas_task/regear))
 		return !urgent
-	// Ahead of other work only for a stripped uniform or suit, and never in place of a fight or an order
+	// Ahead of other work for anything taken off us that lies close by, never in place of a fight or an order.
+	// Snapshot 189: repaired units got up and went straight back to work, leaving their kit on the floor in Robotics.
 	if(urgent)
 		if(!length(stripped_gear) || current_task?.ordered || amas_is_combat_task(current_task) || closest_hostile())
-			return FALSE
-		var/missing_clothes = FALSE
-		for(var/datum/weakref/item_ref as anything in stripped_gear)
-			if(stripped_gear[item_ref] & (ITEM_SLOT_ICLOTHING | ITEM_SLOT_OCLOTHING))
-				missing_clothes = TRUE
-				break
-		if(!missing_clothes)
 			return FALSE
 	else if(current_task && !istype(current_task, /datum/amas_task/patrol))
 		return FALSE

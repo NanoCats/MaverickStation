@@ -1447,3 +1447,7 @@
 #define AMAS_INTERLINK_WAIT_LIMIT (3 MINUTES)
 /// How often a unit checks whether it still carries a crowbar for prying dark doors (pry_doors.dm)
 #define AMAS_PRY_TOOL_RECHECK (30 SECONDS)
+/// How close to a failing supermatter crystal work counts as too dangerous, for anyone not running the engine
+#define AMAS_FAILING_CRYSTAL_RANGE 8
+/// Below this integrity, in percent, a crystal counts as failing
+#define AMAS_FAILING_CRYSTAL_INTEGRITY 80

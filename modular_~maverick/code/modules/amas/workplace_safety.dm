@@ -250,6 +250,12 @@
 		var/datum/gas_mixture/air = here?.return_air()
 		if(air && air.temperature > AMAS_HAZARD_HEAT_LIMIT)
 			return list(AMAS_REASON_HEAT, "The air at [get_area_name(here, TRUE)] is too hot to work in", here, "[AMAS_REASON_HEAT]:[REF(get_area(here))]", null, null)
+	// A supermatter crystal coming apart near the work: nobody but the engineers running it goes near.
+	// Snapshot 189: roboticists went into a failing engine room to fetch downed units.
+	if(!istype(current_task, /datum/amas_task/start_engine))
+		var/obj/machinery/power/supermatter_crystal/crystal = amas_failing_crystal_near(work_spot)
+		if(crystal)
+			return list(AMAS_REASON_TOO_DANGEROUS, "The supermatter is failing near the work at [get_area_name(work_spot, TRUE)]", get_turf(crystal), "[AMAS_REASON_TOO_DANGEROUS]:[REF(crystal)]", "the supermatter", null)
 	var/list/seen = view(AMAS_HAZARD_SIGHT, body)
 	if(!(work_spot in seen) && get_dist(body, work_spot) > 1)
 		return null
@@ -407,3 +413,12 @@
 /proc/amas_hazard_description(mob/living/creature)
 	var/datum/amas_monster/monster = amas_monster_of(creature)
 	return monster ? "\a [LOWER_TEXT(monster.name)]" : amas_spoken_name(creature)
+
+/// A supermatter crystal close to this spot that is losing integrity, or null
+/proc/amas_failing_crystal_near(turf/spot)
+	for(var/obj/machinery/power/supermatter_crystal/crystal as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/power/supermatter_crystal))
+		if(crystal.z != spot.z || get_dist(crystal, spot) > AMAS_FAILING_CRYSTAL_RANGE)
+			continue
+		if(crystal.get_integrity_percent() < AMAS_FAILING_CRYSTAL_INTEGRITY)
+			return crystal
+	return null
