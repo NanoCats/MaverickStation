@@ -23,6 +23,14 @@
 		},
 		{
 			"type": "icon_state",
+			"icon_state": "rcd_frame",
+			"blend_mode": "overlay",
+			"color_ids": [
+				3
+			]
+		},
+		{
+			"type": "icon_state",
 			"icon_state": "rcd_charge",
 			"blend_mode": "overlay",
 			"color_ids": [
