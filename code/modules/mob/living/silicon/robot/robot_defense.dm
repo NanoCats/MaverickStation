@@ -336,7 +336,7 @@ GLOBAL_LIST_INIT(blacklisted_borg_hats, typecacheof(list( //Hats that don't real
 			// BUBBER EDIT START
 			balloon_alert_to_viewers("Cover Opening...", "Opening Cover...", SAMETILE_MESSAGE_RANGE)
 			if(!do_after(user, 0.5 SECONDS))
-				return ITEM_INTERACT_BLOCKING // MAVERICK EDIT - a cancelled pry no longer falls through to hitting the cyborg
+				return ITEM_INTERACT_BLOCKING // MAVERICK EDIT - a cancelled cover pry no longer falls through to hitting the cyborg. ORIGINAL: return FALSE
 			// BUBBER EDIT START
 			opened = TRUE
 			update_icons()
