@@ -347,14 +347,52 @@
 	. = ..()
 	. += list(list("Core research", SSamas.research_reason))
 
-/// Only request upgrades for working AMAS hardware that lacks the corresponding tool.
+/**
+ * The cyborg upgrades worth fitting to each AMAS model, best first. Snapshot 189: "Borgs should probably pursue useful
+ * upgrades at some point, they do not currently appear to do so." Each is researched, printed at the exosuit fabricator
+ * and fitted one at a time, as a roboticist would.
+ */
+/proc/amas_borg_upgrade_plan()
+	var/static/list/plan = list(
+		/obj/item/robot_model/miner = list(/datum/design/borg_upgrade_diamonddrill, /datum/design/borg_upgrade_lavaproof, /datum/design/borg_upgrade_holding, /datum/design/borg_upgrade_selfrepair),
+		/obj/item/robot_model/janitor = list(/datum/design/borg_upgrade_advancedmop, /datum/design/borg_upgrade_trashofholding, /datum/design/borg_upgrade_selfrepair),
+		/obj/item/robot_model/engineering = list(/datum/design/borg_upgrade_rped, /datum/design/borg_upgrade_inducer, /datum/design/borg_upgrade_selfrepair),
+		/obj/item/robot_model/medical = list(/datum/design/borg_upgrade_piercinghypospray, /datum/design/borg_upgrade_defibrillator, /datum/design/borg_upgrade_surgicalprocessor, /datum/design/borg_upgrade_selfrepair),
+		/obj/item/robot_model/security = list(/datum/design/borg_upgrade_disablercooler, /datum/design/borg_upgrade_selfrepair),
+		/obj/item/robot_model/peacekeeper = list(/datum/design/borg_upgrade_selfrepair),
+		/obj/item/robot_model/cargo = list(/datum/design/borg_upgrade_selfrepair),
+	)
+	return plan
+
+/// The next upgrade worth fitting to a working AMAS cyborg, as a design type, or null when it has them all
 /proc/amas_borg_design(mob/living/silicon/robot/unit)
 	if(QDELETED(unit) || unit.client || unit.stat == DEAD || !unit.model)
 		return
-	if(istype(unit.model, /obj/item/robot_model/miner) && !(locate(/obj/item/borg/upgrade/diamond_drill) in unit.upgrades) && !(locate(/obj/item/pickaxe/drill/diamonddrill) in unit.model.modules))
-		return /datum/design/borg_upgrade_diamonddrill
-	if(istype(unit.model, /obj/item/robot_model/janitor) && !(locate(/obj/item/borg/upgrade/amop) in unit.upgrades) && !(locate(/obj/item/mop/advanced) in unit.model.modules))
-		return /datum/design/borg_upgrade_advancedmop
+	// A miner with the diamond drill built in already has what the upgrade gives
+	var/has_diamond = !isnull(locate(/obj/item/pickaxe/drill/diamonddrill) in unit.model.modules)
+	var/has_amop = !isnull(locate(/obj/item/mop/advanced) in unit.model.modules)
+	var/list/plan = amas_borg_upgrade_plan()
+	for(var/model_type in plan)
+		if(!istype(unit.model, model_type))
+			continue
+		for(var/design_type in plan[model_type])
+			if((design_type == /datum/design/borg_upgrade_diamonddrill && has_diamond) || (design_type == /datum/design/borg_upgrade_advancedmop && has_amop))
+				continue
+			var/datum/design/design = SSresearch.techweb_designs[design_type]
+			if(isnull(design) || !ispath(design.build_path, /obj/item/borg/upgrade))
+				continue
+			if(locate(design.build_path) in unit.upgrades)
+				continue
+			if(unit.amas_upgrade_refused[design_type] || unit.amas_upgrades_fitted[design_type])
+				continue
+			return design_type
+	return null
+
+/mob/living/silicon/robot
+	/// Upgrades that would not fit this cyborg, so nobody prints them for it again
+	var/list/amas_upgrade_refused = list()
+	/// Upgrades fitted to this cyborg, by design, including one-use ones that leave nothing behind
+	var/list/amas_upgrades_fitted = list()
 
 /// Count installed slots by tier, rather than treating one low-tier machine as a whole department.
 /datum/controller/subsystem/amas/proc/research_demand()
@@ -576,11 +614,23 @@
 	var/mob/living/silicon/robot/unit = target
 	if(!worker.Adjacent(unit) || !needs_job(unit))
 		return
-	var/datum/design/design = SSresearch.techweb_designs[amas_borg_design(unit)]
+	var/design_type = amas_borg_design(unit)
+	var/datum/design/design = SSresearch.techweb_designs[design_type]
+	// See that it fits this model before the silo pays for it
+	var/obj/item/borg/upgrade/module = new design.build_path(null)
+	if(length(module.model_type) && !is_type_in_list(unit.model, module.model_type))
+		unit.amas_upgrade_refused[design_type] = TRUE
+		qdel(module)
+		return
 	if(!amas_silo_pay(design.materials, design.name, worker))
+		qdel(module)
 		return
-	var/obj/item/borg/upgrade/module = new design.build_path(get_turf(worker))
+	module.forceMove(get_turf(worker))
 	if(!module.action(unit, worker))
+		unit.amas_upgrade_refused[design_type] = TRUE
+		brain.log_activity("[module] would not fit [unit].")
 		return
-	unit.add_to_upgrades(module)
-	worker.visible_message(span_notice("[worker] installs [module] in [unit]."))
+	unit.amas_upgrades_fitted[design_type] = TRUE
+	if(!QDELETED(module))
+		unit.add_to_upgrades(module)
+	worker.visible_message(span_notice("[worker] installs [design.name] in [unit]."))

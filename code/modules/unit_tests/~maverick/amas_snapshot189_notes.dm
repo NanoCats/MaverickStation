@@ -157,3 +157,15 @@
 	for(var/direction in GLOB.cardinals)
 		var/turf/side = get_step(work, direction)
 		side.ChangeTurf(/turf/open/floor/iron)
+
+/// Cyborgs get more than one upgrade over a shift: each model has a plan, and a fitted upgrade is not fitted again
+/datum/unit_test/amas_snap189/borg_upgrade_plan
+
+/datum/unit_test/amas_snap189/borg_upgrade_plan/Run()
+	var/mob/living/silicon/robot/model/miner/unit = allocate(/mob/living/silicon/robot/model/miner, tile(0, 0))
+	var/first = amas_borg_design(unit)
+	TEST_ASSERT_NOTNULL(first, "A mining cyborg had no upgrade to work toward.")
+	unit.amas_upgrades_fitted[first] = TRUE
+	var/second = amas_borg_design(unit)
+	TEST_ASSERT_NOTNULL(second, "A mining cyborg had only one upgrade in its plan.")
+	TEST_ASSERT(second != first, "A fitted upgrade came up again.")
