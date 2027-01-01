@@ -161,7 +161,9 @@
 /datum/amas_brain/proc/report_own_death()
 	AMAS_CREW_ONLY
 	var/mob/living/killer = SSamas.last_attacker_of(body)
-	if(isnull(killer) || SSamas.brain_of(killer))
+	// Another crew unit's stray shot is no crime. An NPC antagonist's kill is: snapshot 189's syndicate agents went unreported.
+	var/datum/amas_brain/killer_brain = killer ? SSamas.brain_of(killer) : null
+	if(isnull(killer) || killer_brain?.is_crew())
 		return
 	var/security = istype(src, /datum/amas_brain/security)
 	var/crime = security ? "Destroying a security unit" : "Destroying an AMAS unit"
@@ -173,6 +175,10 @@
 		var/datum/amas_wanted/entry = SSamas.get_or_make_wanted(killer)
 		entry.add_charge(crime, crime_stars, "[body.real_name]'s body camera", killer)
 		entry.seen(killer)
+		return
+	// Nobody saw it at all, but a unit going dark mid-fight shows on the monitors. Snapshot 189: syndicate agents killed
+	// the engineers at the engine one by one and security never heard of it.
+	SSamas.report_unit_down(body)
 
 /// Grievance points against someone, after fading for the time since they last hit us
 /datum/amas_brain/proc/grievance_against(mob/living/offender)
@@ -903,3 +909,26 @@
 /datum/amas_brain/security
 	/// Why we last fell back to hitting someone instead of shooting, so the log says it once
 	var/last_melee_reason
+
+/**
+ * A crew unit killed with nobody to see it. Its suit sensors or its cyborg link drop off the monitors, so security
+ * hears of a possible attack where it went down: the warden sends someone, or with no warden on duty, the nearest
+ * free officer goes.
+ */
+/datum/controller/subsystem/amas/proc/report_unit_down(mob/living/unit)
+	var/turf/spot = get_turf(unit)
+	if(isnull(spot) || is_mining_level(spot.z) || is_centcom_level(spot.z))
+		return
+	for(var/datum/amas_brain/security/warden/warden in all_brains())
+		if(warden.body.stat != STABLE)
+			continue
+		security_radio(warden.body, "Lost [unit.real_name] in [amas_spoken_place(spot)]. Possible attack.")
+		warden.add_incident(AMAS_INCIDENT_VIOLENCE, spot, null)
+		return
+	var/datum/amas_incident/incident = new(AMAS_INCIDENT_VIOLENCE, spot, null)
+	var/datum/amas_brain/responder = amas_find_responder(incident)
+	if(responder)
+		responder.give_task(incident.make_task(responder))
+		security_radio(responder.body, "Lost contact with [unit.real_name] in [amas_spoken_place(spot)]. Checking it out.")
+		responder.log_activity("Going to check where [unit.real_name] went dark in [get_area_name(spot, TRUE)].")
+	qdel(incident)

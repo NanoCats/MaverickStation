@@ -91,3 +91,15 @@
 	var/list/weights = amas_needed_ore_weights(list(/obj/item/stack/ore/iron = 10, /obj/item/stack/ore/diamond = 10))
 	TEST_ASSERT(weights[/obj/item/stack/ore/iron] > 10, "Iron ore did not weigh more for a silo with no iron.")
 	silo.materials.insert_amount_mat(iron_had, /datum/material/iron)
+
+/// A crew unit killed with nobody watching is still reported: the warden, or the nearest free officer, goes to look
+/datum/unit_test/amas_snap189/unit_down_reported
+
+/datum/unit_test/amas_snap189/unit_down_reported/Run()
+	var/datum/amas_brain/security/officer = amas_test_responder(tile(2, 0), /datum/job/security_officer, /datum/amas_brain/security)
+	allocated += officer.body
+	var/mob/living/carbon/human/consistent/victim = allocate(/mob/living/carbon/human/consistent, tile(0, 0))
+	for(var/datum/amas_brain/security/warden/warden in SSamas.all_brains())
+		return
+	SSamas.report_unit_down(victim)
+	TEST_ASSERT(istype(officer.current_task, /datum/amas_task/respond), "No officer went to look where a unit went dark with nobody watching.")
