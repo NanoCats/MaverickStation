@@ -1315,3 +1315,7 @@
 #define AMAS_CULL_KEEP_AWAY 2
 /// Shots an officer spends on a creature nest before it leaves the nest for a while
 #define AMAS_NEST_SHOT_BUDGET 30
+
+/// How often engineers look again for players patching the hull, and how close to a hole a player counts as on it
+#define AMAS_HULL_PLAYER_LOOK (10 SECONDS)
+#define AMAS_HULL_PLAYER_RANGE 3

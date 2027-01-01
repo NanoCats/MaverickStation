@@ -55,6 +55,9 @@
 	var/held_until = 0
 	/// Why it could not go back last time, for the logs and the soak
 	var/held_reason
+	/// For an SMES: which way its terminal stood, and on what cable layer, so the rebuild can wire it back in
+	var/terminal_dir
+	var/terminal_layer
 
 /datum/amas_lost_machine/New(obj/machinery/machine, new_kind)
 	kind = new_kind
@@ -70,6 +73,25 @@
 		var/obj/machinery/atmospherics/atmos_machine = machine
 		piping_layer = atmos_machine.piping_layer
 		pipe_color = atmos_machine.pipe_color
+	if(istype(machine, /obj/machinery/power/smes))
+		var/obj/machinery/power/smes/storage = machine
+		if(storage.terminal)
+			terminal_dir = get_dir(machine, storage.terminal)
+			terminal_layer = storage.terminal.cable_layer
+
+/**
+ * Whether it goes back as colony gear (Aeri, Jan 1: "use as much colony stuff as we can"). A lost SMES comes back as a
+ * flat-packed stationary battery from the RCF: no frame, no board, no parts, just unfold it and wire it in. A colony
+ * battery comes back as itself. Both need a working RCF.
+ */
+/datum/amas_lost_machine/proc/colony_battery()
+	return ispath(machine_type, /obj/machinery/power/smes) && amas_station_has_rcf()
+
+/// The colony machine it goes back as
+/datum/amas_lost_machine/proc/colony_type()
+	if(ispath(machine_type, /obj/machinery/power/smes/battery_pack))
+		return machine_type
+	return /obj/machinery/power/smes/battery_pack
 
 /// The machine on its tile, the one written down or one built since, or null
 /datum/amas_lost_machine/proc/standing()
@@ -77,7 +99,7 @@
 	if(!QDELETED(machine) && machine.loc == spot)
 		return machine
 	for(var/obj/machinery/other in spot)
-		if(other.type == machine_type && other.dir == dir && !QDELETED(other))
+		if((other.type == machine_type || (ispath(machine_type, /obj/machinery/power/smes) && istype(other, /obj/machinery/power/smes))) && !QDELETED(other) && (other.dir == dir || istype(other, /obj/machinery/power/smes)))
 			original = WEAKREF(other)
 			return other
 	return null
@@ -122,6 +144,9 @@
 
 /// The board or electronics this machine is built from
 /datum/amas_lost_machine/proc/kit_type()
+	if(colony_battery())
+		var/obj/machinery/power/smes/battery_pack/fake_battery = colony_type()
+		return initial(fake_battery.repacked_type)
 	switch(kind)
 		if(AMAS_LOST_APC)
 			return /obj/item/electronics/apc
@@ -148,7 +173,7 @@
 	var/kit_path = kit_type()
 	if(!ispath(kit_path, /obj/item))
 		return FALSE
-	if(kind != AMAS_LOST_BOARD)
+	if(kind != AMAS_LOST_BOARD || colony_battery())
 		return TRUE
 	for(var/design_type in SSresearch.item_to_design[kit_path])
 		if(amas_station_researched(design_type))
@@ -158,6 +183,8 @@
 /// What it costs the silo: the kit, the frame and, for a board machine, the parts that go in it
 /datum/amas_lost_machine/proc/cost()
 	var/list/total = amas_item_cost(kit_type())
+	if(colony_battery())
+		return total
 	switch(kind)
 		if(AMAS_LOST_BOARD)
 			total[/datum/material/iron] += SHEET_MATERIAL_AMOUNT * 5
@@ -199,6 +226,10 @@
 		for(var/obj/structure/light_construct/leftover in spot)
 			if(leftover.dir == dir)
 				qdel(leftover)
+	if(colony_battery())
+		machine_type = colony_type()
+	if(ispath(machine_type, /obj/machinery/power/smes))
+		amas_rebuild_terminal(spot, terminal_dir, terminal_layer)
 	var/obj/machinery/machine = new machine_type(spot)
 	machine.setDir(dir)
 	switch(kind)
@@ -243,6 +274,25 @@
 	kit = null
 	original = WEAKREF(machine)
 	return machine
+
+/**
+ * Puts an SMES terminal back where it stood, unless one still stands there, so the rebuilt SMES finds it when it
+ * starts. Without one an SMES breaks itself at once, reads as lost again and gets rebuilt over and over.
+ */
+/proc/amas_rebuild_terminal(turf/spot, terminal_dir, terminal_layer)
+	if(!terminal_dir)
+		return
+	var/turf/terminal_spot = get_step(spot, terminal_dir)
+	if(isnull(terminal_spot))
+		return
+	for(var/obj/machinery/power/terminal/existing in terminal_spot)
+		if(existing.dir == REVERSE_DIR(terminal_dir))
+			return
+	var/obj/machinery/power/terminal/terminal = new(terminal_spot)
+	if(terminal_layer)
+		terminal.cable_layer = terminal_layer
+	terminal.setDir(REVERSE_DIR(terminal_dir))
+	terminal.connect_to_network()
 
 /// The circuit board a machine is built from. The solar console sets its board only when taken apart, so it is named here.
 /proc/amas_machine_board(machine_type)
@@ -436,6 +486,15 @@
 /datum/amas_task/rebuild_machine/proc/rebuild_lathe(datum/amas_lost_machine/candidate)
 	var/obj/machinery/best
 	var/best_distance = INFINITY
+	if(candidate.colony_battery())
+		for(var/obj/machinery/rnd/production/colony_lathe/rcf as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/rnd/production/colony_lathe))
+			if(rcf.z != candidate.spot.z || (rcf.machine_stat & BROKEN) || !brain.is_reachable(rcf))
+				continue
+			var/distance = get_dist(rcf, candidate.spot)
+			if(distance < best_distance)
+				best = rcf
+				best_distance = distance
+		return best
 	var/needs_imprinter = candidate.kind == AMAS_LOST_BOARD
 	for(var/obj/machinery/lathe as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/rnd/production))
 		var/obj/machinery/rnd/production/production = lathe
