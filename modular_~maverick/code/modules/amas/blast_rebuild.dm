@@ -22,6 +22,8 @@
 #define AMAS_LOST_LIGHT "light"
 #define AMAS_LOST_AIRLOCK "airlock"
 #define AMAS_LOST_FIRELOCK "firelock"
+#define AMAS_LOST_BLAST_DOOR "blast door"
+#define AMAS_LOST_BUTTON "button"
 
 #define REBUILD_STEP_PRINT "print"
 #define REBUILD_STEP_BUILD "build"
@@ -63,6 +65,10 @@
 	/// For a door: who it let through, so the rebuilt one keeps the same access
 	var/list/door_access
 	var/list/door_one_access
+	/// For a shutter, blast door or button: the id that links the doors to their buttons
+	var/link_id
+	/// Whether a shutter or blast door stood open
+	var/door_open = FALSE
 
 /datum/amas_lost_machine/New(obj/machinery/machine, new_kind)
 	kind = new_kind
@@ -78,9 +84,17 @@
 		var/obj/machinery/atmospherics/atmos_machine = machine
 		piping_layer = atmos_machine.piping_layer
 		pipe_color = atmos_machine.pipe_color
-	if(istype(machine, /obj/machinery/door))
+	if(istype(machine, /obj/machinery/door) || istype(machine, /obj/machinery/button))
 		door_access = machine.req_access?.Copy()
 		door_one_access = machine.req_one_access?.Copy()
+	if(istype(machine, /obj/machinery/door/poddoor))
+		var/obj/machinery/door/poddoor/blast_door = machine
+		link_id = blast_door.id
+		door_open = !blast_door.density
+	if(istype(machine, /obj/machinery/button))
+		var/obj/machinery/button/button = machine
+		var/obj/item/assembly/control/control = button.device
+		link_id = istype(control) ? control.id : button.id
 	if(istype(machine, /obj/machinery/power/smes))
 		var/obj/machinery/power/smes/storage = machine
 		if(storage.terminal)
@@ -123,7 +137,7 @@
 
 /// Whether it hangs on a wall, so the wall has to be back before it goes up
 /datum/amas_lost_machine/proc/wall_mounted()
-	return kind != AMAS_LOST_BOARD && kind != AMAS_LOST_AIRLOCK && kind != AMAS_LOST_FIRELOCK
+	return !(kind in list(AMAS_LOST_BOARD, AMAS_LOST_AIRLOCK, AMAS_LOST_FIRELOCK, AMAS_LOST_BLAST_DOOR))
 
 /**
  * Whether the place around it is ready for it: a floor under it, the walls and windows around it back, nothing in the
@@ -171,8 +185,10 @@
 		if(AMAS_LOST_LIGHT)
 			var/obj/machinery/light/fake_light = machine_type
 			return initial(fake_light.light_type)
-		if(AMAS_LOST_AIRLOCK)
+		if(AMAS_LOST_AIRLOCK, AMAS_LOST_BLAST_DOOR)
 			return /obj/item/electronics/airlock
+		if(AMAS_LOST_BUTTON)
+			return /obj/item/wallframe/button
 		if(AMAS_LOST_FIRELOCK)
 			return /obj/item/electronics/firelock
 	return amas_machine_board(machine_type)
@@ -235,6 +251,14 @@
 		if(AMAS_LOST_FIRELOCK)
 			// The firelock frame
 			total[/datum/material/iron] += SHEET_MATERIAL_AMOUNT * 3
+		if(AMAS_LOST_BLAST_DOOR)
+			// What the door is made of: plasteel for a blast door or a shutter
+			var/obj/machinery/door/poddoor/fake_door = machine_type
+			var/list/door_mats = initial(fake_door.custom_materials)
+			for(var/mat in door_mats)
+				total[mat] += door_mats[mat]
+		if(AMAS_LOST_BUTTON)
+			amas_add_cost(total, amas_item_cost(/obj/item/assembly/control))
 	if(!length(total))
 		total[/datum/material/iron] = SHEET_MATERIAL_AMOUNT
 	return total
@@ -283,6 +307,25 @@
 			machine.name = name
 			machine.req_access = door_access?.Copy()
 			machine.req_one_access = door_one_access?.Copy()
+		if(AMAS_LOST_BLAST_DOOR)
+			// The same id ties it back to the buttons that worked it
+			var/obj/machinery/door/poddoor/blast_door = machine
+			blast_door.name = name
+			blast_door.id = link_id
+			blast_door.req_access = door_access?.Copy()
+			blast_door.req_one_access = door_one_access?.Copy()
+			if(door_open)
+				INVOKE_ASYNC(blast_door, TYPE_PROC_REF(/obj/machinery/door, open))
+		if(AMAS_LOST_BUTTON)
+			var/obj/machinery/button/button = machine
+			button.name = name
+			button.id = link_id
+			button.req_access = door_access?.Copy()
+			button.req_one_access = door_one_access?.Copy()
+			if(!button.device && button.device_type)
+				button.device = new button.device_type(button)
+			button.setup_device()
+			button.set_panel_open(FALSE)
 		if(AMAS_LOST_AIR_ALARM)
 			var/obj/machinery/airalarm/alarm = machine
 			alarm.buildstage = AIR_ALARM_BUILD_COMPLETE
@@ -404,11 +447,17 @@
 		var/obj/machinery/light/fixture = machine
 		return ispath(fixture.light_type, /obj/item/light) ? AMAS_LOST_LIGHT : null
 	// Airlocks and firelocks go back from their electronics and a frame (Aeri, Jan 1: the rebuilt chamber had no doors).
-	// Shutters and blast doors need their buttons linked again, so they stay a crew job.
 	if(istype(machine, /obj/machinery/door/airlock))
 		return AMAS_LOST_AIRLOCK
 	if(istype(machine, /obj/machinery/door/firedoor))
 		return AMAS_LOST_FIRELOCK
+	// Shutters and blast doors go back on the same id, so their buttons work them again (Aeri, Jan 1)
+	if(istype(machine, /obj/machinery/door/poddoor))
+		var/obj/machinery/door/poddoor/blast_door = machine
+		return blast_door.id ? AMAS_LOST_BLAST_DOOR : null
+	if(istype(machine, /obj/machinery/button))
+		var/obj/machinery/button/button = machine
+		return istype(button.device, /obj/item/assembly/control) ? AMAS_LOST_BUTTON : null
 	// The engine plan prints its own emitters, the crystal has its own job
 	if(istype(machine, /obj/machinery/power/emitter) || istype(machine, /obj/machinery/power/supermatter_crystal) || istype(machine, /obj/machinery/door))
 		return null
@@ -678,6 +727,8 @@
 #undef AMAS_LOST_APC
 #undef AMAS_LOST_AIRLOCK
 #undef AMAS_LOST_FIRELOCK
+#undef AMAS_LOST_BLAST_DOOR
+#undef AMAS_LOST_BUTTON
 #undef AMAS_LOST_AIR_ALARM
 #undef AMAS_LOST_FIRE_ALARM
 #undef AMAS_LOST_LIGHT_SWITCH

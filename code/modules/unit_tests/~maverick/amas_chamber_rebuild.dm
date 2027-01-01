@@ -255,3 +255,19 @@
 	TEST_ASSERT_EQUAL(built.name, "Supermatter Chamber", "The rebuilt airlock lost its name.")
 	TEST_ASSERT(ACCESS_ENGINEERING in built.req_access, "The rebuilt airlock lost its access.")
 	qdel(built)
+
+/// A shutter lost in a blast goes back on the same id, so its button works it again (Aeri, Jan 1)
+/datum/unit_test/amas_rebuild_shutter
+
+/datum/unit_test/amas_rebuild_shutter/Run()
+	var/turf/spot = locate(run_loc_floor_bottom_left.x + 1, run_loc_floor_bottom_left.y + 1, run_loc_floor_bottom_left.z)
+	var/obj/machinery/door/poddoor/shutters/old_shutter = allocate(/obj/machinery/door/poddoor/shutters, spot)
+	old_shutter.id = "amas_test_shutter"
+	var/datum/amas_lost_machine/record = new(old_shutter, "blast door") // AMAS_LOST_BLAST_DOOR, defined after the tests compile
+	qdel(old_shutter)
+	TEST_ASSERT_EQUAL(record.kit_type(), /obj/item/electronics/airlock, "A lost shutter's kit is not airlock electronics.")
+	TEST_ASSERT(record.cost()[/datum/material/alloy/plasteel], "A lost shutter costs no plasteel.")
+	var/obj/machinery/door/poddoor/built = record.build(null, null)
+	TEST_ASSERT(istype(built, /obj/machinery/door/poddoor/shutters), "The rebuild did not make a shutter: [built ? built.type : "nothing"].")
+	TEST_ASSERT_EQUAL(built.id, "amas_test_shutter", "The rebuilt shutter lost its link to its buttons.")
+	qdel(built)
