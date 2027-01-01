@@ -366,12 +366,15 @@
 	var/obj/item/storage/belt/utility/ert_roboticist/ert = allocate(/obj/item/storage/belt/utility/ert_roboticist, tile(2, 0))
 	TEST_ASSERT_EQUAL(ert.icon_state, "utility_black", "The ERT toolbelt does not start black.")
 
-/// The RCD recolours from the professional RCD's art, and the professional RCD keeps its own colours and charge bar
+/// The RCD recolours from the industrial RCD's art, the industrial RCD keeps its own colours and charge bar, and the
+/// professional RCD keeps its own sprite
 /datum/unit_test/amas_ert_robo/rcd_colours
 
 /datum/unit_test/amas_ert_robo/rcd_colours/Run()
-	var/obj/item/construction/rcd/ce/pro = allocate(/obj/item/construction/rcd/ce, tile(0, 0))
-	TEST_ASSERT_EQUAL(pro.greyscale_colors, "#FFFFFF#9BBAFF#2CC6FF", "The professional RCD is not in its own colours.")
-	TEST_ASSERT(("rcd_charge10" in icon_states(pro.icon)), "The professional RCD's recoloured icon has no charge bar.")
+	var/obj/item/construction/rcd/combat/industrial = allocate(/obj/item/construction/rcd/combat, tile(0, 0))
+	TEST_ASSERT_EQUAL(industrial.greyscale_colors, "#7B7B7B#E71A1C#BBC5C7#11CBFF", "The industrial RCD is not in its own colours.")
+	TEST_ASSERT(("rcd_charge10" in icon_states(industrial.icon)), "The industrial RCD's recoloured icon has no charge bar.")
 	var/obj/item/construction/rcd/standard = allocate(/obj/item/construction/rcd, tile(1, 0))
-	TEST_ASSERT_EQUAL(length(splittext(standard.greyscale_colors, "#")) - 1, 3, "The RCD does not take three colours.")
+	TEST_ASSERT_EQUAL(length(splittext(standard.greyscale_colors, "#")) - 1, 4, "The RCD does not take four colours.")
+	var/obj/item/construction/rcd/ce/pro = allocate(/obj/item/construction/rcd/ce, tile(2, 0))
+	TEST_ASSERT_NULL(pro.greyscale_config, "The professional RCD lost its own sprite to the recolour.")
