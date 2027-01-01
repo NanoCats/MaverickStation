@@ -335,6 +335,8 @@
 /datum/amas_task/seal_hull/pick_target()
 	if(!length(SSamas.blast_zones) && !length(SSamas.leaking_rooms()))
 		return FALSE
+	if(amas_hull_crew_full(brain))
+		return FALSE
 	var/list/claimed = SSamas.claimed_targets(type, brain)
 	for(var/list/stage as anything in candidate_stages())
 		var/closest_distance = INFINITY
@@ -349,6 +351,23 @@
 			fault = istype(target, /obj/machinery/firealarm) ? AMAS_HULL_ALARM : amas_hull_fault(target)
 			return TRUE
 	return FALSE
+
+/**
+ * While the station builds generation back up, half its engineers (at least one) stay on the hull and the rest
+ * go to power work. In Aeri's Dec 31 delam every engineer sat on the hull and the panels never grew.
+ */
+/proc/amas_hull_crew_full(datum/amas_brain/asking)
+	if(!SSamas.power_recovery)
+		return FALSE
+	var/engineers = 0
+	var/on_hull = 0
+	for(var/datum/amas_brain/other as anything in SSamas.all_brains())
+		if(other.department != asking.department)
+			continue
+		engineers++
+		if(other != asking && istype(other.current_task, /datum/amas_task/seal_hull))
+			on_hull++
+	return on_hull >= max(1, round(engineers / 2))
 
 /datum/amas_task/seal_hull/needs_job(atom/candidate)
 	if(istype(candidate, /obj/machinery/firealarm))
