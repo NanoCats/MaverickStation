@@ -11,9 +11,24 @@
 /obj/structure/closet/crate/frontier/closet_update_overlays(list/new_overlays)
 	. = ..()
 	// The sprite has a lock panel, but a plain crate is never locked or secure, so the parent leaves it dark.
-	// Light it green while closed, the same as an unlocked secure crate.
-	if(!opened && !broken && !locked && !secure)
-		. += "securecrateg"
+	// Light it like a secure crate: red while a department delivery lock keeps it shut, green once it can open.
+	if(opened || broken || locked || secure)
+		return
+	. += frontier_crate_delivery_locked(src) ? "securecrater" : "securecrateg"
+
+/// The delivery lock opens once the crate reaches its goal area, so the light has to follow the crate around
+/obj/structure/closet/crate/frontier/Moved(atom/old_loc, movement_dir, forced, list/old_locs, momentum_change = TRUE)
+	. = ..()
+	if(get_area(old_loc) != get_area(src))
+		update_appearance(UPDATE_OVERLAYS)
+
+/// TRUE while a department order's delivery lock would refuse to open this crate where it stands
+/proc/frontier_crate_delivery_locked(obj/structure/closet/crate)
+	var/goal = mule_custom_get_crate_goal(crate)
+	if(!goal)
+		return FALSE
+	var/area/here = get_area(crate)
+	return here?.type != goal
 
 /obj/structure/closet/crate/secure/frontier
 	name = "secure frontier crate"
