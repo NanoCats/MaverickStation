@@ -309,6 +309,19 @@
 		reasons += "no solid ground beside it"
 	if(!amas_silo_has(amas_hull_cost(fault, spot)))
 		reasons += "the silo cannot pay"
+	// Whether the engineers have given up on it, or on its room, after failing to get there
+	var/engineers = 0
+	var/given_up = 0
+	var/room_skipped = 0
+	for(var/datum/amas_brain/engineering/brain in SSamas.all_brains())
+		engineers++
+		if(!brain.is_reachable(spot))
+			given_up++
+		var/area/place = get_area(spot)
+		if(place && brain.unreachable_areas?[place] && brain.area_still_skipped(place))
+			room_skipped++
+	if(given_up)
+		reasons += "[given_up] of [engineers] engineers have given up on it[room_skipped ? ", [room_skipped] on the whole room" : ""]"
 	return length(reasons) ? " ([jointext(reasons, ", ")])" : " (nothing in the way)"
 
 /// The circuit board a machine is built from. The solar console sets its board only when taken apart, so it is named here.

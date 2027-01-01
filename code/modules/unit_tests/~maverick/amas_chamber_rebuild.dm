@@ -214,7 +214,12 @@
 
 /datum/unit_test/amas_rebuild_colony_battery/Run()
 	var/turf/spot = locate(run_loc_floor_bottom_left.x + 1, run_loc_floor_bottom_left.y + 1, run_loc_floor_bottom_left.z)
-	allocate(/obj/machinery/rnd/production/colony_lathe, get_step(run_loc_floor_top_right, SOUTH))
+	// The test floor is not a station level, so the RCF goes on the station
+	var/list/levels = SSmapping.levels_by_trait(ZTRAIT_STATION)
+	var/turf/site = get_turf(GLOB.ore_silo_default)
+	if(!site || !is_station_level(site.z))
+		site = locate(1, 1, levels[1])
+	allocate(/obj/machinery/rnd/production/colony_lathe, site)
 	var/datum/amas_lost_machine/record = new(null, "board") // AMAS_LOST_BOARD, defined after the tests compile
 	record.spot = spot
 	record.machine_type = /obj/machinery/power/smes
