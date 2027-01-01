@@ -50,22 +50,6 @@
 			"type": "icon_state",
 			"icon_state": "rcd_charge1_fixed",
 			"blend_mode": "overlay"
-		},
-		{
-			"type": "icon_state",
-			"icon_state": "rcd_charge1_casing",
-			"blend_mode": "overlay",
-			"color_ids": [
-				1
-			]
-		},
-		{
-			"type": "icon_state",
-			"icon_state": "rcd_charge1_frame",
-			"blend_mode": "overlay",
-			"color_ids": [
-				2
-			]
 		}
 	],
 	"rcd_charge2": [
@@ -76,18 +60,10 @@
 		},
 		{
 			"type": "icon_state",
-			"icon_state": "rcd_charge2_casing",
+			"icon_state": "rcd_charge2_charge",
 			"blend_mode": "overlay",
 			"color_ids": [
-				1
-			]
-		},
-		{
-			"type": "icon_state",
-			"icon_state": "rcd_charge2_frame",
-			"blend_mode": "overlay",
-			"color_ids": [
-				2
+				3
 			]
 		}
 	],
@@ -99,18 +75,10 @@
 		},
 		{
 			"type": "icon_state",
-			"icon_state": "rcd_charge3_casing",
+			"icon_state": "rcd_charge3_charge",
 			"blend_mode": "overlay",
 			"color_ids": [
-				1
-			]
-		},
-		{
-			"type": "icon_state",
-			"icon_state": "rcd_charge3_frame",
-			"blend_mode": "overlay",
-			"color_ids": [
-				2
+				3
 			]
 		}
 	],
@@ -122,18 +90,10 @@
 		},
 		{
 			"type": "icon_state",
-			"icon_state": "rcd_charge4_casing",
+			"icon_state": "rcd_charge4_charge",
 			"blend_mode": "overlay",
 			"color_ids": [
-				1
-			]
-		},
-		{
-			"type": "icon_state",
-			"icon_state": "rcd_charge4_frame",
-			"blend_mode": "overlay",
-			"color_ids": [
-				2
+				3
 			]
 		}
 	],
@@ -145,18 +105,10 @@
 		},
 		{
 			"type": "icon_state",
-			"icon_state": "rcd_charge5_casing",
+			"icon_state": "rcd_charge5_charge",
 			"blend_mode": "overlay",
 			"color_ids": [
-				1
-			]
-		},
-		{
-			"type": "icon_state",
-			"icon_state": "rcd_charge5_frame",
-			"blend_mode": "overlay",
-			"color_ids": [
-				2
+				3
 			]
 		}
 	],
@@ -168,18 +120,10 @@
 		},
 		{
 			"type": "icon_state",
-			"icon_state": "rcd_charge6_casing",
+			"icon_state": "rcd_charge6_charge",
 			"blend_mode": "overlay",
 			"color_ids": [
-				1
-			]
-		},
-		{
-			"type": "icon_state",
-			"icon_state": "rcd_charge6_frame",
-			"blend_mode": "overlay",
-			"color_ids": [
-				2
+				3
 			]
 		}
 	],
@@ -191,18 +135,10 @@
 		},
 		{
 			"type": "icon_state",
-			"icon_state": "rcd_charge7_casing",
+			"icon_state": "rcd_charge7_charge",
 			"blend_mode": "overlay",
 			"color_ids": [
-				1
-			]
-		},
-		{
-			"type": "icon_state",
-			"icon_state": "rcd_charge7_frame",
-			"blend_mode": "overlay",
-			"color_ids": [
-				2
+				3
 			]
 		}
 	],
@@ -214,18 +150,10 @@
 		},
 		{
 			"type": "icon_state",
-			"icon_state": "rcd_charge8_casing",
+			"icon_state": "rcd_charge8_charge",
 			"blend_mode": "overlay",
 			"color_ids": [
-				1
-			]
-		},
-		{
-			"type": "icon_state",
-			"icon_state": "rcd_charge8_frame",
-			"blend_mode": "overlay",
-			"color_ids": [
-				2
+				3
 			]
 		}
 	],
@@ -237,18 +165,10 @@
 		},
 		{
 			"type": "icon_state",
-			"icon_state": "rcd_charge9_casing",
+			"icon_state": "rcd_charge9_charge",
 			"blend_mode": "overlay",
 			"color_ids": [
-				1
-			]
-		},
-		{
-			"type": "icon_state",
-			"icon_state": "rcd_charge9_frame",
-			"blend_mode": "overlay",
-			"color_ids": [
-				2
+				3
 			]
 		}
 	],
@@ -260,18 +180,10 @@
 		},
 		{
 			"type": "icon_state",
-			"icon_state": "rcd_charge10_casing",
+			"icon_state": "rcd_charge10_charge",
 			"blend_mode": "overlay",
 			"color_ids": [
-				1
-			]
-		},
-		{
-			"type": "icon_state",
-			"icon_state": "rcd_charge10_frame",
-			"blend_mode": "overlay",
-			"color_ids": [
-				2
+				3
 			]
 		}
 	]

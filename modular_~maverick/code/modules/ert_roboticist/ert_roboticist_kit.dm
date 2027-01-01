@@ -69,7 +69,7 @@
 	additional_radio = /obj/item/encryptionkey/headset_sci
 
 /// Robotics purple on charcoal, for the roboticist's tools. The colours are suggestions: Aeri tweaks freely.
-#define ERT_ROBOTICIST_RCD_COLORS "#5E6273#9C4FD8"
+#define ERT_ROBOTICIST_RCD_COLORS "#5E6273#9C4FD8#C9A6FF"
 #define ERT_ROBOTICIST_MULTITOOL_COLORS "#9C4FD8#4A4D5C#C9A6FF"
 
 /// TG's toolbelt in black (toolbelt_colours.dm), with tools for rebuilding as well as repairing
@@ -89,11 +89,14 @@
 /obj/item/storage/belt/utility/ert_roboticist/PopulateContents()
 	new /obj/item/screwdriver/power(src)
 	new /obj/item/crowbar/power(src)
-	new /obj/item/weldingtool/electric(src)
+	// Engineering's black and yellow electric welder, not the science purple one (Aeri, Jan 1). It comes from PR #224,
+	// looked up by name so this belt still builds before that PR merges. Use the path directly once it does.
+	var/welder_type = text2path("/obj/item/weldingtool/electric/engineering") || /obj/item/weldingtool/electric
+	new welder_type(src)
 	new /obj/item/multitool/colony/ert_roboticist(src)
 	new /obj/item/construction/rcd/loaded/upgraded/ert_roboticist(src)
 	new /obj/item/stack/cable_coil(src)
-	new /obj/item/stack/cable_coil(src)
+	new /obj/item/holosign_creator/atmos(src)
 
 /obj/item/construction/rcd/loaded/upgraded/ert_roboticist
 	greyscale_colors = ERT_ROBOTICIST_RCD_COLORS

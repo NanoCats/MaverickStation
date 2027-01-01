@@ -46,7 +46,7 @@
 	var/obj/item/card/id/card = wearer.get_idcard(hand_first = FALSE)
 	TEST_ASSERT(istype(card?.trim, /datum/id_trim/centcom/ert/roboticist), "The ERT roboticist's ID has no roboticist trim.")
 	var/list/contents = wearer.get_all_contents()
-	for(var/kit_type in list(/obj/item/storage/part_replacer/bluespace, /obj/item/weldingtool/electric, /obj/item/construction/rcd, /obj/item/multitool/colony, /obj/item/sensor_device, /obj/item/extinguisher/mini, /obj/item/storage/medkit/robotic_repair, /obj/item/borg_restart_board, /obj/item/borg/upgrade/selfrepair, /obj/item/gun/ballistic/automatic/pistol/sol, /obj/item/flatpacked_machine/field_repair_bench, /obj/item/stack/cable_coil, /obj/item/stack/sheet/glass))
+	for(var/kit_type in list(/obj/item/storage/part_replacer/bluespace, /obj/item/weldingtool/electric, /obj/item/construction/rcd, /obj/item/multitool/colony, /obj/item/sensor_device, /obj/item/extinguisher/mini, /obj/item/storage/medkit/robotic_repair, /obj/item/borg_restart_board, /obj/item/borg/upgrade/selfrepair, /obj/item/gun/ballistic/automatic/pistol/sol, /obj/item/flatpacked_machine/field_repair_bench, /obj/item/stack/cable_coil, /obj/item/stack/sheet/glass, /obj/item/holosign_creator/atmos, /obj/item/modular_computer/pda))
 		TEST_ASSERT_NOTNULL(locate(kit_type) in contents, "The ERT roboticist's kit has no [kit_type]. A backpack item may not have fit.")
 	var/spare_cells = 0
 	for(var/obj/item/stock_parts/power_store/cell/hyper/cell in contents)
@@ -145,6 +145,24 @@
 	for(var/obj/item/stack/cable_coil/cable in worker.get_all_contents())
 		cable_after += cable.amount
 	TEST_ASSERT(cable_after < cable_before, "Field repairs on scorched wiring used no cable.")
+	TEST_ASSERT_EQUAL(task.wasted, 0, "Cable passes that mended wiring were counted as wasted.")
+	qdel(task)
+
+	// Burns on a part that isn't robotic take no cable, even on a machine that is down (Aeri, Jan 1: endless cable)
+	var/datum/amas_brain/security/third = amas_test_responder(tile(3, 0), /datum/job/security_officer, /datum/amas_brain/security)
+	allocated += third.body
+	third.paused = TRUE
+	var/mob/living/carbon/human/mixed = third.body
+	mixed.del_and_replace_bodypart(new /obj/item/bodypart/arm/left(), special = TRUE)
+	var/obj/item/bodypart/flesh = mixed.get_bodypart(BODY_ZONE_L_ARM)
+	flesh.receive_damage(burn = 20, forced = TRUE)
+	mixed.set_stat(SOFT_CRIT)
+	task = new(roboticist)
+	task.target = mixed
+	task.machine = mixed
+	task.diagnosed = TRUE
+	task.plan_step()
+	TEST_ASSERT(task.step != "wire", "The roboticist planned to splice cable into a flesh arm.")
 	qdel(task)
 
 /// Out of cable, the roboticist says so and leaves the machine to be carried in
@@ -336,7 +354,7 @@
 
 /datum/unit_test/amas_ert_robo/toolbelt_colours/Run()
 	var/obj/item/storage/belt/utility/belt = allocate(/obj/item/storage/belt/utility, tile(0, 0))
-	var/datum/component/reskinable_item/skins = belt.GetComponent(/datum/component/reskinable_item)
+	var/datum/component/reskinable_item/skins = belt.colour_menu
 	TEST_ASSERT_NOTNULL(skins, "A toolbelt cannot be recoloured.")
 	TEST_ASSERT(!belt.atom_storage.click_alt_open || isnull(skins), "A recolourable toolbelt's storage still takes alt-clicks, so the colour menu and the storage would both open.")
 	skins.set_skin_by_name("White")
@@ -344,6 +362,16 @@
 	skins.set_skin_by_name("Leather")
 	TEST_ASSERT_EQUAL(belt.icon_state, "utility", "A toolbelt set back to leather is not leather.")
 	var/obj/item/storage/belt/utility/chief/chief = allocate(/obj/item/storage/belt/utility/chief, tile(1, 0))
-	TEST_ASSERT_NULL(chief.GetComponent(/datum/component/reskinable_item), "The chief engineer's toolbelt lost its own look to the colour menu.")
+	TEST_ASSERT_NULL(chief.colour_menu, "The chief engineer's toolbelt lost its own look to the colour menu.")
 	var/obj/item/storage/belt/utility/ert_roboticist/ert = allocate(/obj/item/storage/belt/utility/ert_roboticist, tile(2, 0))
 	TEST_ASSERT_EQUAL(ert.icon_state, "utility_black", "The ERT toolbelt does not start black.")
+
+/// The RCD recolours from the professional RCD's art, and the professional RCD keeps its own colours and charge bar
+/datum/unit_test/amas_ert_robo/rcd_colours
+
+/datum/unit_test/amas_ert_robo/rcd_colours/Run()
+	var/obj/item/construction/rcd/ce/pro = allocate(/obj/item/construction/rcd/ce, tile(0, 0))
+	TEST_ASSERT_EQUAL(pro.greyscale_colors, "#FFFFFF#9BBAFF#2CC6FF", "The professional RCD is not in its own colours.")
+	TEST_ASSERT(("rcd_charge10" in icon_states(pro.icon)), "The professional RCD's recoloured icon has no charge bar.")
+	var/obj/item/construction/rcd/standard = allocate(/obj/item/construction/rcd, tile(1, 0))
+	TEST_ASSERT_EQUAL(length(splittext(standard.greyscale_colors, "#")) - 1, 3, "The RCD does not take three colours.")
