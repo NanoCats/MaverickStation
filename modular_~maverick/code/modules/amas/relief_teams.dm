@@ -15,11 +15,11 @@
  * units bring a dedicated Robotics response even when few crew are down.
  */
 
-/// The roles in a relief team, and what each one wears, does and is called
+/// The roles in a relief team, and what each one wears, does and is called. Names go "Medic Rifler", like a real ERT's "Commander Rifler".
 /datum/amas_globals/var/list/relief_kits = list(
-	AMAS_RELIEF_MEDIC = list(/datum/outfit/centcom/ert/medic/amas_relief, /datum/amas_brain/paramedic, /datum/job/paramedic, "ERT Medic"),
-	AMAS_RELIEF_ENGINEER = list(/datum/outfit/centcom/ert/engineer/amas_relief, /datum/amas_brain/engineering/automaton, /datum/job/station_engineer, "ERT Engineer"),
-	AMAS_RELIEF_ROBOTICIST = list(/datum/outfit/centcom/ert/roboticist, /datum/amas_brain/robotics/ert, /datum/job/roboticist, "ERT Roboticist"),
+	AMAS_RELIEF_MEDIC = list(/datum/outfit/centcom/ert/medic/amas_relief, /datum/amas_brain/paramedic, /datum/job/paramedic, "Medic"),
+	AMAS_RELIEF_ENGINEER = list(/datum/outfit/centcom/ert/engineer/amas_relief, /datum/amas_brain/engineering/automaton, /datum/job/station_engineer, "Engineer"),
+	AMAS_RELIEF_ROBOTICIST = list(/datum/outfit/centcom/ert/roboticist, /datum/amas_brain/robotics/ert, /datum/job/roboticist, "Roboticist"),
 )
 
 /datum/controller/subsystem/amas
@@ -33,6 +33,13 @@
 	var/relief_needed_at = 0
 	/// What the last look at casualties found, for the status readout
 	var/relief_note = "No casualty event"
+	/// Set while a relief team we sent is out, until it stands down or is lost
+	var/relief_team_out = FALSE
+	/// When the last relief team was lost, or 0, and how many were down then, to see whether things got better since
+	var/relief_lost_at = 0
+	var/relief_lost_down = 0
+	/// Teams sent this casualty event to replace one that was lost
+	var/relief_followups = 0
 
 /// Crew down on the station and left where they fell: dead or in critical condition, not yet in a bed or the morgue
 /proc/amas_station_casualties()
@@ -71,30 +78,73 @@
 	else
 		casualty_event_since = 0
 	relief_note = reason ? "Casualty event: [reason]" : "No casualty event"
+	if(!reason)
+		relief_lost_at = 0
+		relief_followups = 0
 	if(relief_team_on_station())
 		if(world.time - relief_needed_at > AMAS_RELIEF_STAND_DOWN)
 			stand_down_relief_team()
 		return
-	if(reason && world.time - casualty_event_since >= AMAS_RELIEF_GRACE && world.time >= next_relief_team_at && !wanted_frozen)
+	if(relief_team_out)
+		relief_team_lost(reason)
+	if(!reason || wanted_frozen)
+		return
+	if(world.time - casualty_event_since >= AMAS_RELIEF_GRACE && world.time >= next_relief_team_at)
 		send_relief_team(reason)
+		return
+	check_relief_followup(reason)
+
+/**
+ * Snapshot 177: the relief team was killed and nobody came after it (Aeri: "If the situation shows no signs of
+ * improvement for a time the system should consider helping them out"). A lost team is noted with how many were down.
+ * If that number has not come down after AMAS_RELIEF_FOLLOWUP, another team is sent without waiting out the cooldown,
+ * up to AMAS_RELIEF_MAX_FOLLOWUPS per casualty event. Fewer down restarts the wait from the new number.
+ */
+/datum/controller/subsystem/amas/proc/relief_team_lost(reason)
+	relief_team_out = FALSE
+	var/list/census = amas_casualty_census()
+	relief_lost_at = world.time
+	relief_lost_down = census[1] + census[2]
+	log_game("AMAS: the relief team was lost[reason ? " during [reason]" : ""].")
+	message_admins("AMAS: the relief team was lost[reason ? " during [reason]" : ""]. Another follows if nothing improves.")
+
+/datum/controller/subsystem/amas/proc/check_relief_followup(reason)
+	if(!relief_lost_at || relief_followups >= AMAS_RELIEF_MAX_FOLLOWUPS)
+		return
+	var/list/census = amas_casualty_census()
+	var/down = census[1] + census[2]
+	if(down < relief_lost_down)
+		relief_lost_down = down
+		relief_lost_at = world.time
+		return
+	if(world.time - relief_lost_at < AMAS_RELIEF_FOLLOWUP)
+		return
+	relief_followups++
+	relief_lost_at = 0
+	send_relief_team(reason, followup = TRUE)
 
 /// Whether a relief team member is still at work on the station
 /datum/controller/subsystem/amas/proc/relief_team_on_station()
 	for(var/datum/weakref/member_ref as anything in relief_team.Copy())
 		var/mob/living/member = member_ref.resolve()
 		var/datum/amas_brain/brain = member ? brain_of(member) : null
-		if(QDELETED(member) || isnull(brain) || brain.leaving)
+		// A dead member is no help to anyone. Snapshot 177: a dead team still counted and kept the next one away.
+		if(QDELETED(member) || isnull(brain) || brain.leaving || member.stat == DEAD)
 			relief_team -= member_ref
 			continue
 		return TRUE
 	return FALSE
 
 /// Calls a relief team, picked for who is down, by pod to arrivals after a short wait
-/datum/controller/subsystem/amas/proc/send_relief_team(reason)
+/datum/controller/subsystem/amas/proc/send_relief_team(reason, followup = FALSE)
 	next_relief_team_at = world.time + AMAS_RELIEF_COOLDOWN
+	relief_team_out = TRUE
 	var/list/roles = amas_relief_roles(amas_casualty_census())
 	var/team_words = amas_relief_team_words(roles)
-	priority_announce("Central Command is aware of [reason] aboard the station. An Emergency Response Team of [team_words] is being sent to assist the crew.", "Central Command Emergency Services")
+	if(followup)
+		priority_announce("Central Command has lost contact with its response team. Another team of [team_words] is being sent.", "Central Command Emergency Services")
+	else
+		priority_announce("Central Command is aware of [reason] aboard the station. An Emergency Response Team of [team_words] is being sent to assist the crew.", "Central Command Emergency Services")
 	log_game("AMAS: relief team of [team_words] called for [reason].")
 	message_admins("AMAS: a relief team of [team_words] is on its way for [reason].")
 	addtimer(CALLBACK(src, PROC_REF(drop_relief_team), reason, roles), AMAS_RELIEF_MUSTER)
@@ -218,6 +268,7 @@
 		var/datum/amas_brain/brain = member ? brain_of(member) : null
 		brain?.recall("the casualty event is under control")
 	relief_team.Cut()
+	relief_team_out = FALSE
 	log_game("AMAS: the relief team is standing down.")
 
 /datum/amas_brain

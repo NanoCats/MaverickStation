@@ -1,0 +1,278 @@
+{
+	"rcd": [
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_casing",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_frame",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		}
+	],
+	"rcd_empty": [
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_empty_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_empty_casing",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_empty_frame",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		}
+	],
+	"rcd_charge1": [
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge1_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge1_casing",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge1_frame",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		}
+	],
+	"rcd_charge2": [
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge2_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge2_casing",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge2_frame",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		}
+	],
+	"rcd_charge3": [
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge3_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge3_casing",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge3_frame",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		}
+	],
+	"rcd_charge4": [
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge4_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge4_casing",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge4_frame",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		}
+	],
+	"rcd_charge5": [
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge5_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge5_casing",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge5_frame",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		}
+	],
+	"rcd_charge6": [
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge6_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge6_casing",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge6_frame",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		}
+	],
+	"rcd_charge7": [
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge7_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge7_casing",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge7_frame",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		}
+	],
+	"rcd_charge8": [
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge8_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge8_casing",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge8_frame",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		}
+	],
+	"rcd_charge9": [
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge9_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge9_casing",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge9_frame",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		}
+	],
+	"rcd_charge10": [
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge10_fixed",
+			"blend_mode": "overlay"
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge10_casing",
+			"blend_mode": "overlay",
+			"color_ids": [
+				1
+			]
+		},
+		{
+			"type": "icon_state",
+			"icon_state": "rcd_charge10_frame",
+			"blend_mode": "overlay",
+			"color_ids": [
+				2
+			]
+		}
+	]
+}

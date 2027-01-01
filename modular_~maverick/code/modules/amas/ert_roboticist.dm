@@ -22,6 +22,7 @@
 	hazard_tolerance = AMAS_HAZARD_CREATURES
 	task_types = list(
 		/datum/amas_task/field_repair/team,
+		/datum/amas_task/field_repair/self,
 		/datum/amas_task/field_repair/amas_unit,
 		/datum/amas_task/field_repair/synthetic,
 		/datum/amas_task/set_up_field_bench,
@@ -40,6 +41,8 @@
 	var/list/supply_nag_at = list()
 	/// Machines we could not fix where they lie, by REF(), to be carried in instead
 	var/list/carry_in = list()
+	/// world.time until which our own kit is spent, so our own damage goes to Robotics instead
+	var/self_supplies_out_until = 0
 
 /datum/amas_brain/robotics/ert/Destroy()
 	team = null
@@ -114,19 +117,42 @@
 				return TRUE
 	return FALSE
 
-// The sidearm: drawn only on someone who attacked us, put away again after
+/**
+ * The sidearm. Snapshot 177: roboticists ran from trouble like crew, gun and all (Aeri: "If anyone's going to fight hard
+ * it should be specially deployed ERTs"). Now anyone who attacked us, a monster, someone wearing a known threat, or a
+ * * dangerous creature loose on the station gets shot at while we are in fighting shape. Only nearly broken, or with nothing left to shoot, do
+ * we get out of the way like crew do.
+ */
 /datum/amas_brain/robotics/ert/check_danger()
 	AMAS_CREW_ONLY
+	if(emag_master_ref || current_task?.ordered)
+		return ..()
 	if(istype(current_task, /datum/amas_task/sidearm_defense))
 		return
-	var/mob/living/threat = closest_hostile()
-	if(threat && body.health / max(body.maxHealth, 1) >= AMAS_FIGHT_BACK_HEALTH && carried_sidearm() && amas_clear_shot(body, threat))
-		var/datum/amas_task/sidearm_defense/defense = new(src)
-		defense.target = threat
-		log_activity("Drawing my sidearm on [threat].")
-		give_task(defense)
+	if(body.health / max(body.maxHealth, 1) >= AMAS_RETREAT_HEALTH && carried_sidearm())
+		var/mob/living/threat = sidearm_threat()
+		if(isnull(threat))
+			return ..()
+		if(amas_clear_shot(body, threat))
+			var/datum/amas_task/sidearm_defense/defense = new(src)
+			defense.target = threat
+			log_activity("Drawing my sidearm on [threat].")
+			give_task(defense)
+		// No clear shot yet: we hold our ground and keep working rather than run
 		return
 	return ..()
+
+/// The closest thing in sight worth shooting at
+/datum/amas_brain/robotics/ert/proc/sidearm_threat()
+	return closest_hostile() || closest_monster() || closest_visible_threat(AMAS_WITNESS_RANGE) || closest_dangerous_wildlife(AMAS_WITNESS_RANGE, ignore_weak = TRUE, loose_counts = TRUE)
+
+/// Whether something is still worth shooting at
+/datum/amas_brain/robotics/ert/proc/is_sidearm_threat(mob/living/threat)
+	if(hostile_until[WEAKREF(threat)] > world.time || !isnull(amas_monster_on_show(threat)))
+		return TRUE
+	if(ishuman(threat) && !isnull(amas_threat_on(threat)) && isnull(SSamas.brain_of(threat)))
+		return TRUE
+	return amas_is_dangerous_wildlife(threat, loose_counts = TRUE) && !shrugs_off(threat)
 
 /// A gun we carry that can fire, or could after a fresh magazine
 /datum/amas_brain/robotics/ert/proc/carried_sidearm()
@@ -168,8 +194,8 @@
 	return gun.can_shoot()
 
 /**
- * Shooting back at someone who attacked us, while they stay in sight and we are in good enough shape. Then the gun
- * goes back in the bag and we get back to work.
+ * Shooting at a threat while it stays in sight and we are in fighting shape. Then the gun goes back in the bag and we
+ * get back to work.
  */
 /datum/amas_task/sidearm_defense
 	name = "Defending with a sidearm"
@@ -184,14 +210,14 @@
 	var/datum/amas_brain/robotics/ert/roboticist = brain
 	if(QDELETED(threat) || threat.stat != STABLE || threat.z != brain.body.z || !(threat in view(AMAS_WITNESS_RANGE, brain.body)))
 		return FALSE
-	if(brain.hostile_until[WEAKREF(threat)] <= world.time)
+	if(!roboticist.is_sidearm_threat(threat))
 		return FALSE
-	if(brain.body.health / max(brain.body.maxHealth, 1) < AMAS_FIGHT_BACK_HEALTH)
+	if(brain.body.health / max(brain.body.maxHealth, 1) < AMAS_RETREAT_HEALTH)
 		return FALSE
 	return !isnull(roboticist.carried_sidearm())
 
 /datum/amas_task/sidearm_defense/describe()
-	return "returning fire on [target]"
+	return "shooting at [target]"
 
 /datum/amas_task/sidearm_defense/act_from_range(mob/living/worker)
 	var/datum/amas_brain/robotics/ert/roboticist = brain
@@ -270,6 +296,8 @@
 	var/obj/item/bodypart/working_on
 	/// Passes in a row that fixed nothing
 	var/wasted = 0
+	/// Frame damage under this is left alone, unless the machine is broken down
+	var/damage_floor = AMAS_ERT_REPAIR_DAMAGE
 
 /datum/amas_task/field_repair/Destroy()
 	machine = null
@@ -329,10 +357,10 @@
 	if(iscyborg(machine))
 		var/mob/living/silicon/robot/unit = machine
 		// The reboot board only takes once the frame is back above zero
-		if(machine.get_brute_loss() > 0 && (machine.health < 0 || amas_frame_damage(machine) >= AMAS_ERT_REPAIR_DAMAGE))
+		if(machine.get_brute_loss() > 0 && (machine.health < 0 || amas_frame_damage(machine) >= damage_floor))
 			step = FIELD_WELD
 			return
-		if(machine.get_fire_loss() > 0 && (machine.health < 0 || amas_frame_damage(machine) >= AMAS_ERT_REPAIR_DAMAGE))
+		if(machine.get_fire_loss() > 0 && (machine.health < 0 || amas_frame_damage(machine) >= damage_floor))
 			step = FIELD_WIRE
 			return
 		if(isnull(unit.cell) || unit.cell.charge <= unit.cell.maxcharge * 0.1)
@@ -351,11 +379,11 @@
 			work_time = AMAS_ERT_WOUND_TIME
 			return
 		var/broken = machine.stat >= SOFT_CRIT
-		if(machine.get_brute_loss() > 0 && (broken || amas_frame_damage(machine) >= AMAS_ERT_REPAIR_DAMAGE))
+		if(machine.get_brute_loss() > 0 && (broken || amas_frame_damage(machine) >= damage_floor))
 			step = FIELD_WELD
 			working_on = worst_limb(BRUTE)
 			return
-		if(machine.get_fire_loss() > 0 && (broken || amas_frame_damage(machine) >= AMAS_ERT_REPAIR_DAMAGE))
+		if(machine.get_fire_loss() > 0 && (broken || amas_frame_damage(machine) >= damage_floor))
 			step = FIELD_WIRE
 			working_on = worst_limb(BURN)
 			return
@@ -603,6 +631,80 @@
 	return TRUE
 
 /// Downed AMAS security and engineering units
+/**
+ * We patch ourselves up with our own kit, where we stand. Snapshot 177: a roboticist hurt by a firelock walked to
+ * Robotics, got called out to a job on arrival, took damage enough to walk back, and so on. Only a roboticist with its
+ * kit spent, or one nearly broken, goes in to Robotics, and there it fixes itself on the bench before it goes back out.
+ */
+/datum/amas_brain/robotics/ert/check_repairs()
+	if(world.time < next_repair_check || leaving)
+		return
+	if(body.health < body.maxHealth * AMAS_RETREAT_HEALTH)
+		return ..()
+	if(istype(current_task, /datum/amas_task/field_repair/self) || istype(current_task, /datum/amas_task/field_repair/team) || current_task?.ordered || amas_is_combat_task(current_task) || closest_hostile())
+		next_repair_check = world.time + AMAS_REPAIR_CHECK_TIME
+		return
+	if(world.time >= self_supplies_out_until)
+		var/datum/amas_task/field_repair/self/fix = new(src)
+		if(fix.pick_target())
+			next_repair_check = world.time + AMAS_REPAIR_CHECK_TIME
+			log_activity("Damaged ([round(body.health / body.maxHealth * 100)]%). Patching myself up with the field kit.")
+			give_task(fix)
+			return
+		qdel(fix)
+		next_repair_check = world.time + AMAS_REPAIR_CHECK_TIME
+		return
+	// Kit spent and in Robotics: fix ourselves on the bench before taking the next job outside
+	if(amas_in_robotics(body) && amas_needs_repair(body))
+		next_repair_check = world.time + AMAS_REPAIR_CHECK_TIME
+		if(istype(current_task, /datum/amas_task/repair_machine))
+			return
+		var/datum/amas_task/repair_machine/bench = new(src)
+		if(bench.pick_target())
+			give_task(bench)
+		else
+			qdel(bench)
+		return
+	return ..()
+
+/// Our own damage, fixed with our own kit where we stand
+/datum/amas_task/field_repair/self
+	name = "Field repairs on myself"
+	diagnosed = TRUE
+	damage_floor = AMAS_REPAIR_DAMAGE
+
+/datum/amas_task/field_repair/self/needs_job(mob/living/candidate)
+	if(candidate != brain.body || !ishuman(candidate) || candidate.stat >= SOFT_CRIT)
+		return FALSE
+	return !isnull(amas_robotic_wound(candidate)) || amas_frame_damage(candidate) >= damage_floor
+
+/datum/amas_task/field_repair/self/pick_target()
+	var/datum/amas_brain/robotics/ert/roboticist = brain
+	if(world.time < roboticist.self_supplies_out_until || !needs_job(brain.body))
+		return FALSE
+	machine = brain.body
+	plan_step()
+	return step != FIELD_DONE
+
+/datum/amas_task/field_repair/self/still_needed()
+	if(QDELETED(machine) || wasted >= AMAS_ERT_MAX_WASTED || step == FIELD_DONE)
+		return FALSE
+	return needs_job(machine)
+
+/datum/amas_task/field_repair/self/part_name()
+	return working_on ? "[machine.p_their()] [working_on.plaintext_zone]" : "[machine.p_their()] chassis"
+
+/datum/amas_task/field_repair/self/describe()
+	return "patching myself up in [get_area_name(machine, TRUE)]"
+
+/datum/amas_task/field_repair/self/callout_line()
+	return null
+
+/datum/amas_task/field_repair/self/give_up_on_supplies(datum/amas_brain/robotics/ert/roboticist, supply)
+	roboticist.report_out_of(supply)
+	roboticist.self_supplies_out_until = world.time + AMAS_ERT_RETRY_TIME
+	step = FIELD_DONE
+
 /datum/amas_task/field_repair/amas_unit
 	name = "Field repairs on an AMAS unit"
 
@@ -858,7 +960,7 @@
 /datum/controller/subsystem/amas/proc/make_ert_roboticist(turf/spot)
 	var/datum/job/job = SSjob.get_job_type(/datum/job/roboticist)
 	var/mob/living/carbon/human/member = create_amas_automaton(spot, job)
-	member.fully_replace_character_name(member.real_name, "ERT Roboticist [pick(GLOB.last_names)]")
+	member.fully_replace_character_name(member.real_name, "Roboticist [pick(GLOB.last_names)]")
 	member.delete_equipment()
 	member.equipOutfit(/datum/outfit/centcom/ert/roboticist)
 	amas_name_id(member)

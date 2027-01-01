@@ -19,6 +19,8 @@
 	var/list/turf/blueprint_dir_windows = list()
 	/// The station as built: turf to floor type, for every tiled floor in a station area (plating is left out)
 	var/list/turf/blueprint_floors = list()
+	/// Every tile with a floor of any kind under it, plating too, so a hole a blast opens to the level below gets floored again
+	var/list/turf/blueprint_ground = list()
 	/// The last hull scan, shared by every unit that asks within the same tick
 	var/list/hull_fault_cache = list()
 	/// world.time of the shared hull scan
@@ -39,6 +41,8 @@
 			if(iswallturf(spot))
 				blueprint_walls[spot] = spot.type
 				continue
+			if(isfloorturf(spot))
+				blueprint_ground[spot] = TRUE
 			if(isfloorturf(spot) && !isplatingturf(spot))
 				blueprint_floors[spot] = spot.type
 			for(var/obj/structure/window/side_window in spot)
@@ -113,6 +117,9 @@
 	if(!istype(spot?.loc, /area/station) && !SSamas.hull_edges[spot])
 		return null
 	if(isspaceturf(spot) || istype(spot, /turf/open/misc/asteroid/airless))
+		return AMAS_HULL_FLOOR
+	// A hole blown through to the level below, on a map with more than one (Icebox's engine, bomb soak)
+	if(isopenspaceturf(spot) && SSamas.blueprint_ground[spot])
 		return AMAS_HULL_FLOOR
 	if(!isopenturf(spot))
 		return null
