@@ -129,11 +129,12 @@
 		if(world.time - relief_needed_at > AMAS_RELIEF_STAND_DOWN)
 			stand_down_relief_team()
 		return
-	if(relief_team_out)
+	// A team still mustering or in its pods has not landed yet, so it cannot have been lost
+	if(relief_team_out && world.time > next_relief_team_at - AMAS_RELIEF_COOLDOWN + AMAS_RELIEF_MUSTER + 10 SECONDS)
 		relief_team_lost(reason)
 	if(!reason || wanted_frozen)
 		return
-	if(world.time - casualty_event_since >= AMAS_RELIEF_GRACE && world.time >= next_relief_team_at)
+	if(world.time - casualty_event_since >= (disaster ? AMAS_DISASTER_GRACE : AMAS_RELIEF_GRACE) && (world.time >= next_relief_team_at || (disaster && !relief_for_disaster)))
 		relief_for_disaster = !isnull(disaster)
 		send_relief_team(reason, roles = disaster ? list(AMAS_RELIEF_ENGINEER, AMAS_RELIEF_ENGINEER, AMAS_RELIEF_MEDIC, AMAS_RELIEF_MEDIC) : null)
 		return
