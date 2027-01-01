@@ -114,7 +114,15 @@
 /datum/unit_test/amas_robo_round/job_spots_kept
 
 /datum/unit_test/amas_robo_round/job_spots_kept/Run()
-	TEST_ASSERT(length(GLOB.amas_job_spots), "No job spawn spots were noted as the map loaded.")
+	// The minimal test map has no job spawn points on the station
+	if(!length(GLOB.amas_job_spots))
+		var/found = FALSE
+		for(var/obj/effect/landmark/start/landmark as anything in GLOB.start_landmarks_list)
+			if(is_station_level(landmark.z))
+				found = TRUE
+				break
+		TEST_ASSERT(!found, "No job spawn spots were noted as the map loaded, though the station has start landmarks.")
+		return
 	var/title = pick(GLOB.amas_job_spots)
 	var/datum/job/job = SSjob.get_job(title)
 	if(isnull(job))
