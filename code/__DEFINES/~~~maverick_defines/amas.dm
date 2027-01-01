@@ -1445,3 +1445,5 @@
 #define AMAS_INTERLINK_BOARD_TIME (20 SECONDS)
 /// How long a leaver waits at arrivals for the shuttle before leaving the old way
 #define AMAS_INTERLINK_WAIT_LIMIT (3 MINUTES)
+/// How often a unit checks whether it still carries a crowbar for prying dark doors (pry_doors.dm)
+#define AMAS_PRY_TOOL_RECHECK (30 SECONDS)

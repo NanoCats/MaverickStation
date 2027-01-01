@@ -439,6 +439,7 @@
 #include "~maverick\amas_shield_sats.dm"
 #include "~maverick\amas_skill.dm"
 #include "~maverick\amas_snapshot128_notes.dm"
+#include "~maverick\amas_snapshot189_notes.dm"
 #include "~maverick\amas_snapshot38.dm"
 #include "~maverick\amas_snapshot70.dm"
 #include "~maverick\amas_snapshot74.dm"

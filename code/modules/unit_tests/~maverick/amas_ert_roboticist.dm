@@ -295,6 +295,12 @@
 	roboticist.body.death()
 	TEST_ASSERT(!SSamas.relief_team_on_station(), "A dead relief team member still counted as on station.")
 	SSamas.relief_team_out = TRUE
+	// Snapshot 189: a team still on its way down is not lost
+	SSamas.relief_team_landed = FALSE
+	SSamas.relief_lost_at = 0
+	SSamas.relief_team_lost("a test")
+	TEST_ASSERT(SSamas.relief_team_out && !SSamas.relief_lost_at, "A relief team that had not landed was noted as lost.")
+	SSamas.relief_team_landed = TRUE
 	SSamas.relief_team_lost("a test")
 	TEST_ASSERT(!SSamas.relief_team_out && SSamas.relief_lost_at == world.time, "A lost relief team was not noted.")
 	// Fewer down since: the wait starts over from the new number
@@ -306,6 +312,7 @@
 	TEST_ASSERT_EQUAL(SSamas.relief_followups, followups, "A follow-up team was sent though things got better.")
 	SSamas.relief_team = old_team
 	SSamas.relief_lost_at = 0
+	SSamas.relief_team_landed = FALSE
 
 /// A responsory ERT ID opens a crate a department paid for, as no department pays an ERT
 /datum/unit_test/amas_ert_robo/department_crate

@@ -246,6 +246,58 @@
 	return "watching the crew monitor in [get_area_name(target, TRUE)]"
 
 /**
+ * Where to stand at the console: square in front of it, in its chair if it has one, not off at a corner.
+ * Aeri, snapshot 189: the warden watched his monitor from a diagonal.
+ */
+/datum/amas_task/man_post/interaction_spot(atom/thing)
+	var/obj/machinery/console = thing
+	if(!istype(console) || !isturf(console.loc))
+		return null
+	var/turf/best
+	var/best_score = -INFINITY
+	for(var/direction in GLOB.cardinals)
+		var/turf/spot = get_step(console, direction)
+		if(!isopenturf(spot) || spot.is_blocked_turf(exclude_mobs = TRUE, source_atom = brain.body))
+			continue
+		var/mob/living/someone = locate() in spot
+		if(someone && someone != brain.body)
+			continue
+		var/score = 0
+		var/obj/structure/chair/chair = locate() in spot
+		if(chair)
+			score += 2
+			// A chair turned toward the console is the one meant for it
+			if(get_step(spot, chair.dir) == console.loc)
+				score += 2
+		if(direction == console.dir)
+			score += 1
+		if(score > best_score)
+			best_score = score
+			best = spot
+	return best
+
+/// Walks to the spot in front of the console, then takes its chair
+/datum/amas_task/man_post/act_from_range(mob/living/worker)
+	var/turf/spot = interaction_spot(target)
+	if(isnull(spot))
+		return FALSE
+	if(get_turf(worker) != spot)
+		if(!brain.is_reachable(spot))
+			return FALSE
+		if(worker.buckled)
+			worker.buckled.unbuckle_mob(worker)
+		if(get_dist(worker, spot) <= 1 && !worker.Move(spot, get_dir(worker, spot)))
+			return FALSE
+		if(get_turf(worker) != spot)
+			brain.head_to(spot)
+			return TRUE
+	var/obj/structure/chair/chair = locate() in spot
+	if(chair && !worker.buckled && chair.can_buckle && !chair.has_buckled_mobs())
+		brain.stop_moving()
+		chair.buckle_mob(worker)
+	return FALSE
+
+/**
  * Something the warden wants someone sent to: a patient, a body, or a spot where there was trouble.
  */
 /datum/amas_incident
@@ -624,3 +676,9 @@
 	if(length(spots_on_level))
 		return pick(spots_on_level)
 	return length(spots) ? pick(spots) : null
+
+/// Up out of the chair to go and do something else
+/datum/amas_task/man_post/on_end(mob/living/worker)
+	if(istype(worker?.buckled, /obj/structure/chair))
+		worker.buckled.unbuckle_mob(worker)
+	return ..()

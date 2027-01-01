@@ -190,6 +190,12 @@
 						doors += door
 						if(door.welded || door.locked || !door.allowed(walker))
 							step_cost = 0
+						// A dark airlock opens only for a unit that can pry it, and a shut firelock only for one that
+						// works them. Snapshot 189: a janitor behind dead doors blamed a wardrobe on the far side.
+						else if(door.density && istype(door, /obj/machinery/door/airlock) && !door.hasPower() && !amas_may_pry(door, walker))
+							step_cost = 0
+						else if(door.density && istype(door, /obj/machinery/door/firedoor) && !amas_opens_firelocks(walker))
+							step_cost = 0
 					if(!step_cost)
 						continue
 					if(next.is_blocked_turf(exclude_mobs = TRUE, ignore_atoms = doors))

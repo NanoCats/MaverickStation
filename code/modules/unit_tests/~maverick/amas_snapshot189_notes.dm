@@ -1,0 +1,55 @@
+/// Leadership's notes from a round on playtest snapshot 189
+/datum/unit_test/amas_snap189
+	abstract_type = /datum/unit_test/amas_snap189
+
+/datum/unit_test/amas_snap189/proc/tile(dx, dy)
+	return locate(run_loc_floor_bottom_left.x + dx, run_loc_floor_bottom_left.y + dy, run_loc_floor_bottom_left.z)
+
+/// A janitor with a crowbar pries a dark airlock open; without one, or with the door bolted, it stays shut
+/datum/unit_test/amas_snap189/pry_dark_doors
+
+/datum/unit_test/amas_snap189/pry_dark_doors/Run()
+	var/datum/job/janitor = SSjob.get_job_type(/datum/job/janitor)
+	var/mob/living/carbon/human/automaton = create_amas_automaton(tile(0, 0), janitor)
+	allocated += automaton
+	var/datum/amas_brain/janitor/brain = new(automaton, tile(0, 0), null, janitor)
+	brain.paused = TRUE
+	var/obj/machinery/door/airlock/door = allocate(/obj/machinery/door/airlock/public, tile(1, 0))
+	door.set_machine_stat(door.machine_stat | NOPOWER)
+	TEST_ASSERT(!door.hasPower(), "The test airlock still had power.")
+	for(var/obj/item/tool in automaton.get_all_contents())
+		if(tool.tool_behaviour == TOOL_CROWBAR)
+			qdel(tool)
+	brain.pry_tool_checked_at = -INFINITY
+	TEST_ASSERT(!amas_may_pry(door, automaton), "A janitor with no crowbar could pry a door.")
+	var/obj/item/crowbar/bar = allocate(/obj/item/crowbar)
+	automaton.put_in_hands(bar)
+	brain.pry_tool_checked_at = -INFINITY
+	TEST_ASSERT(amas_may_pry(door, automaton), "A janitor with a crowbar could not pry a dark public airlock.")
+	door.locked = TRUE
+	TEST_ASSERT(!amas_may_pry(door, automaton), "A janitor could pry a bolted door.")
+	door.locked = FALSE
+	door.Bumped(automaton)
+	sleep(door.animation_segment_delay("opening") || 1 SECONDS)
+	TEST_ASSERT(!door.density, "Walking into a dark airlock with a crowbar did not pry it open.")
+
+/// The warden watches his monitor from the chair square in front of it, not from a corner
+/datum/unit_test/amas_snap189/warden_chair
+
+/datum/unit_test/amas_snap189/warden_chair/Run()
+	var/obj/machinery/computer/crew/console = allocate(/obj/machinery/computer/crew, tile(1, 1))
+	console.setDir(SOUTH)
+	var/obj/structure/chair/chair = allocate(/obj/structure/chair, tile(1, 0))
+	chair.setDir(NORTH)
+	var/datum/amas_brain/security/warden/warden = amas_test_responder(tile(0, 0), /datum/job/warden, /datum/amas_brain/security/warden)
+	allocated += warden.body
+	warden.paused = TRUE
+	var/datum/amas_task/man_post/post = new(warden)
+	post.target = console
+	TEST_ASSERT_EQUAL(post.interaction_spot(console), tile(1, 0), "The warden did not pick the chair in front of the console.")
+	warden.body.forceMove(tile(1, 0))
+	post.act_from_range(warden.body)
+	TEST_ASSERT_EQUAL(warden.body.buckled, chair, "The warden did not sit in the chair at the console.")
+	post.on_end(warden.body)
+	TEST_ASSERT_NULL(warden.body.buckled, "The warden stayed in the chair after leaving the post.")
+	qdel(post)

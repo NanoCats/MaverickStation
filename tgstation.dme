@@ -10836,6 +10836,7 @@
 #include "modular_~maverick\code\modules\amas\obstructions.dm"
 #include "modular_~maverick\code\modules\amas\pathing.dm"
 #include "modular_~maverick\code\modules\amas\progress.dm"
+#include "modular_~maverick\code\modules\amas\pry_doors.dm"
 #include "modular_~maverick\code\modules\amas\regear.dm"
 #include "modular_~maverick\code\modules\amas\relief_teams.dm"
 #include "modular_~maverick\code\modules\amas\repairs.dm"

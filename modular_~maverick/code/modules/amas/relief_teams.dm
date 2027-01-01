@@ -40,6 +40,8 @@
 	var/relief_lost_down = 0
 	/// Teams sent this casualty event to replace one that was lost
 	var/relief_followups = 0
+	/// Whether the team out has come down on the station yet. Until it has, it cannot have been lost.
+	var/relief_team_landed = FALSE
 
 /// Crew down on the station and left where they fell: dead or in critical condition, not yet in a bed or the morgue
 /proc/amas_station_casualties()
@@ -101,6 +103,10 @@
  * up to AMAS_RELIEF_MAX_FOLLOWUPS per casualty event. Fewer down restarts the wait from the new number.
  */
 /datum/controller/subsystem/amas/proc/relief_team_lost(reason)
+	// Still mustering or on its way down: not lost, only not here yet. Snapshot 189 logged a team lost before it landed.
+	if(!relief_team_landed)
+		return
+	relief_team_landed = FALSE
 	relief_team_out = FALSE
 	var/list/census = amas_casualty_census()
 	relief_lost_at = world.time
@@ -139,6 +145,7 @@
 /datum/controller/subsystem/amas/proc/send_relief_team(reason, followup = FALSE)
 	next_relief_team_at = world.time + AMAS_RELIEF_COOLDOWN
 	relief_team_out = TRUE
+	relief_team_landed = FALSE
 	var/list/roles = amas_relief_roles(amas_casualty_census())
 	var/team_words = amas_relief_team_words(roles)
 	if(followup)
@@ -153,6 +160,7 @@
 	var/turf/arrivals = amas_arrivals_turf()
 	if(isnull(arrivals))
 		log_game("AMAS: the relief team for [reason] had nowhere to land.")
+		relief_team_out = FALSE
 		return
 	var/list/spots = amas_landing_spots(arrivals, length(roles))
 	var/list/team = list()
@@ -168,7 +176,9 @@
 			"spawn" = member,
 		))
 	if(!length(team))
+		relief_team_out = FALSE
 		return
+	relief_team_landed = TRUE
 	var/mob/living/lead = team[1]
 	notify_ghosts(
 		"Emergency Response Team of [amas_relief_team_words(roles)] sent to help with [reason]. Take a look?",
@@ -269,6 +279,7 @@
 		brain?.recall("the casualty event is under control")
 	relief_team.Cut()
 	relief_team_out = FALSE
+	relief_team_landed = FALSE
 	log_game("AMAS: the relief team is standing down.")
 
 /datum/amas_brain
