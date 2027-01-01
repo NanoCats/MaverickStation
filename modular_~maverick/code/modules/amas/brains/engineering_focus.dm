@@ -17,6 +17,7 @@
 	var/list/engineering_focus_tasks = list(
 		ENGINEERING_FOCUS_POWER = list(
 			/datum/amas_task/run_pacman,
+			/datum/amas_task/wire_solars/grid_tie/smes_bypass,
 			/datum/amas_task/wire_solars/grid_tie,
 			/datum/amas_task/array_trip/upgrade_solars,
 			/datum/amas_task/array_trip/build_wind_turbines,
