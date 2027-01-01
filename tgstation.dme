@@ -10769,6 +10769,7 @@
 #include "modular_~maverick\code\game\objects\items\emags.dm"
 #include "modular_~maverick\code\game\objects\items\rcd\rcd_circuit_fill.dm"
 #include "modular_~maverick\code\game\objects\items\rcd\rcd_gags.dm"
+#include "modular_~maverick\code\game\objects\items\storage\toolbelt_colours.dm"
 #include "modular_~maverick\code\game\objects\items\storage\toolboxes\guncase_lock.dm"
 #include "modular_~maverick\code\game\objects\items\storage\toolboxes\signature_case.dm"
 #include "modular_~maverick\code\game\objects\items\storage\toolboxes\signature_cases\blueshield.dm"
