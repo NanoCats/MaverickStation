@@ -87,6 +87,10 @@
 			terminal_dir = get_dir(machine, storage.terminal)
 			terminal_layer = storage.terminal.cable_layer
 
+/// The colony batteries' sprites have no light mask, so they ask for none (the SMES one is missing from their icon)
+/obj/machinery/power/smes/battery_pack
+	light_mask = null
+
 /**
  * Whether it goes back as colony gear (Aeri, Jan 1: "use as much colony stuff as we can"). A lost SMES comes back as a
  * flat-packed stationary battery from the RCF: no frame, no board, no parts, just unfold it and wire it in. A colony
