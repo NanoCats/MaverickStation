@@ -294,6 +294,23 @@
 	terminal.setDir(REVERSE_DIR(terminal_dir))
 	terminal.connect_to_network()
 
+/// Why nobody has fixed a hull tile yet, for the soak: what stands in the way, or what the silo is short of
+/proc/amas_hull_holdup(turf/spot, fault)
+	var/list/reasons = list()
+	for(var/mob/living/someone in spot)
+		reasons += "[someone] standing on it"
+	if(fault != AMAS_HULL_FLOOR && fault != AMAS_HULL_DIR_WINDOW)
+		for(var/obj/thing in spot)
+			if(istype(thing, /obj/structure/girder) || istype(thing, /obj/structure/grille) || istype(thing, /obj/structure/lattice) || istype(thing, /obj/effect) || istype(thing, /obj/machinery/atmospherics/pipe))
+				continue
+			if((thing.anchored && thing.density) || (fault == AMAS_HULL_WALL && istype(thing, /obj/machinery)))
+				reasons += "blocked by [thing.type]"
+	if(!amas_hull_workable_from(spot, null))
+		reasons += "no solid ground beside it"
+	if(!amas_silo_has(amas_hull_cost(fault, spot)))
+		reasons += "the silo cannot pay"
+	return length(reasons) ? " ([jointext(reasons, ", ")])" : " (nothing in the way)"
+
 /// The circuit board a machine is built from. The solar console sets its board only when taken apart, so it is named here.
 /proc/amas_machine_board(machine_type)
 	if(ispath(machine_type, /obj/machinery/power/solar_control))
@@ -576,7 +593,7 @@
 			continue
 		var/fault = amas_hull_fault(spot)
 		if(fault)
-			. += "[fault] [spot.type] ([spot.x],[spot.y],[spot.z])"
+			. += "[fault] [spot.type] ([spot.x],[spot.y],[spot.z])[amas_hull_holdup(spot, fault)]"
 
 /// Every reason a bombed supermatter chamber is not whole yet, as a list of short phrases. Empty when it is.
 /proc/amas_engine_rebuild_blockers()

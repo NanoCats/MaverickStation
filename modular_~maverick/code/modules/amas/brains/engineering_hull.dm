@@ -561,6 +561,9 @@
 	for(var/obj/thing in spot)
 		if(istype(thing, /obj/structure/girder) || istype(thing, /obj/structure/grille) || istype(thing, /obj/structure/lattice) || istype(thing, /obj/effect))
 			continue
+		// Pipes run under walls on most maps, and the pipe job puts them back before the wall goes up
+		if(istype(thing, /obj/machinery/atmospherics/pipe))
+			continue
 		if(thing.anchored && thing.density)
 			return FALSE
 		if(fault == AMAS_HULL_WALL && istype(thing, /obj/machinery))
